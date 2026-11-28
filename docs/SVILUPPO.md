@@ -2946,8 +2946,10 @@ Via del coordinatore del 17/11, tutto approvato:
     dei lotti; `bloccataDopoImport` in ogni transazione di lotto, `(true, err)` con un errore), `buste.ScadenzaDettati`
     (prima della transazione; un errore di prepara è l'errore del giro), `media.Pulizia.cancellaInCoda` (prima
     dell'attesa del backup e del lucchetto dell'archivio; un errore di prepara va unito a quello del giro, i
-    temporanei si tolgono comunque e la coda resta). `CancellaInCodaConLucchetto` (lucchetto già preso) non prepara:
-    senza memoria la coda aspetta. Nel registro della pulizia la causa è `registro_backup`.
+    temporanei si tolgono comunque e la coda resta), `media.Pulizia.ConLucchettiESvuota` (l'eliminazione definitiva
+    dal cestino, slice 139: prepara prima dei lucchetti, un errore di prepara torna come errore dello svuotamento).
+    Nel registro della pulizia la causa è `registro_backup`. (`CancellaInCodaConLucchetto` non c'è più dalla 139:
+    invertiva l'ordine dei lucchetti, difetto 6a.)
 - **Costo, com'è davvero.** Un archivio di ~3,6 GB (stima, non misurata: secondi da disco interno, 1-2 minuti da una
   chiavetta) si rilegge **solo** in `PreparaBloccoImport`, fuori da transazioni e lucchetti: al primo giro dopo ogni
   avvio di `serve` (la memoria è del processo), poi circa ogni 23 ore, e quando cambiano la riga o il file. Mentre
@@ -3650,6 +3652,43 @@ Via del coordinatore del 17/11, tutto approvato:
   (il catch-all dello standalone); un guasto «Impostazioni non salvate: riprova.» (solo Go, il testo dei promemoria), nel
   registro solo il tipo. **Banco:** browser `cestino-durata` (con qualunque dato: vista, 45, 45 di nuovo, `/cestino` con 45,
   366 e 0 rifiutati, tre righe d'audit) che **rimette 30** alla fine; HTTP `cestino-durata-dipendente` (302 a /).
+- **Eliminazione definitiva, il motore (slice 139, RIP-S-53 parte «motore», OPS-17 parte «chi la usa», D-11,
+  D-121):** `internal/buste/cestino_elimina.go` (`EliminaDefinitivamente`, `ConPulizia`, `MessaggioEliminazione`,
+  `figlieBusta`), `db.ProvaBackupDopo` e `ProvaBackup.AncoraValida` in `internal/db/registro_backup.go`,
+  `media.Pulizia.ConLucchettiESvuota`. Chi decide: **lo standalone** (`Trash.purge/4`, `purge_transaction/6`,
+  `purge_dependents(:repair)`, `purge_orphan_parent/2`, i messaggi dell'evento `purge` di `TrashLive`). La pagina è
+  della 140. Regole:
+  - **ordine:** fuori da transazioni e lucchetti conferma, famiglia, busta nel cestino, finestra scaduta (giorni di
+    calendario del negozio: oggi − giorno del cestinamento ≥ `GiorniCestino`), poi `db.ProvaBackupDopo(cancellata_il)`
+    (le regole di `BackupVerificatoDopo`, con la riga usata: rilegge tutto l'archivio). Poi i lucchetti dei media
+    (cancellazioni, poi archivio: lo stesso ordine del giro e del backup, difetto 6a chiuso) e una transazione immediata
+    che **ricontrolla** la busta con la stessa data del cestino, la finestra riletta e la prova
+    (`AncoraValida`: la stessa riga ancora l'ultima verifica sulla chiavetta e ancora dopo il cestinamento, l'archivio
+    ancora lo stesso file, inode, byte e ora di modifica, senza rileggerlo). Dopo il commit, con i lucchetti ancora
+    presi, la coda dei media si svuota; un suo errore non disfa l'eliminazione (`Eliminazione.Svuotamento`);
+  - **ogni dubbio è un no, con il suo errore:** `ErrFinestraNonScaduta`, `ErrSenzaBackupVerificato` (nessuna verifica
+    riuscita sulla chiavetta, anche sulla copia isolata dopo un ripristino), `ErrBackupPrecedente` (l'ultima catturata
+    prima del cestinamento o nello stesso istante), `ErrBackupNonVerificabile` (archivio sparito o cambiato, registro
+    illeggibile, orologio che non torna, la prova non più valida dentro la transazione; la causa è unita, per esempio
+    `db.ErrProvaCambiata`), `ErrCambiataNelFrattempo`, `ErrNienteDaEliminare`, `ErrConfermaEliminazione`,
+    `ErrSenzaCodaMedia`. `MessaggioEliminazione` dà i quattro testi dello standalone (gli altri niente, come lo
+    standalone che li ignora);
+  - **tabelle figlie (D-121):** `figlieBusta` è l'elenco di **tutte** le colonne con una chiave esterna verso `buste`,
+    con cosa se ne fa: si cancellano tutte (anche invii delle foto, giri, Telegram, versioni dello stato, dettati, e i
+    messaggi in uscita invece del `SET NULL` dello schema), tranne `righe_emergenza`, che si **staccano** (`busta_id`
+    a NULL, i dati fiscali restano). **Una tabella nuova con una chiave esterna verso le buste (o una colonna con
+    «bust», «repair», «ripar» o «scheda» nel nome, o una colonna `…_id`/`id_…` senza chiave esterna) va aggiunta a `figlieBusta`** (o, se non è un riferimento o resta apposta, a
+    `escluseDaFiglie` del test con il perché): `TestFiglieBustaCopronoLoSchema` legge lo schema delle migrazioni e
+    fallisce, e `TestEliminaDefinitivamente` fallisce se la tabella nuova non è seminata nella prova. Restano apposta
+    `eventi_audit` (l'audit dura, D-14) e `corrispondenze_import_flask` (solo id; gli id delle buste non si riusano);
+  - **il cliente** se ne va se non ha altre buste, **anche nel cestino** (`purge_orphan_parent/2`); con lui la sua
+    opposizione alla raccolta dei dettati (`dettati_esclusioni`, chiave esterna in cascata), come lo standalone;
+  - **media:** le chiavi delle foto, della firma attuale e degli eventi di firma vanno in coda con `media.Accoda` nella
+    stessa transazione; i file se ne vanno allo svuotamento solo se nessun'altra riga li usa, e dopo un import solo con
+    il backup verificato dopo l'import (D-55);
+  - **audit** `repair.purged` con `deleted_at`, `retention_days`, `backup_sha256`, `backup_captured_at`,
+    `media_objects_queued` (le chiavi dello standalone), nella stessa transazione: un guasto qualsiasi non cancella niente
+    e non scrive niente.
 - **Limiti noti del test statico:** non vede le query costruite con `fmt.Sprintf` (o altri modi che non sono stringhe e
   `+`), prende per buono un filtro scritto dentro un commento SQL, e non guarda le query solo sulle tabelle figlie
   (`foto_buste`, `dettati_addestramento`, `messaggi_in_uscita`…): quelle ricevono l'id della busta da una lettura già

@@ -103,6 +103,15 @@ della sezione «Backup: figure mancanti».
   «🗑 Cestino» e la domanda di «Sposta nel cestino» usano il numero nuovo; fuori dai limiti «deve essere fra 1 e 365
   giorni» e non cambia niente. Cambiare i giorni non cancella niente: cambia solo quando una busta diventa
   eliminabile. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
+- (139, il motore; la pagina è della 140) Eliminare per sempre una busta dal cestino si può solo a finestra scaduta e
+  solo se c'è un **backup verificato sulla chiavetta fatto dopo** che la busta è finita nel cestino, con l'archivio
+  ancora sulla chiavetta e identico. Altrimenti uno di quattro messaggi: «La finestra non è ancora scaduta.», «Serve un
+  backup verificato dopo il cestinamento.», «Il backup verificato precede il cestinamento.» (aspetta il backup della
+  notte), «Il backup non è verificabile.» (chiavetta tolta, archivio cambiato, orologio che non torna). Va via tutto
+  quello che riguarda la busta (foto, firme, messaggi, avvisi in coda, Telegram, dettato), e il cliente se non ha altre
+  buste (anche nel cestino), con la sua opposizione alla raccolta dei dettati; le righe del registro di emergenza
+  restano, senza la busta. Dopo un ripristino da un backup la copia non può eliminare niente finché non fa un backup
+  suo. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

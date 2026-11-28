@@ -845,3 +845,170 @@ func TestPreparaBloccoImportAttesaDopoFallimento(t *testing.T) {
 	scrivi(t, h, "TERZO ARCHIVIO")
 	giro(true)
 }
+
+// Slice 139: ProvaBackupDopo dà la riga usata e perché no, con le regole di BackupVerificatoDopo: registro vuoto o
+// senza verifiche riuscite sulla chiavetta (assente), l'ultima prima o nello stesso istante (precedente), t nel
+// futuro, archivio tolto; la prova buona porta id, archivio, impronta, byte e ora di cattura, e ricalcola sempre.
+func TestProvaBackupDopoEsiti(t *testing.T) {
+	d := registroProva(t)
+	esito := func(tt time.Time) (ProvaBackup, EsitoProva, error) { return ProvaBackupDopo(ctx, d.Lettura, tt) }
+	if _, e, err := esito(importProva); e != ProvaAssente || err != nil {
+		t.Errorf("registro vuoto: %d %v", e, err)
+	}
+	f, sha, n := archivioProva(t, "archivio inventato della 139")
+	v := verificaProva(f, sha, n, importProva)
+	v.Destinazione = DestinazioneCartella
+	registra(t, d, v)
+	if _, e, err := esito(primaProva); e != ProvaAssente || err != nil {
+		t.Errorf("solo la cartella: %d %v", e, err)
+	}
+	registra(t, d, verificaProva(f, sha, n, importProva))
+	if _, e, err := esito(importProva); e != ProvaPrecedente || err != nil {
+		t.Errorf("stesso istante: %d %v", e, err)
+	}
+	if _, e, err := esito(dopoProva); e != ProvaPrecedente || err != nil {
+		t.Errorf("dopo la cattura: %d %v", e, err)
+	}
+	if _, e, err := esito(time.Now().Add(time.Hour)); e != ProvaFutura || err != nil {
+		t.Errorf("t nel futuro: %d %v", e, err)
+	}
+	if _, _, err := esito(time.Time{}); !errors.Is(err, ErrOrologioBackup) {
+		t.Errorf("t zero: %v", err)
+	}
+	prima := ricalcoli.Load()
+	p, e, err := esito(primaProva)
+	if e != ProvaValida || err != nil || p.ID == 0 || p.Archivio != f || p.SHA256 != sha || p.Byte != n || !p.CatturatoIl.Equal(importProva) {
+		t.Errorf("prova buona: %+v %d %v", p, e, err)
+	}
+	if _, _, _ = esito(primaProva); ricalcoli.Load() != prima+2 {
+		t.Errorf("ricalcoli %d, attesi 2: ProvaBackupDopo ricalcola sempre", ricalcoli.Load()-prima)
+	}
+	if err := p.AncoraValida(ctx, d.Lettura, primaProva); err != nil {
+		t.Errorf("ancora valida: %v", err)
+	}
+	if err := os.Remove(f); err != nil {
+		t.Fatal(err)
+	}
+	if _, e, err := esito(primaProva); e != ProvaArchivioAssente || err != nil {
+		t.Errorf("archivio tolto: %d %v", e, err)
+	}
+}
+
+// AncoraValida non rilegge l'archivio e dice ErrProvaCambiata per la prova vuota, un'altra riga diventata l'ultima, la
+// riga cambiata, t spostato dopo la cattura, l'archivio tolto, sostituito da un file identico (un altro inode) o di
+// un'altra lunghezza; l'orologio che non torna è ErrOrologioBackup.
+func TestProvaBackupAncoraValida(t *testing.T) {
+	for _, c := range []struct {
+		nome    string
+		intanto func(t *testing.T, d *DB, f, sha string, n int64)
+		t       time.Time
+		atteso  error
+	}{
+		{"niente", func(*testing.T, *DB, string, string, int64) {}, primaProva, nil},
+		{"un'altra riga dopo", func(t *testing.T, d *DB, f, sha string, n int64) {
+			registra(t, d, verificaProva(f, sha, n, importProva.Add(time.Minute)))
+		}, primaProva, ErrProvaCambiata},
+		{"una riga della cartella dopo non conta", func(t *testing.T, d *DB, f, sha string, n int64) {
+			v := verificaProva(f, sha, n, importProva.Add(time.Minute))
+			v.Destinazione = DestinazioneCartella
+			registra(t, d, v)
+		}, primaProva, nil},
+		{"riga cambiata", func(t *testing.T, d *DB, _, _ string, _ int64) {
+			esegui(t, d, `UPDATE verifiche_backup SET sha256 = ?`, strings.Repeat("0", 64))
+		}, primaProva, ErrProvaCambiata},
+		{"ora di cattura cambiata", func(t *testing.T, d *DB, _, _ string, _ int64) {
+			esegui(t, d, `UPDATE verifiche_backup SET catturato_il = ?`, importProva.Add(-time.Minute).Format(FormatoIstante))
+		}, primaProva, ErrProvaCambiata},
+		{"t dopo la cattura", func(*testing.T, *DB, string, string, int64) {}, importProva, ErrProvaCambiata},
+		{"archivio tolto", func(t *testing.T, _ *DB, f, _ string, _ int64) { togli(t, f) }, primaProva, ErrProvaCambiata},
+		{"archivio identico, altro file", func(t *testing.T, _ *DB, f, _ string, _ int64) {
+			b, _ := os.ReadFile(f)
+			togli(t, f)
+			scrivi(t, f, string(b))
+		}, primaProva, ErrProvaCambiata},
+		{"archivio più lungo", func(t *testing.T, _ *DB, f, _ string, _ int64) {
+			b, _ := os.ReadFile(f)
+			if err := os.WriteFile(f, append(b, 'x'), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}, primaProva, ErrProvaCambiata},
+		{"verifica nel futuro", func(t *testing.T, d *DB, _, _ string, _ int64) {
+			esegui(t, d, `UPDATE verifiche_backup SET verificato_il = '2999-01-01T00:00:00.000000Z'`)
+		}, primaProva, ErrOrologioBackup},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			d := registroProva(t)
+			f, sha, n := archivioProva(t, "archivio inventato della 139")
+			registra(t, d, verificaProva(f, sha, n, importProva))
+			p, e, err := ProvaBackupDopo(ctx, d.Lettura, primaProva)
+			if e != ProvaValida || err != nil {
+				t.Fatalf("%d %v", e, err)
+			}
+			c.intanto(t, d, f, sha, n)
+			prima := ricalcoli.Load()
+			err = p.AncoraValida(ctx, d.Lettura, c.t)
+			if (c.atteso == nil) != (err == nil) || (c.atteso != nil && !errors.Is(err, c.atteso)) {
+				t.Errorf("errore %v, atteso %v", err, c.atteso)
+			}
+			if ricalcoli.Load() != prima {
+				t.Error("AncoraValida ha riletto l'archivio")
+			}
+		})
+	}
+	if err := (ProvaBackup{}).AncoraValida(ctx, registroProva(t).Lettura, primaProva); !errors.Is(err, ErrProvaCambiata) {
+		t.Errorf("prova vuota: %v", err)
+	}
+}
+
+// Revisione della 139 (BASSA 4): ProvaBackupDopo rifiuta un archivio cambiato già ai controlli leggeri, **senza
+// rileggerlo** (un archivio più lungo, un collegamento della stessa lunghezza a una copia identica), e un file cambiato fra
+// il Lstat e l'apertura (sostituito da uno identico, con un altro inode, o tolto): ErrArchivioCambiato, mai una prova.
+func TestProvaBackupDopoArchivioCambiato(t *testing.T) {
+	for _, c := range []struct {
+		nome      string
+		prima     func(t *testing.T, f, contenuto string)
+		durante   func(t *testing.T, f, contenuto string)
+		ricalcoli int64
+	}{
+		{"più lungo", func(t *testing.T, f, contenuto string) { scrivi(t, f, contenuto+"x") }, nil, 0},
+		{"collegamento della stessa lunghezza", func(t *testing.T, f, contenuto string) {
+			copia := filepath.Join(filepath.Dir(f), "copia")
+			scrivi(t, copia, contenuto)
+			togli(t, f)
+			if err := os.Symlink(copia, f); err != nil {
+				t.Fatal(err)
+			}
+		}, nil, 0},
+		{"sostituito fra Lstat e apertura", nil, func(t *testing.T, f, contenuto string) {
+			togli(t, f)
+			scrivi(t, f, contenuto)
+		}, 1},
+		{"tolto fra Lstat e apertura", nil, func(t *testing.T, f, _ string) { togli(t, f) }, 1},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			d := registroProva(t)
+			dir := t.TempDir()
+			// La lunghezza del contenuto è quella del percorso della copia: un collegamento ha gli stessi byte.
+			contenuto := strings.Repeat("a", len(filepath.Join(dir, "copia")))
+			f := filepath.Join(dir, "gestrip-backup-20261120T110000Z.tar.age")
+			scrivi(t, f, contenuto)
+			s := sha256.Sum256([]byte(contenuto))
+			registra(t, d, verificaProva(f, hex.EncodeToString(s[:]), int64(len(contenuto)), importProva))
+			if c.prima != nil {
+				c.prima(t, f, contenuto)
+			}
+			if c.durante != nil {
+				duranteRicalcolo = func() { c.durante(t, f, contenuto) }
+				t.Cleanup(func() { duranteRicalcolo = nil })
+			}
+			n := ricalcoli.Load()
+			p, e, err := ProvaBackupDopo(ctx, d.Lettura, primaProva)
+			if !errors.Is(err, ErrArchivioCambiato) || e == ProvaValida || p.ID != 0 {
+				t.Errorf("%+v %d %v", p, e, err)
+			}
+			if got := ricalcoli.Load() - n; got != c.ricalcoli {
+				t.Errorf("ricalcoli %d, attesi %d", got, c.ricalcoli)
+			}
+		})
+	}
+}

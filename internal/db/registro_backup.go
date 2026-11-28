@@ -283,31 +283,63 @@ const (
 //     ogni altro errore di lettura (anche ctx finito) è un errore: sempre «no».
 func backupVerificatoDopo(ctx context.Context, q Interrogatore, t time.Time, m *memoriaRicontrollo, modo modoRicontrollo) (bool, error) {
 	adesso := adessoRegistro()
+	r, _, esito, err := ultimaVerificaDopo(ctx, q, t, adesso)
+	if err != nil || esito != ProvaValida {
+		return false, err
+	}
+	return ricontrolla(ctx, r, adesso, m, modo)
+}
+
+// EsitoProva è perché l'ultima verifica del registro sblocca o no un'eliminazione, quando non c'è un errore (slice 139:
+// l'eliminazione definitiva dà un messaggio diverso per ognuno, come i rifiuti di verify_after dello standalone).
+type EsitoProva int
+
+const (
+	// ProvaInvalida è il valore zero: non sblocca niente (un «return …, 0, nil» dimenticato non vale come sì). Lo
+	// danno gli errori, insieme all'errore.
+	ProvaInvalida EsitoProva = iota
+	// ProvaValida: l'ultima verifica riuscita sulla chiavetta è catturata dopo t (e, per ProvaBackupDopo, il suo
+	// archivio è al suo posto con lo stesso SHA-256).
+	ProvaValida
+	// ProvaAssente: nessuna verifica riuscita sulla chiavetta (registro vuoto, solo fallite, solo cartella o sftp).
+	ProvaAssente
+	// ProvaPrecedente: l'ultima verifica riuscita sulla chiavetta è catturata prima di t o nello stesso istante.
+	ProvaPrecedente
+	// ProvaArchivioAssente: l'archivio dell'ultima verifica riuscita non c'è più al suo percorso (la chiavetta tolta).
+	ProvaArchivioAssente
+	// ProvaFutura: t è nel futuro dell'orologio del registro: nessuna cattura buona può essere dopo.
+	ProvaFutura
+)
+
+// ultimaVerificaDopo è la parte di backupVerificatoDopo che legge solo il registro (niente archivio): la guardia
+// sull'orologio su tutte le righe, poi l'ultima verifica 'ok' sulla chiavetta per ora di cattura, che deve essere
+// catturata strettamente dopo t. Dà la riga e la sua ora di cattura solo con ProvaValida.
+func ultimaVerificaDopo(ctx context.Context, q Interrogatore, t, adesso time.Time) (rigaVerifica, time.Time, EsitoProva, error) {
 	if t.IsZero() {
-		return false, fmt.Errorf("%w: istante zero", ErrOrologioBackup)
+		return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("%w: istante zero", ErrOrologioBackup)
 	}
 	if t.After(adesso) {
 		// Nessun backup buono può essere catturato dopo un istante nel futuro (una cattura nel futuro è un
 		// errore qui sotto): «no», senza errore, come prima dell'import con un orologio indietro.
-		return false, nil
+		return rigaVerifica{}, time.Time{}, ProvaFutura, nil
 	}
 	// Prima la guardia sull'orologio, su tutte le righe: con una cattura o una verifica nel futuro non ci si
 	// fida di nessun confronto fra istanti.
 	var maxCatturato, maxVerificato sql.NullString
 	if err := q.QueryRowContext(ctx, `SELECT max(catturato_il), max(verificato_il) FROM verifiche_backup`).
 		Scan(&maxCatturato, &maxVerificato); err != nil {
-		return false, fmt.Errorf("registro dei backup: %w", err)
+		return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("registro dei backup: %w", err)
 	}
 	if !maxCatturato.Valid {
-		return false, nil
+		return rigaVerifica{}, time.Time{}, ProvaAssente, nil
 	}
 	for _, s := range []string{maxCatturato.String, maxVerificato.String} {
 		i, err := time.Parse(FormatoIstante, s)
 		if err != nil {
-			return false, fmt.Errorf("registro dei backup: istante illeggibile: %w", err)
+			return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("registro dei backup: istante illeggibile: %w", err)
 		}
 		if i.After(adesso) {
-			return false, fmt.Errorf("%w: %s nel futuro", ErrOrologioBackup, s)
+			return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("%w: %s nel futuro", ErrOrologioBackup, s)
 		}
 	}
 	var r rigaVerifica
@@ -316,23 +348,102 @@ func backupVerificatoDopo(ctx context.Context, q Interrogatore, t time.Time, m *
 		WHERE esito = 'ok' AND destinazione = ? ORDER BY catturato_il DESC, id DESC LIMIT 1`,
 		DestinazioneChiavetta).Scan(&r.id, &r.archivio, &r.sha256, &r.byte, &catturato, &verificato)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return rigaVerifica{}, time.Time{}, ProvaAssente, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("registro dei backup: %w", err)
+		return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("registro dei backup: %w", err)
 	}
 	c, errC := time.Parse(FormatoIstante, catturato)
 	v, errV := time.Parse(FormatoIstante, verificato)
 	if err := errors.Join(errC, errV); err != nil {
-		return false, fmt.Errorf("registro dei backup: istante illeggibile: %w", err)
+		return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("registro dei backup: istante illeggibile: %w", err)
 	}
 	if v.Before(c) {
-		return false, fmt.Errorf("%w: verifica %s prima della cattura %s", ErrOrologioBackup, verificato, catturato)
+		return rigaVerifica{}, time.Time{}, ProvaInvalida, fmt.Errorf("%w: verifica %s prima della cattura %s", ErrOrologioBackup, verificato, catturato)
 	}
 	if !c.After(t) {
-		return false, nil
+		return rigaVerifica{}, time.Time{}, ProvaPrecedente, nil
 	}
-	return ricontrolla(ctx, r, adesso, m, modo)
+	return r, c, ProvaValida, nil
+}
+
+// ErrProvaCambiata è la prova di ProvaBackupDopo che non vale più al ricontrollo dentro la transazione
+// (ProvaBackup.AncoraValida): un'altra riga è diventata l'ultima verifica sulla chiavetta, la riga è cambiata,
+// l'archivio non c'è più o non è più lo stesso file. È un «no».
+var ErrProvaCambiata = errors.New("registro dei backup: il backup usato non è più l'ultimo verificato o il suo archivio è cambiato")
+
+// ProvaBackup è il backup che sblocca un'eliminazione definitiva (slice 139): la riga del registro e il file del suo
+// archivio come li ha visti ProvaBackupDopo quando ne ha ricalcolato lo SHA-256. Il valore zero non vale niente.
+type ProvaBackup struct {
+	ID          int64
+	Archivio    string
+	SHA256      string
+	Byte        int64
+	CatturatoIl time.Time
+	riga        rigaVerifica
+	file        os.FileInfo
+}
+
+// ProvaBackupDopo è BackupVerificatoDopo che dice anche quale riga del registro ha usato e perché no (EsitoProva),
+// per l'eliminazione definitiva dal cestino (Trash.purge/4 con VerifiedBackup.verify_after/1). Stesse regole: solo
+// l'ultima verifica 'ok' sulla chiavetta, catturata strettamente dopo t, la guardia sull'orologio, l'archivio al suo
+// percorso, file normale, stessi byte, SHA-256 **ricalcolato sempre** leggendo tutto il file. Quindi va chiamata fuori
+// da ogni transazione e lucchetto. La prova vale solo con (ProvaValida, nil); un archivio che manca è
+// ProvaArchivioAssente senza errore; ogni differenza dell'archivio è ErrArchivioCambiato; un errore del registro o
+// dell'orologio è un errore. Dentro la transazione dopo, ProvaBackup.AncoraValida la ricontrolla senza rileggere.
+func ProvaBackupDopo(ctx context.Context, q Interrogatore, t time.Time) (ProvaBackup, EsitoProva, error) {
+	r, c, esito, err := ultimaVerificaDopo(ctx, q, t, adessoRegistro())
+	if err != nil || esito != ProvaValida {
+		return ProvaBackup{}, esito, err
+	}
+	if !filepath.IsAbs(r.archivio) {
+		return ProvaBackup{}, ProvaInvalida, fmt.Errorf("%w: percorso registrato non assoluto", ErrArchivioCambiato)
+	}
+	fi, err := os.Lstat(r.archivio)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ProvaBackup{}, ProvaArchivioAssente, nil
+	}
+	if err != nil {
+		return ProvaBackup{}, ProvaInvalida, fmt.Errorf("registro dei backup: archivio: %w", err)
+	}
+	if !fi.Mode().IsRegular() || fi.Size() != r.byte {
+		return ProvaBackup{}, ProvaInvalida, fmt.Errorf("%w: tipo o byte diversi", ErrArchivioCambiato)
+	}
+	if err := ricalcola(ctx, r, fi); err != nil {
+		return ProvaBackup{}, ProvaInvalida, err
+	}
+	return ProvaBackup{ID: r.id, Archivio: r.archivio, SHA256: r.sha256, Byte: r.byte, CatturatoIl: c, riga: r, file: fi}, ProvaValida, nil
+}
+
+// AncoraValida ricontrolla la prova dentro la transazione dell'eliminazione, **senza rileggere l'archivio** (come
+// BloccatoDopoImport con la memoria): la guardia sull'orologio, la stessa riga ancora l'ultima verifica 'ok' sulla
+// chiavetta e ancora catturata dopo t, l'archivio ancora al suo percorso, file normale, stessi byte e lo stesso file
+// visto da ProvaBackupDopo (inode e dispositivo, byte, ora di modifica). Ogni differenza è ErrProvaCambiata (con la
+// causa); un errore del registro o dell'orologio è quell'errore. Solo nil vuol dire che la prova vale ancora. Limite,
+// lo stesso della memoria della 122: un contenuto cambiato con lo stesso inode, gli stessi byte e la stessa ora di
+// modifica fra la lettura e la transazione non si vede.
+func (p ProvaBackup) AncoraValida(ctx context.Context, q Interrogatore, t time.Time) error {
+	if p.file == nil {
+		return fmt.Errorf("%w: prova vuota", ErrProvaCambiata)
+	}
+	r, c, esito, err := ultimaVerificaDopo(ctx, q, t, adessoRegistro())
+	if err != nil {
+		return err
+	}
+	if esito != ProvaValida {
+		return fmt.Errorf("%w: l'ultima verifica non sblocca più (esito %d)", ErrProvaCambiata, esito)
+	}
+	if r != p.riga || !c.Equal(p.CatturatoIl) {
+		return fmt.Errorf("%w: l'ultima verifica sulla chiavetta è un'altra riga", ErrProvaCambiata)
+	}
+	fi, err := os.Lstat(r.archivio)
+	if err != nil {
+		return fmt.Errorf("%w: archivio: %w", ErrProvaCambiata, err)
+	}
+	if !fi.Mode().IsRegular() || fi.Size() != r.byte || !stessoFile(p.file, fi) {
+		return fmt.Errorf("%w: l'archivio non è più lo stesso file", ErrProvaCambiata)
+	}
+	return nil
 }
 
 // rigaVerifica è quello che serve del registro per ricontrollare un archivio.

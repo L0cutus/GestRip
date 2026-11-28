@@ -90,6 +90,12 @@ type Buste struct {
 	// syncCartellaEsportazione, solo nei test, sta al posto della sync della cartella del file esportato. nil fuori dai
 	// test.
 	syncCartellaEsportazione func(cartella string) error
+	// pulizia è la pulizia dei media (ConPulizia): i lucchetti e la coda dell'eliminazione definitiva (cestino_elimina.go).
+	// nil: l'eliminazione rifiuta.
+	pulizia *media.Pulizia
+	// traProvaETransazione, solo nei test, gira nell'eliminazione definitiva dopo la prova del backup e prima dei
+	// lucchetti e della transazione: quello che un'altra richiesta può fare in quel momento. nil fuori dai test.
+	traProvaETransazione func()
 	// dopoCommitEsportazione, solo nei test, gira dopo il commit della transazione finale dell'esportazione; un errore
 	// fa da «commit riuscito ma con errore» (D-112). nil fuori dai test.
 	dopoCommitEsportazione func() error

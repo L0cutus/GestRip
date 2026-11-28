@@ -104,6 +104,8 @@ type Pulizia struct {
 	traFileERiga func() error
 	// attesaDetta: la riga «la coda aspetta il backup verificato» è già nel registro di questo avvio.
 	attesaDetta bool
+	// dopoEliminazione, solo nei test, gira all'inizio dello svuotamento di ConLucchettiESvuota (un panico, un ctx).
+	dopoEliminazione func()
 	// La scadenza dei dettati (run_training_expiry/3, slice 115): l'orologio del negozio, il lavoro (nil: non c'è) e
 	// l'ultimo giorno del negozio in cui è riuscita (training_date; ok false: ancora mai).
 	orologio       clock.Orologio
@@ -125,8 +127,8 @@ func NuovaPulizia(d *db.DB, a *Archivio, m *Miniature) *Pulizia {
 	return &Pulizia{d: d, a: a, m: m}
 }
 
-// CancellaInCoda è delete_pending/0: CancellaInCodaConLucchetto con il lucchetto dell'archivio,
-// che la separa da caricamenti, cancellazioni ed esportazioni.
+// CancellaInCoda è delete_pending/0: lo svuotamento della coda con i lucchetti delle cancellazioni e
+// dell'archivio, che lo separano da backup, caricamenti, cancellazioni ed esportazioni.
 func (p *Pulizia) CancellaInCoda(ctx context.Context) error {
 	_, err := p.cancellaInCoda(ctx)
 	return err
@@ -151,29 +153,69 @@ func (p *Pulizia) cancellaInCoda(ctx context.Context) (inAttesa bool, err error)
 	return inAttesa, err
 }
 
-// CancellaInCodaConLucchetto è delete_pending_while_locked/0, per chi tiene già il lucchetto: prima
-// i temporanei abbandonati, poi le chiavi in coda in ordine, una transazione per chiave; si ferma al
-// primo errore e la coda resta da riprovare.
+// Archivio è l'archivio della pulizia: chi toglie righe e mette in coda (l'eliminazione definitiva, slice 139) deve
+// usare lo stesso, perché i lucchetti sono i suoi.
+func (p *Pulizia) Archivio() *Archivio { return p.a }
+
+// ConLucchettiESvuota è il pezzo di Trash.purge/4 dello standalone dentro MediaStore.with_lock/1: esegue dentro (la
+// transazione di chi toglie le righe e mette in coda con Accoda) con i lucchetti delle cancellazioni presi e, se
+// dentro riesce, svuota subito la coda (delete_pending_while_locked/0) con gli stessi lucchetti ancora presi.
 //
-// Differenza dallo standalone, in attesa della domanda aperta 20: dopo un import dallo standalone,
-// finché non c'è un backup verificato catturato dopo l'import con l'archivio ancora al suo posto
-// (db.BloccatoDopoImport, lo stesso controllo della conservazione dell'audit, ADM-17; slice 122), la
-// coda non si tocca: niente file cancellati, niente righe tolte, nessun errore. Se il controllo stesso
-// dà errore (registro illeggibile, archivio cambiato, orologio storto) la coda non si tocca e il giro è
-// un errore. I temporanei si tolgono comunque: non sono dati. Con il lucchetto preso il controllo non
-// rilegge mai l'archivio del backup: usa la memoria riempita da db.PreparaBloccoImport, che CancellaInCoda
-// chiama prima; chi chiama questa funzione direttamente la deve chiamare prima di prendere il lucchetto,
-// altrimenti la coda aspetta.
+// Ordine dei lucchetti (difetto 6a della 120, che la vecchia CancellaInCodaConLucchetto invertiva: chi la chiamava
+// teneva mu e poi prendeva le cancellazioni, il giro le prende al contrario): lo stesso del giro (CancellaInCoda) e
+// del backup (124): 1. le cancellazioni (RWMutex del processo e flock del file, in scrittura, con l'attesa che guarda
+// ctx: aspetta un backup che legge l'archivio); 2. mu dell'archivio (caricamenti, sostituzioni); 3. la connessione di
+// scrittura del database, dentro dentro e nello svuotamento. Il backup prende 1 (in lettura) e poi la connessione
+// per VACUUM INTO: chi aprisse la transazione prima di 1 potrebbe aspettare per sempre un backup che aspetta lui.
+// Prima di tutto, fuori dai lucchetti, db.PreparaBloccoImport (come CancellaInCoda): lo svuotamento con il lucchetto
+// non rilegge mai l'archivio del backup.
 //
-// Aspetta come CancellaInCoda un backup che sta leggendo l'archivio (SenzaCancellazioni); intanto il
-// lucchetto di chi chiama resta preso; l'attesa finisce con ctx.
-func (p *Pulizia) CancellaInCodaConLucchetto(ctx context.Context) error {
-	return p.a.conCancellazioni(ctx, true, func() error {
-		_, err := p.cancellaInCodaConLucchetto(ctx)
-		return err
+// err è l'errore dei lucchetti o di dentro: allora la coda non si svuota. svuotata è l'errore dello svuotamento (o
+// del suo prepara, o un suo panico): non annulla quello che dentro ha già fatto (una pulizia che si rompe non
+// disfa un'eliminazione confermata, «a cleaner crash cannot undo a committed purge»); la coda resta e la ripulisce
+// il giro dopo. Dopo un import senza backup verificato lo svuotamento non tocca la coda (BloccatoDopoImport) e non è
+// un errore.
+func (p *Pulizia) ConLucchettiESvuota(ctx context.Context, dentro func() error) (svuotata, err error) {
+	errPrepara := db.PreparaBloccoImport(ctx, p.d.Lettura)
+	err = p.a.conCancellazioni(ctx, true, func() error {
+		return p.a.ConLucchetto(func() error {
+			if err := dentro(); err != nil {
+				return err
+			}
+			svuotata = p.svuotaSenzaPanico(ctx)
+			return nil
+		})
 	})
+	if err != nil {
+		return nil, err
+	}
+	return errors.Join(errPrepara, svuotata), nil
 }
 
+// svuotaSenzaPanico è cancellaInCodaConLucchetto con un panico trasformato in errore (drain_media/1 dello standalone
+// con rescue e catch).
+func (p *Pulizia) svuotaSenzaPanico(ctx context.Context) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("pulizia dei media: svuotamento interrotto da un panico (%T)", v)
+		}
+	}()
+	if p.dopoEliminazione != nil {
+		p.dopoEliminazione()
+	}
+	_, err = p.cancellaInCodaConLucchetto(ctx)
+	return err
+}
+
+// cancellaInCodaConLucchetto è delete_pending_while_locked/0, con i lucchetti delle cancellazioni e dell'archivio già
+// presi (CancellaInCoda, ConLucchettiESvuota): prima i temporanei abbandonati, poi le chiavi in coda in ordine, una
+// transazione per chiave; si ferma al primo errore e la coda resta da riprovare.
+//
+// Differenza dallo standalone, in attesa della domanda aperta 20: dopo un import dallo standalone, finché non c'è un
+// backup verificato catturato dopo l'import con l'archivio ancora al suo posto (db.BloccatoDopoImport, slice 122), la
+// coda non si tocca (inAttesa); se il controllo dà errore la coda non si tocca e l'errore torna. I temporanei si tolgono
+// comunque: non sono dati. Il controllo non rilegge mai l'archivio del backup: usa la memoria che chi chiama ha
+// riempito con db.PreparaBloccoImport prima dei lucchetti; senza, la coda aspetta.
 func (p *Pulizia) cancellaInCodaConLucchetto(ctx context.Context) (inAttesa bool, err error) {
 	if err := p.togliTemporanei(); err != nil {
 		return false, err

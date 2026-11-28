@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -130,12 +132,17 @@ func TestAttesaDellaPuliziaSiInterrompe(t *testing.T) {
 			if got := b.coda(t); len(got) != 1 {
 				t.Errorf("coda %v, attesa intatta", got)
 			}
-			// Anche la variante per chi tiene già il lucchetto dei salvataggi.
+			// Anche l'eliminazione definitiva (slice 139): aspetta il backup prima di entrare, e con il contesto finito
+			// non esegue dentro né svuota.
 			ctx2, annulla2 := context.WithTimeout(context.Background(), 200*time.Millisecond)
 			defer annulla2()
-			err := b.a.ConLucchetto(func() error { return b.p.CancellaInCodaConLucchetto(ctx2) })
-			if !errors.Is(err, context.DeadlineExceeded) {
-				t.Errorf("CancellaInCodaConLucchetto: %v, atteso context.DeadlineExceeded", err)
+			entrato := false
+			svuotata, err := b.p.ConLucchettiESvuota(ctx2, func() error { entrato = true; return nil })
+			if !errors.Is(err, context.DeadlineExceeded) || svuotata != nil || entrato {
+				t.Errorf("ConLucchettiESvuota: %v %v entrato %t, atteso context.DeadlineExceeded senza entrare", svuotata, err, entrato)
+			}
+			if got := b.coda(t); len(got) != 1 {
+				t.Errorf("coda %v, attesa intatta", got)
 			}
 		})
 	}
@@ -190,5 +197,130 @@ func TestLucchettoCheNonSiApre(t *testing.T) {
 	err := b.p.CancellaInCoda(context.Background())
 	if !errors.Is(err, ErrLucchetto) || causa(err) != "lucchetto" {
 		t.Fatalf("errore %v, causa %q", err, causa(err))
+	}
+}
+
+// Difetto 6a della 120 (slice 139): ConLucchettiESvuota prende i lucchetti nell'ordine del giro e del backup, prima le
+// cancellazioni e poi mu. Mentre aspetta un backup che legge l'archivio non tiene mu: un caricamento va avanti (con
+// l'ordine invertito della vecchia CancellaInCodaConLucchetto resterebbe fermo). Finito il backup entra, esegue dentro
+// e svuota la coda.
+func TestConLucchettiESvuotaOrdineDeiLucchetti(t *testing.T) {
+	b := bancoPulizia(t)
+	k := b.oggetto(t, "foto inventata da eliminare")
+	b.accoda(t, k)
+	libera, fatto := tieniLettura(t, b.a)
+	entrato := make(chan struct{})
+	finito := make(chan error, 1)
+	go func() {
+		svuotata, err := b.p.ConLucchettiESvuota(context.Background(), func() error { close(entrato); return nil })
+		finito <- errors.Join(svuotata, err)
+	}()
+	time.Sleep(100 * time.Millisecond)
+	select {
+	case <-entrato:
+		t.Fatal("è entrata mentre il backup legge l'archivio")
+	default:
+	}
+	salvato := make(chan error, 1)
+	go func() { _, err := b.a.Salva([]byte("caricamento durante l'attesa")); salvato <- err }()
+	select {
+	case err := <-salvato:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("un caricamento aspetta l'eliminazione che aspetta il backup: l'ordine dei lucchetti è invertito (6a)")
+	}
+	rilascia(t, libera, fatto)
+	select {
+	case err := <-finito:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("finito il backup l'eliminazione non entra")
+	}
+	if presente(t, filepath.Join(b.media, k)) || len(b.coda(t)) != 0 {
+		t.Error("la coda non è stata svuotata")
+	}
+}
+
+// Mentre dentro gira (la transazione dell'eliminazione) i lucchetti sono presi: un backup e il giro della pulizia
+// aspettano; finito, ripartono.
+func TestConLucchettiESvuotaTieneILucchetti(t *testing.T) {
+	b := bancoPulizia(t)
+	dentro, esci := make(chan struct{}), make(chan struct{})
+	finito := make(chan error, 1)
+	go func() {
+		_, err := b.p.ConLucchettiESvuota(context.Background(), func() error { close(dentro); <-esci; return nil })
+		finito <- err
+	}()
+	<-dentro
+	var una sync.Once
+	libera := func() { una.Do(func() { close(esci) }) }
+	defer libera() // anche quando il test cade: l'eliminazione finisce e il giro appeso riparte
+	ctx, annulla := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer annulla()
+	if err := b.a.SenzaCancellazioni(ctx, func() error { return nil }); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("il backup non aspetta l'eliminazione: %v", err)
+	}
+	// Il giro in una goroutine, con un tempo massimo: senza il lucchetto delle cancellazioni resterebbe appeso a mu
+	// (che non guarda il contesto), e il test cade subito invece di aspettare il limite di go test.
+	ctx2, annulla2 := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer annulla2()
+	giro := make(chan error, 1)
+	go func() { giro <- b.p.CancellaInCoda(ctx2) }()
+	select {
+	case err := <-giro:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("il giro non aspetta l'eliminazione: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		libera()
+		if err := <-giro; err != nil { // il giro appeso riparte
+			t.Logf("giro dopo l'attesa: %v", err)
+		}
+		t.Fatal("il giro resta appeso all'archivio invece di aspettare le cancellazioni con il contesto")
+	}
+	libera()
+	if err := <-finito; err != nil {
+		t.Fatal(err)
+	}
+	if err := b.a.SenzaCancellazioni(context.Background(), func() error { return nil }); err != nil {
+		t.Errorf("dopo l'eliminazione il backup non riparte: %v", err)
+	}
+}
+
+// Un errore di dentro torna com'è e la coda non si svuota; un panico dello svuotamento non è un errore di dentro (quello
+// che dentro ha fatto resta) ma torna come svuotata; dopo un import senza backup verificato lo svuotamento lascia la
+// coda senza errore.
+func TestConLucchettiESvuotaErrori(t *testing.T) {
+	b := bancoPulizia(t)
+	k := b.oggetto(t, "foto inventata in coda")
+	b.accoda(t, k)
+	guasto := errors.New("dentro guasto")
+	svuotata, err := b.p.ConLucchettiESvuota(context.Background(), func() error { return guasto })
+	if !errors.Is(err, guasto) || svuotata != nil {
+		t.Errorf("errore di dentro: %v %v", svuotata, err)
+	}
+	if !presente(t, filepath.Join(b.media, k)) || len(b.coda(t)) != 1 {
+		t.Error("con dentro guasto la coda è stata svuotata")
+	}
+	b.p.dopoEliminazione = func() { panic("svuotamento rotto") }
+	svuotata, err = b.p.ConLucchettiESvuota(context.Background(), func() error { return nil })
+	if err != nil || svuotata == nil || strings.Contains(svuotata.Error(), "svuotamento rotto") {
+		t.Errorf("panico dello svuotamento: %v %v (atteso un errore senza il testo del panico)", svuotata, err)
+	}
+	b.p.dopoEliminazione = nil
+	if len(b.coda(t)) != 1 {
+		t.Error("il panico ha toccato la coda")
+	}
+	b.importato(t)
+	svuotata, err = b.p.ConLucchettiESvuota(context.Background(), func() error { return nil })
+	if err != nil || svuotata != nil {
+		t.Errorf("dopo un import: %v %v", svuotata, err)
+	}
+	if !presente(t, filepath.Join(b.media, k)) || len(b.coda(t)) != 1 {
+		t.Error("dopo un import senza backup la coda è stata svuotata")
 	}
 }

@@ -1,0 +1,373 @@
+package buste
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/media"
+)
+
+// L'eliminazione definitiva dal cestino, il motore (slice 139, T4.11; RIP-S-53 parte «motore», OPS-17 parte «chi la
+// usa», D-11, D-121), come Trash.purge/4 dello standalone a go-baseline (lib/gestrip_standalone/trash.ex), senza pagina
+// né rotta (la 140). Irreversibile: ogni dubbio è un «no», con un errore che dice quale.
+//
+// L'ordine, lo stesso dello standalone:
+//  1. fuori da transazioni e lucchetti: la conferma, la famiglia, la busta nel cestino, la finestra scaduta (giorni di
+//     calendario del negozio, come countdown/3 della 137: oggi − giorno del cestinamento ≥ GiorniCestino), poi la prova
+//     del backup (db.ProvaBackupDopo, cioè BackupVerificatoDopo(cancellata_il) con la riga usata): l'ultima verifica
+//     riuscita sulla chiavetta, catturata dopo il cestinamento, con l'archivio al suo posto e lo SHA-256 ricalcolato
+//     leggendo tutto l'archivio (qualche GB: per questo fuori, come verify_after prima della transazione);
+//  2. i lucchetti dei media nell'ordine del giro (media.Pulizia.ConLucchettiESvuota: cancellazioni, poi archivio; difetto
+//     6a), poi una transazione immediata che **ricontrolla tutto**: la busta ancora nel cestino con la stessa data
+//     (un ripristino o un nuovo cestinamento nel frattempo annullano), la finestra riletta (cambiata nel frattempo
+//     annulla), la riga del registro usata (ProvaBackup.AncoraValida: ancora l'ultima, archivio ancora lo stesso file);
+//  3. nella transazione: le chiavi dei media della busta, poi **ogni** tabella figlia (figlieBusta, D-121: anche quelle
+//     che lo standalone non ha, e i messaggi in uscita invece del SET NULL dello schema), le righe di emergenza
+//     staccate con i loro dati fiscali, la busta (con la guardia sulla data del cestino), il cliente se non ha altre
+//     buste (anche nel cestino), le chiavi in coda (media.Accoda), la riga repair.purged con la data del cestino, la
+//     finestra, l'impronta e l'ora di cattura del backup e quante chiavi in coda. Un errore qualsiasi annulla tutto,
+//     anche l'audit;
+//  4. dopo il commit, con i lucchetti ancora presi, la coda si svuota (delete_pending_while_locked/0): un suo errore non
+//     disfa l'eliminazione e torna in Eliminazione.Svuotamento; la coda la finisce il giro dopo.
+//
+// Nessuna eliminazione automatica a tempo (domanda C): la chiama solo il titolare (la rotta della 140).
+
+// Gli errori dell'eliminazione: ogni «no» ha il suo, e nessuno cancella niente. MessaggioEliminazione dà il testo dello
+// standalone per la pagina (la 140).
+var (
+	// ErrConfermaEliminazione: manca la conferma (:confirmation_required).
+	ErrConfermaEliminazione = errors.New("buste: eliminazione definitiva senza conferma")
+	// ErrNienteDaEliminare: famiglia sconosciuta, id non positivo, busta che non c'è o fuori dal cestino (:not_found).
+	ErrNienteDaEliminare = errors.New("buste: niente da eliminare nel cestino")
+	// ErrFinestraNonScaduta: la finestra del cestino non è ancora passata, anche riletta dentro la transazione
+	// (:not_eligible).
+	ErrFinestraNonScaduta = errors.New("buste: la finestra del cestino non è ancora scaduta")
+	// ErrSenzaBackupVerificato: nessun backup verificato sulla chiavetta nel registro (:missing).
+	ErrSenzaBackupVerificato = errors.New("buste: nessun backup verificato sulla chiavetta")
+	// ErrBackupPrecedente: l'ultimo backup verificato sulla chiavetta è catturato prima del cestinamento o nello stesso
+	// istante (:stale).
+	ErrBackupPrecedente = errors.New("buste: l'ultimo backup verificato precede il cestinamento")
+	// ErrBackupNonVerificabile: il backup non si può verificare (:unverifiable): archivio sparito o cambiato, registro
+	// illeggibile, orologio che non torna, la riga usata non più valida dentro la transazione. La causa è unita
+	// (errors.Is con db.ErrArchivioCambiato, db.ErrOrologioBackup, db.ErrProvaCambiata).
+	ErrBackupNonVerificabile = errors.New("buste: il backup non è verificabile")
+	// ErrCambiataNelFrattempo: fra il controllo e la transazione la busta è stata ripristinata, rimessa nel cestino o
+	// eliminata (:changed).
+	ErrCambiataNelFrattempo = errors.New("buste: la busta è cambiata durante l'eliminazione")
+	// ErrSenzaCodaMedia: le buste non hanno la pulizia dei media (ConPulizia) o ne hanno una con un altro archivio: senza
+	// i suoi lucchetti non si elimina.
+	ErrSenzaCodaMedia = errors.New("buste: eliminazione definitiva senza la coda dei media")
+)
+
+// I messaggi dello standalone (trash_live.ex, evento purge).
+const (
+	MsgFinestraNonScaduta    = "La finestra non è ancora scaduta."
+	MsgServeBackupVerificato = "Serve un backup verificato dopo il cestinamento."
+	MsgBackupPrecedente      = "Il backup verificato precede il cestinamento."
+	MsgBackupNonVerificabile = "Il backup non è verificabile."
+)
+
+// MessaggioEliminazione è il testo che la pagina mostra per un errore dell'eliminazione, come la clausola else
+// dell'evento purge di TrashLive: i quattro rifiuti hanno il loro messaggio, gli altri ("" ) nessuno (lo standalone
+// li ignora). Va scelto con errors.Is, nell'ordine, perché un errore porta anche la sua causa.
+func MessaggioEliminazione(err error) string {
+	switch {
+	case errors.Is(err, ErrFinestraNonScaduta):
+		return MsgFinestraNonScaduta
+	case errors.Is(err, ErrSenzaBackupVerificato):
+		return MsgServeBackupVerificato
+	case errors.Is(err, ErrBackupPrecedente):
+		return MsgBackupPrecedente
+	case errors.Is(err, ErrBackupNonVerificabile):
+		return MsgBackupNonVerificabile
+	}
+	return ""
+}
+
+// azioneEliminata è la riga d'audit dell'eliminazione ("#{family}.purged").
+const azioneEliminata = "repair.purged"
+
+// cosaFiglia è quello che l'eliminazione fa delle righe di una tabella figlia.
+type cosaFiglia int
+
+const (
+	// cancellaFiglia: le righe della busta si cancellano.
+	cancellaFiglia cosaFiglia = iota
+	// staccaFiglia: le righe restano, con il riferimento alla busta a NULL.
+	staccaFiglia
+)
+
+// figliaBusta è una colonna dello schema che nomina una busta, e cosa ne fa l'eliminazione.
+type figliaBusta struct {
+	tabella, colonna string
+	cosa             cosaFiglia
+}
+
+// figlieBusta sono **tutte** le colonne dello schema che nominano una busta con una chiave esterna (D-121), nell'ordine
+// in cui si toccano (gli eventi dell'avviso prima dei messaggi in uscita che nominano). Una tabella nuova con un
+// riferimento alle buste va aggiunta qui: TestFiglieBustaCopronoLoSchema legge lo schema delle migrazioni e fallisce
+// per ogni chiave esterna verso buste (e ogni colonna con «busta» nel nome) che non è qui né fra le escluse con il
+// perché. Lo standalone (purge_dependents/2) tocca: foto, eventi di firma, preventivo e avviso, messaggi, solleciti,
+// messaggi in uscita, righe di emergenza; il resto è solo del Go (o lì andava via con la chiave esterna).
+var figlieBusta = []figliaBusta{
+	{"invii_foto", "busta_id", cancellaFiglia},           // solo Go (0015): gli invii delle foto
+	{"giri_artigiani", "busta_id", cancellaFiglia},       // solo Go (0019): i giri dagli artigiani
+	{"eventi_avviso_pronta", "busta_id", cancellaFiglia}, // ready_notice_events
+	{"messaggi_in_uscita", "busta_id", cancellaFiglia},   // outgoing_messages; D-121: non il SET NULL dello schema
+	{"messaggi_buste", "busta_id", cancellaFiglia},       // repair_messages
+	{"solleciti_artigiani", "busta_id", cancellaFiglia},  // artisan_reminders
+	{"eventi_preventivo", "busta_id", cancellaFiglia},    // quote_decision_events
+	{"eventi_firma_consegna", "busta_id", cancellaFiglia},
+	{"iscrizioni_telegram", "busta_id", cancellaFiglia},  // telegram_subscriptions (nello standalone via con la chiave esterna)
+	{"token_telegram", "busta_id", cancellaFiglia},       // telegram_link_tokens (idem)
+	{"versioni_stato_buste", "busta_id", cancellaFiglia}, // solo Go: il contatore dei cambi di stato
+	{"dettati_addestramento", "busta_id", cancellaFiglia},
+	{"foto_buste", "busta_id", cancellaFiglia},    // repair_photos
+	{"righe_emergenza", "busta_id", staccaFiglia}, // emergency_entries: i dati fiscali restano (nome, importi)
+}
+
+// sqlChiaviMediaBusta sono gli oggetti dell'archivio che la busta usa: le foto, la firma attuale e quelle degli eventi
+// di firma (purge_dependents(:repair)). Si cancellano solo quando nessun'altra riga li usa (la coda).
+const sqlChiaviMediaBusta = `SELECT chiave FROM foto_buste WHERE busta_id = ?1
+	UNION SELECT firma_chiave FROM buste WHERE id = ?1 AND firma_chiave IS NOT NULL
+	UNION SELECT chiave FROM eventi_firma_consegna WHERE busta_id = ?1
+	ORDER BY 1`
+
+// sqlBustaDaEliminare legge la data del cestino e il cliente della busta, anche nel cestino (eligible_row/3 e il
+// ricontrollo di purge_transaction/6, con with_discarded).
+const sqlBustaDaEliminare = `SELECT cancellata_il, cliente_id FROM buste WHERE id = ?`
+
+// sqlEliminaBusta toglie la busta solo se è ancora nel cestino con la stessa data.
+const sqlEliminaBusta = `DELETE FROM buste WHERE id = ?1 AND cancellata_il = ?2`
+
+// sqlClienteOrfano è purge_orphan_parent(:repair): il cliente va via solo se non ha altre buste, anche nel cestino
+// (una busta nel cestino si può ancora ripristinare e vuole il suo cliente).
+const sqlClienteOrfano = `DELETE FROM clienti WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM buste WHERE cliente_id = ?1)`
+
+// Eliminazione è l'esito di un'eliminazione riuscita.
+type Eliminazione struct {
+	ID int64
+	// MediaInCoda è quante chiavi dell'archivio sono andate in coda (media_objects_queued).
+	MediaInCoda int
+	// ClienteEliminato: il cliente non aveva altre buste ed è andato via con lei.
+	ClienteEliminato bool
+	// Svuotamento è l'errore dello svuotamento della coda dopo il commit (nil se svuotata o in attesa del backup dopo
+	// un import): l'eliminazione è fatta lo stesso, la coda la finisce il giro della pulizia.
+	Svuotamento error
+}
+
+// ConPulizia dà alle buste la pulizia dei media (lo stesso archivio di ConFoto): l'eliminazione definitiva ne prende i
+// lucchetti e ne svuota la coda. Senza, l'eliminazione rifiuta (ErrSenzaCodaMedia).
+func (b *Buste) ConPulizia(p *media.Pulizia) *Buste {
+	b.pulizia = p
+	return b
+}
+
+// bustaNelCestino è la busta da eliminare: la data del cestino com'è scritta e il cliente.
+type bustaNelCestino struct {
+	cancellata string
+	quando     time.Time
+	cliente    int64
+}
+
+func leggiBustaNelCestino(ctx context.Context, q lettore, id int64) (bustaNelCestino, bool, error) {
+	var (
+		v          bustaNelCestino
+		cancellata sql.NullString
+	)
+	err := q.QueryRowContext(ctx, sqlBustaDaEliminare, id).Scan(&cancellata, &v.cliente)
+	if errors.Is(err, sql.ErrNoRows) {
+		return bustaNelCestino{}, false, nil
+	}
+	if err != nil {
+		return bustaNelCestino{}, false, err
+	}
+	if !cancellata.Valid {
+		return bustaNelCestino{}, false, nil
+	}
+	v.cancellata = cancellata.String
+	if v.quando, err = time.Parse(db.FormatoIstante, v.cancellata); err != nil {
+		return bustaNelCestino{}, false, fmt.Errorf("buste: data del cestino illeggibile: %w", err)
+	}
+	return v, true, nil
+}
+
+// finestraScaduta è eligible?/3: i giorni di calendario del negozio fra il cestinamento e adesso sono almeno la
+// finestra. Una data del cestino nel futuro (un orologio tornato indietro) non è mai scaduta.
+func finestraScaduta(adesso, cancellata time.Time, finestra int64) bool {
+	return int64(clock.DataDi(adesso).Sub(clock.DataDi(cancellata))) >= finestra
+}
+
+// rifiutoProva traduce l'esito della prova del backup nel suo errore.
+func rifiutoProva(esito db.EsitoProva, err error) error {
+	if err != nil {
+		return errors.Join(ErrBackupNonVerificabile, err)
+	}
+	switch esito {
+	case db.ProvaValida:
+		return nil
+	case db.ProvaAssente:
+		return ErrSenzaBackupVerificato
+	case db.ProvaPrecedente:
+		return ErrBackupPrecedente
+	case db.ProvaArchivioAssente:
+		return fmt.Errorf("%w: l'archivio dell'ultimo backup verificato non c'è (chiavetta tolta?)", ErrBackupNonVerificabile)
+	case db.ProvaFutura:
+		// La finestra è scaduta per l'orologio del negozio ma il cestinamento è nel futuro per quello del registro: i
+		// due orologi non tornano.
+		return errors.Join(ErrBackupNonVerificabile, fmt.Errorf("%w: cestinamento nel futuro del registro", db.ErrOrologioBackup))
+	}
+	return fmt.Errorf("%w: esito %d sconosciuto", ErrBackupNonVerificabile, esito)
+}
+
+// EliminaDefinitivamente è Trash.purge(famiglia, id, contesto, confirmed: confermata). Vedi il commento in cima al file
+// per l'ordine dei controlli. Ogni errore non cancella niente e non scrive l'audit, tranne Eliminazione.Svuotamento, che
+// arriva dopo il commit. Il ruolo (solo il titolare) lo decide la rotta.
+func (b *Buste) EliminaDefinitivamente(ctx context.Context, famiglia FamigliaCestino, id int64, c audit.Contesto, confermata bool) (Eliminazione, error) {
+	if !confermata {
+		return Eliminazione{}, ErrConfermaEliminazione
+	}
+	if _, ok := famigliaDi(famiglia); !ok || famiglia != FamigliaBuste || id < 1 {
+		return Eliminazione{}, ErrNienteDaEliminare
+	}
+	if b.pulizia == nil || (b.archivio != nil && b.archivio != b.pulizia.Archivio()) {
+		return Eliminazione{}, ErrSenzaCodaMedia
+	}
+	adesso, _ := b.adesso()
+	prima, ok, err := leggiBustaNelCestino(ctx, b.d.Lettura, id)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if !ok {
+		return Eliminazione{}, ErrNienteDaEliminare
+	}
+	finestra, err := b.GiorniCestino(ctx)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if !finestraScaduta(adesso, prima.quando, finestra) {
+		return Eliminazione{}, ErrFinestraNonScaduta
+	}
+	// Fuori da transazioni e lucchetti: rilegge tutto l'archivio.
+	prova, esito, err := db.ProvaBackupDopo(ctx, b.d.Lettura, prima.quando)
+	if err := rifiutoProva(esito, err); err != nil {
+		return Eliminazione{}, err
+	}
+	if b.traProvaETransazione != nil {
+		b.traProvaETransazione()
+	}
+	var e Eliminazione
+	svuotata, err := b.pulizia.ConLucchettiESvuota(ctx, func() error {
+		var err error
+		e, err = b.eliminaNellaTransazione(ctx, id, prima, prova, c, adesso)
+		return err
+	})
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	e.Svuotamento = svuotata
+	return e, nil
+}
+
+// eliminaNellaTransazione è purge_transaction/6: ricontrolla e cancella, tutto o niente.
+func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bustaNelCestino, prova db.ProvaBackup, c audit.Contesto, adesso time.Time) (Eliminazione, error) {
+	tx, err := b.d.Scrittura.BeginTx(ctx, nil) // immediate (_txlock del DSN)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
+	dopo, ok, err := leggiBustaNelCestino(ctx, tx, id)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if !ok || dopo.cancellata != prima.cancellata || dopo.cliente != prima.cliente {
+		return Eliminazione{}, ErrCambiataNelFrattempo
+	}
+	v, salvato, err := b.impostazione(ctx, tx, ChiaveGiorniCestino)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	finestra := giorniCestinoDa(v, salvato)
+	if !finestraScaduta(adesso, dopo.quando, finestra) {
+		return Eliminazione{}, ErrFinestraNonScaduta
+	}
+	if err := prova.AncoraValida(ctx, tx, dopo.quando); err != nil {
+		return Eliminazione{}, errors.Join(ErrBackupNonVerificabile, err)
+	}
+	chiavi, err := chiaviMediaBusta(ctx, tx, id)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	for _, f := range figlieBusta {
+		q := "DELETE FROM " + f.tabella + " WHERE " + f.colonna + " = ?"
+		if f.cosa == staccaFiglia {
+			q = "UPDATE " + f.tabella + " SET " + f.colonna + " = NULL WHERE " + f.colonna + " = ?"
+		}
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return Eliminazione{}, fmt.Errorf("buste: eliminazione, %s: %w", f.tabella, err)
+		}
+	}
+	res, err := tx.ExecContext(ctx, sqlEliminaBusta, id, prima.cancellata)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if n != 1 {
+		return Eliminazione{}, ErrCambiataNelFrattempo
+	}
+	res, err = tx.ExecContext(ctx, sqlClienteOrfano, prima.cliente)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	clienti, err := res.RowsAffected()
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if err := media.Accoda(ctx, tx, chiavi, adesso); err != nil {
+		return Eliminazione{}, err
+	}
+	dati := map[string]any{
+		"deleted_at":           prima.cancellata,
+		"retention_days":       finestra,
+		"backup_sha256":        prova.SHA256,
+		"backup_captured_at":   prova.CatturatoIl.UTC().Format(db.FormatoIstante),
+		"media_objects_queued": len(chiavi),
+	}
+	if err := b.reg.Scrivi(ctx, tx, c, azioneEliminata, string(FamigliaBuste), id, "ok", dati); err != nil {
+		return Eliminazione{}, err
+	}
+	if err := b.provaPrimaDelCommit(tx); err != nil {
+		return Eliminazione{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Eliminazione{}, err
+	}
+	return Eliminazione{ID: id, MediaInCoda: len(chiavi), ClienteEliminato: clienti == 1}, nil
+}
+
+// chiaviMediaBusta sono le chiavi di sqlChiaviMediaBusta, senza ripetizioni (UNION).
+func chiaviMediaBusta(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	rr, err := tx.QueryContext(ctx, sqlChiaviMediaBusta, id)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rr.Close() }()
+	var v []string
+	for rr.Next() {
+		var k string
+		if err := rr.Scan(&k); err != nil {
+			return nil, err
+		}
+		v = append(v, k)
+	}
+	return v, rr.Err()
+}
