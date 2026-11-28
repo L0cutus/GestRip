@@ -1,0 +1,21 @@
+{{/* Impostazioni › «Cestino» (slice 138, RIP-S-54, ADM-14, cestino_durata.go), come TrashConfigLive dello standalone
+senza LiveView: il titolo e la frase, il modulo #trash-form con «Giorni di recupero» (number, min e max, l'errore sotto
+il campo come core_components) e «Salva», il rimando alla pagina «🗑 Cestino». Il valore è quello di adesso o, dopo un
+rifiuto, quello mandato. data-invio-unico: un doppio tocco manda un invio solo, come phx-submit. */}}
+{{define "cestino_durata"}}{{template "testa" .}}<main class="gs-page">
+{{template "schede" .}}<div>
+<h1>Cestino</h1>
+<p class="sotto">Per quanti giorni un elemento cestinato resta contrassegnato come recuperabile. Scaduta la finestra non viene cancellato da solo: resta nel cestino, intero, e diventa soltanto candidato a una cancellazione definitiva, che è un atto del titolare.</p>
+</div>
+{{with .Dati}}<form id="trash-form" action="/settings/cestino" method="post" class="cestino-durata" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<div class="fieldset">
+<label for="trash_retention_days"><span class="label">Giorni di recupero</span>
+<input type="number" id="trash_retention_days" name="trash[retention_days]" value="{{.Valore}}" min="{{.Minimo}}" max="{{.Massimo}}"></label>
+{{template "erroriCampo" .Errori}}</div>
+<button type="submit">Salva</button>
+</form>
+{{end}}<p class="sotto cestino-durata-rimando">Il cestino è in <a href="/cestino">🗑 Cestino</a>.</p>
+</section>
+</main>
+{{template "coda" .}}{{end}}

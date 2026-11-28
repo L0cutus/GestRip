@@ -288,6 +288,7 @@ func costruisciInterna(d Dipendenze, extra func(*facciaWeb, *http.ServeMux)) (ht
 	f.registraPromemoria(mux)
 	f.registraBackup(mux)
 	f.registraCestino(mux)
+	f.registraCestinoDurata(mux)
 	f.registraGuscio(mux)
 	if extra != nil {
 		extra(f, mux)

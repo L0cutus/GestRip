@@ -449,6 +449,9 @@ body:has(.gs-viewer-frame:target){overflow:hidden;}
 .cestino-unita { font-size: .875rem; text-transform: uppercase; opacity: .6; }
 .cestino-scaduta { padding: .125rem .5rem; border-radius: 999px; background: #f59e0b; color: #1f2937; font-size: .875rem; font-weight: 600; }
 .cestino-voce button { min-height: 2.75rem; }
+.cestino-durata { max-width: 24rem; margin-top: 1rem; }
+.cestino-durata button { margin-top: 1rem; }
+.cestino-durata-rimando { margin-top: 1.5rem; }
 .titolo-firma { font-size: 1.5rem; }
 .riquadro-firma-pad { width: 100%; margin-top: 1rem; border: 2px dashed var(--color-base-300); border-radius: .5rem; background: #fff; }
 .riquadro-firma-pad canvas { display: block; border-radius: .5rem; }

@@ -98,6 +98,11 @@ della sezione «Backup: figure mancanti».
   «Riportare questo elemento fra quelli attivi?» e dice «Ripristinato.»: la busta torna com'era in liste, ricerca e
   contatori, anche dopo la finestra; il dettato raccolto e le notifiche Telegram spente non tornano. *(Per il
   capitolo 12 «Cestino e conservazione delle foto», 146.)*
+- (138) Impostazioni › «Cestino» (solo il titolare): «Giorni di recupero», da 1 a 365, 30 se non lo cambi. «Salva»
+  dice «Impostazioni salvate.» (anche se il numero è lo stesso: il registro attività lo annota) e da subito la pagina
+  «🗑 Cestino» e la domanda di «Sposta nel cestino» usano il numero nuovo; fuori dai limiti «deve essere fra 1 e 365
+  giorni» e non cambia niente. Cambiare i giorni non cancella niente: cambia solo quando una busta diventa
+  eliminabile. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

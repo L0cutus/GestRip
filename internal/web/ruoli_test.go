@@ -232,7 +232,9 @@ var tabellaPermessi = []struct {
 	{"evento set_role (UsersLive)", "POST /settings/utenti/{id}/ruolo", soloTitolare, "ACC-11", ""},
 	{"evento invite (UsersLive)", "POST /settings/utenti/invita", soloTitolare, "ACC-07", ""},
 	{"evento reissue (UsersLive)", "POST /settings/utenti/{id}/nuovo-link", soloTitolare, "ACC-08", ""},
-	{"live /settings/cestino", "", soloTitolare, "RIP-S-54", ""},
+	// La durata del cestino (slice 138): live /settings/cestino e l'evento save di TrashConfigLive.
+	{"live /settings/cestino", "GET /settings/cestino", soloTitolare, "RIP-S-54", ""},
+	{"evento save (TrashConfigLive)", "POST /settings/cestino", soloTitolare, "ADM-14", ""},
 	{"live /settings/retention-foto", "", soloTitolare, "ADM-15", ""},
 	// Rotte del titolare (pipeline :require_owner_user).
 	{"GET /audit/export.csv", "", soloTitolare, "ADM-18", ""},

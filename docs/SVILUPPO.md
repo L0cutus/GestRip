@@ -3599,7 +3599,7 @@ Via del coordinatore del 17/11, tutto approvato:
   Riuscita: la home con «Busta spostata nel cestino.»; busta che non c'è o già nel cestino: la home con «Busta non spostata
   nel cestino.»; guasto: la scheda con lo stesso messaggio. La conferma: «Spostare la busta N nel cestino? Resta
   recuperabile per X giorni.» con il numero visibile (D-64) e `trash.retention_days` (assente o fuori da 1–365: 30; la
-  pagina che la cambia è della 138).
+  pagina che la cambia è della 138, sotto).
 - **Dettati (domanda L del piano T4.11, nota 11):** lo spostamento cancella il dettato subito, anche dopo un import senza
   backup (è un'azione di una persona, come l'esclusione di un cliente); il giro giornaliero `ScadenzaDettati` cancella anche
   i dettati delle buste già nel cestino (le importate), **sotto gli stessi blocchi** della D-110: dopo un import niente
@@ -3635,6 +3635,21 @@ Via del coordinatore del 17/11, tutto approvato:
   `"sale"` (solo titolare) lì, «Vendita» in `tipiCestino` e la riga `POST /cestino/sale/{id}/ripristina` in
   `tabellaPermessi`; ordine, giorni e pagina non cambiano. Le due query del cestino sono eccezioni del test statico
   (leggono e scrivono proprio le righe con `cancellata_il IS NOT NULL`).
+- **Durata del cestino (slice 138, RIP-S-54, ADM-14):** `internal/buste/cestino_durata.go` (`SalvaGiorniCestino`),
+  `internal/web/cestino_durata.go` e `pagine/cestino_durata.html`. Chi decide: **lo standalone** (`Trash.Config.put/2`,
+  `TrashConfigLive`). `GET` e `POST /settings/cestino`, `rottaConGuscio`, `soloTitolare`; scheda «Cestino» (compare da sola
+  con la rotta). **Una sola lettura:** `GiorniCestino` (la 136) per la pagina delle impostazioni, la conferma della scheda e
+  `/cestino`, a ogni richiesta: il valore nuovo vale dalla pagina dopo. **Salvataggio:** campo `trash[retention_days]`
+  (l'ultimo valore); non mandato = il valore di adesso; vuoto o di soli spazi «Campo obbligatorio.»; non un intero
+  (`\A[+-]?[0-9]+\z`, quindi niente spazi ai bordi) o una lista «Valore non valido.»; fuori da 1–365, anche oltre i 64
+  bit, «deve essere fra 1 e 365 giorni». Un rifiuto ridisegna (200) con il valore mandato e l'errore sotto il campo, niente
+  scritto. Accettato: la chiave **solo se cambia** (scritta come intero: «+007» → «7») e **sempre** `trash.configured`
+  (risorsa `trash`, id `config`, `{"changed": ["retention_days"]}` o `{"changed": []}`), nella stessa transazione; poi la
+  pagina con «Impostazioni salvate.». Un valore salvato rovinato si legge 30 e salvare 30 sopra non lo riscrive (come lo
+  standalone). Un modulo senza la mappa `trash[…]` (o con `trash`/`trash[]`) torna alla pagina senza scrivere né dire niente
+  (il catch-all dello standalone); un guasto «Impostazioni non salvate: riprova.» (solo Go, il testo dei promemoria), nel
+  registro solo il tipo. **Banco:** browser `cestino-durata` (con qualunque dato: vista, 45, 45 di nuovo, `/cestino` con 45,
+  366 e 0 rifiutati, tre righe d'audit) che **rimette 30** alla fine; HTTP `cestino-durata-dipendente` (302 a /).
 - **Limiti noti del test statico:** non vede le query costruite con `fmt.Sprintf` (o altri modi che non sono stringhe e
   `+`), prende per buono un filtro scritto dentro un commento SQL, e non guarda le query solo sulle tabelle figlie
   (`foto_buste`, `dettati_addestramento`, `messaggi_in_uscita`…): quelle ricevono l'id della busta da una lettura già

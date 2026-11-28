@@ -64,6 +64,9 @@ type Buste interface {
 	// La pagina «🗑 Cestino» e il ripristino (slice 137, cestino_pagina.go).
 	Cestino(ctx context.Context) (buste.Cestino, error)
 	RipristinaDalCestino(ctx context.Context, famiglia buste.FamigliaCestino, id int64, c audit.Contesto) error
+	// La durata del cestino nelle impostazioni (slice 138, cestino_durata.go).
+	GiorniCestino(ctx context.Context) (int64, error)
+	SalvaGiorniCestino(ctx context.Context, v buste.ValoreGiorniCestino, c audit.Contesto) (string, error)
 	GemelleAperteDi(ctx context.Context, codice string) (*buste.GemelleAperte, error)
 	Crea(ctx context.Context, a buste.Accettazione, c audit.Contesto) (buste.Creata, error)
 	ApriScheda(ctx context.Context, id string, c audit.Contesto) (buste.Scheda, error)

@@ -4393,6 +4393,92 @@ async function paginaCestino(page, {base, app, busta, cerca, lavorazione, lavora
   o['rimessa.messaggio'] = await messaggio(page);
 }
 
+// cestino-durata (slice 138, RIP-S-54, ADM-14): Impostazioni › «Cestino» del titolare (/settings/cestino) nelle due app, con
+// qualunque dato (la pagina non dipende dalle buste). La pagina: scheda aperta, titolo, frase, «Giorni di recupero» (number, 1–365)
+// con 30, «Salva», il rimando a «🗑 Cestino». Poi un salvataggio valido (45: «Impostazioni salvate.», il valore riletto dopo il
+// ricaricamento), lo stesso valore di nuovo (lo stesso messaggio; l'audit c'è lo stesso), la pagina /cestino con la frase dei 45
+// giorni, e due rifiuti (366 e 0, con la convalida del browser spenta: decide il server) con «deve essere fra 1 e 365 giorni» sotto
+// il campo, il valore mandato nel campo e, ricaricando, ancora 45. Le righe trash.configured si contano prima e dopo: tre per
+// vista (45, 45 di nuovo, il ripristino; i rifiuti non scrivono). ALLA FINE RIMETTE 30 (finally), così `cestino` e gli altri
+// scenari trovano la finestra di sempre. Lo standalone salva con un evento LiveView e resta sulla pagina; il Go con un POST e il
+// redirect alla pagina (o la pagina ridisegnata dopo un rifiuto): stesso percorso, stessi testi.
+async function cestinoDurata(page, {base, app, vista}, o) {
+  page.__app = app;
+  const pagina = async () => {
+    await page.goto(`${base}/settings/cestino`);
+    await pronta(page, app);
+  };
+  const campo = () => page.locator('#trash-form [name="trash[retention_days]"]');
+  const registro = async () => {
+    const n = await contaRegistro(page, base, 'trash.configured');
+    await pronta(page, app);
+    return n;
+  };
+  const salva = async (v, attesa) => {
+    await pagina();
+    await page.locator('#trash-form').evaluate(f => { f.noValidate = true; });
+    await campo().fill(v);
+    await page.locator('#trash-form button').click();
+    if (attesa) await page.locator(SEL_INFO, {hasText: attesa}).first().waitFor();
+    else await page.locator('#trash-form', {hasText: 'deve essere fra'}).waitFor();
+    await pronta(page, app);
+  };
+  const errori = async () => (await page.locator('#trash-form p').allInnerTexts()).map(testo).filter(Boolean).join(' | ') || NESSUNO;
+  fa('pagina');
+  await pagina();
+  o['pagina.percorso'] = percorso(page);
+  o['pagina.titolo'] = testo(await page.locator('h1').first().innerText());
+  o['pagina.scheda'] = `${testo(await page.locator('#settings-tab-cestino').innerText())} (${await page.locator('#settings-tab-cestino').getAttribute('aria-current')})`;
+  o['pagina.frase'] = await leggi(page, 'p:has-text("Per quanti giorni un elemento cestinato")');
+  o['pagina.etichetta'] = testo(await page.locator('#trash-form .label').first().innerText());
+  o['pagina.campo'] = await campo().evaluate(e => `${e.name}:${e.type}:${e.min}:${e.max}`);
+  o['pagina.valore'] = await campo().inputValue();
+  o['pagina.errori'] = await errori();
+  o['pagina.pulsante'] = testo(await page.locator('#trash-form button').innerText());
+  o['pagina.rimando'] = await leggi(page, 'p:has-text("Il cestino è in")');
+  o['pagina.rimando-link'] = (await page.locator('p:has-text("Il cestino è in") a').getAttribute('href')) || NESSUNO;
+  const prima = await registro();
+  try {
+    fa('salva');
+    await salva('45', 'Impostazioni salvate.');
+    o['salva.messaggio'] = await messaggio(page);
+    o['salva.errore'] = await errore(page);
+    o['salva.percorso'] = percorso(page);
+    o['salva.valore'] = await campo().inputValue();
+    await pagina();
+    o['salva.ricaricata'] = await campo().inputValue();
+    fa('uguale');
+    await salva('45', 'Impostazioni salvate.');
+    o['uguale.messaggio'] = await messaggio(page);
+    o['uguale.valore'] = await campo().inputValue();
+    fa('cestino');
+    await page.goto(`${base}/cestino`);
+    await pronta(page, app);
+    o['cestino.frase'] = await leggi(page, 'p:has-text("Quello che viene cestinato")');
+    for (const v of ['366', '0']) {
+      fa(`rifiuto-${v}`);
+      await salva(v, null);
+      o[`rifiuto-${v}.errori`] = await errori();
+      o[`rifiuto-${v}.valore`] = await campo().inputValue();
+      o[`rifiuto-${v}.messaggio`] = await messaggio(page);
+      o[`rifiuto-${v}.percorso`] = percorso(page);
+    }
+    fa('ricarica');
+    await pagina();
+    o['ricarica.valore'] = await campo().inputValue();
+  } finally {
+    // Se un passo cade, l'errore dice la sua fase, non quella del ripristino.
+    const dove = fase;
+    fa('ripristino');
+    await salva('30', 'Impostazioni salvate.');
+    await pagina();
+    o['fine.valore'] = await campo().inputValue();
+    fa(dove);
+  }
+  fa('registro');
+  o['registro.trash-configured'] = String((await registro()) - prima);
+}
+
 // salva-avverti (slice 068): «📲 Salva e avverti cliente» del modulo di modifica, nelle due app, sulla
 // 40/26 (10000/25, senza QR, aperta, di nessun altro scenario): la busta va pronta dal menu dello stato,
 // il modulo ha il pulsante; un salvataggio rifiutato (descrizione vuota, con il controllo del browser
@@ -5785,7 +5871,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
-  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino,
+  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
