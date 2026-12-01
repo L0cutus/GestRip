@@ -503,6 +503,10 @@ func TestEliminaDefinitivamenteProvaDelBackup(t *testing.T) {
 	}
 }
 
+// errSegnoImport è una causa che si riconosce dal testo: il segno dell'import illeggibile (db.IstanteImport non ha un
+// errore suo), non un istante zero preso dalla guardia del registro.
+var errSegnoImport = errors.New("segno dell'import")
+
 // Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
 // Fra la prova del backup (fuori) e la transazione (dentro) tutto si ricontrolla (purge_transaction/6): la busta
 // ripristinata, ripristinata e rimessa nel cestino (un'altra data), la finestra allungata, un backup nuovo che diventa
@@ -559,6 +563,15 @@ func TestEliminaDefinitivamenteCambiaNelFrattempo(t *testing.T) {
 		{"orologio del registro andato avanti", func(t *testing.T, pe *provaElimina, _ int64, _ string) {
 			esegui(t, pe.d, `UPDATE verifiche_backup SET verificato_il = '2999-01-01T00:00:00.000000Z'`)
 		}, ErrBackupNonVerificabile, db.ErrOrologioBackup},
+		{"import dopo il backup (D-128)", func(t *testing.T, pe *provaElimina, _ int64, _ string) {
+			pe.segnoImport(t, cestinataIl.Add(2*time.Hour).Format(db.FormatoIstante))
+		}, ErrBackupNonVerificabile, db.ErrProvaCambiata},
+		{"import nel futuro (D-128)", func(t *testing.T, pe *provaElimina, _ int64, _ string) {
+			pe.segnoImport(t, "2999-01-01T00:00:00.000000Z")
+		}, ErrBackupNonVerificabile, db.ErrProvaCambiata},
+		{"ora dell'import illeggibile (D-128)", func(t *testing.T, pe *provaElimina, _ int64, _ string) {
+			pe.segnoImport(t, "2026-13-01T00:00:00.000000Z")
+		}, ErrBackupNonVerificabile, errSegnoImport},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			pe := provaEliminazione(t)
@@ -571,7 +584,11 @@ func TestEliminaDefinitivamenteCambiaNelFrattempo(t *testing.T) {
 				prima = pe.stato(t, id)
 			}
 			_, err := pe.elimina(id, scadutaIl)
-			if !errors.Is(err, c.atteso) || (c.causa != nil && !errors.Is(err, c.causa)) {
+			causa := c.causa != nil && !errors.Is(err, c.causa)
+			if c.causa == errSegnoImport {
+				causa = err == nil || errors.Is(err, db.ErrOrologioBackup) || !strings.Contains(err.Error(), errSegnoImport.Error())
+			}
+			if !errors.Is(err, c.atteso) || causa {
 				t.Fatalf("errore %v, atteso %v (%v)", err, c.atteso, c.causa)
 			}
 			pe.uguale(t, c.nome, prima, id)
@@ -720,27 +737,89 @@ func TestEliminaDefinitivamenteRifiuti(t *testing.T) {
 	pe.uguale(t, "rifiuti", prima, id)
 }
 
+// segnoImport scrive il segno dell'import dallo standalone con l'ora il (com'è scritta nel database).
+func (pe *provaElimina) segnoImport(t *testing.T, il string) {
+	t.Helper()
+	esegui(t, pe.d, `INSERT OR REPLACE INTO import_standalone (id, modalita, sha256_sorgente, byte_sorgente, importato_il)
+		VALUES (1, 'sintetico', zeroblob(32), 4096, ?)`, il)
+}
+
 // Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
-// Dopo un import senza backup verificato dopo l'import la coda dei media non si svuota (D-55): l'eliminazione riesce lo
-// stesso (il backup dopo il cestinamento c'è) e i file restano in coda per il giro dopo.
-func TestEliminaDefinitivamenteCodaDopoImport(t *testing.T) {
-	pe := provaEliminazione(t)
-	id := pe.nelCestino(t, "Cliente Prova", "333 000 0001", cestinataIl)
-	chiavi := pe.semina(t, id, "busta", "")
-	pe.backup(t, "b.tar.age", cestinataIl.Add(time.Hour))
-	esegui(t, pe.d, `INSERT INTO import_standalone (id, modalita, sha256_sorgente, byte_sorgente, importato_il)
-		VALUES (1, 'sintetico', zeroblob(32), 4096, ?)`, cestinataIl.Add(2*time.Hour).Format(db.FormatoIstante))
-	e, err := pe.elimina(id, scadutaIl)
-	if err != nil || e.Svuotamento != nil {
-		t.Fatalf("%+v %v", e, err)
-	}
-	if got := conta(t, pe.d, `SELECT count(*) FROM cancellazioni_media`); got != len(chiavi) {
-		t.Errorf("coda %d, attese %d chiavi", got, len(chiavi))
-	}
-	for _, k := range chiavi {
-		if _, err := os.Stat(filepath.Join(pe.media, k)); err != nil {
-			t.Errorf("file %s tolto prima del backup dopo l'import", k)
-		}
+// D-128: dopo un import il backup che sblocca va catturato strettamente dopo il cestinamento **e** dopo l'import (D-55;
+// una busta importata dal cestino dello standalone ha la data del cestino prima dell'import). Un backup fra i due è
+// «precede»; un segno dell'import illeggibile o nel futuro è «non verificabile»; senza import conta solo il cestinamento.
+// Quando passa, il backup dopo l'import sblocca anche la coda dei media: i file se ne vanno subito.
+func TestEliminaDefinitivamenteBackupDopoImport(t *testing.T) {
+	istante := func(d time.Duration) string { return cestinataIl.Add(d).Format(db.FormatoIstante) }
+	for _, c := range []struct {
+		nome    string
+		importo string // "" = mai importato
+		backup  time.Duration
+		rovina  string // SQL dopo il segno: un registro dell'import che non si legge
+		atteso  error
+		causa   error
+		msg     string
+	}{
+		{"mai importato", "", time.Hour, "", nil, nil, ""},
+		{"import prima del cestinamento, backup dopo il cestinamento", istante(-24 * time.Hour), time.Hour, "", nil, nil, ""},
+		{"backup dopo il cestinamento e dopo l'import", istante(2 * time.Hour), 3 * time.Hour, "", nil, nil, ""},
+		{"backup dopo il cestinamento ma prima dell'import", istante(2 * time.Hour), time.Hour, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		{"backup nello stesso istante dell'import", istante(2 * time.Hour), 2 * time.Hour, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		{"import un attimo dopo il backup", istante(time.Hour + time.Microsecond), time.Hour, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		// Revisione D-128, R3: frazioni di secondo. Il primo è il caso chiesto (con l'import troncato al secondo resta
+		// «precede» per lo stesso istante); il secondo prende il troncamento (backup fra il secondo intero e l'import).
+		{"import a +1h+500ms, backup a +1h", istante(time.Hour + 500*time.Millisecond), time.Hour, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		{"import a +1h+500ms, backup a +1h+250ms", istante(time.Hour + 500*time.Millisecond), time.Hour + 250*time.Millisecond, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		{"backup prima di tutti e due", istante(-24 * time.Hour), -time.Hour, "", ErrBackupPrecedente, nil, MsgBackupPrecedente},
+		{"ora dell'import illeggibile", "2026-13-01T00:00:00.000000Z", time.Hour, "", ErrBackupNonVerificabile, nil, MsgBackupNonVerificabile},
+		{"segno dell'import che non si legge", istante(-24 * time.Hour), time.Hour, `ALTER TABLE import_standalone RENAME TO import_standalone_via`, ErrBackupNonVerificabile, nil, MsgBackupNonVerificabile},
+		{"ora dell'import nel futuro", "2999-01-01T00:00:00.000000Z", time.Hour, "", ErrBackupNonVerificabile, db.ErrOrologioBackup, MsgBackupNonVerificabile},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			pe := provaEliminazione(t)
+			id := pe.nelCestino(t, "Cliente Prova", "333 000 0001", cestinataIl)
+			chiavi := pe.semina(t, id, "busta", "")
+			pe.backup(t, "b.tar.age", cestinataIl.Add(c.backup))
+			if c.importo != "" {
+				pe.segnoImport(t, c.importo)
+			}
+			if c.rovina != "" {
+				esegui(t, pe.d, c.rovina)
+			}
+			prima := pe.stato(t, id)
+			e, err := pe.elimina(id, scadutaIl)
+			if c.atteso == nil {
+				if err != nil || e.ID != id || e.Svuotamento != nil {
+					t.Fatalf("%+v %v", e, err)
+				}
+				if got := conta(t, pe.d, `SELECT count(*) FROM buste WHERE id = ?`, id); got != 0 {
+					t.Errorf("busta ancora lì: %d", got)
+				}
+				if got := conta(t, pe.d, `SELECT count(*) FROM cancellazioni_media`); got != 0 {
+					t.Errorf("coda %d dopo il backup dopo l'import", got)
+				}
+				for _, k := range chiavi {
+					if _, err := os.Stat(filepath.Join(pe.media, k)); !errors.Is(err, os.ErrNotExist) {
+						t.Errorf("file %s ancora lì: %v", k, err)
+					}
+				}
+				return
+			}
+			if !errors.Is(err, c.atteso) || (c.causa != nil && !errors.Is(err, c.causa)) {
+				t.Fatalf("errore %v, atteso %v (%v)", err, c.atteso, c.causa)
+			}
+			if errors.Is(err, db.ErrProvaCambiata) {
+				t.Errorf("rifiutata solo dentro la transazione, non dalla prova fuori: %v", err)
+			}
+			// Rifiutata per il segno dell'import, non per un istante zero (la guardia del registro) che lo coprirebbe.
+			if c.importo == "2026-13-01T00:00:00.000000Z" && (errors.Is(err, db.ErrOrologioBackup) || !strings.Contains(err.Error(), "segno dell'import")) {
+				t.Errorf("rifiutata per un'altra causa: %v", err)
+			}
+			if got := MessaggioEliminazione(err); got != c.msg {
+				t.Errorf("messaggio %q, atteso %q", got, c.msg)
+			}
+			pe.uguale(t, c.nome, prima, id)
+		})
 	}
 }
 

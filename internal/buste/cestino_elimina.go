@@ -20,13 +20,15 @@ import (
 // L'ordine, lo stesso dello standalone:
 //  1. fuori da transazioni e lucchetti: la conferma, la famiglia, la busta nel cestino, la finestra scaduta (giorni di
 //     calendario del negozio, come countdown/3 della 137: oggi − giorno del cestinamento ≥ GiorniCestino), poi la prova
-//     del backup (db.ProvaBackupDopo, cioè BackupVerificatoDopo(cancellata_il) con la riga usata): l'ultima verifica
-//     riuscita sulla chiavetta, catturata dopo il cestinamento, con l'archivio al suo posto e lo SHA-256 ricalcolato
+//     del backup (db.ProvaBackupDopo, cioè BackupVerificatoDopo(soglia) con la riga usata): l'ultima verifica
+//     riuscita sulla chiavetta, catturata strettamente dopo la soglia (sogliaBackup, D-128: il cestinamento e, se il
+//     database viene da un import, anche l'import, D-55), con l'archivio al suo posto e lo SHA-256 ricalcolato
 //     leggendo tutto l'archivio (qualche GB: per questo fuori, come verify_after prima della transazione);
 //  2. i lucchetti dei media nell'ordine del giro (media.Pulizia.ConLucchettiESvuota: cancellazioni, poi archivio; difetto
 //     6a), poi una transazione immediata che **ricontrolla tutto**: la busta ancora nel cestino con la stessa data
 //     (un ripristino o un nuovo cestinamento nel frattempo annullano), la finestra riletta (cambiata nel frattempo
-//     annulla), la riga del registro usata (ProvaBackup.AncoraValida: ancora l'ultima, archivio ancora lo stesso file);
+//     annulla), la soglia riletta e la riga del registro usata (ProvaBackup.AncoraValida: ancora l'ultima, ancora dopo
+//     la soglia, archivio ancora lo stesso file);
 //  3. nella transazione: le chiavi dei media della busta, poi **ogni** tabella figlia (figlieBusta, D-121: anche quelle
 //     che lo standalone non ha, e i messaggi in uscita invece del SET NULL dello schema), le righe di emergenza
 //     staccate con i loro dati fiscali, la busta (con la guardia sulla data del cestino), il cliente se non ha altre
@@ -219,11 +221,26 @@ func rifiutoProva(esito db.EsitoProva, err error) error {
 	case db.ProvaArchivioAssente:
 		return fmt.Errorf("%w: l'archivio dell'ultimo backup verificato non c'è (chiavetta tolta?)", ErrBackupNonVerificabile)
 	case db.ProvaFutura:
-		// La finestra è scaduta per l'orologio del negozio ma il cestinamento è nel futuro per quello del registro: i
-		// due orologi non tornano.
-		return errors.Join(ErrBackupNonVerificabile, fmt.Errorf("%w: cestinamento nel futuro del registro", db.ErrOrologioBackup))
+		// La finestra è scaduta per l'orologio del negozio ma il cestinamento, o l'import (D-128), è nel futuro per
+		// quello del registro: i due orologi non tornano.
+		return errors.Join(ErrBackupNonVerificabile, fmt.Errorf("%w: cestinamento o import nel futuro del registro", db.ErrOrologioBackup))
 	}
 	return fmt.Errorf("%w: esito %d sconosciuto", ErrBackupNonVerificabile, esito)
+}
+
+// sogliaBackup è l'istante dopo il quale va catturato il backup che sblocca l'eliminazione (D-128): il cestinamento e,
+// se il database viene da un import, anche l'import (D-55), cioè il più tardo dei due. L'ora dell'import è quella del
+// blocco dopo l'import (db.IstanteImport). Un segno dell'import illeggibile è ErrBackupNonVerificabile; un import nel
+// futuro lo rifiuta la prova (db.ProvaFutura fuori, db.ErrProvaCambiata dentro). Ogni dubbio: non cancella.
+func sogliaBackup(ctx context.Context, q db.Interrogatore, cancellata time.Time) (time.Time, error) {
+	importato, ok, err := db.IstanteImport(ctx, q)
+	if err != nil {
+		return time.Time{}, errors.Join(ErrBackupNonVerificabile, err)
+	}
+	if ok && importato.After(cancellata) {
+		return importato, nil
+	}
+	return cancellata, nil
 }
 
 // EliminaDefinitivamente è Trash.purge(famiglia, id, contesto, confirmed: confermata). Vedi il commento in cima al file
@@ -254,8 +271,12 @@ func (b *Buste) EliminaDefinitivamente(ctx context.Context, famiglia FamigliaCes
 	if !finestraScaduta(adesso, prima.quando, finestra) {
 		return Eliminazione{}, ErrFinestraNonScaduta
 	}
+	soglia, err := sogliaBackup(ctx, b.d.Lettura, prima.quando)
+	if err != nil {
+		return Eliminazione{}, err
+	}
 	// Fuori da transazioni e lucchetti: rilegge tutto l'archivio.
-	prova, esito, err := db.ProvaBackupDopo(ctx, b.d.Lettura, prima.quando)
+	prova, esito, err := db.ProvaBackupDopo(ctx, b.d.Lettura, soglia)
 	if err := rifiutoProva(esito, err); err != nil {
 		return Eliminazione{}, err
 	}
@@ -297,7 +318,11 @@ func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bus
 	if !finestraScaduta(adesso, dopo.quando, finestra) {
 		return Eliminazione{}, ErrFinestraNonScaduta
 	}
-	if err := prova.AncoraValida(ctx, tx, dopo.quando); err != nil {
+	soglia, err := sogliaBackup(ctx, tx, dopo.quando)
+	if err != nil {
+		return Eliminazione{}, err
+	}
+	if err := prova.AncoraValida(ctx, tx, soglia); err != nil {
 		return Eliminazione{}, errors.Join(ErrBackupNonVerificabile, err)
 	}
 	chiavi, err := chiaviMediaBusta(ctx, tx, id)

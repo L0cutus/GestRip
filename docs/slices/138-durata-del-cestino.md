@@ -224,3 +224,11 @@ il coordinatore.
    Go invece dicono «Richiesta non riconosciuta: nessuna impostazione salvata.». Ho seguito lo standalone.
 3. **Valore rovinato e 30:** come lo standalone, salvare 30 sopra un valore rovinato non lo riscrive (resta rovinato, si
    legge 30). Innocuo, ma lo segnalo.
+
+## CI
+
+Prima CI di `3aa0da1` (run 46195423205) rossa sul passo «test»: nel primo giro è caduto `TestNienteOrfani`
+(`internal/sidecar`, «aspettavo il pid del nipote», `sidecar_linux_test.go:594`), che la 138 non tocca. Il passo esce con
+1 anche se il secondo giro passa: è voluto (dal commit `010ff0f`, il secondo giro serve solo a leggere l'errore). Verde in
+locale due volte con le condizioni della CI; verde al rilancio del 01/12/2026. Test instabile in lista: voce 18 dei
+«Difetti in lista» di `docs/domande-aperte.md`.

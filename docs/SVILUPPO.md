@@ -3659,8 +3659,11 @@ Via del coordinatore del 17/11, tutto approvato:
   `purge_dependents(:repair)`, `purge_orphan_parent/2`, i messaggi dell'evento `purge` di `TrashLive`). La pagina è
   della 140. Regole:
   - **ordine:** fuori da transazioni e lucchetti conferma, famiglia, busta nel cestino, finestra scaduta (giorni di
-    calendario del negozio: oggi − giorno del cestinamento ≥ `GiorniCestino`), poi `db.ProvaBackupDopo(cancellata_il)`
-    (le regole di `BackupVerificatoDopo`, con la riga usata: rilegge tutto l'archivio). Poi i lucchetti dei media
+    calendario del negozio: oggi − giorno del cestinamento ≥ `GiorniCestino`), poi `db.ProvaBackupDopo(soglia)`
+    (le regole di `BackupVerificatoDopo`, con la riga usata: rilegge tutto l'archivio). **La soglia (D-128)** è
+    `max(cancellata_il, importato_il)`: dopo un import il backup va catturato anche dopo l'import (D-55), con l'ora letta
+    da `db.IstanteImport`, la stessa del blocco dopo l'import; segno illeggibile o nel futuro → non cancella; si ricalcola
+    anche dentro la transazione. Poi i lucchetti dei media
     (cancellazioni, poi archivio: lo stesso ordine del giro e del backup, difetto 6a chiuso) e una transazione immediata
     che **ricontrolla** la busta con la stessa data del cestino, la finestra riletta e la prova
     (`AncoraValida`: la stessa riga ancora l'ultima verifica sulla chiavetta e ancora dopo il cestinamento, l'archivio

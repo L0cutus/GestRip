@@ -308,6 +308,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    JavaScript la domanda ha solo «Salva senza foto» e la riga «Le foto si aggiungono dalla scheda dopo il salvataggio»;
    con JavaScript resta «Aggiungi foto» (vedi «Risposte già registrate»).
 
+18. **Test instabile sul runner della CI: `TestNienteOrfani` (`internal/sidecar`, CI della 138, 28/11/2026).** Caduto
+   nel primo giro della CI di `3aa0da1` (run 46195423205) con «aspettavo il pid del nipote»
+   (`sidecar_linux_test.go:594`, 20,27 s); il file non è toccato dalla 111. Verde in locale due volte con le condizioni
+   della CI (senza CGO, 4 CPU) e verde al rilancio della CI il 01/12/2026. **Raccomandazione:** guardare l'attesa del pid
+   del nipote (tempo fisso sotto carico); in lista, non corretto.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

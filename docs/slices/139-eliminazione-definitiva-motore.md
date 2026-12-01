@@ -117,7 +117,8 @@ passato vero (il registro guarda l'orologio del sistema).
   - `TestEliminaDefinitivamenteDueInsieme` (due goroutine: una riesce, una riga d'audit);
   - `TestEliminaDefinitivamenteTuttoONiente` (trigger sul cliente e sulle righe di emergenza, audit guasto, gancio prima
     del commit, attore vuoto: database, coda e file uguali);
-  - `TestEliminaDefinitivamenteRifiuti`, `TestEliminaDefinitivamenteCodaDopoImport` (D-55: eliminata, file in coda),
+  - `TestEliminaDefinitivamenteRifiuti`, `TestEliminaDefinitivamenteBackupDopoImport` (D-128, sotto; ha preso il posto di
+    `…CodaDopoImport`, il cui caso «eliminata con il backup prima dell'import, file in coda» ora è un rifiuto),
     `TestEliminaDefinitivamenteOrologioDelNegozioAvanti`, `TestMessaggioEliminazione`,
     `TestEliminaDefinitivamenteProvaValoreZero` (dalla revisione);
   - `TestFiglieBustaCopronoLoSchema`: ogni chiave esterna verso `buste` in `figlieBusta`; ogni colonna con «bust»,
@@ -216,20 +217,57 @@ non cambia niente).
   obbligatorio (e la guardia del registro rifiuta righe nel futuro);
 - le righe d'audit della busta restano, come nello standalone.
 
+## Aggiunta D-128 (regola del backup dopo l'import)
+
+Decisione del coordinatore (D-128, dubbio 2 sotto): la regola è ora **esplicita**. Il backup che sblocca va catturato
+strettamente dopo `max(cancellata_il, importato_il)`: `sogliaBackup` in `internal/buste/cestino_elimina.go` legge l'ora
+dell'import con **`db.IstanteImport`** (`internal/db/dopoimport.go`), estratta da `verificatoDopoImport`: è la **stessa
+lettura** del blocco dopo l'import (D-55, D-110), non una nuova. La soglia si calcola fuori (`ProvaBackupDopo(soglia)`) e
+di nuovo **dentro la transazione** (`AncoraValida(tx, soglia)`). Caso reale: una busta importata dal cestino dello
+standalone ha `cancellata_il` prima dell'import.
+
+- **Errori, senza testi nuovi:** backup fra cestinamento e import (o nello stesso istante dell'import) →
+  `ErrBackupPrecedente`; segno dell'import illeggibile o tabella che non si legge → `ErrBackupNonVerificabile`; import nel
+  futuro → `ErrBackupNonVerificabile` con `db.ErrOrologioBackup` (`ProvaFutura`); dentro la transazione un import cambiato
+  → `ErrBackupNonVerificabile` con `db.ErrProvaCambiata`. Database mai importato: come prima.
+- **Test:** `TestEliminaDefinitivamenteBackupDopoImport` (12 casi: mai importato, import prima del cestinamento, backup
+  dopo tutti e due → eliminata e coda dei media **svuotata**; backup fra i due, nello stesso istante dell'import, import
+  un microsecondo dopo il backup, import a +1h+500ms con il backup a +1h o a +1h+250ms, backup prima di tutti e due →
+  «precede»; ora illeggibile, tabella che non si legge,
+  ora nel futuro → «non verificabile», niente toccato, rifiuto già fuori); in `TestEliminaDefinitivamenteCambiaNelFrattempo`
+  tre casi nuovi (import dopo il backup, nel futuro, illeggibile, arrivati fra prova e transazione).
+- **Mutazioni** (`to-be-deleted-after-use/_slice-139/muta-d128.py`, `muta-d128.log`): **10, 10 uccise**, impronte finali
+  uguali. Al primo giro tre vive (errore della soglia ignorato fuori e dentro, errore di lettura del segno = mai
+  importato): le prime due rifiutavano lo stesso per la guardia dell'istante zero; uccise con il controllo della causa
+  («segno dell'import», non `ErrOrologioBackup`) e con il caso «tabella che non si legge».
+- **LSP:** `findReferences` su `IstanteImport`: due chiamanti, `verificatoDopoImport` e `sogliaBackup`.
+- **Revisione** (Opus, ~45k token, ~7 minuti; `to-be-deleted-after-use/_slice-139/rev-d128/`): 0 ALTA, 0 MEDIA, solo
+  BASSE; 10 mutazioni, 7 uccise. **R3** (`IstanteImport` troncato al secondo) e **R6** (soglia di `verificatoDopoImport`
+  spostata indietro di un'ora, lacuna già della 122) uccise dopo due test nuovi (`muta-r3-r6.log`): import a +1h+500ms
+  con backup a +1h+250ms (quello a +1h chiesto non basta, resta «precede» anche troncato) e, in
+  `TestBloccatoDopoImportEBackup`, un backup a mezz'ora prima dell'import che resta bloccato. **R8** (soglia dentro letta
+  da `b.d.Lettura` invece della transazione) lasciata: nessun test la distingue senza un import scritto proprio fra
+  l'apertura della transazione immediata e la lettura, che la transazione immediata non permette; vale la lettura nella
+  `tx`.
+
 ## Dubbi
+
+Tutti decisi con la **D-128** (coordinatore; 1 e 5 da Stefano il 29/11/2026).
 
 1. **Opposizione ai dettati persa** (rischio del piano): eliminando il cliente rimasto senza buste se ne va anche la sua
    riga in `dettati_esclusioni` (chiave esterna in cascata), come nello standalone. Se torna è un cliente nuovo, senza
-   opposizione. Lasciato com'è: è una decisione di prodotto.
+   opposizione. **Deciso (D-128, Stefano):** come lo standalone, sparisce con il cliente.
 2. **Blocco dopo l'import:** l'eliminazione chiede solo un backup dopo il cestinamento (come lo standalone e il brief),
    non anche dopo `importato_il` (D-55). Oggi nel registro ci sono solo righe del Go, quindi ogni backup sulla chiavetta è
-   per forza dopo l'import, salvo un orologio storto. Se si vuole la regola scritta, è un controllo in più.
+   per forza dopo l'import, salvo un orologio storto. Se si vuole la regola scritta, è un controllo in più. **Deciso
+   (D-128):** fatto qui, vedi «Aggiunta D-128».
 3. **`ErrProvaCambiata` dentro la transazione** (per esempio il backup della notte che arriva fra la lettura dell'archivio e
-   la transazione) dà «Il backup non è verificabile.»: riprovando passa. La 140 può volere un testo diverso o riprovare da
-   sola una volta.
+   la transazione) dà «Il backup non è verificabile.»: riprovando passa. **Deciso (D-128):** nella 140, un nuovo
+   tentativo automatico.
 4. **Chiave dei media malformata** (dati importati): `media.Accoda` la rifiuta e l'eliminazione non riesce mai per quella
-   busta (fallisce chiusa). Lo standalone la accoderebbe.
+   busta (fallisce chiusa). Lo standalone la accoderebbe. **Deciso (D-128):** resta così; la 140 lo dice con un
+   messaggio chiaro.
 5. **Messaggi in uscita senza busta** che nominano il cliente (per esempio avvisi al negozio con `busta_id` NULL) non si
-   possono trovare e restano.
+   possono trovare e restano. **Deciso (D-128, Stefano):** restano, come lo standalone (da rivedere al cutover).
 6. **Attesa del backup:** l'eliminazione aspetta, con il contesto della richiesta, un backup che sta leggendo l'archivio
-   (minuti, di notte). Per la 140: forse un timeout o un messaggio.
+   (minuti, di notte). **Deciso (D-128):** nella 140, un'attesa con un limite e un messaggio.

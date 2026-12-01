@@ -54,17 +54,32 @@ func PreparaBloccoImport(ctx context.Context, q Interrogatore) error {
 
 // verificatoDopoImport dice se non c'è niente da bloccare: nessun import, o un backup verificato dopo l'import.
 func verificatoDopoImport(ctx context.Context, q Interrogatore, modo modoRicontrollo) (bool, error) {
-	var il string
-	err := q.QueryRowContext(ctx, `SELECT importato_il FROM import_standalone`).Scan(&il)
-	if errors.Is(err, sql.ErrNoRows) {
-		return true, nil
-	}
+	t, importato, err := IstanteImport(ctx, q)
 	if err != nil {
 		return false, err
 	}
-	t, err := time.Parse(FormatoIstante, il)
-	if err != nil {
-		return false, fmt.Errorf("segno dell'import: istante illeggibile: %w", err)
+	if !importato {
+		return true, nil
 	}
 	return backupVerificatoDopo(ctx, q, t, &memoriaImport, modo)
+}
+
+// IstanteImport è l'ora dell'import dallo standalone (importato_il del segno dell'import), la stessa che guarda il
+// blocco dopo l'import (D-55, D-110); false se il database non viene da un import. Un segno illeggibile è un errore:
+// chi la usa per sbloccare una cancellazione dice «no». Un'ora nel futuro la rifiutano le regole del registro (un
+// istante nel futuro non ha backup dopo). La usa anche l'eliminazione definitiva (D-128).
+func IstanteImport(ctx context.Context, q Interrogatore) (time.Time, bool, error) {
+	var il string
+	err := q.QueryRowContext(ctx, `SELECT importato_il FROM import_standalone`).Scan(&il)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	t, err := time.Parse(FormatoIstante, il)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("segno dell'import: istante illeggibile: %w", err)
+	}
+	return t, true, nil
 }

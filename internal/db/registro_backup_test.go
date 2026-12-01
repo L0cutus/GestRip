@@ -371,6 +371,12 @@ func TestBloccatoDopoImportEBackup(t *testing.T) {
 	if b, err := bloccatoPreparato(ctx, d.Lettura); !b || err != nil {
 		t.Fatalf("backup di prima dell'import: %v %v", b, err)
 	}
+	// Fra import−1h e l'import (revisione D-128, R6): una soglia spostata indietro lo prenderebbe per buono.
+	m, shaM, nM := archivioProva(t, "archivio di mezz'ora prima dell'import")
+	registra(t, d, verificaProva(m, shaM, nM, importProva.Add(-30*time.Minute)))
+	if b, err := bloccatoPreparato(ctx, d.Lettura); !b || err != nil {
+		t.Fatalf("backup di mezz'ora prima dell'import: %v %v", b, err)
+	}
 	g, shaG, nG := archivioProva(t, "archivio di dopo l'import")
 	registra(t, d, verificaProva(g, shaG, nG, dopoProva))
 	if b, err := bloccatoPreparato(ctx, d.Lettura); b || err != nil {
