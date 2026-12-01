@@ -968,7 +968,8 @@ func TestProvaBackupAncoraValida(t *testing.T) {
 
 // Revisione della 139 (BASSA 4): ProvaBackupDopo rifiuta un archivio cambiato già ai controlli leggeri, **senza
 // rileggerlo** (un archivio più lungo, un collegamento della stessa lunghezza a una copia identica), e un file cambiato fra
-// il Lstat e l'apertura (sostituito da uno identico, con un altro inode, o tolto): ErrArchivioCambiato, mai una prova.
+// il Lstat e l'apertura (sostituito da uno identico con un altro inode, riscritto sul posto con byte diversi, o tolto):
+// ErrArchivioCambiato, mai una prova.
 func TestProvaBackupDopoArchivioCambiato(t *testing.T) {
 	for _, c := range []struct {
 		nome      string
@@ -986,8 +987,20 @@ func TestProvaBackupDopoArchivioCambiato(t *testing.T) {
 			}
 		}, nil, 0},
 		{"sostituito fra Lstat e apertura", nil, func(t *testing.T, f, contenuto string) {
-			togli(t, f)
-			scrivi(t, f, contenuto)
+			// Il file nuovo nasce mentre il vecchio esiste ancora, poi lo rimpiazza con un rename: l'inode è
+			// per forza un altro (con togli+scrivi il filesystem può riusare lo stesso inode, e allora il file
+			// identico è giustamente valido: CI della 139 sul runner).
+			nuovo := filepath.Join(filepath.Dir(f), "nuovo")
+			scrivi(t, nuovo, contenuto)
+			if err := os.Rename(nuovo, f); err != nil {
+				t.Fatal(err)
+			}
+		}, 1},
+		{"riscritto sul posto con byte diversi", nil, func(t *testing.T, f, contenuto string) {
+			// Stesso inode e stessa lunghezza, contenuto diverso: passa Lstat e Fstat, lo ferma lo SHA-256.
+			if err := os.WriteFile(f, []byte(strings.Repeat("b", len(contenuto))), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}, 1},
 		{"tolto fra Lstat e apertura", nil, func(t *testing.T, f, _ string) { togli(t, f) }, 1},
 	} {
