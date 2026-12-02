@@ -133,7 +133,7 @@ func (pe *provaElimina) righeAudit(t *testing.T, dopo int) ([]string, []map[stri
 	return azioni, dati
 }
 
-// Voce RIP-S-55, in parte (senza segno «inventario:»: gli orfani sono della 144).
+// inventario: RIP-S-55
 // «compresses at exactly twelve months and preserves identity-independent metadata»: a 12 mesi esatti le foto (JPEG
 // raddrizzato, PNG con un testo nei metadati, WebP) diventano nuove nel loro formato, nel riquadro di 1280, senza
 // metadati; la riga cambia solo chiave, impronta, byte, compressa_il e aggiornato_il (all'ora del giro); il file vecchio
@@ -263,7 +263,7 @@ func TestGiroConservazioneFotoComprime(t *testing.T) {
 	pe.fotoUguali(t, "secondo giro", s)
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // D-131, D-110, D-55, domanda M: le buste importate portano retention_compressed_at (mappa.go: compressa_il). Una foto
 // già compressa nello standalone non si comprime di nuovo (il compressore non è nemmeno chiamato); quella accanto, non
 // compressa, sì. Prima del backup verificato dopo l'import non si tocca niente (D-55, D-110).
@@ -295,7 +295,7 @@ func TestGiroConservazioneFotoGiaCompressaNelloStandalone(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // «a missing or unverifiable backup leaves an eligible photo and object intact»: senza backup verificato, o con una foto
 // modificata dopo il backup, il compressore non è chiamato e niente cambia. Come la cancellazione, le foto vanno
 // nell'ordine dell'id e la prima più recente del backup ferma il giro: quella prima resta compressa, quella dopo no.
@@ -343,7 +343,7 @@ func TestGiroConservazioneFotoCompressioneBackup(t *testing.T) {
 	})
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // :compression_failed: il file guasto o mancante, il processo delle immagini che rifiuta la foto o non ce la fa adesso,
 // un risultato di un altro formato (o di un formato che non si riconosce) fermano il giro con il genere «compressione»;
 // niente cambia (riga, file, coda, audit) e la foto dopo, anche se da cancellare, resta (il giro riprova). Una richiesta
@@ -416,7 +416,7 @@ func TestGiroConservazioneFotoCompressioneNonRiuscita(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // «the immediate mutation recheck» per la compressione: fra la prova del backup e la transazione la foto o la busta
 // cambiano. La foto ricompressa è già scritta nell'archivio (file nuovo prima), ma la riga non cambia: saltata senza
 // errore, oppure l'errore del backup. Il file nuovo resta senza riga (lo raccoglie la 144); quello vecchio resta.
@@ -511,7 +511,7 @@ func TestGiroConservazioneFotoCompressioneCambiaNelFrattempo(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // D-130 per la compressione: con la chiave della cancellazione rovinata (anche la coppia non valida) non si cancella e
 // c'è l'avviso, ma la compressione va avanti, anche per le foto con l'età della cancellazione, con la soglia più tarda fra
 // quella dello standalone e la chiave della compressione letta da sola (dubbio 1). Con la chiave della compressione
@@ -584,7 +584,7 @@ func TestGiroConservazioneFotoCompressioneChiaveRovinata(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // D-130, revisione della 143: con la chiave della cancellazione rovinata l'avviso è al più uno per giorno del negozio,
 // anche quando il giro dopo l'avviso esce con un errore (compressione rifiutata, nessun backup) e la pulizia lo riprova
 // ogni minuto; il giorno dopo un altro. Non si cancella niente.
@@ -631,7 +631,7 @@ func TestGiroConservazioneFotoAvvisoUnaVoltaAlGiorno(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // :storage_failed: il file nuovo non si salva (al suo nome c'è già un file guasto, che la rilettura rifiuta): il giro si
 // ferma con il genere «compressione», non «database», e la riga non cambia.
 func TestGiroConservazioneFotoCompressioneSalvataggioNonRiuscito(t *testing.T) {
@@ -659,7 +659,7 @@ func TestGiroConservazioneFotoCompressioneSalvataggioNonRiuscito(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Tutto o niente: un guasto prima del commit, un audit rifiutato, un aggiornamento della riga o una coda rifiutati
 // lasciano la riga, il file vecchio, la coda e l'audit come erano, e il giro dà l'errore. Il file nuovo, scritto prima,
 // resta senza riga (144).
@@ -705,7 +705,7 @@ func TestGiroConservazioneFotoCompressioneTuttoONiente(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Un file usato anche da un'altra riga (la stessa foto in un'altra busta, aperta) resta nell'archivio quando la foto
 // compressa prende il file nuovo: la coda lo lascia finché qualcuno lo usa.
 func TestGiroConservazioneFotoCompressioneFileCondiviso(t *testing.T) {
@@ -726,7 +726,7 @@ func TestGiroConservazioneFotoCompressioneFileCondiviso(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // «tenuta solo se più piccola» (compress_object/1): un risultato più pesante dell'originale non si salva; la riga tiene
 // il file di prima e si segna compressa (una volta sola), l'audit ha gli stessi byte prima e dopo, niente in coda.
 func TestGiroConservazioneFotoCompressioneNonPiuPiccola(t *testing.T) {
@@ -768,7 +768,7 @@ func TestGiroConservazioneFotoCompressioneNonPiuPiccola(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // D-110 anche per la compressione: le righe repair.photo_compressed scritte con l'orologio del negozio avanti (meno del
 // margine) non contano come evento recente, quindi il giorno dopo, con l'orologio ancora più avanti oltre il margine,
 // il giro salta e non comprime la foto rimasta.

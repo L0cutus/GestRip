@@ -224,14 +224,14 @@ func TestServeBusteConLaPuliziaDeiMedia(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte (senza segno «inventario:»: la compressione è della 143, gli orfani della 144).
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // Il giro dell'avvio della pulizia fa anche la conservazione delle foto (slice 142) con le buste di serve, che hanno la
 // pulizia dello stesso archivio: la foto di una busta consegnata da più di 24 mesi, con un backup verificato sulla
 // chiavetta più recente, se ne va con il suo file e la riga repair.photo_retention_deleted; quella di una busta aperta
 // resta. Dalla slice 143 anche la compressione: la foto (inventata, JPEG) di una busta consegnata da 13 mesi passa dal
 // processo delle immagini vero (il figlio image-worker) e diventa un JPEG più piccolo nel riquadro di 1280, con la riga
-// repair.photo_compressed; il file vecchio se ne va.
+// repair.photo_compressed; il file vecchio se ne va. Dalla slice 144 anche i file orfani: un file che nessuna riga usa, più
+// vecchio del backup, va in coda con media.orphan_queued e se ne va.
 func TestServeConservazioneDelleFoto(t *testing.T) {
 	percorso := filepath.Join(t.TempDir(), "gestrip.db")
 	d, err := db.Apri(percorso)
@@ -274,15 +274,26 @@ func TestServeConservazioneDelleFoto(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Slice 144: un file che nessuna riga usa (orfano), più vecchio del backup.
+	orfano, err := a.Salva([]byte("file orfano inventato"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	archivio := filepath.Join(t.TempDir(), "b.tar.age")
 	contenuto := []byte("archivio cifrato inventato")
 	if err := os.WriteFile(archivio, contenuto, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h := sha256.Sum256(contenuto)
-	catturato := time.Now().UTC().Add(-time.Hour)
+	// Il backup è catturato dopo la soglia dei file (media.Oggetto.SogliaBackup: un secondo in più, al secondo intero per
+	// eccesso) e non nel futuro.
+	soglia := time.Now().UTC().Truncate(time.Second).Add(2 * time.Second)
+	for !time.Now().UTC().Truncate(time.Microsecond).After(soglia) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	catturato := time.Now().UTC()
 	if err := db.RegistraVerificaBackup(ctx, d, db.VerificaBackup{Riuscita: true, Destinazione: db.DestinazioneChiavetta, Archivio: archivio,
-		SHA256: hex.EncodeToString(h[:]), Byte: int64(len(contenuto)), CatturatoIl: catturato, VerificatoIl: catturato.Add(time.Minute),
+		SHA256: hex.EncodeToString(h[:]), Byte: int64(len(contenuto)), CatturatoIl: catturato, VerificatoIl: catturato,
 		Conteggi: map[string]int64{"buste": 2}}); err != nil {
 		t.Fatal(err)
 	}
@@ -345,5 +356,12 @@ func TestServeConservazioneDelleFoto(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), chiavi[2])); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("file vecchio della foto compressa: %v", err)
+	}
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM eventi_audit WHERE azione = 'media.orphan_queued' AND attore = 'retention'
+		AND id_risorsa = ?`, orfano).Scan(&righe); err != nil || righe != 1 {
+		t.Errorf("righe dell'orfano: %d, %v", righe, err)
+	}
+	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), orfano)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("file orfano: %v", err)
 	}
 }

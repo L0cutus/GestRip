@@ -40,7 +40,7 @@ func dimensioniPNG(t *testing.T, p []byte) (int, int, image.Config) {
 	return cfg.Width, cfg.Height, cfg
 }
 
-// Voce RIP-S-55, in parte (senza segno «inventario:»: gli orfani sono della 144).
+// inventario: RIP-S-55
 // Un PNG largo 1400 px con un testo nei metadati: esce PNG, nel riquadro di 1280, senza il testo, e si salva
 // nell'archivio con la sua impronta (qui: si decodifica intero).
 func TestComprimiPNGNelRiquadroSenzaMetadati(t *testing.T) {
@@ -62,7 +62,7 @@ func TestComprimiPNGNelRiquadroSenzaMetadati(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Senza perdita: un PNG che sta già nel riquadro esce con gli stessi pixel (in RGB: convert("RGB") toglie l'alfa e
 // tiene i colori), non ingrandito.
 func TestComprimiPNGSenzaPerdita(t *testing.T) {
@@ -84,7 +84,7 @@ func TestComprimiPNGSenzaPerdita(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // La foto più grande che la normalizzazione salva (JPEG 4096 × 4096): esce un JPEG di base 1280 × 1280, qualità 80 (il
 // primo valore della tabella della luminanza è 6, 16 × 40 %, non il 3 della qualità 90), senza EXIF né ICC, più piccolo.
 func TestComprimiJPEGGrande(t *testing.T) {
@@ -102,7 +102,7 @@ func TestComprimiJPEGGrande(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Un JPEG importato con EXIF (orientamento 6) e ICC: esce raddrizzato (il riquadro vale dopo exif_transpose) e senza
 // metadati; uno piccolo non si ingrandisce.
 func TestComprimiJPEGRaddrizzatoEPiccolo(t *testing.T) {
@@ -116,7 +116,7 @@ func TestComprimiJPEGRaddrizzatoEPiccolo(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Un WebP importato esce WebP con perdita (VP8), nel riquadro, e si decodifica.
 func TestComprimiWebP(t *testing.T) {
 	out := compressa(t, sintetiche.WebP(2000, 1000, 4))
@@ -129,7 +129,7 @@ func TestComprimiWebP(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // I rifiuti dello script: non un'immagine, vuota, oltre 16 MiB, oltre 4096² pixel, più fotogrammi (un JPEG Ultra HDR,
 // MPO per Pillow: lo script non lo accetta, anche se la normalizzazione sì). Sui limiti esatti la foto passa.
 func TestComprimiRifiuti(t *testing.T) {
@@ -155,7 +155,7 @@ func TestComprimiRifiuti(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Nel figlio (gestrip image-worker comprimi) gli stessi byte della compressione nel processo; i rifiuti sono ErrImmagine.
 func TestLavoratoreComprimi(t *testing.T) {
 	l := lavoratore(t)
@@ -189,7 +189,7 @@ func TestLavoratoreComprimi(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Le opzioni dei codificatori: per ogni formato il risultato è proprio la foto raddrizzata e nel riquadro codificata con
 // le opzioni dello script (JPEG qualità 80, PNG con la compressione più forte, WebP qualità 80 metodo 4).
 func TestComprimiOpzioniDelFormato(t *testing.T) {
@@ -222,7 +222,7 @@ func TestComprimiOpzioniDelFormato(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
+// inventario: RIP-S-55
 // Revisione della 143: un risultato grande (un PNG 1280² di rumore, quasi 5 MB senza perdita) esce intero, nel processo e
 // dal figlio: il limite dell'uscita è MaxByteUscita (16 MiB), non quello della miniatura.
 func TestComprimiRisultatoGrande(t *testing.T) {

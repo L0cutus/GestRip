@@ -334,6 +334,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    si ferma lì ogni minuto, come lo standalone (`:compression_failed` → `:halt`): anche le foto dopo, da comprimere o da
    cancellare, aspettano; il registro dice «compressione» una volta al giorno. **Decisione di prodotto per più avanti:**
    saltare quella foto con un avviso nel registro attività e andare avanti. Per ora come lo standalone (coordinatore).
+   **Stesso caso per i file orfani (slice 144, D-133):** un file guasto nell'archivio (contenuto diverso dalla chiave, o
+   sparito fra la scelta e la transazione) ferma il giro degli orfani con il genere «archivio», ogni minuto, finché
+   qualcuno non lo toglie a mano, come lo standalone (`read_object/1` → `:halt`). La decisione «salta con un avviso»
+   vale per tutti e due i casi.
+   **Deciso da Stefano (D-134, 02/12/2026, modifica D-132 e D-133):** la foto o il file che non si comprime, manca o è
+   guasto si **salta**, con un avviso nel registro attività, e il giro va avanti con gli altri. Non ancora fatto: va in
+   una slice del prossimo giro (proposta nell'handoff di fine 144).
 
 ## Note per lo standalone
 

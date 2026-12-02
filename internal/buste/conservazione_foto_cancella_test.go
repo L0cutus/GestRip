@@ -129,8 +129,7 @@ var errQualunque = errors.New("un errore qualsiasi")
 
 func istantePer(t time.Time) *time.Time { return &t }
 
-// Voce RIP-S-55, in parte (senza segno «inventario:»: la compressione è della 143, gli orfani della 144).
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // La cancellazione riuscita, come «deletes at exactly twenty-four months without touching the parent»: le foto delle
 // buste consegnate, annullate e chiuse da 24 mesi esatti (giorno del negozio) se ne vanno con una riga
 // repair.photo_retention_deleted ciascuna; il file in coda e tolto subito, tranne quello che un'altra busta usa ancora;
@@ -264,8 +263,7 @@ func TestGiroConservazioneFotoCancella(t *testing.T) {
 	pe.fotoUguali(t, "secondo giro", s)
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // L'età in giorni del negozio (old_enough?/3, add_months/2): la data d'inizio più i mesi, con il giorno che non c'è
 // nel mese di arrivo portato all'ultimo del mese (29 febbraio), contro il giorno di oggi a Roma; il giorno stesso basta.
 func TestConservazioneFotoEta(t *testing.T) {
@@ -305,8 +303,7 @@ func TestConservazioneFotoEta(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // «a leap-day clock reaches its clamped calendar-month anniversary», per la cancellazione: chiusa il 29/02/2024, con
 // 24 mesi la foto se ne va il 28/02/2026 e non il 27.
 func TestGiroConservazioneFoto29Febbraio(t *testing.T) {
@@ -335,8 +332,7 @@ func TestGiroConservazioneFoto29Febbraio(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // «a missing or unverifiable backup leaves an eligible photo and object intact», con le regole del registro della 122
 // (come l'eliminazione della 139): senza backup, con il backup prima dell'ultima modifica della foto o della busta,
 // nello stesso istante, archivio sparito o cambiato, registro illeggibile, verifica nel futuro, copia isolata dopo un
@@ -432,8 +428,7 @@ func TestGiroConservazioneFotoBackup(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // Come lo standalone (verifier per ogni foto, :halt al primo :stale): le foto vanno nell'ordine dell'id; quella
 // modificata dopo il backup ferma il giro con ErrBackupPrecedente, quelle prima restano cancellate, quelle dopo
 // restano. Il giro dopo, con un backup nuovo, finisce il lavoro.
@@ -466,8 +461,7 @@ func TestGiroConservazioneFotoSiFermaAllaFotoRecente(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // Il blocco dopo l'import (D-55, D-110): finché non c'è un backup verificato catturato dopo l'import, il giro non
 // cancella niente, non scrive niente e non dà errore (il giorno vale fatto); poi sì. Un segno dell'import illeggibile è
 // un errore. Verifica della domanda M (coordinatore, 02/12/2026): una busta importata chiusa ha l'inizio della
@@ -532,8 +526,7 @@ func TestGiroConservazioneFotoDopoImport(t *testing.T) {
 	})
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // L'orologio (D-110): con l'orologio del negozio avanti più di audit.MargineOrologio rispetto all'evento d'audit più
 // recente il giro salta, senza errore e senza scrivere; le righe del lavoro stesso non contano come evento recente.
 // D-110 punto 3: con l'orologio avanti di meno del margine l'età si conta dall'evento più recente, non da adesso.
@@ -570,8 +563,7 @@ func TestGiroConservazioneFotoOrologioAvanti(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // D-130 (Stefano, 02/12/2026): con la chiave della cancellazione salvata e rovinata il giro non cancella nessuna foto e
 // scrive un avviso nel registro attività (una riga per giro: la pulizia segna il giorno); la pagina e la compressione
 // leggono comunque le basi (LeggiConservazioneFoto, 141). La chiave non salvata vale 24 e cancella; una chiave della
@@ -641,8 +633,7 @@ func TestGiroConservazioneFotoChiaveRovinata(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // D-130: se l'avviso della chiave rovinata non si può scrivere, il giro dà l'errore (la pulizia riprova al giro dopo,
 // il giorno non vale fatto) e non cancella niente.
 func TestGiroConservazioneFotoAvvisoNonScritto(t *testing.T) {
@@ -664,8 +655,7 @@ func TestGiroConservazioneFotoAvvisoNonScritto(t *testing.T) {
 	pe.fotoUguali(t, "avviso non scritto", prima)
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // «the immediate mutation recheck»: fra la prova del backup e la transazione di una foto (il gancio
 // primaDellaFotoConservata) la busta o la foto cambiano. Riaperta, nel cestino, foto tolta o sostituita, soglie cambiate
 // o rovinate: la foto resta e il giro va avanti senza errore (:skipped). Foto o busta modificate dopo il backup, un
@@ -769,8 +759,7 @@ func TestGiroConservazioneFotoCambiaNelFrattempo(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // Tutto o niente: un guasto prima del commit, un audit rifiutato o una cancellazione della riga rifiutata lasciano la
 // foto, il file e la coda come erano, e il giro dà l'errore. Senza la pulizia dei media (o con quella di un altro
 // archivio) il giro rifiuta prima di guardare le foto.
@@ -823,8 +812,7 @@ func TestGiroConservazioneFotoTuttoONiente(t *testing.T) {
 	})
 }
 
-// Voce RIP-S-55, in parte.
-// inventario: OPS-17
+// inventario: OPS-17, RIP-S-55
 // «sale and sealed revision photos survive» e «the cleaner removes a shared object only after its final reference
 // disappears»: un file che usa anche un'altra riga (qui il logo del negozio e un documento storico, colonne di
 // media.Riferimenti) resta nell'archivio; la riga della foto scaduta se ne va lo stesso e la coda si svuota.

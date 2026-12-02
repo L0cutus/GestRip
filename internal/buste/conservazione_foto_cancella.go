@@ -20,7 +20,8 @@ import (
 // (lib/gestrip_standalone/photo_retention.ex) per l'azione :delete. Dalla slice 143 lo stesso giro fa anche la
 // compressione (:compress, conservazione_foto_comprimi.go): per ogni foto, nell'ordine dell'id, l'azione di action/3
 // (azioneConservazione: l'età della cancellazione → cancella; altrimenti, non ancora compressa e con l'età della
-// compressione → comprime). I file orfani sono della 144. Irreversibile: ogni dubbio è un «no».
+// compressione → comprime). Dalla slice 144, dopo le foto, i file orfani (conservazione_foto_orfani.go, scelti prima
+// delle foto). Irreversibile: ogni dubbio è un «no».
 //
 // L'ordine:
 //  1. fuori da transazioni e lucchetti, i blocchi che saltano il giro senza errore (il giorno vale fatto, si riprova
@@ -195,7 +196,7 @@ func abbastanzaVecchia(iniziata, riferimento time.Time, mesi int64) bool {
 // altrimenti il minimo fra adesso e quell'evento (D-110 punto 3).
 func riferimentoConservazione(ctx context.Context, q db.Interrogatore, adesso time.Time) (time.Time, bool, error) {
 	recente, avanti, err := audit.OrologioAvanti(ctx, q, adesso, azioneFotoConservataCancellata, AzioneCancellazioneFotoSospesa,
-		azioneFotoConservataCompressa)
+		azioneFotoConservataCompressa, azioneOrfanoInCoda)
 	if err != nil || avanti {
 		return time.Time{}, false, err
 	}
@@ -284,11 +285,12 @@ func (b *Buste) fotoDaConservare(ctx context.Context, riferimento time.Time, s s
 	return v, rr.Err()
 }
 
-// GiroConservazioneFoto è PhotoRetention.run/1 per la cancellazione e la compressione (vedi il commento in cima al file):
-// dice quante foto ha cancellato o compresso. nil vuol dire che il giro è finito anche se saltato (orologio avanti,
+// GiroConservazioneFoto è PhotoRetention.run/1 per la cancellazione, la compressione e i file orfani (vedi il commento in
+// cima al file e quello di conservazione_foto_orfani.go): dice quante foto ha cancellato o compresso più quanti orfani ha
+// messo in coda. nil vuol dire che il giro è finito anche se saltato (orologio avanti,
 // blocco dopo l'import, niente da fare): la pulizia segna il giorno. Un errore (nessun backup buono, una foto più recente
-// del backup, una compressione non riuscita, un guasto) lascia il giorno da rifare; le foto già cancellate o compresse in
-// questo giro restano così.
+// del backup, una compressione non riuscita, un file orfano più recente del backup o guasto, un guasto) lascia il giorno
+// da rifare; le foto già cancellate o compresse e gli orfani già in coda in questo giro restano così.
 //
 // L'errore è sempre un *ErroreConservazioneFoto, con il genere per il registro della pulizia (mai il testo).
 func (b *Buste) GiroConservazioneFoto(ctx context.Context) (int64, error) {
@@ -310,7 +312,7 @@ func (e *ErroreConservazioneFoto) Error() string { return e.err.Error() }
 func (e *ErroreConservazioneFoto) Unwrap() error { return e.err }
 
 // Genere è il tipo dell'errore per il registro: senza_backup, backup_precedente, backup_non_verificabile, coda_media,
-// compressione (slice 143), database.
+// compressione (slice 143), archivio (i file orfani, slice 144), database.
 func (e *ErroreConservazioneFoto) Genere() string { return e.genere }
 
 func genereConservazione(err error) string {
@@ -325,6 +327,8 @@ func genereConservazione(err error) string {
 		return "backup_non_verificabile"
 	case errors.Is(err, ErrCompressioneFoto):
 		return "compressione"
+	case errors.Is(err, ErrArchivioOrfani):
+		return "archivio"
 	}
 	return "database"
 }
@@ -361,13 +365,32 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 			}
 		}
 	}
+	// I file orfani si scelgono prima delle foto (orphan_candidates/0 prima di process_photos/5, slice 144); con la chiave
+	// della cancellazione rovinata non si scelgono e non vanno in coda (dubbio 1 della 144: nel dubbio, niente in coda).
+	var orfani []media.Oggetto
+	if !rovinata {
+		if orfani, err = b.candidateOrfane(ctx); err != nil {
+			return 0, err
+		}
+	}
+	toccate, prova, err := b.fotoInConservazione(ctx, riferimento, soglie)
+	if err != nil {
+		return toccate, err
+	}
+	n, err := b.orfaniInCoda(ctx, orfani, prova)
+	return toccate + n, err
+}
+
+// fotoInConservazione è process_photos/5: cancella o comprime le foto candidate, nell'ordine dell'id, e dice quante, con
+// la prova del backup usata (nil se non ce n'erano).
+func (b *Buste) fotoInConservazione(ctx context.Context, riferimento time.Time, soglie sogliePerGiro) (int64, *db.ProvaBackup, error) {
 	candidate, err := b.fotoDaConservare(ctx, riferimento, soglie)
 	if err != nil || len(candidate) == 0 {
-		return 0, err
+		return 0, nil, err
 	}
 	importato, err := istanteImport(ctx, b.d.Lettura)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	minima := sogliaFoto(candidate[0], importato)
 	for _, f := range candidate[1:] {
@@ -378,12 +401,12 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 	// Fuori da transazioni e lucchetti: rilegge tutto l'archivio, una volta per giro.
 	prova, esito, err := db.ProvaBackupDopo(ctx, b.d.Lettura, minima)
 	if err := rifiutoProva(esito, err); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	var toccate int64
 	for _, f := range candidate {
 		if !prova.CatturatoIl.After(sogliaFoto(f, importato)) {
-			return toccate, fmt.Errorf("%w: foto %d", ErrBackupPrecedente, f.id)
+			return toccate, nil, fmt.Errorf("%w: foto %d", ErrBackupPrecedente, f.id)
 		}
 		if b.primaDellaFotoConservata != nil {
 			b.primaDellaFotoConservata(f.id)
@@ -399,13 +422,13 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 			})
 		}
 		if err != nil {
-			return toccate, err
+			return toccate, nil, err
 		}
 		if fatta {
 			toccate++
 		}
 	}
-	return toccate, nil
+	return toccate, &prova, nil
 }
 
 // cancellaFotoConservata è delete_transaction/3: ricontrolla e cancella una foto, tutto o niente. fatta false (senza

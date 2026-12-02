@@ -143,6 +143,14 @@ della sezione «Backup: figure mancanti».
   backup per qualche settimana. Una foto si comprime una volta sola (anche quelle già compresse dal vecchio programma).
   Se «Elimina dopo (mesi)» è rovinato la compressione va avanti lo stesso. Ogni foto compressa resta nel registro
   attività (repair.photo_compressed, con i byte di prima e di dopo). *(Per il capitolo 12, 146.)*
+- (144) I file che nessuno usa più, nello stesso giro di ogni giorno: quando si toglie una foto dalla scheda
+  («Elimina foto») sparisce subito dalla busta, ma il suo file resta sul disco finché non c'è un backup verificato
+  sulla chiavetta fatto dopo che quel file è stato salvato; poi va via da solo (così, se ci si è sbagliati, la foto è
+  ancora dentro quel backup per qualche settimana). Lo stesso per i file rimasti senza busta da un caricamento o da una
+  compressione non finiti. Un file usato da qualcosa (un'altra busta, una firma, una vendita, il logo, un documento) non
+  si tocca mai. Senza backup, con la chiavetta tolta o dopo un ripristino non va via niente; se «Elimina dopo (mesi)» è
+  rovinato non va via niente finché non si risalva la pagina «Foto». Ogni file tolto resta nel registro attività
+  (media.orphan_queued). *(Per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

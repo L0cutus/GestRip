@@ -27,7 +27,8 @@ import (
 // definitiva dalla 139, la cancellazione delle foto conservate dalla 142), e l'import
 // (media_deletion_jobs dello standalone). Togliere una foto
 // da una busta non la mette in coda (RepairPhotos.remove/3): quel file lo raccoglie la pulizia degli
-// orfani dopo un backup verificato (RIP-S-55, T4.11).
+// orfani dopo un backup verificato (RIP-S-55, slice 144: buste.GiroConservazioneFoto con Oggetti, Usata e
+// InCoda di oggetti.go, che lo mettono in coda con media.orphan_queued).
 
 // OgniQuantoPulizia è l'attesa fra due giri della pulizia (tick_interval_ms di MediaCleanup in
 // config/config.exs).
@@ -40,7 +41,9 @@ const prefissoTemporaneo = ".upload-"
 type Riferimento struct{ Tabella, Colonna string }
 
 // Riferimenti sono **tutte** le colonne che nominano un oggetto dell'archivio (referenced?/1): la
-// pulizia non cancella un oggetto in coda che una di queste righe usa ancora. Ci sono tutte da
+// pulizia non cancella un oggetto in coda che una di queste righe usa ancora, e la raccolta degli orfani
+// (slice 144) non mette in coda un file che una di queste righe usa: un file usato da una colonna che
+// manca qui sarebbe preso per orfano e cancellato per sempre. Ci sono tutte da
 // oggi, anche quelle delle funzioni che il Go non ha ancora, perché l'import le riempie:
 //   - foto_buste: le foto delle buste (T4.3);
 //   - buste.firma_chiave ed eventi_firma_consegna: la firma della consegna; una firma azzerata
@@ -50,8 +53,8 @@ type Riferimento struct{ Tabella, Colonna string }
 //   - immagini_negozio: logo e icone.
 //
 // Una tabella nuova con una colonna che nomina un oggetto va aggiunta qui:
-// TestRiferimentiCopronoLoSchema fallisce per ogni colonna dello schema con «chiave» nel nome che
-// non è qui né tra le escluse con il perché.
+// TestRiferimentiCopronoLoSchema fallisce per ogni colonna dello schema che sembra puntare a un file
+// (per il nome o per il vincolo da indirizzo di contenuto) e non è qui né tra le escluse con il perché.
 var Riferimenti = []Riferimento{
 	{"foto_buste", "chiave"},
 	{"buste", "firma_chiave"},
