@@ -314,6 +314,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
    della CI (senza CGO, 4 CPU) e verde al rilancio della CI il 01/12/2026. **Raccomandazione:** guardare l'attesa del pid
    del nipote (tempo fisso sotto carico); in lista, non corretto.
 
+19. **Orologio avanti di anni e la conservazione delle foto (revisione della 142, 02/12/2026).** Se l'orologio
+   dell'apparecchio salta avanti di anni (per esempio senza batteria e senza rete all'avvio), la guardia della D-110
+   (evento d'audit più recente più di 31 giorni prima di adesso → il giro salta) regge **solo il primo giorno**: appena
+   il negozio lavora, gli eventi nuovi e il backup della notte vengono scritti con l'ora sbagliata e la superano, e il
+   giro dopo vede «vecchie» foto che non lo sono. Lo standalone non ha nessuna guardia. Lo stesso limite vale per la
+   scadenza dei dettati e la conservazione dell'audit. **Raccomandazione:** segnalato, non corretto nella 142; da
+   guardare insieme all'orologio dell'apparecchio (NTP prima dei lavori, o un'ora minima salvata che non torna indietro).
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

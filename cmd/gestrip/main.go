@@ -849,13 +849,15 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	})
 	// La pulizia dei media (MediaCleanup, RIP-S-57): un giro subito e poi ogni minuto, con il
 	// lucchetto dello stesso archivio dei caricamenti; una volta al giorno del negozio anche la
-	// scadenza dei dettati raccolti oltre 12 mesi (RIP-H-51, slice 115).
+	// conservazione delle foto (RIP-S-55, slice 142: le buste di serve, con la pulizia dello stesso
+	// archivio) e la scadenza dei dettati raccolti oltre 12 mesi (RIP-H-51, slice 115).
 	aspettaPulizia := o.aspettaPulizia
 	if aspettaPulizia == nil {
 		aspettaPulizia = func(ctx context.Context) bool { return aspettaPer(ctx, media.OgniQuantoPulizia) }
 	}
 	lavori.Go(func() {
 		media.NuovaPulizia(d, ms.archivio, ms.miniature).
+			ConConservazioneFoto(clock.Sistema{}, ms.buste(d).GiroConservazioneFoto).
 			ConScadenzaDettati(clock.Sistema{}, buste.Nuove(d, clock.Sistema{}).ScadenzaDettati).
 			Lavoro(ctxLavori, aspettaPulizia, registro.With("lavoro", "pulizia_media"))
 	})

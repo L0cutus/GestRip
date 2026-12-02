@@ -23,8 +23,9 @@ import (
 //
 // La coda (cancellazioni_media) tiene le chiavi degli oggetti che un'operazione confermata ha
 // lasciato senza righe: la mettono lì, nella propria transazione, il cestino definitivo, la
-// sostituzione del logo e la conservazione delle foto (queue_deletions/1), che nel Go non ci sono
-// ancora; oggi la riempie solo l'import (media_deletion_jobs dello standalone). Togliere una foto
+// sostituzione del logo e la conservazione delle foto (queue_deletions/1; nel Go l'eliminazione
+// definitiva dalla 139, la cancellazione delle foto conservate dalla 142), e l'import
+// (media_deletion_jobs dello standalone). Togliere una foto
 // da una busta non la mette in coda (RepairPhotos.remove/3): quel file lo raccoglie la pulizia degli
 // orfani dopo un backup verificato (RIP-S-55, T4.11).
 
@@ -112,6 +113,22 @@ type Pulizia struct {
 	scadenza       func(context.Context) (int64, error)
 	giornoScadenza clock.Data
 	scadenzaFatta  bool
+	// La conservazione delle foto (run_retention/3, slice 142): il lavoro (nil: non c'è), l'ultimo giorno del negozio in
+	// cui è riuscita (retention_date; ok false: ancora mai) e l'ultimo giorno in cui un suo errore è andato nel registro
+	// (una riga al giorno: il giro dopo riprova ogni minuto, come lo standalone).
+	conservazione             func(context.Context) (int64, error)
+	giornoConservazione       clock.Data
+	conservazioneFatta        bool
+	giornoAvvisoConservazione clock.Data
+	avvisoConservazioneDetto  bool
+}
+
+// ConConservazioneFoto aggiunge al giro la conservazione delle foto (buste.GiroConservazioneFoto, slice 142), una volta
+// al giorno del negozio letto su o, prima della scadenza dei dettati (l'ordine di drain/1); il pacchetto media non
+// conosce le buste, quindi il lavoro arriva da serve.
+func (p *Pulizia) ConConservazioneFoto(o clock.Orologio, conservazione func(context.Context) (int64, error)) *Pulizia {
+	p.orologio, p.conservazione = o, conservazione
+	return p
 }
 
 // ConScadenzaDettati aggiunge al giro la scadenza dei dettati di addestramento (buste.ScadenzaDettati), una volta al
@@ -371,7 +388,7 @@ func (p *Pulizia) giro(ctx context.Context, log *slog.Logger) {
 		}
 	}()
 	// Da fare: le esportazioni vecchie (cleanup_stale_exports/0), con l'esportazione dell'istanza.
-	// Da fare: una volta al giorno la conservazione delle foto (run_retention/3), T4.11.
+	p.conservazioneFoto(ctx, log)
 	p.scadenzaDettati(ctx, log)
 	inAttesa, err := p.cancellaInCoda(ctx)
 	if inAttesa && !p.attesaDetta {
@@ -408,6 +425,44 @@ func (p *Pulizia) scadenzaDettati(ctx context.Context, log *slog.Logger) {
 		return
 	}
 	p.giornoScadenza, p.scadenzaFatta = oggi, true
+}
+
+// conservazioneFoto è run_retention/3: se oggi (giorno del negozio) non è ancora riuscita, la fa; riuscita (anche
+// saltata dai suoi blocchi, che non sono errori), segna il giorno; altrimenti il giro dopo riprova. Un errore o un panico
+// vanno nel registro con il solo tipo, al più una riga al giorno (senza backup verificato il giro riprova ogni minuto),
+// e non fermano il resto del giro; allo stop niente avviso.
+func (p *Pulizia) conservazioneFoto(ctx context.Context, log *slog.Logger) {
+	if p.conservazione == nil {
+		return
+	}
+	oggi := clock.DataDi(p.orologio.Adesso())
+	if p.conservazioneFatta && p.giornoConservazione == oggi {
+		return
+	}
+	avvisa := func(tipo string) {
+		if p.avvisoConservazioneDetto && p.giornoAvvisoConservazione == oggi {
+			return
+		}
+		p.giornoAvvisoConservazione, p.avvisoConservazioneDetto = oggi, true
+		log.Warn("pulizia dei media: conservazione delle foto non riuscita, si riprova al prossimo giro", "tipo", tipo)
+	}
+	defer func() {
+		if v := recover(); v != nil {
+			avvisa(fmt.Sprintf("%T", v))
+		}
+	}()
+	if _, err := p.conservazione(ctx); err != nil {
+		if ctx.Err() == nil {
+			tipo := fmt.Sprintf("%T", err)
+			var g interface{ Genere() string }
+			if errors.As(err, &g) {
+				tipo = g.Genere()
+			}
+			avvisa(tipo)
+		}
+		return
+	}
+	p.giornoConservazione, p.conservazioneFatta = oggi, true
 }
 
 // causa è il genere dell'errore per il registro, mai il testo: niente chiavi né percorsi.

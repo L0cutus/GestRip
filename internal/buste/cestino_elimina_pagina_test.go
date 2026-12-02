@@ -17,8 +17,7 @@ import (
 // aspetta al massimo AttesaEliminazione (nei test un tempo corto, mai 30 secondi veri); una chiave dei media rovinata ha
 // il suo errore e il suo messaggio. In tutti i rifiuti la busta resta nel cestino e niente cambia. Nomi inventati.
 
-// inventario: RIP-S-53
-// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// inventario: RIP-S-53, OPS-17
 // D-129 (a): la prova cambia una volta (il backup della notte finito fra il controllo e la transazione) → il secondo
 // tentativo rifà la prova con il registro di adesso e riesce, con l'impronta del backup nuovo nell'audit.
 func TestEliminaDalCestinoRiprovaERiesce(t *testing.T) {

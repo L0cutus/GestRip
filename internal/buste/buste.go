@@ -99,6 +99,10 @@ type Buste struct {
 	// attesaEliminazione è quanto l'eliminazione definitiva aspetta un backup che tiene il lucchetto delle cancellazioni
 	// dei media (D-129); zero: AttesaEliminazione. La accorciano solo i test (ConAttesaEliminazione).
 	attesaEliminazione time.Duration
+	// primaDellaFotoConservata, solo nei test, gira nel giro della conservazione delle foto (GiroConservazioneFoto) dopo
+	// la prova del backup e prima dei lucchetti e della transazione di ogni foto: quello che un'altra richiesta può fare
+	// in quel momento. nil fuori dai test.
+	primaDellaFotoConservata func(foto int64)
 	// inizioTentativo, solo nei test, gira all'inizio di ogni tentativo dell'eliminazione definitiva (eliminaUnaVolta).
 	inizioTentativo func()
 	// orologioAttesa, solo nei test, misura l'attesa del lucchetto dell'eliminazione al posto dell'orologio del sistema. nil fuori dai test.

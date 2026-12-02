@@ -14,6 +14,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
@@ -98,6 +99,45 @@ func TestPaginaRegistro(t *testing.T) {
 	}
 	if !strings.Contains(r.corpo, fmt.Sprintf(`<p id="audit-total">%d eventi</p>`, contaRighe(t, d, `SELECT count(*) FROM eventi_audit`)-1)) {
 		t.Error("numero degli eventi")
+	}
+}
+
+// inventario: ADM-16, OPS-17
+// Slice 142 (D-130; decisione del coordinatore sul MEDIO della revisione): la riga dell'avviso
+// photo_retention.deletion_skipped, un'azione che lo standalone non ha, mostra nella colonna «Azione» il testo
+// dell'avviso (la stessa costante che il giro scrive nei dati). Tutte le altre righe mostrano il nome dell'azione,
+// come AuditLive, anche quelle vicine della conservazione; il filtro elenca sempre i nomi.
+func TestRegistroAvvisoConservazioneFoto(t *testing.T) {
+	h, d := facciaConRegistro(t, contiBase)
+	quando := time.Date(2026, 10, 29, 8, 5, 9, 0, time.UTC)
+	avviso := evento(t, d, "retention", buste.AzioneCancellazioneFotoSospesa, "config", quando)
+	altre := map[int64]string{}
+	for i, a := range []string{"repair.photo_retention_deleted", "photo_retention.configured", "repair.updated", "photo_retention.deletion", "audit.retention_applied"} {
+		altre[evento(t, d, "retention", a, fmt.Sprint(i+1), quando.Add(time.Duration(i+1)*time.Minute))] = a
+	}
+	r := titolareDentro(t, h).vai("GET", "/audit", nil, nil)
+	if r.codice != http.StatusOK {
+		t.Fatalf("codice %d", r.codice)
+	}
+	riga := rigaAudit(r.corpo, avviso)
+	if !strings.Contains(riga, "<td>"+html.EscapeString(buste.MsgCancellazioneFotoSospesa)+"</td>") || strings.Contains(riga, "<td>photo_retention.deletion_skipped</td>") {
+		t.Errorf("riga dell'avviso: %s", riga)
+	}
+	for _, s := range []string{"<td>29/10/2026 09:05:09</td>", "<td>retention</td>", "<td>repair #config</td>", "<td>ok</td>"} {
+		if !strings.Contains(riga, s) {
+			t.Errorf("riga dell'avviso senza %q: %s", s, riga)
+		}
+	}
+	for id, a := range altre {
+		if riga := rigaAudit(r.corpo, id); !strings.Contains(riga, "<td>"+a+"</td>") || strings.Contains(riga, "Conservazione delle foto") {
+			t.Errorf("riga di %s cambiata: %s", a, riga)
+		}
+	}
+	if !strings.Contains(r.corpo, `<option value="photo_retention.deletion_skipped">photo_retention.deletion_skipped</option>`) {
+		t.Error("il filtro non elenca il nome dell'azione dell'avviso")
+	}
+	if got := strings.Count(r.corpo, html.EscapeString(buste.MsgCancellazioneFotoSospesa)); got != 1 {
+		t.Errorf("testo dell'avviso %d volte", got)
 	}
 }
 

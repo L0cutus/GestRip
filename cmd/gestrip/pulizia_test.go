@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -192,8 +194,7 @@ func TestServeScadenzaDeiDettati(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-53
-// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// inventario: RIP-S-53, OPS-17
 // Slice 140 (dubbio 7 della 139): le buste di serve hanno la pulizia dei media dello stesso archivio, quindi
 // l'eliminazione definitiva non rifiuta per ErrSenzaCodaMedia (arriva al controllo della busta). Lo svuotamento della
 // coda dopo un'eliminazione vera lo provano TestEliminaDefinitivamente (buste) e TestPaginaCestinoElimina (web).
@@ -218,5 +219,105 @@ func TestServeBusteConLaPuliziaDeiMedia(t *testing.T) {
 	_, err = (mediaServe{}).buste(d).EliminaDalCestino(context.Background(), buste.FamigliaBuste, 1, audit.Contesto{Attore: "titolare@esempio.it"}, true)
 	if !errors.Is(err, buste.ErrSenzaCodaMedia) {
 		t.Errorf("senza archivio: %v, atteso ErrSenzaCodaMedia", err)
+	}
+}
+
+// Voce RIP-S-55, in parte (senza segno «inventario:»: la compressione è della 143, gli orfani della 144).
+// inventario: OPS-17
+// Il giro dell'avvio della pulizia fa anche la conservazione delle foto (slice 142) con le buste di serve, che hanno la
+// pulizia dello stesso archivio: la foto di una busta consegnata da più di 24 mesi, con un backup verificato sulla
+// chiavetta più recente, se ne va con il suo file e la riga repair.photo_retention_deleted; quella di una busta aperta
+// resta.
+func TestServeConservazioneDelleFoto(t *testing.T) {
+	percorso := filepath.Join(t.TempDir(), "gestrip.db")
+	d, err := db.Apri(percorso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := d.Migra(ctx, clock.Sistema{}); err != nil {
+		t.Fatal(err)
+	}
+	b := buste.Nuove(d, clock.Sistema{})
+	a := media.Nuovo(media.CartellaDi(percorso))
+	vecchio := "2020-03-10T09:00:00.000000Z"
+	var chiavi [2]string
+	for i, qr := range []string{"QR-CONS-1", "QR-CONS-2"} {
+		c, err := b.Crea(ctx, buste.Accettazione{NomeCliente: "Cliente Prova", TelefonoCliente: "333 000 0001", DataAccettazione: "2020-03-01",
+			Descrizione: "Anello sintetico", CodiceQR: qr}, audit.Contesto{Attore: "titolare@esempio.it"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if chiavi[i], err = a.Salva([]byte("foto inventata " + qr)); err != nil {
+			t.Fatal(err)
+		}
+		sha, _ := hex.DecodeString(chiavi[i])
+		stato, inizio := "consegnata", any(vecchio)
+		if i == 1 {
+			stato, inizio = "in_lavorazione", nil
+		}
+		if _, err := d.Scrittura.Exec(`UPDATE buste SET stato = ?, conservazione_iniziata_il = ?, aggiornato_il = ? WHERE id = ?`, stato, inizio, vecchio, c.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Scrittura.Exec(`INSERT INTO foto_buste (busta_id, posizione, chiave, nome_file, byte, sha256, visibile_cliente,
+			visibile_artigiano, visibile_oreficeria, creato_il, aggiornato_il) VALUES (?, 1, ?, 'f.png', 10, ?, 1, 0, 0, ?, ?)`, c.ID, chiavi[i], sha, vecchio, vecchio); err != nil {
+			t.Fatal(err)
+		}
+	}
+	archivio := filepath.Join(t.TempDir(), "b.tar.age")
+	contenuto := []byte("archivio cifrato inventato")
+	if err := os.WriteFile(archivio, contenuto, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.Sum256(contenuto)
+	catturato := time.Now().UTC().Add(-time.Hour)
+	if err := db.RegistraVerificaBackup(ctx, d, db.VerificaBackup{Riuscita: true, Destinazione: db.DestinazioneChiavetta, Archivio: archivio,
+		SHA256: hex.EncodeToString(h[:]), Byte: int64(len(contenuto)), CatturatoIl: catturato, VerificatoIl: catturato.Add(time.Minute),
+		Conteggi: map[string]int64{"buste": 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Chiudi(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, ferma := context.WithCancel(ctx)
+	giro := make(chan struct{}, 1)
+	o := opzioniServe{SenzaVolumeCifrato: true, DB: percorso, Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", avvisi: io.Discard,
+		aspettaConservazione: func(ctx context.Context) bool { <-ctx.Done(); return false },
+		aspettaPulizia: func(ctx context.Context) bool {
+			giro <- struct{}{}
+			<-ctx.Done()
+			return false
+		}}
+	finito := make(chan error, 1)
+	go func() { finito <- serve(ctx, o, nil) }()
+	select {
+	case <-giro:
+	case err := <-finito:
+		t.Fatal(err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("la pulizia non ha fatto il giro dell'avvio")
+	}
+	ferma()
+	if err := <-finito; err != nil {
+		t.Fatal(err)
+	}
+	d, err = db.Apri(percorso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Chiudi() }()
+	var foto, righe int
+	if err := d.Lettura.QueryRow(`SELECT (SELECT count(*) FROM foto_buste WHERE chiave = ?),
+		(SELECT count(*) FROM eventi_audit WHERE azione = 'repair.photo_retention_deleted' AND attore = 'retention')`, chiavi[0]).Scan(&foto, &righe); err != nil {
+		t.Fatal(err)
+	}
+	if foto != 0 || righe != 1 {
+		t.Errorf("foto scaduta %d, righe d'audit %d", foto, righe)
+	}
+	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), chiavi[0])); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("file della foto scaduta: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), chiavi[1])); err != nil {
+		t.Errorf("file della busta aperta: %v", err)
 	}
 }

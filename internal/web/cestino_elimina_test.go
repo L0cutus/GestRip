@@ -140,8 +140,7 @@ func TestPaginaCestinoPulsanteElimina(t *testing.T) {
 	nonContiene(t, "1 giorno, dipendente", dip.vai("GET", "/cestino", nil, nil).corpo, "purge-repair-")
 }
 
-// inventario: RIP-S-53
-// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// inventario: RIP-S-53, OPS-17
 // La riuscita (titolare, finestra scaduta, backup verificato sulla chiavetta dopo il cestinamento): la pagina con
 // «Eliminato definitivamente.» e il cestino vuoto; la busta e il suo cliente via, la riga repair.purged del titolare con
 // l'impronta del backup, il file della firma tolto subito dall'archivio (la coda dei media svuotata con la pulizia,

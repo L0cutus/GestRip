@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 )
 
@@ -49,7 +50,7 @@ func (f *facciaWeb) paginaRegistro(w http.ResponseWriter, r *http.Request) {
 	d := datiRegistro{Pagina: p, Periodi: []int{7, 30, 90, 365}}
 	for _, e := range p.Eventi {
 		d.Righe = append(d.Righe, rigaRegistro{ID: e.ID, Quando: clock.Formatta(e.Quando, "02/01/2006 15:04:05"),
-			Attore: e.Attore, Azione: e.Azione, Risorsa: e.Risorsa + " #" + e.IDRisorsa, Esito: e.Esito})
+			Attore: e.Attore, Azione: etichettaAzione(e.Azione), Risorsa: e.Risorsa + " #" + e.IDRisorsa, Esito: e.Esito})
 	}
 	if p.Pagina > 1 {
 		d.Precedente = indirizzoRegistro(p, p.Pagina-1)
@@ -58,6 +59,17 @@ func (f *facciaWeb) paginaRegistro(w http.ResponseWriter, r *http.Request) {
 		d.Successiva = indirizzoRegistro(p, p.Pagina+1)
 	}
 	f.mostraCon(w, r, "registro", http.StatusOK, errore, d)
+}
+
+// etichettaAzione è quello che la colonna «Azione» mostra: il nome dell'azione, come AuditLive. Unica eccezione, solo Go:
+// l'avviso della D-130 (photo_retention.deletion_skipped, un'azione che lo standalone non ha) mostra il suo testo, così
+// il titolare capisce perché le foto non si cancellano (coordinatore, MEDIO della revisione della 142). Il testo è la
+// stessa costante che il giro scrive nei dati della riga.
+func etichettaAzione(azione string) string {
+	if azione == buste.AzioneCancellazioneFotoSospesa {
+		return buste.MsgCancellazioneFotoSospesa
+	}
+	return azione
 }
 
 // indirizzoRegistro è query/2 di AuditLive: filtri, pagina e fotografia, senza i valori vuoti.

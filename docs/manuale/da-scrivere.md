@@ -126,6 +126,15 @@ della sezione «Backup: figure mancanti».
   buste chiuse e mai senza un backup verificato; firme, documenti e foto delle vendite non si toccano. Cambiare i mesi non
   comprime né cancella niente subito: lo fa il giro della notte (142, 143). *(Per il capitolo 12 «Cestino e
   conservazione delle foto», 146.)*
+- (142) La cancellazione delle foto vecchie, da sola, una volta al giorno: le foto delle buste consegnate, annullate o
+  chiuse da «Elimina dopo (mesi)» (24 di base, contati dal giorno della chiusura; chiusa il 29 febbraio → il 28 febbraio)
+  se ne vanno per sempre, solo se c'è un backup verificato sulla chiavetta fatto dopo l'ultima modifica della foto e
+  della busta. Una busta riaperta riparte da zero quando si richiude; le buste nel cestino non si toccano. Senza backup
+  (chiavetta tolta, copia appena ripristinata) non si cancella niente e si riprova. Dopo il passaggio dal vecchio
+  programma i 24 mesi contano dal giorno dell'import, quindi per due anni non sparisce niente. Se il valore salvato di
+  «Elimina dopo (mesi)» è rovinato non si cancella niente e il registro attività lo dice, una volta al giorno, con la
+  riga «Conservazione delle foto: il valore salvato di «Elimina dopo (mesi)» non è valido, quindi oggi nessuna foto è
+  stata cancellata. Apri Impostazioni → Foto e salva di nuovo.»: basta risalvare la pagina «Foto». Ogni foto cancellata resta nel registro attività (repair.photo_retention_deleted). *(Per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

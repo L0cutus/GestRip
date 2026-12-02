@@ -224,8 +224,7 @@ func (pe *provaElimina) uguale(t *testing.T, cosa string, prima statoElimina, id
 	}
 }
 
-// inventario: RIP-S-53
-// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// inventario: RIP-S-53, OPS-17
 // L'eliminazione riuscita (D-121): ogni colonna dello schema che nomina la busta non ha più righe della busta (lette
 // dallo schema vero, e tutte seminate prima), le righe di emergenza restano staccate con i dati fiscali, il cliente
 // senza altre buste se ne va, le chiavi dei media in coda, una riga repair.purged dell'autore con la data del cestino,
@@ -400,8 +399,7 @@ func TestEliminaDefinitivamenteFinestra(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-53
-// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// inventario: RIP-S-53, OPS-17
 // La prova del backup (D-11, come la 122): nessun backup, solo verifiche fallite o fuori dalla chiavetta, l'ultimo
 // prima del cestinamento o nello stesso istante (anche con uno buono più vecchio), dopo ma con l'archivio sparito, con
 // un altro SHA-256, con un altro tipo di file, il registro illeggibile, l'orologio che non torna, la copia isolata dopo
