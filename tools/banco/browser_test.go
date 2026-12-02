@@ -488,7 +488,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"dettato-clip":          {"RIP-H-44"}, "dettato-microfono": {"RIP-H-44"},
 		"dettato-lotto":         {"RIP-H-48"},
 		"raccolta-interruttore": {"RIP-H-49"}, "raccolta-esclusioni": {"RIP-H-49", "RIP-H-50", "ADM-12"}, "messaggio-cliente": {"CLI-12"},
-		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52"},
+		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
@@ -621,7 +621,10 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"cestino.riga": "1", "cestino.giorni": "30", "cestino.numero": "<numero>", "cestino.pulsante": "↩ Ripristina",
 			"ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?", "ripristina.messaggio": "Ripristinato.",
 			"ripristina.riga": "0", "ripristina.registro": "1", "tornata.ricerca": "1", "tornata.lavorazione": "0",
-			"rimessa.messaggio": "Busta spostata nel cestino."},
+			"rimessa.messaggio": "Busta spostata nel cestino.",
+			// L'eliminazione definitiva (slice 140): senza pulsante (finestra non scaduta) e il modulo falso rifiutato.
+			"cestino.elimina": "(nessuno)", "elimina-falso.errore": "La finestra non è ancora scaduta.", "elimina-falso.riga": "1",
+			"elimina-falso.registro": "0"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}

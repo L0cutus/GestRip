@@ -324,3 +324,60 @@ func TestConLucchettiESvuotaErrori(t *testing.T) {
 		t.Error("dopo un import senza backup la coda è stata svuotata")
 	}
 }
+
+// Slice 140, D-129: ConLucchettiESvuotaEntro aspetta un backup al massimo l'attesa data, anche quello di un altro
+// processo (il flock), e poi ErrCancellazioniOccupate senza eseguire dentro né toccare la coda; il limite vale solo per
+// l'attesa (dentro gira con ctx anche dopo il limite); un ctx che finisce prima è il suo errore, non «occupate»;
+// attesa ≤ 0 non mette limiti.
+func TestConLucchettiESvuotaEntro(t *testing.T) {
+	b := bancoPulizia(t)
+	k := b.oggetto(t, "foto inventata in coda")
+	b.accoda(t, k)
+	for _, nome := range []string{"stesso processo", "altro processo"} {
+		a := b.p.a
+		if nome == "altro processo" {
+			a = Nuovo(b.media)
+		}
+		libera, fatto := tieniLettura(t, a)
+		chiamato := false
+		inizio := time.Now()
+		_, err := b.p.ConLucchettiESvuotaEntro(context.Background(), 120*time.Millisecond, func() error { chiamato = true; return nil })
+		if !errors.Is(err, ErrCancellazioniOccupate) || chiamato {
+			t.Errorf("%s: %v (dentro chiamato: %v)", nome, err, chiamato)
+		}
+		if d := time.Since(inizio); d < 120*time.Millisecond || d > 5*time.Second {
+			t.Errorf("%s: ha aspettato %s", nome, d)
+		}
+		ctx, ferma := context.WithTimeout(context.Background(), 80*time.Millisecond)
+		inizio = time.Now()
+		_, err = b.p.ConLucchettiESvuotaEntro(ctx, 5*time.Second, func() error { chiamato = true; return nil })
+		ferma()
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrCancellazioniOccupate) || chiamato {
+			t.Errorf("%s, ctx finito: %v", nome, err)
+		}
+		if d := time.Since(inizio); d > 2*time.Second {
+			t.Errorf("%s, ctx finito: ha aspettato %s invece di fermarsi con ctx", nome, d)
+		}
+		ctx, ferma = context.WithTimeout(context.Background(), 80*time.Millisecond)
+		_, err = b.p.ConLucchettiESvuotaEntro(ctx, 0, func() error { chiamato = true; return nil })
+		ferma()
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrCancellazioniOccupate) || chiamato {
+			t.Errorf("%s, senza limite: %v", nome, err)
+		}
+		rilascia(t, libera, fatto)
+	}
+	if !presente(t, filepath.Join(b.media, k)) || len(b.coda(t)) != 1 {
+		t.Fatal("la coda è cambiata durante i rifiuti")
+	}
+	// Libero: dentro gira e la coda si svuota, anche se dentro dura più del limite dell'attesa.
+	svuotata, err := b.p.ConLucchettiESvuotaEntro(context.Background(), 50*time.Millisecond, func() error {
+		time.Sleep(120 * time.Millisecond)
+		return nil
+	})
+	if err != nil || svuotata != nil {
+		t.Fatalf("libero: %v %v", svuotata, err)
+	}
+	if presente(t, filepath.Join(b.media, k)) || len(b.coda(t)) != 0 {
+		t.Error("libero: la coda non si è svuotata")
+	}
+}

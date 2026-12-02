@@ -186,6 +186,9 @@ func (busteFinte) Cestino(context.Context) (buste.Cestino, error) { return buste
 func (busteFinte) RipristinaDalCestino(context.Context, buste.FamigliaCestino, int64, audit.Contesto) error {
 	return buste.ErrNonNelCestino
 }
+func (busteFinte) EliminaDalCestino(context.Context, buste.FamigliaCestino, int64, audit.Contesto, bool) (buste.Eliminazione, error) {
+	return buste.Eliminazione{}, buste.ErrNienteDaEliminare
+}
 func (busteFinte) GiorniCestino(context.Context) (int64, error) { return buste.GiorniCestinoBase, nil }
 func (busteFinte) SalvaGiorniCestino(context.Context, buste.ValoreGiorniCestino, audit.Contesto) (string, error) {
 	return "", nil

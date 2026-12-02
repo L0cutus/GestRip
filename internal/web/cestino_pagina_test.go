@@ -34,6 +34,11 @@ func (p provaRaccolta) buttaVia(t *testing.T, id int64) {
 
 // rigaCestino è la riga della pagina per una busta, con il pulsante del ripristino.
 func rigaCestino(b *browser, id int64, numero, stato, il string, giorni int, scaduta bool) string {
+	return rigaCestinoCon(b, id, numero, stato, il, giorni, scaduta, false)
+}
+
+// rigaCestinoCon è rigaCestino con, se elimina, anche «Elimina definitivamente» (slice 140: titolare, finestra scaduta).
+func rigaCestinoCon(b *browser, id int64, numero, stato, il string, giorni int, scaduta, elimina bool) string {
 	sid := strconv.FormatInt(id, 10)
 	s := `<li id="trash-repair-` + sid + `" class="cestino-voce">` + "\n" +
 		`<div class="cestino-testo"><span class="cestino-tipo">Busta</span> <span id="trash-label-repair-` + sid + `" class="forte">` + numero + `</span>` + "\n" +
@@ -42,8 +47,20 @@ func rigaCestino(b *browser, id int64, numero, stato, il string, giorni int, sca
 	if scaduta {
 		s += `<span class="cestino-scaduta">Finestra scaduta</span>` + "\n"
 	}
-	return s + `<form action="/cestino/repair/` + sid + `/ripristina" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token +
-		`"><button id="restore-repair-` + sid + `" type="submit" class="pulsante-contorno" data-confirm="Riportare questo elemento fra quelli attivi?">↩ Ripristina</button></form>` + "\n" + `</li>`
+	s += `<form action="/cestino/repair/` + sid + `/ripristina" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token +
+		`"><button id="restore-repair-` + sid + `" type="submit" class="pulsante-contorno" data-confirm="Riportare questo elemento fra quelli attivi?">↩ Ripristina</button></form>` + "\n"
+	if elimina {
+		s += formElimina(b, id) + "\n"
+	}
+	return s + `</li>`
+}
+
+// formElimina è il modulo di «Elimina definitivamente» (slice 140), con la conferma dello standalone.
+func formElimina(b *browser, id int64) string {
+	sid := strconv.FormatInt(id, 10)
+	return `<form action="/cestino/repair/` + sid + `/elimina" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token +
+		`"><input name="confirm" type="hidden" value="1"><button id="purge-repair-` + sid + `" type="submit" class="pulsante-cestino" ` +
+		`data-confirm="Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l&#39;operazione non può essere annullata.">Elimina definitivamente</button></form>`
 }
 
 const fraseCestino = `<h1>🗑 Cestino</h1>` + "\n" + `<p class="sotto">Quello che viene cestinato resta recuperabile per %d giorni. Passata la finestra non sparisce da solo: resta qui, ancora intero, in attesa che il titolare decida.</p>`
@@ -87,7 +104,7 @@ func TestPaginaCestinoRighe(t *testing.T) {
 		r := b.vai("GET", "/cestino", nil, nil)
 		uno := rigaCestino(b, nuova.ID, "0045/26", "Pronta", "22/11/2026 10:00", 30, false)
 		uno2 := rigaCestino(b, ultimo.ID, "N. "+ultimo.Numero, "In lavorazione", "24/10/2026 10:00", 1, false)
-		due := rigaCestino(b, vecchia.ID, "N. "+vecchia.Numero, "In lavorazione", "02/10/2026 00:30", 0, true)
+		due := rigaCestinoCon(b, vecchia.ID, "N. "+vecchia.Numero, "In lavorazione", "02/10/2026 00:30", 0, true, nome == "titolare")
 		contiene(t, nome, r.corpo, frase(30), `<ul id="trash-list" class="cestino-lista">`+"\n"+uno+"\n"+uno2+"\n"+due+"\n</ul>")
 		nonContiene(t, nome, r.corpo, `id="trash-empty"`, "Terzo Pagina", `href="/repairs/`, vecchia.Token, nuova.Token, resta.Token, "/r/")
 	}

@@ -176,8 +176,28 @@ func (p *Pulizia) Archivio() *Archivio { return p.a }
 // il giro dopo. Dopo un import senza backup verificato lo svuotamento non tocca la coda (BloccatoDopoImport) e non è
 // un errore.
 func (p *Pulizia) ConLucchettiESvuota(ctx context.Context, dentro func() error) (svuotata, err error) {
+	return p.ConLucchettiESvuotaEntro(ctx, 0, dentro)
+}
+
+// ErrCancellazioniOccupate: il lucchetto delle cancellazioni è rimasto occupato (un backup che legge l'archivio) per
+// tutta l'attesa concessa a ConLucchettiESvuotaEntro; dentro non è partito e niente è cambiato.
+var ErrCancellazioniOccupate = errors.New("media: le cancellazioni sono ferme per un backup in corso")
+
+// ConLucchettiESvuotaEntro è ConLucchettiESvuota con un limite all'attesa del lucchetto delle cancellazioni (D-129,
+// slice 140: l'eliminazione definitiva aspetta un backup al massimo 30 secondi): se dopo attesa il lucchetto non è
+// ancora preso, ErrCancellazioniOccupate senza eseguire dentro. Il limite vale solo per l'attesa: dentro e lo
+// svuotamento usano ctx. attesa ≤ 0: nessun limite oltre ctx.
+func (p *Pulizia) ConLucchettiESvuotaEntro(ctx context.Context, attesa time.Duration, dentro func() error) (svuotata, err error) {
 	errPrepara := db.PreparaBloccoImport(ctx, p.d.Lettura)
-	err = p.a.conCancellazioni(ctx, true, func() error {
+	ctxAttesa := ctx
+	if attesa > 0 {
+		var ferma context.CancelFunc
+		ctxAttesa, ferma = context.WithTimeout(ctx, attesa)
+		defer ferma()
+	}
+	preso := false
+	err = p.a.conCancellazioni(ctxAttesa, true, func() error {
+		preso = true
 		return p.a.ConLucchetto(func() error {
 			if err := dentro(); err != nil {
 				return err
@@ -187,6 +207,9 @@ func (p *Pulizia) ConLucchettiESvuota(ctx context.Context, dentro func() error) 
 		})
 	})
 	if err != nil {
+		if !preso && ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			return nil, fmt.Errorf("%w (attesa %s)", ErrCancellazioniOccupate, attesa)
+		}
 		return nil, err
 	}
 	return errors.Join(errPrepara, svuotata), nil

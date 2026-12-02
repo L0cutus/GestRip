@@ -112,6 +112,13 @@ della sezione «Backup: figure mancanti».
   buste (anche nel cestino), con la sua opposizione alla raccolta dei dettati; le righe del registro di emergenza
   restano, senza la busta. Dopo un ripristino da un backup la copia non può eliminare niente finché non fa un backup
   suo. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
+- (140, la pagina) In «🗑 Cestino» il pulsante rosso «Elimina definitivamente» compare **solo al titolare** e solo sulle
+  righe a finestra scaduta («Finestra scaduta», zero giorni); chiede «Eliminare definitivamente questo elemento? Un
+  backup verificato è obbligatorio e l'operazione non può essere annullata.» e, se riesce, la riga sparisce con
+  «Eliminato definitivamente.». Oltre ai quattro messaggi della 139: «È in corso un backup: riprova fra qualche
+  minuto.» (il backup sta leggendo l'archivio da più di 30 secondi) e «Questa busta ha un file con un nome non valido e
+  non si può eliminare. Avvisa chi ti segue il programma.» (dati importati rovinati). La busta resta nel cestino. Il
+  dipendente non vede il pulsante. *(Per il capitolo 12, 146; schermata della riga con il pulsante.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

@@ -4,7 +4,8 @@
     "RIP-S-49",
     "RIP-S-50",
     "RIP-S-51",
-    "RIP-S-52"
+    "RIP-S-52",
+    "RIP-S-53"
   ],
   "prova_con": [
     "sintetici-import"
@@ -61,6 +62,12 @@
         "cestino.tipo": "Busta",
         "cestino.scaduta": "false",
         "cestino.pulsante": "↩ Ripristina",
+        "cestino.elimina": "(nessuno)",
+        "elimina-falso.errore": "La finestra non è ancora scaduta.",
+        "elimina-falso.messaggio": "(nessuno)",
+        "elimina-falso.percorso": "/cestino",
+        "elimina-falso.riga": "1",
+        "elimina-falso.registro": "0",
         "ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?",
         "ripristina.messaggio": "Ripristinato.",
         "ripristina.errore": "(nessuno)",
@@ -107,6 +114,12 @@
         "cestino.tipo": "Busta",
         "cestino.scaduta": "false",
         "cestino.pulsante": "↩ Ripristina",
+        "cestino.elimina": "(nessuno)",
+        "elimina-falso.errore": "La finestra non è ancora scaduta.",
+        "elimina-falso.messaggio": "(nessuno)",
+        "elimina-falso.percorso": "/cestino",
+        "elimina-falso.riga": "1",
+        "elimina-falso.registro": "0",
         "ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?",
         "ripristina.messaggio": "Ripristinato.",
         "ripristina.errore": "(nessuno)",

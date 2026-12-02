@@ -96,6 +96,13 @@ type Buste struct {
 	// traProvaETransazione, solo nei test, gira nell'eliminazione definitiva dopo la prova del backup e prima dei
 	// lucchetti e della transazione: quello che un'altra richiesta può fare in quel momento. nil fuori dai test.
 	traProvaETransazione func()
+	// attesaEliminazione è quanto l'eliminazione definitiva aspetta un backup che tiene il lucchetto delle cancellazioni
+	// dei media (D-129); zero: AttesaEliminazione. La accorciano solo i test (ConAttesaEliminazione).
+	attesaEliminazione time.Duration
+	// inizioTentativo, solo nei test, gira all'inizio di ogni tentativo dell'eliminazione definitiva (eliminaUnaVolta).
+	inizioTentativo func()
+	// orologioAttesa, solo nei test, misura l'attesa del lucchetto dell'eliminazione al posto dell'orologio del sistema. nil fuori dai test.
+	orologioAttesa func() time.Time
 	// dopoCommitEsportazione, solo nei test, gira dopo il commit della transazione finale dell'esportazione; un errore
 	// fa da «commit riuscito ma con errore» (D-112). nil fuori dai test.
 	dopoCommitEsportazione func() error

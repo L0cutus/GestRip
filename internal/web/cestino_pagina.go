@@ -26,7 +26,20 @@ import (
 //
 // Pronto per le vendite (domanda K): una rotta di ripristino per famiglia (buste.FamiglieCestino), con il permesso di
 // buste.FamigliaCestino.SoloTitolare, che decide anche se il pulsante si disegna; il tipo della voce viene da
-// tipiCestino. La T4.12 aggiunge «Vendita» qui e la famiglia nel dominio. L'eliminazione definitiva è della 140.
+// tipiCestino. La T4.12 aggiunge «Vendita» qui e la famiglia nel dominio.
+//
+// L'eliminazione definitiva (slice 140, RIP-S-53 «pagina», D-129), come l'evento purge di TrashLive:
+//   - «Elimina definitivamente» solo per il titolare e solo a finestra scaduta (zero giorni rimasti, come
+//     days_left == 0 and Accounts.owner?), con la conferma «Eliminare definitivamente questo elemento? Un backup
+//     verificato è obbligatorio e l'operazione non può essere annullata.»;
+//   - POST /cestino/<famiglia>/{id}/elimina, solo titolare per ogni famiglia (il dipendente, anche con un modulo vero
+//     e il suo token, va a / con «Operazione riservata al titolare.», come le altre rotte soloTitolare), con il CSRF e
+//     confirm=1 (phx-value-confirm): chiama buste.EliminaDalCestino, che ricontrolla tutto (anche la finestra: un
+//     modulo falso del titolare prima della scadenza è «La finestra non è ancora scaduta.»);
+//   - riuscita: «Eliminato definitivamente.» sulla pagina, la riga sparita; i rifiuti con il loro messaggio
+//     (buste.MessaggioEliminazione: i quattro dello standalone e i due della D-129) nel blocco degli errori; quelli
+//     senza messaggio (manca la conferma, id malformato, la busta non più nel cestino o cambiata) solo la pagina, come
+//     lo standalone che ignora l'evento; un guasto anche una riga fissa nel registro, senza numeri.
 
 const (
 	rottaCestino    = "/cestino"
@@ -34,6 +47,9 @@ const (
 	// D-126 (Stefano, 28/11/2026): il ripristino non riuscito lo dice, nello stesso flash.
 	msgNonRipristinata = "Busta non ripristinata."
 	domandaRipristino  = "Riportare questo elemento fra quelli attivi?"
+	// L'evento purge di TrashLive.
+	msgEliminato        = "Eliminato definitivamente."
+	domandaEliminazione = "Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l'operazione non può essere annullata."
 )
 
 // tipiCestino è family_label/1: il cartellino della voce.
@@ -44,16 +60,24 @@ func azioneRipristino(f buste.FamigliaCestino, id string) string {
 	return rottaCestino + "/" + string(f) + "/" + id + "/ripristina"
 }
 
+// azioneEliminazione è l'indirizzo dell'eliminazione definitiva di una voce.
+func azioneEliminazione(f buste.FamigliaCestino, id string) string {
+	return rottaCestino + "/" + string(f) + "/" + id + "/elimina"
+}
+
 type voceCestinoVista struct {
 	Famiglia, ID, Tipo, Etichetta, Dettaglio, Stato, Il string
 	Giorni                                              int64
 	Scaduta                                             bool
 	Ripristina                                          string // l'azione del modulo; "" senza pulsante
+	Elimina                                             string // l'azione dell'eliminazione definitiva; "" senza pulsante
 }
 
 type datiCestino struct {
-	Giorni int64
-	Voci   []voceCestinoVista
+	Giorni              int64
+	Voci                []voceCestinoVista
+	DomandaRipristino   string
+	DomandaEliminazione string
 }
 
 // registraCestino mette la pagina e una rotta di ripristino per famiglia.
@@ -65,6 +89,8 @@ func (f *facciaWeb) registraCestino(mux *http.ServeMux) {
 			chi = soloTitolare
 		}
 		f.rotta(mux, "POST "+azioneRipristino(fam, "{id}"), chi, f.ripristinaDalCestino(fam))
+		// L'eliminazione definitiva è del titolare per ogni famiglia (Accounts.owner? nell'evento purge).
+		f.rotta(mux, "POST "+azioneEliminazione(fam, "{id}"), soloTitolare, f.eliminaDalCestino(fam))
 	}
 }
 
@@ -77,7 +103,7 @@ func (f *facciaWeb) paginaCestino(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	titolare := titolareDi(r)
-	d := datiCestino{Giorni: c.Giorni}
+	d := datiCestino{Giorni: c.Giorni, DomandaRipristino: domandaRipristino, DomandaEliminazione: domandaEliminazione}
 	for _, v := range c.Voci {
 		id := strconv.FormatInt(v.ID, 10)
 		x := voceCestinoVista{Famiglia: string(v.Famiglia), ID: id, Tipo: tipiCestino[v.Famiglia], Etichetta: v.Etichetta,
@@ -85,6 +111,10 @@ func (f *facciaWeb) paginaCestino(w http.ResponseWriter, r *http.Request) {
 			Scaduta: v.GiorniRimasti == 0}
 		if !v.Famiglia.SoloTitolare() || titolare {
 			x.Ripristina = azioneRipristino(v.Famiglia, id)
+		}
+		// days_left == 0 and Accounts.owner?: lo stesso zero che disegna «Finestra scaduta».
+		if x.Scaduta && titolare {
+			x.Elimina = azioneEliminazione(v.Famiglia, id)
 		}
 		d.Voci = append(d.Voci, x)
 	}
@@ -110,6 +140,40 @@ func (f *facciaWeb) ripristinaDalCestino(fam buste.FamigliaCestino) http.Handler
 		default:
 			f.registro.Error("elemento non ripristinato dal cestino")
 			st.dati.Info = msgNonRipristinata
+		}
+		st.cambiata = true
+		f.vaiA(w, r, rottaCestino)
+	}
+}
+
+// eliminaDalCestino è POST /cestino/<famiglia>/{id}/elimina (l'evento purge, solo titolare: la rotta). Torna sempre
+// alla pagina: con «Eliminato definitivamente.», con il messaggio del rifiuto, o senza niente per i rifiuti che lo
+// standalone ignora.
+func (f *facciaWeb) eliminaDalCestino(fam buste.FamigliaCestino) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		st := statoDi(r)
+		id, ok := idPositivo(r.PathValue("id"))
+		err := buste.ErrNienteDaEliminare
+		var e buste.Eliminazione
+		if ok {
+			// phx-value-confirm="1": un solo valore, proprio «1» (il modulo è già letto dal CSRF).
+			conferma := r.PostForm["confirm"]
+			e, err = f.buste.EliminaDalCestino(r.Context(), fam, id, contestoDi(r), len(conferma) == 1 && conferma[0] == "1")
+		}
+		switch msg := buste.MessaggioEliminazione(err); {
+		case err == nil:
+			st.dati.Info = msgEliminato
+			if e.Svuotamento != nil {
+				// L'eliminazione è fatta; la coda dei media la finisce il giro della pulizia.
+				f.registro.Warn("coda dei media non svuotata dopo un'eliminazione definitiva")
+			}
+		case msg != "":
+			st.dati.Errore = msg
+		case errors.Is(err, buste.ErrNienteDaEliminare), errors.Is(err, buste.ErrCambiataNelFrattempo),
+			errors.Is(err, buste.ErrConfermaEliminazione):
+			// Come lo standalone: l'evento si ignora, la pagina si ridisegna senza messaggi.
+		default:
+			f.registro.Error("elemento non eliminato dal cestino")
 		}
 		st.cambiata = true
 		f.vaiA(w, r, rottaCestino)

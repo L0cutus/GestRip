@@ -64,6 +64,8 @@ type Buste interface {
 	// La pagina «🗑 Cestino» e il ripristino (slice 137, cestino_pagina.go).
 	Cestino(ctx context.Context) (buste.Cestino, error)
 	RipristinaDalCestino(ctx context.Context, famiglia buste.FamigliaCestino, id int64, c audit.Contesto) error
+	// «Elimina definitivamente» della pagina del cestino (slice 140, cestino_pagina.go).
+	EliminaDalCestino(ctx context.Context, famiglia buste.FamigliaCestino, id int64, c audit.Contesto, confermata bool) (buste.Eliminazione, error)
 	// La durata del cestino nelle impostazioni (slice 138, cestino_durata.go).
 	GiorniCestino(ctx context.Context) (int64, error)
 	SalvaGiorniCestino(ctx context.Context, v buste.ValoreGiorniCestino, c audit.Contesto) (string, error)

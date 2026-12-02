@@ -191,3 +191,32 @@ func TestServeScadenzaDeiDettati(t *testing.T) {
 		t.Errorf("vecchie %d, giovani %d, audit %d", vecchie, giovani, righe)
 	}
 }
+
+// inventario: RIP-S-53
+// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
+// Slice 140 (dubbio 7 della 139): le buste di serve hanno la pulizia dei media dello stesso archivio, quindi
+// l'eliminazione definitiva non rifiuta per ErrSenzaCodaMedia (arriva al controllo della busta). Lo svuotamento della
+// coda dopo un'eliminazione vera lo provano TestEliminaDefinitivamente (buste) e TestPaginaCestinoElimina (web).
+func TestServeBusteConLaPuliziaDeiMedia(t *testing.T) {
+	percorso := filepath.Join(t.TempDir(), "gestrip.db")
+	d, err := db.Apri(percorso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Chiudi() })
+	if _, err := d.Migra(context.Background(), clock.Sistema{}); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := mediaDelServe(percorso, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ms.buste(d).EliminaDalCestino(context.Background(), buste.FamigliaBuste, 1, audit.Contesto{Attore: "titolare@esempio.it"}, true)
+	if !errors.Is(err, buste.ErrNienteDaEliminare) || errors.Is(err, buste.ErrSenzaCodaMedia) {
+		t.Errorf("errore %v, atteso ErrNienteDaEliminare (la pulizia c'è)", err)
+	}
+	_, err = (mediaServe{}).buste(d).EliminaDalCestino(context.Background(), buste.FamigliaBuste, 1, audit.Contesto{Attore: "titolare@esempio.it"}, true)
+	if !errors.Is(err, buste.ErrSenzaCodaMedia) {
+		t.Errorf("senza archivio: %v, atteso ErrSenzaCodaMedia", err)
+	}
+}

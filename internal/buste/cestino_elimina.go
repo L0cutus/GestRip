@@ -65,7 +65,18 @@ var (
 	// ErrSenzaCodaMedia: le buste non hanno la pulizia dei media (ConPulizia) o ne hanno una con un altro archivio: senza
 	// i suoi lucchetti non si elimina.
 	ErrSenzaCodaMedia = errors.New("buste: eliminazione definitiva senza la coda dei media")
+	// ErrBackupInCorso (D-129, slice 140; lo standalone non ha il caso): un backup tiene il lucchetto delle cancellazioni
+	// dei media per tutta l'attesa (AttesaEliminazione). La causa è unita (media.ErrCancellazioniOccupate).
+	ErrBackupInCorso = errors.New("buste: eliminazione definitiva ferma per un backup in corso")
+	// ErrFileNonValido (D-128 dubbio 4, D-129; lo standalone non ha il caso): una chiave dei media della busta è
+	// malformata (dati importati) e media.Accoda la rifiuta: in coda fermerebbe la pulizia per sempre, quindi la busta
+	// non si elimina. La causa è unita (media.ErrChiave).
+	ErrFileNonValido = errors.New("buste: la busta ha un file dei media con un nome non valido")
 )
+
+// AttesaEliminazione è quanto l'eliminazione definitiva aspetta un backup che tiene il lucchetto delle cancellazioni dei
+// media prima di rinunciare con ErrBackupInCorso (D-129).
+const AttesaEliminazione = 30 * time.Second
 
 // I messaggi dello standalone (trash_live.ex, evento purge).
 const (
@@ -75,11 +86,22 @@ const (
 	MsgBackupNonVerificabile = "Il backup non è verificabile."
 )
 
+// I messaggi dei due casi che lo standalone non ha (D-129, Stefano 01/12/2026).
+const (
+	MsgBackupInCorso = "È in corso un backup: riprova fra qualche minuto."
+	MsgFileNonValido = "Questa busta ha un file con un nome non valido e non si può eliminare. Avvisa chi ti segue il programma."
+)
+
 // MessaggioEliminazione è il testo che la pagina mostra per un errore dell'eliminazione, come la clausola else
-// dell'evento purge di TrashLive: i quattro rifiuti hanno il loro messaggio, gli altri ("" ) nessuno (lo standalone
-// li ignora). Va scelto con errors.Is, nell'ordine, perché un errore porta anche la sua causa.
+// dell'evento purge di TrashLive: i quattro rifiuti hanno il loro messaggio, più i due della D-129 (backup in corso,
+// file con un nome non valido); gli altri ("") nessuno (lo standalone li ignora). Va scelto con errors.Is, nell'ordine,
+// perché un errore porta anche la sua causa.
 func MessaggioEliminazione(err error) string {
 	switch {
+	case errors.Is(err, ErrBackupInCorso):
+		return MsgBackupInCorso
+	case errors.Is(err, ErrFileNonValido):
+		return MsgFileNonValido
 	case errors.Is(err, ErrFinestraNonScaduta):
 		return MsgFinestraNonScaduta
 	case errors.Is(err, ErrSenzaBackupVerificato):
@@ -162,6 +184,21 @@ type Eliminazione struct {
 	// Svuotamento è l'errore dello svuotamento della coda dopo il commit (nil se svuotata o in attesa del backup dopo
 	// un import): l'eliminazione è fatta lo stesso, la coda la finisce il giro della pulizia.
 	Svuotamento error
+}
+
+// ConAttesaEliminazione cambia l'attesa massima di un backup in corso (AttesaEliminazione, D-129): solo per i test, che
+// non aspettano 30 secondi veri. d ≤ 0 rimette AttesaEliminazione.
+func (b *Buste) ConAttesaEliminazione(d time.Duration) *Buste {
+	b.attesaEliminazione = d
+	return b
+}
+
+// attesaPerEliminare è l'attesa massima di un backup in corso: AttesaEliminazione, o quella dei test.
+func (b *Buste) attesaPerEliminare() time.Duration {
+	if b.attesaEliminazione <= 0 {
+		return AttesaEliminazione
+	}
+	return b.attesaEliminazione
 }
 
 // ConPulizia dà alle buste la pulizia dei media (lo stesso archivio di ConFoto): l'eliminazione definitiva ne prende i
@@ -247,53 +284,100 @@ func sogliaBackup(ctx context.Context, q db.Interrogatore, cancellata time.Time)
 // per l'ordine dei controlli. Ogni errore non cancella niente e non scrive l'audit, tranne Eliminazione.Svuotamento, che
 // arriva dopo il commit. Il ruolo (solo il titolare) lo decide la rotta.
 func (b *Buste) EliminaDefinitivamente(ctx context.Context, famiglia FamigliaCestino, id int64, c audit.Contesto, confermata bool) (Eliminazione, error) {
+	e, _, err := b.eliminaUnaVolta(ctx, famiglia, id, c, confermata, b.attesaPerEliminare())
+	return e, err
+}
+
+// eliminaUnaVolta è un tentativo di EliminaDefinitivamente con al massimo attesa per il lucchetto delle cancellazioni
+// dei media (attesa ≤ 0: ErrBackupInCorso subito, senza prendere lucchetti). atteso è quanto ha aspettato quel
+// lucchetto (tutta attesa se non l'ha avuto, zero se non ci è arrivato).
+func (b *Buste) eliminaUnaVolta(ctx context.Context, famiglia FamigliaCestino, id int64, c audit.Contesto, confermata bool, attesa time.Duration) (_ Eliminazione, atteso time.Duration, _ error) {
+	if b.inizioTentativo != nil {
+		b.inizioTentativo()
+	}
 	if !confermata {
-		return Eliminazione{}, ErrConfermaEliminazione
+		return Eliminazione{}, 0, ErrConfermaEliminazione
 	}
 	if _, ok := famigliaDi(famiglia); !ok || famiglia != FamigliaBuste || id < 1 {
-		return Eliminazione{}, ErrNienteDaEliminare
+		return Eliminazione{}, 0, ErrNienteDaEliminare
 	}
 	if b.pulizia == nil || (b.archivio != nil && b.archivio != b.pulizia.Archivio()) {
-		return Eliminazione{}, ErrSenzaCodaMedia
+		return Eliminazione{}, 0, ErrSenzaCodaMedia
 	}
 	adesso, _ := b.adesso()
 	prima, ok, err := leggiBustaNelCestino(ctx, b.d.Lettura, id)
 	if err != nil {
-		return Eliminazione{}, err
+		return Eliminazione{}, 0, err
 	}
 	if !ok {
-		return Eliminazione{}, ErrNienteDaEliminare
+		return Eliminazione{}, 0, ErrNienteDaEliminare
 	}
 	finestra, err := b.GiorniCestino(ctx)
 	if err != nil {
-		return Eliminazione{}, err
+		return Eliminazione{}, 0, err
 	}
 	if !finestraScaduta(adesso, prima.quando, finestra) {
-		return Eliminazione{}, ErrFinestraNonScaduta
+		return Eliminazione{}, 0, ErrFinestraNonScaduta
 	}
 	soglia, err := sogliaBackup(ctx, b.d.Lettura, prima.quando)
 	if err != nil {
-		return Eliminazione{}, err
+		return Eliminazione{}, 0, err
 	}
 	// Fuori da transazioni e lucchetti: rilegge tutto l'archivio.
 	prova, esito, err := db.ProvaBackupDopo(ctx, b.d.Lettura, soglia)
 	if err := rifiutoProva(esito, err); err != nil {
-		return Eliminazione{}, err
+		return Eliminazione{}, 0, err
 	}
 	if b.traProvaETransazione != nil {
 		b.traProvaETransazione()
 	}
+	if attesa <= 0 {
+		// Il tempo per i backup in corso è già finito (D-129: 30 secondi in tutto). Mai ConLucchettiESvuotaEntro con
+		// zero, che vorrebbe dire «senza limite».
+		return Eliminazione{}, 0, errors.Join(ErrBackupInCorso, media.ErrCancellazioniOccupate)
+	}
 	var e Eliminazione
-	svuotata, err := b.pulizia.ConLucchettiESvuota(ctx, func() error {
+	inizio := b.oraAttesa()
+	atteso = attesa
+	svuotata, err := b.pulizia.ConLucchettiESvuotaEntro(ctx, attesa, func() error {
+		atteso = b.oraAttesa().Sub(inizio)
 		var err error
 		e, err = b.eliminaNellaTransazione(ctx, id, prima, prova, c, adesso)
 		return err
 	})
+	if errors.Is(err, media.ErrCancellazioniOccupate) {
+		return Eliminazione{}, attesa, errors.Join(ErrBackupInCorso, err)
+	}
 	if err != nil {
-		return Eliminazione{}, err
+		return Eliminazione{}, atteso, err
 	}
 	e.Svuotamento = svuotata
-	return e, nil
+	return e, atteso, nil
+}
+
+// EliminaDalCestino è l'eliminazione definitiva della pagina /cestino (slice 140): EliminaDefinitivamente e, se la
+// prova del backup è cambiata fra il controllo e la transazione (db.ErrProvaCambiata: per esempio il backup della notte
+// finito mentre l'eliminazione aspettava il suo lucchetto), un secondo tentativo da capo, uno solo (D-128 dubbio 3,
+// D-129): la prova si rifà con il registro di adesso. Se cade ancora, l'errore del secondo tentativo, con il suo
+// messaggio (MessaggioEliminazione). L'attesa di un backup in corso è AttesaEliminazione **in tutto** (D-129): il
+// secondo tentativo ha solo quello che il primo non ha aspettato, e con niente rimasto è subito ErrBackupInCorso. Conta
+// solo l'attesa del lucchetto, non la lettura dell'archivio per la prova (minuti con qualche GB, e non è un backup in
+// corso).
+func (b *Buste) EliminaDalCestino(ctx context.Context, famiglia FamigliaCestino, id int64, c audit.Contesto, confermata bool) (Eliminazione, error) {
+	resto := b.attesaPerEliminare()
+	e, atteso, err := b.eliminaUnaVolta(ctx, famiglia, id, c, confermata, resto)
+	if errors.Is(err, db.ErrProvaCambiata) {
+		e, _, err = b.eliminaUnaVolta(ctx, famiglia, id, c, confermata, resto-atteso)
+	}
+	return e, err
+}
+
+// oraAttesa è l'orologio che misura l'attesa del lucchetto (quello del sistema; i test lo fingono con orologioAttesa).
+func (b *Buste) oraAttesa() time.Time {
+	if b.orologioAttesa != nil {
+		return b.orologioAttesa()
+	}
+	return clock.Sistema{}.Adesso() // l'attesa del lucchetto è tempo vero, non l'orologio del negozio
 }
 
 // eliminaNellaTransazione è purge_transaction/6: ricontrolla e cancella, tutto o niente.
@@ -358,6 +442,9 @@ func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bus
 		return Eliminazione{}, err
 	}
 	if err := media.Accoda(ctx, tx, chiavi, adesso); err != nil {
+		if errors.Is(err, media.ErrChiave) {
+			return Eliminazione{}, errors.Join(ErrFileNonValido, err)
+		}
 		return Eliminazione{}, err
 	}
 	dati := map[string]any{

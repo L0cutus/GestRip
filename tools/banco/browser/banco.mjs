@@ -4369,6 +4369,8 @@ async function paginaCestino(page, {base, app, busta, cerca, lavorazione, lavora
   o['cestino.tipo'] = /^Busta\b/.test(tutta) ? 'Busta' : tutta;
   o['cestino.scaduta'] = String(tutta.includes('Finestra scaduta'));
   o['cestino.pulsante'] = await leggi(page, `#restore-repair-${busta}`);
+  o['cestino.elimina'] = await leggi(page, `#purge-repair-${busta}`);
+  await eliminaFalso(page, {base, app, busta}, o);
   fa('ripristina');
   azzera();
   await page.locator(`#restore-repair-${busta}`).click();
@@ -4391,6 +4393,63 @@ async function paginaCestino(page, {base, app, busta, cerca, lavorazione, lavora
   await page.waitForURL(u => new URL(u).pathname === '/');
   await pronta(page, app);
   o['rimessa.messaggio'] = await messaggio(page);
+}
+
+// La terza parte di «cestino» (slice 140, RIP-S-53 «pagina»), prima del ripristino. La busta è stata buttata adesso:
+// la finestra non è scaduta e nel banco non si può far passare un giorno, quindi il titolare non vede «Elimina
+// definitivamente» (`cestino.elimina`, letto prima) nelle due app. Poi un modulo falso dell'eliminazione, aggiunto
+// dallo scenario alla riga come un invio manomesso (come `forgia` di lotti-apertura): nello standalone un pulsante
+// phx-click="purge" con phx-value-family, phx-value-id e phx-value-confirm="1" (l'evento del pulsante vero), nel Go un
+// modulo POST /cestino/repair/<id>/elimina con il CSRF della pagina e confirm=1. Le due app lo rifiutano con «La
+// finestra non è ancora scaduta.» sulla pagina /cestino; la riga resta; nessuna repair.purged. Alla fine la pagina si
+// riapre (il flash d'errore di LiveView resterebbe accanto a «Ripristinato.»), e il ripristino va avanti come nella 137.
+// La riuscita e il rifiuto «Serve un backup verificato dopo il cestinamento.» (finestra scaduta) li provano i test Go.
+async function eliminaFalso(page, {base, app, busta}, o) {
+  const prima = await contaRegistro(page, base, 'repair.purged');
+  fa('elimina-falso');
+  await page.goto(`${base}/cestino`);
+  await pronta(page, app);
+  await page.evaluate(({app, busta}) => {
+    const riga = document.getElementById(`trash-repair-${busta}`);
+    if (app === 'standalone') {
+      const b = document.createElement('button');
+      b.id = 'banco-purge';
+      b.type = 'button';
+      b.textContent = 'Elimina (modulo falso del banco)';
+      b.setAttribute('phx-click', 'purge');
+      b.setAttribute('phx-value-family', 'repair');
+      b.setAttribute('phx-value-id', String(busta));
+      b.setAttribute('phx-value-confirm', '1');
+      riga.appendChild(b);
+      return;
+    }
+    const f = document.createElement('form');
+    f.method = 'post';
+    f.action = `/cestino/repair/${busta}/elimina`;
+    for (const [n, v] of [['_csrf_token', riga.querySelector('input[name="_csrf_token"]').value], ['confirm', '1']]) {
+      const i = document.createElement('input');
+      i.type = 'hidden';
+      i.name = n;
+      i.value = v;
+      f.appendChild(i);
+    }
+    const b = document.createElement('button');
+    b.id = 'banco-purge';
+    b.type = 'submit';
+    b.textContent = 'Elimina (modulo falso del banco)';
+    f.appendChild(b);
+    riga.appendChild(f);
+  }, {app, busta});
+  await page.locator('#banco-purge').click();
+  await page.locator(SEL_ERRORE).first().waitFor();
+  await pronta(page, app);
+  o['elimina-falso.errore'] = await errore(page);
+  o['elimina-falso.messaggio'] = await messaggio(page);
+  o['elimina-falso.percorso'] = percorso(page);
+  o['elimina-falso.riga'] = String(await page.locator(`#trash-repair-${busta}`).count());
+  o['elimina-falso.registro'] = String((await contaRegistro(page, base, 'repair.purged')) - prima);
+  await page.goto(`${base}/cestino`);
+  await pronta(page, app);
 }
 
 // cestino-durata (slice 138, RIP-S-54, ADM-14): Impostazioni › «Cestino» del titolare (/settings/cestino) nelle due app, con

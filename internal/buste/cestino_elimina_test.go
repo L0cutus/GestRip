@@ -224,7 +224,8 @@ func (pe *provaElimina) uguale(t *testing.T, cosa string, prima statoElimina, id
 	}
 }
 
-// Voce RIP-S-53 e OPS-17, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
+// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
 // L'eliminazione riuscita (D-121): ogni colonna dello schema che nomina la busta non ha più righe della busta (lette
 // dallo schema vero, e tutte seminate prima), le righe di emergenza restano staccate con i dati fiscali, il cliente
 // senza altre buste se ne va, le chiavi dei media in coda, una riga repair.purged dell'autore con la data del cestino,
@@ -312,7 +313,7 @@ func TestEliminaDefinitivamente(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // Il cliente con un'altra busta resta, anche se l'altra è nel cestino (si può ripristinare e vuole il suo cliente);
 // con l'opposizione alla raccolta dei dettati, che va via con il cliente solo quando il cliente va via.
 func TestEliminaDefinitivamenteClienteConAltreBuste(t *testing.T) {
@@ -345,7 +346,7 @@ func TestEliminaDefinitivamenteClienteConAltreBuste(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // La finestra in giorni di calendario del negozio (eligible?/3): un giorno prima no, il giorno giusto sì, ai bordi del
 // fuso di Roma (mezzanotte del negozio con l'ora legale di mezzo), la finestra cambiata (1 giorno, 365, valore rovinato
 // = 30), un cestinamento nel futuro mai. Un rifiuto non tocca niente; la finestra si guarda prima del backup.
@@ -399,7 +400,8 @@ func TestEliminaDefinitivamenteFinestra(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53 e OPS-17, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
+// Voce OPS-17, in parte (senza segno «inventario:»: si chiude con la 142).
 // La prova del backup (D-11, come la 122): nessun backup, solo verifiche fallite o fuori dalla chiavetta, l'ultimo
 // prima del cestinamento o nello stesso istante (anche con uno buono più vecchio), dopo ma con l'archivio sparito, con
 // un altro SHA-256, con un altro tipo di file, il registro illeggibile, l'orologio che non torna, la copia isolata dopo
@@ -507,7 +509,7 @@ func TestEliminaDefinitivamenteProvaDelBackup(t *testing.T) {
 // errore suo), non un istante zero preso dalla guardia del registro.
 var errSegnoImport = errors.New("segno dell'import")
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // Fra la prova del backup (fuori) e la transazione (dentro) tutto si ricontrolla (purge_transaction/6): la busta
 // ripristinata, ripristinata e rimessa nel cestino (un'altra data), la finestra allungata, un backup nuovo che diventa
 // l'ultimo, l'archivio tolto o sostituito da un file identico: niente si cancella, ognuno con il suo errore.
@@ -599,7 +601,7 @@ func TestEliminaDefinitivamenteCambiaNelFrattempo(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // Due eliminazioni insieme della stessa busta: una sola riesce, l'altra non trova più niente (o la busta cambiata),
 // una sola riga repair.purged.
 func TestEliminaDefinitivamenteDueInsieme(t *testing.T) {
@@ -645,7 +647,7 @@ func TestEliminaDefinitivamenteDueInsieme(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // Tutto o niente: un guasto a metà (un trigger che rifiuta la cancellazione del cliente, dopo le figlie e la busta),
 // l'audit che non si scrive (attore vuoto), un errore prima del commit: niente cancellato, niente in coda, niente audit,
 // i file al loro posto.
@@ -695,7 +697,7 @@ func TestEliminaDefinitivamenteTuttoONiente(t *testing.T) {
 	pe.uguale(t, "senza attore", prima, id)
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // I rifiuti prima di tutto: senza conferma, una famiglia che non c'è (le vendite arrivano con la T4.12), un id non
 // positivo o che non c'è, una busta fuori dal cestino, le buste senza la pulizia dei media o con la pulizia di un altro
 // archivio. Niente si tocca e nessuno ha un messaggio della pagina.
@@ -744,7 +746,7 @@ func (pe *provaElimina) segnoImport(t *testing.T, il string) {
 		VALUES (1, 'sintetico', zeroblob(32), 4096, ?)`, il)
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // D-128: dopo un import il backup che sblocca va catturato strettamente dopo il cestinamento **e** dopo l'import (D-55;
 // una busta importata dal cestino dello standalone ha la data del cestino prima dell'import). Un backup fra i due è
 // «precede»; un segno dell'import illeggibile o nel futuro è «non verificabile»; senza import conta solo il cestinamento.
@@ -880,7 +882,7 @@ var (
 	reIdSenzaChiave    = regexp.MustCompile(`(?i)(_id$|^id_)`)
 )
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // D-121: figlieBusta copre lo schema vero (le migrazioni). Fallisce per ogni chiave esterna verso buste che non è in
 // figlieBusta; per ogni colonna con un nome da busta («bust», «repair», «ripar», «scheda») che non è né lì né in
 // escluseDaFiglie con il perché; per ogni colonna «…_id» o «id_…» **senza chiave esterna** (un id di un'altra riga che
@@ -969,7 +971,7 @@ func TestFiglieBustaCopronoLoSchema(t *testing.T) {
 	}
 }
 
-// Voce RIP-S-53, in parte (senza segno «inventario:» fino alla pagina della 140: vedi la ricevuta della 139).
+// inventario: RIP-S-53
 // L'orologio del negozio avanti rispetto a quello del registro (il sistema): per il negozio la finestra è scaduta, ma
 // il cestinamento è nel futuro del registro, quindi nessun backup può essere dopo: non verificabile, niente si tocca.
 func TestEliminaDefinitivamenteOrologioDelNegozioAvanti(t *testing.T) {

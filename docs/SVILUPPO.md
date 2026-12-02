@@ -3692,6 +3692,33 @@ Via del coordinatore del 17/11, tutto approvato:
   - **audit** `repair.purged` con `deleted_at`, `retention_days`, `backup_sha256`, `backup_captured_at`,
     `media_objects_queued` (le chiavi dello standalone), nella stessa transazione: un guasto qualsiasi non cancella niente
     e non scrive niente.
+- **Eliminazione definitiva, la pagina (slice 140, RIP-S-53 «pagina», D-129; OPS-17 resta parziale fino alla 142):** `internal/web/cestino_pagina.go`
+  (`eliminaDalCestino`, `azioneEliminazione`), `buste.EliminaDalCestino` e `buste.ConAttesaEliminazione` in
+  `internal/buste/cestino_elimina.go`, `media.Pulizia.ConLucchettiESvuotaEntro`. Regole:
+  - **pulsante:** «Elimina definitivamente» (classe `pulsante-cestino`, id `purge-repair-<id>`) solo per il titolare e solo
+    a finestra scaduta (lo zero dei giorni rimasti che disegna «Finestra scaduta», come `days_left == 0 and
+    Accounts.owner?`), con la conferma dello standalone «Eliminare definitivamente questo elemento? Un backup verificato
+    è obbligatorio e l'operazione non può essere annullata.»;
+  - **rotta:** `POST /cestino/<famiglia>/{id}/elimina`, `soloTitolare` per **ogni** famiglia (il dipendente e il titolare
+    retrocesso vanno a / con «Operazione riservata al titolare.»), CSRF, `confirm=1`; il motore ricontrolla tutto, quindi
+    un modulo falso del titolare prima della scadenza è «La finestra non è ancora scaduta.»;
+  - **esiti:** «Eliminato definitivamente.» (flash info); i rifiuti con `MessaggioEliminazione` nel blocco degli errori: i
+    quattro dello standalone più i due della D-129; senza messaggio (conferma mancante, id malformato, busta non più nel
+    cestino o cambiata) solo la pagina, come lo standalone; un guasto anche la riga fissa «elemento non eliminato dal
+    cestino» nel registro; uno svuotamento della coda non riuscito resta una riuscita, con un avviso nel registro;
+  - **D-129:** (a) `EliminaDalCestino` rifà **una volta** l'eliminazione da capo se la prova è cambiata
+    (`db.ErrProvaCambiata`), poi l'errore del secondo tentativo; (b) l'attesa del lucchetto delle cancellazioni dei media
+    (un backup che legge l'archivio, anche da un altro processo) è al massimo `AttesaEliminazione` (30 s) **in tutto**:
+    il secondo tentativo di (a) ha solo il tempo che il primo non ha aspettato (con niente rimasto, subito
+    `ErrBackupInCorso`: `ConLucchettiESvuotaEntro` con zero vorrebbe dire «senza limite»); conta solo l'attesa del
+    lucchetto, non la lettura dell'archivio per la prova; poi `ErrBackupInCorso` → «È in corso un backup: riprova fra qualche minuto.» (la prova di ripristino non prende quel
+    lucchetto e non la si aspetta: legge solo l'archivio sulla chiavetta e lo estrae in una cartella temporanea); (c) una chiave dei media malformata che `media.Accoda` rifiuta → `ErrFileNonValido` →
+    «Questa busta ha un file con un nome non valido e non si può eliminare. Avvisa chi ti segue il programma.». In tutti
+    i casi la busta resta nel cestino;
+  - **serve** dà alle buste la pulizia dei media dello stesso archivio (`ConPulizia`, dubbio 7 della 139): i lucchetti
+    sono dell'archivio, condivisi con il giro della pulizia;
+  - **banco:** nello scenario `cestino` la busta è appena buttata, quindi si confrontano il pulsante assente e il modulo
+    falso rifiutato («La finestra non è ancora scaduta.»); la riuscita e gli altri rifiuti li provano i test Go.
 - **Limiti noti del test statico:** non vede le query costruite con `fmt.Sprintf` (o altri modi che non sono stringhe e
   `+`), prende per buono un filtro scritto dentro un commento SQL, e non guarda le query solo sulle tabelle figlie
   (`foto_buste`, `dettati_addestramento`, `messaggi_in_uscita`…): quelle ricevono l'id della busta da una lettura già
