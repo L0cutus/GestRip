@@ -135,6 +135,14 @@ della sezione «Backup: figure mancanti».
   «Elimina dopo (mesi)» è rovinato non si cancella niente e il registro attività lo dice, una volta al giorno, con la
   riga «Conservazione delle foto: il valore salvato di «Elimina dopo (mesi)» non è valido, quindi oggi nessuna foto è
   stata cancellata. Apri Impostazioni → Foto e salva di nuovo.»: basta risalvare la pagina «Foto». Ogni foto cancellata resta nel registro attività (repair.photo_retention_deleted). *(Per il capitolo 12, 146.)*
+- (143) La compressione delle foto, nello stesso giro di ogni giorno: le foto delle buste chiuse da «Comprimi dopo
+  (mesi)» (12 di base) si riscrivono più leggere, nello stesso formato (JPEG, PNG o WebP), con il lato lungo al più
+  1280 pixel e senza dati nascosti (posizione, modello del telefono); una foto che non diventa più leggera resta com'è.
+  Si vedono ancora bene a schermo, ma non si possono più ingrandire come l'originale. Vale la stessa regola del backup
+  della cancellazione: senza un backup verificato più recente non si comprime niente, e l'originale resta dentro quel
+  backup per qualche settimana. Una foto si comprime una volta sola (anche quelle già compresse dal vecchio programma).
+  Se «Elimina dopo (mesi)» è rovinato la compressione va avanti lo stesso. Ogni foto compressa resta nel registro
+  attività (repair.photo_compressed, con i byte di prima e di dopo). *(Per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

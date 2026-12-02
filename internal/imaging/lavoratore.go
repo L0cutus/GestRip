@@ -26,6 +26,8 @@ const ComandoFiglio = "image-worker"
 const (
 	OpNormalizza = "normalizza"
 	OpMiniatura  = "miniatura"
+	// OpComprimi è la compressione della conservazione delle foto (slice 143).
+	OpComprimi = "comprimi"
 )
 
 // TempoMassimo è quanto il padre aspetta il figlio prima di ucciderlo (timeout 10s dello
@@ -152,6 +154,11 @@ func (l *Lavoratore) Normalizza(ctx context.Context, in []byte) ([]byte, error) 
 // Miniatura è Miniatura nel figlio, con gli stessi errori di Normalizza.
 func (l *Lavoratore) Miniatura(ctx context.Context, in []byte) ([]byte, error) {
 	return l.esegui(ctx, OpMiniatura, in, MaxByteUscita, MaxByteMiniatura)
+}
+
+// Comprimi è Comprimi nel figlio (compress_object/1 dello standalone, slice 143), con gli stessi errori di Normalizza.
+func (l *Lavoratore) Comprimi(ctx context.Context, in []byte) ([]byte, error) {
+	return l.esegui(ctx, OpComprimi, in, MaxByteUscita, MaxByteUscita)
 }
 
 // esegui manda in al figlio sullo standard input e ne prende lo standard output, al più maxOut
@@ -370,6 +377,8 @@ func Figlio(args []string, in io.Reader, out io.Writer) int {
 		f, maxIn = normalizzaNelFiglio, MaxByteIngresso
 	case OpMiniatura:
 		f, maxIn = Miniatura, MaxByteUscita
+	case OpComprimi:
+		f, maxIn = Comprimi, MaxByteUscita
 	default:
 		return UscitaOperazione
 	}

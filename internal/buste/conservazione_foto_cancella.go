@@ -17,16 +17,18 @@ import (
 
 // La conservazione delle foto, la cancellazione dopo i mesi della soglia (slice 142, T4.11; RIP-S-55 parte
 // «cancellazione», OPS-17), come PhotoRetention.run/1 dello standalone a go-baseline
-// (lib/gestrip_standalone/photo_retention.ex) per l'azione :delete. La compressione (:compress) è della 143, i file
-// orfani della 144: qui una foto che ha l'età della compressione ma non quella della cancellazione non si tocca.
-// Irreversibile: ogni dubbio è un «no».
+// (lib/gestrip_standalone/photo_retention.ex) per l'azione :delete. Dalla slice 143 lo stesso giro fa anche la
+// compressione (:compress, conservazione_foto_comprimi.go): per ogni foto, nell'ordine dell'id, l'azione di action/3
+// (azioneConservazione: l'età della cancellazione → cancella; altrimenti, non ancora compressa e con l'età della
+// compressione → comprime). I file orfani sono della 144. Irreversibile: ogni dubbio è un «no».
 //
 // L'ordine:
 //  1. fuori da transazioni e lucchetti, i blocchi che saltano il giro senza errore (il giorno vale fatto, si riprova
 //     il giorno dopo): l'orologio del negozio andato avanti rispetto all'evento d'audit più recente (D-110, come la
 //     scadenza dei dettati) e il blocco dopo l'import senza un backup verificato (D-55, D-110); poi le soglie
-//     (LeggiConservazioneFotoPerCancellare): con la chiave della cancellazione salvata e rovinata non si cancella
-//     niente e il registro attività riceve un avviso (D-130, più severo dello standalone);
+//     (LeggiConservazioneFotoPerCancellare, leggiSogliePerGiro): con la chiave della cancellazione salvata e rovinata non
+//     si cancella niente e il registro attività riceve un avviso (D-130, più severo dello standalone); la compressione va
+//     avanti (D-130: lo stop vale solo per la cancellazione);
 //  2. le foto candidate (photo_candidates/0): buste chiuse (consegnata, annullata, chiusa), fuori dal cestino, con
 //     l'orologio della conservazione (conservazione_iniziata_il, retention_started_at); la riapertura lo azzera
 //     (riapertura.go), quindi una busta riaperta non c'è. Dell'età conta il giorno del negozio: la data d'inizio più i
@@ -66,13 +68,14 @@ const MsgCancellazioneFotoSospesa = "Conservazione delle foto: il valore salvato
 
 // sqlFotoDaConservare sono le foto candidate (photo_candidates/0), in ordine di id: buste chiuse, fuori dal cestino, con
 // l'orologio della conservazione.
-const sqlFotoDaConservare = `SELECT f.id, f.busta_id, f.chiave, f.aggiornato_il, b.aggiornato_il, b.conservazione_iniziata_il
+const sqlFotoDaConservare = `SELECT f.id, f.busta_id, f.chiave, f.aggiornato_il, b.aggiornato_il, b.conservazione_iniziata_il,
+	f.compressa_il IS NOT NULL
 	FROM foto_buste f JOIN buste b ON b.id = f.busta_id
 	WHERE b.cancellata_il IS NULL AND b.stato IN ` + statiChiusiSQL + ` AND b.conservazione_iniziata_il IS NOT NULL
 	ORDER BY f.id`
 
 // sqlFotoConservataAdesso rilegge la foto e la sua busta nella transazione (current/1): la busta fuori dal cestino.
-const sqlFotoConservataAdesso = `SELECT f.busta_id, f.posizione, f.chiave, f.byte, f.aggiornato_il,
+const sqlFotoConservataAdesso = `SELECT f.busta_id, f.posizione, f.chiave, f.byte, f.aggiornato_il, f.compressa_il IS NOT NULL,
 	b.stato, b.aggiornato_il, b.conservazione_iniziata_il
 	FROM foto_buste f JOIN buste b ON b.id = f.busta_id
 	WHERE f.id = ? AND b.cancellata_il IS NULL`
@@ -84,6 +87,61 @@ type fotoConservata struct {
 	// aggiornataFoto, aggiornataBusta e iniziata: foto_buste.aggiornato_il, buste.aggiornato_il e
 	// buste.conservazione_iniziata_il.
 	aggiornataFoto, aggiornataBusta, iniziata time.Time
+	// compressa: foto_buste.compressa_il non è NULL (retention_compressed_at, anche importato dallo standalone).
+	compressa bool
+	// azione è quello che il giro fa della foto (action/3).
+	azione azioneFoto
+}
+
+// azioneFoto è il risultato di action/3 dello standalone per una foto.
+type azioneFoto int
+
+const (
+	nessunaAzione azioneFoto = iota
+	azioneCancella
+	azioneComprimi
+)
+
+// sogliePerGiro sono le soglie che il giro usa: i mesi e quali azioni si fanno.
+type sogliePerGiro struct {
+	comprimiDopo, eliminaDopo int64
+	// cancella è false con la chiave della cancellazione rovinata (D-130); comprimi è false senza il compressore.
+	cancella, comprimi bool
+}
+
+// azioneConservazione è action/3 dello standalone: con l'età della cancellazione si cancella; altrimenti una foto non
+// ancora compressa con l'età della compressione si comprime. Con la cancellazione sospesa (D-130) resta solo la
+// compressione, anche per una foto che avrebbe l'età della cancellazione (dubbio 2 della 143).
+func azioneConservazione(iniziata, riferimento time.Time, compressa bool, s sogliePerGiro) azioneFoto {
+	if s.cancella && abbastanzaVecchia(iniziata, riferimento, s.eliminaDopo) {
+		return azioneCancella
+	}
+	if s.comprimi && !compressa && abbastanzaVecchia(iniziata, riferimento, s.comprimiDopo) {
+		return azioneComprimi
+	}
+	return nessunaAzione
+}
+
+// leggiSogliePerGiro legge le soglie del giro su q (la lettura, o la transazione che ricontrolla): quelle dello standalone
+// (LeggiConservazioneFoto) con il segnale della D-130. Con la chiave della cancellazione rovinata la compressione va
+// avanti (D-130: lo stop vale solo per la cancellazione) con il più tardo fra la soglia dello standalone e la chiave
+// della compressione letta da sola (la sua base se rovinata o non salvata): con la coppia non valida lo standalone
+// tornerebbe a 12 anche se il titolare ha salvato, per esempio, 18 (dubbio 1 della 143: nel frattempo non si comprime
+// mai prima di quello che una delle due letture dice).
+func (b *Buste) leggiSogliePerGiro(ctx context.Context, q lettore) (ConservazioneFoto, sogliePerGiro, bool, error) {
+	c, rovinata, err := LeggiConservazioneFotoPerCancellare(ctx, q)
+	if err != nil {
+		return ConservazioneFoto{}, sogliePerGiro{}, false, err
+	}
+	s := sogliePerGiro{comprimiDopo: c.ComprimiDopo, eliminaDopo: c.EliminaDopo, cancella: !rovinata, comprimi: b.compressore != nil}
+	if rovinata {
+		sola, err := mesiFotoDa(ctx, q, ChiaveMesiComprimiFoto, MesiComprimiFotoBase)
+		if err != nil {
+			return ConservazioneFoto{}, sogliePerGiro{}, false, err
+		}
+		s.comprimiDopo = max(s.comprimiDopo, sola)
+	}
+	return c, s, rovinata, nil
 }
 
 // LeggiConservazioneFotoPerCancellare è LeggiConservazioneFoto (le soglie come le legge lo standalone, e come le mostra
@@ -136,7 +194,8 @@ func abbastanzaVecchia(iniziata, riferimento time.Time, mesi int64) bool {
 // avanti oltre audit.MargineOrologio rispetto all'evento d'audit più recente (le righe di questo lavoro non contano);
 // altrimenti il minimo fra adesso e quell'evento (D-110 punto 3).
 func riferimentoConservazione(ctx context.Context, q db.Interrogatore, adesso time.Time) (time.Time, bool, error) {
-	recente, avanti, err := audit.OrologioAvanti(ctx, q, adesso, azioneFotoConservataCancellata, AzioneCancellazioneFotoSospesa)
+	recente, avanti, err := audit.OrologioAvanti(ctx, q, adesso, azioneFotoConservataCancellata, AzioneCancellazioneFotoSospesa,
+		azioneFotoConservataCompressa)
 	if err != nil || avanti {
 		return time.Time{}, false, err
 	}
@@ -182,8 +241,25 @@ func leggiIstanti(scritti []string, in ...*time.Time) error {
 	return nil
 }
 
-// fotoDaCancellare sono le candidate che hanno l'età della cancellazione al giorno riferimento.
-func (b *Buste) fotoDaCancellare(ctx context.Context, riferimento time.Time, mesi int64) ([]fotoConservata, error) {
+// avvisoSospesoGiaOggi dice se l'avviso della D-130 è già nel registro per il giorno del negozio di adesso: al più uno
+// al giorno anche quando il giro, dopo l'avviso, esce con un errore e la pulizia lo riprova ogni minuto (revisione della
+// 143; nella 142 il giro finiva subito dopo l'avviso e la pulizia segnava il giorno).
+func avvisoSospesoGiaOggi(ctx context.Context, q db.Interrogatore, adesso time.Time) (bool, error) {
+	var ultimo sql.NullString
+	if err := q.QueryRowContext(ctx, `SELECT max(creato_il) FROM eventi_audit WHERE azione = ?`, AzioneCancellazioneFotoSospesa).
+		Scan(&ultimo); err != nil || !ultimo.Valid {
+		return false, err
+	}
+	t, err := time.Parse(db.FormatoIstante, ultimo.String)
+	if err != nil {
+		return false, fmt.Errorf("buste: conservazione delle foto: istante dell'avviso illeggibile: %w", err)
+	}
+	return clock.DataDi(t) == clock.DataDi(adesso), nil
+}
+
+// fotoDaConservare sono le candidate con un'azione al giorno riferimento (photo_candidates/0 e action/3), nell'ordine
+// dell'id.
+func (b *Buste) fotoDaConservare(ctx context.Context, riferimento time.Time, s sogliePerGiro) ([]fotoConservata, error) {
 	rr, err := b.d.Lettura.QueryContext(ctx, sqlFotoDaConservare)
 	if err != nil {
 		return nil, err
@@ -195,24 +271,24 @@ func (b *Buste) fotoDaCancellare(ctx context.Context, riferimento time.Time, mes
 			f                   fotoConservata
 			foto, busta, inizio string
 		)
-		if err := rr.Scan(&f.id, &f.busta, &f.chiave, &foto, &busta, &inizio); err != nil {
+		if err := rr.Scan(&f.id, &f.busta, &f.chiave, &foto, &busta, &inizio, &f.compressa); err != nil {
 			return nil, err
 		}
 		if err := leggiIstanti([]string{foto, busta, inizio}, &f.aggiornataFoto, &f.aggiornataBusta, &f.iniziata); err != nil {
 			return nil, err
 		}
-		if abbastanzaVecchia(f.iniziata, riferimento, mesi) {
+		if f.azione = azioneConservazione(f.iniziata, riferimento, f.compressa, s); f.azione != nessunaAzione {
 			v = append(v, f)
 		}
 	}
 	return v, rr.Err()
 }
 
-// GiroConservazioneFoto è PhotoRetention.run/1 per la cancellazione (vedi il commento in cima al file): dice quante foto
-// ha cancellato. nil senza foto cancellate vuol dire che il giro è finito anche se saltato (orologio avanti, blocco dopo
-// l'import, chiave rovinata, niente da cancellare): la pulizia segna il giorno. Un errore (nessun backup buono, una foto
-// più recente del backup, un guasto) lascia il giorno da rifare; le foto già cancellate in questo giro restano
-// cancellate.
+// GiroConservazioneFoto è PhotoRetention.run/1 per la cancellazione e la compressione (vedi il commento in cima al file):
+// dice quante foto ha cancellato o compresso. nil vuol dire che il giro è finito anche se saltato (orologio avanti,
+// blocco dopo l'import, niente da fare): la pulizia segna il giorno. Un errore (nessun backup buono, una foto più recente
+// del backup, una compressione non riuscita, un guasto) lascia il giorno da rifare; le foto già cancellate o compresse in
+// questo giro restano così.
 //
 // L'errore è sempre un *ErroreConservazioneFoto, con il genere per il registro della pulizia (mai il testo).
 func (b *Buste) GiroConservazioneFoto(ctx context.Context) (int64, error) {
@@ -234,7 +310,7 @@ func (e *ErroreConservazioneFoto) Error() string { return e.err.Error() }
 func (e *ErroreConservazioneFoto) Unwrap() error { return e.err }
 
 // Genere è il tipo dell'errore per il registro: senza_backup, backup_precedente, backup_non_verificabile, coda_media,
-// database.
+// compressione (slice 143), database.
 func (e *ErroreConservazioneFoto) Genere() string { return e.genere }
 
 func genereConservazione(err error) string {
@@ -247,6 +323,8 @@ func genereConservazione(err error) string {
 		return "backup_precedente"
 	case errors.Is(err, ErrBackupNonVerificabile):
 		return "backup_non_verificabile"
+	case errors.Is(err, ErrCompressioneFoto):
+		return "compressione"
 	}
 	return "database"
 }
@@ -267,15 +345,23 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 	if bloccata, err := db.BloccatoDopoImport(ctx, b.d.Lettura); err != nil || bloccata {
 		return 0, err
 	}
-	soglie, rovinata, err := LeggiConservazioneFotoPerCancellare(ctx, b.d.Lettura)
+	_, soglie, rovinata, err := b.leggiSogliePerGiro(ctx, b.d.Lettura)
 	if err != nil {
 		return 0, err
 	}
 	if rovinata {
-		return 0, b.reg.Registra(ctx, audit.Contesto{Attore: attoreScadenza}, AzioneCancellazioneFotoSospesa, "photo_retention", "config",
-			"skipped", map[string]any{"reason": "invalid_delete_after_months", "message": MsgCancellazioneFotoSospesa})
+		fatto, err := avvisoSospesoGiaOggi(ctx, b.d.Lettura, adesso)
+		if err != nil {
+			return 0, err
+		}
+		if !fatto {
+			if err := b.reg.Registra(ctx, audit.Contesto{Attore: attoreScadenza}, AzioneCancellazioneFotoSospesa, "photo_retention", "config",
+				"skipped", map[string]any{"reason": "invalid_delete_after_months", "message": MsgCancellazioneFotoSospesa}); err != nil {
+				return 0, err
+			}
+		}
 	}
-	candidate, err := b.fotoDaCancellare(ctx, riferimento, soglie.EliminaDopo)
+	candidate, err := b.fotoDaConservare(ctx, riferimento, soglie)
 	if err != nil || len(candidate) == 0 {
 		return 0, err
 	}
@@ -294,28 +380,32 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 	if err := rifiutoProva(esito, err); err != nil {
 		return 0, err
 	}
-	var cancellate int64
+	var toccate int64
 	for _, f := range candidate {
 		if !prova.CatturatoIl.After(sogliaFoto(f, importato)) {
-			return cancellate, fmt.Errorf("%w: foto %d", ErrBackupPrecedente, f.id)
+			return toccate, fmt.Errorf("%w: foto %d", ErrBackupPrecedente, f.id)
 		}
 		if b.primaDellaFotoConservata != nil {
 			b.primaDellaFotoConservata(f.id)
 		}
 		var fatta bool
-		_, err := b.pulizia.ConLucchettiESvuota(ctx, func() error {
-			var err error
-			fatta, err = b.cancellaFotoConservata(ctx, f, prova)
-			return err
-		})
+		if f.azione == azioneComprimi {
+			fatta, err = b.comprimiFotoConservata(ctx, f, prova)
+		} else {
+			_, err = b.pulizia.ConLucchettiESvuota(ctx, func() error {
+				var err error
+				fatta, err = b.cancellaFotoConservata(ctx, f, prova)
+				return err
+			})
+		}
 		if err != nil {
-			return cancellate, err
+			return toccate, err
 		}
 		if fatta {
-			cancellate++
+			toccate++
 		}
 	}
-	return cancellate, nil
+	return toccate, nil
 }
 
 // cancellaFotoConservata è delete_transaction/3: ricontrolla e cancella una foto, tutto o niente. fatta false (senza
@@ -344,7 +434,7 @@ func (b *Buste) cancellaFotoConservata(ctx context.Context, f fotoConservata, pr
 		iniziata            sql.NullString
 	)
 	err = tx.QueryRowContext(ctx, sqlFotoConservataAdesso, f.id).
-		Scan(&ora.busta, &posizione, &ora.chiave, &byteFoto, &foto, &stato, &busta, &iniziata)
+		Scan(&ora.busta, &posizione, &ora.chiave, &byteFoto, &foto, &ora.compressa, &stato, &busta, &iniziata)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

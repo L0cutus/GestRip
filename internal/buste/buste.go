@@ -103,6 +103,9 @@ type Buste struct {
 	// la prova del backup e prima dei lucchetti e della transazione di ogni foto: quello che un'altra richiesta può fare
 	// in quel momento. nil fuori dai test.
 	primaDellaFotoConservata func(foto int64)
+	// compressore comprime le foto della conservazione (ConCompressoreFoto, slice 143); nil: il giro della conservazione
+	// non comprime (cancella soltanto).
+	compressore CompressoreFoto
 	// inizioTentativo, solo nei test, gira all'inizio di ogni tentativo dell'eliminazione definitiva (eliminaUnaVolta).
 	inizioTentativo func()
 	// orologioAttesa, solo nei test, misura l'attesa del lucchetto dell'eliminazione al posto dell'orologio del sistema. nil fuori dai test.

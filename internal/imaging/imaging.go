@@ -108,24 +108,10 @@ func Miniatura(in []byte) ([]byte, error) {
 	if len(in) == 0 || len(in) > MaxByteUscita {
 		return nil, ErrImmagine
 	}
-	t, cfg, err := apri(in, MaxPixelMiniatura, false)
+	_, m, err := raddrizzataNelRiquadro(in, MaxPixelMiniatura, LatoMiniatura)
 	if err != nil {
 		return nil, ErrImmagine
 	}
-	l, a := cfg.Width, cfg.Height
-	scambia := t.orientamento >= 5 && t.orientamento <= 8
-	if scambia {
-		l, a = a, l
-	}
-	l, a = dentroDelRiquadro(l, a, LatoMiniatura)
-	if scambia {
-		l, a = a, l
-	}
-	src, err := decodifica(t.formato, in)
-	if err != nil {
-		return nil, ErrImmagine
-	}
-	m := orienta(scala(src, l, a), t.orientamento)
 	var out bytes.Buffer
 	if err := webp.Encode(&out, m, webp.Options{Quality: QualitaMiniatura, Method: MetodoMiniatura}); err != nil {
 		return nil, ErrImmagine
@@ -134,6 +120,73 @@ func Miniatura(in []byte) ([]byte, error) {
 		return nil, ErrImmagine
 	}
 	return out.Bytes(), nil
+}
+
+// I valori della compressione per la conservazione delle foto (compress_retained_image.py, slice 143).
+const (
+	// LatoConservazione è il riquadro della foto compressa (thumbnail((1280, 1280))).
+	LatoConservazione = 1280
+	// QualitaConservazione è la qualità di JPEG e WebP compressi.
+	QualitaConservazione = 80
+	// MetodoConservazione è il metodo del WebP compresso.
+	MetodoConservazione = 4
+)
+
+// Comprimi è compress_retained_image.py dello standalone a go-baseline (MediaStore.compress_object/1, slice 143, RIP-S-55
+// parte «compressione»): una foto salvata (fino a MaxByteUscita e MaxPixelMiniatura, un solo fotogramma: un MPO è
+// rifiutato come nello script) riscritta nel suo formato, raddrizzata secondo l'EXIF, nel riquadro di
+// LatoConservazione (una foto più piccola non si ingrandisce), senza metadati: JPEG di base e WebP con perdita a
+// QualitaConservazione (WebP con MetodoConservazione), PNG senza perdita con la compressione più forte. Il risultato pesa
+// al più MaxByteUscita. Se è più piccolo della foto lo decide chi chiama (compress_object/1 tiene l'originale).
+//
+// In produzione si chiama sempre attraverso Lavoratore, come Normalizza. Differenze dichiarate (tema H, come Normalizza):
+// CatmullRom al posto del BICUBIC di Pillow, JPEG senza tabelle di Huffman ottimizzate, PNG con lo zlib di Go: cambiano
+// i byte, non il formato né le dimensioni.
+func Comprimi(in []byte) ([]byte, error) {
+	if len(in) == 0 || len(in) > MaxByteUscita {
+		return nil, ErrImmagine
+	}
+	t, m, err := raddrizzataNelRiquadro(in, MaxPixelMiniatura, LatoConservazione)
+	if err != nil {
+		return nil, ErrImmagine
+	}
+	var out bytes.Buffer
+	switch t.formato {
+	case formatoJPEG:
+		err = jpeg.Encode(&out, m, &jpeg.Options{Quality: QualitaConservazione})
+	case formatoPNG:
+		err = (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&out, m)
+	case formatoWebP:
+		err = webp.Encode(&out, m, webp.Options{Quality: QualitaConservazione, Method: MetodoConservazione})
+	}
+	if err != nil || out.Len() == 0 || out.Len() > MaxByteUscita || (t.formato == formatoWebP && !WebPIntero(out.Bytes())) {
+		return nil, ErrImmagine
+	}
+	return out.Bytes(), nil
+}
+
+// raddrizzataNelRiquadro apre la foto (un solo fotogramma, al più maxPixel) e la dà decodificata, raddrizzata secondo
+// l'EXIF e poi nel riquadro di lato, come exif_transpose seguito da thumbnail((lato, lato)) di Pillow: il riquadro vale
+// per le dimensioni già raddrizzate.
+func raddrizzataNelRiquadro(in []byte, maxPixel, lato int) (testa, *image.RGBA, error) {
+	t, cfg, err := apri(in, maxPixel, false)
+	if err != nil {
+		return t, nil, err
+	}
+	l, a := cfg.Width, cfg.Height
+	scambia := t.orientamento >= 5 && t.orientamento <= 8
+	if scambia {
+		l, a = a, l
+	}
+	l, a = dentroDelRiquadro(l, a, lato)
+	if scambia {
+		l, a = a, l
+	}
+	src, err := decodifica(t.formato, in)
+	if err != nil {
+		return t, nil, err
+	}
+	return t, orienta(scala(src, l, a), t.orientamento), nil
 }
 
 // WebPIntero dice se b è un WebP intero: l'intestazione RIFF dichiara proprio la sua lunghezza

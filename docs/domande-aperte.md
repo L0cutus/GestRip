@@ -329,6 +329,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Raccomandazione:** il test accetti 3 o 4 attese dopo `ferma()`, o aspetti la quarta prima di fermare; in lista,
    non corretto.
 
+21. **Una foto che non si comprime ferma la conservazione delle foto per sempre (slice 143, D-132, 02/12/2026).** Se il
+   processo delle immagini non riesce a comprimere una foto (file guasto o mancante, foto rifiutata), il giro giornaliero
+   si ferma lì ogni minuto, come lo standalone (`:compression_failed` → `:halt`): anche le foto dopo, da comprimere o da
+   cancellare, aspettano; il registro dice «compressione» una volta al giorno. **Decisione di prodotto per più avanti:**
+   saltare quella foto con un avviso nel registro attività e andare avanti. Per ora come lo standalone (coordinatore).
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

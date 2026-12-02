@@ -1240,8 +1240,9 @@ func (m mediaServe) buste(d *db.DB) *buste.Buste {
 		// La pulizia dei media dello stesso archivio (slice 140, dubbio 7 della 139): l'eliminazione definitiva del
 		// cestino ne prende i lucchetti (sono dell'archivio, condivisi con il giro della pulizia di serve) e ne svuota
 		// la coda subito dopo il commit.
+		// Il compressore della conservazione delle foto (slice 143) è lo stesso processo delle immagini dei caricamenti.
 		b.ConFoto(m.archivio, m.lavoratore).ConMiniature(m.miniature).ConRiscaldatore(m.riscaldatore).
-			ConPulizia(media.NuovaPulizia(d, m.archivio, m.miniature))
+			ConPulizia(media.NuovaPulizia(d, m.archivio, m.miniature)).ConCompressoreFoto(m.lavoratore)
 	}
 	return b
 }

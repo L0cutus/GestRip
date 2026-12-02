@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/imaging/sintetiche"
 	"github.com/L0cutus/gestrip/internal/media"
 )
 
@@ -227,7 +229,9 @@ func TestServeBusteConLaPuliziaDeiMedia(t *testing.T) {
 // Il giro dell'avvio della pulizia fa anche la conservazione delle foto (slice 142) con le buste di serve, che hanno la
 // pulizia dello stesso archivio: la foto di una busta consegnata da più di 24 mesi, con un backup verificato sulla
 // chiavetta più recente, se ne va con il suo file e la riga repair.photo_retention_deleted; quella di una busta aperta
-// resta.
+// resta. Dalla slice 143 anche la compressione: la foto (inventata, JPEG) di una busta consegnata da 13 mesi passa dal
+// processo delle immagini vero (il figlio image-worker) e diventa un JPEG più piccolo nel riquadro di 1280, con la riga
+// repair.photo_compressed; il file vecchio se ne va.
 func TestServeConservazioneDelleFoto(t *testing.T) {
 	percorso := filepath.Join(t.TempDir(), "gestrip.db")
 	d, err := db.Apri(percorso)
@@ -241,26 +245,32 @@ func TestServeConservazioneDelleFoto(t *testing.T) {
 	b := buste.Nuove(d, clock.Sistema{})
 	a := media.Nuovo(media.CartellaDi(percorso))
 	vecchio := "2020-03-10T09:00:00.000000Z"
-	var chiavi [2]string
-	for i, qr := range []string{"QR-CONS-1", "QR-CONS-2"} {
+	tredici := time.Now().UTC().AddDate(-1, -1, 0).Format(db.FormatoIstante)
+	jpg := sintetiche.JPEG(sintetiche.Gradiente(2000, 1500, 1), sintetiche.OpzioniJPEG{})
+	var chiavi [3]string
+	for i, qr := range []string{"QR-CONS-1", "QR-CONS-2", "QR-CONS-3"} {
 		c, err := b.Crea(ctx, buste.Accettazione{NomeCliente: "Cliente Prova", TelefonoCliente: "333 000 0001", DataAccettazione: "2020-03-01",
 			Descrizione: "Anello sintetico", CodiceQR: qr}, audit.Contesto{Attore: "titolare@esempio.it"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if chiavi[i], err = a.Salva([]byte("foto inventata " + qr)); err != nil {
+		contenuto := []byte("foto inventata " + qr)
+		stato, inizio, quando := "consegnata", any(vecchio), vecchio
+		switch i {
+		case 1:
+			stato, inizio = "in_lavorazione", nil
+		case 2:
+			contenuto, inizio, quando = jpg, tredici, tredici
+		}
+		if chiavi[i], err = a.Salva(contenuto); err != nil {
 			t.Fatal(err)
 		}
 		sha, _ := hex.DecodeString(chiavi[i])
-		stato, inizio := "consegnata", any(vecchio)
-		if i == 1 {
-			stato, inizio = "in_lavorazione", nil
-		}
-		if _, err := d.Scrittura.Exec(`UPDATE buste SET stato = ?, conservazione_iniziata_il = ?, aggiornato_il = ? WHERE id = ?`, stato, inizio, vecchio, c.ID); err != nil {
+		if _, err := d.Scrittura.Exec(`UPDATE buste SET stato = ?, conservazione_iniziata_il = ?, aggiornato_il = ? WHERE id = ?`, stato, inizio, quando, c.ID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := d.Scrittura.Exec(`INSERT INTO foto_buste (busta_id, posizione, chiave, nome_file, byte, sha256, visibile_cliente,
-			visibile_artigiano, visibile_oreficeria, creato_il, aggiornato_il) VALUES (?, 1, ?, 'f.png', 10, ?, 1, 0, 0, ?, ?)`, c.ID, chiavi[i], sha, vecchio, vecchio); err != nil {
+			visibile_artigiano, visibile_oreficeria, creato_il, aggiornato_il) VALUES (?, 1, ?, 'f.jpg', ?, ?, 1, 0, 0, ?, ?)`, c.ID, chiavi[i], len(contenuto), sha, quando, quando); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -319,5 +329,21 @@ func TestServeConservazioneDelleFoto(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), chiavi[1])); err != nil {
 		t.Errorf("file della busta aperta: %v", err)
+	}
+	var nuova string
+	var compressa sql.NullString
+	if err := d.Lettura.QueryRow(`SELECT chiave, compressa_il, (SELECT count(*) FROM eventi_audit WHERE azione = 'repair.photo_compressed'
+		AND attore = 'retention') FROM foto_buste WHERE busta_id = 3`).Scan(&nuova, &compressa, &righe); err != nil {
+		t.Fatal(err)
+	}
+	nuovi, err := media.Nuovo(media.CartellaDi(percorso)).Leggi(nuova)
+	if err != nil || nuova == chiavi[2] || !compressa.Valid || righe != 1 {
+		t.Fatalf("foto da comprimere: %s %v %d, %v", nuova, compressa, righe, err)
+	}
+	if i, ok := sintetiche.LeggiJPEG(nuovi); !ok || i.Larghezza != 1280 || i.Altezza != 960 || len(nuovi) >= len(jpg) {
+		t.Errorf("foto compressa: %+v, %d byte su %d", i, len(nuovi), len(jpg))
+	}
+	if _, err := os.Stat(filepath.Join(media.CartellaDi(percorso), chiavi[2])); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("file vecchio della foto compressa: %v", err)
 	}
 }
