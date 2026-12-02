@@ -489,7 +489,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"dettato-lotto":         {"RIP-H-48"},
 		"raccolta-interruttore": {"RIP-H-49"}, "raccolta-esclusioni": {"RIP-H-49", "RIP-H-50", "ADM-12"}, "messaggio-cliente": {"CLI-12"},
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
-		"cestino-durata": {"RIP-S-54", "ADM-14"}}
+		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}

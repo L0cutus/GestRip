@@ -193,6 +193,12 @@ func (busteFinte) GiorniCestino(context.Context) (int64, error) { return buste.G
 func (busteFinte) SalvaGiorniCestino(context.Context, buste.ValoreGiorniCestino, audit.Contesto) (string, error) {
 	return "", nil
 }
+func (busteFinte) ConservazioneFoto(context.Context) (buste.ConservazioneFoto, error) {
+	return buste.ConservazioneFoto{ComprimiDopo: buste.MesiComprimiFotoBase, EliminaDopo: buste.MesiEliminaFotoBase}, nil
+}
+func (busteFinte) SalvaConservazioneFoto(context.Context, buste.ModuloConservazioneFoto, audit.Contesto) (buste.ErroriConservazioneFoto, error) {
+	return buste.ErroriConservazioneFoto{}, nil
+}
 func (busteFinte) GemelleAperteDi(context.Context, string) (*buste.GemelleAperte, error) {
 	return nil, nil
 }

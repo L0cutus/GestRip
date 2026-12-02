@@ -1,0 +1,24 @@
+{{/* Impostazioni › «Foto» (slice 141, RIP-S-56, ADM-15, conservazione_foto.go), come PhotoRetentionLive dello
+standalone senza LiveView: il titolo e la frase, il modulo #photo-retention-form con «Comprimi dopo (mesi)» e «Elimina
+dopo (mesi)» (number, min e max, gli errori sotto ciascun campo come core_components) e «Salva». I valori sono quelli di
+adesso o, dopo un rifiuto, quelli mandati. data-invio-unico: un doppio tocco manda un invio solo, come phx-submit. */}}
+{{define "conservazione_foto"}}{{template "testa" .}}<main class="gs-page">
+{{template "schede" .}}<div>
+<h1>Ritenzione foto</h1>
+<p class="sotto">Le foto delle riparazioni concluse vengono compresse alla prima soglia e rimosse alla seconda, soltanto dopo un backup verificato. Riparazioni attive o riaperte, firme, documenti e foto delle vendite non fanno parte di questa politica.</p>
+</div>
+{{with .Dati}}<form id="photo-retention-form" action="/settings/retention-foto" method="post" class="conservazione-foto" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<div class="fieldset">
+<label for="photo_retention_compress_after_months"><span class="label">Comprimi dopo (mesi)</span>
+<input type="number" id="photo_retention_compress_after_months" name="photo_retention[compress_after_months]" value="{{.Comprimi.Valore}}" min="{{.Minimo}}" max="{{.Massimo}}"></label>
+{{template "erroriCampo" .Comprimi.Errori}}</div>
+<div class="fieldset">
+<label for="photo_retention_delete_after_months"><span class="label">Elimina dopo (mesi)</span>
+<input type="number" id="photo_retention_delete_after_months" name="photo_retention[delete_after_months]" value="{{.Elimina.Valore}}" min="{{.Minimo}}" max="{{.Massimo}}"></label>
+{{template "erroriCampo" .Elimina.Errori}}</div>
+<button type="submit">Salva</button>
+</form>
+{{end}}</section>
+</main>
+{{template "coda" .}}{{end}}

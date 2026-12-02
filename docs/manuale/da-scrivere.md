@@ -119,6 +119,13 @@ della sezione «Backup: figure mancanti».
   minuto.» (il backup sta leggendo l'archivio da più di 30 secondi) e «Questa busta ha un file con un nome non valido e
   non si può eliminare. Avvisa chi ti segue il programma.» (dati importati rovinati). La busta resta nel cestino. Il
   dipendente non vede il pulsante. *(Per il capitolo 12, 146; schermata della riga con il pulsante.)*
+- (141) Impostazioni › «Foto» (solo il titolare), pagina «Ritenzione foto»: «Comprimi dopo (mesi)» (12 se non lo
+  cambi) e «Elimina dopo (mesi)» (24), contati dalla chiusura della busta, fra 1 e 120; la cancellazione deve essere
+  maggiore della compressione («deve essere maggiore della soglia di compressione»). «Salva» dice «Politica salvata.»
+  (il registro attività annota ogni salvataggio, con i valori di prima e quelli nuovi). Valgono solo per le foto delle
+  buste chiuse e mai senza un backup verificato; firme, documenti e foto delle vendite non si toccano. Cambiare i mesi non
+  comprime né cancella niente subito: lo fa il giro della notte (142, 143). *(Per il capitolo 12 «Cestino e
+  conservazione delle foto», 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

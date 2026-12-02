@@ -235,7 +235,9 @@ var tabellaPermessi = []struct {
 	// La durata del cestino (slice 138): live /settings/cestino e l'evento save di TrashConfigLive.
 	{"live /settings/cestino", "GET /settings/cestino", soloTitolare, "RIP-S-54", ""},
 	{"evento save (TrashConfigLive)", "POST /settings/cestino", soloTitolare, "ADM-14", ""},
-	{"live /settings/retention-foto", "", soloTitolare, "ADM-15", ""},
+	// La conservazione delle foto (slice 141): live /settings/retention-foto e l'evento save di PhotoRetentionLive.
+	{"live /settings/retention-foto", "GET /settings/retention-foto", soloTitolare, "ADM-15", ""},
+	{"evento save (PhotoRetentionLive)", "POST /settings/retention-foto", soloTitolare, "RIP-S-56", ""},
 	// Rotte del titolare (pipeline :require_owner_user).
 	{"GET /audit/export.csv", "", soloTitolare, "ADM-18", ""},
 	{"GET /export.zip", "", soloTitolare, "ADM-19", ""},

@@ -4538,6 +4538,104 @@ async function cestinoDurata(page, {base, app, vista}, o) {
   o['registro.trash-configured'] = String((await registro()) - prima);
 }
 
+// conservazione-foto (slice 141, RIP-S-56, ADM-15): Impostazioni › «Foto» del titolare (/settings/retention-foto) nelle due app,
+// con qualunque dato (la pagina non dipende dalle buste). La pagina: scheda aperta, titolo «Ritenzione foto», frase, i due campi
+// «Comprimi dopo (mesi)» e «Elimina dopo (mesi)» (number, 1–120) con 12 e 24, «Salva». Poi un salvataggio valido (18 e 30:
+// «Politica salvata.», i valori riletti dopo il ricaricamento), gli stessi valori di nuovo (lo stesso messaggio; l'audit c'è lo
+// stesso), tre rifiuti con la convalida del browser spenta (decide il server): 24 e 12 (la cancellazione non maggiore, sotto
+// «Elimina»), 130 e 125 (gli errori dei due campi e il loro ordine sotto «Elimina»), 0 e vuoto; poi un modulo falso (i due
+// campi rinominati «photo_retention», un testo e non la mappa) con «Richiesta non valida.»; ricaricando ancora 18 e 30. Le righe
+// photo_retention.configured si contano prima e dopo: tre per vista (18/30, di nuovo, il ripristino). ALLA FINE RIMETTE 12 E 24
+// (finally): dopo lo scenario le due chiavi esistono con «12» e «24», che si leggono come prima. Lo standalone salva con un evento
+// LiveView e resta sulla pagina; il Go con un POST e il redirect alla pagina (o la pagina ridisegnata dopo un rifiuto): stesso
+// percorso, stessi testi.
+async function conservazioneFoto(page, {base, app, vista}, o) {
+  page.__app = app;
+  const FORM = '#photo-retention-form';
+  const pagina = async () => {
+    await page.goto(`${base}/settings/retention-foto`);
+    await pronta(page, app);
+  };
+  const campo = nome => page.locator(`${FORM} [name="photo_retention[${nome}]"]`);
+  const valori = async () => `${await campo('compress_after_months').inputValue()}/${await campo('delete_after_months').inputValue()}`;
+  const errori = async i => (await page.locator(`${FORM} .fieldset`).nth(i).locator('p').allInnerTexts()).map(testo).filter(Boolean).join(' | ') || NESSUNO;
+  const registro = async () => {
+    const n = await contaRegistro(page, base, 'photo_retention.configured');
+    await pronta(page, app);
+    return n;
+  };
+  const compila = async (c, e) => {
+    await pagina();
+    await page.locator(FORM).evaluate(f => { f.noValidate = true; });
+    await campo('compress_after_months').fill(c);
+    await campo('delete_after_months').fill(e);
+  };
+  const salva = async (c, e, attesa) => {
+    await compila(c, e);
+    await page.locator(`${FORM} button`).click();
+    if (attesa) await page.locator(SEL_INFO, {hasText: attesa}).first().waitFor();
+    else await page.locator(`${FORM} p`).first().waitFor();
+    await pronta(page, app);
+  };
+  fa('pagina');
+  await pagina();
+  o['pagina.percorso'] = percorso(page);
+  o['pagina.titolo'] = testo(await page.locator('h1').first().innerText());
+  o['pagina.scheda'] = `${testo(await page.locator('#settings-tab-retention-foto').innerText())} (${await page.locator('#settings-tab-retention-foto').getAttribute('aria-current')})`;
+  o['pagina.frase'] = await leggi(page, 'p:has-text("Le foto delle riparazioni concluse")');
+  o['pagina.etichette'] = (await page.locator(`${FORM} .label`).allInnerTexts()).map(testo).join(' | ');
+  o['pagina.campi'] = (await page.locator(`${FORM} input[type="number"]`).evaluateAll(ee => ee.map(e => `${e.name}:${e.type}:${e.min}:${e.max}`))).join(' | ');
+  o['pagina.valori'] = await valori();
+  o['pagina.errori'] = `${await errori(0)} / ${await errori(1)}`;
+  o['pagina.pulsante'] = testo(await page.locator(`${FORM} button`).innerText());
+  const prima = await registro();
+  try {
+    fa('salva');
+    await salva('18', '30', 'Politica salvata.');
+    o['salva.messaggio'] = await messaggio(page);
+    o['salva.errore'] = await errore(page);
+    o['salva.percorso'] = percorso(page);
+    o['salva.valori'] = await valori();
+    await pagina();
+    o['salva.ricaricata'] = await valori();
+    fa('uguale');
+    await salva('18', '30', 'Politica salvata.');
+    o['uguale.messaggio'] = await messaggio(page);
+    o['uguale.valori'] = await valori();
+    for (const [nome, c, e] of [['24-12', '24', '12'], ['130-125', '130', '125'], ['0-vuoto', '0', '']]) {
+      fa(`rifiuto-${nome}`);
+      await salva(c, e, null);
+      o[`rifiuto-${nome}.comprimi`] = await errori(0);
+      o[`rifiuto-${nome}.elimina`] = await errori(1);
+      o[`rifiuto-${nome}.valori`] = await valori();
+      o[`rifiuto-${nome}.messaggio`] = await messaggio(page);
+      o[`rifiuto-${nome}.percorso`] = percorso(page);
+    }
+    fa('falso');
+    await compila('6', '9');
+    await page.locator(`${FORM} input[type="number"]`).evaluateAll(ee => ee.forEach(e => { e.name = 'photo_retention'; }));
+    await page.locator(`${FORM} button`).click();
+    await page.locator(SEL_ERRORE, {hasText: 'Richiesta non valida.'}).first().waitFor();
+    await pronta(page, app);
+    o['falso.errore'] = await errore(page);
+    o['falso.messaggio'] = await messaggio(page);
+    o['falso.percorso'] = percorso(page);
+    fa('ricarica');
+    await pagina();
+    o['ricarica.valori'] = await valori();
+  } finally {
+    // Se un passo cade, l'errore dice la sua fase, non quella del ripristino.
+    const dove = fase;
+    fa('ripristino');
+    await salva('12', '24', 'Politica salvata.');
+    await pagina();
+    o['fine.valori'] = await valori();
+    fa(dove);
+  }
+  fa('registro');
+  o['registro.photo-retention-configured'] = String((await registro()) - prima);
+}
+
 // salva-avverti (slice 068): «📲 Salva e avverti cliente» del modulo di modifica, nelle due app, sulla
 // 40/26 (10000/25, senza QR, aperta, di nessun altro scenario): la busta va pronta dal menu dello stato,
 // il modulo ha il pulsante; un salvataggio rifiutato (descrizione vuota, con il controllo del browser
@@ -5930,7 +6028,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
-  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata,
+  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,

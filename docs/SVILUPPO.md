@@ -3719,6 +3719,23 @@ Via del coordinatore del 17/11, tutto approvato:
     sono dell'archivio, condivisi con il giro della pulizia;
   - **banco:** nello scenario `cestino` la busta è appena buttata, quindi si confrontano il pulsante assente e il modulo
     falso rifiutato («La finestra non è ancora scaduta.»); la riuscita e gli altri rifiuti li provano i test Go.
+- **Conservazione delle foto, l'impostazione (slice 141, RIP-S-56, ADM-15):** `internal/buste/conservazione_foto.go`
+  (`LeggiConservazioneFoto`, `SalvaConservazioneFoto`), `internal/web/conservazione_foto.go` e
+  `pagine/conservazione_foto.html`. Chi decide: **lo standalone** (`PhotoRetention.Config`, `PhotoRetentionLive`). `GET` e
+  `POST /settings/retention-foto`, `soloTitolare`, scheda «Foto», titolo «Ritenzione foto». **Lettura** (la sola, anche per
+  i giri della 142 e della 143: `LeggiConservazioneFoto(ctx, q)` va bene sul database di lettura e dentro una
+  transazione): chiavi `photo_retention.compress_after_months` e `photo_retention.delete_after_months`; ognuna assente,
+  non un intero o fuori da 1–120 vale la sua base (12, 24); se la cancellazione non è maggiore della compressione valgono
+  **tutte e due** le basi. **Salvataggio:** nella stessa transazione legge le soglie, campi `photo_retention[…]` (l'ultimo
+  valore; non mandato = il valore di adesso); errori sotto il campo: «Campo obbligatorio.», «Valore non valido.»,
+  «Almeno 1.», «Al massimo 120.» e, sotto la cancellazione e **prima** del suo errore di numero, «deve essere maggiore
+  della soglia di compressione» (il confronto usa il valore di adesso per un campo non mandato o con un cast fallito,
+  non c'è con un campo vuoto). Accettato: **sempre** le due chiavi (come interi) e **sempre** `photo_retention.configured`
+  (risorsa `photo_retention`, id `config`, dati `changed`, `previous`, `accepted`), poi la pagina con «Politica salvata.».
+  Un modulo senza la mappa `photo_retention[…]` (o con `photo_retention`/`photo_retention[]`) torna alla pagina con
+  «Richiesta non valida.» (flash d'errore), niente scritto; un guasto «Impostazioni non salvate: riprova.» (come D-127),
+  nel registro solo il tipo. **Banco:** browser `conservazione-foto` (che **rimette 12 e 24** alla fine) e HTTP
+  `conservazione-foto-dipendente` (302 a /).
 - **Limiti noti del test statico:** non vede le query costruite con `fmt.Sprintf` (o altri modi che non sono stringhe e
   `+`), prende per buono un filtro scritto dentro un commento SQL, e non guarda le query solo sulle tabelle figlie
   (`foto_buste`, `dettati_addestramento`, `messaggi_in_uscita`…): quelle ricevono l'id della busta da una lettura già

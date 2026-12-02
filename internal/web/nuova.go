@@ -69,6 +69,9 @@ type Buste interface {
 	// La durata del cestino nelle impostazioni (slice 138, cestino_durata.go).
 	GiorniCestino(ctx context.Context) (int64, error)
 	SalvaGiorniCestino(ctx context.Context, v buste.ValoreGiorniCestino, c audit.Contesto) (string, error)
+	// La conservazione delle foto nelle impostazioni (slice 141, conservazione_foto.go).
+	ConservazioneFoto(ctx context.Context) (buste.ConservazioneFoto, error)
+	SalvaConservazioneFoto(ctx context.Context, m buste.ModuloConservazioneFoto, c audit.Contesto) (buste.ErroriConservazioneFoto, error)
 	GemelleAperteDi(ctx context.Context, codice string) (*buste.GemelleAperte, error)
 	Crea(ctx context.Context, a buste.Accettazione, c audit.Contesto) (buste.Creata, error)
 	ApriScheda(ctx context.Context, id string, c audit.Contesto) (buste.Scheda, error)

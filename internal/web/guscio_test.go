@@ -421,7 +421,7 @@ func TestIngressoImpostazioni(t *testing.T) {
 	if s := schedeDi(t, r.corpo); !slices.Equal(s, [][4]string{{"shop", "/settings/shop", "Negozio", ""}, {"templates", "/settings/templates", "Messaggi WhatsApp", ""},
 		{"providers", "/settings/providers", "Provider", ""}, {"assistente", "/settings/assistente", "Assistente", ""},
 		{"promemoria", "/settings/promemoria", "Promemoria", ""}, {"utenti", "/settings/utenti", "Utenti", "aperta"}, {"cestino", "/settings/cestino", "Cestino", ""},
-		{"stampanti", "/settings/stampanti", "Stampanti", ""}, {"backup", "/settings/backup", "Backup", ""}}) {
+		{"retention-foto", "/settings/retention-foto", "Foto", ""}, {"stampanti", "/settings/stampanti", "Stampanti", ""}, {"backup", "/settings/backup", "Backup", ""}}) {
 		t.Errorf("schede: %v", s)
 	}
 	if strings.Count(r.corpo, `aria-current="page"`) != 1 {
@@ -430,19 +430,29 @@ func TestIngressoImpostazioni(t *testing.T) {
 }
 
 // inventario: ADM-01
-// Le schede crescono con le rotte, nell'ordine dello standalone, e /settings va alla prima.
+// Le schede crescono con le rotte, nell'ordine dello standalone, e /settings va alla prima. Dalla slice 141 ogni scheda
+// dello standalone ha la sua rotta: la prova aggiunge per il solo test una scheda finta (dopo «Foto», prima delle schede
+// solo Go), che compare solo quando la sua rotta c'è.
 func TestSchedeCresconoConLeRotte(t *testing.T) {
+	prima := schedeImpostazioni
+	t.Cleanup(func() { schedeImpostazioni = prima })
+	schedeImpostazioni = append(slices.Clone(prima), schedaImpostazioni{"prova", "Prova", "/settings/prova-schede", "GET /settings/prova-schede"})
+	base := [][4]string{{"shop", "/settings/shop", "Negozio", ""}, {"templates", "/settings/templates", "Messaggi WhatsApp", ""},
+		{"providers", "/settings/providers", "Provider", ""}, {"assistente", "/settings/assistente", "Assistente", ""}, {"promemoria", "/settings/promemoria", "Promemoria", ""},
+		{"utenti", "/settings/utenti", "Utenti", "aperta"}, {"cestino", "/settings/cestino", "Cestino", ""}, {"retention-foto", "/settings/retention-foto", "Foto", ""}}
+	solo := [][4]string{{"stampanti", "/settings/stampanti", "Stampanti", ""}, {"backup", "/settings/backup", "Backup", ""}}
+	senza, _ := dentroCome(t, accounts.Titolare, nil)
+	if s := schedeDi(t, senza.vai("GET", "/settings/utenti", nil, nil).corpo); !slices.Equal(s, slices.Concat(base, solo)) {
+		t.Errorf("schede senza la rotta: %v", s)
+	}
 	b, _ := dentroCome(t, accounts.Titolare, func(f *facciaWeb, mux *http.ServeMux) {
-		f.rottaConGuscio(mux, "GET /settings/retention-foto", soloTitolare, f.home)
+		f.rottaConGuscio(mux, "GET /settings/prova-schede", soloTitolare, f.home)
 	})
 	if r := b.vai("GET", "/settings", nil, nil); !redirectA(r, "/settings/shop") {
 		t.Errorf("/settings: %d %q", r.codice, r.location)
 	}
 	r := b.vai("GET", "/settings/utenti", nil, nil)
-	atteso := [][4]string{{"shop", "/settings/shop", "Negozio", ""}, {"templates", "/settings/templates", "Messaggi WhatsApp", ""},
-		{"providers", "/settings/providers", "Provider", ""}, {"assistente", "/settings/assistente", "Assistente", ""}, {"promemoria", "/settings/promemoria", "Promemoria", ""},
-		{"utenti", "/settings/utenti", "Utenti", "aperta"}, {"cestino", "/settings/cestino", "Cestino", ""}, {"retention-foto", "/settings/retention-foto", "Foto", ""},
-		{"stampanti", "/settings/stampanti", "Stampanti", ""}, {"backup", "/settings/backup", "Backup", ""}}
+	atteso := slices.Concat(base, [][4]string{{"prova", "/settings/prova-schede", "Prova", ""}}, solo)
 	if s := schedeDi(t, r.corpo); !slices.Equal(s, atteso) {
 		t.Errorf("schede: %v", s)
 	}
@@ -762,7 +772,7 @@ func TestRotteConGuscio(t *testing.T) {
 		}
 	}
 	slices.Sort(con)
-	atteso := []string{"GET /audit", "GET /cestino", "GET /handovers", "GET /handovers/history", "GET /handovers/reminders", "GET /handovers/{id}", "GET /handovers/{storico}/{id}", "GET /labels", "GET /labels.pdf", "GET /labels/stampa", "GET /nuova", "GET /ready-lots", "GET /ready-lots/history", "GET /ready-lots/history/{id}", "GET /ready-lots/{id}", "GET /repairs/{id}", "GET /repairs/{id}/avviso", "GET /repairs/{id}/firma", "GET /settings/anagrafiche", "GET /settings/assistente", "GET /settings/backup", "GET /settings/backup/ripristino", "GET /settings/cestino", "GET /settings/promemoria", "GET /settings/providers", "GET /settings/shop", "GET /settings/stampanti", "GET /settings/templates", "GET /settings/utenti", "GET /{$}", "POST /cerca-qr", "POST /handovers", "POST /handovers/{id}/aggiungi", "POST /labels/azzera", "POST /labels/stampa", "POST /nuova", "POST /nuova/estrai", "POST /ready-lots", "POST /ready-lots/history/{id}/prepara", "POST /ready-lots/history/{id}/reinvia", "POST /ready-lots/{id}/aggiungi", "POST /ready-lots/{id}/buste/{busta}/aggiungi", "POST /ready-lots/{id}/invia", "POST /ready-lots/{id}/qr", "POST /repairs/{id}/avviso", "POST /repairs/{id}/modifica", "POST /repairs/{id}/qr-avanza", "POST /repairs/{id}/qr-preventivo", "POST /repairs/{id}/rapido", "POST /repairs/{id}/riapri", "POST /settings/anagrafiche/artigiani", "POST /settings/anagrafiche/artigiani/{id}", "POST /settings/anagrafiche/oreficerie", "POST /settings/anagrafiche/oreficerie/{id}", "POST /settings/assistente/estrazione", "POST /settings/assistente/prova", "POST /settings/assistente/raccolta/escludi-cliente", "POST /settings/assistente/raccolta/lotto", "POST /settings/assistente/trascrizione", "POST /settings/backup/remoto", "POST /settings/backup/remoto/impronta", "POST /settings/backup/ripristino", "POST /settings/cestino", "POST /settings/promemoria", "POST /settings/providers/smtp", "POST /settings/providers/telegram", "POST /settings/shop", "POST /settings/shop/stima", "POST /settings/stampanti", "POST /settings/templates", "POST /settings/templates/ripristina", "POST /settings/utenti/invita", "POST /settings/utenti/{id}/nuovo-link"}
+	atteso := []string{"GET /audit", "GET /cestino", "GET /handovers", "GET /handovers/history", "GET /handovers/reminders", "GET /handovers/{id}", "GET /handovers/{storico}/{id}", "GET /labels", "GET /labels.pdf", "GET /labels/stampa", "GET /nuova", "GET /ready-lots", "GET /ready-lots/history", "GET /ready-lots/history/{id}", "GET /ready-lots/{id}", "GET /repairs/{id}", "GET /repairs/{id}/avviso", "GET /repairs/{id}/firma", "GET /settings/anagrafiche", "GET /settings/assistente", "GET /settings/backup", "GET /settings/backup/ripristino", "GET /settings/cestino", "GET /settings/promemoria", "GET /settings/providers", "GET /settings/retention-foto", "GET /settings/shop", "GET /settings/stampanti", "GET /settings/templates", "GET /settings/utenti", "GET /{$}", "POST /cerca-qr", "POST /handovers", "POST /handovers/{id}/aggiungi", "POST /labels/azzera", "POST /labels/stampa", "POST /nuova", "POST /nuova/estrai", "POST /ready-lots", "POST /ready-lots/history/{id}/prepara", "POST /ready-lots/history/{id}/reinvia", "POST /ready-lots/{id}/aggiungi", "POST /ready-lots/{id}/buste/{busta}/aggiungi", "POST /ready-lots/{id}/invia", "POST /ready-lots/{id}/qr", "POST /repairs/{id}/avviso", "POST /repairs/{id}/modifica", "POST /repairs/{id}/qr-avanza", "POST /repairs/{id}/qr-preventivo", "POST /repairs/{id}/rapido", "POST /repairs/{id}/riapri", "POST /settings/anagrafiche/artigiani", "POST /settings/anagrafiche/artigiani/{id}", "POST /settings/anagrafiche/oreficerie", "POST /settings/anagrafiche/oreficerie/{id}", "POST /settings/assistente/estrazione", "POST /settings/assistente/prova", "POST /settings/assistente/raccolta/escludi-cliente", "POST /settings/assistente/raccolta/lotto", "POST /settings/assistente/trascrizione", "POST /settings/backup/remoto", "POST /settings/backup/remoto/impronta", "POST /settings/backup/ripristino", "POST /settings/cestino", "POST /settings/promemoria", "POST /settings/providers/smtp", "POST /settings/providers/telegram", "POST /settings/retention-foto", "POST /settings/shop", "POST /settings/shop/stima", "POST /settings/stampanti", "POST /settings/templates", "POST /settings/templates/ripristina", "POST /settings/utenti/invita", "POST /settings/utenti/{id}/nuovo-link"}
 	if !slices.Equal(con, atteso) {
 		t.Errorf("rotte con il guscio: %q, attese %q", con, atteso)
 	}

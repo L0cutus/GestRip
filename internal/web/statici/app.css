@@ -452,6 +452,9 @@ body:has(.gs-viewer-frame:target){overflow:hidden;}
 .cestino-durata { max-width: 24rem; margin-top: 1rem; }
 .cestino-durata button { margin-top: 1rem; }
 .cestino-durata-rimando { margin-top: 1.5rem; }
+.conservazione-foto { max-width: 24rem; margin-top: 1rem; }
+.conservazione-foto .fieldset + .fieldset { margin-top: 1rem; }
+.conservazione-foto button { margin-top: 1rem; }
 .titolo-firma { font-size: 1.5rem; }
 .riquadro-firma-pad { width: 100%; margin-top: 1rem; border: 2px dashed var(--color-base-300); border-radius: .5rem; background: #fff; }
 .riquadro-firma-pad canvas { display: block; border-radius: .5rem; }
