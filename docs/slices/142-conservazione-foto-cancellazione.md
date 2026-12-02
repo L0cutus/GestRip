@@ -251,3 +251,9 @@ Tutti decisi: 1 e 4 da Stefano (D-130, 02/12/2026), 2, 3 e 5 dal coordinatore (*
   affatto (aggiunta): può essere cancellata senza essere nel backup. Finché l'orologio resta indietro la guardia
   «verifica nel futuro» blocca tutto. Lo standalone ha lo stesso confronto (`require_fresh_proof/3`). Si segnala, non
   si corregge qui.
+
+## CI
+
+Prima CI di `44c94a3` (run 46864824776) rossa sul passo «test»: è caduto `TestLavoroSiFerma` (`internal/jobs`, «3 attese,
+volute 4», `jobs_test.go:914`), che la 142 non tocca. Verde al rilancio dei job falliti lo stesso giorno. Test instabile in
+lista: voce 20 dei «Difetti in lista» di `docs/domande-aperte.md`.

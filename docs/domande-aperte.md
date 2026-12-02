@@ -322,6 +322,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    scadenza dei dettati e la conservazione dell'audit. **Raccomandazione:** segnalato, non corretto nella 142; da
    guardare insieme all'orologio dell'apparecchio (NTP prima dei lavori, o un'ora minima salvata che non torna indietro).
 
+20. **Test instabile sul runner della CI: `TestLavoroSiFerma` (`internal/jobs`, CI della 142, 02/12/2026).** Caduto
+   nella prima CI di `44c94a3` (run 46864824776) con «3 attese, volute 4» (`jobs_test.go:914`); il pacchetto non è
+   toccato dalla 142 (ultimo cambio: 133). Dopo `ferma()` la quarta chiamata all'attesa finta può arrivare o no, secondo
+   quando il ciclo vede il contesto finito: il test conta un numero esatto. Verde al rilancio della CI lo stesso giorno.
+   **Raccomandazione:** il test accetti 3 o 4 attese dopo `ferma()`, o aspetti la quarta prima di fermare; in lista,
+   non corretto.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il
