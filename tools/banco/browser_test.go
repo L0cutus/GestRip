@@ -489,7 +489,8 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"dettato-lotto":         {"RIP-H-48"},
 		"raccolta-interruttore": {"RIP-H-49"}, "raccolta-esclusioni": {"RIP-H-49", "RIP-H-50", "ADM-12"}, "messaggio-cliente": {"CLI-12"},
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
-		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"}}
+		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
+		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -625,6 +626,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// L'eliminazione definitiva (slice 140): senza pulsante (finestra non scaduta) e il modulo falso rifiutato.
 			"cestino.elimina": "(nessuno)", "elimina-falso.errore": "La finestra non è ancora scaduta.", "elimina-falso.riga": "1",
 			"elimina-falso.registro": "0"},
+		// La bozza di una vendita (slice 150): un rifiuto con quattro errori, una bozza salvata, una modifica rifiutata e una
+		// buona, «Elimina bozza» con la domanda, la bozza del dipendente senza «Elimina bozza» tolta dal titolare; nessuna bozza
+		// resta (le altre attese, per vista, sono in bench/browser/vendite-bozza.json).
+		"vendite-bozza": {"pagina.sezione": "Nuova vendita", "pagina.mesi": "24", "pagina.data-oggi": "true",
+			"rifiuto.salvate": "0", "salva.messaggio": "Vendita salvata.", "salva.prezzo-campo": "150,50", "salva.elimina": "1",
+			"modifica-rifiuto.errori": "Almeno 0.", "modifica.prezzo": "Prezzo: 99,90 €", "elimina.finestra": "confirm: Eliminare questa bozza?",
+			"elimina.messaggio": "(nessuno)", "elimina.cerca": "0 vendite", "dipendente.elimina": "0", "dipendente.pulizia": "0 vendite",
+			"registro.sale-draft-created": "2", "registro.sale-draft-updated": "1", "registro.sale-draft-deleted": "2"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -668,6 +677,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			if nome == "profilo-negozio" {
 				if vuoto["pagina.titolo"] != "Impostazioni del negozio" || vuoto["pagina.sezione"] != "Profilo negozio" || vuoto["pagina.pulsante"] != "Salva impostazioni" ||
 					vuoto["salva.messaggio"] != "" || vuoto["ripristino.uguale"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// La bozza di una vendita (slice 150) sul vuoto guarda solo la pagina /sales/nuova: niente bozze create.
+			if nome == "vendite-bozza" {
+				if vuoto["pagina.sezione"] != "Nuova vendita" || vuoto["pagina.pulsante"] != "Salva bozza" || vuoto["salva.messaggio"] != "" ||
+					vuoto["registro.sale-draft-created"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -834,6 +851,18 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"D-109 raccolta-esclusioni[0] di-nuovo.messaggio=(nessuno) / Questa busta non ha un dettato raccolto./(nessuno) / La busta N. <numero> non ha un dettato raccolto.",
 		"D-109 raccolta-esclusioni[0] senza-dettato.messaggio=(nessuno) / Questa busta non ha un dettato raccolto./(nessuno) / La busta N. <numero> non ha un dettato raccolto.",
 		"D-109 raccolta-esclusioni[0] cliente.messaggio=Cliente escluso: cancellati 0 dettati; le sue buste future non saranno raccolte. / (nessuno)/Cliente della busta N. <numero> escluso: cancellati 0 dettati; le sue buste future non saranno raccolte. / (nessuno)")
+	// D-97 estesa e D-142 (slice 150, Stefano 03/12/2026): nella bozza di una vendita l'etichetta della città è «Città» nel Go,
+	// e l'anno oltre il 9987 ha il messaggio italiano (lo standalone quello inglese, fuori dal suo catalogo), nelle due viste.
+	const etichetteVendita = "Data vendita | Canale | Articolo | Nome acquirente | Matricola | Prezzo (€) | Garanzia in mesi | Indirizzo | CAP | %s | Provincia | Email | Telefono | Identificativo fiscale | Note interne"
+	const erroriVendita = "%s | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri)."
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-97 vendite-bozza[%d] pagina.etichette=%s/%s", p, fmt.Sprintf(etichetteVendita, "Citta"), fmt.Sprintf(etichetteVendita, "Città")))
+	}
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-142 vendite-bozza[%d] rifiuto.errori=%s/%s", p,
+			fmt.Sprintf(erroriVendita, "is outside the supported range"), fmt.Sprintf(erroriVendita, "Data fuori dall'intervallo consentito (al massimo il 31/12/9987).")))
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}

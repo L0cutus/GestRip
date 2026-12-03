@@ -1053,6 +1053,13 @@ body.avviso-aperto { overflow: hidden; }
 .vendita-codice { font-size: 1.25rem; }
 .vendita-revisioni { margin-top: 1.5rem; display: grid; gap: .5rem; }
 .vendita-revoca { margin: .25rem 0 0; font-size: .875rem; font-weight: 600; color: #991b1b; }
+/* La bozza di una vendita (slice 150): il modulo in due colonne dal telefono largo in su (articolo, note e «Salva bozza» su
+tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
+.vendita-modulo { display: grid; gap: .25rem 1rem; margin-top: 1.5rem; }
+@media (min-width: 640px) { .vendita-modulo { grid-template-columns: 1fr 1fr; } .vendita-campo-largo { grid-column: 1 / -1; } }
+.vendita-modulo textarea { min-height: 5rem; }
+.vendita-azioni { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
+.vendita-azioni button.pulsante-pericolo { background: #dc2626; color: #fff; }
 /* «🔁 Cicli dall'artigiano» sulla scheda (slice 082, #repair-artisan-cycles). */
 .riquadro-giri { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--color-base-300); border-radius: .5rem; background: var(--color-base-100); font-size: .875rem; }
 .riquadro-giri ul { margin: .5rem 0 0; padding: 0; list-style: none; }

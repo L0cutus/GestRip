@@ -20,8 +20,9 @@ import (
 //   - un id che non è un intero positivo, una vendita che non c'è o nel cestino: il registro con «Vendita non trovata.»,
 //     con i filtri dell'indirizzo (lo standalone torna a /sales senza filtri: D-141);
 //   - niente righe d'audit, come lo standalone;
-//   - le foto (151), i moduli della bozza e della correzione (150, 153), l'emissione (152), la chiusura e la riapertura
-//     (154), la revoca (155), il PDF (157) e il cestino (158) arrivano con le loro slice: qui la scheda è in sola lettura.
+//   - una bozza ha sotto il riquadro il suo modulo e, per il titolare, «Elimina bozza» (slice 150, vendita_bozza.go);
+//   - le foto (151), la correzione (153), l'emissione (152), la chiusura e la riapertura (154), la revoca (155), il PDF
+//     (157) e il cestino (158) arrivano con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
 
@@ -101,7 +102,13 @@ func (f *facciaWeb) schedaVendita(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
-	d, err := f.datiRegistroVendite(r.Context(), filtri)
+	f.mostraScheda(w, r, s, "", nil, nil)
+}
+
+// mostraScheda disegna la scheda della vendita s sotto il registro dei filtri dell'indirizzo: per una bozza con il modulo
+// (i valori dati, nil: quelli salvati, e gli errori sotto i campi) e, per il titolare, «Elimina bozza» (slice 150).
+func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, valori map[string]string, errori map[string][]string) {
+	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
 		f.registro.Error("registro delle vendite non letto")
 		Errore(w, r)
@@ -110,5 +117,15 @@ func (f *facciaWeb) schedaVendita(w http.ResponseWriter, r *http.Request) {
 	// La barra porta al registro che la pagina mostra: i filtri, alla pagina portata dentro i limiti.
 	d.Indietro = conQuery(rottaRegistroVendite, d.selezione)
 	d.Scheda = vistaSchedaVendita(s)
-	f.mostraCon(w, r, "vendite", http.StatusOK, "", d)
+	d.Sezione = d.Scheda.Titolo
+	if s.Stato == vendite.StatoBozza {
+		if valori == nil {
+			valori = vendite.ValoriBozza(s)
+		}
+		d.Modulo = vistaModuloVendita(indirizzoVendita(s.ID, "/modifica", d.selezione), valori, errori)
+		if titolareDi(r) {
+			d.Elimina = indirizzoVendita(s.ID, "/elimina", d.selezione)
+		}
+	}
+	f.mostraCon(w, r, "vendite", http.StatusOK, errore, d)
 }

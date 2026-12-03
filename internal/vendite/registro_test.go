@@ -26,10 +26,11 @@ func prova(t *testing.T) (*Vendite, *db.DB) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Chiudi() })
-	if _, err := d.Migra(ctx, clock.NuovoFinto(time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC))); err != nil {
+	o := clock.NuovoFinto(time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC))
+	if _, err := d.Migra(ctx, o); err != nil {
 		t.Fatal(err)
 	}
-	return Nuove(d), d
+	return Nuove(d, o), d
 }
 
 // vendita è una riga di prova: senza numero è una bozza, con il numero è emessa (o lo stato dato).

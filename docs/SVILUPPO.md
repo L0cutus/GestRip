@@ -3753,7 +3753,7 @@ Via del coordinatore del 17/11, tutto approvato:
   non vuoti, nell'ordine cerca, stato, canale, data_da, data_a, senza la pagina). I campi si chiamano `filters[…]` e gli
   id sono quelli dello standalone (`register-…`, `sale-<id>`, `filters_…`). `Dipendenze.Vendite` nil: il registro è il 500.
 - **Link:** la riga è sempre un link alla sua scheda `/sales/{id}` (dalla 149) con i filtri e la pagina (`selection/1`);
-  «Nuova bozza» a `/sales/nuova` compare solo quando quella rotta è registrata (`f.haRotta`, 150).
+  «Nuova bozza» porta a `/sales/nuova` con i filtri (dalla 150, senza più `haRotta`).
 - **Lettura dell'indirizzo:** `filtriVendite` (normalize/1): cerca, stato e canale senza spazi ai bordi (un valore che
   non è un testo vale vuoto), date con `buste.DataISO` dopo il trim, pagina con `idPositivo`. Ricerca con l'escape di
   `\`, `%` e `_`; stato e canale sono uguaglianze (uno sconosciuto non trova niente); il codice `V-AAAA-NNNN` si compone
@@ -3775,11 +3775,38 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Non trovata:** un id che non è un intero positivo (`idPositivo`, come `Id.positive/1`), una vendita che non c'è o nel
   cestino: 302 al registro con «Vendita non trovata.» nel riquadro degli errori, **con i filtri dell'indirizzo** (lo
   standalone torna a `/sales` senza filtri: D-141). Un guasto del database è il 500. Nessuna riga d'audit.
-- **Arrivano dopo, sulla stessa pagina:** foto (151), moduli della bozza e della correzione (150, 153), emissione (152),
+- **Arrivano dopo, sulla stessa pagina:** foto (151), modulo della correzione (153; la bozza è della 150), emissione (152),
   chiusura e riapertura (154), revoca (155), PDF (157), cestino (158). Il modulo dei filtri dalla scheda porta al
   registro senza la vendita aperta (nello standalone la vendita resta sotto; D-140).
 - **Banco:** HTTP `vendite-scheda` e `vendite-scheda-dipendente` (ricevuta 149), con la loro prova di coerenza delle
   attese `TestScenariSchedaVenditaAtteseCoerenti`.
+
+## Vendite: la bozza (slice 150, VEN-04…VEN-07)
+
+- **Dove:** `internal/vendite/bozza.go` (`CreaBozza`, `ModificaBozza`, `EliminaBozza`, `ValoriNuovaBozza`, `ValoriBozza`,
+  `IngressoEuro`, `Centesimi`, i messaggi `Msg…`) e `internal/web/vendita_bozza.go`, sulla stessa pagina `pagine/vendite.html`.
+  Chi decide: **lo standalone** (`Sale.draft_changeset/2`, `create_draft/2`, `update_draft/3`, `delete_draft/2`, gli eventi
+  `new`, `save` e `delete` di `SalesLive`). `Vendite` ha ora l'orologio e il registro delle azioni (`vendite.Nuove(d, o)`).
+- **Il changeset di Ecto 3.14.2 com'è** (come il profilo del negozio, 087): un campo che non arriva non cambia; vuoto o di
+  soli spazi Unicode è NULL; è un cambio solo se diverso dal salvato; i soli cambi di testo si ripuliscono e, ripuliti
+  uguali al salvato, non sono più cambi; obbligatori sul valore che resterebbe; lunghezze in grafemi e numeri solo sui cambi;
+  data come `cast_date/1` (`Date.from_iso8601/1`, poi l'istante di `NaiveDateTime.from_iso8601/1` tenendo il giorno, o
+  la mappa `sale[sale_on][year|month|day]`: diverso dalle date delle buste); interi come `cast_integer/1` (meno di 32 byte,
+  `Integer.parse/1` letto per intero); il modulo di `/sales` porta `da_registro=1` e ridisegnato non ha la barra; senza cambi niente UPDATE, ma la riga d'audit sì. Il prezzo in euro
+  (`price_euros`) passa da `Money.cents/1` (`vendite.Centesimi`, la stessa regola di `buste.Centesimi`, fissata da
+  `TestCentesimiDelleVenditeComeLeBuste`): un prezzo nuovo o svuotato toglie il testo importato, uno non toccato lo lascia.
+- **Messaggi:** il catalogo `it` dello standalone; l'anno oltre il 9987 ha «Data fuori dall'intervallo consentito (al
+  massimo il 31/12/9987).» (**D-142**: lo standalone mostra il testo inglese «is outside the supported range», fuori dal
+  catalogo). L'etichetta della città è «Città» (**D-97** estesa). Dopo il salvataggio la scheda `/sales/<id>` (**D-143**).
+  Gli errori si mostrano solo sotto i campi arrivati (`used_input?/1`).
+- **Rotte:** `GET /sales/nuova` e `POST /sales/nuova` (creazione), `POST /sales/{id}/modifica` (personale, `rottaConGuscio`:
+  ridisegnano dopo un rifiuto), `POST /sales/{id}/elimina` (`azioneDelTitolare` con «Operazione riservata al titolare.»).
+  L'azione dei moduli porta i filtri del registro nell'indirizzo; riuscito, 302 alla scheda con «Vendita salvata.»;
+  l'eliminazione torna al registro senza messaggio. `GET /sales` ha sotto il registro lo stesso modulo vuoto.
+- **Una vendita non più in bozza:** la scheda non ha il modulo; il save del dipendente ha «Operazione riservata al
+  titolare.», quello del titolare torna alla scheda senza messaggio finché la 153 non porta la correzione.
+- **Banco:** HTTP `vendite-nuova` e `vendite-nuova-dipendente` (sola lettura, `TestScenariBozzaVenditaAtteseCoerenti`),
+  browser `vendite-bozza` (crea, rifiuta, modifica ed elimina le sue bozze; nessuna resta).
 
 ## Documenti PDF (slice 042)
 

@@ -384,6 +384,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Raccomandazione:** controllare se lo stesso vale per le altre pagine dello standalone (`/handovers/`, `/settings/`…)
    e decidere una regola unica (redirect alla pagina senza barra o la pagina stessa); in lista, non corretto.
 
+25. **500 «foto non letta» su una richiesta annullata dal browser (banco s150b, 03/12/2026, trovata nella 150).** Nello
+   scenario browser `firma-riquadro` il Go ha risposto 500 a `GET /repairs/{id}/photos/{foto}` con
+   `msg="foto non letta"`, ma la pagina aveva già cambiato indirizzo 16 ms dopo: la richiesta era stata annullata dal
+   browser. Il confronto non ha differenze. Probabile causa: il Go tratta come guasto un errore di contesto annullato
+   (o di scrittura sulla connessione chiusa) invece di chiudere in silenzio. **Potrebbe essere la stessa causa della
+   voce 12** (500 «foto non letta» nel banco s126, causa ignota): da indagare insieme. Solo in lista, non toccata.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

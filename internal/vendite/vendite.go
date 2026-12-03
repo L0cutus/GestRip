@@ -11,16 +11,20 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 )
 
 // Vendite lavora sulle vendite del database.
 type Vendite struct {
-	d *db.DB
+	d   *db.DB
+	o   clock.Orologio
+	reg *audit.Registro
 }
 
-// Nuove dà le vendite del database d.
-func Nuove(d *db.DB) *Vendite { return &Vendite{d: d} }
+// Nuove dà le vendite del database d, con l'orologio del negozio (le ore delle righe scritte e del registro).
+func Nuove(d *db.DB, o clock.Orologio) *Vendite { return &Vendite{d: d, o: o, reg: audit.Nuovo(d, o)} }
 
 // Gli stati di una vendita (Sale.statuses/0), nel loro ordine.
 const (

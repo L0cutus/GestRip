@@ -535,6 +535,22 @@ del browser e non si fotografano: il capitolo le cita.
 - «← Indietro» in cima torna al registro con gli stessi filtri e la stessa pagina.
 - Una vendita che non c'è (o nel cestino): si torna al registro con «Vendita non trovata.».
 
+## Vendite: la bozza (slice 150) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Sotto il registro c'è sempre il modulo «Nuova vendita»; «Nuova bozza» in alto apre la stessa cosa con «← Indietro».
+  Per titolare e dipendente.
+- Obbligatori: data di vendita (oggi già scritta), canale (eBay, Vinted, Etsy, Subito, Sito, Altro), articolo e nome
+  dell'acquirente. La garanzia è in mesi, da 0 a 120, con 24 già scritto. Gli spazi all'inizio e alla fine dei testi si
+  tolgono da soli.
+- Il prezzo si scrive in euro: «150», «150,50» o «150.50». Niente simbolo dell'euro, niente punti delle migliaia: in quei
+  casi il campo dice «Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50.». Vuoto = nessun prezzo.
+- Con un errore la pagina resta con quello che si è scritto e il messaggio sotto il campo; niente si salva. Fatto bene:
+  «Vendita salvata.» e la bozza si apre sotto il registro, dove si può correggere quante volte si vuole.
+- Una vendita importata con il prezzo scritto a parole (per esempio «120 circa») lo tiene finché non si cambia il campo
+  del prezzo; scrivendo un prezzo nuovo il testo vecchio sparisce.
+- «Elimina bozza» (solo il titolare) chiede «Eliminare questa bozza?» e la cancella davvero: non va nel cestino. Una
+  vendita già emessa non si elimina così.
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

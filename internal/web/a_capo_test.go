@@ -111,7 +111,8 @@ func TestCaselleDiPiuRigheNormalizzate(t *testing.T) {
 		"nuova.html repair[description]":     true, "nuova.html repair[public_notes]": true,
 		"nuova.html repair[internal_notes]": true, "nuova.html assist[text]": true,
 		"avviso.html notice[body]": true, "testi.html template[text]": true,
-		"negozio.html shop_profile[warranty_terms]": true, "assistente.html stt[glossary]": true}
+		"negozio.html shop_profile[warranty_terms]": true, "assistente.html stt[glossary]": true,
+		"vendite.html sale[item_description]": true, "vendite.html sale[internal_notes]": true}
 	pubbliche := map[string]bool{"pagina_cliente.html reason": true, "pagina_cliente.html testo": true}
 	file, err := filepath.Glob("pagine/*.html")
 	if err != nil || len(file) == 0 {

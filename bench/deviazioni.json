@@ -4023,5 +4023,81 @@
     "standalone": "17 eventi",
     "go": "8 eventi",
     "motivo": "D-122 (Stefano 27/11/2026, slice 145): il Go scrive una riga repair.public_photo_viewed per foto, variante, indirizzo e finestra di 15 minuti, e una sola riga «denied» per busta, indirizzo e finestra; lo standalone una a ogni lettura. Ogni scenario ha il suo indirizzo: pagina-artigiano 7 righe contro 3 (passi 4, 5, 7: i rifiuti 8-11 sono della stessa busta del 7), pagina-cliente-foto 7 contro 4 (passi 1-4: i rifiuti 5-7 sono della stessa busta del 4), pagina-storica-rifiuti 3 contro 1 (passi 11, 12 e 13, busta 2: i passi 9 e 10 sulla busta 1, che ha il codice Flask revocato, non scrivono righe in nessuna delle due app; misurato nel banco s145a)"
+  },
+  {
+    "id": "D-97",
+    "scenario": "vendite-nuova",
+    "passo": 2,
+    "campo": "visibile:sale-form/label@10",
+    "standalone": "Citta",
+    "go": "Città",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-97",
+    "scenario": "vendite-nuova",
+    "passo": 3,
+    "campo": "visibile:sale-form/label@10",
+    "standalone": "Citta",
+    "go": "Città",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-97",
+    "scenario": "vendite-nuova-dipendente",
+    "passo": 2,
+    "campo": "visibile:sale-form/label@10",
+    "standalone": "Citta",
+    "go": "Città",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-97",
+    "scenario": "vendite-nuova-dipendente",
+    "passo": 3,
+    "campo": "visibile:sale-form/label@10",
+    "standalone": "Citta",
+    "go": "Città",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-97",
+    "livello": "browser",
+    "scenario": "vendite-bozza",
+    "passo": 0,
+    "campo": "pagina.etichette",
+    "standalone": "Data vendita | Canale | Articolo | Nome acquirente | Matricola | Prezzo (€) | Garanzia in mesi | Indirizzo | CAP | Citta | Provincia | Email | Telefono | Identificativo fiscale | Note interne",
+    "go": "Data vendita | Canale | Articolo | Nome acquirente | Matricola | Prezzo (€) | Garanzia in mesi | Indirizzo | CAP | Città | Provincia | Email | Telefono | Identificativo fiscale | Note interne",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-97",
+    "livello": "browser",
+    "scenario": "vendite-bozza",
+    "passo": 1,
+    "campo": "pagina.etichette",
+    "standalone": "Data vendita | Canale | Articolo | Nome acquirente | Matricola | Prezzo (€) | Garanzia in mesi | Indirizzo | CAP | Citta | Provincia | Email | Telefono | Identificativo fiscale | Note interne",
+    "go": "Data vendita | Canale | Articolo | Nome acquirente | Matricola | Prezzo (€) | Garanzia in mesi | Indirizzo | CAP | Città | Provincia | Email | Telefono | Identificativo fiscale | Note interne",
+    "motivo": "D-97 estesa (Stefano, 03/12/2026, domanda 2 della 150): l'etichetta del campo della città nel modulo della bozza di una vendita è «Città» con l'accento nel Go; lo standalone ha «Citta» senza accento"
+  },
+  {
+    "id": "D-142",
+    "livello": "browser",
+    "scenario": "vendite-bozza",
+    "passo": 0,
+    "campo": "rifiuto.errori",
+    "standalone": "is outside the supported range | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
+    "go": "Data fuori dall'intervallo consentito (al massimo il 31/12/9987). | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
+    "motivo": "D-142 (Stefano, 03/12/2026, domanda 1 della 150): con un anno oltre il 9987 il Go scrive «Data fuori dall'intervallo consentito (al massimo il 31/12/9987).»; lo standalone mostra il testo inglese «is outside the supported range», che il suo catalogo it non traduce"
+  },
+  {
+    "id": "D-142",
+    "livello": "browser",
+    "scenario": "vendite-bozza",
+    "passo": 1,
+    "campo": "rifiuto.errori",
+    "standalone": "is outside the supported range | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
+    "go": "Data fuori dall'intervallo consentito (al massimo il 31/12/9987). | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
+    "motivo": "D-142 (Stefano, 03/12/2026, domanda 1 della 150): con un anno oltre il 9987 il Go scrive «Data fuori dall'intervallo consentito (al massimo il 31/12/9987).»; lo standalone mostra il testo inglese «is outside the supported range», che il suo catalogo it non traduce"
   }
 ]

@@ -1256,7 +1256,7 @@ func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazi
 		Recupero: accounts.NuovoRecupero(d, clock.Sistema{}), Inviti: accounts.NuoviInviti(d, clock.Sistema{}),
 		PrimoTitolare: accounts.NuovoPrimoTitolare(d, clock.Sistema{}), Buste: m.buste(d).ConIndirizzoPubblico(conf.IndirizzoPubblico).ConIndirizzoInterno(conf.IndirizzoInterno).
 				ConLinkArtigiano(chiavi.Artigiano, m.segretoStandalone),
-		Vendite:          vendite.Nuove(d),
+		Vendite:          vendite.Nuove(d, clock.Sistema{}),
 		IndirizzoInterno: conf.IndirizzoInterno, IndirizzoPubblico: conf.IndirizzoPubblico, Configurazione: o.Config,
 		Caricamenti: m.caricamenti, Stampanti: printing.NuovoCUPS(o.ComandiStampa),
 		// La pagina dell'assistente (slice 107): la configurazione salvata è quella che il client del modello legge.

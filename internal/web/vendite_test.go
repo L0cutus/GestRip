@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
@@ -32,8 +33,32 @@ func (venditeFinte) Dettaglio(context.Context, int64) (vendite.Scheda, error) {
 	return vendite.Scheda{}, vendite.ErrVenditaNonTrovata
 }
 
+func (venditeFinte) CreaBozza(context.Context, vendite.ModuloBozza, audit.Contesto) (int64, error) {
+	return 0, errors.New("vendite finte")
+}
+
+func (venditeFinte) ModificaBozza(context.Context, int64, vendite.ModuloBozza, audit.Contesto) error {
+	return vendite.ErrVenditaNonTrovata
+}
+
+func (venditeFinte) EliminaBozza(context.Context, int64, audit.Contesto) error {
+	return vendite.ErrVenditaNonTrovata
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
+
+func (venditeGuaste) CreaBozza(context.Context, vendite.ModuloBozza, audit.Contesto) (int64, error) {
+	return 0, errors.New("database guasto")
+}
+
+func (venditeGuaste) ModificaBozza(context.Context, int64, vendite.ModuloBozza, audit.Contesto) error {
+	return errors.New("database guasto")
+}
+
+func (venditeGuaste) EliminaBozza(context.Context, int64, audit.Contesto) error {
+	return errors.New("database guasto")
+}
 
 func (venditeGuaste) Registro(context.Context, vendite.Filtri) (vendite.Registro, error) {
 	return vendite.Registro{}, errors.New("database guasto")
@@ -49,7 +74,7 @@ type provaVendite struct {
 }
 
 // facciaConVendite è la faccia interna con un database vero, gli account di contiBase e le vendite vere; extra aggiunge
-// rotte (la futura /sales/nuova, per il suo link).
+// rotte.
 func facciaConVendite(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) provaVendite {
 	t.Helper()
 	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
@@ -64,17 +89,12 @@ func facciaConVendite(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) prov
 	inserisciConti(t, d, contiBase)
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti = o, ratelimit.Nuovo(o)
-	dd.Vendite = vendite.Nuove(d)
+	dd.Vendite = vendite.Nuove(d, o)
 	h, _, err := costruisciInterna(dd, extra)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return provaVendite{h: h, d: d}
-}
-
-// conRotteVendita registra la rotta della bozza nuova (150) con una pagina qualsiasi.
-func conRotteVendita(f *facciaWeb, mux *http.ServeMux) {
-	f.rottaConGuscio(mux, patternNuovaVendita, personale, f.home)
 }
 
 // vendita scrive una vendita inventata: numero 0 è una bozza; altrimenti emessa, o lo stato chiuso dato.
@@ -146,8 +166,8 @@ const moduloFiltriVuoto = `<form id="register-filters" method="get" action="/sal
 
 // inventario: VEN-01, VEN-02
 // Registro vuoto, per titolare e dipendente: titolo «Vendite · Laboratorio», «Registro vendite», il modulo dei filtri con
-// le scelte dello standalone, «0 vendite», «Nessuna vendita registrata.», niente pagine; la voce «Vendite» del menu.
-// Senza le rotte della 149 e della 150 niente «Nuova bozza».
+// le scelte dello standalone, «0 vendite», «Nessuna vendita registrata.», niente pagine; la voce «Vendite» del menu;
+// «Nuova bozza» a /sales/nuova (150) e, sotto, la vendita nuova senza «← Indietro» (vendita_bozza_test.go).
 func TestRegistroVenditeVuoto(t *testing.T) {
 	p := facciaConVendite(t, nil)
 	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
@@ -158,15 +178,15 @@ func TestRegistroVenditeVuoto(t *testing.T) {
 		contiene(t, nome, r.corpo, "<title>Vendite · Laboratorio</title>", "<h1>Registro vendite</h1>", moduloFiltriVuoto,
 			`<p id="register-total">0 vendite</p>`, `<div id="sales" class="vendite-elenco">`+"\n</div>",
 			`<p id="register-empty">Nessuna vendita registrata.</p>`, `<a href="/sales"`)
-		nonContiene(t, nome, r.corpo, `id="register-pages"`, `id="new-sale"`, "Nuova bozza", `id="sale-`)
+		contiene(t, nome, r.corpo, `<a id="new-sale" href="/sales/nuova" class="pulsante-contorno">Nuova bozza</a>`, `<h2>Nuova vendita</h2>`)
+		nonContiene(t, nome, r.corpo, `id="register-pages"`, `<a id="sale-`, `id="sale-back"`, `id="sale-detail"`)
 	}
 }
 
 // inventario: VEN-01
 // Le righe: codice o «Bozza», data, stato in italiano, prezzo solo se c'è, articolo, acquirente e canale; le bozze
 // davanti, poi anno e numero a scendere; le vendite nel cestino (bozza o emessa) non ci sono e non contano. Ogni riga è
-// un link alla sua scheda (149); senza la rotta della 150 niente «Nuova bozza», con la rotta le righe e «Nuova bozza»
-// portano il registro.
+// un link alla sua scheda (149); le righe e «Nuova bozza» (150) portano il registro.
 func TestRegistroVenditeRighe(t *testing.T) {
 	p := facciaConVendite(t, nil)
 	emessa := p.vendita(t, "2026-10-15", "eBay", "Orologio inventato", "Acquirente Uno", "", 2026, 1, 12050, false)
@@ -176,18 +196,18 @@ func TestRegistroVenditeRighe(t *testing.T) {
 	p.vendita(t, "2026-10-22", "Etsy", "Bozza buttata", "Acquirente Cestino", "", 0, 0, nil, true)
 	b := dipendenteDentro(t, p.h)
 	r := b.vai("GET", "/sales", nil, nil)
-	contiene(t, "senza bozza nuova", r.corpo, `<p id="register-total">3 vendite</p>`, `<div id="sales" class="vendite-elenco">`+"\n"+
+	contiene(t, "righe", r.corpo, `<p id="register-total">3 vendite</p>`, `<div id="sales" class="vendite-elenco">`+"\n"+
 		rigaVendita(bozza, "", "Bozza", "2026-11-03", "Bozza", "", "Bracciale inventato", "Acquirente Due", "Vinted")+"\n"+
 		rigaVendita(reso, "", "V-2026-0002", "2026-10-20", "Reso", "", "Spilla &lt;rara&gt; &amp; bella", "Acquirente Tre", "Sito")+"\n"+
 		rigaVendita(emessa, "", "V-2026-0001", "2026-10-15", "Emessa", "120,50 €", "Orologio inventato", "Acquirente Uno", "eBay")+"\n</div>")
-	nonContiene(t, "senza bozza nuova", r.corpo, "Acquirente Cestino", "buttata", "V-2026-0003", `id="sale-`+strconv.FormatInt(buttata, 10)+`"`,
-		`id="register-empty"`, `id="new-sale"`, `<div id="sale-`)
+	nonContiene(t, "righe", r.corpo, "Acquirente Cestino", "buttata", "V-2026-0003", `id="sale-`+strconv.FormatInt(buttata, 10)+`"`,
+		`id="register-empty"`, `<div id="sale-`)
 
-	p2 := facciaConVendite(t, conRotteVendita)
+	p2 := facciaConVendite(t, nil)
 	e2 := p2.vendita(t, "2026-10-15", "eBay", "Orologio inventato", "Acquirente Uno", "", 2026, 1, 12050, false)
 	b2 := titolareDentro(t, p2.h)
 	r = b2.vai("GET", "/sales", nil, nil)
-	contiene(t, "con bozza nuova", r.corpo, `<a id="new-sale" href="/sales/nuova" class="pulsante-contorno">Nuova bozza</a>`,
+	contiene(t, "titolare", r.corpo, `<a id="new-sale" href="/sales/nuova" class="pulsante-contorno">Nuova bozza</a>`,
 		rigaVendita(e2, "/sales/"+strconv.FormatInt(e2, 10), "V-2026-0001", "2026-10-15", "Emessa", "120,50 €", "Orologio inventato", "Acquirente Uno", "eBay"),
 		`<p id="register-total">1 vendita</p>`)
 	// I link portano i filtri e la pagina (selection/1): «Nuova bozza» e la riga.
@@ -262,7 +282,7 @@ func TestRegistroVenditeFiltriDallIndirizzo(t *testing.T) {
 // 30 righe per pagina, il contatore di tutta la selezione, «‹ Precedente», «Pagina X di Y» e «Successiva ›» con i filtri
 // e la pagina solo dalla 2 (la prima è /sales senza «?»); una pagina oltre l'ultima è l'ultima.
 func TestRegistroVenditePagine(t *testing.T) {
-	p := facciaConVendite(t, conRotteVendita)
+	p := facciaConVendite(t, nil)
 	var prima int64
 	for i := int64(1); i <= 31; i++ {
 		id := p.vendita(t, "2026-10-15", "eBay", "Anello numero "+strconv.FormatInt(i, 10), "Acquirente Prova", "", 2026, i, nil, false)

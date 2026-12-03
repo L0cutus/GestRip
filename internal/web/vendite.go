@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
@@ -24,15 +25,14 @@ import (
 //     dalla prima pagina, così l'indirizzo è quello dello standalone. Un modulo senza la mappa filters[…] torna al
 //     registro senza filtri (lo standalone ignora l'evento);
 //   - ogni riga è un link alla sua scheda (/sales/{id}, slice 149, vendita_scheda.go) con i filtri e la pagina;
-//     «Nuova bozza» (/sales/nuova con i filtri) si disegna solo quando la sua rotta c'è (slice 150), come le voci del
-//     menu: mai un link verso un 404;
-//   - il riquadro della vendita sotto il registro: il dettaglio di :show è della 149 (vendita_scheda.go), la bozza
-//     vuota di :index arriva con la 150.
+//     «Nuova bozza» porta a /sales/nuova con i filtri (slice 150, vendita_bozza.go);
+//   - sotto il registro la vendita nuova con il modulo #sale-form (mount: select_sale(new_sale()), slice 150); il
+//     dettaglio di :show è della 149 (vendita_scheda.go).
 
 const (
 	rottaRegistroVendite = "/sales"
 	rottaFiltraVendite   = "/sales/filtra"
-	// La rotta della scheda (149) e quella della bozza nuova (150): «Nuova bozza» compare quando la sua rotta c'è.
+	// La rotta della scheda (149) e quella della bozza nuova (150).
 	patternSchedaVendita = "GET /sales/{id}"
 	patternNuovaVendita  = "GET /sales/nuova"
 	msgNessunaVendita    = "Nessuna vendita registrata."
@@ -43,6 +43,10 @@ const (
 type Vendite interface {
 	Registro(ctx context.Context, f vendite.Filtri) (vendite.Registro, error)
 	Dettaglio(ctx context.Context, id int64) (vendite.Scheda, error)
+	// La bozza (slice 150, vendita_bozza.go).
+	CreaBozza(ctx context.Context, m vendite.ModuloBozza, c audit.Contesto) (int64, error)
+	ModificaBozza(ctx context.Context, id int64, m vendite.ModuloBozza, c audit.Contesto) error
+	EliminaBozza(ctx context.Context, id int64, c audit.Contesto) error
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -54,7 +58,7 @@ type rigaVenditaVista struct {
 
 type datiVendite struct {
 	Indietro               string // «← Indietro» (#sale-back) della scheda, "" sul registro
-	NuovaBozza             string // l'indirizzo di «Nuova bozza», "" senza la rotta (150)
+	NuovaBozza             string // l'indirizzo di «Nuova bozza» (150)
 	Cerca, DataDa, DataA   string
 	Stati, Canali          []opzione
 	Totale                 int64
@@ -62,7 +66,10 @@ type datiVendite struct {
 	Vuoto                  string // il messaggio dell'elenco vuoto, "" con righe
 	Pagina, Pagine         int64
 	Precedente, Successiva string              // "" senza
-	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil sul registro
+	Sezione                string              // il titolo della sezione sotto il registro: lo stato della vendita o «Nuova vendita»
+	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil per la vendita nuova
+	Modulo                 *moduloVenditaVista // #sale-form (150): la vendita nuova o una bozza, nil per le altre
+	Elimina                string              // l'azione di «Elimina bozza» (150), "" se non c'è
 	selezione              []coppiaQuery       // selection/1: i filtri letti alla pagina mostrata
 }
 
@@ -71,6 +78,11 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET "+rottaRegistroVendite, personale, f.registroVendite)
 	f.rotta(mux, "GET "+rottaFiltraVendite, personale, f.filtraVendite)
 	f.rottaConGuscio(mux, patternSchedaVendita, personale, f.schedaVendita)
+	// La bozza (slice 150, vendita_bozza.go): le POST che la ridisegnano dopo un rifiuto hanno il guscio.
+	f.rottaConGuscio(mux, patternNuovaVendita, personale, f.nuovaVendita)
+	f.rottaConGuscio(mux, "POST "+rottaNuovaVendita, personale, f.creaVendita)
+	f.rottaConGuscio(mux, "POST /sales/{id}/modifica", personale, f.modificaVendita)
+	f.azioneDelTitolare(mux, "POST /sales/{id}/elimina", msgSoloTitolare, tornaAllaVendita, f.eliminaVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.
@@ -141,6 +153,8 @@ func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
+	// Sotto il registro la vendita nuova (mount: select_sale(new_sale())), con il suo modulo (slice 150).
+	f.conModuloNuovo(&d, nil, nil, true)
 	f.mostraCon(w, r, "vendite", http.StatusOK, "", d)
 }
 
@@ -155,9 +169,7 @@ func (f *facciaWeb) datiRegistroVendite(ctx context.Context, filtri vendite.Filt
 	// Ogni link che lascia il registro porta il registro con sé (selection/1): i filtri, alla sua pagina.
 	selezione := parametriRegistro(fl, fl.Pagina)
 	d.selezione = selezione
-	if f.haRotta(patternNuovaVendita) {
-		d.NuovaBozza = conQuery(rottaRegistroVendite+"/nuova", selezione)
-	}
+	d.NuovaBozza = conQuery(rottaNuovaVendita, selezione)
 	d.Stati = append(d.Stati, opzione{Valore: "", Etichetta: "Tutti gli stati", Scelta: fl.Stato == ""})
 	for _, s := range vendite.Stati() {
 		d.Stati = append(d.Stati, opzione{Valore: s, Etichetta: vendite.EtichettaStato(s), Scelta: fl.Stato == s})

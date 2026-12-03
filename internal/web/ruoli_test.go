@@ -267,9 +267,14 @@ var tabellaPermessi = []struct {
 	{"live /sales (SalesLive :index)", "GET /sales", personale, "VEN-01", ""},
 	{"evento filter (SalesLive)", "GET /sales/filtra", personale, "VEN-02", ""},
 	{"live /sales/:id (SalesLive :show)", "GET /sales/{id}", personale, "VEN-03", ""},
+	// La bozza (slice 150): live /sales/nuova (SalesLive :new) nella stessa live_session; l'evento save di una vendita nuova
+	// e di una bozza per tutto il personale; delete di una bozza solo del titolare (Accounts.owner?/1).
+	{"live /sales/nuova (SalesLive :new)", "GET /sales/nuova", personale, "VEN-04", ""},
+	{"evento save di una vendita nuova (SalesLive)", "POST /sales/nuova", personale, "VEN-04", ""},
+	{"evento save di una bozza (SalesLive)", "POST /sales/{id}/modifica", personale, "VEN-06", ""},
 	{"evento save di una vendita emessa (SalesLive, revisione)", "", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
 	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
-	{"evento delete di una bozza (SalesLive)", "", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
+	{"evento delete di una bozza (SalesLive)", "POST /sales/{id}/elimina", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
 	{"evento reopen (SalesLive)", "", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
 	{"evento revoke (SalesLive, revisione)", "", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
 	{"evento close con rimborso o annullamento (SalesLive)", "", soloTitolare, "VEN-16", "Operazione riservata al titolare."},

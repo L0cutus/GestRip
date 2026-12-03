@@ -3754,6 +3754,182 @@ async function profiloNegozio(page, {base, app, vista, dati}, o) {
   o['registro.shop-profile-updated'] = String((await registro()) - prima);
 }
 
+// vendite-bozza (slice 150): la bozza di una vendita (VEN-04…07), nelle due app. Sul database vuoto solo la pagina /sales/nuova
+// (titolo, etichette, campi, pulsante, 24 mesi, la data di oggi). Con i dati lo scenario CREA E TOGLIE le sue bozze, con nomi
+// suoi per vista («Anello banco 150 <vista>»): un rifiuto con quattro errori (anno 9988, articolo di soli spazi, prezzo
+// «50 euro», 121 mesi, CAP di 21 cifre: il modulo senza la validazione del browser), una bozza salvata («Vendita salvata.»,
+// il riquadro, il prezzo «150,50» nel campo, «Elimina bozza» del titolare, la riga nel registro), una modifica rifiutata
+// (-1 mesi) e una buona dalla sua scheda, «Elimina bozza» con la domanda (nessun messaggio, la vendita nuova sotto, la
+// ricerca vuota); poi il dipendente, in un contesto suo, salva una bozza senza «Elimina bozza», e il titolare la toglie.
+// Alla fine nessuna bozza dello scenario resta: il registro (vendite-registro, HTTP) gira prima e non le vede comunque. Ogni
+// azione parte da una pagina caricata da capo, perché lo standalone tiene il messaggio di prima finché non si naviga.
+// Le righe sale.draft_created, draft_updated e draft_deleted si contano prima e dopo. L'indirizzo dopo il salvataggio non si
+// guarda: lo standalone resta su /sales/nuova, il Go va alla scheda /sales/<id>.
+async function venditeBozza(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const campo = (p, k) => p.locator(`#sale_${k}`);
+  const invia = async p => {
+    // Senza la validazione del browser (required, min e max): il rifiuto lo decide il server, come fa LiveView all'invio.
+    await p.locator('#sale-form').evaluate(f => { f.noValidate = true; });
+    await p.locator('#sale-form button').click();
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  const errori = async p => (await p.locator('#sale-form p').allInnerTexts()).map(testo).filter(Boolean).join(' | ') || NESSUNO;
+  const sezione = async p => testo(await p.locator('section h2').first().innerText());
+  const compila = async (p, v) => {
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'channel') await campo(p, k).selectOption(x);
+      else await campo(p, k).fill(x);
+    }
+  };
+  // L'id della vendita dalla sua riga del registro cercata per articolo: «sale-<id>».
+  const idDi = async (p, articolo) => {
+    await vai(p, `/sales?cerca=${encodeURIComponent(articolo)}`);
+    const righe = p.locator('#sales [id^="sale-"]');
+    if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+    return (await righe.first().getAttribute('id')).slice('sale-'.length);
+  };
+  const totale = async (p, articolo) => {
+    await vai(p, `/sales?cerca=${encodeURIComponent(articolo)}`);
+    return testo(await p.locator('#register-total').innerText());
+  };
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.sezione'] = await sezione(page);
+  o['pagina.etichette'] = (await page.locator('#sale-form label span.label').allInnerTexts()).map(testo).join(' | ');
+  o['pagina.campi'] = (await page.locator('#sale-form [name^="sale["]').evaluateAll(els => els.map(e =>
+    `${e.name}:${e.tagName === 'TEXTAREA' ? 'textarea' : e.type}${e.required ? '*' : ''}`))).join(' | ');
+  o['pagina.pulsante'] = testo(await page.locator('#sale-form button').innerText());
+  o['pagina.mesi'] = await campo(page, 'warranty_months').inputValue();
+  const oggi = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+  o['pagina.data-oggi'] = String((await campo(page, 'sale_on').inputValue()) === oggi);
+  o['pagina.elimina'] = String(await page.locator('#delete-draft').count());
+  if (!dati) return;
+  const azioni = ['sale.draft_created', 'sale.draft_updated', 'sale.draft_deleted'];
+  const registro = {};
+  for (const a of azioni) {
+    registro[a] = await contaRegistro(page, base, a);
+    await pronta(page, app);
+  }
+  const articolo = `Anello banco 150 ${vista}`;
+  const acquirente = `Acquirente Banco 150 ${vista}`;
+  const delDipendente = `${articolo} dipendente`;
+  const daTogliere = [];
+  let ctxDip = null;
+  try {
+    fa('rifiuto');
+    await vai(page, '/sales/nuova');
+    await compila(page, {sale_on: '9988-01-01', channel: 'Etsy', item_description: '   ', buyer_display_name: `  ${acquirente} `,
+      price_euros: '50 euro', warranty_months: '121', buyer_postal_code: '1'.repeat(21)});
+    await invia(page);
+    await attendi(page, 'Campo obbligatorio.');
+    o['rifiuto.errori'] = await errori(page);
+    o['rifiuto.messaggio'] = await messaggio(page);
+    o['rifiuto.errore-alto'] = await errore(page);
+    const v = {};
+    for (const k of ['sale_on', 'price_euros', 'warranty_months', 'buyer_display_name']) v[k] = await campo(page, k).inputValue();
+    o['rifiuto.campi'] = JSON.stringify(v);
+    o['rifiuto.salvate'] = String(Number((await totale(page, acquirente)).match(/^[0-9]+/)[0]));
+    fa('salva');
+    await vai(page, '/sales/nuova');
+    await compila(page, {sale_on: '2025-01-15', channel: 'Etsy', item_description: `  ${articolo}  `, buyer_display_name: acquirente,
+      serial_number: 'SN-150', price_euros: '150,5', warranty_months: '0', buyer_city: 'Paese Banco', internal_notes: 'Nota banco 150'});
+    await invia(page);
+    await attendi(page, 'Vendita salvata.');
+    daTogliere.push(articolo);
+    o['salva.messaggio'] = await messaggio(page);
+    o['salva.errore'] = await errore(page);
+    o['salva.sezione'] = await sezione(page);
+    o['salva.dettaglio'] = testo(await page.locator('#sale-detail').innerText());
+    o['salva.prezzo-campo'] = await campo(page, 'price_euros').inputValue();
+    o['salva.elimina'] = String(await page.locator('#delete-draft').count());
+    o['salva.riga'] = String(await page.locator('#sales [id^="sale-"]', {hasText: articolo}).count());
+    const id = await idDi(page, articolo);
+    fa('modifica-rifiuto');
+    await vai(page, `/sales/${id}`);
+    await campo(page, 'warranty_months').fill('-1');
+    await invia(page);
+    await attendi(page, 'Almeno 0.');
+    o['modifica-rifiuto.errori'] = await errori(page);
+    o['modifica-rifiuto.prezzo'] = testo(await page.locator('#sale-detail-price').innerText());
+    o['modifica-rifiuto.messaggio'] = await messaggio(page);
+    fa('modifica');
+    await vai(page, `/sales/${id}`);
+    await compila(page, {warranty_months: '12', price_euros: '99.90', item_description: `${articolo} corretto`});
+    await invia(page);
+    await attendi(page, 'Vendita salvata.');
+    daTogliere[daTogliere.indexOf(articolo)] = `${articolo} corretto`;
+    o['modifica.messaggio'] = await messaggio(page);
+    o['modifica.prezzo'] = testo(await page.locator('#sale-detail-price').innerText());
+    o['modifica.mesi'] = testo(await page.locator('#sale-detail-warranty-months').innerText());
+    o['modifica.articolo'] = testo(await page.locator('#sale-detail-item').innerText());
+    o['modifica.prezzo-campo'] = await campo(page, 'price_euros').inputValue();
+    fa('elimina');
+    await vai(page, `/sales/${id}`);
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    page.on('dialog', domanda);
+    try {
+      await page.locator('#delete-draft').click();
+      await page.locator('#sale-detail').waitFor({state: 'detached'});
+      await pronta(page, app);
+    } finally {
+      page.off('dialog', domanda);
+    }
+    daTogliere.splice(daTogliere.indexOf(`${articolo} corretto`), 1);
+    o['elimina.finestra'] = finestra;
+    o['elimina.messaggio'] = await messaggio(page);
+    o['elimina.errore'] = await errore(page);
+    o['elimina.sezione'] = await sezione(page);
+    o['elimina.cerca'] = await totale(page, articolo);
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    await vai(pd, '/sales/nuova');
+    await compila(pd, {sale_on: '2025-01-16', channel: 'Sito', item_description: delDipendente, buyer_display_name: acquirente});
+    await invia(pd);
+    await attendi(pd, 'Vendita salvata.');
+    daTogliere.push(delDipendente);
+    o['dipendente.messaggio'] = await messaggio(pd);
+    o['dipendente.elimina'] = String(await pd.locator('#delete-draft').count());
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+    // Le bozze dello scenario rimaste (anche dopo un errore) le toglie il titolare; la fase dell'errore resta.
+    const dove = fase;
+    for (const a of [...daTogliere]) {
+      try {
+        const id = await idDi(page, a);
+        await vai(page, `/sales/${id}`);
+        const accetta = d => d.accept();
+        page.on('dialog', accetta);
+        try {
+          await page.locator('#delete-draft').click();
+          await page.locator('#sale-detail').waitFor({state: 'detached'});
+          await pronta(page, app);
+        } finally {
+          page.off('dialog', accetta);
+        }
+        daTogliere.splice(daTogliere.indexOf(a), 1);
+      } catch {
+        // resta in daTogliere: lo dice pulizia
+      }
+    }
+    o['dipendente.pulizia'] = daTogliere.length ? `non tolte: ${daTogliere.length}` : await totale(page, delDipendente);
+    fa(dove);
+  }
+  fa('registro');
+  for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6026,7 +6202,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,

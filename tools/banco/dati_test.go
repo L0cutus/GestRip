@@ -210,7 +210,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "storico-consegne" && s.Nome != "storico-consegne-dipendente" || !strings.HasPrefix(q.Percorso, "/handovers/history")) &&
 				(s.Nome != "cerca-qr" || q.Percorso != "/cerca-qr" && q.Percorso != "/audit?action=repair.qr_lookup") &&
 				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
-					s.Nome != "vendite-scheda-dipendente" || !strings.HasPrefix(q.Percorso, "/sales")) &&
+					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" ||
+					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
 				(s.Nome != "qr-pannello" || q.Percorso != "/cerca-qr" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/") {
@@ -1155,5 +1156,57 @@ func TestScenariSchedaVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || aperte == 0 {
 		t.Errorf("scenari della scheda delle vendite: %d (attesi 2), passi con la scheda aperta %d", visti, aperte)
+	}
+}
+
+// Gli scenari della bozza di una vendita (slice 150, vendite-nuova e vendite-nuova-dipendente): con ogni dato, le attese
+// unite (attesePer) di un passo non mescolano il ritorno al registro (302) e una pagina disegnata (200). Con il 302 la
+// Location è /sales e il modulo non c'è; con il 200 la Location è vuota. /sales/nuova ha sempre il modulo e la barra; il
+// registro sotto conta la vendita sintetica solo con i dati e senza il filtro delle bozze.
+func TestScenariBozzaVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, nuove := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-nuova") {
+			continue
+		}
+		visti++
+		for i, p := range s.Passi {
+			if !strings.HasPrefix(p.Percorso, "/sales") {
+				continue
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				switch a["codice"] {
+				case "302":
+					if a["intestazione:location"] != "/sales" || a["testo:Salva bozza"] == "presente" {
+						t.Errorf("%s[%d] con i dati %q: 302 con la Location %q e «Salva bozza» %q", s.Nome, i, dati, a["intestazione:location"], a["testo:Salva bozza"])
+					}
+				case "200":
+					if v, c := a["intestazione:location"]; c && v != "" {
+						t.Errorf("%s[%d] con i dati %q: 200 e la Location %q", s.Nome, i, dati, v)
+					}
+				}
+				if !strings.HasPrefix(p.Percorso, "/sales/nuova") {
+					continue
+				}
+				nuove++
+				totale := "0 vendite"
+				if dati == datiSinteticiImport && !strings.Contains(p.Percorso, "stato=draft") {
+					totale = "1 vendita"
+				}
+				if a["codice"] != "200" || a["visibile:register-total"] != totale || a["visibile:sale-back"] != "← Indietro" ||
+					a["testo:Salva bozza"] != "presente" || a["attributo:sale_warranty_months:value"] != "24" {
+					t.Errorf("%s[%d] con i dati %q: /sales/nuova con codice %q, totale %q (atteso %q), barra %q, modulo %q, mesi %q", s.Nome, i, dati,
+						a["codice"], a["visibile:register-total"], totale, a["visibile:sale-back"], a["testo:Salva bozza"], a["attributo:sale_warranty_months:value"])
+				}
+			}
+		}
+	}
+	if visti != 2 || nuove != 8 {
+		t.Errorf("scenari della bozza delle vendite: %d (attesi 2), passi su /sales/nuova con i due dati %d (attesi 8)", visti, nuove)
 	}
 }

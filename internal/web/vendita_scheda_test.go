@@ -111,7 +111,7 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 
 // inventario: VEN-03
 // Le righe facoltative come il :if dello standalone: una bozza senza niente («Bozza non emessa», nessuna riga facoltativa,
-// elenco delle revisioni vuoto); un testo vuoto disegna la sua riga (nil no); la riga dell'indirizzo solo con via o città;
+// il modulo della bozza della 150, elenco delle revisioni vuoto); un testo vuoto disegna la sua riga (nil no); la riga dell'indirizzo solo con via o città;
 // il prezzo dai centesimi senza il testo importato, o dal testo importato vuoto.
 func TestSchedaVenditaRigheFacoltative(t *testing.T) {
 	p := facciaConVendite(t, nil)
@@ -128,7 +128,7 @@ func TestSchedaVenditaRigheFacoltative(t *testing.T) {
 <p id="sale-detail-warranty-months">Garanzia: 24 mesi</p>
 <p id="sale-detail-buyer">Acquirente Due</p>
 </div>
-<ol id="sale-revisions" class="vendita-revisioni">
+<form id="sale-form" action="/sales/`+sid(bozza)+`/modifica" method="post"`, "</form>\n"+`<ol id="sale-revisions" class="vendita-revisioni">
 </ol>
 </section>`)
 

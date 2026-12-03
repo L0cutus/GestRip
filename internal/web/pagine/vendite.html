@@ -1,9 +1,11 @@
-{{/* Il registro delle vendite (slice 148, VEN-01, VEN-02), come SalesLive :index dello standalone, in sola lettura: il
-titolo con «Nuova bozza» (solo con la rotta della 150), i filtri (un GET a /sales/filtra, che porta all'indirizzo del
-registro), il contatore, una riga per vendita (un link alla sua scheda), l'elenco vuoto e le pagine. Sulla scheda
-(slice 149, VEN-03, SalesLive :show) in più «← Indietro» in cima e, sotto il registro, la vendita in sola lettura: il
-riquadro #sale-detail e l'elenco #sale-revisions. Gli id e i nomi dei campi sono quelli dello standalone (register-…,
-sale-<id>, filters[…], sale-detail-…, revision-<id>). */}}
+{{/* Il registro delle vendite (slice 148, VEN-01, VEN-02), come SalesLive dello standalone: il titolo con «Nuova bozza»,
+i filtri (un GET a /sales/filtra, che porta all'indirizzo del registro), il contatore, una riga per vendita (un link alla
+sua scheda), l'elenco vuoto e le pagine. Sotto il registro la sezione della vendita: sul registro e su /sales/nuova
+(slice 150) «Nuova vendita» con il modulo #sale-form vuoto; sulla scheda (slice 149, VEN-03, SalesLive :show) lo stato,
+il riquadro #sale-detail e, per una bozza (slice 150), il modulo con i valori salvati e «Elimina bozza» del titolare;
+l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
+Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
+l'id sale_<campo>, delete-draft, revision-<id>); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
 {{define "vendite"}}{{template "testa" .}}<main class="gs-page">
 {{with .Dati}}{{with .Indietro}}<nav class="gs-back-bar" aria-label="Ritorno"><a id="sale-back" href="{{.}}" class="gs-back-btn">← Indietro</a></nav>
 {{end}}<div class="vendite-testa">
@@ -28,9 +30,9 @@ sale-<id>, filters[…], sale-detail-…, revision-<id>). */}}
 {{end}}</div>
 {{with .Vuoto}}<p id="register-empty">{{.}}</p>
 {{end}}{{if gt .Pagine 1}}<nav id="register-pages" class="storico-pagine">{{with .Precedente}}<a id="register-previous" href="{{.}}" class="pulsante-contorno">‹ Precedente</a> {{end}}<span id="register-page">Pagina {{.Pagina}} di {{.Pagine}}</span>{{with .Successiva}} <a id="register-next" href="{{.}}" class="pulsante-contorno">Successiva ›</a>{{end}}</nav>
-{{end}}{{with .Scheda}}<section class="vendita-scheda">
-<h2>{{.Titolo}}</h2>
-<div id="sale-detail" class="riquadro vendita-dettaglio">
+{{end}}{{if .Sezione}}<section class="vendita-scheda">
+<h2>{{.Sezione}}</h2>
+{{with .Scheda}}<div id="sale-detail" class="riquadro vendita-dettaglio">
 <p id="sale-detail-code" class="vendita-codice">{{.Codice}}</p>
 <p id="sale-detail-status">{{.Stato}}</p>
 <p id="sale-detail-item">{{.Articolo}}</p>
@@ -45,9 +47,86 @@ sale-<id>, filters[…], sale-detail-…, revision-<id>). */}}
 {{end}}{{with .Note}}<p id="sale-detail-notes">Note interne: {{.}}</p>
 {{end}}{{with .Chiusura}}<p id="sale-detail-closure">{{.}}</p>
 {{end}}</div>
-<ol id="sale-revisions" class="vendita-revisioni">
-{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}</li>
-{{end}}</ol>
+{{end}}{{with .Modulo}}<form id="sale-form" action="{{.Azione}}" method="post" class="vendita-modulo" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+{{if .DalRegistro}}<input name="da_registro" type="hidden" value="1">
+{{end}}<div class="fieldset">
+<label for="sale_sale_on"><span class="label">Data vendita</span>
+<input type="date" id="sale_sale_on" name="sale[sale_on]" value="{{index .Valori "sale_on"}}" required></label>
+{{template "errori-vendita" index .Errori "sale_on"}}</div>
+<div class="fieldset">
+<label for="sale_channel"><span class="label">Canale</span>
+<select id="sale_channel" name="sale[channel]" required>
+{{range .Canali}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>
+{{end}}</select></label>
+{{template "errori-vendita" index .Errori "channel"}}</div>
+<div class="fieldset vendita-campo-largo">
+<label for="sale_item_description"><span class="label">Articolo</span>
+<textarea id="sale_item_description" name="sale[item_description]" required>
+{{index .Valori "item_description"}}</textarea></label>
+{{template "errori-vendita" index .Errori "item_description"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_display_name"><span class="label">Nome acquirente</span>
+<input type="text" id="sale_buyer_display_name" name="sale[buyer_display_name]" value="{{index .Valori "buyer_display_name"}}" required></label>
+{{template "errori-vendita" index .Errori "buyer_display_name"}}</div>
+<div class="fieldset">
+<label for="sale_serial_number"><span class="label">Matricola</span>
+<input type="text" id="sale_serial_number" name="sale[serial_number]" value="{{index .Valori "serial_number"}}"></label>
+{{template "errori-vendita" index .Errori "serial_number"}}</div>
+<div class="fieldset">
+<label for="sale_price_euros"><span class="label">Prezzo (€)</span>
+<input type="text" id="sale_price_euros" name="sale[price_euros]" value="{{index .Valori "price_euros"}}" inputmode="decimal" placeholder="es. 150,00"></label>
+{{template "errori-vendita" index .Errori "price_euros"}}</div>
+<div class="fieldset">
+<label for="sale_warranty_months"><span class="label">Garanzia in mesi</span>
+<input type="number" id="sale_warranty_months" name="sale[warranty_months]" value="{{index .Valori "warranty_months"}}" min="0" max="120"></label>
+{{template "errori-vendita" index .Errori "warranty_months"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_address"><span class="label">Indirizzo</span>
+<input type="text" id="sale_buyer_address" name="sale[buyer_address]" value="{{index .Valori "buyer_address"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_address"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_postal_code"><span class="label">CAP</span>
+<input type="text" id="sale_buyer_postal_code" name="sale[buyer_postal_code]" value="{{index .Valori "buyer_postal_code"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_postal_code"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_city"><span class="label">Città</span>
+<input type="text" id="sale_buyer_city" name="sale[buyer_city]" value="{{index .Valori "buyer_city"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_city"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_province"><span class="label">Provincia</span>
+<input type="text" id="sale_buyer_province" name="sale[buyer_province]" value="{{index .Valori "buyer_province"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_province"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_email"><span class="label">Email</span>
+<input type="email" id="sale_buyer_email" name="sale[buyer_email]" value="{{index .Valori "buyer_email"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_email"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_phone"><span class="label">Telefono</span>
+<input type="text" id="sale_buyer_phone" name="sale[buyer_phone]" value="{{index .Valori "buyer_phone"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_phone"}}</div>
+<div class="fieldset">
+<label for="sale_buyer_fiscal_id"><span class="label">Identificativo fiscale</span>
+<input type="text" id="sale_buyer_fiscal_id" name="sale[buyer_fiscal_id]" value="{{index .Valori "buyer_fiscal_id"}}"></label>
+{{template "errori-vendita" index .Errori "buyer_fiscal_id"}}</div>
+<div class="fieldset vendita-campo-largo">
+<label for="sale_internal_notes"><span class="label">Note interne</span>
+<textarea id="sale_internal_notes" name="sale[internal_notes]">
+{{index .Valori "internal_notes"}}</textarea></label>
+{{template "errori-vendita" index .Errori "internal_notes"}}</div>
+<button type="submit" class="vendita-campo-largo">Salva bozza</button>
+</form>
+{{end}}{{with .Elimina}}<div class="vendita-azioni">
+<form action="{{.}}" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button id="delete-draft" type="submit" class="pulsante-pericolo" data-confirm="Eliminare questa bozza?">Elimina bozza</button>
+</form>
+</div>
+{{end}}<ol id="sale-revisions" class="vendita-revisioni">
+{{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}</li>
+{{end}}{{end}}</ol>
 </section>
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}
+{{define "errori-vendita"}}{{range .}}<p class="field-error">{{.}}</p>
+{{end}}{{end}}
