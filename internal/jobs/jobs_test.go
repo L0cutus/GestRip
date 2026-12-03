@@ -839,9 +839,11 @@ func TestMaiDueEsecuzioniInsieme(t *testing.T) {
 }
 
 // aspettaFinta è un'attesa che si sblocca a mano: ogni valore ricevuto da avanti è un giro; chiusa o con il
-// contesto finito, smette.
+// contesto finito, smette. Se entrate c'è, ogni chiamata ci lascia un segno appena entrata (il buffer deve bastare
+// per tutte le chiamate della prova): così il test sa che il giro prima è finito e il lavoro è fermo nell'attesa.
 type aspettaFinta struct {
 	avanti   chan bool
+	entrate  chan struct{}
 	chiamate int
 	mu       sync.Mutex
 }
@@ -850,6 +852,9 @@ func (a *aspettaFinta) aspetta(ctx context.Context) bool {
 	a.mu.Lock()
 	a.chiamate++
 	a.mu.Unlock()
+	if a.entrate != nil {
+		a.entrate <- struct{}{}
+	}
 	select {
 	case v, ok := <-a.avanti:
 		return ok && v
@@ -889,7 +894,7 @@ func TestLavoroSiFerma(t *testing.T) {
 	p := Nuovo(d, o, cc, map[string]Lavoro{Ritardi: f}).ConRegistro(slog.New(slog.NewTextHandler(&buf, nil)))
 	o.Imposta(locale(2026, 11, 17, 9, 0))
 	ctx, ferma := context.WithCancel(context.Background())
-	a := &aspettaFinta{avanti: make(chan bool)}
+	a := &aspettaFinta{avanti: make(chan bool), entrate: make(chan struct{}, 8)}
 	finito := make(chan struct{})
 	go func() {
 		p.Lavoro(ctx, a.aspetta)
@@ -898,6 +903,11 @@ func TestLavoroSiFerma(t *testing.T) {
 	manda(t, a.avanti, true) // primo giro: i canali cadono
 	manda(t, a.avanti, true) // secondo giro: esegue
 	manda(t, a.avanti, true) // terzo giro: già fatto
+	// Si ferma solo quando il lavoro è entrato nella quarta attesa: il terzo giro è finito e il lavoro è fermo lì.
+	// Fermare prima lascerebbe al caso se il terzo giro parte o no (3 o 4 attese, voce 20, slice 147).
+	for range 4 {
+		ricevi(t, a.entrate)
+	}
 	if f.quante() != 1 || righe(t, d) != 1 {
 		t.Errorf("dopo tre giri: %d chiamate, %d righe", f.quante(), righe(t, d))
 	}
@@ -910,7 +920,8 @@ func TestLavoroSiFerma(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("il lavoro non si ferma")
 	}
-	if a.chiamate != 4 {
+	// Esattamente 4: dopo lo stop nessun altro giro e nessun'altra attesa.
+	if a.chiamate != 4 || len(a.entrate) != 0 {
 		t.Errorf("%d attese, volute 4", a.chiamate)
 	}
 	// Prima l'attesa, poi il giro: un'attesa che dice di smettere subito non lascia fare niente.

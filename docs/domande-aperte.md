@@ -328,7 +328,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    quando il ciclo vede il contesto finito: il test conta un numero esatto. Verde al rilancio della CI lo stesso giorno.
    **Raccomandazione:** il test accetti 3 o 4 attese dopo `ferma()`, o aspetti la quarta prima di fermare; in lista,
    non corretto. **Ricaduto il 03/12/2026** due volte (CI di `e593030`, run 47042936627, e di `e314f32`, run
-   47058528203), stesso messaggio, verde al rilancio: sta diventando frequente.
+   47058528203), stesso messaggio, verde al rilancio: sta diventando frequente. **Fatto nella 147 (03/12/2026):** il
+   test aspetta la quarta attesa prima di fermare e chiede ancora esattamente 4 attese (`docs/slices/147-test-lavoro-si-ferma.md`).
 
 21. **Una foto che non si comprime ferma la conservazione delle foto per sempre (slice 143, D-132, 02/12/2026).** Se il
    processo delle immagini non riesce a comprimere una foto (file guasto o mancante, foto rifiutata), il giro giornaliero
