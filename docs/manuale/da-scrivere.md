@@ -158,6 +158,14 @@ della sezione «Backup: figure mancanti».
   il programma.» (sulla busta, al più una volta al giorno per foto). Lo stesso per un file non più usato che è rovinato o sparito: «… quindi oggi non è
   stato tolto. Si riprova domani; …». Se l'avviso torna ogni giorno, la foto va guardata da chi segue il programma.
   *(Testi provvisori, da confermare con Stefano; per il capitolo 12, 146.)*
+- (144b-bis) Se mancano molti file delle foto (l'archivio è vuoto o il disco delle foto non è collegato), la
+  conservazione non scrive un avviso per foto: si ferma, non toglie niente, e il registro attività lo dice una volta al
+  giorno con la riga «Conservazione delle foto: mancano molti file delle foto, come se l'archivio fosse vuoto o il disco
+  delle foto non fosse collegato, quindi oggi la conservazione si è fermata e le foto restano come sono. Si riprova
+  domani; controlla il disco e, se l'avviso torna, avvisa chi ti segue il programma.» Succede da 5 file mancanti se sono
+  almeno la metà di quelli che la conservazione doveva guardare quel giorno, o comunque da 50, e sempre se la cartella
+  delle foto non c'è, è vuota, o mancano più della metà delle foto vecchie che controlla a campione. I file già segnalati come mancanti nei giorni prima non contano più: hanno il loro avviso
+  ogni giorno, ma non fermano la conservazione. Il giorno dopo riprova da capo. *(Testo provvisorio, da confermare con Stefano; per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I

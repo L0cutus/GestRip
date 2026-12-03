@@ -3,6 +3,7 @@ package buste
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -36,6 +37,10 @@ import (
 //     mesi (il giorno che non c'è nel mese di arrivo è l'ultimo del mese: 29 febbraio + 12 mesi = 28 febbraio) deve
 //     essere arrivata (old_enough?/3, add_months/2). Il giorno di riferimento è il minimo fra adesso e l'evento d'audit
 //     più recente (D-110 punto 3): un orologio avanti di meno del margine non anticipa niente;
+//     Prima di toccare qualcosa, il conto dei file mancanti (D-135, slice 144b-bis): se fra le chiavi delle foto candidate
+//     e i file orfani scelti ne mancano troppi (troppiMancanti: archivio vuoto, disco delle foto non montato) il giro si
+//     ferma con un solo avviso, senza errore, e non cancella niente; lo stesso conto prosegue durante il giro con le foto e
+//     i file orfani saltati perché mancano;
 //  3. la prova del backup, una volta per giro (verify_after/1, che lo standalone chiama per ogni foto con lo stesso
 //     risultato): db.ProvaBackupDopo con la soglia più bassa fra le candidate. La soglia di una foto è il più tardo fra
 //     l'ultima modifica della foto, quella della busta, l'inizio della conservazione (require_fresh_proof/3, latest/1)
@@ -87,6 +92,100 @@ const (
 	MsgOrfanoSaltato = "Conservazione delle foto: un file che nessuna busta usa più è rovinato o è sparito, quindi oggi " +
 		"non è stato tolto. Si riprova domani; se l'avviso torna, avvisa chi ti segue il programma."
 )
+
+// L'avviso della D-135 (slice 144b-bis, solo Go): con l'archivio vuoto o il disco delle foto non montato quasi ogni file
+// «manca». Invece di un avviso per foto (migliaia in un negozio vero) il giro si ferma senza toccare altro e il registro
+// attività riceve un solo avviso, al più uno al giorno del negozio, quando la cartella dell'archivio non c'è o non ha
+// nessun file con delle foto candidate (media_unavailable), o quando i file mancanti non ancora noti superano la soglia
+// (troppiMancanti, too_many_missing_files). Il giorno vale fatto: il giro riprova da capo il giorno dopo.
+const (
+	// AzioneArchivioFotoMancante: risorsa photo_retention, id «media», esito skipped; dati reason (media_unavailable o
+	// too_many_missing_files), missing_files, expected_files, message e, solo con too_many_missing_files, missing_keys
+	// (le chiavi mancanti in ordine, che dal giorno dopo sono «note come perse»).
+	AzioneArchivioFotoMancante = "photo_retention.media_missing"
+	// MsgArchivioFotoMancante è il testo dell'avviso (provvisorio: lo decide Stefano con la 146).
+	MsgArchivioFotoMancante = "Conservazione delle foto: mancano molti file delle foto, come se l'archivio fosse vuoto o " +
+		"il disco delle foto non fosse collegato, quindi oggi la conservazione si è fermata e le foto restano come sono. Si " +
+		"riprova domani; controlla il disco e, se l'avviso torna, avvisa chi ti segue il programma."
+)
+
+// La soglia dei file mancanti (D-135): il giro si ferma quando i file mancanti sono almeno mancantiSempre, o almeno
+// mancantiMinimi e almeno la metà dei file che il giro si aspetta di trovare (le chiavi delle foto candidate e i file
+// orfani scelti). Qualche file tolto a mano resta sotto (un avviso per foto, come la 144b); un archivio vuoto o un disco
+// non montato, dove mancano tutti, la supera già con cinque foto candidate.
+const (
+	mancantiMinimi = 5
+	mancantiSempre = 50
+)
+
+// troppiMancanti dice se mancanti file mancanti su attesi superano la soglia della D-135.
+func troppiMancanti(mancanti, attesi int) bool {
+	return mancanti >= mancantiSempre || (mancanti >= mancantiMinimi && 2*mancanti >= attesi)
+}
+
+// contoMancanti sono i file mancanti di un giro (le chiavi, ognuna una volta) su quelli che il giro si aspetta di trovare.
+// I file noti come persi (fileNotiPersi) non contano né fra i mancanti né fra gli attesi: la soglia si calcola sui file
+// non noti, così cinque file persi davvero non fermano il giro ogni giorno (D-135 aggiornata, seconda MEDIA della
+// revisione). assente: la cartella dell'archivio non c'è o non ha nessun file, con delle foto candidate; tutte sono le
+// chiavi delle foto candidate, noti compresi.
+type contoMancanti struct {
+	attesi, tutte  int
+	mancanti, noti map[string]bool
+	assente        bool
+	// campione e campioneMancanti: le foto del campione sparso e quante mancano, quando è il campione che ferma il giro.
+	campione, campioneMancanti int
+}
+
+// aggiungi conta il file mancante k (se non è noto come perso) e dice se adesso il giro va fermato.
+func (c *contoMancanti) aggiungi(k string) bool {
+	if !c.noti[k] {
+		c.mancanti[k] = true
+	}
+	return c.troppi()
+}
+
+func (c *contoMancanti) troppi() bool { return c.assente || troppiMancanti(len(c.mancanti), c.attesi) }
+
+// fermo è il giro fermato con questo conto.
+func (c *contoMancanti) fermo() *archivioMancante {
+	if c.assente {
+		return &archivioMancante{assente: true, mancanti: c.tutte, attesi: c.tutte, campione: c.campione, campioneMancanti: c.campioneMancanti}
+	}
+	chiavi := make([]string, 0, len(c.mancanti))
+	for k := range c.mancanti {
+		chiavi = append(chiavi, k)
+	}
+	slices.Sort(chiavi)
+	return &archivioMancante{mancanti: len(chiavi), attesi: c.attesi, chiavi: chiavi}
+}
+
+// archivioMancante è il giro fermato dalla D-135: non esce mai da GiroConservazioneFoto (il giro scrive l'avviso e finisce
+// senza errore).
+type archivioMancante struct {
+	mancanti, attesi           int
+	assente                    bool
+	chiavi                     []string
+	campione, campioneMancanti int
+}
+
+func (e *archivioMancante) Error() string {
+	return fmt.Sprintf("buste: conservazione delle foto: %d file mancanti su %d", e.mancanti, e.attesi)
+}
+
+// dati sono i dati dell'avviso sull'archivio.
+func (e *archivioMancante) dati() map[string]any {
+	d := map[string]any{"reason": "too_many_missing_files", "missing_files": e.mancanti, "expected_files": e.attesi,
+		"message": MsgArchivioFotoMancante}
+	if e.assente {
+		d["reason"] = "media_unavailable"
+		if e.campione > 0 {
+			d["sample_missing"], d["sample_size"] = e.campioneMancanti, e.campione
+		}
+	} else {
+		d["missing_keys"] = e.chiavi
+	}
+	return d
+}
 
 // motivoImmagineRifiutata è il reason dell'avviso di una foto che il processo delle immagini rifiuta o che non è una
 // foto di un formato riconosciuto.
@@ -221,7 +320,7 @@ func abbastanzaVecchia(iniziata, riferimento time.Time, mesi int64) bool {
 // altrimenti il minimo fra adesso e quell'evento (D-110 punto 3).
 func riferimentoConservazione(ctx context.Context, q db.Interrogatore, adesso time.Time) (time.Time, bool, error) {
 	recente, avanti, err := audit.OrologioAvanti(ctx, q, adesso, azioneFotoConservataCancellata, AzioneCancellazioneFotoSospesa,
-		azioneFotoConservataCompressa, azioneOrfanoInCoda, AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato)
+		azioneFotoConservataCompressa, azioneOrfanoInCoda, AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato, AzioneArchivioFotoMancante)
 	if err != nil || avanti {
 		return time.Time{}, false, err
 	}
@@ -270,19 +369,18 @@ func leggiIstanti(scritti []string, in ...*time.Time) error {
 // avvisoGiaOggi dice se un avviso del giro (azione, sulla risorsa risorsa con l'id id; con foto diverso da 0, della foto
 // foto) è già nel registro per il giorno del negozio di adesso: al più uno al giorno anche quando il giro, dopo
 // l'avviso, esce con un errore e la pulizia lo riprova ogni minuto (revisione della 143 per l'avviso della D-130, che è
-// sempre su photo_retention «config»; slice 144b per quelli della D-134, uno per foto o per file).
+// sempre su photo_retention «config»; slice 144b per quelli della D-134, uno per foto o per file). Conta solo una riga
+// scritta dentro il giorno del negozio di adesso (dalla sua mezzanotte di Roma alla successiva), non l'ultima in
+// assoluto: una riga scritta «nel futuro» con l'orologio avanti, poi tornato indietro, non vale per oggi e non fa
+// riscrivere l'avviso a ogni giro (D-135, slice 144b-bis).
 func avvisoGiaOggi(ctx context.Context, q db.Interrogatore, adesso time.Time, azione, risorsa, id string, foto int64) (bool, error) {
-	var ultimo sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT max(creato_il) FROM eventi_audit WHERE risorsa = ?1 AND id_risorsa = ?2 AND azione = ?3
-		AND (?4 = 0 OR json_extract(dati, '$.photo_id') = ?4)`, risorsa, id, azione, foto).
-		Scan(&ultimo); err != nil || !ultimo.Valid {
-		return false, err
-	}
-	t, err := time.Parse(db.FormatoIstante, ultimo.String)
-	if err != nil {
-		return false, fmt.Errorf("buste: conservazione delle foto: istante dell'avviso illeggibile: %w", err)
-	}
-	return clock.DataDi(t) == clock.DataDi(adesso), nil
+	oggi := clock.DataDi(adesso)
+	domani := time.Date(oggi.Anno, oggi.Mese, oggi.Giorno+1, 0, 0, 0, 0, clock.Roma).UTC()
+	var fatto bool
+	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM eventi_audit WHERE risorsa = ?1 AND id_risorsa = ?2 AND azione = ?3
+		AND (?4 = 0 OR json_extract(dati, '$.photo_id') = ?4) AND creato_il >= ?5 AND creato_il < ?6)`, risorsa, id, azione, foto,
+		oggi.Inizio().Format(db.FormatoIstante), domani.Format(db.FormatoIstante)).Scan(&fatto)
+	return fatto, err
 }
 
 // saltata è una foto o un file orfano che il giro salta (D-134, slice 144b): il file manca o è rovinato
@@ -305,6 +403,161 @@ func (b *Buste) avvisaSaltata(ctx context.Context, azione, risorsa, id string, f
 	}
 	return b.reg.Registra(ctx, audit.Contesto{Attore: attoreScadenza}, azione, risorsa, id, "skipped", dati)
 }
+
+// mancantiInPartenza è il conto della D-135 prima di toccare qualcosa: i file che il giro si aspetta di trovare sono le
+// chiavi delle foto candidate, da cancellare (che non leggono il file) e da comprimere, tolte quelle note come perse, e i
+// file orfani scelti; mancano quelli delle foto che media.Archivio.Manca dice assenti (solo Lstat, con la cartella
+// dell'archivio presente). Con delle foto candidate e l'archivio non disponibile (media.Archivio.Disponibile: la
+// cartella non c'è, anche un link a un disco non montato, o non ha nessun file) il conto è «assente» e il giro si ferma
+// anche sotto la soglia: non è colpa di nessun file. Un errore di Disponibile (la cartella che è un file, permessi, disco)
+// non decide niente: il giro va avanti come nella 144b e si ferma dove quell'errore lo ferma, con il suo genere. Un errore
+// nel leggere gli avvisi passati è un errore del database.
+func (b *Buste) mancantiInPartenza(ctx context.Context, adesso time.Time, candidate []fotoConservata, orfani []media.Oggetto) (*contoMancanti, error) {
+	noti, err := fileNotiPersi(ctx, b.d.Lettura, adesso)
+	if err != nil {
+		return nil, err
+	}
+	a := b.pulizia.Archivio()
+	chiavi := map[string]bool{}
+	c := &contoMancanti{mancanti: map[string]bool{}, noti: noti}
+	for _, f := range candidate {
+		if chiavi[f.chiave] {
+			continue
+		}
+		chiavi[f.chiave] = true
+		if noti[f.chiave] {
+			continue
+		}
+		c.attesi++
+		if a.Manca(f.chiave) {
+			c.mancanti[f.chiave] = true
+		}
+	}
+	c.attesi += len(orfani) // un file orfano scelto c'è: non è mai «perso»
+	c.tutte = len(chiavi)
+	if len(candidate) == 0 {
+		return c, nil
+	}
+	if disponibile, err := a.Disponibile(); err == nil && !disponibile {
+		c.assente = true
+		return c, nil
+	}
+	// Il campione sparso (D-135 aggiornata, terza parte): con il disco staccato le foto nuove finiscono nel punto di
+	// montaggio vuoto, quindi la cartella non è vuota; le foto vecchie, fuori dalle candidate, mancano lo stesso.
+	escluse := make([]int64, len(candidate))
+	for i, f := range candidate {
+		escluse[i] = f.id
+	}
+	campione, err := campioneSparso(ctx, b.d.Lettura, adesso, escluse)
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range campione {
+		if a.Manca(k) {
+			c.campioneMancanti++
+		}
+	}
+	if campioneGiu(c.campioneMancanti, len(campione)) {
+		c.assente, c.campione = true, len(campione)
+	}
+	return c, nil
+}
+
+// Il campione sparso della D-135 aggiornata (terza parte, ALTA della seconda revisione). Con il disco delle foto staccato
+// il programma continua a salvare le foto nuove nel punto di montaggio vuoto (media.Archivio.Salva crea la cartella se
+// manca): la cartella non è vuota e Disponibile dice «sì». Le foto vecchie però mancano tutte. Il conto in partenza
+// guarda allora campioneFoto foto non candidate distribuite su tutta la storia dell'archivio (in ordine di id, la prima di
+// ogni ventesimo), senza quelle caricate negli ultimi campioneGiorniEsclusi giorni del negozio: con il disco staccato da
+// qualche giorno le ultime foto stanno proprio nel punto di montaggio e risulterebbero presenti. Se del campione ne manca
+// più della metà, con almeno campioneMinimo, l'archivio è giù (media_unavailable, nessuna chiave resa nota).
+//   - 7 giorni: un distacco si vede al più tardi il giorno dopo (il primo giro con le foto vecchie mancanti si ferma) e
+//     una settimana copre un fine settimana o una chiusura lunga senza giri; anche oltre, le foto nuove sono una piccola
+//     parte di una storia di anni, e con 20 foto sparse ne servono 10 presenti per non fermarsi.
+//   - 20 foto: 20 Lstat a giro, niente; abbastanza per la metà con almeno 5 anche con qualche file perso davvero (il
+//     campione di un archivio sano ha al più qualche mancante, sotto la metà).
+//   - Poche foto in archivio: con meno di 5 foto vecchie non candidate il campione non decide mai (non può arrivare a 5
+//     mancanti) e restano le altre regole: cartella vuota o assente, soglia sui file non noti.
+const (
+	campioneFoto          = 20
+	campioneGiorniEsclusi = 7
+	campioneMinimo        = 5
+)
+
+// campioneGiu dice se mancanti foto del campione di n mancano troppo: più della metà, con almeno campioneMinimo.
+func campioneGiu(mancanti, n int) bool {
+	return mancanti >= campioneMinimo && 2*mancanti > n
+}
+
+// campioneSparso sono le chiavi del campione: fra le foto (foto_buste) caricate prima della mezzanotte di Roma di
+// campioneGiorniEsclusi giorni prima di adesso e fuori da escluse (gli id delle candidate), in ordine di id, la prima di
+// ognuna delle campioneFoto parti uguali; con meno foto, tutte. Deterministico. Un errore è del database.
+func campioneSparso(ctx context.Context, q *sql.DB, adesso time.Time, escluse []int64) ([]string, error) {
+	oggi := clock.DataDi(adesso)
+	limite := time.Date(oggi.Anno, oggi.Mese, oggi.Giorno-campioneGiorniEsclusi, 0, 0, 0, 0, clock.Roma).UTC()
+	if escluse == nil {
+		escluse = []int64{} // «null» in JSON farebbe NOT IN (NULL): nessuna foto
+	}
+	id, err := json.Marshal(escluse)
+	if err != nil {
+		return nil, err
+	}
+	rr, err := q.QueryContext(ctx, `WITH e AS (SELECT chiave, row_number() OVER (ORDER BY id) - 1 AS r, count(*) OVER () AS n
+			FROM foto_buste WHERE creato_il < ?1 AND id NOT IN (SELECT value FROM json_each(?2)))
+		SELECT chiave FROM e WHERE r = 0 OR (r * ?3) / n != ((r - 1) * ?3) / n ORDER BY r`,
+		limite.Format(db.FormatoIstante), string(id), campioneFoto)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rr.Close() }()
+	var v []string
+	for rr.Next() {
+		var k string
+		if err := rr.Scan(&k); err != nil {
+			return nil, err
+		}
+		v = append(v, k)
+	}
+	return v, rr.Err()
+}
+
+// fileNotiPersi sono le chiavi dei file «noti come persi» (D-135 aggiornata): quelle con un avviso
+// photo_retention.compression_skipped o media.orphan_skipped con il motivo file_missing, o elencate in missing_keys di un
+// avviso sull'archivio too_many_missing_files (mai media_unavailable), scritti negli ultimi notiGiorni giorni del negozio
+// prima di oggi (dalla mezzanotte di Roma di notiGiorni giorni fa a quella di oggi).
+func fileNotiPersi(ctx context.Context, q *sql.DB, adesso time.Time) (map[string]bool, error) {
+	d := clock.DataDi(adesso)
+	oggi := d.Inizio().Format(db.FormatoIstante)
+	dal := time.Date(d.Anno, d.Mese, d.Giorno-notiGiorni, 0, 0, 0, 0, clock.Roma).UTC().Format(db.FormatoIstante)
+	rr, err := q.QueryContext(ctx, `SELECT json_extract(dati, '$.storage_key') FROM eventi_audit
+			WHERE azione = ?1 AND creato_il >= ?5 AND creato_il < ?4 AND json_extract(dati, '$.reason') = 'file_missing'
+		UNION SELECT id_risorsa FROM eventi_audit
+			WHERE azione = ?2 AND creato_il >= ?5 AND creato_il < ?4 AND json_extract(dati, '$.reason') = 'file_missing'
+		UNION SELECT j.value FROM eventi_audit e, json_each(e.dati, '$.missing_keys') j
+			WHERE e.azione = ?3 AND e.creato_il >= ?5 AND e.creato_il < ?4
+			AND json_extract(e.dati, '$.reason') = 'too_many_missing_files'`,
+		AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato, AzioneArchivioFotoMancante, oggi, dal)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rr.Close() }()
+	noti := map[string]bool{}
+	for rr.Next() {
+		var k sql.NullString
+		if err := rr.Scan(&k); err != nil {
+			return nil, err
+		}
+		if k.Valid {
+			noti[k.String] = true
+		}
+	}
+	return noti, rr.Err()
+}
+
+// notiGiorni è la finestra dei file noti come persi (D-135 aggiornata, terza parte): un file noto che manca ancora riceve
+// un avviso per foto ogni giorno in cui il giro lavora, quindi resta noto finché manca; la finestra limita la lettura del
+// registro (con anni di righe) e fa scadere le chiavi di un vecchio avviso sull'archivio. Se il giro resta fermo per più
+// di notiGiorni giorni (archivio giù, nessun avviso per foto), i file tornano «non noti» e la soglia si rifà su di loro.
+const notiGiorni = 30
 
 // fotoDaConservare sono le candidate con un'azione al giorno riferimento (photo_candidates/0 e action/3), nell'ordine
 // dell'id.
@@ -336,7 +589,7 @@ func (b *Buste) fotoDaConservare(ctx context.Context, riferimento time.Time, s s
 // GiroConservazioneFoto è PhotoRetention.run/1 per la cancellazione, la compressione e i file orfani (vedi il commento in
 // cima al file e quello di conservazione_foto_orfani.go): dice quante foto ha cancellato o compresso più quanti orfani ha
 // messo in coda. nil vuol dire che il giro è finito anche se saltato (orologio avanti,
-// blocco dopo l'import, niente da fare): la pulizia segna il giorno. Un errore (nessun backup buono, una foto più recente
+// blocco dopo l'import, troppi file mancanti, niente da fare): la pulizia segna il giorno. Un errore (nessun backup buono, una foto più recente
 // del backup, una compressione non riuscita, un file orfano più recente del backup o guasto, un guasto) lascia il giorno
 // da rifare; le foto già cancellate o compresse e gli orfani già in coda in questo giro restano così.
 //
@@ -421,20 +674,41 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 			return 0, err
 		}
 	}
-	toccate, prova, err := b.fotoInConservazione(ctx, riferimento, soglie)
+	candidate, err := b.fotoDaConservare(ctx, riferimento, soglie)
 	if err != nil {
-		return toccate, err
+		return 0, err
 	}
-	n, err := b.orfaniInCoda(ctx, orfani, prova)
+	// D-135: troppi file mancanti già prima di cominciare (archivio vuoto, disco delle foto non montato) fermano il giro
+	// prima di qualunque cancellazione, anche di quelle che non leggono il file, e prima della prova del backup.
+	mancanti, err := b.mancantiInPartenza(ctx, adesso, candidate, orfani)
+	if err != nil {
+		return 0, err
+	}
+	var toccate, n int64
+	if mancanti.troppi() {
+		err = mancanti.fermo()
+	} else {
+		var prova *db.ProvaBackup
+		toccate, prova, err = b.fotoInConservazione(ctx, candidate, mancanti)
+		if err == nil {
+			n, err = b.orfaniInCoda(ctx, orfani, prova, mancanti)
+		}
+	}
+	// D-135: il giro fermato per i file mancanti (prima di cominciare, o durante, alla foto o al file che supera la soglia)
+	// scrive un solo avviso, al più uno al giorno, e finisce senza errore: si riprova da capo domani.
+	if am, ok := errors.AsType[*archivioMancante](err); ok {
+		err = b.avvisaSaltata(ctx, AzioneArchivioFotoMancante, "photo_retention", "media", 0, am.dati())
+	}
 	return toccate + n, err
 }
 
-// fotoInConservazione è process_photos/5: cancella o comprime le foto candidate, nell'ordine dell'id, e dice quante, con
-// la prova del backup usata (nil se non ce n'erano).
-func (b *Buste) fotoInConservazione(ctx context.Context, riferimento time.Time, soglie sogliePerGiro) (int64, *db.ProvaBackup, error) {
-	candidate, err := b.fotoDaConservare(ctx, riferimento, soglie)
-	if err != nil || len(candidate) == 0 {
-		return 0, nil, err
+// fotoInConservazione è process_photos/5: cancella o comprime le foto candidate (fotoDaConservare), nell'ordine dell'id,
+// e dice quante, con la prova del backup usata (nil se non ce n'erano). mancanti è il conto della D-135: una foto saltata
+// perché il suo file manca lo aumenta, e quella che supera la soglia ferma il giro (*archivioMancante) al posto del suo
+// avviso.
+func (b *Buste) fotoInConservazione(ctx context.Context, candidate []fotoConservata, mancanti *contoMancanti) (int64, *db.ProvaBackup, error) {
+	if len(candidate) == 0 {
+		return 0, nil, nil
 	}
 	importato, err := istanteImport(ctx, b.d.Lettura)
 	if err != nil {
@@ -472,6 +746,9 @@ func (b *Buste) fotoInConservazione(ctx context.Context, riferimento time.Time, 
 		// D-134: la foto il cui file manca o è rovinato, o che il processo delle immagini rifiuta, si salta con un avviso;
 		// la riga resta com'è e il giro va avanti. Un errore nello scrivere l'avviso ferma il giro.
 		var s *saltata
+		if errors.As(err, &s) && s.motivo == media.GuastoMancante && mancanti.aggiungi(f.chiave) {
+			return toccate, nil, mancanti.fermo()
+		}
 		if errors.As(err, &s) {
 			err = b.avvisaSaltata(ctx, AzioneCompressioneFotoSaltata, "repair", strconv.FormatInt(f.busta, 10), f.id, map[string]any{
 				"photo_id": f.id, "storage_key": f.chiave, "reason": s.motivo, "message": MsgCompressioneFotoSaltata})

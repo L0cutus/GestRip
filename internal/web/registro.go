@@ -65,7 +65,8 @@ func (f *facciaWeb) paginaRegistro(w http.ResponseWriter, r *http.Request) {
 // avvisi della conservazione delle foto, azioni che lo standalone non ha, mostrano il loro testo, così il titolare
 // capisce perché una foto non si cancella o non si comprime: quello della D-130 (photo_retention.deletion_skipped;
 // coordinatore, MEDIO della revisione della 142) e quelli della D-134 (photo_retention.compression_skipped e
-// media.orphan_skipped, slice 144b). Il testo è la stessa costante che il giro scrive nei dati della riga.
+// media.orphan_skipped, slice 144b) e quello sull'archivio della D-135 (photo_retention.media_missing, slice 144b-bis).
+// Il testo è la stessa costante che il giro scrive nei dati della riga.
 func etichettaAzione(azione string) string {
 	switch azione {
 	case buste.AzioneCancellazioneFotoSospesa:
@@ -74,6 +75,8 @@ func etichettaAzione(azione string) string {
 		return buste.MsgCompressioneFotoSaltata
 	case buste.AzioneOrfanoSaltato:
 		return buste.MsgOrfanoSaltato
+	case buste.AzioneArchivioFotoMancante:
+		return buste.MsgArchivioFotoMancante
 	}
 	return azione
 }

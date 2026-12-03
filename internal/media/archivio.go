@@ -368,3 +368,65 @@ func (a *Archivio) GuastoDelFile(k string) (motivo string, ok bool) {
 	}
 	return "", false
 }
+
+// Manca dice se il file della chiave k non c'è nella cartella dell'archivio, che invece c'è (slice 144b-bis, D-135): solo
+// Lstat, senza leggere il file. Il giro della conservazione delle foto lo usa per contare, prima di toccare qualcosa, i
+// file delle foto candidate che mancano (archivio vuoto, disco delle foto non montato). Un file presente, anche guasto o
+// non regolare, una chiave non valida, una cartella che manca o non si legge: «no».
+func (a *Archivio) Manca(k string) bool {
+	if !ChiaveValida(k) {
+		return false
+	}
+	if fi, err := os.Stat(a.dir); err != nil || !fi.IsDir() {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(a.dir, k))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// ErrNonCartella: al posto della cartella dell'archivio c'è qualcos'altro (Disponibile).
+var ErrNonCartella = errors.New("media: l'archivio non è una cartella")
+
+// Disponibile dice se la cartella dell'archivio c'è e ha almeno un oggetto (slice 144b-bis, D-135 aggiornata): il giro
+// della conservazione delle foto, con delle foto candidate e l'archivio non disponibile, si ferma come con l'archivio
+// vuoto. false senza errore: la cartella non c'è (anche un link a un disco non montato, o la cartella spostata) o non ha
+// nessun oggetto (un file con il nome di una chiave, regolare e non vuoto). Un errore, mai «no»: al posto della cartella
+// c'è altro (ErrNonCartella), la cartella non si apre o non si elenca, un nome non si guarda (permessi, disco). Si ferma
+// al primo oggetto trovato.
+func (a *Archivio) Disponibile() (bool, error) {
+	f, err := os.Open(a.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }() // in sola lettura: niente da perdere
+	if fi, err := f.Stat(); err != nil || !fi.IsDir() {
+		return false, errors.Join(ErrNonCartella, err)
+	}
+	for {
+		nomi, err := f.Readdirnames(256)
+		for _, n := range nomi {
+			if !ChiaveValida(n) {
+				continue
+			}
+			fi, err := os.Lstat(filepath.Join(a.dir, n))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // tolto mentre si elencava
+			}
+			if err != nil {
+				return false, err
+			}
+			if fi.Mode().IsRegular() && fi.Size() > 0 {
+				return true, nil
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+}

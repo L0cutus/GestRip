@@ -143,17 +143,19 @@ func TestRegistroAvvisoConservazioneFoto(t *testing.T) {
 
 // inventario: ADM-16
 // Slice 144b (D-134): le righe degli avvisi della foto saltata (photo_retention.compression_skipped) e del file orfano
-// saltato (media.orphan_skipped) mostrano nella colonna «Azione» il loro testo, come l'avviso della D-130; le righe
-// vicine della conservazione mostrano il nome; il filtro elenca i nomi.
+// saltato (media.orphan_skipped), e dalla 144b-bis (D-135) quello sull'archivio (photo_retention.media_missing), mostrano
+// nella colonna «Azione» il loro testo, come l'avviso della D-130; le righe vicine della conservazione mostrano il nome;
+// il filtro elenca i nomi.
 func TestRegistroAvvisiFotoSaltate(t *testing.T) {
 	h, d := facciaConRegistro(t, contiBase)
 	quando := time.Date(2026, 10, 29, 8, 5, 9, 0, time.UTC)
 	avvisi := map[int64][2]string{
 		evento(t, d, "retention", buste.AzioneCompressioneFotoSaltata, "12", quando):                           {buste.AzioneCompressioneFotoSaltata, buste.MsgCompressioneFotoSaltata},
 		evento(t, d, "retention", buste.AzioneOrfanoSaltato, strings.Repeat("0", 64), quando.Add(time.Second)): {buste.AzioneOrfanoSaltato, buste.MsgOrfanoSaltato},
+		evento(t, d, "retention", buste.AzioneArchivioFotoMancante, "media", quando.Add(2*time.Second)):        {buste.AzioneArchivioFotoMancante, buste.MsgArchivioFotoMancante},
 	}
 	altre := map[int64]string{}
-	for i, a := range []string{"repair.photo_compressed", "media.orphan_queued", "photo_retention.compression", "media.orphan"} {
+	for i, a := range []string{"repair.photo_compressed", "media.orphan_queued", "photo_retention.compression", "media.orphan", "photo_retention.media"} {
 		altre[evento(t, d, "retention", a, fmt.Sprint(i+1), quando.Add(time.Duration(i+1)*time.Minute))] = a
 	}
 	r := titolareDentro(t, h).vai("GET", "/audit", nil, nil)

@@ -345,6 +345,29 @@ dove cadono meglio (coordinatore, 07/11/2026).
    riguardano quel file (cartella, permessi, disco, processo delle immagini che non parte o non ce la fa, salvataggio,
    lucchetti, backup) fermano ancora il giro. Testi degli avvisi provvisori e domande in
    `docs/slices/144b-conservazione-salta-guasti.md`.
+   **D-135 (coordinatore, 03/12/2026), fatta nella 144b-bis:** (1) gli avvisi del giro (D-130 e D-134) contano solo se
+   scritti dentro il giorno del negozio di adesso, quindi con l'orologio tornato indietro non si riscrivono a ogni giro;
+   (2) con troppi file mancanti nello stesso giro (almeno 5 e almeno la metà dei file attesi, o almeno 50: archivio vuoto,
+   disco non montato) il giro si ferma **prima di qualunque cancellazione** con un solo avviso
+   `photo_retention.media_missing` (al più uno al giorno, testo provvisorio) e riprova domani. **D-135 aggiornata
+   (coordinatore, 03/12/2026, seconda parte della 144b-bis):** la cartella dell'archivio che non c'è (o senza un solo
+   file) con delle foto candidate ferma il giro anche sotto la soglia (`media_unavailable`), mentre la cartella che è un
+   file o non si legge resta un errore col suo genere; i file «noti come persi» (avviso `file_missing` o chiave in
+   `missing_keys` di un giorno precedente) non contano né fra i mancanti né fra gli attesi, quindi il blocco si sblocca
+   da solo dal giorno dopo. **Terza parte (D-135 aggiornata, 03/12/2026):** un campione di 20 foto non candidate, sparse su
+   tutta la storia e senza quelle degli ultimi 7 giorni, ferma il giro con `media_unavailable` se ne manca più della
+   metà (almeno 5), anche quando il punto di montaggio vuoto contiene le foto nuove; i noti sono solo quelli degli
+   avvisi degli ultimi 30 giorni. Aperto: il testo dell'avviso; sezioni «144b-bis» della ricevuta; causa a monte nella
+   voce 22.
+
+22. **Con il disco delle foto staccato le foto nuove finiscono nel punto di montaggio vuoto (revisione della 144b-bis,
+   03/12/2026).** `media.Archivio.Salva` (`SalvaConLucchetto`) crea la cartella se manca (`MkdirAll`) e salva dove
+   trova: con l'archivio su un disco a parte non montato, il programma continua a caricare foto nel punto di montaggio
+   (o ricrea la cartella spostata), il negozio non se ne accorge, e quando il disco torna quelle foto restano «sotto» il
+   montaggio, invisibili. La conservazione delle foto ora se ne difende (campione sparso, voce 21), ma la causa resta.
+   **Da sistemare al passaggio in negozio:** il montaggio controllato dal servizio (per esempio `RequiresMountsFor=` in
+   systemd, o un file segno sul disco che il programma controlla prima di salvare), così che senza disco i caricamenti
+   diano un errore chiaro invece di salvare altrove. Non corretto nel codice (decisione del coordinatore).
 
 ## Note per lo standalone
 

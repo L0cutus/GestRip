@@ -80,8 +80,9 @@ func sogliaOrfano(o media.Oggetto, importato time.Time) time.Time {
 }
 
 // orfaniInCoda è process_orphans/4: mette in coda le candidate, nell'ordine; dice quante. prova è quella delle foto di
-// questo giro (nil: nessuna, la si chiede qui).
-func (b *Buste) orfaniInCoda(ctx context.Context, candidate []media.Oggetto, prova *db.ProvaBackup) (int64, error) {
+// questo giro (nil: nessuna, la si chiede qui). mancanti è il conto della D-135: un file sparito lo aumenta, e quello che
+// supera la soglia ferma il giro (*archivioMancante) al posto del suo avviso.
+func (b *Buste) orfaniInCoda(ctx context.Context, candidate []media.Oggetto, prova *db.ProvaBackup, mancanti *contoMancanti) (int64, error) {
 	if len(candidate) == 0 {
 		return 0, nil
 	}
@@ -119,6 +120,9 @@ func (b *Buste) orfaniInCoda(ctx context.Context, candidate []media.Oggetto, pro
 		})
 		// D-134: il file rovinato o sparito si salta con un avviso (fuori dai lucchetti) e il giro va avanti.
 		var s *saltata
+		if errors.As(err, &s) && s.motivo == media.GuastoMancante && mancanti.aggiungi(o.Chiave) {
+			return n, mancanti.fermo()
+		}
 		if errors.As(err, &s) {
 			err = b.avvisaSaltata(ctx, AzioneOrfanoSaltato, "media_object", o.Chiave, 0, map[string]any{
 				"reason": s.motivo, "message": MsgOrfanoSaltato})

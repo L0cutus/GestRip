@@ -242,7 +242,7 @@ func TestGiroConservazioneFotoSaltateUnAvvisoPerFoto(t *testing.T) {
 
 // inventario: RIP-S-55
 // D-134, quello che non si salta: un errore che non riguarda la foto (il processo delle immagini che non parte o non ce
-// la fa adesso, un risultato di un altro formato, la cartella dell'archivio che non si legge o non c'è, un file senza il
+// la fa adesso, un risultato di un altro formato, la cartella dell'archivio che non si legge, un file senza il
 // permesso di lettura) ferma il giro con il genere «compressione», come prima: niente avviso, le foto dopo restano.
 func TestGiroConservazioneFotoNonSaltaGliErroriDelSistema(t *testing.T) {
 	for _, c := range []struct {
@@ -270,12 +270,9 @@ func TestGiroConservazioneFotoNonSaltaGliErroriDelSistema(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = os.Chmod(pe.media, 0o700) })
 		}, nil, false},
-		{"cartella dell'archivio sparita", func(t *testing.T, pe *provaElimina, _ string) {
-			if err := os.Rename(pe.media, pe.media+"-altrove"); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.Rename(pe.media+"-altrove", pe.media) })
-		}, nil, true},
+		// Il caso «cartella dell'archivio sparita» della 144b non è più qui: dalla 144b-bis (D-135 aggiornata) la cartella che
+		// non c'è vale come archivio vuoto e ferma il giro con l'avviso sull'archivio, senza errore
+		// (TestGiroConservazioneFotoCartellaArchivioAssente).
 		{"file senza permesso di lettura", func(t *testing.T, pe *provaElimina, k string) {
 			if err := os.Chmod(filepath.Join(pe.media, k), 0o000); err != nil {
 				t.Fatal(err)
@@ -368,10 +365,10 @@ func TestGiroConservazioneFotoSaltataChiaveRovinata(t *testing.T) {
 }
 
 // inventario: RIP-S-55
-// D-110 anche per gli avvisi della D-134: le righe photo_retention.compression_skipped e media.orphan_skipped scritte
-// con l'orologio avanti non contano come evento recente, quindi con l'orologio oltre il margine il giro salta.
+// D-110 anche per gli avvisi della D-134 e della D-135: le righe photo_retention.compression_skipped,
+// media.orphan_skipped e photo_retention.media_missing (144b-bis) scritte con l'orologio avanti non contano come evento recente, quindi con l'orologio oltre il margine il giro salta.
 func TestGiroConservazioneFotoAvvisiSaltatiOrologioAvanti(t *testing.T) {
-	for _, azione := range []string{AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato} {
+	for _, azione := range []string{AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato, AzioneArchivioFotoMancante} {
 		t.Run(azione, func(t *testing.T) {
 			pe := provaEliminazione(t)
 			pe.conCompressore()
