@@ -507,6 +507,21 @@ avrà; intanto il capitolo le descrive a parole.
 Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
 del browser e non si fotografano: il capitolo le cita.
 
+## Vendite: il registro (slice 148) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Dal menu ☰ «Vendite» apre il «Registro vendite», per titolare e dipendente: in alto il numero delle vendite
+  («12 vendite», «1 vendita»), sotto una riga per vendita con il numero del documento `V-2026-0001` (o «Bozza» se non è
+  ancora emessa), la data di vendita, lo stato, il prezzo, l'articolo, 👤 l'acquirente e 🏷 il canale.
+- Ordine: prima le bozze, poi le vendite emesse dalla più recente per numero di documento. 30 righe per pagina, con
+  «‹ Precedente», «Pagina 1 di 3» e «Successiva ›».
+- La ricerca guarda nome dell'acquirente, articolo, matricola e numero del documento (anche solo un pezzo, per esempio
+  «2026-00»); i filtri sono stato, canale e «Vendute dal / al» (giorni inclusi). Si preme «Filtra»; l'indirizzo della
+  pagina tiene i filtri, quindi si può salvare o mandare.
+- «%» e «_» si cercano come sono scritti (non fanno da jolly).
+- Senza vendite: «Nessuna vendita registrata.»; con un filtro che non trova niente: «Nessuna vendita per questi filtri.».
+- Le vendite nel cestino non compaiono nel registro.
+- *(da fare: 149 e 150)* aprire una vendita dal registro e «Nuova bozza».
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

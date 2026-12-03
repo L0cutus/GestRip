@@ -1,0 +1,543 @@
+{
+  "nome": "vendite-registro",
+  "inventario": [
+    "VEN-01",
+    "VEN-02"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages",
+        "testo:Registro vendite",
+        "testo:V-2026-0001",
+        "visibile:filters_stato",
+        "visibile:filters_canale",
+        "attributo:filters_cerca:name",
+        "attributo:filters_cerca:value",
+        "attributo:filters_stato:name",
+        "attributo:filters_canale:name",
+        "attributo:filters_data_da:name",
+        "attributo:filters_data_da:type",
+        "attributo:filters_data_a:name",
+        "attributo:filters_data_a:type",
+        "testo:Cerca cliente, articolo, matricola o documento",
+        "testo:Vendute dal",
+        "testo:Vendute al",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:strict-transport-security",
+        "intestazione:content-security-policy",
+        "presenza:x-request-id"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita registrata.",
+        "visibile:register-pages": "(assente)",
+        "testo:Registro vendite": "presente",
+        "testo:V-2026-0001": "assente",
+        "visibile:filters_stato": "Tutti gli stati Bozza Emessa Reso Rimborsata Annullata",
+        "visibile:filters_canale": "Tutti i canali eBay Vinted Etsy Subito Sito Altro",
+        "attributo:filters_cerca:name": "filters[cerca]",
+        "attributo:filters_cerca:value": "",
+        "attributo:filters_stato:name": "filters[stato]",
+        "attributo:filters_canale:name": "filters[canale]",
+        "attributo:filters_data_da:name": "filters[data_da]",
+        "attributo:filters_data_da:type": "date",
+        "attributo:filters_data_a:name": "filters[data_a]",
+        "attributo:filters_data_a:type": "date",
+        "testo:Cerca cliente, articolo, matricola o documento": "presente",
+        "testo:Vendute dal": "presente",
+        "testo:Vendute al": "presente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)",
+          "testo:V-2026-0001": "presente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=V-2026-0001",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=v-2026-000",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=V-0-0000",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=%25",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=_",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=Orologio_sintetico",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=+orologio+sintetico+&stato=%20issued&canale=eBay&data_da=2026-10-15&data_a=2026-10-15",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages",
+        "attributo:filters_cerca:value",
+        "attributo:filters_data_da:value",
+        "attributo:filters_data_a:value"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)",
+        "attributo:filters_cerca:value": "orologio sintetico",
+        "attributo:filters_data_da:value": "2026-10-15",
+        "attributo:filters_data_a:value": "2026-10-15"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=SINT-0001",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?cerca=acquirente+sintetico",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?stato=draft",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?stato=Emessa",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?stato=xyz",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?canale=Vinted",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?canale=ebay",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?data_da=2026-10-16",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?data_a=2026-10-14",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:sale-1": "(assente)",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "0 vendite",
+          "visibile:register-empty": "Nessuna vendita per questi filtri.",
+          "visibile:sale-1": "(assente)",
+          "visibile:register-pages": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?data_da=15%2F10%2F2026&data_a=&cerca=+&p=99",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages",
+        "attributo:filters_data_da:value"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita registrata.",
+        "visibile:register-pages": "(assente)",
+        "attributo:filters_data_da:value": ""
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?p=abc",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita registrata.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    }
+  ]
+}

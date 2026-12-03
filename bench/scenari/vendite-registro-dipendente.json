@@ -1,0 +1,76 @@
+{
+  "nome": "vendite-registro-dipendente",
+  "inventario": [
+    "VEN-01",
+    "ACC-05"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita registrata.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales?stato=issued",
+      "confronta": [
+        "codice",
+        "visibile:register-total",
+        "visibile:register-empty",
+        "visibile:sale-1",
+        "visibile:register-pages"
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:register-total": "0 vendite",
+        "visibile:register-empty": "Nessuna vendita per questi filtri.",
+        "visibile:register-pages": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita",
+          "visibile:register-empty": "(assente)"
+        }
+      }
+    }
+  ]
+}

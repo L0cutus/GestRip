@@ -209,6 +209,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "rientro-scheda" || q.Percorso != "/repairs/4" && q.Percorso != "/repairs/1") &&
 				(s.Nome != "storico-consegne" && s.Nome != "storico-consegne-dipendente" || !strings.HasPrefix(q.Percorso, "/handovers/history")) &&
 				(s.Nome != "cerca-qr" || q.Percorso != "/cerca-qr" && q.Percorso != "/audit?action=repair.qr_lookup") &&
+				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" || !strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
 				(s.Nome != "qr-pannello" || q.Percorso != "/cerca-qr" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/") {
@@ -1072,5 +1073,37 @@ func TestScenarioUltraHDRSuiDueDati(t *testing.T) {
 	// è la 7.
 	if !slices.Contains(busteNumeri, 19) {
 		t.Error("la 19/26 non è più una busta del passo dei numeri")
+	}
+}
+
+// Gli scenari del registro delle vendite (slice 148): con ogni dato, le attese unite (attesePer) non possono dire
+// insieme un contatore con vendite e la riga della vendita sintetica assente, né «0 vendite» e la riga presente. Così una
+// riga di atteso che vale solo per il database vuoto non resta attiva sui dati importati (revisione della 148).
+func TestScenariVenditeAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti := 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-registro") {
+			continue
+		}
+		visti++
+		for i, p := range s.Passi {
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				totale, riga := a["visibile:register-total"], a["visibile:sale-1"]
+				if totale == "" || riga == "" {
+					continue
+				}
+				if (totale == "0 vendite") != (riga == assenteVisibile) {
+					t.Errorf("%s[%d] con i dati %q: register-total %q e sale-1 %q non tornano", s.Nome, i, dati, totale, riga)
+				}
+			}
+		}
+	}
+	if visti != 2 {
+		t.Errorf("scenari del registro delle vendite: %d, attesi 2", visti)
 	}
 }

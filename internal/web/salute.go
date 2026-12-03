@@ -53,6 +53,8 @@ type Dipendenze struct {
 	PrimoTitolare  PrimoTitolare         // il primo titolare su un database vuoto (faccia interna)
 	Consultazione  Consultazione         // pagina del registro (faccia interna)
 	Buste          Buste                 // le buste (faccia interna) e la pagina del cliente (faccia pubblica)
+	// Vendite sono le vendite della faccia interna (slice 148, internal/vendite); nil: il registro risponde con l'errore.
+	Vendite Vendite
 	// IndirizzoInterno è l'indirizzo della faccia interna dal file dell'apparecchio (011b), su cui
 	// si costruiscono i link d'invito; vuoto se non è configurato.
 	IndirizzoInterno string
@@ -111,6 +113,7 @@ type facciaWeb struct {
 	config        string // percorso del file dell'apparecchio, citato quando interno manca
 	consultazione Consultazione
 	buste         Buste
+	vendite       Vendite            // le vendite, nil se non ci sono (vendite.go)
 	pubblico      string             // indirizzo della faccia pubblica per il link cliente, "" se non configurato
 	tempoPezzo    time.Duration      // il tempo di ogni pezzo di un caricamento (foto_scheda.go)
 	clip          *clipInCorso       // le clip del dettato che si stanno ricevendo o trascrivendo (trascrizione.go)
@@ -166,7 +169,7 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 		sottofondo = func(lavoro func()) { go lavoro() }
 	}
 	return &facciaWeb{utenti: d.Utenti, sessioni: sessioniPer(d.ChiaveSessione, nome), csrf: c, orologio: d.Orologio, limiti: d.Limiti,
-		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, registro: registro,
+		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, registro: registro,
 		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
 		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego)}, nil
 }
@@ -287,6 +290,7 @@ func costruisciInterna(d Dipendenze, extra func(*facciaWeb, *http.ServeMux)) (ht
 	f.registraAssistente(mux)
 	f.registraPromemoria(mux)
 	f.registraBackup(mux)
+	f.registraVendite(mux)
 	f.registraCestino(mux)
 	f.registraCestinoDurata(mux)
 	f.registraConservazioneFoto(mux)

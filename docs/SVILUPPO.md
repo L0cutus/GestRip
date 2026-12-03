@@ -3607,7 +3607,8 @@ Via del coordinatore del 17/11, tutto approvato:
   i dettati delle buste già nel cestino (le importate), **sotto gli stessi blocchi** della D-110: dopo un import niente
   finché non c'è un backup verificato sulla chiavetta, e niente con l'orologio andato avanti. Una sola riga
   `assist.training_expired` con il numero di tutti. Il dettato non torna con il ripristino.
-- **Regola del filtro (incongruenza 1 del piano):** ogni query sulle buste scrive a mano `cancellata_il IS NULL`. Il test
+- **Regola del filtro (incongruenza 1 del piano):** ogni query sulle buste (e, dalla slice 148, sulle vendite: nota 4 del
+  piano T4.12) scrive a mano `cancellata_il IS NULL`. Il test
   statico `TestFiltroDelCestinoInOgniQuery` (`internal/db/filtro_cestino_test.go`) legge il sorgente di `internal/` e
   `cmd/` (non i test) e fallisce se un pezzo SQL ha più riferimenti a `buste` (FROM, JOIN, UPDATE, DELETE FROM) che
   filtri. Risolve le variabili locali (l'assegnazione con meno filtri), i parametri (la chiamata con meno filtri), le
@@ -3740,6 +3741,24 @@ Via del coordinatore del 17/11, tutto approvato:
   `+`), prende per buono un filtro scritto dentro un commento SQL, e non guarda le query solo sulle tabelle figlie
   (`foto_buste`, `dettati_addestramento`, `messaggi_in_uscita`…): quelle ricevono l'id della busta da una lettura già
   filtrata.
+
+## Vendite: il registro (slice 148, VEN-01, VEN-02)
+
+- **Dove:** il pacchetto del dominio `internal/vendite` (scelta tecnica 5 del piano T4.12: `Vendite`, `Registro`,
+  `CodiceDocumento`, `PrezzoDaMostrare`, `EtichettaStato`), `internal/web/vendite.go` e `pagine/vendite.html`. Chi decide:
+  **lo standalone** (`SalesLive` :index, `OnlineSales.SaleIndex`, `document_code/1`, `price_display/2`). `internal/buste`
+  non importa `internal/vendite` e viceversa: il cestino delle vendite (158) resta in `internal/buste`.
+- **Rotte:** `GET /sales` (`rottaConGuscio`, `personale`: la voce «Vendite» del menu compare da sola) e `GET /sales/filtra`
+  (`personale`), il modulo dei filtri al posto dell'evento `filter`: un 302 a `SaleIndex.address/1` (i soli filtri letti e
+  non vuoti, nell'ordine cerca, stato, canale, data_da, data_a, senza la pagina). I campi si chiamano `filters[…]` e gli
+  id sono quelli dello standalone (`register-…`, `sale-<id>`, `filters_…`). `Dipendenze.Vendite` nil: il registro è il 500.
+- **Link che arrivano dopo:** la riga è un link a `/sales/{id}` e «Nuova bozza» a `/sales/nuova` solo quando quelle rotte
+  sono registrate (`f.haRotta`, 149 e 150), con i filtri e la pagina (`selection/1`); prima la riga è un `div`.
+- **Lettura dell'indirizzo:** `filtriVendite` (normalize/1): cerca, stato e canale senza spazi ai bordi (un valore che
+  non è un testo vale vuoto), date con `buste.DataISO` dopo il trim, pagina con `idPositivo`. Ricerca con l'escape di
+  `\`, `%` e `_`; stato e canale sono uguaglianze (uno sconosciuto non trova niente); il codice `V-AAAA-NNNN` si compone
+  con `printf` solo per le vendite con il numero.
+- **Banco:** HTTP `vendite-registro` e `vendite-registro-dipendente` (ricevuta 148).
 
 ## Documenti PDF (slice 042)
 

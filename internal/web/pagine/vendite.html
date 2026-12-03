@@ -1,0 +1,29 @@
+{{/* Il registro delle vendite (slice 148, VEN-01, VEN-02), come SalesLive :index dello standalone, in sola lettura: il
+titolo con «Nuova bozza» (solo con la rotta della 150), i filtri (un GET a /sales/filtra, che porta all'indirizzo del
+registro), il contatore, una riga per vendita (un link alla scheda solo con la rotta della 149), l'elenco vuoto e le
+pagine. Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…]). */}}
+{{define "vendite"}}{{template "testa" .}}<main class="gs-page">
+{{with .Dati}}<div class="vendite-testa">
+<h1>Registro vendite</h1>
+{{with .NuovaBozza}}<a id="new-sale" href="{{.}}" class="pulsante-contorno">Nuova bozza</a>
+{{end}}</div>
+<form id="register-filters" method="get" action="/sales/filtra" class="riquadro storico-filtri vendite-filtri">
+<label class="vendite-cerca"><span>Cerca cliente, articolo, matricola o documento</span> <input type="text" id="filters_cerca" name="filters[cerca]" value="{{.Cerca}}"></label>
+<label><span>Stato</span> <select id="filters_stato" name="filters[stato]">
+{{range .Stati}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>
+{{end}}</select></label>
+<label><span>Canale</span> <select id="filters_canale" name="filters[canale]">
+{{range .Canali}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>
+{{end}}</select></label>
+<label><span>Vendute dal</span> <input type="date" id="filters_data_da" name="filters[data_da]" value="{{.DataDa}}"></label>
+<label><span>Vendute al</span> <input type="date" id="filters_data_a" name="filters[data_a]" value="{{.DataA}}"></label>
+<div class="storico-azioni"><button type="submit">Filtra</button></div>
+</form>
+<p id="register-total">{{.Totale}} {{if eq .Totale 1}}vendita{{else}}vendite{{end}}</p>
+<div id="sales" class="vendite-elenco">
+{{range .Righe}}{{if .Href}}<a id="sale-{{.ID}}" href="{{.Href}}" class="riquadro vendita-riga">{{else}}<div id="sale-{{.ID}}" class="riquadro vendita-riga">{{end}}<strong>{{.Codice}}</strong> · {{.Data}} · {{.Stato}}{{with .Prezzo}} <span>· {{.}}</span>{{end}}<br>{{.Articolo}}<br>👤 {{.Acquirente}} · 🏷 {{.Canale}}{{if .Href}}</a>{{else}}</div>{{end}}
+{{end}}</div>
+{{with .Vuoto}}<p id="register-empty">{{.}}</p>
+{{end}}{{if gt .Pagine 1}}<nav id="register-pages" class="storico-pagine">{{with .Precedente}}<a id="register-previous" href="{{.}}" class="pulsante-contorno">‹ Precedente</a> {{end}}<span id="register-page">Pagina {{.Pagina}} di {{.Pagine}}</span>{{with .Successiva}} <a id="register-next" href="{{.}}" class="pulsante-contorno">Successiva ›</a>{{end}}</nav>
+{{end}}{{end}}</main>
+{{template "coda" .}}{{end}}
