@@ -4014,5 +4014,14 @@
     "standalone": "Cliente escluso: cancellati 0 dettati; le sue buste future non saranno raccolte. / (nessuno)",
     "go": "Cliente della busta N. <numero> escluso: cancellati 0 dettati; le sue buste future non saranno raccolte. / (nessuno)",
     "motivo": "D-109 (Stefano, 22/11/2026): nel Go il numero scritto per escludere una busta o il suo cliente è quello dell'etichetta (il numero interno solo per le buste senza etichetta RIP-…, come queste) e l'esito nomina il numero visibile della busta trovata; lo standalone dice «Busta esclusa», «Questa busta», «Cliente escluso». Il numero, diverso fra le app, è «<numero>»"
+  },
+  {
+    "id": "D-122",
+    "scenario": "pagina-storica-rifiuti",
+    "passo": 18,
+    "campo": "visibile:audit-total",
+    "standalone": "17 eventi",
+    "go": "8 eventi",
+    "motivo": "D-122 (Stefano 27/11/2026, slice 145): il Go scrive una riga repair.public_photo_viewed per foto, variante, indirizzo e finestra di 15 minuti, e una sola riga «denied» per busta, indirizzo e finestra; lo standalone una a ogni lettura. Ogni scenario ha il suo indirizzo: pagina-artigiano 7 righe contro 3 (passi 4, 5, 7: i rifiuti 8-11 sono della stessa busta del 7), pagina-cliente-foto 7 contro 4 (passi 1-4: i rifiuti 5-7 sono della stessa busta del 4), pagina-storica-rifiuti 3 contro 1 (passi 11, 12 e 13, busta 2: i passi 9 e 10 sulla busta 1, che ha il codice Flask revocato, non scrivono righe in nessuna delle due app; misurato nel banco s145a)"
   }
 ]

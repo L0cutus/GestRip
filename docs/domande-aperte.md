@@ -343,13 +343,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (03/12/2026):** foto saltata con `photo_retention.compression_skipped`, file orfano con `media.orphan_skipped`, al più
    un avviso al giorno del negozio per foto o per file, leggibili in `/audit`; gli errori del database e quelli che non
    riguardano quel file (cartella, permessi, disco, processo delle immagini che non parte o non ce la fa, salvataggio,
-   lucchetti, backup) fermano ancora il giro. Testi degli avvisi provvisori e domande in
+   lucchetti, backup) fermano ancora il giro. Testi degli avvisi approvati da Stefano il 03/12/2026, D-134; domande in
    `docs/slices/144b-conservazione-salta-guasti.md`.
    **D-135 (coordinatore, 03/12/2026), fatta nella 144b-bis:** (1) gli avvisi del giro (D-130 e D-134) contano solo se
    scritti dentro il giorno del negozio di adesso, quindi con l'orologio tornato indietro non si riscrivono a ogni giro;
    (2) con troppi file mancanti nello stesso giro (almeno 5 e almeno la metà dei file attesi, o almeno 50: archivio vuoto,
    disco non montato) il giro si ferma **prima di qualunque cancellazione** con un solo avviso
-   `photo_retention.media_missing` (al più uno al giorno, testo provvisorio) e riprova domani. **D-135 aggiornata
+   `photo_retention.media_missing` (al più uno al giorno, testo approvato da Stefano il 03/12/2026, D-134) e riprova
+   domani. **D-135 aggiornata
    (coordinatore, 03/12/2026, seconda parte della 144b-bis):** la cartella dell'archivio che non c'è (o senza un solo
    file) con delle foto candidate ferma il giro anche sotto la soglia (`media_unavailable`), mentre la cartella che è un
    file o non si legge resta un errore col suo genere; i file «noti come persi» (avviso `file_missing` o chiave in
@@ -538,6 +539,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    standalone. **Stefano 26/11: da correggere, non solo da tenere in lista**; quando e come (limite generoso per
    indirizzo sulle foto, oppure una riga d'audit sola per foto e indirizzo in una finestra) si decide con una riga D,
    al più tardi prima del cutover.
+   **Deciso (D-122, Stefano 27/11/2026: tutte e due) e fatto nella 145** (`docs/slices/145-foto-pubbliche-limite-audit.md`):
+   600 richieste di foto al minuto per indirizzo, oltre il 404 «Foto non disponibile» senza byte né righe; una riga
+   `repair.public_photo_viewed` per foto, variante, indirizzo e 15 minuti, una sola riga «denied» per busta, indirizzo
+   e 15 minuti; nessuna foto esce senza la sua riga (D-100). Numeri proposti dalla slice, confermati dal
+   coordinatore il 03/12/2026. Lo standalone resta com'è: la nota serve solo se si volesse correggere anche lì.
 
 ## Risposte già registrate
 

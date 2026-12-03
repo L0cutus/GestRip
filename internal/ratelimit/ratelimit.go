@@ -12,6 +12,10 @@
 //	LoginAccount     indirizzo + email     5       15 min    15 min   un account
 //	RipiegoEmail     indirizzo             5       15 min    15 min   la pagina di ripiego della D-02 (solo Go)
 //
+// In più, solo del Go (D-122, slice 145), le foto delle pagine pubbliche: qui contano **tutte** le
+// richieste, non i falliti, al più RichiesteFoto per indirizzo in FinestraFoto (Foto); oltre, la
+// richiesta è rifiutata finché la finestra non si libera, senza blocco.
+//
 // Slice 219: un posto si prenota prima della verifica (Prenota) e l'esito lo sistema: Fallito lo
 // rende un fallito, Rilascia lo restituisce, così contano solo i falliti come prima. Compromesso
 // dichiarato dello standalone: più richieste del limite nello stesso istante dallo stesso
@@ -91,13 +95,69 @@ type Limitatore struct {
 	o      clock.Orologio
 	mu     sync.Mutex
 	voci   map[chiave]*voce
+	foto   map[string]*voceFoto // le foto pubbliche, per indirizzo (Foto)
 	pulito time.Time
 	ultimo Biglietto
 }
 
 // Nuovo dà un limitatore vuoto.
 func Nuovo(o clock.Orologio) *Limitatore {
-	return &Limitatore{o: o, voci: map[chiave]*voce{}, pulito: o.Adesso()}
+	return &Limitatore{o: o, voci: map[chiave]*voce{}, foto: map[string]*voceFoto{}, pulito: o.Adesso()}
+}
+
+// Il limite delle foto delle pagine pubbliche (D-122, slice 145; numeri proposti dalla slice,
+// confermati dal coordinatore il 03/12/2026): 600 richieste al minuto per indirizzo, cioè dieci al secondo per un
+// minuto intero. Una pagina con 40 foto chiede 80 immagini (miniatura e foto grande, Cache-Control
+// no-store: ogni ricarica le richiede tutte), un lotto con 100 buste 100 miniature; tre clienti
+// dietro lo stesso indirizzo dell'operatore mobile che ricaricano due volte quella pagina nello
+// stesso minuto stanno a 480.
+const (
+	RichiesteFoto = 600
+	FinestraFoto  = time.Minute
+)
+
+// voceFoto sono gli istanti delle richieste accettate di un indirizzo nella finestra, in ordine, e se
+// l'ultima richiesta è stata rifiutata.
+type voceFoto struct {
+	t          []time.Time
+	rifiutando bool
+}
+
+// Foto conta una richiesta di una foto pubblica dell'indirizzo ip: passa se nell'ultimo FinestraFoto
+// l'indirizzo ne ha avute accettate meno di RichiesteFoto (e allora conta), altrimenti no e non conta.
+// primo dice che è il primo rifiuto dopo una richiesta accettata (per una riga sola nel registro del
+// processo). Le richieste rifiutate non contano: appena la più vecchia esce dalla finestra, una passa.
+func (l *Limitatore) Foto(ip string) (passa, primo bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	adesso := l.o.Adesso()
+	l.pulisci(adesso)
+	v := l.foto[ip]
+	if v == nil {
+		v = &voceFoto{}
+		l.foto[ip] = v
+	}
+	v.t = fotoNellaFinestra(v.t, adesso)
+	if len(v.t) >= RichiesteFoto {
+		primo = !v.rifiutando
+		v.rifiutando = true
+		return false, primo
+	}
+	v.rifiutando = false
+	v.t = append(v.t, adesso)
+	return true, false
+}
+
+// fotoNellaFinestra tiene le richieste dell'ultimo FinestraFoto; con l'orologio tornato indietro,
+// quelle «nel futuro» escono (il limite riparte, mai più stretto).
+func fotoNellaFinestra(t []time.Time, adesso time.Time) []time.Time {
+	out := t[:0]
+	for _, x := range t {
+		if x.After(adesso.Add(-FinestraFoto)) && !x.After(adesso) {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // Bloccato dice quanto manca alla fine del blocco di k nel secchio s; 0 se non è bloccata. I posti
@@ -241,6 +301,11 @@ func (l *Limitatore) pulisci(adesso time.Time) {
 			delete(l.voci, k)
 		}
 	}
+	for ip, v := range l.foto {
+		if v.t = fotoNellaFinestra(v.t, adesso); len(v.t) == 0 {
+			delete(l.foto, ip)
+		}
+	}
 }
 
 // quante conta le chiavi tenute (per i test della pulizia).
@@ -248,6 +313,13 @@ func (l *Limitatore) quante() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.voci)
+}
+
+// quanteFoto conta gli indirizzi tenuti dal limite delle foto (per i test della pulizia).
+func (l *Limitatore) quanteFoto() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.foto)
 }
 
 // Regola dà falliti, finestra e blocco di un secchio (per la riga d'audit del blocco).

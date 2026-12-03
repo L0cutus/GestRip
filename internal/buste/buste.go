@@ -33,6 +33,8 @@ type Buste struct {
 	d   *db.DB
 	o   clock.Orologio
 	reg *audit.Registro
+	// righeFoto sono le finestre delle righe d'audit delle foto pubbliche (D-122, foto_righe.go).
+	righeFoto *righeFotoPubbliche
 	// dopoLettura, solo nei test, gira in ApriScheda dopo la lettura della busta e prima dei segni
 	// «letto»: quello che un'altra richiesta può fare in quel momento. nil fuori dai test.
 	dopoLettura func()
@@ -120,7 +122,7 @@ type Buste struct {
 
 // Nuove dà le buste del database d, con l'orologio del negozio.
 func Nuove(d *db.DB, o clock.Orologio) *Buste {
-	return &Buste{d: d, o: o, reg: audit.Nuovo(d, o)}
+	return &Buste{d: d, o: o, reg: audit.Nuovo(d, o), righeFoto: nuoveRigheFoto()}
 }
 
 func (b *Buste) adesso() (time.Time, string) {

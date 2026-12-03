@@ -271,6 +271,9 @@ func (f *facciaWeb) rispostaCliente(w http.ResponseWriter, r *http.Request, toke
 // visibile a chi ha il link) è lo stesso 404 «Foto non disponibile», che il limite non conta.
 func (f *facciaWeb) fotoCliente(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
+	if !f.fotoConcessa(w, r) {
+		return
+	}
 	v := buste.VarianteIntera
 	if variante(r) == buste.VarianteMiniatura {
 		v = buste.VarianteMiniatura

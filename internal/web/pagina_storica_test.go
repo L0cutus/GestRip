@@ -87,7 +87,8 @@ func TestPaginaStoricaHTTP(t *testing.T) {
 		}
 	}
 	if n := contaSQL(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_photo_viewed' AND esito = 'ok'
-		AND dati = '{"audience":"customer","photo_id":"filename","variant":"thumb"}'`); n != 2 {
+		AND dati = '{"audience":"customer","photo_id":"filename","variant":"thumb"}'`); n != 1 {
+		// D-122 (slice 145): le due rotte della miniatura sono la stessa foto, indirizzo e finestra: una riga.
 		t.Errorf("audit delle miniature: %d", n)
 	}
 	// La firma ?t=&exp= della busta riscritta, sul numero scritto: il poll la rimanda (t, poi exp).

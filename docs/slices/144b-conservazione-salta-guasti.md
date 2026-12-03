@@ -51,7 +51,7 @@
 Attore `retention`, senza IP, scritti da soli (`Registra`) dopo il fallimento, come l'avviso della D-130. Nomi sul
 modello di `photo_retention.deletion_skipped` e `media.orphan_queued`.
 
-**Testi (provvisori, scelta di prodotto: li decide Stefano, al più tardi con la 146):**
+**Testi (scelta di prodotto, approvati da Stefano il 03/12/2026, D-134):**
 - foto: «Conservazione delle foto: una foto di questa busta non si è potuta comprimere (il file manca, è rovinato o non è
   una foto valida), quindi oggi è stata saltata e resta com'è. Si riprova domani; se l'avviso torna, avvisa chi ti segue
   il programma.»
@@ -196,12 +196,12 @@ compilavano (G10, B4, B9: variabile o import non più usati), rifatte come G10b,
 4. **Avviso anche per un orfano sparito:** un file orfano sparito non fa danni (doveva andare via comunque); la D-134
    dice «manca o è guasto → avviso», quindi l'avviso c'è, una volta sola (il giorno dopo il file non è più fra le
    candidate). **Raccomandazione:** tenerlo, segnala che qualcuno ha toccato l'archivio a mano.
-5. **Testi degli avvisi** (sopra): provvisori, da confermare da Stefano, come per la D-130.
+5. **Testi degli avvisi** (sopra): approvati da Stefano il 03/12/2026, D-134, così come sono.
 
 ## Per il manuale
 
 Riga (144b) aggiunta in `docs/manuale/da-scrivere.md`, sezione del cestino e della conservazione, per il capitolo 12
-(146), con i testi provvisori.
+(146), con i testi (approvati da Stefano il 03/12/2026, D-134).
 
 ## LSP
 
@@ -281,8 +281,8 @@ parziali 201, aperte 82, fuori v1 11 (uguali). Circa 150k token e 75 minuti di o
      `database`, come gli altri avvisi.
    - **Avviso:** risorsa `photo_retention`, id `media`, esito `skipped`, attore `retention`; dati `reason`
      (`too_many_missing_files`), `missing_files`, `expected_files`, `message`. Esclusa dalla guardia dell'orologio (D-110)
-     come gli altri avvisi; in `/audit` la colonna «Azione» mostra il testo (`etichettaAzione`). Testo **provvisorio, da
-     confermare con Stefano** (`buste.MsgArchivioFotoMancante`, riga in `docs/manuale/da-scrivere.md`): «Conservazione
+     come gli altri avvisi; in `/audit` la colonna «Azione» mostra il testo (`etichettaAzione`). Testo **approvato da
+     Stefano il 03/12/2026, D-134** (`buste.MsgArchivioFotoMancante`, riga in `docs/manuale/da-scrivere.md`): «Conservazione
      delle foto: mancano molti file delle foto, come se l'archivio fosse vuoto o il disco delle foto non fosse collegato,
      quindi oggi la conservazione si è fermata e le foto restano come sono. Si riprova domani; controlla il disco e, se
      l'avviso torna, avvisa chi ti segue il programma.»
@@ -386,7 +386,7 @@ ognuna; alla fine i quattro file uguali a `sha-prima.txt`), log in `muta.log`.
    qualcuno non rimette i file o toglie le foto: anche a 24 mesi le foto da cancellare senza file contano nel conto in
    partenza, quindi da sole non escono mai; corretto dal revisore, vedi «Revisione 144b-bis»). **Raccomandazione:** tenerlo; l'avviso dice di
    controllare il disco, ed è il caso in cui deve guardare qualcuno.
-3. **Testo dell'avviso** provvisorio, da confermare con Stefano insieme agli altri (146).
+3. **Testo dell'avviso:** approvato da Stefano il 03/12/2026 insieme agli altri (D-134).
 
 ### Race e check
 
@@ -554,8 +554,8 @@ erano vive al primo giro: uccise con due test aggiunti (`…ArchivioVuotoSenzaCa
 
 ### Domande (seconda parte)
 
-1. **Testo dell'avviso:** lo stesso per `media_unavailable` e `too_many_missing_files`; provvisorio, da confermare con
-   Stefano (146).
+1. **Testo dell'avviso:** lo stesso per `media_unavailable` e `too_many_missing_files`; approvato da Stefano il
+   03/12/2026 per tutti e due i motivi (D-134).
 2. **La cartella senza permessi** resta come nella 144b: le foto da cancellare con l'id più basso passano, poi la prima
    da comprimere ferma il giro con «compressione». La D-135 aggiornata chiede che resti un errore col suo genere, ed è
    così; fermare il giro prima di ogni cancellazione con il genere «archivio» sarebbe più prudente, ma cambia il genere
@@ -715,7 +715,7 @@ parziali 201, aperte 82, fuori v1 11 (uguali); segreti e dati veri OK.
    (montaggio controllato dal servizio).
 2. **Solo `foto_buste` nel campione:** le foto delle vendite e i documenti stanno nello stesso archivio ma non entrano.
    **Raccomandazione:** bastano (sono le foto con anni di storia).
-3. **Testo dell'avviso** provvisorio (146), come prima.
+3. **Testo dell'avviso:** approvato da Stefano il 03/12/2026 (D-134), come prima.
 
 ### Revisione della terza parte
 

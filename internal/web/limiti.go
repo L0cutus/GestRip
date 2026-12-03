@@ -34,7 +34,8 @@ const (
 // famigliaDi è PublicAttempts.family/1: le pagine di /stato/<busta>/<anno> e tutto quello che sta
 // sotto nel secchio corto; le pagine a token lungo nel secchio dei token; **le foto no** (un 404 di
 // foto è normale, e alla foto si arriva da una pagina che ha già contato il suo token), né le
-// conferme email (/stato/email-…, due segmenti).
+// conferme email (/stato/email-…, due segmenti). Le foto hanno dalla slice 145 un limite loro su
+// tutte le richieste (fotoConcessa, D-122).
 func famigliaDi(percorso string) (famiglia, bool) {
 	var s []string
 	for _, x := range strings.Split(percorso, "/") {
@@ -166,6 +167,25 @@ func limitePubblico(l *ratelimit.Limitatore, blocco func(ctx context.Context, ip
 			l.Rilascia(f.secchio, ip, b)
 		}
 	}
+}
+
+// fotoConcessa è il limite delle foto delle pagine pubbliche (D-122, slice 145, solo del Go): ogni
+// richiesta di una foto conta, ratelimit.RichiesteFoto per indirizzo in ratelimit.FinestraFoto. Lo chiama
+// ogni rotta di una foto pubblica (/r, /stato con /foto e /thumb, /artigiano, /lotto) dopo le sue
+// intestazioni e prima di guardare token, firme o database. Oltre il limite la risposta è il 404 «Foto
+// non disponibile» della rotta, identico a quello di una foto che non c'è (come il blocco dei tentativi,
+// D-05): niente byte e nessuna riga d'audit. Il primo rifiuto di un indirizzo lascia una riga nel
+// registro del processo, senza l'indirizzo.
+func (f *facciaWeb) fotoConcessa(w http.ResponseWriter, r *http.Request) bool {
+	passa, primo := f.limiti.Foto(clientip.Di(r))
+	if passa {
+		return true
+	}
+	if primo {
+		f.registro.Warn("limite delle foto pubbliche raggiunto da un indirizzo")
+	}
+	rispostaFotoPubblica(w, nil)
+	return false
 }
 
 // registraBlocco è record_block/2: all'inizio di ogni blocco una riga security.attempts_blocked

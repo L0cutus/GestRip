@@ -235,14 +235,25 @@ tolto resta nel registro attività.
 
 Una foto che **non si riesce a comprimere** (il file manca, è rovinato o non è una foto valida) non blocca le altre: quel
 giorno si salta e resta com'è, e il registro attività lo dice con un avviso sulla busta (al massimo uno al giorno per
-foto). Lo stesso per un **file non più usato** che è rovinato o sparito: non si toglie, e il registro lo dice. Il giorno
-dopo il programma riprova. **Se l'avviso torna tutti i giorni, avvisa chi ti segue il programma.** Una foto che non si
-comprime, arrivata ai mesi della cancellazione, si cancella come le altre.
+foto), con la riga: «Conservazione delle foto: una foto di questa busta non si è potuta comprimere (il file manca, è
+rovinato o non è una foto valida), quindi oggi è stata saltata e resta com'è. Si riprova domani; se l'avviso torna,
+avvisa chi ti segue il programma.»
+
+Lo stesso per un **file non più usato** che è rovinato o sparito: non si toglie, e il registro lo dice con la riga:
+«Conservazione delle foto: un file che nessuna busta usa più è rovinato o è sparito, quindi oggi non è stato tolto. Si
+riprova domani; se l'avviso torna, avvisa chi ti segue il programma.»
+
+Il giorno dopo il programma riprova. **Se l'avviso torna tutti i giorni, avvisa chi ti segue il programma.** Una foto
+che non si comprime, arrivata ai mesi della cancellazione, si cancella come le altre.
 
 Se invece **mancano tanti file insieme** (come se l'archivio delle foto fosse vuoto o il disco delle foto non fosse
 collegato), il programma non scrive un avviso per ogni foto: **ferma la conservazione per quel giorno**, non comprime e
-non toglie niente, e scrive un solo avviso nel registro attività. Il giorno dopo riprova da capo. In questo caso
-controlla il disco e, se l'avviso torna, avvisa chi ti segue il programma.
+non toglie niente, e scrive un solo avviso nel registro attività, con la riga: «Conservazione delle foto: mancano molti
+file delle foto, come se l'archivio fosse vuoto o il disco delle foto non fosse collegato, quindi oggi la conservazione
+si è fermata e le foto restano come sono. Si riprova domani; controlla il disco e, se l'avviso torna, avvisa chi ti
+segue il programma.» La riga è la stessa sia quando la cartella dell'archivio non c'è proprio, sia quando mancano troppi
+file. Il giorno dopo riprova da capo. In questo caso controlla il disco e, se l'avviso torna, avvisa chi ti segue il
+programma.
 
 Questi avvisi cominciano tutti con «Conservazione delle foto:» e dicono cosa è successo, che il programma riprova
 domani e quando avvisare chi ti segue il programma.

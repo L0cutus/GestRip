@@ -21,7 +21,8 @@
   attive se il backup è di prima del cestino: controllare e rieliminare; risposta H); la conservazione delle foto
   (compressione a 12 mesi, cancellazione a 24, buste riaperte, giorno che non c'è nel mese, firme/documenti/vendite mai,
   buste importate, il backup prima di tutto), i file orfani, foto e file guasti saltati con un avviso e l'archivio che
-  manca (144b, 144b-bis, **descritti senza citare i testi provvisori**); Impostazioni → «Foto» (1–120, «deve essere
+  manca (144b, 144b-bis, descritti senza citare i testi, allora provvisori; **approvati da Stefano il 03/12/2026,
+  D-134**, ora citati per intero); Impostazioni → «Foto» (1–120, «deve essere
   maggiore della soglia di compressione», «Politica salvata.», l'avviso D-130 citato per intero perché approvato); il
   registro attività (filtri, attore `retention`, avvisi con il loro testo nella colonna «Azione», tabella delle dodici
   azioni del capitolo); «Da sapere».
@@ -99,7 +100,8 @@ Revisore Opus, sul worktree `slice-146` non committato; ogni frase del capitolo 
 - **BASSA, corretta** (cap. 12, «Per quanto resta nei backup»): «chi si accorge dopo più di un mese non ritrova più la
   busta» contraddiceva le «circa 5 settimane» della rotazione 7 + 4: ora «rischia di non ritrovare più».
 - **BASSA, corretta** (cap. 12, «Foto e file guasti»): «Il testo esatto di questi avvisi è ancora provvisorio» è una nota
-  per lo sviluppo, non per il titolare: tolta; resta la descrizione senza citare i testi della 144b e della 144b-bis.
+  per lo sviluppo, non per il titolare: tolta; resta la descrizione senza citare i testi della 144b e della 144b-bis. *(Superata il 03/12/2026: testi
+  approvati da Stefano il 03/12/2026, D-134, e ora citati parola per parola nel capitolo.)*
 - **BASSA, corretta** (cap. 12, Impostazioni → «Foto»): «nel giro del giorno dopo» → «al giro successivo della
   conservazione, di solito il giorno dopo» (il giro è uno per giorno del negozio, ma se quel giorno non è ancora
   riuscito, per esempio per il backup, riprova ogni minuto).

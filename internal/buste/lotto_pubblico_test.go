@@ -248,7 +248,7 @@ func fotoDelLotto(t *testing.T, b *Buste, busta int64, nome string) Foto {
 // non inviato, una busta fuori dal lotto, passata a un'altra oreficeria, tornata al negozio o nel cestino non danno
 // niente e non scrivono righe. La prima foto della pagina è la prima visibile all'oreficeria.
 func TestFotoLottoPubblico(t *testing.T) {
-	b, d, _ := provaConFoto(t)
+	b, d, o := provaConFoto(t)
 	uno, due, fuori := prontaDiOreficeria(t, b), prontaDiOreficeria(t, b), prontaDiOreficeria(t, b)
 	prima, seconda := fotoDelLotto(t, b, uno, "busta.png"), fotoDelLotto(t, b, uno, "oggetto.png")
 	diDue, diFuori := fotoDelLotto(t, b, due, "due.png"), fotoDelLotto(t, b, fuori, "fuori.png")
@@ -283,6 +283,7 @@ func TestFotoLottoPubblico(t *testing.T) {
 	// Rifiuti con la riga «denied»: la foto di un'altra busta del lotto, un id finto, una foto nascosta.
 	esegui(t, d, `UPDATE foto_buste SET visibile_oreficeria = 0 WHERE id = ?`, prima.ID)
 	for _, foto := range []string{itoa(diDue.ID), "zero", "0", itoa(prima.ID)} {
+		o.Sposta(FinestraRigaFoto) // D-122: una riga «denied» per busta, indirizzo e finestra
 		if m := leggi("gettone-foto", uno, foto, VarianteIntera); m != nil {
 			t.Errorf("foto %s servita", foto)
 		}

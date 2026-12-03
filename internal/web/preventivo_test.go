@@ -256,16 +256,19 @@ func TestPaginaClienteFoto(t *testing.T) {
 		`{"audience":"orefice","photo_id":`+id(fo)+`}`); n != 1 {
 		t.Errorf("audit dell'oreficeria: %d", n)
 	}
-	// Rifiuti di una busta trovata: «denied»; quelli di un link morto: niente.
+	// Rifiuti di una busta trovata: «denied»; quelli di un link morto: niente. D-122 (slice 145): una riga
+	// «denied» per busta, indirizzo e finestra, quindi ogni caso in una finestra sua (la miniatura dello
+	// stesso caso cade nella stessa finestra della foto).
 	prima := visti()
 	for nome, perc := range map[string]string{"nascosta": tk + "/foto/" + id(nascosta), "di un'altra busta": tk + "/foto/" + id(fo),
 		"inesistente": tk + "/foto/99999", "malformata": tk + "/foto/abc", "orefice su diretta": "/r/" + b2b.Token + "/foto/" + id(f1)} {
+		p.o.Sposta(buste.FinestraRigaFoto)
 		stessoRifiuto(t, nome, b.vai("GET", perc, nil, nil), b.vai("GET", perc+"?size=thumb", nil, nil))
 	}
-	if n := visti(); n != prima+10 {
-		t.Errorf("righe denied: %d, attese %d", n-prima, 10)
+	if n := visti(); n != prima+5 {
+		t.Errorf("righe denied: %d, attese %d", n-prima, 5)
 	}
-	if n := contaSQL(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_photo_viewed' AND esito = 'denied' AND dati LIKE '%"photo_id":"invalid"%'`); n != 2 {
+	if n := contaSQL(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_photo_viewed' AND esito = 'denied' AND dati LIKE '%"photo_id":"invalid"%'`); n != 1 {
 		t.Errorf("id malformato: %d", n)
 	}
 	if _, err := p.b.RevocaLink(context.Background(), diretta.ID, audit.Contesto{Attore: "titolare@esempio.it"}); err != nil {

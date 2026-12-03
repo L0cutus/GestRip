@@ -84,7 +84,7 @@ const (
 	AzioneOrfanoSaltato = "media.orphan_skipped"
 )
 
-// I testi degli avvisi della D-134 (provvisori: li decide Stefano con la 146).
+// I testi degli avvisi della D-134, approvati da Stefano il 03/12/2026 (D-134).
 const (
 	MsgCompressioneFotoSaltata = "Conservazione delle foto: una foto di questa busta non si è potuta comprimere (il file " +
 		"manca, è rovinato o non è una foto valida), quindi oggi è stata saltata e resta com'è. Si riprova domani; se " +
@@ -103,7 +103,8 @@ const (
 	// too_many_missing_files), missing_files, expected_files, message e, solo con too_many_missing_files, missing_keys
 	// (le chiavi mancanti in ordine, che dal giorno dopo sono «note come perse»).
 	AzioneArchivioFotoMancante = "photo_retention.media_missing"
-	// MsgArchivioFotoMancante è il testo dell'avviso (provvisorio: lo decide Stefano con la 146).
+	// MsgArchivioFotoMancante è il testo dell'avviso, uno per tutti e due i motivi; approvato da Stefano il
+	// 03/12/2026 (D-134).
 	MsgArchivioFotoMancante = "Conservazione delle foto: mancano molti file delle foto, come se l'archivio fosse vuoto o " +
 		"il disco delle foto non fosse collegato, quindi oggi la conservazione si è fermata e le foto restano come sono. Si " +
 		"riprova domani; controlla il disco e, se l'avviso torna, avvisa chi ti segue il programma."

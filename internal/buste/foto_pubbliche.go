@@ -38,31 +38,14 @@ func (b *Buste) LeggiFotoCliente(ctx context.Context, token, foto string, v Vari
 	if err != nil {
 		return nil, err
 	}
-	p := t.pubblico()
-	// I byte prima dell'audit, come lo standalone: la riga è una INSERT da sola, dopo.
-	var m *MediaFoto
+	// I byte prima dell'audit, come lo standalone: la riga è una INSERT da sola, dopo (o già scritta nella
+	// sua finestra, D-122).
+	var f Foto
+	trovata := false
 	if fid, ok := idPositivo(foto); ok {
-		f, trovata, err := fotoDi(ctx, b.d.Lettura, t.id, fid)
-		if err != nil {
+		if f, trovata, err = fotoDi(ctx, b.d.Lettura, t.id, fid); err != nil {
 			return nil, err
 		}
-		if trovata && Visibile(BustaDellaFoto{ID: t.id, OreficeriaID: t.oreficeriaID}, f, p) {
-			m = b.mediaDi(ctx, f, v)
-		}
 	}
-	esito := "denied"
-	if m != nil {
-		esito = "ok"
-	}
-	dati := map[string]any{"photo_id": idRipulito(foto), "audience": string(p)}
-	if v == VarianteMiniatura {
-		dati["variant"] = string(VarianteMiniatura)
-		if m != nil {
-			dati["variant"] = string(m.Variante)
-		}
-	}
-	if err := b.reg.Registra(ctx, c, "repair.public_photo_viewed", "repair", t.id, esito, dati); err != nil {
-		return nil, err
-	}
-	return m, nil
+	return b.fotoPubblicaLetta(ctx, t.id, t.oreficeriaID, f, trovata, idRipulito(foto), t.pubblico(), v, c)
 }

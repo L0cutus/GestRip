@@ -206,6 +206,9 @@ func (f *facciaWeb) miniaturaStorica(w http.ResponseWriter, r *http.Request) {
 
 func (f *facciaWeb) serviFotoStorica(w http.ResponseWriter, r *http.Request, v buste.Variante) {
 	intestazioniPubbliche(w)
+	if !f.fotoConcessa(w, r) {
+		return
+	}
 	firma, _ := parametroQuery(r.URL.RawQuery, "sig")
 	scad, _ := parametroQuery(r.URL.RawQuery, "exp")
 	m, err := f.buste.LeggiFotoStorica(r.Context(), r.PathValue("slug"), r.PathValue("file"), firma, scad, v, contestoCliente(r))

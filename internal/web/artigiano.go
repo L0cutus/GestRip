@@ -88,6 +88,9 @@ func (f *facciaWeb) paginaArtigianoStorica(w http.ResponseWriter, r *http.Reques
 // fotoArtigiano è GET /artigiano/{id}/foto/{foto}.
 func (f *facciaWeb) fotoArtigiano(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
+	if !f.fotoConcessa(w, r) {
+		return
+	}
 	m, err := f.buste.LeggiFotoArtigiano(r.Context(), r.PathValue("id"), gettoneArtigiano(r), r.PathValue("foto"), variante(r), contestoCliente(r))
 	f.rispostaFotoArtigiano(w, r, m, err)
 }
@@ -95,6 +98,9 @@ func (f *facciaWeb) fotoArtigiano(w http.ResponseWriter, r *http.Request) {
 // fotoArtigianoStorica è GET /artigiano/{busta}/{anno}/foto/{file}.
 func (f *facciaWeb) fotoArtigianoStorica(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
+	if !f.fotoConcessa(w, r) {
+		return
+	}
 	m, err := f.buste.LeggiFotoArtigianoStorica(r.Context(), r.PathValue("busta")+"/"+r.PathValue("anno"), gettoneArtigiano(r),
 		r.PathValue("file"), variante(r), contestoCliente(r))
 	f.rispostaFotoArtigiano(w, r, m, err)

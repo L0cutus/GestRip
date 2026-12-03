@@ -160,6 +160,9 @@ func (f *facciaWeb) paginaLottoPubblica(w http.ResponseWriter, r *http.Request) 
 // fotoLottoPubblica è GET /lotto/{token}/buste/{busta}/foto/{foto} (photo/2).
 func (f *facciaWeb) fotoLottoPubblica(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
+	if !f.fotoConcessa(w, r) {
+		return
+	}
 	m, err := f.buste.LeggiFotoLotto(r.Context(), r.PathValue("token"), r.PathValue("busta"), r.PathValue("foto"), variante(r), contestoCliente(r))
 	if err != nil {
 		// D-100: una riga d'audit che non si scrive è la pagina d'errore 500, come le foto del cliente

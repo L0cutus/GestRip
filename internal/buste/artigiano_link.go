@@ -222,14 +222,16 @@ func (b *Buste) paginaArtigianoAperta(ctx context.Context, p PaginaArtigiano, or
 // la firma Flask sul numero scritto, quello che il Flask ha firmato. Solo su quello, come lo standalone
 // (che cerca il numero esatto): a differenza di /stato, «/artigiano/046/26» con la firma di «46/26» è un
 // rifiuto. E solo se il numero scritto è della busta (il salvato o esattamente il numero_import, slice
-// 135): il gettone di una «0046/26» eliminata non apre la «46/26» di un altro cliente.
+// 135): il gettone di una «0046/26» eliminata non apre la «46/26» di un altro cliente. La firma è sul numero
+// scritto, quindi si controlla prima di cercare la busta: un gettone sbagliato non tocca il database (esame di
+// sicurezza del 30/11/2026, slice 145).
 func (b *Buste) apriArtigianoStorica(ctx context.Context, scritto, gettone string) (PaginaArtigiano, *int64, bool, error) {
+	if !b.segretoFlask.VerificaArtigiano(scritto, gettone, b.o.Adesso().Unix()) {
+		return PaginaArtigiano{}, nil, false, nil
+	}
 	s, ok, err := b.cercaStorica(ctx, scritto)
 	if err != nil || !ok || !s.numeroDellaBusta(scritto) {
 		return PaginaArtigiano{}, nil, false, err
-	}
-	if !b.segretoFlask.VerificaArtigiano(scritto, gettone, b.o.Adesso().Unix()) {
-		return PaginaArtigiano{}, nil, false, nil
 	}
 	return b.proiezioneArtigiano(ctx, s.id)
 }
@@ -283,18 +285,15 @@ func (b *Buste) LeggiFotoArtigianoStorica(ctx context.Context, scritto, gettone,
 	return b.fotoPubblicaLetta(ctx, p.ID, oref, f, trovata, "filename", PubblicoArtigiano, v, c)
 }
 
-// fotoPubblicaLetta dà i byte della foto se è visibile al pubblico p (l'artigiano, o l'oreficeria del lotto dalla
-// 092), poi scrive la riga repair.public_photo_viewed (audit_public_read/6); una riga che non si scrive è un errore:
-// niente byte.
+// fotoPubblicaLetta dà i byte della foto se è visibile al pubblico p (il cliente, l'artigiano, o l'oreficeria del
+// lotto dalla 092), con la riga repair.public_photo_viewed (audit_public_read/6) scritta prima, o già scritta nella
+// sua finestra (D-122, rigaFotoPubblica); una riga che non si scrive è un errore: niente byte (D-100).
 func (b *Buste) fotoPubblicaLetta(ctx context.Context, busta int64, oref *int64, f Foto, trovata bool, fotoID any, p Pubblico, v Variante, c audit.Contesto) (*MediaFoto, error) {
 	var m *MediaFoto
 	if trovata && Visibile(BustaDellaFoto{ID: busta, OreficeriaID: oref}, f, p) {
 		m = b.mediaDi(ctx, f, v)
 	}
-	esito := "denied"
-	if m != nil {
-		esito = "ok"
-	}
+	k := chiaveRigaFoto{ip: c.IP, busta: busta, pubblico: p, esito: "denied"}
 	dati := map[string]any{"photo_id": fotoID, "audience": string(p)}
 	if v == VarianteMiniatura {
 		dati["variant"] = string(VarianteMiniatura)
@@ -302,7 +301,11 @@ func (b *Buste) fotoPubblicaLetta(ctx context.Context, busta int64, oref *int64,
 			dati["variant"] = string(m.Variante)
 		}
 	}
-	if err := b.reg.Registra(ctx, c, "repair.public_photo_viewed", "repair", busta, esito, dati); err != nil {
+	if m != nil {
+		k.esito, k.foto = "ok", f.ID
+		k.variante, _ = dati["variant"].(string)
+	}
+	if err := b.rigaFotoPubblica(ctx, c, k, dati); err != nil {
 		return nil, err
 	}
 	return m, nil

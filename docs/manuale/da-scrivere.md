@@ -97,6 +97,12 @@ mancanti».
   l'informativa con i dati del negozio (ragione sociale, P.IVA, sede e contatti presi dalle impostazioni
   del negozio, solo quelli scritti). «🖨 Stampa per esporre in negozio» la stampa su un foglio A4 con il
   QR che porta alla pagina *(il testo da riallineare a cosa fa il Go: vedi i Dubbi della 065)*.
+- (145) Le foto delle pagine pubbliche (cliente, vecchi link `/stato`, artigiano, lotto dell'oreficeria) hanno un
+  limite largo: al più 600 foto al minuto dallo stesso indirizzo, molto più di quanto serve a chi sfoglia una pagina e
+  la ricarica. Oltre, per quel minuto la foto non si vede («Foto non disponibile»); basta aspettare un minuto. Nel
+  registro attività ogni foto vista compare una volta ogni quarto d'ora per chi la guarda (la foto intera e la
+  miniatura separate), non a ogni apertura: chi guarda una foto dieci volte in cinque minuti lascia una riga sola.
+  *(Numeri confermati dal coordinatore il 03/12/2026; per il capitolo della pagina del cliente e per il registro attività.)*
 
 ## Avvisare il cliente su WhatsApp (slice 066, 067, 068) *(da fare: Telegram, T4.7)*
 

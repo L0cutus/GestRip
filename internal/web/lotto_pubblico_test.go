@@ -285,7 +285,8 @@ func TestFotoLottoPubblico(t *testing.T) {
 			t.Errorf("%q: %d %v", q, m.codice, m.h)
 		}
 	}
-	if n := contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_photo_viewed' AND esito = 'ok' AND attore = 'public' AND dati LIKE '%"audience":"orefice"%'`); n != 8 {
+	if n := contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_photo_viewed' AND esito = 'ok' AND attore = 'public' AND dati LIKE '%"audience":"orefice"%'`); n != 2 {
+		// D-122 (slice 145): otto letture, due sole righe (la foto intera e la miniatura) nella finestra.
 		t.Errorf("righe ok: %d", n)
 	}
 	rifiuti := []string{

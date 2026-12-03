@@ -275,13 +275,19 @@ func (b *Buste) ScriviMessaggioStorico(ctx context.Context, scritto string, cred
 
 // LeggiFotoStorica è legacy_photo/2 (e legacy_thumb/2, con la miniatura): la foto file della busta
 // dello slug con la firma ?sig=&exp=, nella variante v. nil (il 404 «Foto non disponibile», senza
-// righe) per la busta che non c'è o è revocata e per la firma sbagliata o scaduta; con la firma
-// giusta, una riga repair.public_photo_viewed («ok» o «denied», photo_id «filename», audience
-// «customer») e i byte solo per una foto della busta visibile al cliente. Un errore vuol dire che la
-// riga non si è scritta: niente byte.
+// righe) per la firma sbagliata o scaduta e per la busta che non c'è o è revocata; con la firma
+// giusta, la riga repair.public_photo_viewed («ok» o «denied», photo_id «filename», audience
+// «customer», una per finestra: D-122) e i byte solo per una foto della busta visibile al cliente. Un
+// errore vuol dire che la riga non si è scritta: niente byte.
+//
+// La firma si controlla prima di cercare la busta (esame di sicurezza del 30/11/2026, slice 145): è
+// sullo slug e sul file come arrivano, quindi una firma sbagliata non tocca il database.
 func (b *Buste) LeggiFotoStorica(ctx context.Context, slug, file, firma, scad string, v Variante, c audit.Contesto) (*MediaFoto, error) {
 	if b.archivio == nil {
 		return nil, ErrSenzaArchivio
+	}
+	if !b.segretoFlask.VerificaFotoBusta(slug, file, firma, scad, b.o.Adesso().Unix()) {
+		return nil, nil
 	}
 	s, ok, err := b.cercaPerSlug(ctx, slug)
 	if err != nil || !ok || s.revocata {
@@ -289,33 +295,14 @@ func (b *Buste) LeggiFotoStorica(ctx context.Context, slug, file, firma, scad st
 	}
 	// La firma sullo slug com'è vale solo se lo slug è della busta (numero salvato o numero_import):
 	// lo slug «0046_26» trovato senza zeri non apre la «46/26» nata dopo un'eliminazione.
-	if !s.slugDellaBusta(slug) || !b.segretoFlask.VerificaFotoBusta(slug, file, firma, scad, b.o.Adesso().Unix()) {
+	if !s.slugDellaBusta(slug) {
 		return nil, nil
 	}
-	busta := BustaDellaFoto{ID: s.id, OreficeriaID: s.oreficeriaID}
-	var m *MediaFoto
 	f, trovata, err := fotoPerNome(ctx, b.d.Lettura, s.id, file)
 	if err != nil {
 		return nil, err
 	}
-	if trovata && Visibile(busta, f, PubblicoCliente) {
-		m = b.mediaDi(ctx, f, v)
-	}
-	esito := "denied"
-	if m != nil {
-		esito = "ok"
-	}
-	dati := map[string]any{"photo_id": "filename", "audience": string(PubblicoCliente)}
-	if v == VarianteMiniatura {
-		dati["variant"] = string(VarianteMiniatura)
-		if m != nil {
-			dati["variant"] = string(m.Variante)
-		}
-	}
-	if err := b.reg.Registra(ctx, c, "repair.public_photo_viewed", "repair", s.id, esito, dati); err != nil {
-		return nil, err
-	}
-	return m, nil
+	return b.fotoPubblicaLetta(ctx, s.id, s.oreficeriaID, f, trovata, "filename", PubblicoCliente, v, c)
 }
 
 // fotoPerNome è Repo.get_by(RepairPhoto, repair_id:, original_filename:): la foto della busta con
