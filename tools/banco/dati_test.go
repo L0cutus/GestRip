@@ -209,7 +209,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "rientro-scheda" || q.Percorso != "/repairs/4" && q.Percorso != "/repairs/1") &&
 				(s.Nome != "storico-consegne" && s.Nome != "storico-consegne-dipendente" || !strings.HasPrefix(q.Percorso, "/handovers/history")) &&
 				(s.Nome != "cerca-qr" || q.Percorso != "/cerca-qr" && q.Percorso != "/audit?action=repair.qr_lookup") &&
-				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" || !strings.HasPrefix(q.Percorso, "/sales")) &&
+				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
+					s.Nome != "vendite-scheda-dipendente" || !strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
 				(s.Nome != "qr-pannello" || q.Percorso != "/cerca-qr" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/") {
@@ -1105,5 +1106,54 @@ func TestScenariVenditeAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 {
 		t.Errorf("scenari del registro delle vendite: %d, attesi 2", visti)
+	}
+}
+
+// Gli scenari della scheda di una vendita (slice 149): con ogni dato, le attese unite (attesePer) di un passo sulla scheda
+// non possono mescolare il ritorno al registro (302, la vendita non trovata) e la scheda aperta (200). Con il 302 ogni
+// attesa sulla scheda dice «(assente)»; con il 200 la Location è vuota, il codice della vendita c'è e «(assente)» lo
+// dicono solo le righe che la vendita sintetica non ha (telefono, identificativo fiscale, note, chiusura).
+func TestScenariSchedaVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	senzaNellaSintetica := map[string]bool{"visibile:sale-detail-phone": true, "visibile:sale-detail-fiscal-id": true,
+		"visibile:sale-detail-notes": true, "visibile:sale-detail-closure": true}
+	visti, aperte := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-scheda") {
+			continue
+		}
+		visti++
+		for i, p := range s.Passi {
+			if !strings.HasPrefix(p.Percorso, "/sales/") {
+				continue
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				for c, v := range a {
+					scheda := strings.HasPrefix(c, "visibile:sale-detail") || strings.HasPrefix(c, "visibile:sale-back") ||
+						strings.HasPrefix(c, "attributo:sale-back") || strings.HasPrefix(c, "visibile:sale-revisions")
+					switch {
+					case a["codice"] == "302" && scheda && v != assenteVisibile:
+						t.Errorf("%s[%d] con i dati %q: 302 e %s %q", s.Nome, i, dati, c, v)
+					case a["codice"] == "200" && scheda && v == assenteVisibile && !senzaNellaSintetica[c]:
+						t.Errorf("%s[%d] con i dati %q: 200 e %s assente", s.Nome, i, dati, c)
+					case a["codice"] == "200" && c == "intestazione:location" && v != "":
+						t.Errorf("%s[%d] con i dati %q: 200 e la Location %q", s.Nome, i, dati, v)
+					}
+				}
+				if a["codice"] == "200" {
+					aperte++
+					if a["visibile:sale-detail-code"] != "V-2026-0001" {
+						t.Errorf("%s[%d] con i dati %q: 200 senza il codice della vendita", s.Nome, i, dati)
+					}
+				}
+			}
+		}
+	}
+	if visti != 2 || aperte == 0 {
+		t.Errorf("scenari della scheda delle vendite: %d (attesi 2), passi con la scheda aperta %d", visti, aperte)
 	}
 }

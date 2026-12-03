@@ -3752,13 +3752,34 @@ Via del coordinatore del 17/11, tutto approvato:
   (`personale`), il modulo dei filtri al posto dell'evento `filter`: un 302 a `SaleIndex.address/1` (i soli filtri letti e
   non vuoti, nell'ordine cerca, stato, canale, data_da, data_a, senza la pagina). I campi si chiamano `filters[…]` e gli
   id sono quelli dello standalone (`register-…`, `sale-<id>`, `filters_…`). `Dipendenze.Vendite` nil: il registro è il 500.
-- **Link che arrivano dopo:** la riga è un link a `/sales/{id}` e «Nuova bozza» a `/sales/nuova` solo quando quelle rotte
-  sono registrate (`f.haRotta`, 149 e 150), con i filtri e la pagina (`selection/1`); prima la riga è un `div`.
+- **Link:** la riga è sempre un link alla sua scheda `/sales/{id}` (dalla 149) con i filtri e la pagina (`selection/1`);
+  «Nuova bozza» a `/sales/nuova` compare solo quando quella rotta è registrata (`f.haRotta`, 150).
 - **Lettura dell'indirizzo:** `filtriVendite` (normalize/1): cerca, stato e canale senza spazi ai bordi (un valore che
   non è un testo vale vuoto), date con `buste.DataISO` dopo il trim, pagina con `idPositivo`. Ricerca con l'escape di
   `\`, `%` e `_`; stato e canale sono uguaglianze (uno sconosciuto non trova niente); il codice `V-AAAA-NNNN` si compone
   con `printf` solo per le vendite con il numero.
 - **Banco:** HTTP `vendite-registro` e `vendite-registro-dipendente` (ricevuta 148).
+
+## Vendite: la scheda (slice 149, VEN-03)
+
+- **Dove:** `Vendite.Dettaglio` e il tipo `Scheda` in `internal/vendite/scheda.go` (`OnlineSales.get_sale/1` con le
+  revisioni e le loro revoche), `internal/web/vendita_scheda.go` e la stessa pagina `pagine/vendite.html`. Chi decide:
+  **lo standalone** (`SalesLive` :show e il riquadro della vendita di `render/1`).
+- **Il metodo si chiama `Dettaglio`, non `Scheda`:** `TestLetturaSenzaAuditSoloDaiChiamantiNoti` (`internal/web`) conta
+  ogni chiamata `.Scheda(ctx, id)` come la lettura senza audit della busta.
+- **Rotta:** `GET /sales/{id}` (`rottaConGuscio`, `personale`). Come lo standalone è **una pagina sola**: in cima
+  «← Indietro» (`#sale-back`) al registro con i filtri e la pagina mostrata, poi il registro con i filtri dell'indirizzo,
+  poi la vendita in sola lettura (`#sale-detail`, `#sale-detail-…`, `#sale-revisions` con `revision-<id>`). Una riga
+  facoltativa si disegna quando il campo **non è NULL** (anche vuoto), come il `:if` dello standalone; la riga
+  dell'indirizzo con la via o la città (`Scheda.RigaIndirizzo`, `buyer_address/1`).
+- **Non trovata:** un id che non è un intero positivo (`idPositivo`, come `Id.positive/1`), una vendita che non c'è o nel
+  cestino: 302 al registro con «Vendita non trovata.» nel riquadro degli errori, **con i filtri dell'indirizzo** (lo
+  standalone torna a `/sales` senza filtri: D-141). Un guasto del database è il 500. Nessuna riga d'audit.
+- **Arrivano dopo, sulla stessa pagina:** foto (151), moduli della bozza e della correzione (150, 153), emissione (152),
+  chiusura e riapertura (154), revoca (155), PDF (157), cestino (158). Il modulo dei filtri dalla scheda porta al
+  registro senza la vendita aperta (nello standalone la vendita resta sotto; D-140).
+- **Banco:** HTTP `vendite-scheda` e `vendite-scheda-dipendente` (ricevuta 149), con la loro prova di coerenza delle
+  attese `TestScenariSchedaVenditaAtteseCoerenti`.
 
 ## Documenti PDF (slice 042)
 

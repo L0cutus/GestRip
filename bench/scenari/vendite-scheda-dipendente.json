@@ -1,0 +1,114 @@
+{
+  "nome": "vendite-scheda-dipendente",
+  "inventario": [
+    "VEN-03",
+    "ACC-05"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:sale-back",
+        "attributo:sale-back:href",
+        "visibile:register-total",
+        "visibile:sale-1",
+        "attributo:sale-1:href",
+        "visibile:sale-detail",
+        "visibile:sale-detail-code",
+        "visibile:sale-detail-status",
+        "visibile:sale-detail-item",
+        "visibile:sale-detail-serial",
+        "visibile:sale-detail-price",
+        "visibile:sale-detail-warranty-months",
+        "visibile:sale-detail-buyer",
+        "visibile:sale-detail-address",
+        "visibile:sale-detail-email",
+        "visibile:sale-detail-phone",
+        "visibile:sale-detail-fiscal-id",
+        "visibile:sale-detail-notes",
+        "visibile:sale-detail-closure",
+        "testo:Revisione 1 · 2026-10-15 · Orologio sintetico di prova",
+        "visibile:sale-revisions"
+      ],
+      "atteso": {
+        "codice": "302",
+        "visibile:sale-back": "(assente)",
+        "visibile:sale-detail-code": "(assente)",
+        "testo:Revisione 1 · 2026-10-15 · Orologio sintetico di prova": "assente",
+        "intestazione:location": "/sales"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "visibile:sale-back": "← Indietro",
+          "attributo:sale-back:href": "/sales",
+          "visibile:register-total": "1 vendita",
+          "testo:Revisione 1 · 2026-10-15 · Orologio sintetico di prova": "presente",
+          "intestazione:location": "",
+          "visibile:sale-detail": "V-2026-0001 Emessa · 2026-10-15 · eBay Orologio sintetico di prova Matricola: SINT-0001 Prezzo: 120,50 € Garanzia: 12 mesi Acquirente Sintetico Paese di Prova acquirente@example.invalid",
+          "visibile:sale-detail-code": "V-2026-0001",
+          "visibile:sale-detail-status": "Emessa · 2026-10-15 · eBay",
+          "visibile:sale-detail-item": "Orologio sintetico di prova",
+          "visibile:sale-detail-serial": "Matricola: SINT-0001",
+          "visibile:sale-detail-price": "Prezzo: 120,50 €",
+          "visibile:sale-detail-warranty-months": "Garanzia: 12 mesi",
+          "visibile:sale-detail-buyer": "Acquirente Sintetico",
+          "visibile:sale-detail-address": "Paese di Prova",
+          "visibile:sale-detail-email": "acquirente@example.invalid",
+          "visibile:sale-detail-phone": "(assente)",
+          "visibile:sale-detail-fiscal-id": "(assente)",
+          "visibile:sale-detail-notes": "(assente)",
+          "visibile:sale-detail-closure": "(assente)",
+          "visibile:sale-revisions": "Revisione 1 · 2026-10-15 · Orologio sintetico di prova"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/999999",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales",
+      "confronta": [
+        "codice",
+        "testo:Vendita non trovata."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Vendita non trovata.": "presente"
+      }
+    }
+  ]
+}

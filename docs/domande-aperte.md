@@ -372,6 +372,18 @@ dove cadono meglio (coordinatore, 07/11/2026).
    systemd, o un file segno sul disco che il programma controlla prima di salvare), così che senza disco i caricamenti
    diano un errore chiaro invece di salvare altrove. Non corretto nel codice (decisione del coordinatore).
 
+23. **Test instabile in locale: `TestStimaNegozioGuasto` (`internal/web`, primo `scripts/check` della 148, 03/12/2026).**
+   Caduto una volta in locale, al primo `scripts/check` della 148, con «non doveva esserci "=61"»; il test non è toccato
+   dalla 148. Poi verde 5 volte su 5 (`-count=5`) e ai check successivi. Probabilmente un numero a caso del registro del
+   processo che contiene «=61». **Raccomandazione:** guardare cosa scrive il registro in quel test (un valore casuale che
+   può contenere la cifra cercata); è un test instabile da indagare, intanto si rilancia; in lista, non corretto.
+
+24. **`GET /sales/` con la barra finale: 404 nel Go, il registro nello standalone (revisione della 149, 03/12/2026).**
+   Phoenix mostra il registro delle vendite anche con la barra in fondo all'indirizzo; il Go risponde con il suo 404
+   (`faccia` non accetta i percorsi con la barra finale, come per le altre pagine). Viene dalla 148, non dalla 149.
+   **Raccomandazione:** controllare se lo stesso vale per le altre pagine dello standalone (`/handovers/`, `/settings/`…)
+   e decidere una regola unica (redirect alla pagina senza barra o la pagina stessa); in lista, non corretto.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

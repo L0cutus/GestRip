@@ -520,7 +520,20 @@ del browser e non si fotografano: il capitolo le cita.
 - «%» e «_» si cercano come sono scritti (non fanno da jolly).
 - Senza vendite: «Nessuna vendita registrata.»; con un filtro che non trova niente: «Nessuna vendita per questi filtri.».
 - Le vendite nel cestino non compaiono nel registro.
-- *(da fare: 149 e 150)* aprire una vendita dal registro e «Nuova bozza».
+- *(da fare: 150)* «Nuova bozza».
+
+## Vendite: la scheda di una vendita (slice 149) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Si tocca una riga del registro e la vendita si apre **sotto il registro**, sulla stessa pagina; l'indirizzo è quello
+  della vendita (`/sales/12`), quindi si può salvare o mandare. Per titolare e dipendente.
+- Il riquadro mostra il numero del documento (o «Bozza non emessa»), stato · data · canale, l'articolo, la matricola,
+  il prezzo (quello importato com'era scritto, se c'è), «Garanzia: N mesi», l'acquirente con indirizzo, email, telefono
+  e identificativo fiscale, le note interne e, per una vendita chiusa, la data e il motivo della chiusura.
+- Sotto, l'elenco delle revisioni («Revisione 1 · data · articolo»); una revisione con il link revocato dice «Link
+  revocato il …» e il motivo. Per ora si legge soltanto: modificare, emettere, chiudere, revocare e stampare arrivano
+  con le slice dopo.
+- «← Indietro» in cima torna al registro con gli stessi filtri e la stessa pagina.
+- Una vendita che non c'è (o nel cestino): si torna al registro con «Vendita non trovata.».
 
 ## Accesso (T1, da recuperare)
 

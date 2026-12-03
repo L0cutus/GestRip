@@ -23,34 +23,37 @@ import (
 //     modulo è un GET che va qui, e qui un 302 porta all'indirizzo del registro con i soli filtri letti e non vuoti,
 //     dalla prima pagina, così l'indirizzo è quello dello standalone. Un modulo senza la mappa filters[…] torna al
 //     registro senza filtri (lo standalone ignora l'evento);
-//   - i link di ogni riga (/sales/{id} con i filtri) e «Nuova bozza» (/sales/nuova con i filtri) si disegnano solo
-//     quando le loro rotte ci sono (slice 149 e 150), come le voci del menu: mai un link verso un 404;
-//   - il riquadro della vendita sotto il registro (la bozza vuota di :index, il dettaglio di :show) arriva con la 149 e
-//     la 150: qui il registro è in sola lettura.
+//   - ogni riga è un link alla sua scheda (/sales/{id}, slice 149, vendita_scheda.go) con i filtri e la pagina;
+//     «Nuova bozza» (/sales/nuova con i filtri) si disegna solo quando la sua rotta c'è (slice 150), come le voci del
+//     menu: mai un link verso un 404;
+//   - il riquadro della vendita sotto il registro: il dettaglio di :show è della 149 (vendita_scheda.go), la bozza
+//     vuota di :index arriva con la 150.
 
 const (
 	rottaRegistroVendite = "/sales"
 	rottaFiltraVendite   = "/sales/filtra"
-	// Le rotte della scheda (149) e della bozza nuova (150): i loro link compaiono quando le rotte ci sono.
+	// La rotta della scheda (149) e quella della bozza nuova (150): «Nuova bozza» compare quando la sua rotta c'è.
 	patternSchedaVendita = "GET /sales/{id}"
 	patternNuovaVendita  = "GET /sales/nuova"
 	msgNessunaVendita    = "Nessuna vendita registrata."
 	msgNessunaPerFiltri  = "Nessuna vendita per questi filtri."
 )
 
-// Vendite sono le vendite della faccia interna (internal/vendite): per ora il registro.
+// Vendite sono le vendite della faccia interna (internal/vendite): il registro e il dettaglio di una vendita (la scheda).
 type Vendite interface {
 	Registro(ctx context.Context, f vendite.Filtri) (vendite.Registro, error)
+	Dettaglio(ctx context.Context, id int64) (vendite.Scheda, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
 type rigaVenditaVista struct {
 	ID                                                        int64
 	Codice, Data, Stato, Prezzo, Articolo, Acquirente, Canale string
-	Href                                                      string // "" senza la scheda (149)
+	Href                                                      string // la scheda con il registro (selection/1)
 }
 
 type datiVendite struct {
+	Indietro               string // «← Indietro» (#sale-back) della scheda, "" sul registro
 	NuovaBozza             string // l'indirizzo di «Nuova bozza», "" senza la rotta (150)
 	Cerca, DataDa, DataA   string
 	Stati, Canali          []opzione
@@ -58,13 +61,16 @@ type datiVendite struct {
 	Righe                  []rigaVenditaVista
 	Vuoto                  string // il messaggio dell'elenco vuoto, "" con righe
 	Pagina, Pagine         int64
-	Precedente, Successiva string // "" senza
+	Precedente, Successiva string              // "" senza
+	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil sul registro
+	selezione              []coppiaQuery       // selection/1: i filtri letti alla pagina mostrata
 }
 
-// registraVendite mette il registro e il suo modulo dei filtri, per tutto il personale.
+// registraVendite mette il registro, il suo modulo dei filtri e la scheda, per tutto il personale.
 func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET "+rottaRegistroVendite, personale, f.registroVendite)
 	f.rotta(mux, "GET "+rottaFiltraVendite, personale, f.filtraVendite)
+	f.rottaConGuscio(mux, patternSchedaVendita, personale, f.schedaVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.
@@ -116,6 +122,12 @@ func conQuery(percorso string, q []coppiaQuery) string {
 	return percorso + "?" + codificaQuery(q)
 }
 
+// filtriDellIndirizzo sono i filtri del registro letti dall'indirizzo della richiesta (normalize/1).
+func filtriDellIndirizzo(r *http.Request) vendite.Filtri {
+	q := r.URL.RawQuery
+	return filtriVendite(func(nome string) (string, bool) { return testoPlug(q, nome) })
+}
+
 // registroVendite è GET /sales (handle_params :index e render/1 di SalesLive, la parte del registro).
 func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 	if f.vendite == nil {
@@ -123,17 +135,26 @@ func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
-	q := r.URL.RawQuery
-	reg, err := f.vendite.Registro(r.Context(), filtriVendite(func(nome string) (string, bool) { return testoPlug(q, nome) }))
+	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
 		f.registro.Error("registro delle vendite non letto")
 		Errore(w, r)
 		return
 	}
+	f.mostraCon(w, r, "vendite", http.StatusOK, "", d)
+}
+
+// datiRegistroVendite è refresh/1 di SalesLive: il registro con i filtri dati, come lo disegna la pagina.
+func (f *facciaWeb) datiRegistroVendite(ctx context.Context, filtri vendite.Filtri) (datiVendite, error) {
+	reg, err := f.vendite.Registro(ctx, filtri)
+	if err != nil {
+		return datiVendite{}, err
+	}
 	fl := reg.Filtri
 	d := datiVendite{Cerca: fl.Cerca, DataDa: fl.DataDa, DataA: fl.DataA, Totale: reg.Totale, Pagina: fl.Pagina, Pagine: reg.Pagine}
 	// Ogni link che lascia il registro porta il registro con sé (selection/1): i filtri, alla sua pagina.
 	selezione := parametriRegistro(fl, fl.Pagina)
+	d.selezione = selezione
 	if f.haRotta(patternNuovaVendita) {
 		d.NuovaBozza = conQuery(rottaRegistroVendite+"/nuova", selezione)
 	}
@@ -145,15 +166,12 @@ func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 	for _, c := range vendite.Canali() {
 		d.Canali = append(d.Canali, opzione{Valore: c, Etichetta: c, Scelta: fl.Canale == c})
 	}
-	scheda := f.haRotta(patternSchedaVendita)
 	for _, x := range reg.Righe {
 		v := rigaVenditaVista{ID: x.ID, Codice: x.Codice(), Data: x.DataVendita, Stato: vendite.EtichettaStato(x.Stato), Prezzo: x.Prezzo(),
-			Articolo: x.Descrizione, Acquirente: x.Acquirente, Canale: x.Canale}
+			Articolo: x.Descrizione, Acquirente: x.Acquirente, Canale: x.Canale,
+			Href: conQuery(rottaRegistroVendite+"/"+strconv.FormatInt(x.ID, 10), selezione)}
 		if v.Codice == "" {
 			v.Codice = "Bozza"
-		}
-		if scheda {
-			v.Href = conQuery(rottaRegistroVendite+"/"+strconv.FormatInt(x.ID, 10), selezione)
 		}
 		d.Righe = append(d.Righe, v)
 	}
@@ -169,7 +187,7 @@ func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 	if fl.Pagina < reg.Pagine {
 		d.Successiva = conQuery(rottaRegistroVendite, parametriRegistro(fl, fl.Pagina+1))
 	}
-	f.mostraCon(w, r, "vendite", http.StatusOK, "", d)
+	return d, nil
 }
 
 // filtraVendite è GET /sales/filtra (l'evento filter): 302 a SaleIndex.address/1 dei campi filters[…], cioè i filtri

@@ -262,9 +262,11 @@ var tabellaPermessi = []struct {
 	{"evento reverse (EmergencyLive)", "", soloTitolare, "EME-12", "Solo il titolare può stornare una riga."},
 	{"evento delete (EmergencyLive)", "", soloTitolare, "EME-13", "Solo il titolare può eliminare una riga."},
 	// Il registro delle vendite (slice 148): live /sales (SalesLive :index) nella live_session :authenticated, per tutto il
-	// personale; il modulo dei filtri (l'evento filter) è un GET che porta all'indirizzo del registro.
+	// personale; il modulo dei filtri (l'evento filter) è un GET che porta all'indirizzo del registro. La scheda (slice
+	// 149): live /sales/:id (SalesLive :show), nella stessa live_session.
 	{"live /sales (SalesLive :index)", "GET /sales", personale, "VEN-01", ""},
 	{"evento filter (SalesLive)", "GET /sales/filtra", personale, "VEN-02", ""},
+	{"live /sales/:id (SalesLive :show)", "GET /sales/{id}", personale, "VEN-03", ""},
 	{"evento save di una vendita emessa (SalesLive, revisione)", "", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
 	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
 	{"evento delete di una bozza (SalesLive)", "", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
