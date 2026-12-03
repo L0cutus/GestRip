@@ -327,6 +327,19 @@ async function bustaNuova(page, base, {cliente, descrizione, ricevuta}) {
   return Number(new URL(page.url()).pathname.split('/').pop());
 }
 
+// preparaCestino crea una busta del manuale e la butta nel cestino dalla scheda («🗑 Sposta nel cestino», la domanda si
+// accetta), e ne dà l'id. Una volta per giro: la pagina «🗑 Cestino» e il registro attività del capitolo 12 la leggono.
+let cestinoManuale = null;
+async function preparaCestino(page, base) {
+  if (cestinoManuale) return cestinoManuale;
+  const id = await bustaNuova(page, base, {cliente: 'Cliente del manuale', descrizione: 'Collana da accorciare di due centimetri'});
+  page.once('dialog', d => d.accept());
+  await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/repairs/')), page.locator('#trash-repair').click()]);
+  await page.locator('.flash-info', {hasText: 'Busta spostata nel cestino.'}).waitFor();
+  cestinoManuale = id;
+  return id;
+}
+
 // preparaStima crea le 22 buste pronte (da 4 a 14 giorni dalla ricezione, tutte in bottega) e una busta in lavorazione
 // con «Giorni in più» 4, di cui dà l'id. La stima resta spenta (come dopo un import), il supplemento 7-8. Una volta per giro.
 async function preparaStima(page, base) {
@@ -701,6 +714,39 @@ const RICETTE = {
     await page.locator('#backup-remote-pubkey').evaluate(el => {
       el.value = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChiaveInventataDelManualeNonVera0000000000 gestrip-apparecchio';
     });
+  },
+  // --- capitolo 12, il cestino e la conservazione delle foto (slice 146) ---
+  // Il banco non ha la chiavetta né i lavori automatici: niente riga a finestra scaduta con «Elimina definitivamente» e
+  // niente avvisi della conservazione nel registro (restano a parole nel capitolo). Le domande di conferma sono finestre
+  // del browser: non si fotografano.
+  // La pagina «🗑 Cestino» con la busta del manuale appena buttata; «cestinato il» con l'ora scritta fissa.
+  'cestino-pagina': async (page, {base}) => {
+    const id = await preparaCestino(page, base);
+    await vai(page, base, '/cestino');
+    await page.locator(`#trash-repair-${id}`).waitFor();
+    await fissaOra(page, 'main');
+  },
+  // Impostazioni → «Cestino» così com'è (30 giorni se nessuno li ha cambiati).
+  'cestino-durata': async (page, {base}) => {
+    await vai(page, base, '/settings/cestino');
+    await page.locator('#trash-form').waitFor();
+  },
+  // Impostazioni → «Foto» («Ritenzione foto») così com'è (12 e 24 mesi).
+  'conservazione-foto': async (page, {base}) => {
+    await vai(page, base, '/settings/retention-foto');
+    await page.locator('#photo-retention-form').waitFor();
+  },
+  // Il registro attività filtrato su repair.trashed: la riga della busta del manuale. L'ora (con i secondi) si scrive fissa.
+  'registro-cestino': async (page, {base}) => {
+    await preparaCestino(page, base);
+    await vai(page, base, '/audit?action=repair.trashed');
+    await page.locator('#audit-table tbody tr').first().waitFor();
+    await page.locator('#audit-table').evaluate((el, fisso) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        n.textContent = n.textContent.replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/g, fisso);
+      }
+    }, `${GIORNO_FISSO} ${ORA_FISSA}:00`);
   },
   // «Assistente e dettatura» come la prepara chi installa: i due servizi sulla stessa macchina (127.0.0.1) con una chiave
   // inventata, salvata (la casella resta vuota), e qualche parola del negozio. Per ultima: dopo, il dettato non risponde più.

@@ -12,7 +12,9 @@ Le oreficerie e i lotti (slice 086–093) sono passati nel capitolo 09 con la sl
 per altri capitoli è nelle sezioni «Oreficerie, per i capitoli 01, 02 e 07», «Profilo del negozio (slice
 087)» e «Promemoria automatici (slice 094–098)». Il backup e il ripristino (slice 119–131) sono nel capitolo 11 con
 la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
-della sezione «Backup: figure mancanti».
+della sezione «Backup: figure mancanti». Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
+sono passati nel capitolo 12 con la slice 146; restano le figure della sezione «Cestino e conservazione: figure
+mancanti».
 
 ## Numero della busta ed etichette *(da fare: messaggi; capitoli 01 e 02)*
 
@@ -82,90 +84,6 @@ della sezione «Backup: figure mancanti».
 - I vecchi link firmati funzionano solo se all'installazione è stato copiato il segreto della vecchia
   app (capitolo dell'amministrazione, *da fare con l'installer, T5*); senza, funzionano solo quelli con
   la password breve.
-- (135) Il vecchio link di una busta eliminata non apre mai un'altra busta con lo stesso numero senza
-  gli zeri: il link di «0046/26» apre solo la busta che all'import era «0046/26»; se quella busta non
-  c'è più, il cliente legge «Riparazione non disponibile». Vale anche per le foto e per i vecchi link
-  degli artigiani. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
-- (136) «🗑 Sposta nel cestino», in fondo alla scheda, per titolare e dipendente: chiede «Spostare la busta N nel
-  cestino? Resta recuperabile per X giorni.» e torna alla lista con «Busta spostata nel cestino.». La busta sparisce
-  da liste, ricerca, contatori, campanella, briefing e promemoria, e il suo link del cliente non si apre più. Il suo
-  dettato raccolto si cancella subito e **non torna** con il ripristino; quelli delle buste arrivate già nel cestino
-  con il passaggio se ne vanno al primo giro della notte dopo il primo backup verificato. *(Per il capitolo 12
-  «Cestino e conservazione delle foto», 146.)*
-- (137) La pagina «🗑 Cestino» (menu ☰, per titolare e dipendente): le buste buttate, dalla più recente, con
-  numero, descrizione, stato, quando sono state cestinate e i giorni che restano (contati sul calendario del negozio;
-  a zero «Finestra scaduta», ma la busta resta lì, intera). Vuota dice «Il cestino è vuoto.». «↩ Ripristina» chiede
-  «Riportare questo elemento fra quelli attivi?» e dice «Ripristinato.»: la busta torna com'era in liste, ricerca e
-  contatori, anche dopo la finestra; il dettato raccolto e le notifiche Telegram spente non tornano. *(Per il
-  capitolo 12 «Cestino e conservazione delle foto», 146.)*
-- (138) Impostazioni › «Cestino» (solo il titolare): «Giorni di recupero», da 1 a 365, 30 se non lo cambi. «Salva»
-  dice «Impostazioni salvate.» (anche se il numero è lo stesso: il registro attività lo annota) e da subito la pagina
-  «🗑 Cestino» e la domanda di «Sposta nel cestino» usano il numero nuovo; fuori dai limiti «deve essere fra 1 e 365
-  giorni» e non cambia niente. Cambiare i giorni non cancella niente: cambia solo quando una busta diventa
-  eliminabile. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
-- (139, il motore; la pagina è della 140) Eliminare per sempre una busta dal cestino si può solo a finestra scaduta e
-  solo se c'è un **backup verificato sulla chiavetta fatto dopo** che la busta è finita nel cestino, con l'archivio
-  ancora sulla chiavetta e identico. Altrimenti uno di quattro messaggi: «La finestra non è ancora scaduta.», «Serve un
-  backup verificato dopo il cestinamento.», «Il backup verificato precede il cestinamento.» (aspetta il backup della
-  notte), «Il backup non è verificabile.» (chiavetta tolta, archivio cambiato, orologio che non torna). Va via tutto
-  quello che riguarda la busta (foto, firme, messaggi, avvisi in coda, Telegram, dettato), e il cliente se non ha altre
-  buste (anche nel cestino), con la sua opposizione alla raccolta dei dettati; le righe del registro di emergenza
-  restano, senza la busta. Dopo un ripristino da un backup la copia non può eliminare niente finché non fa un backup
-  suo. *(Per il capitolo 12 «Cestino e conservazione delle foto», 146.)*
-- (140, la pagina) In «🗑 Cestino» il pulsante rosso «Elimina definitivamente» compare **solo al titolare** e solo sulle
-  righe a finestra scaduta («Finestra scaduta», zero giorni); chiede «Eliminare definitivamente questo elemento? Un
-  backup verificato è obbligatorio e l'operazione non può essere annullata.» e, se riesce, la riga sparisce con
-  «Eliminato definitivamente.». Oltre ai quattro messaggi della 139: «È in corso un backup: riprova fra qualche
-  minuto.» (il backup sta leggendo l'archivio da più di 30 secondi) e «Questa busta ha un file con un nome non valido e
-  non si può eliminare. Avvisa chi ti segue il programma.» (dati importati rovinati). La busta resta nel cestino. Il
-  dipendente non vede il pulsante. *(Per il capitolo 12, 146; schermata della riga con il pulsante.)*
-- (141) Impostazioni › «Foto» (solo il titolare), pagina «Ritenzione foto»: «Comprimi dopo (mesi)» (12 se non lo
-  cambi) e «Elimina dopo (mesi)» (24), contati dalla chiusura della busta, fra 1 e 120; la cancellazione deve essere
-  maggiore della compressione («deve essere maggiore della soglia di compressione»). «Salva» dice «Politica salvata.»
-  (il registro attività annota ogni salvataggio, con i valori di prima e quelli nuovi). Valgono solo per le foto delle
-  buste chiuse e mai senza un backup verificato; firme, documenti e foto delle vendite non si toccano. Cambiare i mesi non
-  comprime né cancella niente subito: lo fa il giro della notte (142, 143). *(Per il capitolo 12 «Cestino e
-  conservazione delle foto», 146.)*
-- (142) La cancellazione delle foto vecchie, da sola, una volta al giorno: le foto delle buste consegnate, annullate o
-  chiuse da «Elimina dopo (mesi)» (24 di base, contati dal giorno della chiusura; chiusa il 29 febbraio → il 28 febbraio)
-  se ne vanno per sempre, solo se c'è un backup verificato sulla chiavetta fatto dopo l'ultima modifica della foto e
-  della busta. Una busta riaperta riparte da zero quando si richiude; le buste nel cestino non si toccano. Senza backup
-  (chiavetta tolta, copia appena ripristinata) non si cancella niente e si riprova. Dopo il passaggio dal vecchio
-  programma i 24 mesi contano dal giorno dell'import, quindi per due anni non sparisce niente. Se il valore salvato di
-  «Elimina dopo (mesi)» è rovinato non si cancella niente e il registro attività lo dice, una volta al giorno, con la
-  riga «Conservazione delle foto: il valore salvato di «Elimina dopo (mesi)» non è valido, quindi oggi nessuna foto è
-  stata cancellata. Apri Impostazioni → Foto e salva di nuovo.»: basta risalvare la pagina «Foto». Ogni foto cancellata resta nel registro attività (repair.photo_retention_deleted). *(Per il capitolo 12, 146.)*
-- (143) La compressione delle foto, nello stesso giro di ogni giorno: le foto delle buste chiuse da «Comprimi dopo
-  (mesi)» (12 di base) si riscrivono più leggere, nello stesso formato (JPEG, PNG o WebP), con il lato lungo al più
-  1280 pixel e senza dati nascosti (posizione, modello del telefono); una foto che non diventa più leggera resta com'è.
-  Si vedono ancora bene a schermo, ma non si possono più ingrandire come l'originale. Vale la stessa regola del backup
-  della cancellazione: senza un backup verificato più recente non si comprime niente, e l'originale resta dentro quel
-  backup per qualche settimana. Una foto si comprime una volta sola (anche quelle già compresse dal vecchio programma).
-  Se «Elimina dopo (mesi)» è rovinato la compressione va avanti lo stesso. Ogni foto compressa resta nel registro
-  attività (repair.photo_compressed, con i byte di prima e di dopo). *(Per il capitolo 12, 146.)*
-- (144) I file che nessuno usa più, nello stesso giro di ogni giorno: quando si toglie una foto dalla scheda
-  («Elimina foto») sparisce subito dalla busta, ma il suo file resta sul disco finché non c'è un backup verificato
-  sulla chiavetta fatto dopo che quel file è stato salvato; poi va via da solo (così, se ci si è sbagliati, la foto è
-  ancora dentro quel backup per qualche settimana). Lo stesso per i file rimasti senza busta da un caricamento o da una
-  compressione non finiti. Un file usato da qualcosa (un'altra busta, una firma, una vendita, il logo, un documento) non
-  si tocca mai. Senza backup, con la chiavetta tolta o dopo un ripristino non va via niente; se «Elimina dopo (mesi)» è
-  rovinato non va via niente finché non si risalva la pagina «Foto». Ogni file tolto resta nel registro attività
-  (media.orphan_queued). *(Per il capitolo 12, 146.)*
-- (144b) Una foto che non si riesce a comprimere perché il suo file manca o è rovinato, o perché non è una foto valida,
-  non blocca più le altre: si salta, resta com'è (quel giorno non si comprime; a fine conservazione si cancella come le
-  altre) e il registro attività lo dice con la riga «Conservazione delle foto: una foto di questa busta non si è potuta
-  comprimere (…), quindi oggi è stata saltata e resta com'è. Si riprova domani; se l'avviso torna, avvisa chi ti segue
-  il programma.» (sulla busta, al più una volta al giorno per foto). Lo stesso per un file non più usato che è rovinato o sparito: «… quindi oggi non è
-  stato tolto. Si riprova domani; …». Se l'avviso torna ogni giorno, la foto va guardata da chi segue il programma.
-  *(Testi provvisori, da confermare con Stefano; per il capitolo 12, 146.)*
-- (144b-bis) Se mancano molti file delle foto (l'archivio è vuoto o il disco delle foto non è collegato), la
-  conservazione non scrive un avviso per foto: si ferma, non toglie niente, e il registro attività lo dice una volta al
-  giorno con la riga «Conservazione delle foto: mancano molti file delle foto, come se l'archivio fosse vuoto o il disco
-  delle foto non fosse collegato, quindi oggi la conservazione si è fermata e le foto restano come sono. Si riprova
-  domani; controlla il disco e, se l'avviso torna, avvisa chi ti segue il programma.» Succede da 5 file mancanti se sono
-  almeno la metà di quelli che la conservazione doveva guardare quel giorno, o comunque da 50, e sempre se la cartella
-  delle foto non c'è, è vuota, o mancano più della metà delle foto vecchie che controlla a campione. I file già segnalati come mancanti nei giorni prima non contano più: hanno il loro avviso
-  ogni giorno, ma non fermano la conservazione. Il giorno dopo riprova da capo. *(Testo provvisorio, da confermare con Stefano; per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I
@@ -389,7 +307,7 @@ dove nasce la cosa:
 - *(capitolo 07)* Il pulsante «📲 Avvisa oreficeria» della scheda e «Azzera l'avviso»: il capitolo 09 li cita
   per le buste che non entrano in un lotto perché già avvisate.
 
-## Profilo del negozio (slice 087 e D-97) *(per il capitolo 12 Amministrazione)*
+## Profilo del negozio (slice 087 e D-97) *(per il capitolo 13 Amministrazione)*
 
 - Impostazioni › «Negozio» (la prima scheda, solo il titolare) ha i dati del negozio che finiscono su
   ricevute, schede PDF, report, messaggi ai clienti, informativa privacy e piè della pagina del lotto delle
@@ -414,7 +332,7 @@ dove nasce la cosa:
   «Negozio», non il nome del profilo: lo porta la tappa T4.15. Nella scheda «Negozio» per ora c'è solo il
   profilo; le altre impostazioni del negozio arrivano con le prossime slice.
 
-## Esportazione dei dettati (slice 117) *(per il capitolo 12 Amministrazione)*
+## Esportazione dei dettati (slice 117) *(per il capitolo 13 Amministrazione)*
 
 - Il comando `gestrip esporta-dettati [-db FILE] FILE.jsonl` si lancia a mano sul computer dove gira GestRip; lo
   lancia chi gestisce l'installazione. Il database usato è `/var/lib/gestrip/gestrip.db`; con `-db FILE` se ne
@@ -567,6 +485,21 @@ che servirebbe. Si aggiungono quando il banco lo avrà.
   chiavetta configurata, quindi il riquadro non compare.
 - **Il riquadro giallo «⚠ Questa è una copia isolata» e la pagina «Conferma del ripristino»:** servirebbe un
   ripristino vero sul banco.
+
+## Cestino e conservazione: figure mancanti (slice 146) *(capitolo 12)*
+
+Due figure del capitolo 12 non ci sono, perché il banco non ha quello che servirebbe. Si aggiungono quando il banco lo
+avrà; intanto il capitolo le descrive a parole.
+
+- **Una riga del cestino con «Finestra scaduta» e «Elimina definitivamente»**, ed eventualmente il rifiuto «Serve un
+  backup verificato dopo il cestinamento.» dopo il clic: sul banco una busta buttata durante il giro ha ancora tutti i
+  giorni della finestra (al minimo 1), e niente dice che i dati sintetici abbiano buste importate già scadute.
+- **Una riga d'avviso della conservazione nel registro attività** (per esempio quella della D-130): sul banco i dati
+  vengono da un import e non c'è la chiavetta dei backup, quindi la conservazione si ferma prima di guardare le foto e
+  non scrive avvisi.
+
+Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
+del browser e non si fotografano: il capitolo le cita.
 
 ## Accesso (T1, da recuperare)
 

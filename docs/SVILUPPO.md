@@ -4186,7 +4186,8 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   sintetico; scrive solo in `esito/manuale` dell'istanza. Ogni voce gira in un contesto nuovo (login
   compreso), nell'ordine dell'elenco: l'ordine conta, perché alcune ricette cambiano i dati (sceglie le
   code finte in «Stampanti», crea una busta con le foto, carica tre foto sulla 5/26, manda un foglio
-  di etichette alla coda finta, firma la 6/26). Le foto sono disegni generati nello script.
+  di etichette alla coda finta, firma la 6/26, butta nel cestino una busta nuova del manuale per il capitolo 12). Le
+  foto sono disegni generati nello script.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.

@@ -71,7 +71,8 @@ Ogni notte alle **02:30** (ora italiana) se non la cambi, **tutti i giorni**, an
    integro e che abbia le stesse righe del momento del backup. Solo allora il backup conta come buono;
 3. tiene sulla chiavetta gli ultimi **7 backup giornalieri** e, per le **4 settimane** prima, un backup a
    settimana; gli altri suoi archivi li cancella. Cancella solo dopo che il backup nuovo è controllato, mai
-   l'ultimo buono, mai file messi lì da altri;
+   l'ultimo buono, mai file messi lì da altri. Vuol dire che una busta eliminata per sempre resta nei backup per
+   circa 5 settimane, poi non c'è più (capitolo 12);
 4. se la copia remota è configurata, manda lo stesso backup sul server (vedi più avanti).
 
 Cosa succede quando qualcosa non va per il verso giusto:
@@ -413,7 +414,11 @@ Dopo il riavvio:
   di ripristino; quando è riuscito il riquadro si spegne;
 - i link già mandati ai clienti (conferma o disattivazione dell'email) e agli artigiani continuano a funzionare,
   e anche i QR delle garanzie;
-- chi era collegato deve rientrare.
+- chi era collegato deve rientrare;
+- **il titolare controlla il cestino e la lista:** le buste eliminate per sempre dopo il backup ripristinato
+  tornano (di solito nel cestino) e vanno eliminate di nuovo, soprattutto quelle eliminate su richiesta del
+  cliente ([capitolo 12](12-cestino-e-conservazione-delle-foto.md), «Ripristino da un backup dopo
+  un'eliminazione»).
 
 ## Da sapere
 
@@ -424,6 +429,10 @@ Dopo il riavvio:
   identico: se la chiavetta viene tolta o cambiata, le cancellazioni si fermano di nuovo. Il ripristino svuota
   lo storico dei backup: dopo un ripristino di quei dati le cancellazioni aspettano il primo backup sulla
   chiavetta della macchina nuova.
+- **Cestino e foto vecchie.** La stessa regola vale per eliminare per sempre una busta dal cestino e per la
+  compressione e la cancellazione delle foto vecchie: perché serve il backup della notte, per quanto una busta
+  eliminata resta nei backup e cosa controllare dopo un ripristino sono nel
+  [capitolo 12](12-cestino-e-conservazione-delle-foto.md).
 - **Un file portato da fuori non sblocca niente:** `gestrip verifica-backup` controlla un file ma non lo segna fra
   i backup.
 - **Foto rovinate:** se il backup trova sul disco una foto il cui contenuto non è più quello salvato, il backup

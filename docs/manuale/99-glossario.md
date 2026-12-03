@@ -18,6 +18,10 @@ busta di un'oreficeria che è in un lotto aperto lo riceve con il lotto (capitol
 sulla chiavetta dei backup e, se configurata, sulla copia remota. Chi ha un backup e la chiave dei backup apre
 tutto: va custodito come una credenziale (capitolo 11).
 
+**Backup verificato.** Un backup sulla chiavetta che il programma ha riaperto e controllato tutto dopo averlo
+fatto. Solo un backup verificato, ancora sulla chiavetta e identico, permette di eliminare una busta per sempre e di
+comprimere o cancellare le foto vecchie (capitoli 11 e 12).
+
 **Barretta della coda.** La striscia in basso nelle pagine di GestRip che mostra le foto di
 «Nuova riparazione» mentre salgono, una riga per busta (capitolo 3).
 
@@ -33,6 +37,10 @@ all'oreficeria. La scheda la chiama anche «busta conto terzi» (capitolo 9).
 
 **Canale.** Chi, fuori dal negozio, può vedere una foto: il cliente, l'orefice o l'artigiano. Si
 sceglie con i pulsanti sotto ogni foto.
+
+**Cestino («🗑 Cestino»).** La pagina del menu ☰ dove vanno le buste buttate con «🗑 Sposta nel cestino». Una busta
+nel cestino sparisce dalla lista, dalla ricerca e dai contatori, ma è intera: si ripristina con «↩ Ripristina» finché
+il titolare non la elimina per sempre (capitolo 12).
 
 **Chiave dei backup.** La chiave che apre i backup: una riga che comincia con «AGE-SECRET-KEY-». Il programma la
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
@@ -55,6 +63,10 @@ Restano nel telefono finché non sono salite.
 **Coda di stampa.** Il nome con cui il computer conosce una stampante, per esempio «Etichette_QR». È
 il nome che compare nella scheda «Stampanti».
 
+**Compressione delle foto.** Il lavoro di ogni giorno che riscrive più leggere le foto delle buste chiuse da
+«Comprimi dopo (mesi)» (12 se non lo cambi): stesso formato, lato lungo al massimo 1280 pixel, senza i dati nascosti
+del telefono (capitolo 12).
+
 **Compro Oro.** Il tipo di busta per gli oggetti da valutare per l'acquisto, con i suoi stati
 («In valutazione», «Valutata», «Perfezionata», «Chiusa», «Annullata»).
 
@@ -62,6 +74,10 @@ il nome che compare nella scheda «Stampanti».
 «Consegna entro», in «Nuova riparazione» «Consegna prevista», sulla scheda PDF «Data consegna
 prevista» e sulla ricevuta «PREVISTA»; se manca, la ricevuta scrive «Da concordare». Si toglie con
 «Togli data».
+
+**Conservazione delle foto.** Quello che il programma fa da solo, una volta al giorno, con le foto delle buste chiuse:
+le comprime dopo 12 mesi e le cancella dopo 24 (i mesi si cambiano in Impostazioni → «Foto»), solo con un backup
+verificato. Toglie anche i file orfani. Firme, documenti e foto delle vendite non si toccano (capitolo 12).
 
 **Console.** La finestra dell'apparecchio dove si scrivono i comandi, per esempio `gestrip backup`. La usa chi
 gestisce l'installazione, non il personale (capitolo 11).
@@ -94,6 +110,10 @@ del modulo con «✦ Estrai con AI». Non salva niente: la busta si crea con «G
 **Dipendente.** Chi lavora in negozio con un accesso di dipendente. Fa quasi tutto; alcune cose sono
 solo del titolare.
 
+**Eliminazione definitiva.** «Elimina definitivamente» nella pagina «🗑 Cestino»: cancella per sempre una busta, con
+foto, firme e messaggi. La può fare solo il titolare, solo a finestra scaduta e solo con un backup verificato fatto
+dopo che la busta è andata nel cestino. Non si annulla (capitolo 12).
+
 **Etichetta busta.** L'etichetta di 76×127 mm con numero, codice QR e dati della busta, da attaccare
 alla busta di carta.
 
@@ -102,6 +122,14 @@ nella forma «0045/26», stampate a fogli prima che servano.
 
 **File dell'apparecchio.** Il file di configurazione che chi installa scrive sull'apparecchio: dice, tra l'altro,
 dov'è la chiavetta dei backup. Non viaggia con il backup: su una macchina nuova si riscrive (capitolo 11).
+
+**File orfano.** Un file di una foto che nessuna busta, firma, vendita o documento usa più, per esempio dopo «Elimina
+foto». Resta sul disco finché non c'è un backup verificato fatto dopo che il file era stato salvato, poi la
+conservazione delle foto lo toglie (capitolo 12).
+
+**Finestra del cestino.** I giorni in cui una busta buttata resta recuperabile: i «Giorni di recupero» di Impostazioni
+→ «Cestino», 30 se non li cambi, contati dal giorno in cui la busta è andata nel cestino. A zero la pagina dice
+«Finestra scaduta»: la busta resta lì, ma il titolare la può eliminare per sempre (capitolo 12).
 
 **Firma di consegna.** La firma del cliente al ritiro, fatta sul riquadro della pagina di firma. La
 firma registra anche la consegna della busta.
@@ -189,6 +217,10 @@ accende il titolare in «Assistente e dettatura», si spegne da sola dopo 500 bu
 **Registrata il.** Il giorno e l'ora in cui la busta è stata salvata in GestRip. La scheda lo mostra
 solo quando non è lo stesso giorno della data ricezione.
 
+**Registro attività.** La pagina del menu ☰, solo del titolare, con le operazioni delle persone e dei lavori
+automatici: quando, chi, quale azione, su cosa, con quale esito. Lì compaiono anche gli avvisi della conservazione
+delle foto (capitolo 12).
+
 **Reinvio.** Il messaggio di un lotto già inviato, rimandato all'oreficeria dallo storico dei lotti con
 «Prepara di nuovo il messaggio». Si registra solo quando si apre WhatsApp (capitolo 9).
 
@@ -198,7 +230,8 @@ solo quando non è lo stesso giorno della data ricezione.
 
 **Ripristino.** Rimettere i dati di un backup su un apparecchio nuovo, con il comando `gestrip restore` (o
 `gestrip ripristina`) e la chiave dei backup. I dati partono come copia isolata finché il titolare non conferma
-scrivendo CONFERMO (capitolo 11).
+scrivendo CONFERMO (capitolo 11). Da non confondere con «↩ Ripristina» della pagina «🗑 Cestino», che riporta
+fra le buste attive una busta buttata nel cestino (capitolo 12).
 
 **Riquadro rosso dei backup.** Il riquadro «⚠ Backup: c'è un problema» in cima alle pagine, che solo il titolare
 vede finché un problema dei backup resta (capitolo 11).
