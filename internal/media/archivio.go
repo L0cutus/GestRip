@@ -315,3 +315,56 @@ func Estensione(b []byte) string {
 	}
 	return ""
 }
+
+// I motivi di GuastoDelFile, nei dati degli avvisi della conservazione delle foto (slice 144b, D-134).
+const (
+	// GuastoMancante: il file non c'è (la cartella dell'archivio sì).
+	GuastoMancante = "file_missing"
+	// GuastoContenuto: il file c'è ma non è l'oggetto del suo nome: non un file normale, vuoto, oltre MaxByte o con
+	// un'altra impronta.
+	GuastoContenuto = "file_corrupt"
+)
+
+// GuastoDelFile dice, dopo un Leggi(k) non riuscito, se la colpa è del file k soltanto (D-134): ok true con il motivo
+// se il file manca (GuastoMancante) o se c'è ma non è l'oggetto del suo nome (GuastoContenuto). Ok false per tutto il
+// resto, che non dice niente di quel file e va trattato come oggi: una chiave non valida, la cartella dell'archivio che
+// manca o non è una cartella, un errore di sistema nel cercarlo, aprirlo o leggerlo (permessi, disco, troppi file
+// aperti), un file cambiato a metà, o un file che adesso si legge.
+//
+// È la stessa lettura di Leggi, rifatta passo per passo: un errore di sistema non si confonde con un file rovinato.
+func (a *Archivio) GuastoDelFile(k string) (motivo string, ok bool) {
+	if !ChiaveValida(k) {
+		return "", false
+	}
+	// Senza la cartella ogni file «manca»: non è colpa di nessun file (per esempio una cartella spostata).
+	if fi, err := os.Stat(a.dir); err != nil || !fi.IsDir() {
+		return "", false
+	}
+	p := filepath.Join(a.dir, k)
+	prima, err := os.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return GuastoMancante, true
+	}
+	if err != nil {
+		return "", false
+	}
+	if !prima.Mode().IsRegular() || prima.Size() < 1 || prima.Size() > MaxByte {
+		return GuastoContenuto, true
+	}
+	f, err := ApriInLettura(p)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = f.Close() }() // in sola lettura: niente da perdere
+	if aperto, err := f.Stat(); err != nil || !os.SameFile(prima, aperto) {
+		return "", false
+	}
+	b, err := io.ReadAll(io.LimitReader(f, MaxByte+1))
+	if err != nil || int64(len(b)) != prima.Size() {
+		return "", false // un errore di lettura, o il file cambiato a metà
+	}
+	if h := sha256.Sum256(b); hex.EncodeToString(h[:]) != k {
+		return GuastoContenuto, true
+	}
+	return "", false
+}

@@ -493,11 +493,12 @@ func TestGiroOrfaniCambiaNelFrattempo(t *testing.T) {
 			esegui(t, pe.d, `INSERT OR REPLACE INTO impostazioni (chiave, valore, aggiornata_il) VALUES ('photo_retention.delete_after_months', 'tanti', ?)`,
 				scadeIl.Format(db.FormatoIstante))
 		}, nil, nil, true, true},
+		// Dalla 144b (D-134) il file sparito si salta con un avviso (TestGiroOrfaniSaltaIlFileGuasto).
 		caso{"file tolto", func(t *testing.T, pe *provaElimina, k string, _ int64) {
 			if err := os.Remove(filepath.Join(pe.media, k)); err != nil {
 				t.Fatal(err)
 			}
-		}, ErrArchivioOrfani, media.ErrOggettoGuasto, false, true},
+		}, nil, nil, false, true},
 		caso{"backup nuovo", func(t *testing.T, pe *provaElimina, _ string, _ int64) {
 			pe.backupVero(t, "c.tar.age", adessoVero())
 		}, ErrBackupNonVerificabile, db.ErrProvaCambiata, true, true},
@@ -550,8 +551,9 @@ func TestGiroOrfaniCambiaNelFrattempo(t *testing.T) {
 }
 
 // inventario: RIP-S-55
-// Un file con il nome di una chiave ma con un altro contenuto (read_object/1 lo rifiuta) ferma il giro con il genere
-// «archivio», come lo standalone, e non va in coda; così una cartella media che non si legge.
+// Un file con il nome di una chiave ma con un altro contenuto (read_object/1 lo rifiuta) non va in coda: dalla 144b
+// (D-134) si salta con un avviso e il giro finisce, invece di fermarsi con il genere «archivio» come lo standalone (gli
+// altri casi in TestGiroOrfaniSaltaIlFileGuasto). Una cartella media che non si legge ferma ancora il giro.
 func TestGiroOrfaniArchivioGuasto(t *testing.T) {
 	t.Run("file guasto", func(t *testing.T) {
 		pe := provaEliminazione(t)
@@ -562,12 +564,14 @@ func TestGiroOrfaniArchivioGuasto(t *testing.T) {
 		}
 		pe.backupDopoIFile(t, "b.tar.age")
 		prima := pe.statoFoto(t)
-		n, err := pe.giroFoto(scadeIl)
-		var e *ErroreConservazioneFoto
-		if n != 0 || !errors.Is(err, ErrArchivioOrfani) || !errors.Is(err, media.ErrOggettoGuasto) || !errors.As(err, &e) || e.Genere() != "archivio" {
+		if n, err := pe.giroFoto(scadeIl); n != 0 || err != nil {
 			t.Fatalf("giro: %d, %v", n, err)
 		}
+		prima.Audit++ // l'avviso media.orphan_skipped
 		pe.fotoUguali(t, "file guasto", prima)
+		if conta(t, pe.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'media.orphan_skipped' AND id_risorsa = ?`, k) != 1 {
+			t.Error("avviso del file guasto")
+		}
 	})
 	t.Run("righe che usano i file illeggibili", func(t *testing.T) {
 		// Se non si sa chi usa i file (qui una tabella di media.Riferimenti che manca), niente va in coda e il giro è

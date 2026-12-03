@@ -117,6 +117,12 @@ func (b *Buste) orfaniInCoda(ctx context.Context, candidate []media.Oggetto, pro
 			fatto, err = b.accodaOrfano(ctx, o, *prova)
 			return err
 		})
+		// D-134: il file rovinato o sparito si salta con un avviso (fuori dai lucchetti) e il giro va avanti.
+		var s *saltata
+		if errors.As(err, &s) {
+			err = b.avvisaSaltata(ctx, AzioneOrfanoSaltato, "media_object", o.Chiave, 0, map[string]any{
+				"reason": s.motivo, "message": MsgOrfanoSaltato})
+		}
 		if err != nil {
 			return n, err
 		}
@@ -132,6 +138,10 @@ func (b *Buste) orfaniInCoda(ctx context.Context, candidate []media.Oggetto, pro
 func (b *Buste) accodaOrfano(ctx context.Context, o media.Oggetto, prova db.ProvaBackup) (fatto bool, _ error) {
 	a := b.pulizia.Archivio()
 	if _, err := a.Leggi(o.Chiave); err != nil {
+		// D-134: il file rovinato o sparito (lui solo, non la cartella né il disco) si salta.
+		if motivo, ok := a.GuastoDelFile(o.Chiave); ok {
+			return false, &saltata{motivo: motivo}
+		}
 		return false, errors.Join(ErrArchivioOrfani, err)
 	}
 	if ora, ok := a.Oggetto(o.Chiave); !ok || !ora.Stesso(o) {

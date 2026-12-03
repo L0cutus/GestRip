@@ -61,13 +61,19 @@ func (f *facciaWeb) paginaRegistro(w http.ResponseWriter, r *http.Request) {
 	f.mostraCon(w, r, "registro", http.StatusOK, errore, d)
 }
 
-// etichettaAzione è quello che la colonna «Azione» mostra: il nome dell'azione, come AuditLive. Unica eccezione, solo Go:
-// l'avviso della D-130 (photo_retention.deletion_skipped, un'azione che lo standalone non ha) mostra il suo testo, così
-// il titolare capisce perché le foto non si cancellano (coordinatore, MEDIO della revisione della 142). Il testo è la
-// stessa costante che il giro scrive nei dati della riga.
+// etichettaAzione è quello che la colonna «Azione» mostra: il nome dell'azione, come AuditLive. Eccezioni, solo Go: gli
+// avvisi della conservazione delle foto, azioni che lo standalone non ha, mostrano il loro testo, così il titolare
+// capisce perché una foto non si cancella o non si comprime: quello della D-130 (photo_retention.deletion_skipped;
+// coordinatore, MEDIO della revisione della 142) e quelli della D-134 (photo_retention.compression_skipped e
+// media.orphan_skipped, slice 144b). Il testo è la stessa costante che il giro scrive nei dati della riga.
 func etichettaAzione(azione string) string {
-	if azione == buste.AzioneCancellazioneFotoSospesa {
+	switch azione {
+	case buste.AzioneCancellazioneFotoSospesa:
 		return buste.MsgCancellazioneFotoSospesa
+	case buste.AzioneCompressioneFotoSaltata:
+		return buste.MsgCompressioneFotoSaltata
+	case buste.AzioneOrfanoSaltato:
+		return buste.MsgOrfanoSaltato
 	}
 	return azione
 }

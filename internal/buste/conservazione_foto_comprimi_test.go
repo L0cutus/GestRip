@@ -344,10 +344,10 @@ func TestGiroConservazioneFotoCompressioneBackup(t *testing.T) {
 }
 
 // inventario: RIP-S-55
-// :compression_failed: il file guasto o mancante, il processo delle immagini che rifiuta la foto o non ce la fa adesso,
-// un risultato di un altro formato (o di un formato che non si riconosce) fermano il giro con il genere «compressione»;
-// niente cambia (riga, file, coda, audit) e la foto dopo, anche se da cancellare, resta (il giro riprova). Una richiesta
-// annullata dà l'errore del contesto.
+// :compression_failed: il processo delle immagini che non ce la fa adesso e un risultato di un altro formato fermano il
+// giro con il genere «compressione»; niente cambia (riga, file, coda, audit) e la foto dopo, anche se da cancellare,
+// resta (il giro riprova). Una richiesta annullata dà l'errore del contesto. Dalla 144b (D-134) il file guasto o
+// mancante, la foto rifiutata e quella di un formato che non si riconosce si saltano (conservazione_foto_salta_test.go).
 func TestGiroConservazioneFotoCompressioneNonRiuscita(t *testing.T) {
 	annullata, annulla := context.WithCancel(ctx)
 	for _, c := range []struct {
@@ -358,29 +358,13 @@ func TestGiroConservazioneFotoCompressioneNonRiuscita(t *testing.T) {
 		chiamate int
 		atteso   error
 	}{
-		{"rifiutata", fotoJPEG(1), nil, func(context.Context, []byte) ([]byte, error) { return nil, imaging.ErrImmagine }, 1, ErrCompressioneFoto},
+		// Dalla 144b (D-134) la foto rifiutata, con il file mancante o guasto, o che non è una foto di un formato
+		// riconosciuto si salta: TestGiroConservazioneFotoSaltaLaFotoGuasta. Restano qui gli errori che fermano il giro.
 		{"risorse", fotoJPEG(1), nil, func(context.Context, []byte) ([]byte, error) {
 			return nil, &imaging.ErroreRisorse{Causa: imaging.CausaTempo}
 		}, 1, ErrCompressioneFoto},
-		{"file mancante", fotoJPEG(1), func(t *testing.T, pe *provaElimina, k string) {
-			if err := os.Remove(pe.media + "/" + k); err != nil {
-				t.Fatal(err)
-			}
-		}, nil, 0, ErrCompressioneFoto},
-		{"file guasto", fotoJPEG(1), func(t *testing.T, pe *provaElimina, k string) {
-			p := pe.media + "/" + k
-			if err := os.Chmod(p, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(p, []byte(fotoJPEG(9)), 0o400); err != nil {
-				t.Fatal(err)
-			}
-		}, nil, 0, ErrCompressioneFoto},
 		{"altro formato", fotoJPEG(1), nil, func(_ context.Context, in []byte) ([]byte, error) {
 			return []byte(fotoGiaPiccola()), nil
-		}, 1, ErrCompressioneFoto},
-		{"formato che non si riconosce", "non è una foto, ma una foto lunga", nil, func(_ context.Context, in []byte) ([]byte, error) {
-			return []byte("non è una foto"), nil
 		}, 1, ErrCompressioneFoto},
 		{"richiesta annullata", fotoJPEG(1), nil, func(context.Context, []byte) ([]byte, error) {
 			annulla()
@@ -594,13 +578,17 @@ func TestGiroConservazioneFotoAvvisoUnaVoltaAlGiorno(t *testing.T) {
 		backup bool
 		atteso error
 	}{
-		{"compressione rifiutata", true, ErrCompressioneFoto},
+		// Dalla 144b (D-134) una foto rifiutata si salta: il giro che riesce a metà è quello con il processo delle
+		// immagini che non ce la fa adesso (imaging.ErrRisorse), che lo ferma ancora.
+		{"compressione non riuscita", true, ErrCompressioneFoto},
 		{"nessun backup", false, ErrSenzaBackupVerificato},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			pe := provaEliminazione(t)
 			cp := pe.conCompressore()
-			cp.f = func(context.Context, []byte) ([]byte, error) { return nil, imaging.ErrImmagine }
+			cp.f = func(context.Context, []byte) ([]byte, error) {
+				return nil, &imaging.ErroreRisorse{Causa: imaging.CausaTempo}
+			}
 			pe.bustaChiusa(t, "QR-143", "consegnata", istantePer(iniziata12), fotoJPEG(1))
 			_, vecchia, _ := pe.bustaChiusa(t, "QR-143-2", "consegnata", istantePer(conservataIl), "foto di 24 mesi")
 			if c.backup {

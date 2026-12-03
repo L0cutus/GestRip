@@ -339,8 +339,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    qualcuno non lo toglie a mano, come lo standalone (`read_object/1` → `:halt`). La decisione «salta con un avviso»
    vale per tutti e due i casi.
    **Deciso da Stefano (D-134, 02/12/2026, modifica D-132 e D-133):** la foto o il file che non si comprime, manca o è
-   guasto si **salta**, con un avviso nel registro attività, e il giro va avanti con gli altri. Non ancora fatto: va in
-   una slice del prossimo giro (proposta nell'handoff di fine 144).
+   guasto si **salta**, con un avviso nel registro attività, e il giro va avanti con gli altri. **Fatto nella 144b
+   (03/12/2026):** foto saltata con `photo_retention.compression_skipped`, file orfano con `media.orphan_skipped`, al più
+   un avviso al giorno del negozio per foto o per file, leggibili in `/audit`; gli errori del database e quelli che non
+   riguardano quel file (cartella, permessi, disco, processo delle immagini che non parte o non ce la fa, salvataggio,
+   lucchetti, backup) fermano ancora il giro. Testi degli avvisi provvisori e domande in
+   `docs/slices/144b-conservazione-salta-guasti.md`.
 
 ## Note per lo standalone
 

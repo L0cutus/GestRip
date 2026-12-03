@@ -142,6 +142,44 @@ func TestRegistroAvvisoConservazioneFoto(t *testing.T) {
 }
 
 // inventario: ADM-16
+// Slice 144b (D-134): le righe degli avvisi della foto saltata (photo_retention.compression_skipped) e del file orfano
+// saltato (media.orphan_skipped) mostrano nella colonna «Azione» il loro testo, come l'avviso della D-130; le righe
+// vicine della conservazione mostrano il nome; il filtro elenca i nomi.
+func TestRegistroAvvisiFotoSaltate(t *testing.T) {
+	h, d := facciaConRegistro(t, contiBase)
+	quando := time.Date(2026, 10, 29, 8, 5, 9, 0, time.UTC)
+	avvisi := map[int64][2]string{
+		evento(t, d, "retention", buste.AzioneCompressioneFotoSaltata, "12", quando):                           {buste.AzioneCompressioneFotoSaltata, buste.MsgCompressioneFotoSaltata},
+		evento(t, d, "retention", buste.AzioneOrfanoSaltato, strings.Repeat("0", 64), quando.Add(time.Second)): {buste.AzioneOrfanoSaltato, buste.MsgOrfanoSaltato},
+	}
+	altre := map[int64]string{}
+	for i, a := range []string{"repair.photo_compressed", "media.orphan_queued", "photo_retention.compression", "media.orphan"} {
+		altre[evento(t, d, "retention", a, fmt.Sprint(i+1), quando.Add(time.Duration(i+1)*time.Minute))] = a
+	}
+	r := titolareDentro(t, h).vai("GET", "/audit", nil, nil)
+	if r.codice != http.StatusOK {
+		t.Fatalf("codice %d", r.codice)
+	}
+	for id, a := range avvisi {
+		riga := rigaAudit(r.corpo, id)
+		if !strings.Contains(riga, "<td>"+html.EscapeString(a[1])+"</td>") || strings.Contains(riga, "<td>"+a[0]+"</td>") {
+			t.Errorf("riga di %s: %s", a[0], riga)
+		}
+		if !strings.Contains(r.corpo, `<option value="`+a[0]+`">`+a[0]+`</option>`) {
+			t.Errorf("il filtro non elenca %s", a[0])
+		}
+		if got := strings.Count(r.corpo, html.EscapeString(a[1])); got != 1 {
+			t.Errorf("testo di %s %d volte", a[0], got)
+		}
+	}
+	for id, a := range altre {
+		if riga := rigaAudit(r.corpo, id); !strings.Contains(riga, "<td>"+a+"</td>") || strings.Contains(riga, "Conservazione delle foto") {
+			t.Errorf("riga di %s cambiata: %s", a, riga)
+		}
+	}
+}
+
+// inventario: ADM-16
 // I filtri sono un modulo GET su /audit con actor, action e giorni: la pagina mostra solo le righe
 // che li rispettano e li ripropone scelti.
 func TestRegistroFiltri(t *testing.T) {

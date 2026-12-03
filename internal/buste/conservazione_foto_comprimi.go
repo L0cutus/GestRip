@@ -10,6 +10,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/imaging"
 	"github.com/L0cutus/gestrip/internal/media"
 )
 
@@ -62,6 +63,10 @@ func (b *Buste) comprimiFotoConservata(ctx context.Context, f fotoConservata, pr
 	a := b.pulizia.Archivio()
 	prima, err := a.Leggi(f.chiave)
 	if err != nil {
+		// D-134: il file che manca o è rovinato (lui solo, non la cartella né il disco) si salta.
+		if motivo, ok := a.GuastoDelFile(f.chiave); ok {
+			return false, &saltata{motivo: motivo}
+		}
 		return false, fmt.Errorf("%w: foto %d: %w", ErrCompressioneFoto, f.id, err)
 	}
 	dopo, err := b.compressore.Comprimi(ctx, prima)
@@ -69,11 +74,22 @@ func (b *Buste) comprimiFotoConservata(ctx context.Context, f fotoConservata, pr
 		if e := ctx.Err(); e != nil {
 			return false, e
 		}
+		// D-134: la foto rifiutata dal processo delle immagini si salta; il figlio che non parte o non ce la fa adesso
+		// (imaging.ErrRisorse) no.
+		if errors.Is(err, imaging.ErrImmagine) {
+			return false, &saltata{motivo: motivoImmagineRifiutata}
+		}
 		return false, fmt.Errorf("%w: foto %d: %w", ErrCompressioneFoto, f.id, err)
 	}
 	// Stesso formato (la riga tiene il suo tipo e il suo nome): un risultato di un altro tipo non si salva. Lo standalone
-	// si fida dello script; qui è una guardia in più contro una foto rovinata dalla ricodifica.
-	if t := media.TipoImmagine(prima); media.TipoImmagine(dopo) != t || t == media.TipoIgnoto {
+	// si fida dello script; qui è una guardia in più contro una foto rovinata dalla ricodifica. Una foto salvata che non è
+	// di un formato riconosciuto si salta (D-134); un risultato di un altro formato è un errore del processo delle immagini,
+	// non della foto, e ferma il giro.
+	t := media.TipoImmagine(prima)
+	if t == media.TipoIgnoto {
+		return false, &saltata{motivo: motivoImmagineRifiutata}
+	}
+	if media.TipoImmagine(dopo) != t {
 		return false, fmt.Errorf("%w: foto %d: formato diverso", ErrCompressioneFoto, f.id)
 	}
 	if len(dopo) >= len(prima) {

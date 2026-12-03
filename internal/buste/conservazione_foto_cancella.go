@@ -67,6 +67,31 @@ const (
 const MsgCancellazioneFotoSospesa = "Conservazione delle foto: il valore salvato di «Elimina dopo (mesi)» non è valido, " +
 	"quindi oggi nessuna foto è stata cancellata. Apri Impostazioni → Foto e salva di nuovo."
 
+// Gli avvisi della D-134 (slice 144b, solo Go): una foto che non si comprime perché il suo file manca o è rovinato, o
+// perché il processo delle immagini la rifiuta, e un file orfano rovinato o sparito si saltano; il giro va avanti con gli
+// altri e il registro attività riceve un avviso, al più uno al giorno del negozio per foto o per file. La pagina /audit li
+// mostra con il loro testo, come l'avviso della D-130.
+const (
+	// AzioneCompressioneFotoSaltata: risorsa repair, id della busta, esito skipped; dati photo_id, storage_key, reason,
+	// message.
+	AzioneCompressioneFotoSaltata = "photo_retention.compression_skipped"
+	// AzioneOrfanoSaltato: risorsa media_object, id la chiave del file, esito skipped; dati reason, message.
+	AzioneOrfanoSaltato = "media.orphan_skipped"
+)
+
+// I testi degli avvisi della D-134 (provvisori: li decide Stefano con la 146).
+const (
+	MsgCompressioneFotoSaltata = "Conservazione delle foto: una foto di questa busta non si è potuta comprimere (il file " +
+		"manca, è rovinato o non è una foto valida), quindi oggi è stata saltata e resta com'è. Si riprova domani; se " +
+		"l'avviso torna, avvisa chi ti segue il programma."
+	MsgOrfanoSaltato = "Conservazione delle foto: un file che nessuna busta usa più è rovinato o è sparito, quindi oggi " +
+		"non è stato tolto. Si riprova domani; se l'avviso torna, avvisa chi ti segue il programma."
+)
+
+// motivoImmagineRifiutata è il reason dell'avviso di una foto che il processo delle immagini rifiuta o che non è una
+// foto di un formato riconosciuto.
+const motivoImmagineRifiutata = "image_rejected"
+
 // sqlFotoDaConservare sono le foto candidate (photo_candidates/0), in ordine di id: buste chiuse, fuori dal cestino, con
 // l'orologio della conservazione.
 const sqlFotoDaConservare = `SELECT f.id, f.busta_id, f.chiave, f.aggiornato_il, b.aggiornato_il, b.conservazione_iniziata_il,
@@ -196,7 +221,7 @@ func abbastanzaVecchia(iniziata, riferimento time.Time, mesi int64) bool {
 // altrimenti il minimo fra adesso e quell'evento (D-110 punto 3).
 func riferimentoConservazione(ctx context.Context, q db.Interrogatore, adesso time.Time) (time.Time, bool, error) {
 	recente, avanti, err := audit.OrologioAvanti(ctx, q, adesso, azioneFotoConservataCancellata, AzioneCancellazioneFotoSospesa,
-		azioneFotoConservataCompressa, azioneOrfanoInCoda)
+		azioneFotoConservataCompressa, azioneOrfanoInCoda, AzioneCompressioneFotoSaltata, AzioneOrfanoSaltato)
 	if err != nil || avanti {
 		return time.Time{}, false, err
 	}
@@ -242,12 +267,14 @@ func leggiIstanti(scritti []string, in ...*time.Time) error {
 	return nil
 }
 
-// avvisoSospesoGiaOggi dice se l'avviso della D-130 è già nel registro per il giorno del negozio di adesso: al più uno
-// al giorno anche quando il giro, dopo l'avviso, esce con un errore e la pulizia lo riprova ogni minuto (revisione della
-// 143; nella 142 il giro finiva subito dopo l'avviso e la pulizia segnava il giorno).
-func avvisoSospesoGiaOggi(ctx context.Context, q db.Interrogatore, adesso time.Time) (bool, error) {
+// avvisoGiaOggi dice se un avviso del giro (azione, sulla risorsa risorsa con l'id id; con foto diverso da 0, della foto
+// foto) è già nel registro per il giorno del negozio di adesso: al più uno al giorno anche quando il giro, dopo
+// l'avviso, esce con un errore e la pulizia lo riprova ogni minuto (revisione della 143 per l'avviso della D-130, che è
+// sempre su photo_retention «config»; slice 144b per quelli della D-134, uno per foto o per file).
+func avvisoGiaOggi(ctx context.Context, q db.Interrogatore, adesso time.Time, azione, risorsa, id string, foto int64) (bool, error) {
 	var ultimo sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT max(creato_il) FROM eventi_audit WHERE azione = ?`, AzioneCancellazioneFotoSospesa).
+	if err := q.QueryRowContext(ctx, `SELECT max(creato_il) FROM eventi_audit WHERE risorsa = ?1 AND id_risorsa = ?2 AND azione = ?3
+		AND (?4 = 0 OR json_extract(dati, '$.photo_id') = ?4)`, risorsa, id, azione, foto).
 		Scan(&ultimo); err != nil || !ultimo.Valid {
 		return false, err
 	}
@@ -256,6 +283,27 @@ func avvisoSospesoGiaOggi(ctx context.Context, q db.Interrogatore, adesso time.T
 		return false, fmt.Errorf("buste: conservazione delle foto: istante dell'avviso illeggibile: %w", err)
 	}
 	return clock.DataDi(t) == clock.DataDi(adesso), nil
+}
+
+// saltata è una foto o un file orfano che il giro salta (D-134, slice 144b): il file manca o è rovinato
+// (media.GuastoDelFile), o il processo delle immagini rifiuta la foto. Non esce mai da GiroConservazioneFoto: il giro
+// scrive l'avviso (avvisaSaltata) e va avanti.
+type saltata struct{ motivo string }
+
+func (s *saltata) Error() string {
+	return "buste: conservazione delle foto: saltata (" + s.motivo + ")"
+}
+
+// avvisaSaltata scrive l'avviso della D-134 (azione sulla risorsa risorsa con l'id id; foto è l'id della foto, 0 per un
+// file orfano), se oggi (giorno del negozio) non c'è già per la stessa foto o lo stesso file. Un suo errore è un errore
+// del database e ferma il giro.
+func (b *Buste) avvisaSaltata(ctx context.Context, azione, risorsa, id string, foto int64, dati map[string]any) error {
+	adesso, _ := b.adesso()
+	fatto, err := avvisoGiaOggi(ctx, b.d.Lettura, adesso, azione, risorsa, id, foto)
+	if err != nil || fatto {
+		return err
+	}
+	return b.reg.Registra(ctx, audit.Contesto{Attore: attoreScadenza}, azione, risorsa, id, "skipped", dati)
 }
 
 // fotoDaConservare sono le candidate con un'azione al giorno riferimento (photo_candidates/0 e action/3), nell'ordine
@@ -354,7 +402,7 @@ func (b *Buste) giroConservazioneFoto(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	if rovinata {
-		fatto, err := avvisoSospesoGiaOggi(ctx, b.d.Lettura, adesso)
+		fatto, err := avvisoGiaOggi(ctx, b.d.Lettura, adesso, AzioneCancellazioneFotoSospesa, "photo_retention", "config", 0)
 		if err != nil {
 			return 0, err
 		}
@@ -420,6 +468,13 @@ func (b *Buste) fotoInConservazione(ctx context.Context, riferimento time.Time, 
 				fatta, err = b.cancellaFotoConservata(ctx, f, prova)
 				return err
 			})
+		}
+		// D-134: la foto il cui file manca o è rovinato, o che il processo delle immagini rifiuta, si salta con un avviso;
+		// la riga resta com'è e il giro va avanti. Un errore nello scrivere l'avviso ferma il giro.
+		var s *saltata
+		if errors.As(err, &s) {
+			err = b.avvisaSaltata(ctx, AzioneCompressioneFotoSaltata, "repair", strconv.FormatInt(f.busta, 10), f.id, map[string]any{
+				"photo_id": f.id, "storage_key": f.chiave, "reason": s.motivo, "message": MsgCompressioneFotoSaltata})
 		}
 		if err != nil {
 			return toccate, nil, err

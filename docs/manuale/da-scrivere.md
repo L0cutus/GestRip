@@ -151,6 +151,13 @@ della sezione «Backup: figure mancanti».
   si tocca mai. Senza backup, con la chiavetta tolta o dopo un ripristino non va via niente; se «Elimina dopo (mesi)» è
   rovinato non va via niente finché non si risalva la pagina «Foto». Ogni file tolto resta nel registro attività
   (media.orphan_queued). *(Per il capitolo 12, 146.)*
+- (144b) Una foto che non si riesce a comprimere perché il suo file manca o è rovinato, o perché non è una foto valida,
+  non blocca più le altre: si salta, resta com'è (quel giorno non si comprime; a fine conservazione si cancella come le
+  altre) e il registro attività lo dice con la riga «Conservazione delle foto: una foto di questa busta non si è potuta
+  comprimere (…), quindi oggi è stata saltata e resta com'è. Si riprova domani; se l'avviso torna, avvisa chi ti segue
+  il programma.» (sulla busta, al più una volta al giorno per foto). Lo stesso per un file non più usato che è rovinato o sparito: «… quindi oggi non è
+  stato tolto. Si riprova domani; …». Se l'avviso torna ogni giorno, la foto va guardata da chi segue il programma.
+  *(Testi provvisori, da confermare con Stefano; per il capitolo 12, 146.)*
 - «👁 Anteprima cliente» (065), l'ultimo pulsante delle azioni della scheda: apre la pagina come la vede
   chi ha il link (il cliente, o l'oreficeria per le sue buste, con le foto che vede lei), sotto la barra
   «👁 Anteprima: così la vede il cliente. Nulla qui viene inviato.» con «← Indietro» verso la scheda. I
