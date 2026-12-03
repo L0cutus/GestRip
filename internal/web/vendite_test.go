@@ -45,6 +45,18 @@ func (venditeFinte) EliminaBozza(context.Context, int64, audit.Contesto) error {
 	return vendite.ErrVenditaNonTrovata
 }
 
+func (venditeFinte) FotoAllegata(context.Context, int64, string, audit.Contesto) (int64, error) {
+	return 0, vendite.ErrVenditaNonTrovata
+}
+
+func (venditeFinte) RimuoviFoto(context.Context, int64, string, audit.Contesto) error {
+	return vendite.ErrVenditaNonTrovata
+}
+
+func (venditeFinte) LeggiFotoPersonale(context.Context, int64, string, audit.Contesto) (*vendite.FotoLetta, error) {
+	return nil, nil
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
 
@@ -58,6 +70,18 @@ func (venditeGuaste) ModificaBozza(context.Context, int64, vendite.ModuloBozza, 
 
 func (venditeGuaste) EliminaBozza(context.Context, int64, audit.Contesto) error {
 	return errors.New("database guasto")
+}
+
+func (venditeGuaste) FotoAllegata(context.Context, int64, string, audit.Contesto) (int64, error) {
+	return 0, errors.New("database guasto")
+}
+
+func (venditeGuaste) RimuoviFoto(context.Context, int64, string, audit.Contesto) error {
+	return errors.New("database guasto")
+}
+
+func (venditeGuaste) LeggiFotoPersonale(context.Context, int64, string, audit.Contesto) (*vendite.FotoLetta, error) {
+	return nil, errors.New("database guasto")
 }
 
 func (venditeGuaste) Registro(context.Context, vendite.Filtri) (vendite.Registro, error) {

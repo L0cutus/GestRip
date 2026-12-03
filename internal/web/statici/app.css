@@ -1060,6 +1060,15 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 .vendita-modulo textarea { min-height: 5rem; }
 .vendita-azioni { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; }
 .vendita-azioni button.pulsante-pericolo { background: #dc2626; color: #fff; }
+/* Le foto di una vendita (slice 151): la griglia #staff-photos in due colonne, tre dal telefono largo in su, foto quadrate
+   ritagliate (grid-cols-2 sm:grid-cols-3 e aspect-square object-cover dello standalone); il caricamento in un riquadro. */
+.vendita-foto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1rem 0; }
+@media (min-width: 640px) { .vendita-foto { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.vendita-foto img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+.vendita-foto form { margin-top: .5rem; }
+.vendita-foto-modulo { display: grid; gap: .75rem; margin-top: 1.5rem; }
+.vendita-foto-modulo p { margin: 0; }
+.vendita-foto-nota { font-size: .875rem; }
 /* «🔁 Cicli dall'artigiano» sulla scheda (slice 082, #repair-artisan-cycles). */
 .riquadro-giri { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--color-base-300); border-radius: .5rem; background: var(--color-base-100); font-size: .875rem; }
 .riquadro-giri ul { margin: .5rem 0 0; padding: 0; list-style: none; }

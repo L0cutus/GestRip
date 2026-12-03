@@ -4099,5 +4099,45 @@
     "standalone": "is outside the supported range | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
     "go": "Data fuori dall'intervallo consentito (al massimo il 31/12/9987). | Campo obbligatorio. | Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50. | Al massimo 120. | Troppo lungo (massimo 20 caratteri).",
     "motivo": "D-142 (Stefano, 03/12/2026, domanda 1 della 150): con un anno oltre il 9987 il Go scrive «Data fuori dall'intervallo consentito (al massimo il 31/12/9987).»; lo standalone mostra il testo inglese «is outside the supported range», che il suo catalogo it non traduce"
+  },
+  {
+    "id": "D-144",
+    "livello": "browser",
+    "scenario": "vendite-foto-bozza",
+    "passo": 0,
+    "campo": "formato.errori",
+    "standalone": "Caricamento non valido: not_accepted",
+    "go": "Formato non supportato.",
+    "motivo": "D-144 (Stefano, 03/12/2026, domanda 1 della 151): gli errori del caricamento delle foto di una vendita usano le frasi della busta senza prefisso («Foto oltre il limite di 25 MiB.», «Formato non supportato.», «Una foto per volta.»); lo standalone stampa «Caricamento non valido: » con la parola inglese di LiveView"
+  },
+  {
+    "id": "D-144",
+    "livello": "browser",
+    "scenario": "vendite-foto-bozza",
+    "passo": 1,
+    "campo": "formato.errori",
+    "standalone": "Caricamento non valido: not_accepted",
+    "go": "Formato non supportato.",
+    "motivo": "D-144 (Stefano, 03/12/2026, domanda 1 della 151): gli errori del caricamento delle foto di una vendita usano le frasi della busta senza prefisso («Foto oltre il limite di 25 MiB.», «Formato non supportato.», «Una foto per volta.»); lo standalone stampa «Caricamento non valido: » con la parola inglese di LiveView"
+  },
+  {
+    "id": "D-144",
+    "livello": "browser",
+    "scenario": "vendite-foto-bozza",
+    "passo": 0,
+    "campo": "due-file.errori",
+    "standalone": "Caricamento non valido: too_many_files",
+    "go": "Una foto per volta.",
+    "motivo": "D-144 (Stefano, 03/12/2026, domanda 1 della 151): gli errori del caricamento delle foto di una vendita usano le frasi della busta senza prefisso («Foto oltre il limite di 25 MiB.», «Formato non supportato.», «Una foto per volta.»); lo standalone stampa «Caricamento non valido: » con la parola inglese di LiveView"
+  },
+  {
+    "id": "D-144",
+    "livello": "browser",
+    "scenario": "vendite-foto-bozza",
+    "passo": 1,
+    "campo": "due-file.errori",
+    "standalone": "Caricamento non valido: too_many_files",
+    "go": "Una foto per volta.",
+    "motivo": "D-144 (Stefano, 03/12/2026, domanda 1 della 151): gli errori del caricamento delle foto di una vendita usano le frasi della busta senza prefisso («Foto oltre il limite di 25 MiB.», «Formato non supportato.», «Una foto per volta.»); lo standalone stampa «Caricamento non valido: » con la parola inglese di LiveView"
   }
 ]

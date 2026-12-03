@@ -21,7 +21,8 @@ import (
 //     con i filtri dell'indirizzo (lo standalone torna a /sales senza filtri: D-141);
 //   - niente righe d'audit, come lo standalone;
 //   - una bozza ha sotto il riquadro il suo modulo e, per il titolare, «Elimina bozza» (slice 150, vendita_bozza.go);
-//   - le foto (151), la correzione (153), l'emissione (152), la chiusura e la riapertura (154), la revoca (155), il PDF
+//   - la griglia delle foto e, per una bozza, il caricamento (slice 151, vendita_foto.go);
+//   - la correzione (153), l'emissione (152), la chiusura e la riapertura (154), la revoca (155), il PDF
 //     (157) e il cestino (158) arrivano con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
@@ -118,6 +119,7 @@ func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendi
 	d.Indietro = conQuery(rottaRegistroVendite, d.selezione)
 	d.Scheda = vistaSchedaVendita(s)
 	d.Sezione = d.Scheda.Titolo
+	conFotoDellaScheda(r, &d, s)
 	if s.Stato == vendite.StatoBozza {
 		if valori == nil {
 			valori = vendite.ValoriBozza(s)

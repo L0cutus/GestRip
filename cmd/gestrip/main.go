@@ -1248,6 +1248,16 @@ func (m mediaServe) buste(d *db.DB) *buste.Buste {
 	return b
 }
 
+// vendite sono le vendite di serve, con le foto (slice 151) se ci sono i media: lo stesso archivio e lo stesso processo
+// delle immagini delle buste.
+func (m mediaServe) vendite(d *db.DB) *vendite.Vendite {
+	v := vendite.Nuove(d, clock.Sistema{})
+	if m.archivio != nil {
+		v.ConFoto(m.archivio, m.lavoratore)
+	}
+	return v
+}
+
 func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazione, o opzioniServe, m mediaServe) web.Dipendenze {
 	registro := audit.Nuovo(d, clock.Sistema{})
 	return web.Dipendenze{Sonda: d, Utenti: accounts.NuoviUtenti(d, clock.Sistema{}),
@@ -1256,7 +1266,7 @@ func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazi
 		Recupero: accounts.NuovoRecupero(d, clock.Sistema{}), Inviti: accounts.NuoviInviti(d, clock.Sistema{}),
 		PrimoTitolare: accounts.NuovoPrimoTitolare(d, clock.Sistema{}), Buste: m.buste(d).ConIndirizzoPubblico(conf.IndirizzoPubblico).ConIndirizzoInterno(conf.IndirizzoInterno).
 				ConLinkArtigiano(chiavi.Artigiano, m.segretoStandalone),
-		Vendite:          vendite.Nuove(d, clock.Sistema{}),
+		Vendite:          m.vendite(d),
 		IndirizzoInterno: conf.IndirizzoInterno, IndirizzoPubblico: conf.IndirizzoPubblico, Configurazione: o.Config,
 		Caricamenti: m.caricamenti, Stampanti: printing.NuovoCUPS(o.ComandiStampa),
 		// La pagina dell'assistente (slice 107): la configurazione salvata è quella che il client del modello legge.

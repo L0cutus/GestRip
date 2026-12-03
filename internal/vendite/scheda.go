@@ -17,6 +17,7 @@ import (
 //   - le revisioni nell'ordine del loro numero (il preload dello standalone non ne dà uno: legge l'indice unico
 //     sale_id, revision_number), poi l'id;
 //   - niente righe d'audit: SalesLive non ne scrive per l'apertura di una vendita;
+//   - le foto della griglia (slice 151) con la regola di visible/2 per il personale (foto.go);
 //   - il metodo si chiama Dettaglio e non Scheda: TestLetturaSenzaAuditSoloDaiChiamantiNoti (internal/web) conta ogni
 //     chiamata .Scheda(ctx, id) come la lettura senza audit della busta.
 
@@ -33,6 +34,8 @@ type Scheda struct {
 	NoteInterne                      *string
 	DataChiusura, MotivoChiusura     *string
 	Revisioni                        []Revisione
+	// Foto è la griglia #staff-photos (slice 151): FotoVisibili, la stessa risposta della rotta dei byte.
+	Foto []Foto
 }
 
 // Revisione è una riga dell'elenco delle revisioni della scheda.
@@ -67,10 +70,20 @@ func (s Scheda) RigaIndirizzo() (string, bool) {
 }
 
 // Dettaglio è get_sale/1 per un id già letto: la vendita fuori dal cestino con le sue revisioni, o ErrVenditaNonTrovata.
-// Non scrive niente.
+// Non scrive niente. Vendita, revisioni e foto si leggono in una transazione di sola lettura (slice 151, correzione dopo
+// la revisione): un'emissione che arriva in mezzo non può dare la griglia della bozza a una vendita già emessa.
 func (v *Vendite) Dettaglio(ctx context.Context, id int64) (Scheda, error) {
+	tx, err := v.d.Lettura.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Scheda{}, err
+	}
+	defer func() { _ = tx.Rollback() }() // sola lettura: niente da confermare
+	return dettaglio(ctx, tx, id)
+}
+
+func dettaglio(ctx context.Context, tx *sql.Tx, id int64) (Scheda, error) {
 	var s Scheda
-	err := v.d.Lettura.QueryRowContext(ctx, `SELECT `+colonneRegistro+`, v.numero_serie, v.mesi_garanzia, v.acquirente_indirizzo,
+	err := tx.QueryRowContext(ctx, `SELECT `+colonneRegistro+`, v.numero_serie, v.mesi_garanzia, v.acquirente_indirizzo,
 		v.acquirente_cap, v.acquirente_citta, v.acquirente_provincia, v.acquirente_email, v.acquirente_telefono,
 		v.acquirente_id_fiscale, v.note_interne, v.data_chiusura, v.motivo_chiusura
 		FROM vendite v WHERE v.id = ? AND v.cancellata_il IS NULL`, id).Scan(&s.ID, &s.Anno, &s.Numero, &s.DataVendita,
@@ -83,7 +96,7 @@ func (v *Vendite) Dettaglio(ctx context.Context, id int64) (Scheda, error) {
 	if err != nil {
 		return Scheda{}, err
 	}
-	righe, err := v.d.Lettura.QueryContext(ctx, `SELECT r.id, r.numero_revisione, r.data_vendita, r.descrizione, k.motivo,
+	righe, err := tx.QueryContext(ctx, `SELECT r.id, r.numero_revisione, r.data_vendita, r.descrizione, k.motivo,
 		k.revocata_il FROM revisioni_vendite r LEFT JOIN revoche_revisioni_vendite k ON k.revisione_vendita_id = r.id
 		WHERE r.vendita_id = ? ORDER BY r.numero_revisione, r.id`, id)
 	if err != nil {
@@ -106,6 +119,12 @@ func (v *Vendite) Dettaglio(ctx context.Context, id int64) (Scheda, error) {
 		s.Revisioni = append(s.Revisioni, x)
 	}
 	if err := righe.Err(); err != nil {
+		return Scheda{}, err
+	}
+	if err := righe.Close(); err != nil {
+		return Scheda{}, err
+	}
+	if s.Foto, err = fotoPerStato(ctx, tx, id, s.Stato); err != nil {
 		return Scheda{}, err
 	}
 	return s, nil

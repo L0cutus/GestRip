@@ -551,6 +551,22 @@ del browser e non si fotografano: il capitolo le cita.
 - «Elimina bozza» (solo il titolare) chiede «Eliminare questa bozza?» e la cancella davvero: non va nel cestino. Una
   vendita già emessa non si elimina così.
 
+## Vendite: le foto della bozza (slice 151) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Le foto si aggiungono a una bozza **già salvata**: sotto il modulo della bozza c'è «Foto salvate: N / 6», si sceglie una
+  foto (JPEG, PNG o WebP, al massimo 25 MiB) e si preme «Salva foto». Una foto per volta, al massimo 6. Per titolare e
+  dipendente.
+- La foto si salva come JPEG senza i dati nascosti del telefono (posizione, modello, data): «Foto salvata.» e la foto
+  compare nella griglia sotto il riquadro della vendita.
+- Un file che non è una foto, la settima foto o una vendita già emessa: «Foto rifiutata: massimo sei immagini valide, solo
+  su bozza salvata.». Sotto il campo si legge anche il perché: «Formato non supportato.», «Foto oltre il limite di 25 MiB.»
+  o «Una foto per volta.». Se compare «Foto non elaborata adesso: riprova tra poco.» la foto non è sbagliata: basta
+  riprovare.
+- «Rimuovi foto N» sotto ogni foto (solo nella bozza) chiede «Rimuovere la foto dalla bozza?». Il posto liberato si riusa:
+  la prossima foto va lì.
+- Dopo l'emissione (slice 152) la scheda mostra le foto **del documento emesso**, che non si tolgono più.
+- Ogni foto aperta dal personale resta scritta nel registro delle azioni.
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

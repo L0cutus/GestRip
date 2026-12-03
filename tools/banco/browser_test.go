@@ -490,7 +490,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"raccolta-interruttore": {"RIP-H-49"}, "raccolta-esclusioni": {"RIP-H-49", "RIP-H-50", "ADM-12"}, "messaggio-cliente": {"CLI-12"},
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
-		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}}
+		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -634,6 +634,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"modifica-rifiuto.errori": "Almeno 0.", "modifica.prezzo": "Prezzo: 99,90 €", "elimina.finestra": "confirm: Eliminare questa bozza?",
 			"elimina.messaggio": "(nessuno)", "elimina.cerca": "0 vendite", "dipendente.elimina": "0", "dipendente.pulizia": "0 vendite",
 			"registro.sale-draft-created": "2", "registro.sale-draft-updated": "1", "registro.sale-draft-deleted": "2"},
+		// Le foto della bozza di una vendita (slice 151): una bozza sua con tre caricamenti buoni (JPEG 320×240), due rifiutati,
+		// una rimozione con la domanda e la posizione 1 ripresa; la foto della revisione della vendita sintetica senza
+		// «Rimuovi»; la bozza tolta alla fine (le altre attese, per vista, sono in bench/browser/vendite-foto-bozza.json).
+		"vendite-foto-bozza": {"bozza.conteggio": "Foto salvate: 0 / 6", "una.messaggio": "Foto salvata.", "una.posizioni": "1",
+			"una.foto": "200 image/jpeg 320x240", "non-immagine.errore": "Foto rifiutata: massimo sei immagini valide, solo su bozza salvata.",
+			"rimuovi.finestra": "confirm: Rimuovere la foto dalla bozza?", "rimuovi.posizioni": "2", "terza.posizioni": "1,2",
+			"pulizia": "0 vendite", "emessa.posizioni": "1", "emessa.rimuovi": "(nessuno)", "emessa.caricamento": "0",
+			"registro.sale-photo-added": "3", "registro.sale-photo-removed": "1"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -685,6 +693,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			if nome == "vendite-bozza" {
 				if vuoto["pagina.sezione"] != "Nuova vendita" || vuoto["pagina.pulsante"] != "Salva bozza" || vuoto["salva.messaggio"] != "" ||
 					vuoto["registro.sale-draft-created"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// Le foto di una vendita (slice 151) sul vuoto guardano solo /sales/nuova: niente bozze create.
+			if nome == "vendite-foto-bozza" {
+				if vuoto["pagina.griglia"] != "0" || vuoto["pagina.caricamento"] != "0" || vuoto["una.messaggio"] != "" ||
+					vuoto["registro.sale-photo-added"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -862,6 +878,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 	for p := range 2 {
 		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-142 vendite-bozza[%d] rifiuto.errori=%s/%s", p,
 			fmt.Sprintf(erroriVendita, "is outside the supported range"), fmt.Sprintf(erroriVendita, "Data fuori dall'intervallo consentito (al massimo il 31/12/9987).")))
+	}
+	// D-144 (slice 151, Stefano 03/12/2026): gli errori del caricamento delle foto di una vendita con le frasi della busta.
+	for _, c := range []string{"formato.errori=Caricamento non valido: not_accepted/Formato non supportato.",
+		"due-file.errori=Caricamento non valido: too_many_files/Una foto per volta."} {
+		for p := range 2 {
+			deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-144 vendite-foto-bozza[%d] %s", p, c))
+		}
 	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)

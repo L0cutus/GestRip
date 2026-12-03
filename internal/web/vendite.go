@@ -47,6 +47,10 @@ type Vendite interface {
 	CreaBozza(ctx context.Context, m vendite.ModuloBozza, c audit.Contesto) (int64, error)
 	ModificaBozza(ctx context.Context, id int64, m vendite.ModuloBozza, c audit.Contesto) error
 	EliminaBozza(ctx context.Context, id int64, c audit.Contesto) error
+	// Le foto (slice 151, vendita_foto.go).
+	FotoAllegata(ctx context.Context, id int64, percorso string, c audit.Contesto) (int64, error)
+	RimuoviFoto(ctx context.Context, id int64, posizione string, c audit.Contesto) error
+	LeggiFotoPersonale(ctx context.Context, id int64, posizione string, c audit.Contesto) (*vendite.FotoLetta, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -70,6 +74,8 @@ type datiVendite struct {
 	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil per la vendita nuova
 	Modulo                 *moduloVenditaVista // #sale-form (150): la vendita nuova o una bozza, nil per le altre
 	Elimina                string              // l'azione di «Elimina bozza» (150), "" se non c'è
+	Foto                   []fotoVenditaVista  // la griglia #staff-photos (151): nil per la vendita nuova
+	CaricaFoto             *caricaFotoVista    // #photo-form (151): solo su una bozza
 	selezione              []coppiaQuery       // selection/1: i filtri letti alla pagina mostrata
 }
 
@@ -83,6 +89,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST "+rottaNuovaVendita, personale, f.creaVendita)
 	f.rottaConGuscio(mux, "POST /sales/{id}/modifica", personale, f.modificaVendita)
 	f.azioneDelTitolare(mux, "POST /sales/{id}/elimina", msgSoloTitolare, tornaAllaVendita, f.eliminaVendita)
+	// Le foto (slice 151, vendita_foto.go).
+	f.registraFotoVendite(mux)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

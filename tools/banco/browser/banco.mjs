@@ -3930,6 +3930,191 @@ async function venditeBozza(page, {base, app, vista, dati, credDipendente}, o) {
   for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
 }
 
+// vendite-foto-bozza (slice 151): le foto della bozza di una vendita (VEN-08, VEN-09, VEN-10), nelle due app. Sul database vuoto solo
+// /sales/nuova, che non ha né la griglia né il caricamento. Con i dati lo scenario CREA E TOGLIE la sua bozza («Anello banco 151
+// <vista>», data del 2025): la scheda della bozza con il modulo del caricamento («Foto salvate: 0 / 6», il testo, il campo), una
+// foto caricata («Foto salvata.», il contatore, la cella con l'indirizzo, il testo alternativo, «Rimuovi foto 1», la foto vista
+// dal browser con il suo tipo e le sue dimensioni: JPEG 320×240 da un PNG 320×240), una seconda, un file che non è un'immagine
+// e un file di testo («Foto rifiutata: …» e gli errori sotto il campo), «Rimuovi foto 1» con la domanda (la 2 resta) e una
+// terza foto che prende la posizione 1 (la prima libera). Si confrontano numero, posizioni, tipo e dimensioni delle foto, mai
+// i byte (la normalizzazione del Go non è quella di Pillow, tema H). Poi la vendita sintetica emessa: la sua foto (della
+// revisione) senza «Rimuovi» e senza caricamento. Alla fine «Elimina bozza» toglie la bozza con le sue foto (anche dopo un
+// errore, nel finally). Le righe sale.photo_added e sale.photo_removed si contano prima e dopo; sale.staff_photo_viewed solo se
+// cresce (quante volte il browser chiede le foto dipende dalla pagina: LiveView non ricarica le immagini rimaste).
+async function venditeFoto(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  const vai = async indirizzo => {
+    await page.goto(`${base}${indirizzo}`);
+    await pronta(page, app);
+  };
+  const attendi = async (t, ms) => {
+    await page.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t, {timeout: ms || 30000});
+    await pronta(page, app);
+  };
+  fa('pagina');
+  await vai('/sales/nuova');
+  o['pagina.griglia'] = String(await page.locator('#staff-photos').count());
+  o['pagina.caricamento'] = String(await page.locator('#photo-form').count());
+  if (!dati) return;
+  const articolo = `Anello banco 151 ${vista}`;
+  const idDi = async a => {
+    await vai(`/sales?cerca=${encodeURIComponent(a)}`);
+    const righe = page.locator('#sales [id^="sale-"]');
+    if (await righe.count() !== 1) throw new Error(`righe per «${a}»: ${await righe.count()}`);
+    return (await righe.first().getAttribute('id')).slice('sale-'.length);
+  };
+  // Le celle della griglia: posizione dall'indirizzo, testo alternativo, «Rimuovi», tipo e dimensioni della foto caricata.
+  const griglia = async id => {
+    const celle = await page.locator('#staff-photos img').evaluateAll(els => els.map(e => ({src: e.getAttribute('src'), alt: e.alt})));
+    const fuori = celle.filter(c => !c.src.startsWith(`/sales/${id}/photos/`));
+    if (fuori.length) throw new Error(`indirizzi fuori dalla vendita: ${fuori.map(c => c.src).join(' ')}`);
+    return {
+      posizioni: celle.map(c => c.src.slice(`/sales/${id}/photos/`.length)).join(',') || NESSUNO,
+      alt: celle.map(c => c.alt).join(' | ') || NESSUNO,
+    };
+  };
+  const vedi = async src => page.evaluate(async s => {
+    const r = await fetch(s);
+    const b = await createImageBitmap(await r.blob());
+    return `${r.status} ${r.headers.get('content-type')} ${b.width}x${b.height}`;
+  }, src);
+  const rimuovi = async () => (await page.locator('#staff-photos button').allInnerTexts()).map(testo).join(' | ') || NESSUNO;
+  const conteggio = async () => testo(await page.locator('#photo-count').innerText());
+  // Gli errori sotto il campo: i paragrafi del modulo tolti il contatore e il testo fisso (D-144: nel Go senza prefisso).
+  const erroriCampo = async () => (await page.locator('#photo-form p').allInnerTexts()).map(testo)
+    .filter(t => t && !t.startsWith('Foto salvate:') && !t.startsWith('Una foto per caricamento')).join(' | ') || NESSUNO;
+  const carica = async (id, file, atteso) => {
+    await vai(`/sales/${id}`);
+    await page.locator('#photo-form input[type=file]').setInputFiles(file);
+    await page.locator('#photo-form button').click();
+    await attendi(atteso);
+  };
+  const azioni = ['sale.photo_added', 'sale.photo_removed', 'sale.staff_photo_viewed'];
+  const registro = {};
+  for (const a of azioni) {
+    registro[a] = await contaRegistro(page, base, a);
+    await pronta(page, app);
+  }
+  let creata = false;
+  try {
+    fa('bozza');
+    await vai('/sales/nuova');
+    await page.locator('#sale_sale_on').fill('2025-02-10');
+    await page.locator('#sale_channel').selectOption('Vinted');
+    await page.locator('#sale_item_description').fill(articolo);
+    await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 151 ${vista}`);
+    await page.locator('#sale-form button').click();
+    await attendi('Vendita salvata.');
+    creata = true;
+    const id = await idDi(articolo);
+    await vai(`/sales/${id}`);
+    o['bozza.conteggio'] = await conteggio();
+    o['bozza.nota'] = testo(await page.locator('#photo-form p', {hasText: 'Una foto per caricamento'}).innerText());
+    o['bozza.campo'] = await page.locator('#photo-form input[type=file]').evaluate(e =>
+      `${e.name}:${e.accept}:${e.multiple}:${e.getAttribute('aria-label')}`);
+    o['bozza.pulsante'] = testo(await page.locator('#photo-form button').innerText());
+    o['bozza.griglia'] = (await griglia(id)).posizioni;
+    fa('una');
+    await carica(id, foto('una-151.png', 21), 'Foto salvata.');
+    o['una.messaggio'] = await messaggio(page);
+    o['una.errore'] = await errore(page);
+    o['una.conteggio'] = await conteggio();
+    const g1 = await griglia(id);
+    o['una.posizioni'] = g1.posizioni;
+    o['una.alt'] = g1.alt;
+    o['una.rimuovi'] = await rimuovi();
+    o['una.foto'] = await vedi(`/sales/${id}/photos/1`);
+    fa('due');
+    await carica(id, foto('due-151.png', 22), 'Foto salvata.');
+    o['due.posizioni'] = (await griglia(id)).posizioni;
+    o['due.conteggio'] = await conteggio();
+    fa('non-immagine');
+    await carica(id, {name: 'finta-151.png', mimeType: 'image/png', buffer: Buffer.from('non una foto')}, 'Foto rifiutata');
+    o['non-immagine.errore'] = await errore(page);
+    o['non-immagine.errori'] = await erroriCampo();
+    o['non-immagine.posizioni'] = (await griglia(id)).posizioni;
+    fa('formato');
+    // Misurato al primo giro (s151a): nello standalone l'invio con il solo file rifiutato non porta «Foto rifiutata: …»
+    // entro 30 s. Qui si aspetta al più 8 s il messaggio, poi si legge com'è la pagina, nelle due app.
+    await vai(`/sales/${id}`);
+    await page.locator('#photo-form input[type=file]').setInputFiles({name: 'nota-151.txt', mimeType: 'text/plain', buffer: Buffer.from('nota')});
+    await page.locator('#photo-form button').click();
+    await attendi('Foto rifiutata', 8000).catch(() => {});
+    await pronta(page, app);
+    o['formato.errore'] = await errore(page);
+    o['formato.errori'] = await erroriCampo();
+    o['formato.posizioni'] = (await griglia(id)).posizioni;
+    fa('due-file');
+    // Un invio forgiato con due foto buone (il campo ha max_entries 1, senza multiple: lo si accende a mano).
+    await vai(`/sales/${id}`);
+    await page.locator('#photo-form input[type=file]').evaluate(e => { e.multiple = true; });
+    await page.locator('#photo-form input[type=file]').setInputFiles([foto('a-151.png', 24), foto('b-151.png', 25)]);
+    await page.locator('#photo-form button').click();
+    await attendi('Foto salvata', 8000).catch(() => {});
+    await pronta(page, app);
+    o['due-file.messaggio'] = await messaggio(page);
+    o['due-file.errore'] = await errore(page);
+    o['due-file.errori'] = await erroriCampo();
+    o['due-file.posizioni'] = (await griglia(id)).posizioni;
+    fa('rimuovi');
+    await vai(`/sales/${id}`);
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    page.on('dialog', domanda);
+    try {
+      await page.locator('#staff-photos button', {hasText: 'Rimuovi foto 1'}).click();
+      await page.locator('#staff-photos img[src$="/photos/1"]').waitFor({state: 'detached'});
+      await pronta(page, app);
+    } finally {
+      page.off('dialog', domanda);
+    }
+    o['rimuovi.finestra'] = finestra;
+    o['rimuovi.messaggio'] = await messaggio(page);
+    o['rimuovi.errore'] = await errore(page);
+    o['rimuovi.posizioni'] = (await griglia(id)).posizioni;
+    o['rimuovi.conteggio'] = await conteggio();
+    fa('terza');
+    await carica(id, foto('tre-151.png', 23), 'Foto salvata.');
+    o['terza.posizioni'] = (await griglia(id)).posizioni;
+    o['terza.conteggio'] = await conteggio();
+    o['terza.foto'] = await vedi(`/sales/${id}/photos/1`);
+  } finally {
+    // La bozza dello scenario (anche dopo un errore) la toglie il titolare, con le sue foto; la fase dell'errore resta.
+    const dove = fase;
+    if (creata) {
+      try {
+        const id = await idDi(articolo);
+        await vai(`/sales/${id}`);
+        const accetta = d => d.accept();
+        page.on('dialog', accetta);
+        try {
+          await page.locator('#delete-draft').click();
+          await page.locator('#sale-detail').waitFor({state: 'detached'});
+          await pronta(page, app);
+        } finally {
+          page.off('dialog', accetta);
+        }
+        creata = false;
+      } catch {
+        // resta: lo dice pulizia
+      }
+    }
+    await vai(`/sales?cerca=${encodeURIComponent(articolo)}`);
+    o['pulizia'] = creata ? 'bozza non tolta' : testo(await page.locator('#register-total').innerText());
+    fa(dove);
+  }
+  fa('emessa');
+  await vai('/sales/1');
+  const ge = await griglia('1');
+  o['emessa.posizioni'] = ge.posizioni;
+  o['emessa.rimuovi'] = await rimuovi();
+  o['emessa.caricamento'] = String(await page.locator('#photo-form').count());
+  o['emessa.foto'] = await vedi('/sales/1/photos/1');
+  fa('registro');
+  for (const a of azioni.slice(0, 2)) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+  o['registro.sale-staff-photo-viewed'] = String((await contaRegistro(page, base, azioni[2])) > registro[azioni[2]]);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6202,7 +6387,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,

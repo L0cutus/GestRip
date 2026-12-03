@@ -2,10 +2,11 @@
 i filtri (un GET a /sales/filtra, che porta all'indirizzo del registro), il contatore, una riga per vendita (un link alla
 sua scheda), l'elenco vuoto e le pagine. Sotto il registro la sezione della vendita: sul registro e su /sales/nuova
 (slice 150) «Nuova vendita» con il modulo #sale-form vuoto; sulla scheda (slice 149, VEN-03, SalesLive :show) lo stato,
-il riquadro #sale-detail e, per una bozza (slice 150), il modulo con i valori salvati e «Elimina bozza» del titolare;
+il riquadro #sale-detail, la griglia delle foto #staff-photos (slice 151) e, per una bozza (slice 150), il modulo con i
+valori salvati, il caricamento delle foto #photo-form (151) e «Elimina bozza» del titolare;
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
-l'id sale_<campo>, delete-draft, revision-<id>); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
+l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
 {{define "vendite"}}{{template "testa" .}}<main class="gs-page">
 {{with .Dati}}{{with .Indietro}}<nav class="gs-back-bar" aria-label="Ritorno"><a id="sale-back" href="{{.}}" class="gs-back-btn">← Indietro</a></nav>
 {{end}}<div class="vendite-testa">
@@ -46,6 +47,15 @@ l'id sale_<campo>, delete-draft, revision-<id>); l'etichetta «Città» con l'ac
 {{end}}{{with .IDFiscale}}<p id="sale-detail-fiscal-id">{{.}}</p>
 {{end}}{{with .Note}}<p id="sale-detail-notes">Note interne: {{.}}</p>
 {{end}}{{with .Chiusura}}<p id="sale-detail-closure">{{.}}</p>
+{{end}}</div>
+<div id="staff-photos" class="vendita-foto">
+{{range $f := $.Dati.Foto}}<div class="vendita-foto-cella">
+<img src="{{$f.Src}}" alt="Foto articolo {{$f.Posizione}}">
+{{with $f.Rimuovi}}<form action="{{.}}" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button type="submit" class="pulsante-contorno" data-confirm="Rimuovere la foto dalla bozza?">Rimuovi foto {{$f.Posizione}}</button>
+</form>
+{{end}}</div>
 {{end}}</div>
 {{end}}{{with .Modulo}}<form id="sale-form" action="{{.Azione}}" method="post" class="vendita-modulo" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
@@ -115,6 +125,14 @@ l'id sale_<campo>, delete-draft, revision-<id>); l'etichetta «Città» con l'ac
 {{index .Valori "internal_notes"}}</textarea></label>
 {{template "errori-vendita" index .Errori "internal_notes"}}</div>
 <button type="submit" class="vendita-campo-largo">Salva bozza</button>
+</form>
+{{end}}{{with .CaricaFoto}}<form id="photo-form" action="{{.Azione}}" method="post" enctype="multipart/form-data" class="riquadro vendita-foto-modulo" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<p id="photo-count">Foto salvate: {{.Quante}} / 6</p>
+<p class="vendita-foto-nota">Una foto per caricamento, JPEG/PNG/WebP, massimo 25 MiB. I metadati vengono rimossi.</p>
+<input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" aria-label="Foto articolo">
+{{range .Errori}}<p class="field-error">{{.}}</p>
+{{end}}<button type="submit"{{if .Piena}} disabled{{end}}>Salva foto</button>
 </form>
 {{end}}{{with .Elimina}}<div class="vendita-azioni">
 <form action="{{.}}" method="post" data-invio-unico>

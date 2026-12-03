@@ -1,0 +1,233 @@
+{
+  "nome": "vendite-foto-dipendente",
+  "inventario": [
+    "VEN-10",
+    "ACC-05"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1/photos/1",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/login"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales/1/photos/1"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1/photos/1",
+      "confronta": [
+        "codice",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "image/jpeg"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1/photos/2",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Foto non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1/photos/01",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Foto non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/abc/photos/1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Foto non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/0/photos/1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Foto non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/999999/photos/1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:location",
+        "intestazione:x-photo-variant"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Foto non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-content-type-options": "nosniff",
+        "intestazione:location": "",
+        "intestazione:x-photo-variant": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "attributo:staff-photos/img:src",
+        "attributo:staff-photos/img:alt",
+        "attributo:staff-photos/img@2:src",
+        "visibile:photo-form",
+        "testo:Rimuovi foto",
+        "testo:Salva foto"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "attributo:staff-photos/img:src": "(assente)",
+        "attributo:staff-photos/img:alt": "(assente)",
+        "attributo:staff-photos/img@2:src": "(assente)",
+        "visibile:photo-form": "(assente)",
+        "testo:Rimuovi foto": "assente",
+        "testo:Salva foto": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "attributo:staff-photos/img:src": "/sales/1/photos/1",
+          "attributo:staff-photos/img:alt": "Foto articolo 1"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales",
+      "confronta": [
+        "codice"
+      ],
+      "atteso": {
+        "codice": "200"
+      }
+    }
+  ]
+}

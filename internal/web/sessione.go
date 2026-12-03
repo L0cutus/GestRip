@@ -53,6 +53,8 @@ type datiSessione struct {
 	// l'avviso sta nel deposito del server, mai nel cookie; la pagina dopo lo disegna una volta.
 	Telegram        string `json:"tg,omitempty"`
 	ErroriFotoBusta int64  `json:"eb,omitempty"`
+	// La vendita degli errori del caricamento in ErroriFoto (slice 151, vendita_foto.go), una volta.
+	ErroriFotoVendita int64 `json:"ev,omitempty"`
 	// La pagina dei solleciti dopo un sollecito (slice 083, solleciti.go) non è una visita nuova: niente
 	// handover.reminders_viewed, una volta.
 	DopoSollecito bool `json:"ds,omitempty"`

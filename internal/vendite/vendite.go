@@ -14,6 +14,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/media"
 )
 
 // Vendite lavora sulle vendite del database.
@@ -21,6 +22,9 @@ type Vendite struct {
 	d   *db.DB
 	o   clock.Orologio
 	reg *audit.Registro
+	// Le foto (slice 151, foto.go): l'archivio dei media e il normalizzatore, nil senza i media.
+	archivio       *media.Archivio
+	normalizzatore Normalizzatore
 }
 
 // Nuove dà le vendite del database d, con l'orologio del negozio (le ore delle righe scritte e del registro).

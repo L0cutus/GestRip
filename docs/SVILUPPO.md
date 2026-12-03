@@ -3775,7 +3775,7 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Non trovata:** un id che non è un intero positivo (`idPositivo`, come `Id.positive/1`), una vendita che non c'è o nel
   cestino: 302 al registro con «Vendita non trovata.» nel riquadro degli errori, **con i filtri dell'indirizzo** (lo
   standalone torna a `/sales` senza filtri: D-141). Un guasto del database è il 500. Nessuna riga d'audit.
-- **Arrivano dopo, sulla stessa pagina:** foto (151), modulo della correzione (153; la bozza è della 150), emissione (152),
+- **Arrivano dopo, sulla stessa pagina:** foto (151, fatte), modulo della correzione (153; la bozza è della 150), emissione (152),
   chiusura e riapertura (154), revoca (155), PDF (157), cestino (158). Il modulo dei filtri dalla scheda porta al
   registro senza la vendita aperta (nello standalone la vendita resta sotto; D-140).
 - **Banco:** HTTP `vendite-scheda` e `vendite-scheda-dipendente` (ricevuta 149), con la loro prova di coerenza delle
@@ -3807,6 +3807,44 @@ Via del coordinatore del 17/11, tutto approvato:
   titolare.», quello del titolare torna alla scheda senza messaggio finché la 153 non porta la correzione.
 - **Banco:** HTTP `vendite-nuova` e `vendite-nuova-dipendente` (sola lettura, `TestScenariBozzaVenditaAtteseCoerenti`),
   browser `vendite-bozza` (crea, rifiuta, modifica ed elimina le sue bozze; nessuna resta).
+
+## Vendite: le foto (slice 151, VEN-08…VEN-10)
+
+- **Dove:** `internal/vendite/foto.go` (`FotoAllegata`, `RimuoviFoto`, `FotoVisibili`, `LeggiFotoPersonale`, `ConFoto`;
+  `Scheda.Foto` in `Dettaglio`) e `internal/web/vendita_foto.go`, sulla stessa pagina `pagine/vendite.html`. Chi decide:
+  **lo standalone** (`SalePhotos.attach/3`, `remove/3`, `visible/2` con `:staff`, `read_staff/4`; gli eventi `save-photo` e
+  `remove-photo` e la griglia `#staff-photos` di `SalesLive`; `SalePhotoController.show/2`). Il pacchetto delle vendite non
+  importa `internal/buste`: ha il suo `Normalizzatore` (in serve `imaging.Lavoratore`, lo stesso processo delle buste) e lo
+  stesso archivio `media.Archivio` (`mediaServe.vendite` in `cmd/gestrip`).
+- **Una regola sola per le foto che si vedono** (`fotoPerStato`): di una bozza `foto_vendite`; di una vendita emessa o
+  chiusa le foto della **revisione corrente** (la più alta con il sigillo), **mai** quelle della bozza, che l'emissione
+  copia e lascia nella tabella; senza revisione sigillata nessuna. La usano la griglia della scheda e la rotta dei byte,
+  sempre con lo stato e le foto letti nella stessa transazione di sola lettura.
+- **Caricamento** (`POST /sales/{id}/foto`, `rottaConFile`, personale): un campo `photo`, una voce (`max_entries: 1`),
+  letto come le foto della busta (`riceviUna`: misura, poi formato per estensione o tipo dichiarato; con più voci niente
+  si salva, `too_many_files`); la foto si
+  normalizza in JPEG (come le buste e lo standalone dalla sua 191) fuori dal lucchetto, poi con il lucchetto
+  dell'archivio e in una transazione: bozza fuori dal cestino, prima posizione libera fra 1 e 6, file per SHA-256, riga
+  «photo.jpg» e `sale.photo_added` con la posizione. Gli errori di LiveView sotto il campo, una volta, nella sessione
+  (`ErroriFoto` con `ErroriFotoVendita`; `ErroriFoto` è uno solo per buste e vendite, quindi ogni caricamento azzera l'id
+  dell'altra famiglia): con le frasi della busta senza prefisso (**D-144**: «Foto oltre il limite di 25 MiB.»,
+  «Formato non supportato.», «Una foto per volta.»; lo standalone stampa «Caricamento non valido: » con la parola inglese
+  di LiveView). Riuscito «Foto salvata.»; altrimenti «Foto rifiutata: massimo sei immagini valide, solo su bozza salvata.»
+  (sul registro se la vendita non c'è o è nel cestino), o «Foto non elaborata adesso: riprova tra poco.» se il processo
+  delle foto non ce l'ha fatta adesso (**D-48** estesa alle vendite). Con un errore del caricamento (formato, misura, più
+  file) niente si salva e **nessun messaggio in alto**, solo gli errori sotto il campo: lo standalone non manda il modulo
+  (misurato sul banco s151a2).
+- **Rimozione** (`POST /sales/{id}/foto/{posizione}/rimuovi`, personale, conferma «Rimuovere la foto dalla bozza?»): la
+  posizione scritta come `to_string/1` («01» non è la 1); via la riga con `sale.photo_removed`, **il file resta** alla
+  raccolta degli orfani (144: `media.Riferimenti` conta `foto_vendite` e `foto_revisioni_vendite`, quindi un file usato
+  anche da una revisione non è mai orfano). Riuscita senza messaggio; altrimenti «Rimozione non consentita.».
+- **Lettura** (`GET /sales/{id}/photos/{posizione}`, `f.rotta`, personale, niente guscio): `no-store` e `no-referrer`
+  sempre; id illeggibile 404 senza riga; ogni altra richiesta una riga `sale.staff_photo_viewed` «ok» o «denied» (dati
+  `{}`, solo l'attore), scritta **prima** di mandare i byte; se non si scrive la pagina d'errore 500 senza byte (**D-100**
+  estesa, come le foto delle buste). Il tipo è quello dei byte (`media.TipoImmagine`), senza miniature né `x-photo-variant`.
+- **Banco:** HTTP `vendite-foto` e `vendite-foto-dipendente` (sola lettura sulla foto della vendita sintetica,
+  `TestScenariFotoVenditaAtteseCoerenti`), browser `vendite-foto-bozza` (crea la sua bozza, carica, rifiuta, rimuove e la
+  toglie; confronta numero, posizioni, tipo e dimensioni delle foto, mai i byte).
 
 ## Documenti PDF (slice 042)
 

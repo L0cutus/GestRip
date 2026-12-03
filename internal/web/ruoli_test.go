@@ -278,6 +278,11 @@ var tabellaPermessi = []struct {
 	{"evento reopen (SalesLive)", "", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
 	{"evento revoke (SalesLive, revisione)", "", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
 	{"evento close con rimborso o annullamento (SalesLive)", "", soloTitolare, "VEN-16", "Operazione riservata al titolare."},
+	// Le foto (slice 151): save-photo e remove-photo di SalesLive per tutto il personale (nessun owner?/1); la rotta dei
+	// byte get "/sales/:id/photos/:position" nello scope :browser con :require_authenticated_user.
+	{"evento save-photo (SalesLive)", "POST /sales/{id}/foto", personale, "VEN-08", ""},
+	{"evento remove-photo (SalesLive)", "POST /sales/{id}/foto/{posizione}/rimuovi", personale, "VEN-09", ""},
+	{"get /sales/:id/photos/:position (SalePhotoController)", "GET /sales/{id}/photos/{posizione}", personale, "VEN-10", ""},
 	{"live /cestino (TrashLive)", "GET /cestino", personale, "RIP-S-51", ""},
 	{"evento restore di una busta (TrashLive)", "POST /cestino/repair/{id}/ripristina", personale, "RIP-S-52", ""},
 	{"evento purge di una busta (TrashLive, Accounts.owner?)", "POST /cestino/repair/{id}/elimina", soloTitolare, "RIP-S-53", ""},

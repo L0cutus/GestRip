@@ -90,8 +90,8 @@ func (f *facciaWeb) mostraConInfo(w http.ResponseWriter, r *http.Request, nome s
 	}
 	// Gli errori del caricamento delle foto si vedono una volta, sulla loro scheda (disegnaScheda li
 	// ha già presi): qualunque pagina li toglie.
-	if st.dati.ErroriFoto != nil || st.dati.ErroriFotoBusta != 0 {
-		st.dati.ErroriFoto, st.dati.ErroriFotoBusta, st.cambiata = nil, 0, true
+	if st.dati.ErroriFoto != nil || st.dati.ErroriFotoBusta != 0 || st.dati.ErroriFotoVendita != 0 {
+		st.dati.ErroriFoto, st.dati.ErroriFotoBusta, st.dati.ErroriFotoVendita, st.cambiata = nil, 0, 0, true
 	}
 	// Il segno della pagina dei solleciti vale solo per la pagina subito dopo il sollecito.
 	if st.dati.DopoSollecito {

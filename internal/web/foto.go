@@ -59,13 +59,7 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if m == nil {
-		// send_resp senza tipo: nessun Content-Type, e niente sniffing di net/http. Le intestazioni
-		// partono prima del corpo, senza lunghezza, come la risposta dello standalone (misurato sul
-		// banco): così nemmeno il proxy davanti (Caddy) ne indovina uno.
-		h["Content-Type"] = nil
-		w.WriteHeader(http.StatusNotFound)
-		_ = http.NewResponseController(w).Flush()     // senza Flush il corpo parte lo stesso, con la lunghezza
-		_, _ = w.Write([]byte(msgFotoNonDisponibile)) // se il client se n'è andato non c'è niente da fare
+		fotoNonDisponibile(w)
 		return
 	}
 	if m.Variante == buste.VarianteMiniatura {
@@ -75,6 +69,17 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", tipoServito(m.Tipo))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(m.Byte) // come sopra
+}
+
+// fotoNonDisponibile è send_resp(conn, :not_found, "Foto non disponibile") senza tipo: nessun Content-Type, e niente
+// sniffing di net/http. Le intestazioni partono prima del corpo, senza lunghezza, come la risposta dello standalone
+// (misurato sul banco): così nemmeno il proxy davanti (Caddy) ne indovina uno. La usano le foto del personale delle buste
+// e delle vendite (slice 151).
+func fotoNonDisponibile(w http.ResponseWriter) {
+	w.Header()["Content-Type"] = nil
+	w.WriteHeader(http.StatusNotFound)
+	_ = http.NewResponseController(w).Flush()     // senza Flush il corpo parte lo stesso, con la lunghezza
+	_, _ = w.Write([]byte(msgFotoNonDisponibile)) // se il client se n'è andato non c'è niente da fare
 }
 
 // tipoServito è il tipo della risposta (D-47, Stefano 01/11/2026). Il dominio dà il tipo dei byte

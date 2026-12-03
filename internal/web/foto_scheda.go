@@ -272,7 +272,8 @@ func (f *facciaWeb) caricaFoto(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	st.dati.Errore, st.cambiata = errore, true
-	st.dati.ErroriFoto, st.dati.ErroriFotoBusta = riquadro, id
+	// ErroriFoto è uno solo per buste e vendite: quelli di una vendita non valgono più (slice 151).
+	st.dati.ErroriFoto, st.dati.ErroriFotoBusta, st.dati.ErroriFotoVendita = riquadro, id, 0
 	if len(riquadro) == 0 {
 		st.dati.ErroriFotoBusta = 0
 	}

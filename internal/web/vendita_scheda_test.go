@@ -67,6 +67,8 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 <p id="sale-detail-notes">Note interne: Nota &lt;di&gt; prova</p>
 <p id="sale-detail-closure">2026-11-02: Motivo inventato</p>
 </div>
+<div id="staff-photos" class="vendita-foto">
+</div>
 <ol id="sale-revisions" class="vendita-revisioni">
 <li id="revision-` + sid(prima) + `">Revisione 1 · 2026-10-15 · Orologio &lt;inventato&gt; &amp; bello<p class="vendita-revoca">Link revocato il 02/11/2026 10:05 · QR &lt;sbagliato&gt;</p></li>
 <li id="revision-` + sid(seconda) + `">Revisione 2 · 2026-10-16 · Orologio corretto</li>
@@ -127,6 +129,8 @@ func TestSchedaVenditaRigheFacoltative(t *testing.T) {
 <p id="sale-detail-item">Bracciale inventato</p>
 <p id="sale-detail-warranty-months">Garanzia: 24 mesi</p>
 <p id="sale-detail-buyer">Acquirente Due</p>
+</div>
+<div id="staff-photos" class="vendita-foto">
 </div>
 <form id="sale-form" action="/sales/`+sid(bozza)+`/modifica" method="post"`, "</form>\n"+`<ol id="sale-revisions" class="vendita-revisioni">
 </ol>

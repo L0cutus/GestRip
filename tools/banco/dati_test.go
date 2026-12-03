@@ -210,7 +210,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "storico-consegne" && s.Nome != "storico-consegne-dipendente" || !strings.HasPrefix(q.Percorso, "/handovers/history")) &&
 				(s.Nome != "cerca-qr" || q.Percorso != "/cerca-qr" && q.Percorso != "/audit?action=repair.qr_lookup") &&
 				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
-					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" ||
+					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" &&
+					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1208,5 +1209,61 @@ func TestScenariBozzaVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || nuove != 8 {
 		t.Errorf("scenari della bozza delle vendite: %d (attesi 2), passi su /sales/nuova con i due dati %d (attesi 8)", visti, nuove)
+	}
+}
+
+// Gli scenari delle foto di una vendita (slice 151, vendite-foto e vendite-foto-dipendente): con ogni dato, le attese unite
+// (attesePer) di un passo sulla rotta dei byte sono coerenti: la foto (200) è un JPEG senza Location; il rifiuto (404) ha
+// «Foto non disponibile» senza tipo; tutte e due con no-store e no-referrer e senza x-photo-variant (la rotta delle vendite
+// non ha miniature). Solo la foto 1 della vendita sintetica si apre, e solo con i dati; la scheda /sales/1 con i dati ha la
+// cella della foto 1, sul vuoto è il ritorno al registro.
+func TestScenariFotoVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, foto, aperte := 0, 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-foto") {
+			continue
+		}
+		visti++
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				if !accesso || !strings.Contains(p.Percorso, "/photos/") {
+					if p.Percorso == "/sales/1" {
+						src, codice := a["attributo:staff-photos/img:src"], a["codice"]
+						if dati == "" && (codice != "302" || src != "(assente)") || dati != "" && (codice != "200" || src != "/sales/1/photos/1") {
+							t.Errorf("%s[%d] con i dati %q: scheda %q con la foto %q", s.Nome, i, dati, codice, src)
+						}
+					}
+					continue
+				}
+				foto++
+				comune := a["intestazione:cache-control"] == "no-store" && a["intestazione:referrer-policy"] == "no-referrer" &&
+					a["intestazione:x-photo-variant"] == "" && a["intestazione:location"] == ""
+				switch a["codice"] {
+				case "200":
+					aperte++
+					if !comune || a["intestazione:content-type"] != "image/jpeg" || p.Percorso != "/sales/1/photos/1" || dati == "" {
+						t.Errorf("%s[%d] con i dati %q: foto %s con %v", s.Nome, i, dati, p.Percorso, a)
+					}
+				case "404":
+					if !comune || a["intestazione:content-type"] != "" || (a["corpo"] != "Foto non disponibile" && p.Percorso != "/sales/1/photos/1") {
+						t.Errorf("%s[%d] con i dati %q: rifiuto %s con %v", s.Nome, i, dati, p.Percorso, a)
+					}
+				default:
+					t.Errorf("%s[%d] con i dati %q: codice %q", s.Nome, i, dati, a["codice"])
+				}
+			}
+		}
+	}
+	if visti != 2 || foto != 24 || aperte != 2 {
+		t.Errorf("scenari delle foto delle vendite: %d (attesi 2), passi sulle foto con i due dati %d (attesi 24), aperte %d (attese 2)", visti, foto, aperte)
 	}
 }
