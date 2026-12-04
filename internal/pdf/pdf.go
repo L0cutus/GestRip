@@ -417,8 +417,8 @@ func (d *Documento) QR(x, y, lato float64, contenuto string) error {
 	return nil
 }
 
-// MaxPixelPNG è il limite dei pixel di un'immagine PNG da disegnare (16 milioni, 64 MiB decodificata
-// in RGBA): oltre è un errore, come un PNG che non si decodifica. La firma della consegna sta molto
+// MaxPixelPNG è il limite dei pixel di un'immagine PNG da disegnare (16 milioni: 64 MiB decodificata
+// in RGBA a 8 bit, fino a 128 MiB per un PNG a 16 bit prima della conversione): oltre è un errore, come un PNG che non si decodifica. La firma della consegna sta molto
 // sotto (il riquadro del telefono, al più 500 KiB).
 const MaxPixelPNG = 16_000_000
 
@@ -454,6 +454,14 @@ func LeggiPNG(b []byte) (*PNG, error) {
 	rgba := image.NewNRGBA(image.Rect(0, 0, src.Bounds().Dx(), src.Bounds().Dy()))
 	draw.Draw(rgba, rgba.Bounds(), src, src.Bounds().Min, draw.Src)
 	return &PNG{Larghezza: rgba.Bounds().Dx(), Altezza: rgba.Bounds().Dy(), rgba: rgba}, nil
+}
+
+// DaImmagine è un'immagine già decodificata (una foto letta con il decoder del suo formato), riscritta in
+// RGBA a 8 bit come LeggiPNG: si disegna con ImmaginePNG.
+func DaImmagine(m image.Image) *PNG {
+	rgba := image.NewNRGBA(image.Rect(0, 0, m.Bounds().Dx(), m.Bounds().Dy()))
+	draw.Draw(rgba, rgba.Bounds(), m, m.Bounds().Min, draw.Src)
+	return &PNG{Larghezza: rgba.Bounds().Dx(), Altezza: rgba.Bounds().Dy(), rgba: rgba}
 }
 
 // Immagine disegna il PNG b nel riquadro con l'angolo in alto a sinistra in (x, y), largo l e alto a

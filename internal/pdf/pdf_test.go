@@ -555,3 +555,20 @@ func TestLimitiDelMotore(t *testing.T) {
 		t.Error("immagine disegnata")
 	}
 }
+
+// DaImmagine copia i pixel dell'immagine (con l'origine dove sta), in RGBA a 8 bit.
+func TestDaImmagine(t *testing.T) {
+	m := image.NewRGBA(image.Rect(5, 7, 8, 9))
+	m.Set(5, 7, color.RGBA{10, 20, 30, 255})
+	m.Set(7, 8, color.RGBA{200, 100, 50, 255})
+	p := DaImmagine(m)
+	if p.Larghezza != 3 || p.Altezza != 2 {
+		t.Fatalf("%d×%d", p.Larghezza, p.Altezza)
+	}
+	if c := p.rgba.NRGBAAt(0, 0); c != (color.NRGBA{10, 20, 30, 255}) {
+		t.Fatalf("%v", c)
+	}
+	if c := p.rgba.NRGBAAt(2, 1); c != (color.NRGBA{200, 100, 50, 255}) {
+		t.Fatalf("%v", c)
+	}
+}

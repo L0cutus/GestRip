@@ -3987,6 +3987,31 @@ Via del coordinatore del 17/11, tutto approvato:
   Go con l'indirizzo pubblico: moduli, motivo di spazi, revoca della 1, «Link già revocato.» da una seconda pagina, il
   dipendente).
 
+## Vendite: il documento di cortesia (slice 156, VEN-20 parziale fino alla 157)
+
+- **Dove:** `internal/stampe/cortesia.go` (`DocumentoCortesia`, `Cortesia`, `QRCortesia` con `NuovoQRCortesia`,
+  `EmailVenditore`, `PercorsoQR`, `ErrCortesiaSenzaIndirizzo`, `ErrCortesiaIndirizzo`, `ErrFotoCortesia`). Chi decide: **lo
+  standalone** (`SaleDocument.render_html/4`, `render_pdf/1`, `mark/1`, `address_line/2`, `city/3`, `photo_strip/1`;
+  `SaleRevision.seller_email/1`; `OnlineSales.price_display/2`, `document_code/1`). Solo l'impaginazione: lettura della
+  revisione, token, audit e rotta sono della 157. **VEN-20 resta parziale** (`vociDivise`) fino al confronto D-24 della 157.
+- **Ingresso:** una revisione già letta (le colonne di `revisioni_vendite`), i byte delle foto sigillate nell'ordine, se è
+  sostituita (la calcola chi chiama) e il QR (`NuovoQRCortesia(pubblico, token)`). Il token sta in un campo non esportato
+  dietro un puntatore: `fmt` con ogni verbo (`Format`), `json` e `slog` (`LogValue`) non lo vedono; deve essere di 43
+  caratteri base64url e non finisce mai in un errore.
+- **QR:** `<indirizzo pubblico>/w/<token>` (scelta tecnica 3), 30 mm, con `pdf.QR`; un QR che non si disegna è `errQR`.
+  **D-145 estesa:** senza indirizzo pubblico il documento non esce (`ErrCortesiaSenzaIndirizzo`); un indirizzo che non è già
+  nella forma di `apparecchio.ControllaIndirizzo` (`https://host[:porta]`, niente barra finale né percorso) è
+  `ErrCortesiaIndirizzo`. **Per la 157:** il link mostrato (`linkVendita`, `percorsoPubblicoGaranzia`) e il QR devono restare
+  uguali: stesso `f.pubblico`, `PercorsoQR` = `percorsoPubblicoGaranzia`.
+- **Foto (D-154):** al più 6, decodificate in memoria con il decoder del formato (JPEG, PNG, WebP; mai `image.Decode`), con i
+  lati entro `imaging.LatoMassimo` (4096, come il normalizzatore), ritagliate al centro e portate a 283 px (24 mm a 300 dpi).
+  Una foto davvero illeggibile ferma il documento con `ErrFotoCortesia`, il numero della foto e la causa (da scrivere nel
+  registro dell'applicazione).
+- **Prezzo:** la colonna è al più metà del corpo; un prezzo importato lungo va a capo.
+- **Caratteri:** DejaVu Sans; emoji e caratteri cinesi escono «�» (nessun font Noto, decisione E del 04/12/2026).
+- **Motore:** il flusso della scheda (`flussoScheda`) con cima e fondo per documento; `dividi` divide i paragrafi con pezzi in
+  grassetto **e** colorati (l'insegna in nero e oro), `paragrafo` lo usa.
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

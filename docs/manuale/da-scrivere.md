@@ -626,6 +626,21 @@ del browser e non si fotografano: il capitolo le cita.
   «Link già revocato.». Il dipendente vede la riga della revoca ma non il pulsante.
 - (Cosa vede l'acquirente aprendo un QR revocato lo dirà la T4.13: da scrivere lì.)
 
+## Vendite: il documento di cortesia (slice 156) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- (Il pulsante per stamparlo arriva con la 157: qui solo cosa c'è sul foglio.)
+- Un foglio A4 da mettere nel pacco: in alto il nome del negozio (la prima parola in nero, il resto in oro) con i suoi dati,
+  a destra «DOCUMENTO DI CORTESIA / GARANZIA» con il numero `V-AAAA-NNNN`, la data di vendita e il canale.
+- Sotto, i riquadri VENDITORE e ACQUIRENTE, l'articolo con il prezzo, fino a 6 foto, la garanzia come «24 mesi — valida
+  fino al GG/MM/AAAA» con le condizioni, il QR della garanzia e la nota «NON valido ai fini fiscali».
+- Il foglio stampa sempre i dati **di quando la revisione è stata emessa**, anche se dopo il profilo del negozio cambia. Non
+  dice mai se la vendita è chiusa o se la garanzia è ancora valida: quello lo dice la pagina del QR.
+- Una revisione vecchia (dopo una correzione) porta in fondo «Versione sostituita: il QR conserva questa versione
+  originale.».
+- Emoji e caratteri cinesi, giapponesi o coreani nei testi della vendita escono sul foglio come «�»: il
+  programma non ha i caratteri per disegnarli. Meglio scrivere descrizione e nomi senza.
+- Senza l'indirizzo pubblico configurato il foglio non si stampa (come l'emissione); una foto rovinata ferma il foglio.
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

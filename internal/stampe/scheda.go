@@ -86,12 +86,15 @@ type scatola struct {
 	pagina       int // la pagina dove si è aperta
 }
 
+// flussoScheda scrive dall'alto in basso fra cima e fondo (mm) della pagina e passa alla pagina dopo
+// quando la riga non ci sta più. Lo usano la scheda della busta e il documento di cortesia (cortesia.go).
 type flussoScheda struct {
-	d      *pdf.Documento
-	y      float64
-	pagina int
-	opere  []opera
-	aperte []*scatola
+	d           *pdf.Documento
+	y           float64
+	cima, fondo float64
+	pagina      int
+	opere       []opera
+	aperte      []*scatola
 }
 
 func (f *flussoScheda) disegna(strato int, fn func() error) {
@@ -124,23 +127,23 @@ func (f *flussoScheda) pezzo(s *scatola, fine float64, ultimo bool) {
 
 func (f *flussoScheda) salta() {
 	for _, s := range f.aperte {
-		f.pezzo(s, fondoScheda, false)
-		s.inizio = cimaScheda
+		f.pezzo(s, f.fondo, false)
+		s.inizio = f.cima
 	}
 	f.pagina++
-	f.y = cimaScheda
+	f.y = f.cima
 }
 
 // metti fa posto ad alto mm: se non ci stanno sulla pagina, si va alla pagina dopo.
 func (f *flussoScheda) metti(alto float64) {
-	if f.y+alto > fondoScheda+1e-9 && f.y > cimaScheda {
+	if f.y+alto > f.fondo+1e-9 && f.y > f.cima {
 		f.salta()
 	}
 }
 
 func (f *flussoScheda) spazio(mm float64) {
 	f.y += mm
-	if f.y > fondoScheda {
+	if f.y > f.fondo {
 		f.salta()
 	}
 }
@@ -200,23 +203,42 @@ func (f *flussoScheda) fine() error {
 	return nil
 }
 
-// pezzoDiTesto è un pezzo di un paragrafo con il suo peso: <strong> dentro il testo.
+// pezzoDiTesto è un pezzo di un paragrafo con il suo peso: <strong> dentro il testo. Con colorato il
+// pezzo ha il suo colore (lo <span class="oro"> del documento di cortesia), altrimenti quello del
+// paragrafo.
 type pezzoDiTesto struct {
 	testo     string
 	grassetto bool
+	colorato  bool
+	colore    pdf.Colore
 }
 
-// paragrafo scrive pezzi di testo con pesi diversi come un paragrafo HTML (spazi collassati, a capo
-// fra le parole), largo l mm, dalla x data: ogni riga è uno o più pezzi sulla stessa linea di base.
-func (f *flussoScheda) paragrafo(pezzi []pezzoDiTesto, x, l, corpo, interlinea float64, colore pdf.Colore) error {
+// tratto è un pezzo di una riga già divisa: il testo con peso e colore, dalla x data.
+type tratto struct {
+	testo     string
+	grassetto bool
+	colore    pdf.Colore
+	x         float64
+}
+
+// dividi divide pezzi di testo con pesi e colori diversi come un paragrafo HTML (spazi collassati, a
+// capo fra le parole, una parola più larga della riga resta intera e sborda), largo l mm, dalla x
+// data: ogni riga è uno o più tratti sulla stessa linea di base. colore è quello dei pezzi senza il
+// loro.
+func dividi(d *pdf.Documento, pezzi []pezzoDiTesto, x, l, corpo float64, colore pdf.Colore) ([][]tratto, error) {
 	type parola struct {
 		testo     string
 		grassetto bool
+		colore    pdf.Colore
 		spazio    bool // preceduta da uno spazio
 	}
 	var parole []parola
 	spazio := false
 	for _, p := range pezzi {
+		c := colore
+		if p.colorato {
+			c = p.colore
+		}
 		for i, r := 0, []rune(p.testo); i < len(r); {
 			if unicode.IsSpace(r[i]) {
 				spazio = len(parole) > 0
@@ -227,21 +249,13 @@ func (f *flussoScheda) paragrafo(pezzi []pezzoDiTesto, x, l, corpo, interlinea f
 			for j < len(r) && !unicode.IsSpace(r[j]) {
 				j++
 			}
-			parole = append(parole, parola{string(r[i:j]), p.grassetto, spazio})
+			parole = append(parole, parola{string(r[i:j]), p.grassetto, c, spazio})
 			spazio = false
 			i = j
 		}
 	}
-	base := pdf.Casella{Corpo: corpo, Interlinea: interlinea, Colore: colore}
 	larga := func(s string, g bool) (float64, error) {
-		c := base
-		c.Testo, c.Grassetto = s, g
-		return f.d.LarghezzaCasella(c)
-	}
-	type tratto struct {
-		testo     string
-		grassetto bool
-		x         float64
+		return d.LarghezzaCasella(pdf.Casella{Testo: s, Corpo: corpo, Grassetto: g})
 	}
 	var righe [][]tratto
 	var riga []tratto
@@ -253,38 +267,53 @@ func (f *flussoScheda) paragrafo(pezzi []pezzoDiTesto, x, l, corpo, interlinea f
 		}
 		tw, err := larga(t, p.grassetto)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if len(riga) > 0 && w+tw > l+1e-9 {
 			righe = append(righe, riga)
 			riga, w, t = nil, 0, p.testo
 			if tw, err = larga(t, p.grassetto); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		if n := len(riga); n > 0 && riga[n-1].grassetto == p.grassetto {
+		if n := len(riga); n > 0 && riga[n-1].grassetto == p.grassetto && riga[n-1].colore == p.colore {
 			riga[n-1].testo += t
 		} else {
-			riga = append(riga, tratto{t, p.grassetto, x + w})
+			riga = append(riga, tratto{t, p.grassetto, p.colore, x + w})
 		}
 		w += tw
 	}
 	if len(riga) > 0 {
 		righe = append(righe, riga)
 	}
+	return righe, nil
+}
+
+// paragrafo scrive pezzi di testo con pesi diversi come un paragrafo HTML (dividi), largo l mm, dalla
+// x data, riga per riga: una riga che non ci sta va alla pagina dopo.
+func (f *flussoScheda) paragrafo(pezzi []pezzoDiTesto, x, l, corpo, interlinea float64, colore pdf.Colore) error {
+	righe, err := dividi(f.d, pezzi, x, l, corpo, colore)
+	if err != nil {
+		return err
+	}
+	base := pdf.Casella{Corpo: corpo, Interlinea: interlinea}
 	h := pdf.AltezzaRiga(base)
 	for _, r := range righe {
 		f.metti(h)
-		y := f.y
-		for _, t := range r {
-			c := base
-			c.X, c.Larghezza, c.Grassetto = t.x, l, t.grassetto
-			testo := t.testo
-			f.disegna(1, func() error { return f.d.Riga(c, testo, y) })
-		}
+		f.tratti(base, r, l, f.y)
 		f.y += h
 	}
 	return nil
+}
+
+// tratti disegna una riga di dividi con il bordo alto a y.
+func (f *flussoScheda) tratti(base pdf.Casella, r []tratto, l, y float64) {
+	for _, t := range r {
+		c := base
+		c.X, c.Larghezza, c.Grassetto, c.Colore = t.x, l, t.grassetto, t.colore
+		testo := t.testo
+		f.disegna(1, func() error { return f.d.Riga(c, testo, y) })
+	}
 }
 
 // SchedaPDF è il PDF della scheda della busta, già passato da pdf.Controlla.
@@ -293,7 +322,7 @@ func SchedaPDF(s buste.DatiSchedaPDF) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &flussoScheda{d: d, y: cimaScheda}
+	f := &flussoScheda{d: d, y: cimaScheda, cima: cimaScheda, fondo: fondoScheda}
 	x0 := margineScheda
 	if err := intestazione(f, s); err != nil {
 		return nil, err
@@ -338,7 +367,7 @@ func SchedaPDF(s buste.DatiSchedaPDF) ([]byte, error) {
 		if n.sfondo != nil {
 			sc = f.apri(&scatola{x: x0, l: corpoScheda, sfondo: n.sfondo})
 		}
-		if err := f.paragrafo([]pezzoDiTesto{{n.etichetta + ":", true}, {" " + n.testo, false}}, x0, corpoScheda, 7.5, 0, grigio555); err != nil {
+		if err := f.paragrafo([]pezzoDiTesto{{testo: n.etichetta + ":", grassetto: true}, {testo: " " + n.testo}}, x0, corpoScheda, 7.5, 0, grigio555); err != nil {
 			return nil, err
 		}
 		if sc != nil {
@@ -553,7 +582,7 @@ func ricevutaDiDeposito(f *flussoScheda) error {
 		return err
 	}
 	f.spazio(1.5)
-	if err := f.paragrafo([]pezzoDiTesto{{deposito1, false}, {deposito2, true}, {deposito3, false}}, x, l, 9, 1.4, testoDeposito); err != nil {
+	if err := f.paragrafo([]pezzoDiTesto{{testo: deposito1}, {testo: deposito2, grassetto: true}, {testo: deposito3}}, x, l, 9, 1.4, testoDeposito); err != nil {
 		return err
 	}
 	f.spazio(4 + px)

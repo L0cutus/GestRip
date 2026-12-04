@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"strings"
 	"testing"
@@ -256,6 +257,46 @@ func TestSchedaNumeroVisibile(t *testing.T) {
 		w, err := d.Larghezza(c.riga, 14, true)
 		if err != nil || !vicinoMM(r.X+w, 95, 0.05) {
 			t.Errorf("%s: finisce a %.2f", c.riga, r.X+w)
+		}
+	}
+}
+
+// Una scheda lunga, di più pagine, resta dentro i margini di 5 mm di ogni pagina: righe e rettangoli
+// (anche i bordi dei riquadri divisi fra due pagine), e ogni pezzo di un riquadro diviso ha i suoi bordi.
+func TestSchedaDentroIMargini(t *testing.T) {
+	for n := 10; n < 60; n += 3 {
+		s := schedaBase()
+		s.Descrizione = strings.Repeat("Riga di lavorazione inventata.\n", n)
+		s.NoteInterne = strings.Repeat("Nota interna di prova che va a capo. ", n)
+		l, _ := scheda(t, s)
+		if len(l.Pagine) < 2 && n > 40 {
+			t.Fatalf("%d: una pagina", n)
+		}
+		for i, p := range l.Pagine {
+			for _, r := range p.Righe {
+				if r.Y < 5 || r.Y > 225 {
+					t.Fatalf("%d, pagina %d: riga %+v", n, i, r)
+				}
+			}
+			for _, r := range p.Rettangoli {
+				if r.Y < 5-0.01 || r.Y+r.A > 225+0.01 {
+					t.Fatalf("%d, pagina %d: rettangolo %+v", n, i, r)
+				}
+			}
+			for _, r := range p.Righe {
+				if r.Corpo != 9 || r.X > 10 || !strings.HasPrefix(r.Testo, "Riga di lavorazione") {
+					continue
+				}
+				bordo := false
+				for _, b := range p.Rettangoli {
+					if math.Abs(b.L-px) < 0.01 && math.Abs(b.X-5) < 0.01 && b.Y <= r.Y && b.Y+b.A >= r.Y {
+						bordo = true
+					}
+				}
+				if !bordo {
+					t.Fatalf("%d, pagina %d: %q senza il bordo del riquadro", n, i, r.Testo)
+				}
+			}
 		}
 	}
 }
