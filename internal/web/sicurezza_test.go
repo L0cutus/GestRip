@@ -256,8 +256,8 @@ func TestIntestazioniDiSicurezzaSuOgniRotta(t *testing.T) {
 			pagina := !slices.Contains(rotteSenzaPagina, rd.pattern)
 			for k, v := range intestazioniPagina {
 				got := r.h.Values(k)
-				if k == "Referrer-Policy" && (rd.pattern == rottaFoto || rd.pattern == rottaFirmaPNG || rd.pattern == rottaAnteprima || rd.pattern == rottaFotoVendita) && r.codice != http.StatusFound {
-					v = "no-referrer" // RepairPhotoController.show/2, SalePhotoController.show/2, DeliverySignatureController.show/2 e preview/2 la riscrivono, anche sul rifiuto
+				if k == "Referrer-Policy" && (rd.pattern == rottaFoto || rd.pattern == rottaFirmaPNG || rd.pattern == rottaAnteprima || rd.pattern == rottaFotoVendita || rd.pattern == rottaDocumentoVendita) && r.codice != http.StatusFound {
+					v = "no-referrer" // RepairPhotoController.show/2, SalePhotoController.show/2, DeliverySignatureController.show/2, preview/2 e SaleDocumentController.create/2 la riscrivono, anche sul rifiuto
 				}
 				switch {
 				case pagina && (len(got) != 1 || got[0] != v):

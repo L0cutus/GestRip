@@ -22,6 +22,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/pdf"
 	"github.com/L0cutus/gestrip/internal/pdf/lettura"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
 // Dati tutti inventati: nessun negozio, persona o indirizzo veri.
@@ -147,7 +148,7 @@ func TestCortesiaContenutiEOrdine(t *testing.T) {
 		"VENDITORE", "Prova S.r.l. - Bottega Sintetica Preziosi", "Piazza Esempio 1", "Borgo Finto - Italia",
 		"ACQUIRENTE", "Acquirente Inventato", "Via delle Prove 3", "00000 Paese Finto (ZZ)", "CF/P.IVA CFFINTO00A00Z000X",
 		"acquirente@esempio.test", "000 0000000",
-		"DESCRIZIONE", "PREZZO", "123,45 €", "Anello in argento con pietra blu", "Rif. SN-PROVA-1",
+		"DESCRIZIONE", "PREZZO", "Anello in argento con pietra blu", "Rif. SN-PROVA-1", "123,45 €",
 		"GARANZIA", "24 mesi — valida fino al 15/03/2028", "Garanzia di prova sui difetti.", "Non copre l'usura.",
 		"Inquadra il QR", "Documento di cortesia — ", NotaCortesiaFiscale, "Bottega Sintetica Preziosi — Borgo Finto",
 		"Grazie per l'acquisto",
@@ -160,7 +161,7 @@ func TestCortesiaContenutiEOrdine(t *testing.T) {
 		}
 		prima = i
 	}
-	// La testata a destra, prima della colonna di sinistra nel contenuto: si guarda la posizione.
+	// La testata a destra, dopo la colonna di sinistra nel contenuto (ordine di Chromium, 157): qui solo che ci sia.
 	for _, s := range []string{"N. documento", "V-2026-0007", "Data vendita", "15/03/2026", "Canale", "Vinted"} {
 		indice(t, tt, s)
 	}
@@ -866,5 +867,80 @@ func TestCortesiaRiquadriDellaNota(t *testing.T) {
 	}
 	if !divisa {
 		t.Fatal("nessuna lunghezza divide la nota fra due pagine: la prova non prova niente")
+	}
+}
+
+// inventario: VEN-20
+// L'ordine del testo estratto è quello di Chromium (D-24, banco s157b): l'insegna prima di «DOCUMENTO DI CORTESIA /
+// GARANZIA» (prima la colonna di sinistra dell'intestazione, con le righe del venditore, poi la destra) e il prezzo dopo la
+// descrizione e il «Rif.» (prima la cella della descrizione, poi quella del prezzo). Anche con un prezzo importato lungo,
+// che va a capo, e con una descrizione lunga.
+func TestCortesiaOrdineDelTesto(t *testing.T) {
+	for nome, c := range map[string]Cortesia{
+		"base": cortesiaBase(),
+		"prezzo importato lungo e descrizione lunga": func() Cortesia {
+			c := cortesiaBase()
+			c.PrezzoCentesimi, c.PrezzoTesto = nil, ptr("Prezzo importato inventato molto lungo che va a capo nella sua colonna")
+			c.Descrizione = strings.Repeat("Descrizione inventata lunga. ", 20)
+			return c
+		}(),
+	} {
+		l, _ := cortesia(t, c, qrBase())
+		testo := lettura.TestoNormalizzato(l)
+		pos := func(s string) int {
+			t.Helper()
+			i := strings.Index(testo, s)
+			if i < 0 {
+				t.Fatalf("%s: manca %q in %q", nome, s, testo)
+			}
+			return i
+		}
+		insegna, titolo := pos("Bottega Sintetica Preziosi"), pos(TitoloCortesia)
+		ragione, tabella := pos("Prova S.r.l."), pos("N. documento")
+		if !(insegna < ragione && ragione < titolo && titolo < tabella) {
+			t.Errorf("%s: intestazione fuori ordine: insegna %d, ragione sociale %d, titolo %d, tabella %d", nome, insegna, ragione, titolo, tabella)
+		}
+		prezzo := pos(strings.Fields(vendite.PrezzoDaMostrare(c.PrezzoTesto, c.PrezzoCentesimi))[0])
+		desc, rif := pos(strings.Join(strings.Fields(c.Descrizione)[:2], " ")), pos("Rif. SN-PROVA-1")
+		if !(pos("DESCRIZIONE") < pos("PREZZO") && pos("PREZZO") < desc && desc < rif && rif < prezzo && prezzo < pos("mesi — valida")) {
+			t.Errorf("%s: riga del prezzo fuori ordine: descrizione %d, rif %d, prezzo %d", nome, desc, rif, prezzo)
+		}
+	}
+}
+
+// inventario: VEN-20
+// Il prezzo si disegna dopo la descrizione (ordine di Chromium, 157) ma resta sulla prima pagina, alla linea della prima
+// riga della descrizione, anche quando la descrizione (con i suoi a capo) continua sulla pagina dopo; il resto segue la
+// descrizione sulla pagina dopo.
+func TestCortesiaPrezzoConDescrizioneSuDuePagine(t *testing.T) {
+	c := cortesiaBase()
+	c.Descrizione = "Prima riga inventata" + strings.Repeat("\nriga", 90)
+	l, _ := cortesia(t, c, qrBase())
+	if len(l.Pagine) < 2 {
+		t.Fatalf("%d pagine: la descrizione non va sulla pagina dopo", len(l.Pagine))
+	}
+	var prezzo, prima *lettura.Riga
+	for i, p := range l.Pagine {
+		for j, r := range p.Righe {
+			switch {
+			case r.Testo == "123,45 €":
+				if i != 0 {
+					t.Errorf("prezzo sulla pagina %d", i+1)
+				}
+				prezzo = &l.Pagine[i].Righe[j]
+			case r.Testo == "Prima riga inventata" && i == 0:
+				prima = &l.Pagine[i].Righe[j]
+			}
+		}
+	}
+	if prezzo == nil || prima == nil || math.Abs(prezzo.Y-prima.Y) > 0.01 {
+		t.Fatalf("prezzo %+v, prima riga %+v", prezzo, prima)
+	}
+	// Dopo il prezzo il flusso torna sulla pagina dove è arrivata la descrizione: il resto (Rif., garanzia, piede) non
+	// finisce sulla prima pagina.
+	for _, r := range l.Pagine[0].Righe {
+		if r.Testo == "Rif. SN-PROVA-1" || r.Testo == "24 mesi — valida fino al 15/03/2028" || r.Testo == "Grazie per l'acquisto" {
+			t.Errorf("%q sulla prima pagina", r.Testo)
+		}
 	}
 }

@@ -77,6 +77,11 @@ func (venditeFinte) Revoca(context.Context, int64, int64, *string, audit.Contest
 	return vendite.ErrRevocaNonConsentita
 }
 
+func (venditeFinte) DocumentoCortesia(context.Context, int64, int64, string, audit.Contesto,
+	func(vendite.RevisioneDocumento) ([]byte, error)) (vendite.Documento, error) {
+	return vendite.Documento{}, vendite.ErrDocumentoNonDisponibile
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
 
@@ -122,6 +127,11 @@ func (venditeGuaste) Riapri(context.Context, int64, *string, audit.Contesto) err
 
 func (venditeGuaste) Revoca(context.Context, int64, int64, *string, audit.Contesto) error {
 	return errors.New("database guasto")
+}
+
+func (venditeGuaste) DocumentoCortesia(context.Context, int64, int64, string, audit.Contesto,
+	func(vendite.RevisioneDocumento) ([]byte, error)) (vendite.Documento, error) {
+	return vendite.Documento{}, errors.New("database guasto")
 }
 
 func (venditeGuaste) Registro(context.Context, vendite.Filtri) (vendite.Registro, error) {

@@ -63,6 +63,15 @@ Slice 116 (pseudonimi dell'esportazione dei dettati). Nessuna blocca il lavoro (
    dello standalone riconoscono («0423 52.12.34») si sostituisce invece di scartare la riga; non esce in chiaro.
    **Raccomandazione:** lasciare così.
 
+Slice 157 (documento di cortesia dalla scheda). Nessuna blocca il lavoro (coordinatore, 04/12/2026).
+
+16. **Q4 157: Chrome propone di salvare il token?** Il campo «Token originale della revisione» resta `type="password"` come
+   nello standalone (decisione del 04/12/2026): un browser può proporre di salvarlo come password del negozio, e allora il
+   token di una garanzia finirebbe nel gestore delle password. **Prova di Stefano al negozio:** stampare un documento dalla
+   scheda con il Chrome del negozio e guardare se compare la proposta di salvataggio. **Raccomandazione:** se compare,
+   decidere allora (per esempio `autocomplete="new-password"` o un campo di testo nascosto a vista); finché non compare,
+   lasciare così.
+
 ## Difetti in lista
 
 Difetti vecchi trovati nelle review, rari e senza danno oggi: da correggere più avanti, nella slice

@@ -60,6 +60,9 @@ type Vendite interface {
 	Riapri(ctx context.Context, id int64, motivo *string, c audit.Contesto) error
 	// La revoca del link di una revisione (slice 155, vendita_revoca.go).
 	Revoca(ctx context.Context, vendita, revisione int64, motivo *string, c audit.Contesto) error
+	// Il documento di cortesia (slice 157, vendita_documento.go).
+	DocumentoCortesia(ctx context.Context, vendita, revisione int64, token string, c audit.Contesto,
+		fai func(vendite.RevisioneDocumento) ([]byte, error)) (vendite.Documento, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -89,6 +92,7 @@ type datiVendite struct {
 	CaricaFoto             *caricaFotoVista        // #photo-form (151): solo su una bozza
 	Chiusura               *chiusuraVenditaVista   // #close-form (154): solo su un'emessa
 	Riapertura             *riaperturaVenditaVista // #reopen-form (154): solo su una chiusa, per il titolare
+	PDF                    *pdfVenditaVista        // #sale-pdf-form (157): su una vendita non in bozza
 	selezione              []coppiaQuery           // selection/1: i filtri letti alla pagina mostrata
 }
 
@@ -114,6 +118,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.azioneDelTitolareConGuscio(mux, rottaRiaperturaVendita, msgSoloTitolare, tornaAllaVendita, f.riapriVendita)
 	// La revoca del link di una revisione (slice 155, vendita_revoca.go): solo il titolare; ridisegna la scheda dopo un rifiuto.
 	f.azioneDelTitolareConGuscio(mux, rottaRevocaVendita, msgSoloTitolare, tornaAllaVendita, f.revocaVendita)
+	// Il documento di cortesia (slice 157, vendita_documento.go): sono byte, niente guscio; per tutto il personale.
+	f.rotta(mux, rottaDocumentoVendita, personale, f.documentoVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

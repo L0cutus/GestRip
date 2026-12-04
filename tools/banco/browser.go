@@ -211,9 +211,15 @@ func leggiUscitaBrowser(r io.Reader) (uscitaBrowser, error) {
 	if err := dec.Decode(&u); err != nil {
 		return u, fmt.Errorf("osservazioni del browser: %w", err)
 	}
-	for app := range u.Osservazioni {
+	for app, scenari := range u.Osservazioni {
 		if app != "standalone" && app != "go" {
 			return u, fmt.Errorf("osservazioni del browser: app %q sconosciuta", app)
+		}
+		// I PDF scaricati dal browser (slice 157, pdfbrowser.go): formato, testo e QR della D-24 al posto dei byte.
+		for _, viste := range scenari {
+			for _, m := range viste {
+				espandiPDF(m)
+			}
 		}
 	}
 	return u, nil

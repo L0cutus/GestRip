@@ -499,7 +499,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
 		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
-		"vendite-revoca-link": {"VEN-26"}}
+		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -1159,7 +1159,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

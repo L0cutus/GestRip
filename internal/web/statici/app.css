@@ -1083,6 +1083,11 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 .vendita-revoca-modulo { display: grid; gap: .5rem; margin-top: .5rem; padding: .75rem; border: 1px solid #b91c1c; }
 .vendita-revoca-modulo textarea { min-height: 4rem; }
 .vendita-revoca-avviso { margin: 0; font-size: .875rem; }
+/* Il documento PDF con QR (slice 157): un riquadro con il filo dorato (mt-6 space-y-3 border border-amber-600 p-4 dello
+   standalone), la nota in piccolo. */
+.vendita-pdf { display: grid; gap: .75rem; margin-top: 1.5rem; padding: 1rem; border: 1px solid #d97706; }
+.vendita-pdf h3 { margin: 0; }
+.vendita-pdf-nota { margin: 0; font-size: .875rem; }
 /* «🔁 Cicli dall'artigiano» sulla scheda (slice 082, #repair-artisan-cycles). */
 .riquadro-giri { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--color-base-300); border-radius: .5rem; background: var(--color-base-100); font-size: .875rem; }
 .riquadro-giri ul { margin: .5rem 0 0; padding: 0; list-style: none; }

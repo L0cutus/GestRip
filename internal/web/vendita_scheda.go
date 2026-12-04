@@ -28,7 +28,9 @@ import (
 //   - un'emessa ha, per tutto il personale, il modulo della chiusura; una chiusa, per il titolare, quello della riapertura
 //     (slice 154, vendita_chiusura.go);
 //   - sotto ogni revisione con il link non revocato, per il titolare, il modulo della revoca (slice 155, vendita_revoca.go);
-//   - il PDF (157) e il cestino (158) arrivano con le loro slice.
+//   - una vendita non in bozza ha, per tutto il personale, il modulo #sale-pdf-form del documento di cortesia (slice 157,
+//     vendita_documento.go);
+//   - il cestino (158) arriva con la sua slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
 
@@ -161,6 +163,8 @@ func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request,
 	f.conChiusuraERiapertura(r, &d, s)
 	// La revoca del link delle revisioni (slice 155, vendita_revoca.go).
 	conRevoche(r, &d, s)
+	// Il modulo del PDF (slice 157, vendita_documento.go), con il token del link appena mostrato.
+	conModuloPDF(&d, s)
 	if ritocca != nil {
 		ritocca(&d)
 	}

@@ -36,6 +36,9 @@ const (
 type linkMostrato struct {
 	URL        string
 	Oreficeria bool // «Link dell'oreficeria» invece di «Link cliente»
+	// Token è solo delle vendite (slice 157): il token del link appena emesso, per precompilare una volta il modulo del
+	// PDF della scheda. Mai in un indirizzo, nel registro o nell'audit.
+	Token string
 }
 
 // esitoBusta è quello che una pagina disegna una volta: la home per una busta nuova (Busta 0), la
@@ -127,11 +130,14 @@ func (d *depositoEsiti) prendi(id string, utente int64, nonce string) (esitoBust
 }
 
 // prendiPer dà l'esito una volta sola, se è della stessa sessione, della stessa pagina (busta) e
-// non è scaduto. Una richiesta di un'altra sessione o di un'altra pagina non lo consuma; uno
-// scaduto si toglie.
+// non è scaduto. Una richiesta di un'altra sessione o di un'altra pagina non lo consuma; ogni
+// scaduto (anche degli altri) si toglie.
 func (d *depositoEsiti) prendiPer(id string, utente int64, nonce string, busta int64) (esitoBusta, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	// Anche la lettura toglie gli scaduti di tutti: un link (e il token di una vendita, 157) non resta in memoria oltre la
+	// sua durata solo perché nessuno ha più scritto nel deposito.
+	d.pulisci(d.o.Adesso())
 	v, ok := d.esiti[id]
 	if !ok {
 		return esitoBusta{}, false

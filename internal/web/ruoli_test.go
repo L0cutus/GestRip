@@ -288,6 +288,9 @@ var tabellaPermessi = []struct {
 	{"get /sales/:id/photos/:position (SalePhotoController)", "GET /sales/{id}/photos/{posizione}", personale, "VEN-10", ""},
 	// L'emissione (slice 152): l'evento issue per tutto il personale.
 	{"evento issue (SalesLive)", "POST /sales/{id}/emetti", personale, "VEN-11", ""},
+	// Il documento di cortesia (slice 157): post "/sales/:id/document.pdf" (SaleDocumentController.create/2) nello scope
+	// :browser con :require_authenticated_user, per tutto il personale.
+	{"post /sales/:id/document.pdf (SaleDocumentController)", "POST /sales/{id}/document.pdf", personale, "VEN-19", ""},
 	{"live /cestino (TrashLive)", "GET /cestino", personale, "RIP-S-51", ""},
 	{"evento restore di una busta (TrashLive)", "POST /cestino/repair/{id}/ripristina", personale, "RIP-S-52", ""},
 	{"evento purge di una busta (TrashLive, Accounts.owner?)", "POST /cestino/repair/{id}/elimina", soloTitolare, "RIP-S-53", ""},

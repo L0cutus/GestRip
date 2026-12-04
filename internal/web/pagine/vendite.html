@@ -10,6 +10,9 @@ correzione di nuovo il riquadro del link; su un'emessa, per tutto il personale, 
 dipendente solo con «Reso») e su una chiusa, per il titolare, #reopen-form della riapertura (slice 154), con gli id e i nomi
 dello standalone (closure[…] con l'id closure_<campo>, reopen[reason] con l'id reopen_reason) e la domanda della chiusura
 «Confermare la chiusura?» della D-139 (lo standalone «Confermare la chiusura definitiva?»);
+su una vendita non in bozza, per tutto il personale, #sale-pdf-form del documento di cortesia (slice 157: revision_id e
+public_token senza id, come lo standalone che non li lega a un campo; target _blank; il token solo subito dopo
+l'emissione o la correzione);
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
 l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
@@ -177,6 +180,20 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 <textarea id="reopen_reason" name="reopen[reason]">
 {{.Motivo}}</textarea></label></div>
 <button type="submit" data-confirm="Riportare la vendita a emessa?">Riapri</button>
+</form>
+{{end}}{{with .PDF}}<form id="sale-pdf-form" action="{{.Azione}}" method="post" target="_blank" class="vendita-pdf">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<h3>Documento PDF con QR</h3>
+<div class="fieldset">
+<label><span class="label">Revisione da stampare</span>
+<select name="revision_id">
+{{range .Revisioni}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>
+{{end}}</select></label></div>
+<div class="fieldset">
+<label><span class="label">Token originale della revisione</span>
+<input type="password" name="public_token" value="{{.Token}}" required autocomplete="off"></label></div>
+<p class="vendita-pdf-nota">Per ristampare, inserisci il token finale del link garanzia conservato. Nessun token viene rigenerato.</p>
+<button type="submit">Scarica PDF</button>
 </form>
 {{end}}<ol id="sale-revisions" class="vendita-revisioni">
 {{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}{{with .Revoca}}<form id="revoke-form-{{.ID}}" action="{{.Azione}}" method="post" class="vendita-revoca-modulo" data-invio-unico>

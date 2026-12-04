@@ -36,12 +36,13 @@ const (
 
 // linkVenditaVista è il riquadro del link mostrato una volta.
 type linkVenditaVista struct {
-	URL string
+	URL   string
+	Token string // il token del link, per il modulo del PDF (slice 157): solo in memoria e nella pagina di questa GET
 }
 
 // linkVendita è <indirizzo_pubblico>/w/<token> (l'emissione senza indirizzo_pubblico si rifiuta prima, D-145).
 func (f *facciaWeb) linkVendita(token string) linkMostrato {
-	return linkMostrato{URL: f.pubblico + percorsoPubblicoGaranzia + token}
+	return linkMostrato{URL: f.pubblico + percorsoPubblicoGaranzia + token, Token: token}
 }
 
 // emettiVendita è POST /sales/{id}/emetti (l'evento issue).
@@ -99,5 +100,5 @@ func (f *facciaWeb) linkEmessoDaMostrare(w http.ResponseWriter, r *http.Request,
 		return "", nil
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	return e.Messaggio, &linkVenditaVista{URL: e.Link.URL}
+	return e.Messaggio, &linkVenditaVista{URL: e.Link.URL, Token: e.Link.Token}
 }

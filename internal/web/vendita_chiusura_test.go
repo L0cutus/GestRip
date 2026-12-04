@@ -84,7 +84,7 @@ const (
 `
 )
 
-// codaRiapertura è il resto di #reopen-form dopo il token, byte per byte.
+// codaRiapertura è il resto di #reopen-form dopo il token, byte per byte, fino al modulo del PDF che lo segue (slice 157).
 func codaRiapertura(motivo string) string {
 	return `<h3>Riapri la vendita</h3>
 <p class="vendita-chiusura-nota">La chiusura resta nella storia della vendita: riaprire aggiunge una riga e non ne toglie nessuna.</p>
@@ -94,7 +94,7 @@ func codaRiapertura(motivo string) string {
 ` + motivo + `</textarea></label></div>
 <button type="submit" data-confirm="Riportare la vendita a emessa?">Riapri</button>
 </form>
-<ol id="sale-revisions" class="vendita-revisioni">`
+<form id="sale-pdf-form"`
 }
 
 // inventario: VEN-16, VEN-17
@@ -111,7 +111,7 @@ func TestChiusuraERiaperturaModuli(t *testing.T) {
 	tit, dip := titolareDentro(t, p.h), dipendenteDentro(t, p.h)
 	r := tit.vai("GET", "/sales/"+sid(emessa)+"?cerca=anello", nil, nil)
 	contiene(t, "titolare", r.corpo, testaChiusura(emessa, "?cerca=anello"),
-		codaChiusura(opzioniTitolare, "2026-11-22", "")+`<ol id="sale-revisions"`)
+		codaChiusura(opzioniTitolare, "2026-11-22", "")+`<form id="sale-pdf-form"`)
 	if strings.Index(r.corpo, `id="close-form"`) < strings.Index(r.corpo, `id="sale-form"`) {
 		t.Error("la chiusura sta prima della correzione")
 	}

@@ -38,8 +38,6 @@ var destini = []string{"dopo-v1", "sostituita", "mai", "v1"}
 var vociDivise = map[string]string{
 	// Decisione del coordinatore (04/12/2026, slice 155, incongruenza 1 del piano T4.12).
 	"VEN-26": "parte interna fatta (155), effetto pubblico nella T4.13",
-	// Decisione C del coordinatore (04/12/2026, slice 156): il confronto D-24 è parte della voce.
-	"VEN-20": "impaginazione fatta (156), confronto D-24 e PDF dalla scheda nella 157",
 }
 
 type voce struct {

@@ -3987,13 +3987,13 @@ Via del coordinatore del 17/11, tutto approvato:
   Go con l'indirizzo pubblico: moduli, motivo di spazi, revoca della 1, «Link già revocato.» da una seconda pagina, il
   dipendente).
 
-## Vendite: il documento di cortesia (slice 156, VEN-20 parziale fino alla 157)
+## Vendite: il documento di cortesia (slice 156; VEN-20 chiusa dalla 157)
 
 - **Dove:** `internal/stampe/cortesia.go` (`DocumentoCortesia`, `Cortesia`, `QRCortesia` con `NuovoQRCortesia`,
   `EmailVenditore`, `PercorsoQR`, `ErrCortesiaSenzaIndirizzo`, `ErrCortesiaIndirizzo`, `ErrFotoCortesia`). Chi decide: **lo
   standalone** (`SaleDocument.render_html/4`, `render_pdf/1`, `mark/1`, `address_line/2`, `city/3`, `photo_strip/1`;
   `SaleRevision.seller_email/1`; `OnlineSales.price_display/2`, `document_code/1`). Solo l'impaginazione: lettura della
-  revisione, token, audit e rotta sono della 157. **VEN-20 resta parziale** (`vociDivise`) fino al confronto D-24 della 157.
+  revisione, token, audit e rotta sono della 157 (sezione sotto), che toglie VEN-20 da `vociDivise`.
 - **Ingresso:** una revisione già letta (le colonne di `revisioni_vendite`), i byte delle foto sigillate nell'ordine, se è
   sostituita (la calcola chi chiama) e il QR (`NuovoQRCortesia(pubblico, token)`). Il token sta in un campo non esportato
   dietro un puntatore: `fmt` con ogni verbo (`Format`), `json` e `slog` (`LogValue`) non lo vedono; deve essere di 43
@@ -4001,8 +4001,8 @@ Via del coordinatore del 17/11, tutto approvato:
 - **QR:** `<indirizzo pubblico>/w/<token>` (scelta tecnica 3), 30 mm, con `pdf.QR`; un QR che non si disegna è `errQR`.
   **D-145 estesa:** senza indirizzo pubblico il documento non esce (`ErrCortesiaSenzaIndirizzo`); un indirizzo che non è già
   nella forma di `apparecchio.ControllaIndirizzo` (`https://host[:porta]`, niente barra finale né percorso) è
-  `ErrCortesiaIndirizzo`. **Per la 157:** il link mostrato (`linkVendita`, `percorsoPubblicoGaranzia`) e il QR devono restare
-  uguali: stesso `f.pubblico`, `PercorsoQR` = `percorsoPubblicoGaranzia`.
+  `ErrCortesiaIndirizzo`. Il link mostrato (`linkVendita`, `percorsoPubblicoGaranzia`) e il QR restano uguali: stesso
+  `f.pubblico`, `PercorsoQR` = `percorsoPubblicoGaranzia` (fissato da `TestDocumentoPDFTokenDopoLEmissione`, 157).
 - **Foto (D-154):** al più 6, decodificate in memoria con il decoder del formato (JPEG, PNG, WebP; mai `image.Decode`), con i
   lati entro `imaging.LatoMassimo` (4096, come il normalizzatore), ritagliate al centro e portate a 283 px (24 mm a 300 dpi).
   Una foto davvero illeggibile ferma il documento con `ErrFotoCortesia`, il numero della foto e la causa (da scrivere nel
@@ -4011,6 +4011,42 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Caratteri:** DejaVu Sans; emoji e caratteri cinesi escono «�» (nessun font Noto, decisione E del 04/12/2026).
 - **Motore:** il flusso della scheda (`flussoScheda`) con cima e fondo per documento; `dividi` divide i paragrafi con pezzi in
   grassetto **e** colorati (l'insegna in nero e oro), `paragrafo` lo usa.
+
+## Vendite: il documento di cortesia dalla scheda (slice 157, VEN-19 e VEN-20)
+
+- **Dove:** `internal/vendite/documento.go` (`DocumentoCortesia`, `RevisioneDocumento`, `NomeFileCortesia`,
+  `ErrDocumentoNonDisponibile`, `ErrFotoDocumento`), `internal/web/vendita_documento.go` (rotta e modulo
+  `#sale-pdf-form`). Chi decide: **lo standalone** (`SaleDocumentController.create/2`, `SaleDocument.generate/5`,
+  `authorized/3`, `photo_data/1`, il modulo di `SalesLive`).
+- **Rotta:** `POST /sales/{id}/document.pdf`, tutto il personale, CSRF. `revision_id`, `public_token` e `inline` si leggono
+  **solo dal corpo** (lo standalone li prende anche dalla query; `inline` anche dalla query per il solo «inline»): un token
+  nell'indirizzo si ignora.
+- **Controllo (dominio):** token di 43 byte; una sola SELECT con vendita (non nel cestino), sigillo, scadenza
+  (`token_pubblico_scade_il > adesso`) e nessuna revoca; poi `subtle.ConstantTimeCompare` delle impronte. Foto lette
+  dall'archivio fuori dalla transazione, PDF fatto da `fai` (la closure del web: `vendite` non importa `stampe`), controllo
+  «%PDF-», poi una transazione di scrittura **ricontrolla** tutto (stesso stato della vendita) e scrive `sale.pdf_generated`
+  (`sale_revision`, id della revisione, dati `{}`, solo l'attore). Nessun rifiuto scrive l'audit.
+- **Risposte:** 200 `application/pdf; charset=utf-8`, `attachment` o `inline`, `filename="cortesia-V-AAAA-NNNN.pdf"`;
+  ogni rifiuto 404 «Documento non disponibile: verifica revisione e token originale.» senza Content-Type; tutte con
+  `Cache-Control: no-store` e `Referrer-Policy: no-referrer` (eccezione in `sicurezza_test`).
+- **D-145 estesa:** il token si controlla prima; un token giusto senza indirizzo pubblico dà 404 «Documento non
+  generato: » + `comeConfigurare()` + «.» (la stessa parte dell'emissione e della correzione). **D-154:** con il token
+  giusto, una foto della revisione illeggibile (`stampe.ErrFotoCortesia`) o che non si legge dall'archivio
+  (`vendite.ErrFotoDocumento`) dà 404 «Documento non generato: una foto della revisione non si legge.». **Altri guasti**
+  (database, audit, vendite senza archivio): il 404 di sempre. In tutti i casi la causa nel registro dell'applicazione
+  (gli errori non portano mai il token); stessi header degli altri 404.
+- **Token precompilato:** solo dal deposito `linkVendite` della 152 (`linkMostrato.Token`), cioè sulla prima GET dopo
+  l'emissione o la correzione; dopo un ricaricamento il campo è vuoto. Il deposito toglie gli scaduti anche quando si legge
+  (`prendiPer` chiama `pulisci`): il token non resta in memoria oltre i 5 minuti. Il campo resta `type="password"`
+  (domanda aperta 16: Chrome propone di salvarlo?). Il modulo sceglie la revisione con il numero più alto.
+- **Il token mai visibile:** il registro delle richieste scrive il pattern della rotta; audit, errori, pagine e indirizzi non
+  lo portano (`tokenMaiVisto` nei test web, `nessunTokenNelDatabase` nei test di dominio).
+- **Banco:** HTTP `vendite-documento` e `vendite-documento-dipendente` (sola lettura del modulo, POST con token inventati: solo
+  404, 302, 403); browser `vendite-pdf` (anno 2021, `SUL_GO_CON_INDIRIZZO`). Un PDF scaricato nel browser va in
+  «<passo>:pdf» (base64) con «<passo>:pdf-link» (SHA-256 del link mostrato): `espandiPDF` (`tools/banco/pdfbrowser.go`) li
+  sostituisce con `:pdf:formato`, `:pdf:testo` e `:pdf:qr` («= link mostrato», mai il testo del QR). Il link mostrato si
+  legge dal **testo** del riquadro (lo standalone ha nell'href solo `/w/<token>`). Il file grezzo delle osservazioni porta
+  il PDF, quindi il QR con il token della vendita inventata: è un temporaneo del giro.
 
 ## Documenti PDF (slice 042)
 

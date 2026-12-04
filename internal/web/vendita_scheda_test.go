@@ -96,10 +96,12 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 			`<p id="register-total">2 vendite</p>`, `id="sale-`+sid(altra)+`"`,
 			rigaVendita(id, "", "V-2026-0004", "2026-10-15", "Reso", "99,9 €", "Orologio &lt;inventato&gt; &amp; bello", "Acquirente Uno", "Vinted"),
 			`</div>`+"\n"+sezione, revisioni)
+		// Il modulo del PDF (slice 157) prima delle revisioni, per tutti, con la revisione più recente scelta e senza token.
+		pdf := moduloPDFAtteso(id, b.token, "", [2]int64{prima, 1}, [2]int64{seconda, 2})
 		if nome == "dipendente" {
-			contiene(t, nome, r.corpo, sezione+revisioni)
+			contiene(t, nome, r.corpo, sezione+pdf+revisioni)
 		} else {
-			contiene(t, nome, r.corpo, sezione+`<form id="reopen-form" action="/sales/`+sid(id)+`/riapri" method="post"`, codaRiapertura("")+"\n"+strings.TrimPrefix(revisioni, `<ol id="sale-revisions" class="vendita-revisioni">`+"\n"))
+			contiene(t, nome, r.corpo, sezione+`<form id="reopen-form" action="/sales/`+sid(id)+`/riapri" method="post"`, codaRiapertura("")+strings.TrimPrefix(pdf, `<form id="sale-pdf-form"`)+revisioni)
 		}
 		nonContiene(t, nome, r.corpo, "Revisione di un&#39;altra vendita", `role="alert"`)
 		// Con i filtri e una pagina oltre l'ultima: il registro filtrato, la barra e le righe alla pagina mostrata.

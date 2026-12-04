@@ -9,6 +9,7 @@
 import {constants} from 'node:fs';
 import {open, writeFile} from 'node:fs/promises';
 import {deflateSync, crc32} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 
 const ADESSO = () => Date.now();
@@ -4651,6 +4652,197 @@ async function venditeRevoca(page, {base, app, vista, dati, credDipendente}, o) 
   for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
 }
 
+// vendite-pdf (slice 157): il documento di cortesia scaricato dalla scheda (VEN-19, VEN-20), nelle due app. Sul database
+// vuoto solo /sales/nuova, che non ha il modulo del PDF. Con i dati lo scenario crea ed emette la sua vendita, con nomi suoi
+// per vista («Anello banco 157 <vista>», data del 2021: il contatore del 2021 è solo suo), poi, sulla pagina subito dopo
+// l'emissione: legge #sale-pdf-form (azione, metodo, target, titolo, revisioni con la scelta, campo del token e se è
+// precompilato con il token del link mostrato, nota, pulsante); scarica il PDF mandando il modulo com'è (una fetch della
+// richiesta del contesto con i campi del modulo, come il browser lo manderebbe: urlencoded) e ne legge codice e intestazioni; il PDF va in
+// «<passo>:pdf» (base64) con l'impronta SHA-256 del link mostrato in «<passo>:pdf-link»: il confronto Go (espandiPDF in
+// browser.go) li toglie e mette formato, testo e QR della D-24, con il QR confrontato con il link senza mai scriverlo.
+// Poi: «inline»; la pagina ricaricata (token vuoto); i rifiuti (token vuoto, token sbagliato, senza CSRF); la ristampa
+// scrivendo il token a mano; la correzione (revisione 2 scelta, il suo token) e la stampa della revisione 1 con il token
+// originale («Versione sostituita»); la revoca della 1 e il suo rifiuto; il dipendente che stampa la 2. Il token e il link
+// non si scrivono come campi; il PDF in base64 di «<passo>:pdf» (file temporaneo del giro) porta però il QR con il token
+// della vendita inventata, finché espandiPDF non lo toglie. Sul Go gira sul Go con l'indirizzo pubblico
+// (SUL_GO_CON_INDIRIZZO): senza, il Go non emette (D-145) e non stampa (D-145 estesa). Le vendite RESTANO nelle due app.
+async function venditePDF(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  const modulo = p => p.locator('#sale-pdf-form');
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.modulo'] = String(await modulo(page).count());
+  if (!dati) return;
+  const prima = await contaRegistro(page, base, 'sale.pdf_generated');
+  await pronta(page, app);
+  const articolo = `Anello banco 157 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2021-04-12');
+  await page.locator('#sale_channel').selectOption('Sito');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 157 ${vista}`);
+  await page.locator('#sale_price_euros').fill('157');
+  // 120 mesi (il massimo): il link scade a fine garanzia + 24 mesi, con 12 mesi dal 2021 sarebbe già scaduto (s157a).
+  await page.locator('#sale_warranty_months').fill('120');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  await vai(page, `/sales/${id}`);
+  o['bozza.modulo'] = String(await modulo(page).count());
+  const premi = async (p, pulsante, testi) => {
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      await p.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  // Il link mostrato una volta: resta in questa variabile, mai nelle osservazioni.
+  // Il link mostrato una volta dal TESTO del riquadro, come formaLink: lo standalone ha nell'href solo «/w/<token>», il Go
+  // l'indirizzo intero; il testo è l'indirizzo intero nelle due app (è quello del QR).
+  const linkMostrato = async p => {
+    const box = p.locator('#issued-public-link');
+    if (await box.count() === 0) return null;
+    const m = testo(await box.innerText()).match(/^Link mostrato una volta: (\S+)$/);
+    return m ? m[1] : null;
+  };
+  const tokenDi = l => (l || '').slice((l || '').lastIndexOf('/w/') + 3);
+  const impronta = l => createHash('sha256').update(l || '').digest('hex');
+  // Manda il modulo del PDF com'è nella pagina (con i cambi dati), urlencoded come lo manderebbe il browser, dalla richiesta
+  // del contesto (stessi cookie della pagina; fuori dalla pagina, così i 4xx voluti non finiscono in pagina.risposte-errore
+  // con l'id della vendita, che nelle due app è diverso); dà codice, intestazioni, testo (se non è un PDF) e il PDF in
+  // base64. senzaCSRF toglie _csrf_token.
+  const manda = async (p, cambi = {}, senzaCSRF = false) => {
+    const voci = await p.evaluate(() => [...new FormData(document.querySelector('#sale-pdf-form')).entries()]);
+    const azione = await p.locator('#sale-pdf-form').getAttribute('action');
+    const form = Object.fromEntries(voci);
+    Object.assign(form, cambi);
+    if (senzaCSRF) delete form._csrf_token;
+    const r = await p.request.post(`${base}${azione}`, {form, maxRedirects: 0, failOnStatusCode: false, timeout: 90000});
+    const b = await r.body();
+    const pdf = b.subarray(0, 5).toString('latin1') === '%PDF-';
+    const h = n => r.headers()[n] ?? '(assente)';
+    return {codice: String(r.status()), tipo: h('content-type'), disposizione: h('content-disposition'), cache: h('cache-control'),
+      referrer: h('referrer-policy'), corpo: pdf ? '(PDF)' : b.toString('utf8'), b64: pdf ? b.toString('base64') : ''};
+  };
+  const scrivi = (passo, r, link) => {
+    o[`${passo}.codice`] = r.codice;
+    o[`${passo}.tipo`] = r.tipo;
+    o[`${passo}.disposizione`] = r.disposizione.replace(/cortesia-V-2021-[0-9]{4}\.pdf/, 'cortesia-V-2021-NNNN.pdf');
+    o[`${passo}.cache`] = r.cache;
+    o[`${passo}.referrer`] = r.referrer;
+    o[`${passo}.corpo`] = r.corpo;
+    if (r.b64) {
+      o[`${passo}:pdf`] = r.b64;
+      o[`${passo}:pdf-link`] = impronta(link);
+    }
+  };
+  const opzioni = async p => (await p.locator('#sale-pdf-form select option').evaluateAll(l => l.map(x =>
+    `${x.textContent.trim()}${x.selected ? ' (scelta)' : ''}`))).join(' | ') || NESSUNO;
+  const tokenNelCampo = async (p, link) => {
+    const v = await p.locator('#sale-pdf-form input[name="public_token"]').inputValue();
+    if (!v) return 'vuoto';
+    return link && v === tokenDi(link) ? 'il token del link mostrato' : `diverso (${v.length})`;
+  };
+  fa('emetti');
+  await premi(page, page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  const link1 = await linkMostrato(page);
+  if (!link1) throw new Error('link non mostrato dopo l\'emissione');
+  fa('modulo');
+  const f = modulo(page);
+  o['modulo.modulo'] = `${(await f.getAttribute('action')).replace(/\/sales\/[0-9]+\//, '/sales/ID/')}|${await f.getAttribute('method')}|${await f.getAttribute('target')}`;
+  o['modulo.titolo'] = testo(await f.locator('h3').innerText());
+  o['modulo.etichette'] = (await f.locator('label > span').allInnerTexts()).map(testo).join(' | ');
+  o['modulo.revisioni'] = await opzioni(page);
+  const campo = f.locator('input[name="public_token"]');
+  o['modulo.campo'] = `${await campo.getAttribute('type')}|${await campo.evaluate(e => e.required)}|${await campo.getAttribute('autocomplete')}`;
+  o['modulo.token'] = await tokenNelCampo(page, link1);
+  o['modulo.nota'] = testo(await f.locator('p').last().innerText());
+  o['modulo.pulsante'] = testo(await f.locator('button').innerText());
+  fa('scarica');
+  scrivi('scarica', await manda(page), link1);
+  fa('inline');
+  const inl = await manda(page, {inline: '1'});
+  o['inline.codice'] = inl.codice;
+  o['inline.disposizione'] = inl.disposizione.replace(/cortesia-V-2021-[0-9]{4}\.pdf/, 'cortesia-V-2021-NNNN.pdf');
+  fa('ricarica');
+  await vai(page, `/sales/${id}`);
+  o['ricarica.link'] = String(await page.locator('#issued-public-link').count());
+  o['ricarica.token'] = await tokenNelCampo(page, link1);
+  fa('rifiuti');
+  scrivi('vuoto', await manda(page), null);
+  scrivi('sbagliato', await manda(page, {public_token: 'A'.repeat(43)}), null);
+  o['senza-csrf.codice'] = (await manda(page, {public_token: tokenDi(link1)}, true)).codice;
+  fa('ristampa');
+  await page.locator('#sale-pdf-form input[name="public_token"]').fill(tokenDi(link1));
+  const rist = await manda(page);
+  o['ristampa.codice'] = rist.codice;
+  o['ristampa.tipo'] = rist.tipo;
+  fa('correggi');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#sale_item_description').fill(`${articolo} corretto`);
+  await premi(page, page.locator('#sale-form button', {hasText: 'Emetti correzione'}), ['Documento emesso.', 'Documento non emesso', 'Operazione non consentita.']);
+  o['correggi.messaggio'] = await messaggio(page);
+  const link2 = await linkMostrato(page);
+  if (!link2) throw new Error('link non mostrato dopo la correzione');
+  o['correggi.revisioni'] = await opzioni(page);
+  o['correggi.token'] = await tokenNelCampo(page, link2);
+  // Le revisioni per numero: «Revisione N» → id.
+  const revisioni = {};
+  for (const x of await page.locator('#sale-pdf-form select option').all()) {
+    revisioni[testo(await x.innerText()).replace('Revisione ', '')] = await x.getAttribute('value');
+  }
+  fa('sostituita');
+  scrivi('sostituita', await manda(page, {revision_id: revisioni['1'], public_token: tokenDi(link1)}), link1);
+  fa('scambiati');
+  o['scambiati.codice'] = (await manda(page, {revision_id: revisioni['1'], public_token: tokenDi(link2)})).codice;
+  fa('revocata');
+  await vai(page, `/sales/${id}`);
+  await page.locator(`#revoke-reason-${revisioni['1']}`).fill('QR sbagliato banco 157');
+  await premi(page, page.locator(`#revoke-form-${revisioni['1']} button`), ['Link revocato.', 'Link già revocato.', 'Revoca non consentita.']);
+  o['revocata.messaggio'] = await messaggio(page);
+  const rev = await manda(page, {revision_id: revisioni['1'], public_token: tokenDi(link1)});
+  o['revocata.codice'] = rev.codice;
+  o['revocata.corpo'] = rev.corpo;
+  let ctxDip = null;
+  try {
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    await vai(pd, `/sales/${id}`);
+    o['dipendente.modulo'] = String(await modulo(pd).count());
+    o['dipendente.revisioni'] = await opzioni(pd);
+    o['dipendente.token'] = await tokenNelCampo(pd, link2);
+    const d = await manda(pd, {public_token: tokenDi(link2)});
+    o['dipendente.codice'] = d.codice;
+    o['dipendente.disposizione'] = d.disposizione.replace(/cortesia-V-2021-[0-9]{4}\.pdf/, 'cortesia-V-2021-NNNN.pdf');
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+  }
+  fa('registro');
+  o['registro.sale-pdf-generated'] = String((await contaRegistro(page, base, 'sale.pdf_generated')) - prima);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6923,7 +7115,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
@@ -6935,7 +7127,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

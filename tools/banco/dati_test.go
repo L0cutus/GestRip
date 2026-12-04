@@ -7,6 +7,7 @@ import (
 	"flag"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -214,7 +215,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" && s.Nome != "vendite-emissione" &&
 					s.Nome != "vendite-emissione-dipendente" && s.Nome != "vendite-correzione" && s.Nome != "vendite-correzione-dipendente" &&
 					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" && s.Nome != "vendite-revoca" &&
-					s.Nome != "vendite-revoca-dipendente" ||
+					s.Nome != "vendite-revoca-dipendente" && s.Nome != "vendite-documento" && s.Nome != "vendite-documento-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1416,6 +1417,73 @@ func TestScenariRevocaVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || guardati != 4 {
 		t.Errorf("scenari della revoca: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
+	}
+}
+
+// inventario: VEN-19, ACC-05
+// Gli scenari HTTP del documento di cortesia (slice 157, vendite-documento e vendite-documento-dipendente): con i dati la vendita
+// sintetica emessa /sales/1 ha per tutti e due il modulo #sale-pdf-form (la revisione 1 scelta, il campo del token vuoto:
+// nessuna emissione in questo giro); senza i dati la vendita non c'è. Ogni POST del documento ha un token inventato (43
+// «A» o «B», o vuoto): nessun PDF esce, sempre il 404 «Documento non disponibile: …» senza Content-Type, con no-store e
+// no-referrer, uguale con e senza i dati; senza accesso il ritorno a /login, senza CSRF 403.
+func TestScenariDocumentoVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, post := 0, 0
+	for _, s := range ss {
+		if s.Nome != "vendite-documento" && s.Nome != "vendite-documento-dipendente" {
+			continue
+		}
+		visti++
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+				continue
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				switch {
+				case p.Metodo == "GET" && p.Percorso == "/sales/1":
+					pulsante, token := "(assente)", "(assente)"
+					if dati != "" {
+						pulsante, token = "Scarica PDF", ""
+					}
+					if a["visibile:sale-pdf-form/button"] != pulsante || a["attributo:sale-pdf-form/input@2:value"] != token {
+						t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+					}
+				case p.Metodo == "POST":
+					if p.Percorso != "/sales/1/document.pdf" {
+						t.Errorf("%s[%d]: %s %s: lo scenario scrive solo il documento", s.Nome, i, p.Metodo, p.Percorso)
+					}
+					v, _ := url.ParseQuery(p.Corpo)
+					if tk := v.Get("public_token"); tk != "" && tk != strings.Repeat("A", 43) && tk != strings.Repeat("B", 43) {
+						t.Errorf("%s[%d]: token %q", s.Nome, i, tk)
+					}
+					post++
+					switch {
+					case !accesso:
+						if a["codice"] != "302" || a["intestazione:location"] != "/login" {
+							t.Errorf("%s[%d] senza accesso: %v", s.Nome, i, a)
+						}
+					case !strings.Contains(p.Corpo, "_csrf_token="):
+						if a["codice"] != "403" {
+							t.Errorf("%s[%d] senza CSRF: %v", s.Nome, i, a)
+						}
+					default:
+						if a["codice"] != "404" || a["corpo"] != "Documento non disponibile: verifica revisione e token originale." ||
+							a["intestazione:cache-control"] != "no-store" || a["presenza:content-type"] != "assente" {
+							t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+						}
+					}
+				}
+			}
+		}
+	}
+	if visti != 2 || post != 20 {
+		t.Errorf("scenari del documento: %d (attesi 2), POST guardati %d (attesi 20)", visti, post)
 	}
 }
 

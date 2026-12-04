@@ -488,6 +488,22 @@ func testataCortesia(f *flussoScheda, c Cortesia, dataVendita string) error {
 	}
 	sinistra := corpoCortesia - destra
 
+	// L'ordine di disegno è quello di Chromium (D-24, testo estratto uguale; banco s157b): prima la colonna di
+	// sinistra (l'insegna e le righe del venditore), poi la destra; le posizioni non cambiano.
+	f.y = top
+	if err := f.paragrafo(pezzi, x0, sinistra, 20, 0, testoCortesia); err != nil {
+		return err
+	}
+	f.y += 1.5
+	for _, s := range sotto {
+		s.Larghezza = sinistra
+		if err := f.testo(s); err != nil {
+			return err
+		}
+		f.y += 0.5
+	}
+	fondoSinistra := f.y
+
 	// La colonna di destra: titolo e tabella.
 	xd := x0 + corpoCortesia - destra
 	titolo.X, titolo.Larghezza = xd, destra
@@ -509,20 +525,7 @@ func testataCortesia(f *flussoScheda, c Cortesia, dataVendita string) error {
 		f.y += hv
 	}
 	fondoDestra := f.y
-
-	f.y = top
-	if err := f.paragrafo(pezzi, x0, sinistra, 20, 0, testoCortesia); err != nil {
-		return err
-	}
-	f.y += 1.5
-	for _, s := range sotto {
-		s.Larghezza = sinistra
-		if err := f.testo(s); err != nil {
-			return err
-		}
-		f.y += 0.5
-	}
-	f.y = max(f.y, fondoDestra)
+	f.y = max(fondoSinistra, fondoDestra)
 	// Il filetto.
 	f.y += 3
 	f.metti(2.2*mmPerPt + 4)
@@ -686,12 +689,8 @@ func dettaglioCortesia(f *flussoScheda, c Cortesia) error {
 	}
 	hp := float64(len(righePrezzo)) * pdf.AltezzaRiga(amt)
 	f.metti(2.5 + max(pdf.AltezzaRiga(desc), hp))
-	pagina, fondoPrezzo := f.pagina, f.y+2.5+hp
-	for i, r := range righePrezzo {
-		a := amt
-		a.Testo = r
-		f.testo1(a, f.y+2.5+float64(i)*pdf.AltezzaRiga(amt))
-	}
+	pagina, yPrezzo := f.pagina, f.y+2.5
+	fondoPrezzo := yPrezzo + hp
 	f.y += 2.5
 	if err := f.testo(desc); err != nil {
 		return err
@@ -704,6 +703,16 @@ func dettaglioCortesia(f *flussoScheda, c Cortesia) error {
 			return err
 		}
 	}
+	// Il prezzo dopo la descrizione e il riferimento, come l'ordine di Chromium (D-24, banco s157b), sulla pagina e
+	// alla y dell'inizio della riga anche se la descrizione è andata avanti.
+	corrente := f.pagina
+	f.pagina = pagina
+	for i, r := range righePrezzo {
+		a := amt
+		a.Testo = r
+		f.testo1(a, yPrezzo+float64(i)*pdf.AltezzaRiga(amt))
+	}
+	f.pagina = corrente
 	if f.pagina == pagina {
 		f.y = max(f.y, fondoPrezzo)
 	}
