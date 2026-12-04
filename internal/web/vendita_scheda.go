@@ -25,8 +25,9 @@ import (
 //   - una bozza ha «Emetti dati salvati» per tutto il personale, e la scheda dopo l'emissione mostra una volta il
 //     riquadro «Link mostrato una volta:» (slice 152, vendita_emissione.go);
 //   - un'emessa ha, per il titolare, il modulo della correzione con «Emetti correzione» (slice 153, vendita_correzione.go);
-//   - la chiusura e la riapertura (154), la revoca (155), il PDF (157) e il cestino (158) arrivano
-//     con le loro slice.
+//   - un'emessa ha, per tutto il personale, il modulo della chiusura; una chiusa, per il titolare, quello della riapertura
+//     (slice 154, vendita_chiusura.go);
+//   - la revoca (155), il PDF (157) e il cestino (158) arrivano con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
 
@@ -107,18 +108,19 @@ func (f *facciaWeb) schedaVendita(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Con il link della vendita appena emessa, una volta (slice 152, vendita_emissione.go).
-	f.disegnaSchedaVendita(w, r, s, "", true, nil, nil)
+	f.disegnaSchedaVendita(w, r, s, "", true, nil, nil, nil)
 }
 
 // mostraScheda disegna la scheda della vendita s sotto il registro dei filtri dell'indirizzo: per una bozza con il modulo
 // (i valori dati, nil: quelli salvati, e gli errori sotto i campi) e, per il titolare, «Elimina bozza» (slice 150).
 func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, valori map[string]string, errori map[string][]string) {
-	f.disegnaSchedaVendita(w, r, s, errore, false, valori, errori)
+	f.disegnaSchedaVendita(w, r, s, errore, false, valori, errori, nil)
 }
 
 // disegnaSchedaVendita è mostraScheda; conLink prende dal deposito il link mostrato una volta e il suo messaggio (slice 152),
-// solo dopo che il registro è letto: un guasto prima non lo consuma, e la pagina ricaricata lo mostra ancora.
-func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, conLink bool, valori map[string]string, errori map[string][]string) {
+// solo dopo che il registro è letto: un guasto prima non lo consuma, e la pagina ricaricata lo mostra ancora. ritocca, se
+// c'è, cambia i dati della pagina prima di disegnarla (i valori scritti nei moduli della chiusura e della riapertura).
+func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, conLink bool, valori map[string]string, errori map[string][]string, ritocca func(*datiVendite)) {
 	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
 		f.registro.Error("registro delle vendite non letto")
@@ -152,6 +154,11 @@ func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request,
 		}
 		d.Modulo = vistaModuloVendita(indirizzoVendita(s.ID, azioneCorrezione, d.selezione), valori, errori)
 		d.Modulo.Correzione, d.Modulo.Pulsante, d.Modulo.Conferma = true, pulsanteCorrezione, confermaCorrezione
+	}
+	// La chiusura e la riapertura (slice 154, vendita_chiusura.go).
+	f.conChiusuraERiapertura(r, &d, s)
+	if ritocca != nil {
+		ritocca(&d)
 	}
 	f.mostraConInfo(w, r, "vendite", http.StatusOK, errore, esito, d)
 }

@@ -55,6 +55,9 @@ type Vendite interface {
 	Emetti(ctx context.Context, id int64, c audit.Contesto) (vendite.Emissione, error)
 	// La correzione (slice 153, vendita_correzione.go).
 	Correggi(ctx context.Context, id int64, m vendite.ModuloBozza, c audit.Contesto) (vendite.Emissione, error)
+	// La chiusura e la riapertura (slice 154, vendita_chiusura.go).
+	Chiudi(ctx context.Context, id int64, stato string, data, motivo *string, c audit.Contesto) error
+	Riapri(ctx context.Context, id int64, motivo *string, c audit.Contesto) error
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -73,16 +76,18 @@ type datiVendite struct {
 	Righe                  []rigaVenditaVista
 	Vuoto                  string // il messaggio dell'elenco vuoto, "" con righe
 	Pagina, Pagine         int64
-	Precedente, Successiva string              // "" senza
-	Sezione                string              // il titolo della sezione sotto il registro: lo stato della vendita o «Nuova vendita»
-	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil per la vendita nuova
-	Modulo                 *moduloVenditaVista // #sale-form: la vendita nuova o una bozza (150), un'emessa per il titolare (153), nil per le altre
-	Elimina                string              // l'azione di «Elimina bozza» (150), "" se non c'è
-	Emetti                 string              // l'azione di «Emetti dati salvati» (152), "" fuori dalla bozza
-	LinkEmesso             *linkVenditaVista   // il riquadro «Link mostrato una volta:» (152), nil se non c'è
-	Foto                   []fotoVenditaVista  // la griglia #staff-photos (151): nil per la vendita nuova
-	CaricaFoto             *caricaFotoVista    // #photo-form (151): solo su una bozza
-	selezione              []coppiaQuery       // selection/1: i filtri letti alla pagina mostrata
+	Precedente, Successiva string                  // "" senza
+	Sezione                string                  // il titolo della sezione sotto il registro: lo stato della vendita o «Nuova vendita»
+	Scheda                 *schedaVenditaVista     // la vendita aperta sotto il registro (149), nil per la vendita nuova
+	Modulo                 *moduloVenditaVista     // #sale-form: la vendita nuova o una bozza (150), un'emessa per il titolare (153), nil per le altre
+	Elimina                string                  // l'azione di «Elimina bozza» (150), "" se non c'è
+	Emetti                 string                  // l'azione di «Emetti dati salvati» (152), "" fuori dalla bozza
+	LinkEmesso             *linkVenditaVista       // il riquadro «Link mostrato una volta:» (152), nil se non c'è
+	Foto                   []fotoVenditaVista      // la griglia #staff-photos (151): nil per la vendita nuova
+	CaricaFoto             *caricaFotoVista        // #photo-form (151): solo su una bozza
+	Chiusura               *chiusuraVenditaVista   // #close-form (154): solo su un'emessa
+	Riapertura             *riaperturaVenditaVista // #reopen-form (154): solo su una chiusa, per il titolare
+	selezione              []coppiaQuery           // selection/1: i filtri letti alla pagina mostrata
 }
 
 // registraVendite mette il registro, il suo modulo dei filtri e la scheda, per tutto il personale.
@@ -101,6 +106,10 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.rotta(mux, "POST /sales/{id}/emetti", personale, f.emettiVendita)
 	// La correzione (slice 153, vendita_correzione.go): solo il titolare; ridisegna la scheda dopo un rifiuto.
 	f.azioneDelTitolareConGuscio(mux, rottaCorrezioneVendita, msgSoloTitolare, tornaAllaVendita, f.correggiVendita)
+	// La chiusura (personale: rimborso e annullamento li ferma il gestore) e la riapertura (solo il titolare), slice 154,
+	// vendita_chiusura.go: ridisegnano la scheda dopo un rifiuto.
+	f.rottaConGuscio(mux, rottaChiusuraVendita, personale, f.chiudiVendita)
+	f.azioneDelTitolareConGuscio(mux, rottaRiaperturaVendita, msgSoloTitolare, tornaAllaVendita, f.riapriVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

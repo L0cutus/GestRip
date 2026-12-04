@@ -65,6 +65,14 @@ func (venditeFinte) Correggi(context.Context, int64, vendite.ModuloBozza, audit.
 	return vendite.Emissione{}, vendite.ErrVenditaNonTrovata
 }
 
+func (venditeFinte) Chiudi(context.Context, int64, string, *string, *string, audit.Contesto) error {
+	return vendite.ErrVenditaNonTrovata
+}
+
+func (venditeFinte) Riapri(context.Context, int64, *string, audit.Contesto) error {
+	return vendite.ErrNonChiusa
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
 
@@ -98,6 +106,14 @@ func (venditeGuaste) Emetti(context.Context, int64, audit.Contesto) (vendite.Emi
 
 func (venditeGuaste) Correggi(context.Context, int64, vendite.ModuloBozza, audit.Contesto) (vendite.Emissione, error) {
 	return vendite.Emissione{}, errors.New("database guasto")
+}
+
+func (venditeGuaste) Chiudi(context.Context, int64, string, *string, *string, audit.Contesto) error {
+	return errors.New("database guasto")
+}
+
+func (venditeGuaste) Riapri(context.Context, int64, *string, audit.Contesto) error {
+	return errors.New("database guasto")
 }
 
 func (venditeGuaste) Registro(context.Context, vendite.Filtri) (vendite.Registro, error) {

@@ -1072,6 +1072,12 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 /* Il link mostrato una volta dopo l'emissione (slice 152): un riquadro con il filo dorato, l'indirizzo che va a capo
    dove serve (mb-4 break-all border border-amber-600 p-4 dello standalone). */
 .vendita-link { margin: 0 0 1rem; padding: 1rem; border: 1px solid #d97706; word-break: break-all; }
+/* La chiusura e la riapertura (slice 154): un modulo in colonna sotto le azioni, separato da un filo (mt-6 space-y-4
+   border-t pt-6 dello standalone). */
+.vendita-chiusura { display: grid; gap: .5rem; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #57534e; }
+.vendita-chiusura h3 { margin: 0; }
+.vendita-chiusura textarea { min-height: 5rem; }
+.vendita-chiusura-nota { margin: 0; font-size: .875rem; }
 /* «🔁 Cicli dall'artigiano» sulla scheda (slice 082, #repair-artisan-cycles). */
 .riquadro-giri { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--color-base-300); border-radius: .5rem; background: var(--color-base-100); font-size: .875rem; }
 .riquadro-giri ul { margin: .5rem 0 0; padding: 0; list-style: none; }

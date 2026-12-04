@@ -275,8 +275,11 @@ var tabellaPermessi = []struct {
 	{"evento save di una vendita emessa (SalesLive, revisione)", "POST /sales/{id}/correggi", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
 	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
 	{"evento delete di una bozza (SalesLive)", "POST /sales/{id}/elimina", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
-	{"evento reopen (SalesLive)", "", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
+	{"evento reopen (SalesLive)", "POST /sales/{id}/riapri", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
 	{"evento revoke (SalesLive, revisione)", "", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
+	// La chiusura (slice 154): l'evento close per tutto il personale; rimborso e annullamento li ferma il gestore della stessa
+	// rotta (closure[operation], azioniDelTitolareDentro), con il messaggio di owner_denied/1.
+	{"evento close (SalesLive)", "POST /sales/{id}/chiudi", personale, "VEN-16", ""},
 	{"evento close con rimborso o annullamento (SalesLive)", "", soloTitolare, "VEN-16", "Operazione riservata al titolare."},
 	// Le foto (slice 151): save-photo e remove-photo di SalesLive per tutto il personale (nessun owner?/1); la rotta dei
 	// byte get "/sales/:id/photos/:position" nello scope :browser con :require_authenticated_user.
@@ -329,20 +332,56 @@ func TestOgniRottaHaIlSuoPermesso(t *testing.T) {
 	}
 }
 
+// azioniDelTitolareDentro (D-152, coordinatore, 04/12/2026) sono le azioni del titolare che lo standalone decide dentro un evento di tutti, con un campo del
+// modulo (non con un evento suo): nel Go stanno nella rotta di tutti indicata, che le ferma per il dipendente con il
+// messaggio della riga. Sono le sole righe del titolare che possono restare senza rotta e condividere la voce con una riga
+// di tutti; il comportamento lo prova il test della rotta (TestChiusuraDelDipendente per la chiusura, slice 154).
+var azioniDelTitolareDentro = map[string]string{
+	"evento close con rimborso o annullamento (SalesLive)": "POST /sales/{id}/chiudi",
+}
+
 // inventario: ACC-05
 // Una voce con un'azione del titolare non può avere una rotta Go di tutti: chi porta CLI-24
 // registrando la revoca come personale (con una riga nuova) fa fallire il test, invece di lasciare
-// la riga del titolare vuota accanto.
+// la riga del titolare vuota accanto. L'eccezione sono le azioni di azioniDelTitolareDentro: la riga
+// del titolare senza rotta e la rotta di tutti nominata, nella tabella come personale.
 func TestUnaVoceUnPermesso(t *testing.T) {
 	titolare := map[string]bool{}
+	dentro := map[string]string{} // voce → rotta di tutti che fa anche l'azione del titolare
+	for _, r := range tabellaPermessi {
+		if r.chi != soloTitolare {
+			continue
+		}
+		if rotta, ok := azioniDelTitolareDentro[r.standalone]; ok {
+			if r.goRotta != "" || r.rifiuto == "" {
+				t.Errorf("%s: un'azione dentro una rotta di tutti vuole la rotta vuota e il messaggio", r.standalone)
+			}
+			dentro[r.voce] = rotta
+			continue
+		}
+		titolare[r.voce] = true
+	}
+	if len(dentro) != len(azioniDelTitolareDentro) {
+		t.Errorf("azioni dentro una rotta di tutti: %d righe del titolare per %d nomi", len(dentro), len(azioniDelTitolareDentro))
+	}
+	trovate := map[string]bool{}
 	for _, r := range tabellaPermessi {
 		if r.chi == soloTitolare {
-			titolare[r.voce] = true
+			continue
+		}
+		if rotta, ok := dentro[r.voce]; ok {
+			if r.goRotta != rotta || r.chi != personale {
+				t.Errorf("%s (%s): la voce ha un'azione del titolare dentro %q, ma questa riga è %q %v", r.standalone, r.voce, rotta, r.goRotta, r.chi)
+			}
+			trovate[rotta] = true
+		}
+		if titolare[r.voce] {
+			t.Errorf("%s (%s): la voce ha azioni del titolare, ma questa riga è %v", r.standalone, r.voce, r.chi)
 		}
 	}
-	for _, r := range tabellaPermessi {
-		if r.chi != soloTitolare && titolare[r.voce] {
-			t.Errorf("%s (%s): la voce ha azioni del titolare, ma questa riga è %v", r.standalone, r.voce, r.chi)
+	for _, rotta := range azioniDelTitolareDentro {
+		if !trovate[rotta] {
+			t.Errorf("la rotta %q di un'azione del titolare dentro non è nella tabella", rotta)
 		}
 	}
 	visti := map[string]bool{}

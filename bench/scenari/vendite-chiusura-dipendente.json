@@ -1,0 +1,93 @@
+{
+  "nome": "vendite-chiusura-dipendente",
+  "inventario": [
+    "VEN-16",
+    "ACC-05"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:close-form/h3",
+        "visibile:closure_operation",
+        "attributo:closure_operation/option@1:value",
+        "attributo:closure_operation/option@2:value",
+        "attributo:closure_operation/option@3:value",
+        "attributo:closure_operation:name",
+        "attributo:closure_closed_on:type",
+        "attributo:closure_closed_on:name",
+        "attributo:closure_closed_on:required",
+        "attributo:closure_reason:name",
+        "attributo:closure_reason:required",
+        "visibile:close-form/button",
+        "attributo:close-form/button:data-confirm",
+        "visibile:reopen-form",
+        "testo:Riapri la vendita",
+        "visibile:sale-detail-code"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "visibile:close-form/h3": "(assente)",
+        "visibile:closure_operation": "(assente)",
+        "attributo:closure_operation/option@1:value": "(assente)",
+        "attributo:closure_operation/option@2:value": "(assente)",
+        "attributo:closure_operation/option@3:value": "(assente)",
+        "attributo:closure_operation:name": "(assente)",
+        "attributo:closure_closed_on:type": "(assente)",
+        "attributo:closure_closed_on:name": "(assente)",
+        "attributo:closure_closed_on:required": "(assente)",
+        "attributo:closure_reason:name": "(assente)",
+        "attributo:closure_reason:required": "(assente)",
+        "visibile:close-form/button": "(assente)",
+        "visibile:reopen-form": "(assente)",
+        "testo:Riapri la vendita": "assente",
+        "visibile:sale-detail-code": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "visibile:close-form/h3": "Chiudi vendita e disattiva garanzia",
+          "visibile:closure_operation": "Reso",
+          "attributo:closure_operation/option@1:value": "return",
+          "attributo:closure_operation/option@2:value": "(assente)",
+          "attributo:closure_operation/option@3:value": "(assente)",
+          "attributo:closure_operation:name": "closure[operation]",
+          "attributo:closure_closed_on:type": "date",
+          "attributo:closure_closed_on:name": "closure[closed_on]",
+          "attributo:closure_closed_on:required": "",
+          "attributo:closure_reason:name": "closure[reason]",
+          "attributo:closure_reason:required": "",
+          "visibile:close-form/button": "Conferma chiusura",
+          "visibile:reopen-form": "(assente)",
+          "testo:Riapri la vendita": "assente",
+          "visibile:sale-detail-code": "V-2026-0001"
+        }
+      }
+    }
+  ]
+}

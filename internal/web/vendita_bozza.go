@@ -68,7 +68,7 @@ var reCampoVendita = regexp.MustCompile(`^sale\[([^\[\]]+)\](.*)$`)
 func moduloDellaVendita(r *http.Request) (vendite.ModuloBozza, bool) {
 	campi, mappa := moduloAMappa(r, "sale", reCampoVendita)
 	if v, c := campi["sale_on"]; c && v == nil {
-		campi["sale_on"] = dataInPezzi(r)
+		campi["sale_on"] = dataInPezzi(r, "sale[sale_on]")
 	}
 	for _, k := range []string{"item_description", "internal_notes"} {
 		if v := campi[k]; v != nil {
@@ -79,10 +79,10 @@ func moduloDellaVendita(r *http.Request) (vendite.ModuloBozza, bool) {
 	return vendite.ModuloBozza(campi), mappa
 }
 
-// dataInPezzi è la data arrivata come mappa sale[sale_on][year|month|day] (cast_date/1 di Ecto su una mappa, con
-// vendite.DataDaiPezzi): nil, cioè «Valore non valido.», se una parte non è un testo (anche una lista sale[sale_on][]).
-func dataInPezzi(r *http.Request) *string {
-	const base = "sale[sale_on]" // una lista (sale[sale_on][]) non ha le tre parti: nil
+// dataInPezzi è la data arrivata come mappa <base>[year|month|day] (sale[sale_on], closure[closed_on]: cast_date/1 di Ecto
+// su una mappa, con vendite.DataDaiPezzi): nil, cioè «Valore non valido.», se una parte non è un testo (anche una lista
+// <base>[], che non ha le tre parti).
+func dataInPezzi(r *http.Request, base string) *string {
 	var p [3]*string
 	for i, nome := range []string{"year", "month", "day"} {
 		// Una parte annidata (sale[sale_on][year][]) lascia mancare la parte come testo: nil.

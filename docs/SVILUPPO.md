@@ -3931,6 +3931,33 @@ Via del coordinatore del 17/11, tutto approvato:
   `telegram-acceso` (HTTP, sulle buste) e questi due. Sul database vuoto non c'è e gli scenari girano sul Go del confronto
   (solo `/sales/nuova`). `TestScenariSulGoConIndirizzo` tiene allineati l'elenco e gli scenari.
 
+## Vendite: la chiusura e la riapertura (slice 154, VEN-16, VEN-17)
+
+- **Dove:** `internal/vendite/chiusura.go` (`Chiudi`, `Riapri`, `StatiChiusi`, `ChiusuraRifiutata`, `ErrNonChiusa`,
+  `ErrMotivoRiapertura`) e `internal/web/vendita_chiusura.go`, sulla stessa pagina. Chi decide: **lo standalone**
+  (`OnlineSales.return_sale/4`, `refund_sale/4`, `annul_sale/4`, `close_sale/6`, `reopen_sale/3`, `require_reason/1`;
+  `Sale.close_changeset/2`; gli eventi `close` e `reopen` di `SalesLive`, `closure_options/1`).
+- **Chiusura:** una transazione (BEGIN IMMEDIATE) con la vendita emessa fuori dal cestino, poi il changeset (data con il
+  cast `:date`, obbligatoria, **non prima della data di vendita**; motivo obbligatorio, ripulito, 1–2000 grafemi; stato
+  fra i chiusi), l'UPDATE con la guardia «emessa e fuori dal cestino» (`scriviChiusura`, una riga) e `sale.returned`,
+  `sale.refunded` o `sale.annulled` con `{"document"}` e, solo nel Go, `{"closed_on", "reason"}` (**D-151**: la riapertura li
+  toglie dalla vendita, l'audit li conserva). Revisioni, foto, sigilli e revoche non si toccano.
+- **Riapertura:** prima il motivo (`ErrMotivoRiapertura`), poi **un solo UPDATE** con la guardia «stato chiuso e fuori dal
+  cestino», senza letture prima: è l'unica autorità, quindi di due riaperture insieme ne riesce una
+  (`TestRiapertureConcorrenti`, anche con `-race`); poi `sale.reopened` con `{"reason"}`. La riga della chiusura resta.
+- **Rotte:** `POST /sales/{id}/chiudi` (personale; il gestore ferma rimborso e annullamento del dipendente con
+  «Operazione riservata al titolare.»: nella tabella dei permessi è una delle `azioniDelTitolareDentro`, **D-152**, l'unico modo per
+  una voce di avere una riga del titolare e una di tutti) e `POST /sales/{id}/riapri` (`azioneDelTitolareConGuscio`).
+  Riuscite: 302 alla scheda con «Vendita salvata.» (il `finish/2` dello standalone) o «Vendita riaperta.». Rifiuti: la
+  scheda ridisegnata con «Chiusura non consentita: verifica data e motivo obbligatori.», «Operazione non consentita.»
+  (operazione sconosciuta), «Scrivi il motivo della riapertura.» o «Riapertura non consentita.» e i valori scritti; una
+  vendita che non c'è più porta al registro con lo stesso messaggio. **D-139:** la domanda della chiusura è «Confermare la
+  chiusura?» (lo standalone «… definitiva?»).
+- **Banco:** HTTP `vendite-chiusura` e `vendite-chiusura-dipendente` (sola lettura sulla vendita sintetica,
+  `TestScenariChiusuraVenditaAtteseCoerenti`; la domanda è una deviazione D-139), browser `vendite-chiudi` (una vendita sua
+  del 2023, sul Go con l'indirizzo pubblico: modulo, data prima della vendita, rimborso, riapertura senza e con motivo, reso
+  del dipendente; le domande della chiusura sono deviazioni D-139).
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

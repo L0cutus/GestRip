@@ -4377,6 +4377,138 @@ async function venditeCorrezione(page, {base, app, vista, dati, credDipendente},
   o['registro.sale-revised'] = String((await contaRegistro(page, base, 'sale.revised')) - revised);
 }
 
+// vendite-chiudi (slice 154): la chiusura e la riapertura di una vendita emessa (VEN-16, VEN-17), nelle due app. Sul
+// database vuoto solo /sales/nuova, che non ha #close-form. Con i dati lo scenario crea ed emette la sua vendita, con nomi
+// suoi per vista («Anello banco 154 <vista>», data del 2023: il contatore del 2023 è solo suo), poi: legge il modulo della
+// chiusura del titolare (titolo, operazioni, FORMA della data proposta, niente riapertura); prova una data prima della
+// vendita (rifiutata, la vendita resta emessa); chiude con «Rimborso totale» e la domanda accettata (D-139: la domanda del Go
+// è «Confermare la chiusura?», quella dello standalone «Confermare la chiusura definitiva?»); prova la riapertura senza
+// motivo («Scrivi il motivo della riapertura.»); riapre con il motivo; infine il dipendente apre la stessa vendita (solo
+// «Reso», niente riapertura), la chiude con «Reso» e non la può riaprire. Sul Go gira sul Go con l'indirizzo pubblico (come
+// vendite-emetti: senza indirizzo_pubblico il Go non emette, D-145). Le vendite RESTANO nelle due app (chiuse con «Reso»).
+async function venditeChiusura(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.chiusura'] = String(await page.locator('#close-form').count());
+  if (!dati) return;
+  const azioni = ['sale.issued', 'sale.refunded', 'sale.returned', 'sale.reopened'];
+  const registro = {};
+  for (const a of azioni) registro[a] = await contaRegistro(page, base, a);
+  await pronta(page, app);
+  const articolo = `Anello banco 154 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2023-04-12');
+  await page.locator('#sale_channel').selectOption('Sito');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 154 ${vista}`);
+  await page.locator('#sale_warranty_months').fill('12');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  // Un pulsante con la domanda accettata; aspetta uno dei testi dati e dice la domanda.
+  const premi = async (p, pulsante, testi) => {
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      await p.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  const esitiChiusura = ['Vendita salvata.', 'Chiusura non consentita', 'Operazione non consentita.', 'Operazione riservata al titolare.'];
+  const esitiRiapertura = ['Vendita riaperta.', 'Scrivi il motivo della riapertura.', 'Riapertura non consentita.'];
+  const chiudi = async (p, operazione, data, motivo) => {
+    await p.locator('#closure_operation').selectOption(operazione);
+    await p.locator('#closure_closed_on').fill(data);
+    await p.locator('#closure_reason').fill(motivo);
+    return premi(p, p.locator('#close-form button'), esitiChiusura);
+  };
+  const titolo = async p => testo(await p.locator('section h2').first().innerText());
+  const quanti = async (p, sel) => String(await p.locator(sel).count());
+  const chiusura = async p => (await p.locator('#sale-detail-closure').count()) ? testo(await p.locator('#sale-detail-closure').innerText()) : NESSUNO;
+  fa('emetti');
+  await vai(page, `/sales/${id}`);
+  await premi(page, page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  fa('modulo');
+  await vai(page, `/sales/${id}`);
+  o['modulo.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['modulo.titolo'] = testo(await page.locator('#close-form h3').innerText());
+  o['modulo.operazioni'] = (await page.locator('#closure_operation option').evaluateAll(l => l.map(x => `${x.value}=${x.textContent.trim()}`))).join(' | ');
+  o['modulo.scelta'] = await page.locator('#closure_operation').inputValue();
+  o['modulo.data'] = /^\d{4}-\d{2}-\d{2}$/.test(await page.locator('#closure_closed_on').inputValue()) ? 'AAAA-MM-GG' : 'diversa';
+  o['modulo.motivo'] = JSON.stringify(await page.locator('#closure_reason').inputValue());
+  o['modulo.pulsante'] = testo(await page.locator('#close-form button').innerText());
+  o['modulo.riapertura'] = await quanti(page, '#reopen-form');
+  fa('prima');
+  o['prima.finestra'] = await chiudi(page, 'refund', '2023-04-11', 'Data sbagliata');
+  o['prima.errore'] = await errore(page);
+  o['prima.messaggio'] = await messaggio(page);
+  o['prima.titolo'] = await titolo(page);
+  fa('chiusa');
+  await vai(page, `/sales/${id}`);
+  o['chiusa.finestra'] = await chiudi(page, 'refund', '2023-05-02', 'Rimborso banco 154');
+  o['chiusa.messaggio'] = await messaggio(page);
+  o['chiusa.errore'] = await errore(page);
+  o['chiusa.titolo'] = await titolo(page);
+  o['chiusa.chiusura'] = await chiusura(page);
+  o['chiusa.moduli'] = `${await quanti(page, '#close-form')},${await quanti(page, '#reopen-form')},${await quanti(page, '#sale-form')}`;
+  o['chiusa.riga'] = testo(await page.locator(`#sale-${id}`).innerText());
+  fa('riapertura');
+  o['riapertura.titolo'] = testo(await page.locator('#reopen-form h3').innerText());
+  o['riapertura.nota'] = testo(await page.locator('#reopen-form p').first().innerText());
+  o['riapertura.pulsante'] = testo(await page.locator('#reopen-form button').innerText());
+  o['senza-motivo.finestra'] = await premi(page, page.locator('#reopen-form button'), esitiRiapertura);
+  o['senza-motivo.errore'] = await errore(page);
+  o['senza-motivo.titolo'] = await titolo(page);
+  fa('riaperta');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#reopen_reason').fill('Rimborso registrato per errore');
+  o['riaperta.finestra'] = await premi(page, page.locator('#reopen-form button'), esitiRiapertura);
+  o['riaperta.messaggio'] = await messaggio(page);
+  o['riaperta.errore'] = await errore(page);
+  o['riaperta.titolo'] = await titolo(page);
+  o['riaperta.chiusura'] = await chiusura(page);
+  o['riaperta.moduli'] = `${await quanti(page, '#close-form')},${await quanti(page, '#reopen-form')}`;
+  let ctxDip = null;
+  try {
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    await vai(pd, `/sales/${id}`);
+    o['dipendente.operazioni'] = (await pd.locator('#closure_operation option').evaluateAll(l => l.map(x => `${x.value}=${x.textContent.trim()}`))).join(' | ');
+    o['dipendente.finestra'] = await chiudi(pd, 'return', '2023-05-03', 'Reso banco 154');
+    o['dipendente.messaggio'] = await messaggio(pd);
+    o['dipendente.errore'] = await errore(pd);
+    o['dipendente.titolo'] = await titolo(pd);
+    o['dipendente.chiusura'] = await chiusura(pd);
+    o['dipendente.moduli'] = `${await quanti(pd, '#close-form')},${await quanti(pd, '#reopen-form')}`;
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+  }
+  fa('registro');
+  for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6649,7 +6781,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
@@ -6661,7 +6793,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

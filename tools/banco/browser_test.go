@@ -498,7 +498,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
-		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}}
+		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -666,6 +666,16 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"anno.finestra": "confirm: Emettere una nuova revisione immutabile?", "anno.revisioni": "1", "corretta.messaggio": "Documento emesso. Conserva subito il link pubblico.",
 			"corretta.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>", "ricarica.link": "0",
 			"dipendente.modulo": "0", "registro.sale-issued": "1", "registro.sale-revised": "1"},
+		// La chiusura e la riapertura (slice 154): la vendita sua emessa, il modulo della chiusura, la data prima della vendita
+		// rifiutata, il rimborso, la riapertura senza motivo e con il motivo, il reso del dipendente; sul Go con l'indirizzo
+		// pubblico. Le domande della chiusura sono deviazioni D-139; le altre attese, per vista, in bench/browser/vendite-chiudi.json.
+		"vendite-chiudi": {"modulo.operazioni": "return=Reso | refund=Rimborso totale | annul=Annullamento", "modulo.riapertura": "0",
+			"prima.errore": "Chiusura non consentita: verifica data e motivo obbligatori.", "prima.titolo": "Emessa",
+			"chiusa.messaggio": "Vendita salvata.", "chiusa.titolo": "Rimborsata", "chiusa.moduli": "0,1,0",
+			"senza-motivo.errore": "Scrivi il motivo della riapertura.", "senza-motivo.titolo": "Rimborsata",
+			"riaperta.finestra": "confirm: Riportare la vendita a emessa?", "riaperta.messaggio": "Vendita riaperta.", "riaperta.titolo": "Emessa",
+			"riaperta.moduli": "1,0", "dipendente.operazioni": "return=Reso", "dipendente.titolo": "Reso", "dipendente.moduli": "0,0",
+			"registro.sale-issued": "1", "registro.sale-refunded": "1", "registro.sale-returned": "1", "registro.sale-reopened": "1"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -739,6 +749,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// La correzione (slice 153) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse o corrette.
 			if nome == "vendite-correggi" {
 				if vuoto["pagina.pulsante"] != "0" || vuoto["corretta.messaggio"] != "" || vuoto["registro.sale-revised"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// La chiusura (slice 154) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse o chiuse.
+			if nome == "vendite-chiudi" {
+				if vuoto["pagina.chiusura"] != "0" || vuoto["chiusa.messaggio"] != "" || vuoto["registro.sale-reopened"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -929,6 +946,12 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 	for p := range 2 {
 		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-148 vendite-correggi[%d] anno.errori=(nessuno)/Deve restare nell'anno del documento.", p))
 	}
+	// D-139 (slice 154, Stefano 03/12/2026, risposta H): la domanda della chiusura di una vendita, che si può riaprire.
+	for _, c := range []string{"prima", "chiusa", "dipendente"} {
+		for p := range 2 {
+			deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-139 vendite-chiudi[%d] %s.finestra=confirm: Confermare la chiusura definitiva?/confirm: Confermare la chiusura?", p, c))
+		}
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}
@@ -1078,8 +1101,32 @@ func TestCampoSoloGo(t *testing.T) {
 	}
 }
 
+// Ogni scenario browser del repo ha la sua funzione in SCENARI di banco.mjs (slice 154): uno scenario nuovo senza la riga
+// nella mappa cadrebbe solo al banco.
+func TestOgniScenarioBrowserHaLaSuaFunzione(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)\nconst SCENARI = \{(.*?)\};`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("SCENARI non trovato in banco.mjs")
+	}
+	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range ss {
+		voce := regexp.MustCompile(`(?:^|[\s{,])(?:'` + regexp.QuoteMeta(s.Nome) + `'\s*:|` + regexp.QuoteMeta(s.Nome) + `\s*[,}]|` +
+			regexp.QuoteMeta(s.Nome) + `\s*$)`)
+		if !voce.Match(m[1]) {
+			t.Errorf("%s: nessuna funzione in SCENARI di banco.mjs", s.Nome)
+		}
+	}
+}
+
 // Gli scenari che sul Go girano sul Go con l'indirizzo pubblico (slice 153, voce 26 di docs/domande-aperte.md): in
-// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti e vendite-correggi, scenari del repo che girano solo con i dati
+// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi e vendite-chiudi (slice 154), scenari del repo che girano solo con i dati
 // (senza i dati il Go con Telegram non c'è e banco.mjs non ha GO_TELEGRAM_URL).
 func TestScenariSulGoConIndirizzo(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
@@ -1094,7 +1141,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

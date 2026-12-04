@@ -212,7 +212,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
 					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" &&
 					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" && s.Nome != "vendite-emissione" &&
-					s.Nome != "vendite-emissione-dipendente" && s.Nome != "vendite-correzione" && s.Nome != "vendite-correzione-dipendente" ||
+					s.Nome != "vendite-emissione-dipendente" && s.Nome != "vendite-correzione" && s.Nome != "vendite-correzione-dipendente" &&
+					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1309,6 +1310,61 @@ func TestScenariEmissioneVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || guardati != 12 {
 		t.Errorf("scenari dell'emissione: %d (attesi 2), passi guardati con i due dati %d (attesi 12)", visti, guardati)
+	}
+}
+
+// inventario: VEN-16, ACC-05
+// Gli scenari HTTP della chiusura (slice 154) leggono soltanto (nessun POST dopo l'accesso) la vendita sintetica emessa
+// /sales/1: con i dati il titolare ha il modulo con le tre operazioni, il dipendente solo «Reso», tutti e due «Conferma
+// chiusura» e niente riapertura; la domanda del pulsante non è fra le attese (D-139, in bench/deviazioni.json). Senza i dati
+// la vendita non c'è e il modulo nemmeno.
+func TestScenariChiusuraVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, guardati := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-chiusura") {
+			continue
+		}
+		visti++
+		titolare := s.Nome == "vendite-chiusura"
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+				continue
+			}
+			if !accesso {
+				continue
+			}
+			if p.Metodo != "GET" {
+				t.Errorf("%s[%d]: %s %s: lo scenario non deve scrivere", s.Nome, i, p.Metodo, p.Percorso)
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				guardati++
+				operazioni, rimborso, pulsante := "(assente)", "(assente)", "(assente)"
+				if dati != "" {
+					operazioni, pulsante = "Reso", "Conferma chiusura"
+					if titolare {
+						operazioni, rimborso = "Reso Rimborso totale Annullamento", "refund"
+					}
+				}
+				if a["visibile:closure_operation"] != operazioni || a["attributo:closure_operation/option@2:value"] != rimborso ||
+					a["visibile:close-form/button"] != pulsante || a["visibile:reopen-form"] != "(assente)" ||
+					a["testo:Riapri la vendita"] != "assente" {
+					t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+				}
+				if _, c := a["attributo:close-form/button:data-confirm"]; c {
+					t.Errorf("%s[%d]: la domanda è una deviazione (D-139), non un'attesa", s.Nome, i)
+				}
+			}
+		}
+	}
+	if visti != 2 || guardati != 4 {
+		t.Errorf("scenari della chiusura: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
 	}
 }
 

@@ -4159,5 +4159,83 @@
     "standalone": "(nessuno)",
     "go": "Deve restare nell'anno del documento.",
     "motivo": "D-148 (Stefano, 04/12/2026, slice 153): la correzione con la data fuori dall'anno del documento è rifiutata nelle due app; il Go mostra «Deve restare nell'anno del documento.» sotto il campo, lo standalone non mostra niente (l'errore va sul changeset originale senza azione, e phoenix_ecto non disegna gli errori di un changeset senza azione)"
+  },
+  {
+    "id": "D-139",
+    "scenario": "vendite-chiusura",
+    "passo": 2,
+    "campo": "attributo:close-form/button:data-confirm",
+    "standalone": "Confermare la chiusura definitiva?",
+    "go": "Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "scenario": "vendite-chiusura-dipendente",
+    "passo": 2,
+    "campo": "attributo:close-form/button:data-confirm",
+    "standalone": "Confermare la chiusura definitiva?",
+    "go": "Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 0,
+    "campo": "prima.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 1,
+    "campo": "prima.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 0,
+    "campo": "chiusa.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 1,
+    "campo": "chiusa.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 0,
+    "campo": "dipendente.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-139",
+    "livello": "browser",
+    "scenario": "vendite-chiudi",
+    "passo": 1,
+    "campo": "dipendente.finestra",
+    "standalone": "confirm: Confermare la chiusura definitiva?",
+    "go": "confirm: Confermare la chiusura?",
+    "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
   }
 ]

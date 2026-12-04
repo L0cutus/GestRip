@@ -6,7 +6,10 @@ il riquadro #sale-detail, la griglia delle foto #staff-photos (slice 151) e, per
 valori salvati, il caricamento delle foto #photo-form (151), «Emetti dati salvati» (152) e «Elimina bozza» del titolare;
 dopo l'emissione, una volta, il riquadro #issued-public-link «Link mostrato una volta:» (152); su un'emessa, solo per il
 titolare, il modulo della correzione senza le note interne e con «Emetti correzione» e la sua conferma (153), e dopo la
-correzione di nuovo il riquadro del link;
+correzione di nuovo il riquadro del link; su un'emessa, per tutto il personale, il modulo #close-form della chiusura (il
+dipendente solo con «Reso») e su una chiusa, per il titolare, #reopen-form della riapertura (slice 154), con gli id e i nomi
+dello standalone (closure[…] con l'id closure_<campo>, reopen[reason] con l'id reopen_reason) e la domanda della chiusura
+«Confermare la chiusura?» della D-139 (lo standalone «Confermare la chiusura definitiva?»);
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
 l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
@@ -148,6 +151,33 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 <button id="delete-draft" type="submit" class="pulsante-pericolo" data-confirm="Eliminare questa bozza?">Elimina bozza</button>
 </form>
 {{end}}</div>
+{{end}}{{with .Chiusura}}<form id="close-form" action="{{.Azione}}" method="post" class="vendita-chiusura" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<h3>Chiudi vendita e disattiva garanzia</h3>
+<div class="fieldset">
+<label for="closure_operation"><span class="label">Operazione</span>
+<select id="closure_operation" name="closure[operation]">
+{{range .Operazioni}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>
+{{end}}</select></label></div>
+<div class="fieldset">
+<label for="closure_closed_on"><span class="label">Data</span>
+<input type="date" id="closure_closed_on" name="closure[closed_on]" value="{{.Data}}" required></label></div>
+<div class="fieldset">
+<label for="closure_reason"><span class="label">Motivo</span>
+<textarea id="closure_reason" name="closure[reason]" required>
+{{.Motivo}}</textarea></label></div>
+<button type="submit" data-confirm="Confermare la chiusura?">Conferma chiusura</button>
+</form>
+{{end}}{{with .Riapertura}}<form id="reopen-form" action="{{.Azione}}" method="post" class="vendita-chiusura" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<h3>Riapri la vendita</h3>
+<p class="vendita-chiusura-nota">La chiusura resta nella storia della vendita: riaprire aggiunge una riga e non ne toglie nessuna.</p>
+<div class="fieldset">
+<label for="reopen_reason"><span class="label">Motivo della riapertura</span>
+<textarea id="reopen_reason" name="reopen[reason]">
+{{.Motivo}}</textarea></label></div>
+<button type="submit" data-confirm="Riportare la vendita a emessa?">Riapri</button>
+</form>
 {{end}}<ol id="sale-revisions" class="vendita-revisioni">
 {{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}</li>
 {{end}}{{end}}</ol>

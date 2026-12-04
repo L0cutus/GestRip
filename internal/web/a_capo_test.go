@@ -99,7 +99,7 @@ func TestRientroRigheDelModulo(t *testing.T) {
 // Le caselle di più righe (<textarea>) di tutte le pagine (069c, decisione dell'11/11): quelle interne
 // sono tutte fra le normalizzate a «\n» (le prove sopra, TestInviaTestoConRigheDelModulo e
 // TestSalvaERipristinaTesti, TestNegozioGaranziaConRighe, TestAssistenteGlossarioConRighe,
-// TestDettatoConRighe); quelle
+// TestDettatoConRighe, TestChiudiVenditaDallaScheda e TestRiapriVenditaDallaScheda); quelle
 // della pagina pubblica del cliente (/r/…, /m/…, /stato/…) restano come lo standalone, con «\r\n». Una
 // casella nuova fa cadere il test: va normalizzata con aCapoUnix (e provata) o messa fra le pubbliche.
 func TestCaselleDiPiuRigheNormalizzate(t *testing.T) {
@@ -112,7 +112,8 @@ func TestCaselleDiPiuRigheNormalizzate(t *testing.T) {
 		"nuova.html repair[internal_notes]": true, "nuova.html assist[text]": true,
 		"avviso.html notice[body]": true, "testi.html template[text]": true,
 		"negozio.html shop_profile[warranty_terms]": true, "assistente.html stt[glossary]": true,
-		"vendite.html sale[item_description]": true, "vendite.html sale[internal_notes]": true}
+		"vendite.html sale[item_description]": true, "vendite.html sale[internal_notes]": true,
+		"vendite.html closure[reason]": true, "vendite.html reopen[reason]": true}
 	pubbliche := map[string]bool{"pagina_cliente.html reason": true, "pagina_cliente.html testo": true}
 	file, err := filepath.Glob("pagine/*.html")
 	if err != nil || len(file) == 0 {

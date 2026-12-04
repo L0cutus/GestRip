@@ -69,7 +69,9 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 </div>
 <div id="staff-photos" class="vendita-foto">
 </div>
-<ol id="sale-revisions" class="vendita-revisioni">
+`
+	// Fra le foto e le revisioni, solo per il titolare, il modulo della riapertura (slice 154).
+	revisioni := `<ol id="sale-revisions" class="vendita-revisioni">
 <li id="revision-` + sid(prima) + `">Revisione 1 · 2026-10-15 · Orologio &lt;inventato&gt; &amp; bello<p class="vendita-revoca">Link revocato il 02/11/2026 10:05 · QR &lt;sbagliato&gt;</p></li>
 <li id="revision-` + sid(seconda) + `">Revisione 2 · 2026-10-16 · Orologio corretto</li>
 </ol>
@@ -84,14 +86,19 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 			`<main class="gs-page">`+"\n"+`<nav class="gs-back-bar" aria-label="Ritorno"><a id="sale-back" href="/sales" class="gs-back-btn">← Indietro</a></nav>`+"\n"+`<div class="vendite-testa">`,
 			`<p id="register-total">2 vendite</p>`, `id="sale-`+sid(altra)+`"`,
 			rigaVendita(id, "", "V-2026-0004", "2026-10-15", "Reso", "99,9 €", "Orologio &lt;inventato&gt; &amp; bello", "Acquirente Uno", "Vinted"),
-			`</div>`+"\n"+sezione)
+			`</div>`+"\n"+sezione, revisioni)
+		if nome == "dipendente" {
+			contiene(t, nome, r.corpo, sezione+revisioni)
+		} else {
+			contiene(t, nome, r.corpo, sezione+`<form id="reopen-form" action="/sales/`+sid(id)+`/riapri" method="post"`, codaRiapertura("")+"\n"+strings.TrimPrefix(revisioni, `<ol id="sale-revisions" class="vendita-revisioni">`+"\n"))
+		}
 		nonContiene(t, nome, r.corpo, "Revisione di un&#39;altra vendita", `role="alert"`)
 		// Con i filtri e una pagina oltre l'ultima: il registro filtrato, la barra e le righe alla pagina mostrata.
 		r = b.vai("GET", "/sales/"+sid(id)+"?cerca=+orologio+&stato=returned&data_da=ieri&p=7", nil, nil)
 		contiene(t, nome+" con filtri", r.corpo,
 			`<a id="sale-back" href="/sales?cerca=orologio&amp;stato=returned" class="gs-back-btn">← Indietro</a>`,
 			`name="filters[cerca]" value="orologio"`, `<option value="returned" selected>Reso</option>`, `<p id="register-total">1 vendita</p>`,
-			`<a id="sale-`+sid(id)+`" href="/sales/`+sid(id)+`?cerca=orologio&amp;stato=returned" `, sezione)
+			`<a id="sale-`+sid(id)+`" href="/sales/`+sid(id)+`?cerca=orologio&amp;stato=returned" `, sezione, revisioni)
 		nonContiene(t, nome+" con filtri", r.corpo, `id="sale-`+sid(altra)+`"`)
 		// La vendita aperta resta sotto anche se il registro filtrato non la mostra; la barra porta la pagina dalla 2.
 		r = b.vai("GET", "/sales/"+sid(id)+"?canale=eBay&p=%2B1", nil, nil)

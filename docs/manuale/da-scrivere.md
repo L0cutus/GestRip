@@ -599,6 +599,20 @@ del browser e non si fotografano: il capitolo le cita.
 - Senza indirizzo pubblico «Correzione non salvata: …» (dice quale riga scrivere e in quale file) e senza profilo del
   negozio «Configura prima il profilo negozio.»: niente cambia e i dati scritti restano nel modulo.
 
+## Vendite: la chiusura e la riapertura (slice 154) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Sotto una vendita emessa c'è **«Chiudi vendita e disattiva garanzia»**: si sceglie l'operazione, la data e il motivo
+  (obbligatori), poi **«Conferma chiusura»** e la domanda «Confermare la chiusura?». Il dipendente può solo registrare un
+  **«Reso»**; «Rimborso totale» e «Annullamento» sono del titolare.
+- La data non può essere prima della data di vendita: altrimenti «Chiusura non consentita: verifica data e motivo
+  obbligatori.» e niente cambia (lo stesso senza motivo).
+- Dopo la chiusura la scheda mostra lo stato («Reso», «Rimborsata», «Annullata») e la riga «data: motivo»; la vendita non si
+  corregge più. Data e motivo restano anche nel registro attività, pure dopo una riapertura. (Cosa vede l'acquirente dalla
+  sua pagina della garanzia lo dirà la T4.13: da scrivere lì.)
+- Solo il **titolare** può **riaprire** una vendita chiusa (per esempio un rimborso registrato sulla vendita sbagliata):
+  «Riapri la vendita», il motivo (obbligatorio: «Scrivi il motivo della riapertura.») e «Riapri» con la domanda «Riportare
+  la vendita a emessa?». La vendita torna «Emessa»; nel registro attività restano sia la chiusura sia la riapertura.
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo
