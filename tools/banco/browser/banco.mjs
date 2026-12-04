@@ -4233,6 +4233,150 @@ async function venditeEmissione(page, {base, app, vista, dati, credDipendente}, 
   o['registro.sale-issued'] = String((await contaRegistro(page, base, 'sale.issued')) - prima);
 }
 
+// vendite-correggi (slice 153): la correzione di una vendita emessa (VEN-14), nelle due app. Sul database vuoto solo
+// /sales/nuova, che non ha «Emetti correzione». Con i dati lo scenario crea ed emette la sua vendita, con nomi suoi per
+// vista («Anello banco 153 <vista>», data del 2024: il contatore del 2024 è solo suo, vendite-emetti usa il 2025), poi:
+// legge il modulo della correzione sull'emessa (pulsante, conferma, campi, valori, niente note interne); prova una data
+// fuori dall'anno del documento (nessuna revisione; l'errore sotto il campo solo nel Go, D-148); fa la correzione riuscita (articolo e
+// prezzo) e ne legge l'esito (messaggio, FORMA del link, codice invariato, revisioni 1 e 2); ricarica (il link sparisce);
+// infine il dipendente apre la stessa vendita e non ha il modulo. Sul Go gira sul Go con l'indirizzo pubblico (il Go con
+// Telegram della slice 074b, SUL_GO_CON_INDIRIZZO): il Go del confronto non ha indirizzo_pubblico e per la D-145 non
+// emetterebbe né correggerebbe. Le vendite emesse e corrette RESTANO nelle due app (nessun altro scenario le cerca).
+async function venditeCorrezione(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  const correzione = p => p.locator('#sale-form button', {hasText: 'Emetti correzione'});
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.pulsante'] = String(await correzione(page).count());
+  if (!dati) return;
+  const issued = await contaRegistro(page, base, 'sale.issued');
+  const revised = await contaRegistro(page, base, 'sale.revised');
+  await pronta(page, app);
+  const articolo = `Anello banco 153 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2024-05-10');
+  await page.locator('#sale_channel').selectOption('Subito');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 153 ${vista}`);
+  await page.locator('#sale_price_euros').fill('153');
+  await page.locator('#sale_warranty_months').fill('12');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  // Un pulsante con la domanda accettata; aspetta uno dei testi dati.
+  const premi = async (p, pulsante, testi) => {
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      await p.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  const formaLink = async p => {
+    const box = p.locator('#issued-public-link');
+    if (await box.count() === 0) return NESSUNO;
+    const m = testo(await box.innerText()).match(/^Link mostrato una volta: (\S+)\/w\/([A-Za-z0-9_-]+)$/);
+    if (!m) return 'forma diversa';
+    const href = await box.locator('a').getAttribute('href');
+    return `Link mostrato una volta: <origine>/w/<token di ${m[2].length}> href=${href && href.endsWith(`/w/${m[2]}`) ? '…/w/<token>' : 'diverso'}`;
+  };
+  const revisioni = async p => (await p.locator('#sale-revisions li').allInnerTexts()).map(x => testo(x.split('\n')[0])).join(' | ') || NESSUNO;
+  const errori = async p => (await p.locator('#sale-form p').allInnerTexts()).map(testo).filter(Boolean).join(' | ') || NESSUNO;
+  fa('emetti');
+  await vai(page, `/sales/${id}`);
+  await premi(page, page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  fa('modulo');
+  await vai(page, `/sales/${id}`);
+  o['modulo.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['modulo.pulsante'] = String(await correzione(page).count());
+  o['modulo.note'] = String(await page.locator('#sale_internal_notes').count());
+  o['modulo.campi'] = (await page.locator('#sale-form [id^="sale_"]').evaluateAll(l => l.map(e => e.id))).join(',');
+  o['modulo.valori'] = (await Promise.all(['#sale_sale_on', '#sale_channel', '#sale_item_description', '#sale_price_euros',
+    '#sale_warranty_months'].map(x => page.locator(x).inputValue()))).join(' | ');
+  o['modulo.bozza'] = (await Promise.all(['#issue-sale', '#photo-form', '#delete-draft'].map(x => page.locator(x).count()))).join(',');
+  // D-148: il rifiuto dell'anno non ha un testo comune alle due app (lo standalone non disegna l'errore di un changeset
+  // senza azione), quindi qui si aspetta un segnale neutro: nel Go la pagina ridisegnata dalla POST (l'indirizzo di
+  // /correggi), nello standalone la risposta di LiveView (il modulo prende phx-submit-loading e poi lo perde).
+  const premiNeutro = async (p, pulsante) => {
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      if (app === 'standalone') {
+        // Prima la classe di LiveView sul modulo inviato (se il server risponde prima che la si veda, il timeout breve non è
+        // un errore), poi la risposta: la classe che se ne va.
+        await p.locator('#sale-form.phx-submit-loading').waitFor({state: 'attached', timeout: 2000}).catch(() => {});
+        await p.locator('#sale-form.phx-submit-loading').waitFor({state: 'detached'});
+      } else {
+        await p.waitForURL(u => new URL(u).pathname.endsWith('/correggi'));
+      }
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  fa('anno');
+  await page.locator('#sale_sale_on').fill('2025-05-10');
+  o['anno.finestra'] = await premiNeutro(page, correzione(page));
+  o['anno.errori'] = await errori(page);
+  o['anno.messaggio'] = await messaggio(page);
+  o['anno.revisioni'] = String(await page.locator('#sale-revisions li').count());
+  fa('corretta');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#sale_item_description').fill(`${articolo} corretto`);
+  await page.locator('#sale_price_euros').fill('160');
+  o['corretta.finestra'] = await premi(page, correzione(page), ['Documento emesso.', 'Documento non emesso', 'Operazione non consentita.']);
+  o['corretta.messaggio'] = await messaggio(page);
+  o['corretta.errore'] = await errore(page);
+  o['corretta.link'] = await formaLink(page);
+  o['corretta.titolo'] = testo(await page.locator('section h2').first().innerText());
+  o['corretta.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['corretta.articolo'] = testo(await page.locator('#sale-detail-item').innerText());
+  o['corretta.prezzo'] = testo(await page.locator('#sale-detail-price').innerText());
+  o['corretta.revisioni'] = await revisioni(page);
+  fa('ricarica');
+  await vai(page, `/sales/${id}`);
+  o['ricarica.link'] = String(await page.locator('#issued-public-link').count());
+  o['ricarica.messaggio'] = await messaggio(page);
+  o['ricarica.pulsante'] = String(await correzione(page).count());
+  let ctxDip = null;
+  try {
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    await vai(pd, `/sales/${id}`);
+    o['dipendente.modulo'] = String(await pd.locator('#sale-form').count());
+    o['dipendente.codice'] = testo(await pd.locator('#sale-detail-code').innerText());
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+  }
+  fa('registro');
+  o['registro.sale-issued'] = String((await contaRegistro(page, base, 'sale.issued')) - issued);
+  o['registro.sale-revised'] = String((await contaRegistro(page, base, 'sale.revised')) - revised);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6505,13 +6649,19 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
   'messaggio-cliente': null, 'raccolta-esclusioni': null, 'domanda-foto': null};
+
+// SUL_GO_CON_INDIRIZZO sono gli scenari che, con i dati, sul Go girano sul Go con il canale Telegram acceso (slice 074b,
+// GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
+// emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
+// ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano
@@ -6568,6 +6718,8 @@ async function main() {
   const app = {standalone: origine(process.env.STANDALONE_URL), go: origine(process.env.GO_URL)};
   const dati = process.env.DATI === 'sintetici-import';
   if (process.env.DATI !== '' && !dati) throw new Error('DATI sconosciuti');
+  // Il Go con l'indirizzo pubblico c'è solo con i dati (banco su -dati sintetici-import).
+  const goConIndirizzo = dati ? origine(process.env.GO_TELEGRAM_URL) : null;
   const nomi = (process.env.SCENARI || '').split(',').filter(Boolean);
   for (const s of nomi) if (!Object.hasOwn(SCENARI, s)) throw new Error(`scenario browser sconosciuto: ${s}`);
   const cred = {email: await filePrivato('/banco/cred/email'), password: await filePrivato('/banco/cred/password')};
@@ -6586,21 +6738,33 @@ async function main() {
           for (const s of nomi.filter(x => SCENARI[x])) {
             const o = {};
             (uscita.osservazioni[nomeApp][s] ??= {})[vista] = o;
-            azzeraGuasti(ctx);
-            ctx.trasforma = null;
-            ctx.segnali.clear();
-            ctx.eventi = [];
-            const page = await ctx.newPage();
+            // Sul Go con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO) un contesto suo, con il suo accesso, chiuso alla fine.
+            const altro = nomeApp === 'go' && goConIndirizzo && SUL_GO_CON_INDIRIZZO.has(s);
+            const sBase = altro ? goConIndirizzo : base;
+            let sCtx = ctx;
+            let page = null;
             fa('inizio');
             try {
-              await SCENARI[s](page, {base, app: nomeApp, vista, dati, cred, credDipendente}, o);
+              if (altro) {
+                fa('accesso al Go con indirizzo pubblico');
+                sCtx = await contesto(browser, sBase, vista);
+                await accedi(sCtx, sBase, nomeApp, cred);
+                fa('inizio');
+              }
+              azzeraGuasti(sCtx);
+              sCtx.trasforma = null;
+              sCtx.segnali.clear();
+              sCtx.eventi = [];
+              page = await sCtx.newPage();
+              await SCENARI[s](page, {base: sBase, app: nomeApp, vista, dati, cred, credDipendente}, o);
             } catch (e) {
               // Solo il nome dell'errore e la riga di Playwright, mai indirizzi completi o valori.
               const riga = String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>');
               uscita.errori.push(`${s} ${vista} ${nomeApp} (fase ${fase}): ${e && e.name}: ${riga}`);
             } finally {
-              await page.close().catch(() => {});
-              scriviGuasti(ctx, o);
+              if (page) await page.close().catch(() => {});
+              scriviGuasti(sCtx, o);
+              if (sCtx !== ctx) await sCtx.close().catch(() => {});
             }
           }
         } catch (e) {

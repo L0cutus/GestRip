@@ -703,6 +703,17 @@ var ChiaviSegreteProvider = []string{
 	"assist.stt.api_key",
 }
 
+// TriggerSoloGo sono i trigger del Go che lo standalone non ha, con il perché. L'import li trova già nel database nuovo
+// (li crea la migrazione, come gli altri) e li rispetta: scrive ogni riga una volta, in tabelle vuote.
+var TriggerSoloGo = map[string]string{
+	// D-149 (slice 153, migrazione 0027): INSERT OR REPLACE passava i trigger d'immutabilità di cancellazione (con
+	// recursive_triggers spento SQLite non li fa scattare). Rifiutano una riga già presente per id o chiave naturale.
+	"revisioni_vendite_nessuna_riscrittura":         "VEN-15, D-149: nessuna revisione riscritta con REPLACE (id, vendita e numero, impronta del token)",
+	"foto_revisioni_vendite_nessuna_riscrittura":    "VEN-15, D-149: nessuna foto di revisione riscritta con REPLACE (id, revisione e posizione)",
+	"sigilli_revisioni_vendite_nessuna_riscrittura": "VEN-15, D-149: nessun sigillo riscritto o spostato con REPLACE (id, revisione)",
+	"revoche_revisioni_vendite_nessuna_riscrittura": "VEN-15, D-149: nessuna revoca riscritta o spostata con REPLACE (id, revisione)",
+}
+
 // Trigger sono i trigger dello standalone e la loro destinazione nel Go.
 var Trigger = map[string]DestinoTrigger{
 	// Immutabilità (VEN-15): portata subito, perché protegge i dati e non chiede logica. Senza

@@ -664,8 +664,10 @@ func TestControllaCatena(t *testing.T) {
 		return copiaRevisione(t, tx, rev, map[string]any{"numero_revisione": 2, "revisione_precedente_id": rev})
 	})
 	caso("revisione 1 con la precedente", false, func(tx *sql.Tx) int64 {
-		// Un'altra revisione 1 della stessa vendita: l'indice unico si toglie per il caso (la transazione lo rimette).
+		// Un'altra revisione 1 della stessa vendita: l'indice unico e il trigger della D-149 si tolgono per il caso (la
+		// transazione li rimette).
 		esegui(tx, `DROP INDEX revisioni_vendite_numero`)
+		esegui(tx, `DROP TRIGGER revisioni_vendite_nessuna_riscrittura`)
 		return copiaRevisione(t, tx, rev, map[string]any{"numero_revisione": 1, "revisione_precedente_id": rev})
 	})
 	caso("revisione 2 senza precedente", false, func(tx *sql.Tx) int64 {

@@ -583,6 +583,22 @@ del browser e non si fotografano: il capitolo le cita.
 - Dopo l'emissione la scheda mostra «Emessa», il numero e «Revisione 1»; i dati e le foto non si toccano più (le
   correzioni del titolare arrivano con la slice 153).
 
+## Vendite: la correzione (slice 153) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Solo il **titolare** vede sotto una vendita emessa il modulo con i dati e il pulsante **«Emetti correzione»**; la domanda
+  è «Emettere una nuova revisione immutabile?». Il dipendente non lo vede.
+- La correzione **non cambia** il documento già spedito: crea una **revisione nuova** (Revisione 2, 3…) con lo stesso
+  numero V-AAAA-NNNN, le stesse foto e un **link nuovo**, che si mostra una volta come all'emissione e va copiato subito.
+  Il QR già nel pacco continua ad aprire la sua revisione (che diventerà «sostituita»).
+- La data di vendita si può cambiare solo **dentro lo stesso anno** del documento: altrimenti «Deve restare nell'anno del
+  documento.» e niente cambia. Anche gli altri errori (mesi oltre 120, articolo vuoto, prezzo scritto male) fermano la
+  correzione senza creare revisioni.
+- Un prezzo importato come testo (per esempio «120 trattabili») resta finché non si cambia il prezzo; scrivendo un prezzo
+  nuovo, il testo vecchio sparisce.
+- Le note interne non fanno parte del documento: la correzione non le mostra e non le cambia.
+- Senza indirizzo pubblico «Correzione non salvata: …» (dice quale riga scrivere e in quale file) e senza profilo del
+  negozio «Configura prima il profilo negozio.»: niente cambia e i dati scritti restano nel modulo.
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

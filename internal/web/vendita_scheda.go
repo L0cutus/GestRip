@@ -24,7 +24,8 @@ import (
 //   - la griglia delle foto e, per una bozza, il caricamento (slice 151, vendita_foto.go);
 //   - una bozza ha «Emetti dati salvati» per tutto il personale, e la scheda dopo l'emissione mostra una volta il
 //     riquadro «Link mostrato una volta:» (slice 152, vendita_emissione.go);
-//   - la correzione (153), la chiusura e la riapertura (154), la revoca (155), il PDF (157) e il cestino (158) arrivano
+//   - un'emessa ha, per il titolare, il modulo della correzione con «Emetti correzione» (slice 153, vendita_correzione.go);
+//   - la chiusura e la riapertura (154), la revoca (155), il PDF (157) e il cestino (158) arrivano
 //     con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
@@ -143,6 +144,14 @@ func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request,
 		if titolareDi(r) {
 			d.Elimina = indirizzoVendita(s.ID, "/elimina", d.selezione)
 		}
+	}
+	// La correzione (slice 153): il modulo su un'emessa, solo per il titolare (il :if del modulo di render/1).
+	if s.Stato == vendite.StatoEmessa && titolareDi(r) {
+		if valori == nil {
+			valori = vendite.ValoriBozza(s)
+		}
+		d.Modulo = vistaModuloVendita(indirizzoVendita(s.ID, azioneCorrezione, d.selezione), valori, errori)
+		d.Modulo.Correzione, d.Modulo.Pulsante, d.Modulo.Conferma = true, pulsanteCorrezione, confermaCorrezione
 	}
 	f.mostraConInfo(w, r, "vendite", http.StatusOK, errore, esito, d)
 }

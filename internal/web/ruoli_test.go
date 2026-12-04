@@ -272,7 +272,7 @@ var tabellaPermessi = []struct {
 	{"live /sales/nuova (SalesLive :new)", "GET /sales/nuova", personale, "VEN-04", ""},
 	{"evento save di una vendita nuova (SalesLive)", "POST /sales/nuova", personale, "VEN-04", ""},
 	{"evento save di una bozza (SalesLive)", "POST /sales/{id}/modifica", personale, "VEN-06", ""},
-	{"evento save di una vendita emessa (SalesLive, revisione)", "", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
+	{"evento save di una vendita emessa (SalesLive, revisione)", "POST /sales/{id}/correggi", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
 	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
 	{"evento delete di una bozza (SalesLive)", "POST /sales/{id}/elimina", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
 	{"evento reopen (SalesLive)", "", soloTitolare, "VEN-17", "Operazione riservata al titolare."},

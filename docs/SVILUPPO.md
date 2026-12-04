@@ -3880,9 +3880,56 @@ Via del coordinatore del 17/11, tutto approvato:
   dell'applicazione, mai il token).
 - **Banco:** HTTP `vendite-emissione` e `vendite-emissione-dipendente` (sola lettura, `TestScenariEmissioneVenditaAtteseCoerenti`),
   browser `vendite-emetti`. **Il Go del confronto non ha `indirizzo_pubblico`** (solo il Go con Telegram della 074b ce
-  l'ha), quindi lì l'emissione è il rifiuto della D-145: i campi dell'esito sono `solo_go` (il valore dello standalone, che
-  emette, è una NOTA; verificato nel giro s152a). Nello standalone restano quattro vendite emesse del 2025, nel Go le bozze,
-  fino al cestino della 158. L'emissione riuscita del Go la provano i test Go.
+  l'ha). Nella 152 lì l'emissione era il rifiuto della D-145 (campi `solo_go`); **dalla 153** lo scenario, con i dati, sul
+  Go gira sul Go con Telegram (vedi «Vendite: la correzione», voce 26) e l'emissione riuscita si confronta. Nelle due app
+  restano quattro vendite emesse del 2025, fino al cestino della 158.
+
+## Vendite: la correzione (slice 153, VEN-14, VEN-15)
+
+- **Dove:** `internal/vendite/correzione.go` (`Correggi`, `ErrNonEmessa`, `ErrSenzaRevisioneCorrente`, `MsgAnnoDocumento`;
+  `scriviRevisione` in `emissione.go`, la stessa INSERT dell'emissione) e `internal/web/vendita_correzione.go`, sulla stessa
+  pagina. Chi decide: **lo standalone** (`OnlineSales.revise_sale/3`, `current_revision/2`, `corrected_sale/2`,
+  `maybe_clear_imported_price_text/3`, `copy_revision_photos/4`, `Sale.project_revision_changeset/2`; l'evento `save` di
+  `SalesLive` su un'emessa, solo del titolare).
+- **Aggiunge, non riscrive:** una transazione (BEGIN IMMEDIATE) con la vendita emessa fuori dal cestino, la revisione
+  corrente (la più alta **sigillata**), il profilo, i dati corretti (il changeset della bozza sui campi **della revisione**,
+  non della riga della vendita, senza le note interne), la vendita che prende i campi corretti (con `aggiornato_il` solo se
+  qualcosa cambia), la revisione N+1 con la precedente, lo stesso documento e un **token nuovo**, la catena
+  (`controllaCatena`, D-146), le foto della revisione corrente copiate, il sigillo, `sale.revised` con
+  `{"document","revision"}`. La revisione corrente, le sue foto, il suo sigillo e il suo token restano: i QR già nei pacchi
+  aprono ancora la loro revisione. Due correzioni insieme si mettono in fila: N+1 e N+2.
+- **Regole dei dati:** la data resta nell'anno del documento («Deve restare nell'anno del documento.», solo con il resto
+  valido); `price_euros` nuovo o svuotato toglie il testo importato (come la bozza); `price_cents` forgiato che cambia i
+  centesimi (o vuoto con un testo) lo toglie (`maybe_clear_imported_price_text/3`).
+- **Rotta:** `POST /sales/{id}/correggi` (`azioneDelTitolareConGuscio`: il dipendente ha «Operazione riservata al
+  titolare.»). Il modulo `#sale-form` sta sulla scheda di un'emessa **solo per il titolare**, con i valori salvati, senza le
+  note interne, con «Emetti correzione» e la conferma «Emettere una nuova revisione immutabile?». Riuscita: come
+  l'emissione (302 con `esito`, il deposito `linkVendite`, «Documento emesso. Conserva subito il link pubblico.» e il link
+  della revisione nuova una volta). Modulo rifiutato: la scheda ridisegnata con gli errori (**D-148**: «Deve restare nell'anno del
+  documento.» sotto la data solo nel Go; lo standalone non disegna l'errore di un changeset senza azione). **D-145 estesa:**
+  senza `indirizzo_pubblico` «Correzione non salvata: …» prima di toccare qualunque cosa, dopo aver guardato lo stato (bozza o
+  chiusa forgiate: la scheda senza messaggio). Senza profilo, D-145 e guasti ridisegnano la scheda con i valori scritti; non
+  più emessa: la scheda senza messaggio; non trovata: il registro con «Operazione non consentita.». **D-150:** la rotta
+  resta separata; il save della bozza (`/modifica`) su un'emessa resta com'era nella 150 (nessuna correzione da lì).
+- **Immutabilità (VEN-15) al confine del database:** `TestImmutabilitaAlConfine` (UPDATE di ogni colonna, UPSERT, DELETE
+  su revisioni, foto, sigilli e revoche; la vendita con revisioni non si cancella) e, nell'import,
+  `TestTriggerDiImmutabilitaDopoLImport` (i tredici trigger con lo stesso testo del database migrato, e che fermano le righe
+  importate). **D-149:** `INSERT OR REPLACE` passava i trigger di cancellazione (SQLite non li fa scattare con
+  `recursive_triggers` spento); la migrazione 0027 aggiunge quattro trigger `BEFORE INSERT` (`*_nessuna_riscrittura`) che
+  rifiutano una riga già presente per id o chiave naturale (revisione: vendita e numero, impronta del token; foto: revisione
+  e posizione; sigillo e revoca: revisione). Anche `INSERT OR IGNORE` e `ON CONFLICT DO NOTHING` su una riga già presente
+  vanno in ABORT invece di non fare niente (il trigger scatta prima del conflitto): su queste tabelle non si usano. Sono solo
+  Go (`importer.TriggerSoloGo`). Prove: `TestNessunaRiscritturaConReplace`
+  (le prove del revisore) e, come rete, `TestNessunReplaceSulleTabelleImmutabili`.
+- **Banco:** HTTP `vendite-correzione` e `vendite-correzione-dipendente` (sola lettura sulla vendita sintetica,
+  `TestScenariCorrezioneVenditaAtteseCoerenti`), browser `vendite-correggi` (una vendita sua del 2024: emissione, modulo,
+  data fuori dall'anno, correzione riuscita, ricarica, dipendente).
+- **Il Go con l'indirizzo pubblico nel banco browser (voce 26 di `docs/domande-aperte.md`):** con i dati `banco.mjs` riceve
+  `GO_TELEGRAM_URL` (`comandoBrowser`) e fa girare gli scenari di `SUL_GO_CON_INDIRIZZO` (`vendite-emetti`,
+  `vendite-correggi`) sul **Go con Telegram** della 074b invece che sul Go del confronto, in un contesto suo con il suo
+  accesso. È lo stesso binario sugli stessi dati subito dopo l'import, con `indirizzo_pubblico`; lì girano solo
+  `telegram-acceso` (HTTP, sulle buste) e questi due. Sul database vuoto non c'è e gli scenari girano sul Go del confronto
+  (solo `/sales/nuova`). `TestScenariSulGoConIndirizzo` tiene allineati l'elenco e gli scenari.
 
 ## Documenti PDF (slice 042)
 

@@ -4,7 +4,9 @@ sua scheda), l'elenco vuoto e le pagine. Sotto il registro la sezione della vend
 (slice 150) «Nuova vendita» con il modulo #sale-form vuoto; sulla scheda (slice 149, VEN-03, SalesLive :show) lo stato,
 il riquadro #sale-detail, la griglia delle foto #staff-photos (slice 151) e, per una bozza (slice 150), il modulo con i
 valori salvati, il caricamento delle foto #photo-form (151), «Emetti dati salvati» (152) e «Elimina bozza» del titolare;
-dopo l'emissione, una volta, il riquadro #issued-public-link «Link mostrato una volta:» (152);
+dopo l'emissione, una volta, il riquadro #issued-public-link «Link mostrato una volta:» (152); su un'emessa, solo per il
+titolare, il modulo della correzione senza le note interne e con «Emetti correzione» e la sua conferma (153), e dopo la
+correzione di nuovo il riquadro del link;
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
 l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
@@ -121,12 +123,12 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 <label for="sale_buyer_fiscal_id"><span class="label">Identificativo fiscale</span>
 <input type="text" id="sale_buyer_fiscal_id" name="sale[buyer_fiscal_id]" value="{{index .Valori "buyer_fiscal_id"}}"></label>
 {{template "errori-vendita" index .Errori "buyer_fiscal_id"}}</div>
-<div class="fieldset vendita-campo-largo">
+{{if not .Correzione}}<div class="fieldset vendita-campo-largo">
 <label for="sale_internal_notes"><span class="label">Note interne</span>
 <textarea id="sale_internal_notes" name="sale[internal_notes]">
 {{index .Valori "internal_notes"}}</textarea></label>
 {{template "errori-vendita" index .Errori "internal_notes"}}</div>
-<button type="submit" class="vendita-campo-largo">Salva bozza</button>
+{{end}}<button type="submit" class="vendita-campo-largo"{{with .Conferma}} data-confirm="{{.}}"{{end}}>{{.Pulsante}}</button>
 </form>
 {{end}}{{with .CaricaFoto}}<form id="photo-form" action="{{.Azione}}" method="post" enctype="multipart/form-data" class="riquadro vendita-foto-modulo" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">

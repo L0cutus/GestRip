@@ -1,0 +1,74 @@
+{
+  "nome": "vendite-correzione",
+  "inventario": [
+    "VEN-14"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:sale-form/button",
+        "attributo:sale-form/button:data-confirm",
+        "visibile:sale_internal_notes",
+        "testo:Emetti correzione",
+        "testo:Salva bozza",
+        "attributo:sale_sale_on:value",
+        "attributo:sale_price_euros:value",
+        "attributo:sale_buyer_display_name:value",
+        "visibile:sale_item_description",
+        "visibile:issued-public-link",
+        "visibile:sale-detail-code"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "visibile:sale-form/button": "(assente)",
+        "attributo:sale-form/button:data-confirm": "(assente)",
+        "visibile:sale_internal_notes": "(assente)",
+        "testo:Emetti correzione": "assente",
+        "testo:Salva bozza": "assente",
+        "attributo:sale_sale_on:value": "(assente)",
+        "attributo:sale_price_euros:value": "(assente)",
+        "visibile:sale_item_description": "(assente)",
+        "visibile:issued-public-link": "(assente)",
+        "visibile:sale-detail-code": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "visibile:sale-form/button": "Emetti correzione",
+          "attributo:sale-form/button:data-confirm": "Emettere una nuova revisione immutabile?",
+          "testo:Emetti correzione": "presente",
+          "attributo:sale_sale_on:value": "2026-10-15",
+          "attributo:sale_price_euros:value": "120,50",
+          "visibile:sale_item_description": "Orologio sintetico di prova",
+          "visibile:sale-detail-code": "V-2026-0001"
+        }
+      }
+    }
+  ]
+}

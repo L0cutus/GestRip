@@ -505,6 +505,9 @@ func comandoBrowser(n nomi, script string, scenari []string, dati string) ([]str
 	// Con i dati c'è il modello finto (banco su, slice 107): lo scenario assistente-salva lo programma.
 	if dati == datiSinteticiImport {
 		c = append(c, "--env", "MODELLO_URL="+indirizzoModelloFinto)
+		// Con i dati c'è anche il Go con l'indirizzo pubblico (il Go con Telegram, slice 074b): ci girano emissione e
+		// correzione di una vendita (SUL_GO_CON_INDIRIZZO di banco.mjs, voce 26 di docs/domande-aperte.md, slice 153).
+		c = append(c, "--env", "GO_TELEGRAM_URL="+indirizzoGoTelegram)
 	}
 	c = append(c, "--env", "TEST_CA_FILE=/banco/ca.crt",
 		"--env", "STANDALONE_URL=https://"+n.host+":8443", "--env", "GO_URL=https://"+n.host+"-go:8443",

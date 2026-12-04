@@ -61,6 +61,10 @@ func (venditeFinte) Emetti(context.Context, int64, audit.Contesto) (vendite.Emis
 	return vendite.Emissione{}, vendite.ErrVenditaNonTrovata
 }
 
+func (venditeFinte) Correggi(context.Context, int64, vendite.ModuloBozza, audit.Contesto) (vendite.Emissione, error) {
+	return vendite.Emissione{}, vendite.ErrVenditaNonTrovata
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
 
@@ -89,6 +93,10 @@ func (venditeGuaste) LeggiFotoPersonale(context.Context, int64, string, audit.Co
 }
 
 func (venditeGuaste) Emetti(context.Context, int64, audit.Contesto) (vendite.Emissione, error) {
+	return vendite.Emissione{}, errors.New("database guasto")
+}
+
+func (venditeGuaste) Correggi(context.Context, int64, vendite.ModuloBozza, audit.Contesto) (vendite.Emissione, error) {
 	return vendite.Emissione{}, errors.New("database guasto")
 }
 

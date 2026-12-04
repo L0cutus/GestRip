@@ -218,22 +218,7 @@ func (v *Vendite) Emetti(ctx context.Context, id int64, c audit.Contesto) (Emiss
 	if n, err := r.RowsAffected(); err != nil || n != 1 {
 		return Emissione{}, errors.Join(ErrNonInBozza, err)
 	}
-	r, err = tx.ExecContext(ctx, `INSERT INTO revisioni_vendite (vendita_id, revisione_precedente_id, numero_revisione,
-		anno_documento, numero_documento, data_vendita, canale, descrizione, numero_serie, prezzo_centesimi, prezzo_testo,
-		mesi_garanzia, garanzia_dal, garanzia_al, acquirente_nome, acquirente_indirizzo, acquirente_cap, acquirente_citta,
-		acquirente_provincia, acquirente_email, acquirente_telefono, acquirente_id_fiscale, venditore_nome,
-		venditore_ragione_sociale, venditore_indirizzo, venditore_cap, venditore_citta, venditore_provincia, venditore_email,
-		venditore_email_vendite, venditore_telefono, venditore_partita_iva, condizioni_garanzia, hash_token_pubblico,
-		token_pubblico_scade_il, emessa_il, creato_il)
-		VALUES (?, NULL, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, anno, numero, s.DataVendita, s.Canale, s.Descrizione, s.NumeroSerie, s.PrezzoCentesimi, s.PrezzoTesto,
-		s.MesiGaranzia, s.DataVendita, fine, s.Acquirente, s.Indirizzo, s.CAP, s.Citta, s.Provincia, s.Email, s.Telefono,
-		s.IDFiscale, p.nome, p.ragioneSociale, p.indirizzo, p.cap, p.citta, p.prov, p.email, p.emailVendite, p.telefono,
-		p.partitaIVA, p.condizioni, ImprontaToken(token), scade+oraScadenzaToken, adesso, adesso)
-	if err != nil {
-		return Emissione{}, err
-	}
-	rev, err := r.LastInsertId()
+	rev, err := scriviRevisione(ctx, tx, id, nil, 1, anno, numero, s, fine, scade, p, token, adesso)
 	if err != nil {
 		return Emissione{}, err
 	}
@@ -257,6 +242,30 @@ func (v *Vendite) Emetti(ctx context.Context, id int64, c audit.Contesto) (Emiss
 		return Emissione{}, err
 	}
 	return Emissione{Codice: codice, Revisione: rev, Token: token}, nil
+}
+
+// scriviRevisione è l'INSERT di revision_attrs/8: la revisione numeroRev della vendita id (dopo la revisione precedente, nil
+// per la 1) con il documento anno/numero, i campi della vendita s (snapshot_fields/0), la garanzia dalla data di vendita a
+// fine, il venditore dal profilo p, l'impronta del token, la scadenza del link scade alle 23:59:59.999999Z e le ore
+// adesso; dà l'id della revisione. La usano l'emissione (152) e la correzione (153).
+func scriviRevisione(ctx context.Context, tx *sql.Tx, id int64, precedente *int64, numeroRev, anno, numero int64, s Scheda,
+	fine, scade string, p profilo, token, adesso string) (int64, error) {
+	r, err := tx.ExecContext(ctx, `INSERT INTO revisioni_vendite (vendita_id, revisione_precedente_id, numero_revisione,
+		anno_documento, numero_documento, data_vendita, canale, descrizione, numero_serie, prezzo_centesimi, prezzo_testo,
+		mesi_garanzia, garanzia_dal, garanzia_al, acquirente_nome, acquirente_indirizzo, acquirente_cap, acquirente_citta,
+		acquirente_provincia, acquirente_email, acquirente_telefono, acquirente_id_fiscale, venditore_nome,
+		venditore_ragione_sociale, venditore_indirizzo, venditore_cap, venditore_citta, venditore_provincia, venditore_email,
+		venditore_email_vendite, venditore_telefono, venditore_partita_iva, condizioni_garanzia, hash_token_pubblico,
+		token_pubblico_scade_il, emessa_il, creato_il)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, precedente, numeroRev, anno, numero, s.DataVendita, s.Canale, s.Descrizione, s.NumeroSerie, s.PrezzoCentesimi,
+		s.PrezzoTesto, s.MesiGaranzia, s.DataVendita, fine, s.Acquirente, s.Indirizzo, s.CAP, s.Citta, s.Provincia, s.Email,
+		s.Telefono, s.IDFiscale, p.nome, p.ragioneSociale, p.indirizzo, p.cap, p.citta, p.prov, p.email, p.emailVendite,
+		p.telefono, p.partitaIVA, p.condizioni, ImprontaToken(token), scade+oraScadenzaToken, adesso, adesso)
+	if err != nil {
+		return 0, err
+	}
+	return r.LastInsertId()
 }
 
 // queryCatena è il WHEN del trigger sale_revisions_validate_chain dello standalone (migrazione 20260918150000, con

@@ -1,0 +1,91 @@
+{
+  "nome": "vendite-correggi",
+  "inventario": [
+    "VEN-14"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.pulsante": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.pulsante": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.pulsante": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "modulo.codice": "V-2024-0001",
+        "modulo.pulsante": "1",
+        "modulo.note": "0",
+        "modulo.campi": "sale_sale_on,sale_channel,sale_item_description,sale_buyer_display_name,sale_serial_number,sale_price_euros,sale_warranty_months,sale_buyer_address,sale_buyer_postal_code,sale_buyer_city,sale_buyer_province,sale_buyer_email,sale_buyer_phone,sale_buyer_fiscal_id",
+        "modulo.valori": "2024-05-10 | Subito | Anello banco 153 desktop | 153,00 | 12",
+        "modulo.bozza": "0,0,0",
+        "anno.finestra": "confirm: Emettere una nuova revisione immutabile?",
+        "anno.messaggio": "(nessuno)",
+        "anno.revisioni": "1",
+        "corretta.finestra": "confirm: Emettere una nuova revisione immutabile?",
+        "corretta.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "corretta.errore": "(nessuno)",
+        "corretta.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>",
+        "corretta.titolo": "Emessa",
+        "corretta.codice": "V-2024-0001",
+        "corretta.articolo": "Anello banco 153 desktop corretto",
+        "corretta.prezzo": "Prezzo: 160,00 €",
+        "corretta.revisioni": "Revisione 1 · 2024-05-10 · Anello banco 153 desktop | Revisione 2 · 2024-05-10 · Anello banco 153 desktop corretto",
+        "ricarica.link": "0",
+        "ricarica.messaggio": "(nessuno)",
+        "ricarica.pulsante": "1",
+        "dipendente.modulo": "0",
+        "dipendente.codice": "V-2024-0001",
+        "registro.sale-issued": "1",
+        "registro.sale-revised": "1"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.pulsante": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "modulo.codice": "V-2024-0002",
+        "modulo.pulsante": "1",
+        "modulo.note": "0",
+        "modulo.campi": "sale_sale_on,sale_channel,sale_item_description,sale_buyer_display_name,sale_serial_number,sale_price_euros,sale_warranty_months,sale_buyer_address,sale_buyer_postal_code,sale_buyer_city,sale_buyer_province,sale_buyer_email,sale_buyer_phone,sale_buyer_fiscal_id",
+        "modulo.valori": "2024-05-10 | Subito | Anello banco 153 telefono | 153,00 | 12",
+        "modulo.bozza": "0,0,0",
+        "anno.finestra": "confirm: Emettere una nuova revisione immutabile?",
+        "anno.messaggio": "(nessuno)",
+        "anno.revisioni": "1",
+        "corretta.finestra": "confirm: Emettere una nuova revisione immutabile?",
+        "corretta.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "corretta.errore": "(nessuno)",
+        "corretta.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>",
+        "corretta.titolo": "Emessa",
+        "corretta.codice": "V-2024-0002",
+        "corretta.articolo": "Anello banco 153 telefono corretto",
+        "corretta.prezzo": "Prezzo: 160,00 €",
+        "corretta.revisioni": "Revisione 1 · 2024-05-10 · Anello banco 153 telefono | Revisione 2 · 2024-05-10 · Anello banco 153 telefono corretto",
+        "ricarica.link": "0",
+        "ricarica.messaggio": "(nessuno)",
+        "ricarica.pulsante": "1",
+        "dipendente.modulo": "0",
+        "dipendente.codice": "V-2024-0002",
+        "registro.sale-issued": "1",
+        "registro.sale-revised": "1"
+      }
+    }
+  }
+}

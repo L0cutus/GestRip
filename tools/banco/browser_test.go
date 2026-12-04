@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -415,7 +417,12 @@ func TestComandoBrowser(t *testing.T) {
 	if !strings.Contains(s, "--env MODELLO_URL=http://modello.invalid:8082") {
 		t.Errorf("con i dati senza il modello finto: %s", s)
 	}
-	if c, _ := comandoBrowser(n, script, nil, ""); !strings.Contains(strings.Join(c, " "), "--env DATI= ") || strings.Contains(strings.Join(c, " "), "MODELLO_URL") {
+	// Con i dati il Go con l'indirizzo pubblico (slice 153, voce 26): l'indirizzo che banco su gli dà.
+	if !strings.Contains(s, "--env GO_TELEGRAM_URL="+indirizzoGoTelegram+" ") || indirizzoGoTelegram != "https://go-telegram.invalid:8443" {
+		t.Errorf("con i dati senza il Go con l'indirizzo pubblico: %s", s)
+	}
+	if c, _ := comandoBrowser(n, script, nil, ""); !strings.Contains(strings.Join(c, " "), "--env DATI= ") || strings.Contains(strings.Join(c, " "), "MODELLO_URL") ||
+		strings.Contains(strings.Join(c, " "), "GO_TELEGRAM_URL") {
 		t.Errorf("senza dati: %v", c)
 	}
 	if _, err := comandoBrowser(n, "relativo.mjs", []string{"x"}, ""); err == nil {
@@ -491,7 +498,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
-		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}}
+		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -643,14 +650,22 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"rimuovi.finestra": "confirm: Rimuovere la foto dalla bozza?", "rimuovi.posizioni": "2", "terza.posizioni": "1,2",
 			"pulizia": "0 vendite", "emessa.posizioni": "1", "emessa.rimuovi": "(nessuno)", "emessa.caricamento": "0",
 			"registro.sale-photo-added": "3", "registro.sale-photo-removed": "1"},
-		// L'emissione (slice 152): le bozze sue con «Emetti dati salvati» e la domanda, per titolare e dipendente. Nel banco il Go
-		// del confronto non ha indirizzo_pubblico: per la D-145 rifiuta e la bozza resta (campi solo_go; lo standalone emette,
-		// il suo valore è una nota). Le altre attese, per vista, sono in bench/browser/vendite-emetti.json.
+		// L'emissione (slice 152): le bozze sue con «Emetti dati salvati» e la domanda, per titolare e dipendente. Dalla 153
+		// sul Go gira sul Go con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO, voce 26): l'emissione riuscita si confronta. Le
+		// altre attese, per vista, sono in bench/browser/vendite-emetti.json.
 		"vendite-emetti": {"bozza.pulsante": "Emetti dati salvati", "bozza.link": "0",
-			"emetti.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.", "emetti.messaggio": "(nessuno)",
-			"emetti.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
-			"emetti.link":   "(nessuno)", "emetti.codice": "Bozza non emessa", "emetti.bozza": "1,1,1", "ricarica.link": "0",
-			"dipendente.pulsanti": "1,0", "dipendente.codice": "Bozza non emessa", "registro.sale-issued": "0"},
+			"emetti.finestra":  "confirm: Emettere i dati salvati? Non saranno modificabili.",
+			"emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.", "emetti.errore": "(nessuno)",
+			"emetti.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>", "emetti.titolo": "Emessa",
+			"emetti.bozza": "0,0,0", "ricarica.link": "0", "ricarica.messaggio": "(nessuno)", "dipendente.pulsanti": "1,0",
+			"dipendente.errore": "(nessuno)", "registro.sale-issued": "2"},
+		// La correzione (slice 153): la vendita sua emessa, il modulo della correzione, la data fuori dall'anno rifiutata, la
+		// correzione riuscita con il link nuovo, la ricarica, il dipendente senza modulo; sul Go con l'indirizzo pubblico. Le
+		// altre attese, per vista, sono in bench/browser/vendite-correggi.json.
+		"vendite-correggi": {"modulo.pulsante": "1", "modulo.note": "0", "modulo.bozza": "0,0,0",
+			"anno.finestra": "confirm: Emettere una nuova revisione immutabile?", "anno.revisioni": "1", "corretta.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+			"corretta.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>", "ricarica.link": "0",
+			"dipendente.modulo": "0", "registro.sale-issued": "1", "registro.sale-revised": "1"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -717,6 +732,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// L'emissione (slice 152) sul vuoto guarda solo /sales/nuova: niente bozze create né emesse.
 			if nome == "vendite-emetti" {
 				if vuoto["pagina.pulsante"] != "0" || vuoto["emetti.messaggio"] != "" || vuoto["registro.sale-issued"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// La correzione (slice 153) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse o corrette.
+			if nome == "vendite-correggi" {
+				if vuoto["pagina.pulsante"] != "0" || vuoto["corretta.messaggio"] != "" || vuoto["registro.sale-revised"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -902,6 +924,11 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-144 vendite-foto-bozza[%d] %s", p, c))
 		}
 	}
+	// D-148 (slice 153, Stefano 04/12/2026): la data fuori dall'anno del documento in una correzione; lo standalone non
+	// disegna l'errore (changeset senza azione), il Go lo mostra sotto il campo.
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-148 vendite-correggi[%d] anno.errori=(nessuno)/Deve restare nell'anno del documento.", p))
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}
@@ -1048,5 +1075,39 @@ func TestCampoSoloGo(t *testing.T) {
 		if _, err := leggiScenarioBrowser("prova.json", strings.NewReader(j)); err == nil {
 			t.Errorf("accettato %s", j)
 		}
+	}
+}
+
+// Gli scenari che sul Go girano sul Go con l'indirizzo pubblico (slice 153, voce 26 di docs/domande-aperte.md): in
+// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti e vendite-correggi, scenari del repo che girano solo con i dati
+// (senza i dati il Go con Telegram non c'è e banco.mjs non ha GO_TELEGRAM_URL).
+func TestScenariSulGoConIndirizzo(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^const SUL_GO_CON_INDIRIZZO = new Set\(\[([^\]]*)\]\);$`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("SUL_GO_CON_INDIRIZZO non trovato in banco.mjs")
+	}
+	var nomi []string
+	for _, x := range strings.Split(string(m[1]), ",") {
+		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
+	}
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi"}) {
+		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
+	}
+	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, nome := range nomi {
+		i := slices.IndexFunc(ss, func(s scenarioBrowser) bool { return s.Nome == nome })
+		if i < 0 || !slices.Equal(ss[i].ProvaCon, []string{datiSinteticiImport}) {
+			t.Errorf("%s: non è uno scenario del repo che gira solo con i dati", nome)
+		}
+	}
+	if !bytes.Contains(b, []byte(`const goConIndirizzo = dati ? origine(process.env.GO_TELEGRAM_URL) : null;`)) {
+		t.Error("banco.mjs non legge GO_TELEGRAM_URL solo con i dati")
 	}
 }

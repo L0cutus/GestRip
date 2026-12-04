@@ -598,13 +598,14 @@ func chiaviOrdinate(cambi map[string]*string) []string {
 	return k
 }
 
-// leggiPerScrivere legge nella transazione lo stato e i valori della vendita id fuori dal cestino (fetch_sale/2).
+// leggiPerScrivere legge nella transazione lo stato e i valori della vendita id fuori dal cestino (fetch_sale/2), con
+// anno e numero del documento (nil per una bozza).
 func leggiPerScrivere(ctx context.Context, tx *sql.Tx, id int64) (string, Scheda, error) {
 	var s Scheda
-	err := tx.QueryRowContext(ctx, `SELECT v.stato, v.data_vendita, v.canale, v.descrizione, v.numero_serie, v.prezzo_centesimi,
+	err := tx.QueryRowContext(ctx, `SELECT v.stato, v.anno_documento, v.numero_documento, v.data_vendita, v.canale, v.descrizione, v.numero_serie, v.prezzo_centesimi,
 		v.prezzo_testo, v.mesi_garanzia, v.acquirente_nome, v.acquirente_indirizzo, v.acquirente_cap, v.acquirente_citta,
 		v.acquirente_provincia, v.acquirente_email, v.acquirente_telefono, v.acquirente_id_fiscale, v.note_interne
-		FROM vendite v WHERE v.id = ? AND v.cancellata_il IS NULL`, id).Scan(&s.Stato, &s.DataVendita, &s.Canale,
+		FROM vendite v WHERE v.id = ? AND v.cancellata_il IS NULL`, id).Scan(&s.Stato, &s.Anno, &s.Numero, &s.DataVendita, &s.Canale,
 		&s.Descrizione, &s.NumeroSerie, &s.PrezzoCentesimi, &s.PrezzoTesto, &s.MesiGaranzia, &s.Acquirente, &s.Indirizzo,
 		&s.CAP, &s.Citta, &s.Provincia, &s.Email, &s.Telefono, &s.IDFiscale, &s.NoteInterne)
 	if errors.Is(err, sql.ErrNoRows) {

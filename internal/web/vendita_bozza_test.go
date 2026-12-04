@@ -358,9 +358,10 @@ func TestModificaVendita(t *testing.T) {
 }
 
 // inventario: VEN-06, VEN-14, VEN-07, VEN-18, ACC-05
-// Le vendite che non sono bozze: la scheda non ha né il modulo né «Elimina bozza»; il save forgiato del dipendente ha
-// «Operazione riservata al titolare.» (la correzione è del titolare), quello del titolare torna alla scheda senza
-// messaggio (la correzione arriva con la 153); niente cambia. Una vendita che non c'è, nel cestino o un id illeggibile:
+// Le vendite che non sono bozze: la scheda non ha né il modulo della bozza né «Elimina bozza» (il titolare ha quello
+// della correzione, verso /correggi: slice 153); il save forgiato della bozza del dipendente ha «Operazione riservata al
+// titolare.» (la correzione è del titolare), quello del titolare torna alla scheda senza messaggio (la correzione ha la
+// sua rotta, /correggi, vendita_correzione.go); niente cambia. Una vendita che non c'è, nel cestino o un id illeggibile:
 // il registro con «Operazione non consentita.».
 func TestModificaVenditaNonBozza(t *testing.T) {
 	p := facciaConVendite(t, nil)
@@ -368,7 +369,12 @@ func TestModificaVenditaNonBozza(t *testing.T) {
 	buttata := p.vendita(t, "2026-10-16", "eBay", "Bozza buttata", "Acquirente Cestino", "", 0, 0, nil, true)
 	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
 		r := b.vai("GET", "/sales/"+sid(emessa), nil, nil)
-		nonContiene(t, nome, r.corpo, `id="sale-form"`, `id="delete-draft"`)
+		nonContiene(t, nome, r.corpo, `/modifica`, `id="delete-draft"`, "Salva bozza")
+		if nome == "titolare" {
+			contiene(t, nome, r.corpo, `<form id="sale-form" action="/sales/`+sid(emessa)+`/correggi" method="post"`)
+		} else {
+			nonContiene(t, nome, r.corpo, `id="sale-form"`)
+		}
 		r = b.vai("POST", "/sales/"+sid(emessa)+"/modifica?stato=issued", moduloVendita(b, "item_description", "Correzione forgiata"), nil)
 		if !redirectA(r, "/sales/"+sid(emessa)+"?stato=issued") {
 			t.Fatalf("%s: %d %q", nome, r.codice, r.location)

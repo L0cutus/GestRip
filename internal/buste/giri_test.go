@@ -535,17 +535,22 @@ func TestMigrazioneGiriSuUnDatabaseInUso(t *testing.T) {
 	esegui(t, d, `DROP TABLE giri_artigiani`)
 	// Le migrazioni dopo la 0019 si tolgono con le loro tabelle: la 0021 (slice 122) crea verifiche_backup, la
 	// 0022 (slice 124) esecuzioni_backup, la 0023 (slice 125) prove_ripristino (e due colonne di verifiche_backup), la
-	// 0024 (slice 128) copie_remote, la 0025 (slice 129c) prove_remote, la 0026 (slice 134) buste.numero_import.
+	// 0024 (slice 128) copie_remote, la 0025 (slice 129c) prove_remote, la 0026 (slice 134) buste.numero_import, la 0027 (slice 153)
+	// i trigger della D-149.
 	esegui(t, d, `DROP TABLE verifiche_backup`)
 	esegui(t, d, `DROP TABLE esecuzioni_backup`)
 	esegui(t, d, `DROP TABLE prove_ripristino`)
 	esegui(t, d, `DROP TABLE copie_remote`)
 	esegui(t, d, `DROP TABLE prove_remote`)
 	esegui(t, d, `ALTER TABLE buste DROP COLUMN numero_import`)
+	// La 0027 (slice 153, D-149): i trigger che non lasciano riscrivere revisioni, foto, sigilli e revoche delle vendite.
+	for _, tr := range []string{"revisioni_vendite", "foto_revisioni_vendite", "sigilli_revisioni_vendite", "revoche_revisioni_vendite"} {
+		esegui(t, d, `DROP TRIGGER `+tr+`_nessuna_riscrittura`)
+	}
 	esegui(t, d, `DELETE FROM schema_migrations WHERE versione >= 19`)
 	fatte, err := d.Migra(ctx, o)
 	// La 0020 (slice 086, la riga 1 di oreficerie) segue la 0019 e su un database in uso non cambia niente.
-	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26}) {
+	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27}) {
 		t.Fatalf("migra: %v %v", fatte, err)
 	}
 	r, _ := ricostruite(t, d)

@@ -136,7 +136,13 @@ func TestEmettiVendita(t *testing.T) {
 		contiene(t, nome, g.corpo, `<div role="status" class="flash flash-info">Documento emesso. Conserva subito il link pubblico.</div>`,
 			"<h2>Emessa</h2>\n", `<p id="sale-detail-code" class="vendita-codice">`+codice+`</p>`,
 			`<p id="sale-detail-status">Emessa · 2025-06-30 · Etsy</p>`, "Revisione 1 · 2025-06-30 · Anello inventato "+nome)
-		nonContiene(t, nome, g.corpo, `id="sale-form"`, `id="issue-sale"`, `id="photo-form"`, `id="delete-draft"`, "flash-errore")
+		nonContiene(t, nome, g.corpo, `id="issue-sale"`, `id="photo-form"`, `id="delete-draft"`, "flash-errore", "/modifica")
+		// Dopo l'emissione il titolare ha il modulo della correzione (slice 153), il dipendente nessun modulo.
+		if nome == "titolare" {
+			contiene(t, nome, g.corpo, `<form id="sale-form" action="/sales/`+sid(id)+`/correggi?stato=draft" method="post"`)
+		} else {
+			nonContiene(t, nome, g.corpo, `id="sale-form"`)
+		}
 		if c := g.h.Get("Cache-Control"); c != "no-store" {
 			t.Errorf("%s: Cache-Control %q", nome, c)
 		}

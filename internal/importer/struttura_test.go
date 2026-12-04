@@ -228,7 +228,7 @@ func TestIndiciComeLoStandalone(t *testing.T) {
 
 // Ogni trigger dello standalone ha una destinazione detta: lo stesso trigger nel Go (che esiste),
 // un CHECK della tabella Go o il rinvio alla slice della sua area. Il Go non ha trigger senza
-// sorgente.
+// sorgente, tranne quelli di TriggerSoloGo (con il perché).
 func TestTriggerDelloStandalone(t *testing.T) {
 	sa := schemaStandalone(t)
 	g := schemaGo(t, migrato(t))
@@ -251,8 +251,17 @@ func TestTriggerDelloStandalone(t *testing.T) {
 		}
 	}
 	for n := range g.trigger {
-		if !usati[n] {
-			t.Errorf("trigger %s nel Go senza sorgente nello standalone", n)
+		_, soloGo := TriggerSoloGo[n]
+		switch {
+		case usati[n] && soloGo:
+			t.Errorf("trigger %s: ha una sorgente nello standalone ed è in TriggerSoloGo", n)
+		case !usati[n] && !soloGo:
+			t.Errorf("trigger %s nel Go senza sorgente nello standalone (né in TriggerSoloGo)", n)
+		}
+	}
+	for n, perche := range TriggerSoloGo {
+		if g.trigger[n] == "" || sa.trigger[n] != "" || len(perche) < 20 {
+			t.Errorf("TriggerSoloGo %s: nel Go %v, nello standalone %v, perché %q", n, g.trigger[n] != "", sa.trigger[n] != "", perche)
 		}
 	}
 }

@@ -212,7 +212,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
 					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" &&
 					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" && s.Nome != "vendite-emissione" &&
-					s.Nome != "vendite-emissione-dipendente" ||
+					s.Nome != "vendite-emissione-dipendente" && s.Nome != "vendite-correzione" && s.Nome != "vendite-correzione-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1309,5 +1309,53 @@ func TestScenariEmissioneVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || guardati != 12 {
 		t.Errorf("scenari dell'emissione: %d (attesi 2), passi guardati con i due dati %d (attesi 12)", visti, guardati)
+	}
+}
+
+// Gli scenari della correzione (slice 153, vendite-correzione e vendite-correzione-dipendente): sola lettura (solo GET
+// dopo l'accesso); sul vuoto nessun modulo; con i dati la vendita sintetica emessa ha per il titolare il modulo della
+// correzione («Emetti correzione» con la domanda dello standalone, senza le note interne né «Salva bozza») e per il
+// dipendente nessun modulo; mai il riquadro del link.
+func TestScenariCorrezioneVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, guardati := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-correzione") {
+			continue
+		}
+		visti++
+		titolare := s.Nome == "vendite-correzione"
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+				continue
+			}
+			if !accesso {
+				continue
+			}
+			if p.Metodo != "GET" {
+				t.Errorf("%s[%d]: %s %s: lo scenario non deve scrivere", s.Nome, i, p.Metodo, p.Percorso)
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				guardati++
+				pulsante, domanda, presente := "(assente)", "(assente)", "assente"
+				if titolare && dati != "" {
+					pulsante, domanda, presente = "Emetti correzione", "Emettere una nuova revisione immutabile?", "presente"
+				}
+				if a["visibile:sale-form/button"] != pulsante || a["attributo:sale-form/button:data-confirm"] != domanda ||
+					a["testo:Emetti correzione"] != presente || a["visibile:sale_internal_notes"] != "(assente)" ||
+					a["testo:Salva bozza"] != "assente" || a["visibile:issued-public-link"] != "(assente)" {
+					t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+				}
+			}
+		}
+	}
+	if visti != 2 || guardati != 4 {
+		t.Errorf("scenari della correzione: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
 	}
 }

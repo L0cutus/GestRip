@@ -53,6 +53,8 @@ type Vendite interface {
 	LeggiFotoPersonale(ctx context.Context, id int64, posizione string, c audit.Contesto) (*vendite.FotoLetta, error)
 	// L'emissione (slice 152, vendita_emissione.go).
 	Emetti(ctx context.Context, id int64, c audit.Contesto) (vendite.Emissione, error)
+	// La correzione (slice 153, vendita_correzione.go).
+	Correggi(ctx context.Context, id int64, m vendite.ModuloBozza, c audit.Contesto) (vendite.Emissione, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -74,7 +76,7 @@ type datiVendite struct {
 	Precedente, Successiva string              // "" senza
 	Sezione                string              // il titolo della sezione sotto il registro: lo stato della vendita o «Nuova vendita»
 	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil per la vendita nuova
-	Modulo                 *moduloVenditaVista // #sale-form (150): la vendita nuova o una bozza, nil per le altre
+	Modulo                 *moduloVenditaVista // #sale-form: la vendita nuova o una bozza (150), un'emessa per il titolare (153), nil per le altre
 	Elimina                string              // l'azione di «Elimina bozza» (150), "" se non c'è
 	Emetti                 string              // l'azione di «Emetti dati salvati» (152), "" fuori dalla bozza
 	LinkEmesso             *linkVenditaVista   // il riquadro «Link mostrato una volta:» (152), nil se non c'è
@@ -97,6 +99,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.registraFotoVendite(mux)
 	// L'emissione (slice 152, vendita_emissione.go).
 	f.rotta(mux, "POST /sales/{id}/emetti", personale, f.emettiVendita)
+	// La correzione (slice 153, vendita_correzione.go): solo il titolare; ridisegna la scheda dopo un rifiuto.
+	f.azioneDelTitolareConGuscio(mux, rottaCorrezioneVendita, msgSoloTitolare, tornaAllaVendita, f.correggiVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

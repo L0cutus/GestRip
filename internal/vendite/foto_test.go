@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/imaging"
 	"github.com/L0cutus/gestrip/internal/media"
@@ -41,14 +42,15 @@ type provaFoto struct {
 	d        *db.DB
 	archivio *media.Archivio
 	dir      string
+	o        *clock.Finto
 }
 
 func provaConFoto(t *testing.T) provaFoto {
 	t.Helper()
-	v, d, _ := provaConOrologio(t)
+	v, d, o := provaConOrologio(t)
 	dir := t.TempDir()
 	a := media.Nuovo(filepath.Join(dir, "media"))
-	return provaFoto{v: v.ConFoto(a, normalizzaQui{}), d: d, archivio: a, dir: dir}
+	return provaFoto{v: v.ConFoto(a, normalizzaQui{}), d: d, archivio: a, dir: dir, o: o}
 }
 
 // immagine è un PNG di 2×2 pixel del colore n (n diverso, file diverso dopo la normalizzazione), scritto in un file del
