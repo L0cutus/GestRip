@@ -82,6 +82,15 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 		if r.codice != 200 {
 			t.Fatalf("%s: %d", nome, r.codice)
 		}
+		// Il titolare ha, sotto la revisione corrente non revocata, il modulo della revoca (slice 155).
+		base, revisioni := revisioni, revisioni
+		revisioniCon := func(string) string { return base }
+		if nome == "titolare" {
+			revisioniCon = func(query string) string {
+				return strings.Replace(base, "Orologio corretto</li>", "Orologio corretto"+moduloRevocaAtteso(id, seconda, 2, query, b.token, true, ""), 1)
+			}
+			revisioni = revisioniCon("")
+		}
 		contiene(t, nome, r.corpo, "<title>Vendite · Laboratorio</title>",
 			`<main class="gs-page">`+"\n"+`<nav class="gs-back-bar" aria-label="Ritorno"><a id="sale-back" href="/sales" class="gs-back-btn">← Indietro</a></nav>`+"\n"+`<div class="vendite-testa">`,
 			`<p id="register-total">2 vendite</p>`, `id="sale-`+sid(altra)+`"`,
@@ -98,7 +107,7 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 		contiene(t, nome+" con filtri", r.corpo,
 			`<a id="sale-back" href="/sales?cerca=orologio&amp;stato=returned" class="gs-back-btn">← Indietro</a>`,
 			`name="filters[cerca]" value="orologio"`, `<option value="returned" selected>Reso</option>`, `<p id="register-total">1 vendita</p>`,
-			`<a id="sale-`+sid(id)+`" href="/sales/`+sid(id)+`?cerca=orologio&amp;stato=returned" `, sezione, revisioni)
+			`<a id="sale-`+sid(id)+`" href="/sales/`+sid(id)+`?cerca=orologio&amp;stato=returned" `, sezione, revisioniCon("?cerca=orologio&amp;stato=returned"))
 		nonContiene(t, nome+" con filtri", r.corpo, `id="sale-`+sid(altra)+`"`)
 		// La vendita aperta resta sotto anche se il registro filtrato non la mostra; la barra porta la pagina dalla 2.
 		r = b.vai("GET", "/sales/"+sid(id)+"?canale=eBay&p=%2B1", nil, nil)

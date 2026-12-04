@@ -27,7 +27,8 @@ import (
 //   - un'emessa ha, per il titolare, il modulo della correzione con «Emetti correzione» (slice 153, vendita_correzione.go);
 //   - un'emessa ha, per tutto il personale, il modulo della chiusura; una chiusa, per il titolare, quello della riapertura
 //     (slice 154, vendita_chiusura.go);
-//   - la revoca (155), il PDF (157) e il cestino (158) arrivano con le loro slice.
+//   - sotto ogni revisione con il link non revocato, per il titolare, il modulo della revoca (slice 155, vendita_revoca.go);
+//   - il PDF (157) e il cestino (158) arrivano con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
 
@@ -54,8 +55,9 @@ type schedaVenditaVista struct {
 // revisioneVenditaVista è una riga di #sale-revisions.
 type revisioneVenditaVista struct {
 	ID       int64
-	Testo    string // «Revisione 1 · 2026-10-15 · Orologio»
-	Revocato string // «Link revocato il 02/11/2026 10:00 · motivo», "" senza revoca
+	Testo    string              // «Revisione 1 · 2026-10-15 · Orologio»
+	Revocato string              // «Link revocato il 02/11/2026 10:00 · motivo», "" senza revoca
+	Revoca   *revocaVenditaVista // #revoke-form-<id> (155): solo per il titolare, senza revoca
 }
 
 // vistaSchedaVendita scrive la vendita s come il riquadro di render/1.
@@ -157,6 +159,8 @@ func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request,
 	}
 	// La chiusura e la riapertura (slice 154, vendita_chiusura.go).
 	f.conChiusuraERiapertura(r, &d, s)
+	// La revoca del link delle revisioni (slice 155, vendita_revoca.go).
+	conRevoche(r, &d, s)
 	if ritocca != nil {
 		ritocca(&d)
 	}

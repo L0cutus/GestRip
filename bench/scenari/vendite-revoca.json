@@ -1,0 +1,76 @@
+{
+  "nome": "vendite-revoca",
+  "inventario": [
+    "VEN-26"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:revoke-current-1",
+        "attributo:revoke-reason-1:name",
+        "attributo:revoke-reason-1:maxlength",
+        "attributo:revoke-reason-1:required",
+        "visibile:revoke-form-1/button",
+        "attributo:revoke-form-1/button:data-confirm",
+        "testo:Motivo della revoca",
+        "testo:name=\"revoke[revision_id]\"",
+        "testo:Link revocato il",
+        "visibile:sale-detail-code"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "visibile:revoke-current-1": "(assente)",
+        "attributo:revoke-reason-1:name": "(assente)",
+        "attributo:revoke-reason-1:maxlength": "(assente)",
+        "attributo:revoke-reason-1:required": "(assente)",
+        "visibile:revoke-form-1/button": "(assente)",
+        "attributo:revoke-form-1/button:data-confirm": "(assente)",
+        "testo:Motivo della revoca": "assente",
+        "testo:name=\"revoke[revision_id]\"": "assente",
+        "testo:Link revocato il": "assente",
+        "visibile:sale-detail-code": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "visibile:revoke-current-1": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+          "attributo:revoke-reason-1:name": "revoke[reason]",
+          "attributo:revoke-reason-1:maxlength": "2000",
+          "attributo:revoke-reason-1:required": "",
+          "visibile:revoke-form-1/button": "Revoca link",
+          "attributo:revoke-form-1/button:data-confirm": "Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+          "testo:Motivo della revoca": "presente",
+          "testo:name=\"revoke[revision_id]\"": "presente",
+          "testo:Link revocato il": "assente",
+          "visibile:sale-detail-code": "V-2026-0001"
+        }
+      }
+    }
+  ]
+}

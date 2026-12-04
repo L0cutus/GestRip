@@ -179,7 +179,17 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 <button type="submit" data-confirm="Riportare la vendita a emessa?">Riapri</button>
 </form>
 {{end}}<ol id="sale-revisions" class="vendita-revisioni">
-{{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}</li>
+{{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}{{with .Revoca}}<form id="revoke-form-{{.ID}}" action="{{.Azione}}" method="post" class="vendita-revoca-modulo" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<input type="hidden" name="revoke[revision_id]" value="{{.ID}}">
+{{if .Corrente}}<p id="revoke-current-{{.ID}}" class="vendita-revoca-avviso">È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.</p>
+{{end}}<div class="fieldset">
+<label for="revoke-reason-{{.ID}}"><span class="label">Motivo della revoca</span>
+<textarea id="revoke-reason-{{.ID}}" name="revoke[reason]" maxlength="2000" required>
+{{.Motivo}}</textarea></label></div>
+<button type="submit" data-confirm="Revocare il link della revisione {{.Numero}}? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.">Revoca link</button>
+</form>
+{{end}}</li>
 {{end}}{{end}}</ol>
 </section>
 {{end}}{{end}}</main>

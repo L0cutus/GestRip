@@ -73,6 +73,10 @@ func (venditeFinte) Riapri(context.Context, int64, *string, audit.Contesto) erro
 	return vendite.ErrNonChiusa
 }
 
+func (venditeFinte) Revoca(context.Context, int64, int64, *string, audit.Contesto) error {
+	return vendite.ErrRevocaNonConsentita
+}
+
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
 
@@ -113,6 +117,10 @@ func (venditeGuaste) Chiudi(context.Context, int64, string, *string, *string, au
 }
 
 func (venditeGuaste) Riapri(context.Context, int64, *string, audit.Contesto) error {
+	return errors.New("database guasto")
+}
+
+func (venditeGuaste) Revoca(context.Context, int64, int64, *string, audit.Contesto) error {
 	return errors.New("database guasto")
 }
 

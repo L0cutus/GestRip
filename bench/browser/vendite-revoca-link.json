@@ -1,0 +1,103 @@
+{
+  "nome": "vendite-revoca-link",
+  "inventario": [
+    "VEN-26"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.revoca": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.revoca": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.revoca": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "correggi.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "modulo.codice": "V-2022-0001",
+        "modulo.moduli": "2",
+        "modulo.avvisi": "1=0,2=1",
+        "modulo.avviso": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+        "modulo.campo": "revoke[reason]|2000|true",
+        "modulo.motivo": "\"\"",
+        "modulo.nascosto": "uguale",
+        "modulo.pulsante": "Revoca link",
+        "modulo.domanda": "Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "senza-motivo.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "senza-motivo.errore": "Scrivi il motivo della revoca (al massimo 2000 caratteri).",
+        "senza-motivo.messaggio": "(nessuno)",
+        "senza-motivo.moduli": "2",
+        "seconda-pagina.moduli": "2",
+        "revocata.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "revocata.messaggio": "Link revocato.",
+        "revocata.errore": "(nessuno)",
+        "revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "revocata.moduli": "0,1",
+        "revocata.riga-2": "(nessuno)",
+        "gia-revocata.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "gia-revocata.errore": "Link già revocato.",
+        "gia-revocata.messaggio": "(nessuno)",
+        "gia-revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "gia-revocata.moduli": "0,1",
+        "dipendente.moduli": "0",
+        "dipendente.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "registro.sale-issued": "1",
+        "registro.sale-revised": "1",
+        "registro.sale-public-access-revoked": "1"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.revoca": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "correggi.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "modulo.codice": "V-2022-0002",
+        "modulo.moduli": "2",
+        "modulo.avvisi": "1=0,2=1",
+        "modulo.avviso": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+        "modulo.campo": "revoke[reason]|2000|true",
+        "modulo.motivo": "\"\"",
+        "modulo.nascosto": "uguale",
+        "modulo.pulsante": "Revoca link",
+        "modulo.domanda": "Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "senza-motivo.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "senza-motivo.errore": "Scrivi il motivo della revoca (al massimo 2000 caratteri).",
+        "senza-motivo.messaggio": "(nessuno)",
+        "senza-motivo.moduli": "2",
+        "seconda-pagina.moduli": "2",
+        "revocata.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "revocata.messaggio": "Link revocato.",
+        "revocata.errore": "(nessuno)",
+        "revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "revocata.moduli": "0,1",
+        "revocata.riga-2": "(nessuno)",
+        "gia-revocata.finestra": "confirm: Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+        "gia-revocata.errore": "Link già revocato.",
+        "gia-revocata.messaggio": "(nessuno)",
+        "gia-revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "gia-revocata.moduli": "0,1",
+        "dipendente.moduli": "0",
+        "dipendente.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+        "registro.sale-issued": "1",
+        "registro.sale-revised": "1",
+        "registro.sale-public-access-revoked": "1"
+      }
+    }
+  }
+}

@@ -211,7 +211,8 @@ func TestCorreggiRifiuti(t *testing.T) {
 	}
 	contiene(t, "senza indirizzo", r.corpo, `<div role="alert" class="flash flash-errore">Correzione non salvata: manca «indirizzo_pubblico = https://host[:porta]» in `+
 		configProva+`, poi riavvia gestrip serve con «`, "Scritto a mano</textarea>", pulsanteCorreggi)
-	nonContiene(t, "senza indirizzo", r.corpo, "issued-public-link", "/w/")
+	// L'avviso della revoca sulla revisione corrente (slice 155) nomina «/w/…/current»: non è un link.
+	nonContiene(t, "senza indirizzo", strings.ReplaceAll(r.corpo, "(/w/…/current)", ""), "issued-public-link", "/w/")
 	// Lo stato viene prima della D-145: una bozza o una chiusa forgiate tornano alla scheda senza messaggio, una che non c'è
 	// al registro.
 	bozzaSenza := senza.vendita(t, "2026-11-04", "Vinted", "Collana inventata", "Acquirente Quattro", "", 0, 0, nil, false)

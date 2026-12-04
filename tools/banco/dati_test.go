@@ -213,7 +213,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" &&
 					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" && s.Nome != "vendite-emissione" &&
 					s.Nome != "vendite-emissione-dipendente" && s.Nome != "vendite-correzione" && s.Nome != "vendite-correzione-dipendente" &&
-					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" ||
+					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" && s.Nome != "vendite-revoca" &&
+					s.Nome != "vendite-revoca-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1365,6 +1366,56 @@ func TestScenariChiusuraVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || guardati != 4 {
 		t.Errorf("scenari della chiusura: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
+	}
+}
+
+// inventario: VEN-26, ACC-05
+// Gli scenari HTTP della revoca (slice 155) leggono soltanto (nessun POST dopo l'accesso) la vendita sintetica emessa
+// /sales/1 con la sua sola revisione (id 1): con i dati il titolare ha il modulo #revoke-form-1 con l'avviso della revisione
+// corrente, il campo e «Revoca link» con la domanda; il dipendente nessun modulo; nessuno dei due una riga «Link revocato
+// il». Senza i dati la vendita non c'è e il modulo nemmeno.
+func TestScenariRevocaVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, guardati := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-revoca") {
+			continue
+		}
+		visti++
+		titolare := s.Nome == "vendite-revoca"
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+				continue
+			}
+			if !accesso {
+				continue
+			}
+			if p.Metodo != "GET" {
+				t.Errorf("%s[%d]: %s %s: lo scenario non deve scrivere", s.Nome, i, p.Metodo, p.Percorso)
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				guardati++
+				pulsante, campo, motivo := "(assente)", "(assente)", "assente"
+				if dati != "" && titolare {
+					pulsante, campo, motivo = "Revoca link", "revoke[reason]", "presente"
+				}
+				if a["visibile:revoke-form-1/button"] != pulsante || a["attributo:revoke-reason-1:name"] != campo ||
+					a["testo:Motivo della revoca"] != motivo || a["testo:Link revocato il"] != "assente" ||
+					strings.HasPrefix(a["visibile:revoke-current-1"], "È la revisione corrente") != (pulsante != "(assente)") ||
+					strings.Contains(a["attributo:revoke-form-1/button:data-confirm"], "non si annulla") != (pulsante != "(assente)") {
+					t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+				}
+			}
+		}
+	}
+	if visti != 2 || guardati != 4 {
+		t.Errorf("scenari della revoca: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
 	}
 }
 

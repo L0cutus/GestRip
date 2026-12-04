@@ -498,7 +498,8 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
-		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"}}
+		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
+		"vendite-revoca-link": {"VEN-26"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -676,6 +677,16 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"riaperta.finestra": "confirm: Riportare la vendita a emessa?", "riaperta.messaggio": "Vendita riaperta.", "riaperta.titolo": "Emessa",
 			"riaperta.moduli": "1,0", "dipendente.operazioni": "return=Reso", "dipendente.titolo": "Reso", "dipendente.moduli": "0,0",
 			"registro.sale-issued": "1", "registro.sale-refunded": "1", "registro.sale-returned": "1", "registro.sale-reopened": "1"},
+		// La revoca del link di una revisione (slice 155): la vendita sua emessa e corretta, i moduli del titolare (l'avviso solo
+		// sulla corrente), il motivo di spazi rifiutato, la revoca della 1, la seconda pagina con «Link già revocato.», il
+		// dipendente senza moduli; sul Go con l'indirizzo pubblico. Le altre attese, per vista, in bench/browser/vendite-revoca-link.json.
+		"vendite-revoca-link": {"modulo.moduli": "2", "modulo.avvisi": "1=0,2=1", "modulo.campo": "revoke[reason]|2000|true",
+			"modulo.nascosto": "uguale", "modulo.pulsante": "Revoca link",
+			"modulo.domanda":      "Revocare il link della revisione 1? L'azione non si annulla: il QR già stampato smetterà di aprire il documento.",
+			"senza-motivo.errore": "Scrivi il motivo della revoca (al massimo 2000 caratteri).", "senza-motivo.moduli": "2",
+			"revocata.messaggio": "Link revocato.", "revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
+			"revocata.moduli": "0,1", "gia-revocata.errore": "Link già revocato.", "gia-revocata.moduli": "0,1",
+			"dipendente.moduli": "0", "registro.sale-issued": "1", "registro.sale-revised": "1", "registro.sale-public-access-revoked": "1"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -756,6 +767,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// La chiusura (slice 154) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse o chiuse.
 			if nome == "vendite-chiudi" {
 				if vuoto["pagina.chiusura"] != "0" || vuoto["chiusa.messaggio"] != "" || vuoto["registro.sale-reopened"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// La revoca (slice 155) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse, corrette o revocate.
+			if nome == "vendite-revoca-link" {
+				if vuoto["pagina.revoca"] != "0" || vuoto["revocata.messaggio"] != "" || vuoto["registro.sale-public-access-revoked"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -1126,7 +1144,7 @@ func TestOgniScenarioBrowserHaLaSuaFunzione(t *testing.T) {
 }
 
 // Gli scenari che sul Go girano sul Go con l'indirizzo pubblico (slice 153, voce 26 di docs/domande-aperte.md): in
-// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi e vendite-chiudi (slice 154), scenari del repo che girano solo con i dati
+// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi, vendite-chiudi (slice 154) e vendite-revoca-link (slice 155), scenari del repo che girano solo con i dati
 // (senza i dati il Go con Telegram non c'è e banco.mjs non ha GO_TELEGRAM_URL).
 func TestScenariSulGoConIndirizzo(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
@@ -1141,7 +1159,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

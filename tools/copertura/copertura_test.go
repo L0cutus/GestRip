@@ -306,6 +306,30 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 	}
 }
 
+// Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. VEN-26 è
+// divisa fra la T4.12 (155) e la T4.13.
+func TestVociDiviseRestanoParziali(t *testing.T) {
+	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
+	segni, _ := leggiSegni("esempio/a_test.go", strings.NewReader(testFinto))
+	e, _ := leggiRisultati(strings.NewReader(risultatiFinti))
+	banco := map[string][]string{"RIP-H-01": {"healthz"}}
+	vecchie := vociDivise
+	t.Cleanup(func() { vociDivise = vecchie })
+	vociDivise = map[string]string{"RIP-H-01": "parte fatta qui, il resto dopo"}
+	rep, err := calcolaConBanco(voci, segni, e, modulo, banco, map[string]bool{"healthz": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range rep.Righe {
+		if x.ID == "RIP-H-01" && (x.Stato != statoParziale || x.Nota != "parte fatta qui, il resto dopo") {
+			t.Errorf("voce divisa: %q %q", x.Stato, x.Nota)
+		}
+	}
+	if vecchie["VEN-26"] != "parte interna fatta (155), effetto pubblico nella T4.13" {
+		t.Errorf("VEN-26 non è fra le voci divise: %v", vecchie)
+	}
+}
+
 func TestSegniScrittiMaleSonoErrori(t *testing.T) {
 	for _, src := range []string{
 		"package x\n\n//inventario: RIP-H-01\nfunc TestX(t *testing.T) {}\n",

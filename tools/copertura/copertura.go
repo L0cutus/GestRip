@@ -33,6 +33,13 @@ const (
 
 var destini = []string{"dopo-v1", "sostituita", "mai", "v1"}
 
+// vociDivise sono le voci fatte in parte in una tappa e finite in un'altra, senza dividerle in due voci: restano parziali
+// anche con test e banco verdi, finché la tappa che le finisce non toglie la riga. Il testo è quello della ricevuta.
+var vociDivise = map[string]string{
+	// Decisione del coordinatore (04/12/2026, slice 155, incongruenza 1 del piano T4.12).
+	"VEN-26": "parte interna fatta (155), effetto pubblico nella T4.13",
+}
+
 type voce struct {
 	ID, Titolo, Destino string
 }
@@ -245,6 +252,7 @@ type riga struct {
 	ID, Titolo, Destino, Stato string
 	Test                       []string
 	Banco                      []string // scenari del banco a scatola chiusa
+	Nota                       string   // vociDivise: perché resta parziale
 }
 
 type report struct {
@@ -324,6 +332,9 @@ func calcolaConBanco(voci map[string]voce, segni []segno, e esiti, modulo string
 						r.Stato = statoParziale
 					}
 				}
+			}
+			if nota, divisa := vociDivise[v.ID]; divisa && r.Stato == statoChiusa {
+				r.Stato, r.Nota = statoParziale, nota
 			}
 		}
 		rep.Conteggi[r.Stato]++

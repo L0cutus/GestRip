@@ -158,6 +158,9 @@ func esegui(voci map[string]voce, ris, bancoEsito string, tab, verifica, rilasci
 			if len(r.Banco) > 0 {
 				b = " banco:" + strings.Join(r.Banco, ",")
 			}
+			if r.Nota != "" {
+				b += " (" + r.Nota + ")"
+			}
 			fmt.Printf("%-9s %-10s %-9s %s%s\n", r.ID, r.Destino, r.Stato, strings.Join(r.Test, " "), b)
 		}
 	}

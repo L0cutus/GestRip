@@ -4509,6 +4509,148 @@ async function venditeChiusura(page, {base, app, vista, dati, credDipendente}, o
   for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
 }
 
+// vendite-revoca-link (slice 155): la revoca del link di una revisione (VEN-26, parte interna), nelle due app. Sul database vuoto
+// solo /sales/nuova, che non ha moduli di revoca. Con i dati lo scenario crea ed emette la sua vendita, con nomi suoi per
+// vista («Anello banco 155 <vista>», data del 2022: il contatore del 2022 è solo suo), la corregge (revisioni 1 e 2), poi:
+// legge i moduli della revoca del titolare (uno per revisione, l'avviso solo sulla 2, la corrente; campo, id nascosto,
+// pulsante e domanda della 1); prova la revoca della 1 con un motivo di soli spazi (rifiutata); apre una SECONDA pagina della
+// stessa vendita; revoca la 1 con il motivo dalla prima pagina («Link revocato.», la riga «Link revocato il …» con l'ora
+// scritta «GG/MM/AAAA hh:mm», il modulo della 1 sparito, quello della 2 resta); rimanda la stessa revoca dalla seconda pagina
+// aperta prima («Link già revocato.»); infine il dipendente apre la vendita: la riga della revoca sì, i moduli no. Sul Go
+// gira sul Go con l'indirizzo pubblico (come vendite-emetti: senza indirizzo_pubblico il Go non emette, D-145). Le vendite
+// RESTANO nelle due app (la revisione 2 con il link ancora attivo).
+async function venditeRevoca(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  const moduli = p => p.locator('[id^="revoke-form-"]');
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.revoca'] = String(await moduli(page).count());
+  if (!dati) return;
+  const azioni = ['sale.issued', 'sale.revised', 'sale.public_access_revoked'];
+  const registro = {};
+  for (const a of azioni) registro[a] = await contaRegistro(page, base, a);
+  await pronta(page, app);
+  const articolo = `Anello banco 155 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2022-06-20');
+  await page.locator('#sale_channel').selectOption('Etsy');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 155 ${vista}`);
+  await page.locator('#sale_warranty_months').fill('12');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  // Un pulsante con la domanda accettata; aspetta uno dei testi dati e dice la domanda.
+  const premi = async (p, pulsante, testi) => {
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      await p.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  const esitiRevoca = ['Link revocato.', 'Link già revocato.', 'Scrivi il motivo della revoca', 'Revoca non consentita.',
+    'Operazione riservata al titolare.'];
+  fa('emetti');
+  await vai(page, `/sales/${id}`);
+  await premi(page, page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  fa('correggi');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#sale_item_description').fill(`${articolo} corretto`);
+  await premi(page, page.locator('#sale-form button', {hasText: 'Emetti correzione'}), ['Documento emesso.', 'Documento non emesso', 'Operazione non consentita.']);
+  o['correggi.messaggio'] = await messaggio(page);
+  fa('modulo');
+  await vai(page, `/sales/${id}`);
+  // Le revisioni per numero: «Revisione N» → id.
+  const revisioni = {};
+  for (const li of await page.locator('#sale-revisions > li').all()) {
+    const n = (testo((await li.innerText()).split('\n')[0]).match(/^Revisione (\d+) ·/) || [])[1];
+    if (n) revisioni[n] = (await li.getAttribute('id')).slice('revision-'.length);
+  }
+  const r1 = revisioni['1'], r2 = revisioni['2'];
+  if (!r1 || !r2) throw new Error(`revisioni lette: ${JSON.stringify(revisioni)}`);
+  o['modulo.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['modulo.moduli'] = String(await moduli(page).count());
+  o['modulo.avvisi'] = `1=${await page.locator(`#revision-${r1} [id^="revoke-current-"]`).count()},2=${await page.locator(`#revision-${r2} [id^="revoke-current-"]`).count()}`;
+  o['modulo.avviso'] = testo(await page.locator(`#revoke-current-${r2}`).innerText());
+  const campo = page.locator(`#revoke-reason-${r1}`);
+  o['modulo.campo'] = `${await campo.getAttribute('name')}|${await campo.getAttribute('maxlength')}|${await campo.evaluate(e => e.required)}`;
+  o['modulo.motivo'] = JSON.stringify(await campo.inputValue());
+  o['modulo.nascosto'] = (await page.locator(`#revoke-form-${r1} input[name="revoke[revision_id]"]`).inputValue()) === r1 ? 'uguale' : 'diverso';
+  o['modulo.pulsante'] = testo(await page.locator(`#revoke-form-${r1} button`).innerText());
+  o['modulo.domanda'] = await page.locator(`#revoke-form-${r1} button`).getAttribute('data-confirm');
+  fa('senza-motivo');
+  await campo.fill('   ');
+  o['senza-motivo.finestra'] = await premi(page, page.locator(`#revoke-form-${r1} button`), esitiRevoca);
+  o['senza-motivo.errore'] = await errore(page);
+  o['senza-motivo.messaggio'] = await messaggio(page);
+  o['senza-motivo.moduli'] = String(await moduli(page).count());
+  // La riga della revoca con l'ora come forma.
+  const riga = async (p, rev) => {
+    const loc = p.locator(`#revision-${rev} p`, {hasText: 'Link revocato il'});
+    return (await loc.count()) ? testo(await loc.first().innerText()).replace(/[0-9]{2}\/[0-9]{2}\/[0-9]{4} [0-9]{2}:[0-9]{2}/, 'GG/MM/AAAA hh:mm') : NESSUNO;
+  };
+  let seconda = null;
+  try {
+    fa('seconda-pagina');
+    seconda = await page.context().newPage();
+    seconda.__app = app;
+    await vai(seconda, `/sales/${id}`);
+    o['seconda-pagina.moduli'] = String(await moduli(seconda).count());
+    fa('revocata');
+    await vai(page, `/sales/${id}`);
+    await page.locator(`#revoke-reason-${r1}`).fill('QR sbagliato banco 155');
+    o['revocata.finestra'] = await premi(page, page.locator(`#revoke-form-${r1} button`), esitiRevoca);
+    o['revocata.messaggio'] = await messaggio(page);
+    o['revocata.errore'] = await errore(page);
+    o['revocata.riga'] = await riga(page, r1);
+    o['revocata.moduli'] = `${await page.locator(`#revoke-form-${r1}`).count()},${await page.locator(`#revoke-form-${r2}`).count()}`;
+    o['revocata.riga-2'] = await riga(page, r2);
+    fa('gia-revocata');
+    await seconda.locator(`#revoke-reason-${r1}`).fill('Seconda pagina banco 155');
+    o['gia-revocata.finestra'] = await premi(seconda, seconda.locator(`#revoke-form-${r1} button`), esitiRevoca);
+    o['gia-revocata.errore'] = await errore(seconda);
+    o['gia-revocata.messaggio'] = await messaggio(seconda);
+    o['gia-revocata.riga'] = await riga(seconda, r1);
+    o['gia-revocata.moduli'] = `${await seconda.locator(`#revoke-form-${r1}`).count()},${await seconda.locator(`#revoke-form-${r2}`).count()}`;
+  } finally {
+    if (seconda) await seconda.close().catch(() => {});
+  }
+  let ctxDip = null;
+  try {
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    await vai(pd, `/sales/${id}`);
+    o['dipendente.moduli'] = String(await moduli(pd).count());
+    o['dipendente.riga'] = await riga(pd, r1);
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+  }
+  fa('registro');
+  for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6781,7 +6923,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
@@ -6793,7 +6935,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

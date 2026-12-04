@@ -613,6 +613,19 @@ del browser e non si fotografano: il capitolo le cita.
   «Riapri la vendita», il motivo (obbligatorio: «Scrivi il motivo della riapertura.») e «Riapri» con la domanda «Riportare
   la vendita a emessa?». La vendita torna «Emessa»; nel registro attività restano sia la chiusura sia la riapertura.
 
+## Vendite: la revoca del link (slice 155) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Se un QR è finito nel pacco sbagliato, il **titolare** può spegnere il link di **una** revisione: sotto la revisione c'è
+  «Motivo della revoca» e **«Revoca link»**, con la domanda «Revocare il link della revisione N? L'azione non si annulla:
+  il QR già stampato smetterà di aprire il documento.». Il motivo è obbligatorio («Scrivi il motivo della revoca (al
+  massimo 2000 caratteri).»).
+- Sotto la revisione **corrente** (l'ultima) c'è un avviso: revocandola smettono di funzionare anche le pagine «versione
+  aggiornata» dei QR di questa vendita, finché non si emette una nuova revisione.
+- Dopo: «Link revocato.» e, sotto la revisione, «Link revocato il GG/MM/AAAA hh:mm · motivo». Le altre revisioni restano
+  valide. La revoca **non si annulla**: se serve un link nuovo si emette una correzione. Se qualcun altro l'ha già revocato:
+  «Link già revocato.». Il dipendente vede la riga della revoca ma non il pulsante.
+- (Cosa vede l'acquirente aprendo un QR revocato lo dirà la T4.13: da scrivere lì.)
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

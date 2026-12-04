@@ -58,6 +58,8 @@ type Vendite interface {
 	// La chiusura e la riapertura (slice 154, vendita_chiusura.go).
 	Chiudi(ctx context.Context, id int64, stato string, data, motivo *string, c audit.Contesto) error
 	Riapri(ctx context.Context, id int64, motivo *string, c audit.Contesto) error
+	// La revoca del link di una revisione (slice 155, vendita_revoca.go).
+	Revoca(ctx context.Context, vendita, revisione int64, motivo *string, c audit.Contesto) error
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -110,6 +112,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	// vendita_chiusura.go: ridisegnano la scheda dopo un rifiuto.
 	f.rottaConGuscio(mux, rottaChiusuraVendita, personale, f.chiudiVendita)
 	f.azioneDelTitolareConGuscio(mux, rottaRiaperturaVendita, msgSoloTitolare, tornaAllaVendita, f.riapriVendita)
+	// La revoca del link di una revisione (slice 155, vendita_revoca.go): solo il titolare; ridisegna la scheda dopo un rifiuto.
+	f.azioneDelTitolareConGuscio(mux, rottaRevocaVendita, msgSoloTitolare, tornaAllaVendita, f.revocaVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

@@ -276,7 +276,7 @@ var tabellaPermessi = []struct {
 	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
 	{"evento delete di una bozza (SalesLive)", "POST /sales/{id}/elimina", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
 	{"evento reopen (SalesLive)", "POST /sales/{id}/riapri", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
-	{"evento revoke (SalesLive, revisione)", "", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
+	{"evento revoke (SalesLive, revisione)", "POST /sales/{id}/revoca", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
 	// La chiusura (slice 154): l'evento close per tutto il personale; rimborso e annullamento li ferma il gestore della stessa
 	// rotta (closure[operation], azioniDelTitolareDentro), con il messaggio di owner_denied/1.
 	{"evento close (SalesLive)", "POST /sales/{id}/chiudi", personale, "VEN-16", ""},

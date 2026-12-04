@@ -3958,6 +3958,35 @@ Via del coordinatore del 17/11, tutto approvato:
   del 2023, sul Go con l'indirizzo pubblico: modulo, data prima della vendita, rimborso, riapertura senza e con motivo, reso
   del dipendente; le domande della chiusura sono deviazioni D-139).
 
+## Vendite: la revoca del link di una revisione (slice 155, VEN-26 parte interna)
+
+- **VEN-26 resta parziale** fino alla T4.13 (decisione del coordinatore): parte interna fatta (155), effetto pubblico nella
+  T4.13. La copertura la tiene parziale con `vociDivise` in `tools/copertura/copertura.go`; la T4.13 toglie la riga.
+
+- **Dove:** `internal/vendite/revoca.go` (`Revoca`, `scriviRevoca`, `ErrRevocaNonConsentita`, `ErrMotivoRevoca`,
+  `ErrGiaRevocata`) e `internal/web/vendita_revoca.go`, sulla stessa pagina. Chi decide: **lo standalone**
+  (`OnlineSales.revoke_public_access/3`, `SaleRevisionRevocation.changeset/2`, l'evento `revoke` di `SalesLive` e
+  `current_revision?/1`). La parte pubblica (la pagina `/w/…` che rifiuta il link revocato) è della T4.13; il PDF della 157
+  dovrà rifiutare una revisione revocata.
+- **Dominio:** una transazione (BEGIN IMMEDIATE): prima la revisione **della vendita** con la vendita **fuori dal cestino**
+  (`ErrRevocaNonConsentita`), poi il motivo (ripulito, 1–2000 grafemi: `ErrMotivoRevoca`), poi l'INSERT con le guardie
+  (revisione della vendita, fuori dal cestino, nessuna revoca già scritta; una riga, altrimenti `ErrGiaRevocata`), poi
+  `sale.public_access_revoked` sulla risorsa `sale_revision` con l'id della revisione e **nessun dato** (mai il token né
+  l'impronta). Lo stato della vendita non conta (emessa o chiusa), come lo standalone. Due revoche insieme: una sola
+  (`TestRevocheConcorrenti`, anche con `-race`). La revoca non si annulla: i trigger della 0009 e della 0027.
+- **Pagina:** solo per il titolare, sotto ogni revisione con il link non revocato, `#revoke-form-<id>` (id nascosto,
+  l'avviso `#revoke-current-<id>` sulla revisione con il numero più alto, «Motivo della revoca», «Revoca link» con la
+  domanda «Revocare il link della revisione N? L'azione non si annulla: il QR già stampato smetterà di aprire il
+  documento.»). `POST /sales/{id}/revoca` (`azioneDelTitolareConGuscio`): 302 con «Link revocato.»; rifiuti sulla scheda
+  ridisegnata con «Link già revocato.», «Scrivi il motivo della revoca (al massimo 2000 caratteri).» (il motivo resta nel
+  campo) o «Revoca non consentita.» (id scritto diverso da come lo scrive la pagina, revisione d'altri, guasto; anche la
+  riga d'audit che non si scrive, con la riga nel registro dell'applicazione: **D-153**); vendita
+  che non c'è più o nel cestino: il registro con «Revoca non consentita.».
+- **Banco:** HTTP `vendite-revoca` e `vendite-revoca-dipendente` (sola lettura sulla revisione 1 della vendita sintetica,
+  `TestScenariRevocaVenditaAtteseCoerenti`), browser `vendite-revoca-link` (una vendita sua del 2022 emessa e corretta, sul
+  Go con l'indirizzo pubblico: moduli, motivo di spazi, revoca della 1, «Link già revocato.» da una seconda pagina, il
+  dipendente).
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

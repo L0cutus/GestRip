@@ -1,0 +1,77 @@
+{
+  "nome": "vendite-revoca-dipendente",
+  "inventario": [
+    "VEN-26",
+    "ACC-05"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:revoke-current-1",
+        "attributo:revoke-reason-1:name",
+        "attributo:revoke-reason-1:maxlength",
+        "attributo:revoke-reason-1:required",
+        "visibile:revoke-form-1/button",
+        "attributo:revoke-form-1/button:data-confirm",
+        "testo:Motivo della revoca",
+        "testo:name=\"revoke[revision_id]\"",
+        "testo:Link revocato il",
+        "visibile:sale-detail-code"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "visibile:revoke-current-1": "(assente)",
+        "attributo:revoke-reason-1:name": "(assente)",
+        "attributo:revoke-reason-1:maxlength": "(assente)",
+        "attributo:revoke-reason-1:required": "(assente)",
+        "visibile:revoke-form-1/button": "(assente)",
+        "attributo:revoke-form-1/button:data-confirm": "(assente)",
+        "testo:Motivo della revoca": "assente",
+        "testo:name=\"revoke[revision_id]\"": "assente",
+        "testo:Link revocato il": "assente",
+        "visibile:sale-detail-code": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "visibile:revoke-current-1": "(assente)",
+          "attributo:revoke-reason-1:name": "(assente)",
+          "attributo:revoke-reason-1:maxlength": "(assente)",
+          "attributo:revoke-reason-1:required": "(assente)",
+          "visibile:revoke-form-1/button": "(assente)",
+          "attributo:revoke-form-1/button:data-confirm": "(assente)",
+          "testo:Motivo della revoca": "assente",
+          "testo:name=\"revoke[revision_id]\"": "assente",
+          "testo:Link revocato il": "assente",
+          "visibile:sale-detail-code": "V-2026-0001"
+        }
+      }
+    }
+  ]
+}
