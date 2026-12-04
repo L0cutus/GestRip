@@ -4115,6 +4115,124 @@ async function venditeFoto(page, {base, app, vista, dati}, o) {
   o['registro.sale-staff-photo-viewed'] = String((await contaRegistro(page, base, azioni[2])) > registro[azioni[2]]);
 }
 
+// vendite-emetti (slice 152): l'emissione di una bozza (VEN-11, VEN-12, VEN-13), nelle due app. Sul database vuoto solo
+// /sales/nuova, che non ha «Emetti dati salvati». Con i dati lo scenario crea le sue bozze, con nomi suoi per vista
+// («Anello banco 152 <vista>», data del 2025: il contatore del 2025 è solo suo), apre la scheda, preme «Emetti dati
+// salvati» e accetta la domanda, poi legge l'esito; poi lo stesso per il dipendente, in un contesto suo.
+// Il Go del confronto NON ha indirizzo_pubblico (ce l'ha solo il secondo Go, quello con Telegram, slice 074b): per la D-145
+// rifiuta l'emissione prima di toccare qualunque cosa («Documento non emesso: manca …»), mentre lo standalone emette. I
+// campi dell'esito sono quindi solo_go (bench/browser/vendite-emetti.json): per il Go l'attesa è il rifiuto con la bozza
+// intatta; il valore dello standalone (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1, ricarica senza
+// link) si stampa come NOTA. Del link si legge solo la FORMA (indirizzo che finisce in /w/ più 43 caratteri base64url),
+// mai il token né l'origine. Nello standalone le vendite emesse RESTANO (si toglieranno con il cestino delle vendite,
+// slice 158), nel Go restano bozze: nessun altro scenario le cerca. sale.issued si conta prima e dopo.
+async function venditeEmissione(page, {base, app, vista, dati, credDipendente}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  fa('pagina');
+  await vai(page, '/sales/nuova');
+  o['pagina.pulsante'] = String(await page.locator('#issue-sale').count());
+  if (!dati) return;
+  const prima = await contaRegistro(page, base, 'sale.issued');
+  await pronta(page, app);
+  // La bozza si salva dal modulo; l'id dalla riga del registro cercata per articolo.
+  const crea = async (p, articolo, acquirente) => {
+    await vai(p, '/sales/nuova');
+    await p.locator('#sale_sale_on').fill('2025-03-15');
+    await p.locator('#sale_channel').selectOption('Etsy');
+    await p.locator('#sale_item_description').fill(articolo);
+    await p.locator('#sale_buyer_display_name').fill(acquirente);
+    await p.locator('#sale_price_euros').fill('152');
+    await p.locator('#sale_warranty_months').fill('12');
+    await p.locator('#sale-form button').click();
+    await attendi(p, 'Vendita salvata.');
+    await vai(p, `/sales?cerca=${encodeURIComponent(articolo)}`);
+    const righe = p.locator('#sales [id^="sale-"]');
+    if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+    return (await righe.first().getAttribute('id')).slice('sale-'.length);
+  };
+  // Il riquadro del link: la forma, mai il token.
+  const formaLink = async p => {
+    const box = p.locator('#issued-public-link');
+    if (await box.count() === 0) return NESSUNO;
+    const t = testo(await box.innerText());
+    const m = t.match(/^Link mostrato una volta: (\S+)\/w\/([A-Za-z0-9_-]+)$/);
+    if (!m) return 'forma diversa';
+    const href = await box.locator('a').getAttribute('href');
+    return `Link mostrato una volta: <origine>/w/<token di ${m[2].length}> href=${href && href.endsWith(`/w/${m[2]}`) ? '…/w/<token>' : 'diverso'}`;
+  };
+  // «Emetti dati salvati» con la domanda accettata; aspetta l'esito, riuscito o rifiutato (D-145).
+  const emetti = async (p, id) => {
+    await vai(p, `/sales/${id}`);
+    let finestra = NESSUNO;
+    const domanda = d => { finestra = `${d.type()}: ${d.message()}`; return d.accept(); };
+    p.on('dialog', domanda);
+    try {
+      await p.locator('#issue-sale').click();
+      await p.waitForFunction(() => !!document.body &&
+        (document.body.innerText.includes('Documento emesso.') || document.body.innerText.includes('Documento non emesso')));
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+    return finestra;
+  };
+  // Le parti della bozza che ci sono ancora (il modulo della bozza non si guarda: lo standalone lo tiene sull'emessa per la
+  // correzione del titolare, che il Go porta nella 153).
+  const bozza = async p => (await Promise.all(['#issue-sale', '#photo-form', '#delete-draft'].map(x => p.locator(x).count()))).join(',');
+  const revisioni = async p => (await p.locator('#sale-revisions li').allInnerTexts()).map(x => testo(x.split('\n')[0])).join(' | ') || NESSUNO;
+  const articolo = `Anello banco 152 ${vista}`;
+  fa('bozza');
+  const id = await crea(page, articolo, `Acquirente Banco 152 ${vista}`);
+  await vai(page, `/sales/${id}`);
+  o['bozza.pulsante'] = testo(await page.locator('#issue-sale').innerText());
+  o['bozza.link'] = String(await page.locator('#issued-public-link').count());
+  fa('emetti');
+  o['emetti.finestra'] = await emetti(page, id);
+  o['emetti.messaggio'] = await messaggio(page);
+  o['emetti.errore'] = await errore(page);
+  o['emetti.link'] = await formaLink(page);
+  o['emetti.titolo'] = testo(await page.locator('section h2').first().innerText());
+  o['emetti.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['emetti.stato'] = testo(await page.locator('#sale-detail-status').innerText());
+  o['emetti.garanzia'] = testo(await page.locator('#sale-detail-warranty-months').innerText());
+  o['emetti.revisioni'] = await revisioni(page);
+  o['emetti.bozza'] = await bozza(page);
+  fa('ricarica');
+  await vai(page, `/sales/${id}`);
+  o['ricarica.link'] = String(await page.locator('#issued-public-link').count());
+  o['ricarica.messaggio'] = await messaggio(page);
+  o['ricarica.codice'] = testo(await page.locator('#sale-detail-code').innerText());
+  o['ricarica.riga'] = testo(await page.locator(`#sale-${id}`).innerText());
+  let ctxDip = null;
+  try {
+    fa('dipendente');
+    ctxDip = await contesto(page.context().browser(), base, vista);
+    await accedi(ctxDip, base, app, credDipendente);
+    const pd = await ctxDip.newPage();
+    pd.__app = app;
+    const idDip = await crea(pd, `${articolo} dipendente`, `Acquirente Banco 152 ${vista} dipendente`);
+    await vai(pd, `/sales/${idDip}`);
+    o['dipendente.pulsanti'] = `${await pd.locator('#issue-sale').count()},${await pd.locator('#delete-draft').count()}`;
+    o['dipendente.finestra'] = await emetti(pd, idDip);
+    o['dipendente.messaggio'] = await messaggio(pd);
+    o['dipendente.errore'] = await errore(pd);
+    o['dipendente.link'] = await formaLink(pd);
+    o['dipendente.codice'] = testo(await pd.locator('#sale-detail-code').innerText());
+  } finally {
+    if (ctxDip) await ctxDip.close().catch(() => {});
+  }
+  fa('registro');
+  o['registro.sale-issued'] = String((await contaRegistro(page, base, 'sale.issued')) - prima);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -6387,7 +6505,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,

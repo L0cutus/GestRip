@@ -194,14 +194,22 @@ func TestCreaVendita(t *testing.T) {
 			`name="sale[price_euros]" value="120,00"`, `name="sale[buyer_city]" value=""`, "required>\nAnello\nda 120</textarea>",
 			"<textarea id=\"sale_internal_notes\" name=\"sale[internal_notes]\">\nRiga uno\nRiga due</textarea>",
 			`<option value="Vinted" selected>Vinted</option>`, `<a id="sale-`+sid(id)+`" href="/sales/`+sid(id)+`?stato=draft"`)
-		elimina := `<div class="vendita-azioni">
-<form action="/sales/` + sid(id) + `/elimina?stato=draft" method="post" data-invio-unico>
+		// «Emetti dati salvati» per tutti (slice 152), poi «Elimina bozza» del titolare, nello stesso riquadro.
+		emetti := `<div class="vendita-azioni">
+<form action="/sales/` + sid(id) + `/emetti?stato=draft" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="` + b.token + `">
+<button id="issue-sale" type="submit" data-confirm="Emettere i dati salvati? Non saranno modificabili.">Emetti dati salvati</button>
+</form>
+`
+		elimina := `<form action="/sales/` + sid(id) + `/elimina?stato=draft" method="post" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="` + b.token + `">
 <button id="delete-draft" type="submit" class="pulsante-pericolo" data-confirm="Eliminare questa bozza?">Elimina bozza</button>
-</form>`
+</form>
+</div>`
 		if nome == "titolare" {
-			contiene(t, nome, r.corpo, elimina)
+			contiene(t, nome, r.corpo, emetti+elimina)
 		} else {
+			contiene(t, nome, r.corpo, emetti+`</div>`)
 			nonContiene(t, nome, r.corpo, `id="delete-draft"`, "Elimina bozza")
 		}
 		if r2 := b.vai("GET", "/sales/"+sid(id), nil, nil); strings.Contains(r2.corpo, "Vendita salvata.") {

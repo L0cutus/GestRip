@@ -733,7 +733,7 @@ var Trigger = map[string]DestinoTrigger{
 	"repairs_legacy_public_code_hash_size_update":  {"", "CHECK length(hash_codice_flask) = 32 di buste"},
 
 	// Logica di un'area: arriva con la sua slice, che scrive anche i test.
-	"sale_revisions_validate_chain":            {"", "rinviato a VEN-11 (emissione): confronta la revisione con la vendita e con il profilo negozio attuale, quindi l'import scrive le revisioni storiche prima che esista"},
+	"sale_revisions_validate_chain":            {"", "VEN-11 (slice 152, scelta tecnica 2 del piano T4.12): nel codice dell'emissione, nella sua transazione (vendite.controllaCatena); non nel database perché l'import scrive revisioni storiche con un profilo vecchio, di vendite poi chiuse o corrette, e i sigilli dopo le revisioni"},
 	"sales_legacy_access_requires_seal_insert": {"", "rinviato a VEN-31 (abilitazione dei vecchi link dopo l'import)"},
 	"sales_legacy_access_requires_seal_update": {"", "rinviato a VEN-31 (abilitazione dei vecchi link dopo l'import)"},
 	"telegram_subscriptions_off_when_closed":   {"iscrizioni_telegram_spente_alla_chiusura", "come nello standalone (CLI-50, slice 030 con RIP-S-13): migrazione 0014"},

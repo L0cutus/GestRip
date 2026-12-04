@@ -3846,6 +3846,44 @@ Via del coordinatore del 17/11, tutto approvato:
   `TestScenariFotoVenditaAtteseCoerenti`), browser `vendite-foto-bozza` (crea la sua bozza, carica, rifiuta, rimuove e la
   toglie; confronta numero, posizioni, tipo e dimensioni delle foto, mai i byte).
 
+## Vendite: l'emissione (slice 152, VEN-11…VEN-13)
+
+- **Dove:** `internal/vendite/emissione.go` (`Emetti`, `Emissione`, `AggiungiMesi`, `ImprontaToken`, `controllaCatena`, gli
+  errori `ErrSenzaProfilo`, `ErrCatenaNonValida`, `ErrRevisioneNonValida`) e `internal/web/vendita_emissione.go`, sulla stessa
+  pagina `pagine/vendite.html`. Chi decide: **lo standalone** (`OnlineSales.issue_sale/3`, `next_document_number/2`,
+  `revision_attrs/8`, `copy_draft_photos/4`, `add_months/2`, `generate_token/0`, `hash_token/1`; l'evento `issue`, `finish/2` e
+  `#issued-public-link` di `SalesLive`).
+- **Una transazione** (BEGIN IMMEDIATE, una connessione di scrittura): vendita fuori dal cestino e in bozza, profilo del
+  negozio, numero (`INSERT … ON CONFLICT (anno) DO UPDATE … RETURNING` per l'anno della **data di vendita**), la vendita
+  «issued» (UPDATE condizionato a bozza e fuori dal cestino), la revisione 1, il controllo della catena, le foto copiate, il
+  sigillo, `sale.issued` con `{"document","revision"}`. Qualunque errore annulla tutto: **il numero non si consuma**.
+  Articolo, acquirente, nome del negozio e condizioni di garanzia vuoti o di soli spazi (dati importati) sono
+  `ErrRevisioneNonValida`, come `validate_required` dello standalone.
+- **Catena delle revisioni (D-146, scelta tecnica 2 del piano T4.12):** il WHEN del trigger `sale_revisions_validate_chain` dello
+  standalone (con `price_text`) è la query `queryCatena`, eseguita **sulla riga già scritta** nella stessa transazione
+  (`controllaCatena`, che userà anche la 153). **Nessun trigger nel database**: l'import scrive revisioni storiche con un
+  profilo vecchio, di vendite poi chiuse o corrette, e i sigilli dopo le revisioni (tabella per tabella), quindi anche la
+  sola parte «numero e precedente sigillata» lo farebbe cadere; e le prove esistenti scrivono revisioni a mano. Nota in
+  `importer.Trigger`.
+- **Token:** 32 byte casuali in base64url senza riempimento (43 caratteri); nel database solo `ImprontaToken` (SHA-256 del
+  testo). `Emissione.String`/`GoString` non lo stampano. Scadenza del link: fine garanzia + 24 mesi alle 23:59:59.999999Z.
+- **Rotta:** `POST /sales/{id}/emetti` (`f.rotta`, personale; «Emetti dati salvati» `#issue-sale` con la conferma dello
+  standalone, prima di «Elimina bozza» nello stesso riquadro `.vendita-azioni`). Riuscita: 302 alla scheda con i filtri e
+  `esito=<22 caratteri casuali>`; il deposito `linkVendite` (un `depositoEsiti` **a parte** da quello delle buste) tiene in
+  memoria link e messaggio per 5 minuti, legati a utente, accesso e vendita, consumati dalla prima GET (scelta tecnica 1)
+  e **solo dopo** che il registro della pagina è letto (un guasto non li perde).
+  **D-145:** senza `indirizzo_pubblico` l'emissione si rifiuta prima di toccare qualunque cosa (come la D-46 delle buste):
+  la scheda con «Documento non emesso: manca «indirizzo_pubblico = …» in <file>, poi riavvia … .», nessun numero.
+  **D-147:** la seconda di due emissioni (anche un doppio invio senza JavaScript) è «Operazione non consentita.».
+  Rifiuti: «Configura prima il profilo negozio.» sulla scheda; vendita assente, nel cestino o id illeggibile: il registro con
+  «Operazione non consentita.»; non più bozza o guasto: la scheda con lo stesso messaggio (i guasti nel registro
+  dell'applicazione, mai il token).
+- **Banco:** HTTP `vendite-emissione` e `vendite-emissione-dipendente` (sola lettura, `TestScenariEmissioneVenditaAtteseCoerenti`),
+  browser `vendite-emetti`. **Il Go del confronto non ha `indirizzo_pubblico`** (solo il Go con Telegram della 074b ce
+  l'ha), quindi lì l'emissione è il rifiuto della D-145: i campi dell'esito sono `solo_go` (il valore dello standalone, che
+  emette, è una NOTA; verificato nel giro s152a). Nello standalone restano quattro vendite emesse del 2025, nel Go le bozze,
+  fino al cestino della 158. L'emissione riuscita del Go la provano i test Go.
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

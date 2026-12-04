@@ -1,0 +1,149 @@
+{
+  "nome": "vendite-emetti",
+  "inventario": [
+    "VEN-11",
+    "VEN-12",
+    "VEN-13"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.pulsante": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.pulsante": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.pulsante": "0",
+        "bozza.pulsante": "Emetti dati salvati",
+        "bozza.link": "0",
+        "emetti.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.",
+        "emetti.messaggio": "(nessuno)",
+        "emetti.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
+        "emetti.link": "(nessuno)",
+        "emetti.titolo": "Bozza",
+        "emetti.codice": "Bozza non emessa",
+        "emetti.stato": "Bozza · 2025-03-15 · Etsy",
+        "emetti.garanzia": "Garanzia: 12 mesi",
+        "emetti.revisioni": "(nessuno)",
+        "emetti.bozza": "1,1,1",
+        "ricarica.link": "0",
+        "ricarica.messaggio": "(nessuno)",
+        "ricarica.codice": "Bozza non emessa",
+        "ricarica.riga": "Bozza · 2025-03-15 · Bozza · 152,00 € Anello banco 152 desktop 👤 Acquirente Banco 152 desktop · 🏷 Etsy",
+        "dipendente.pulsanti": "1,0",
+        "dipendente.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.",
+        "dipendente.messaggio": "(nessuno)",
+        "dipendente.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
+        "dipendente.link": "(nessuno)",
+        "dipendente.codice": "Bozza non emessa",
+        "registro.sale-issued": "0"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.pulsante": "0",
+        "bozza.pulsante": "Emetti dati salvati",
+        "bozza.link": "0",
+        "emetti.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.",
+        "emetti.messaggio": "(nessuno)",
+        "emetti.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
+        "emetti.link": "(nessuno)",
+        "emetti.titolo": "Bozza",
+        "emetti.codice": "Bozza non emessa",
+        "emetti.stato": "Bozza · 2025-03-15 · Etsy",
+        "emetti.garanzia": "Garanzia: 12 mesi",
+        "emetti.revisioni": "(nessuno)",
+        "emetti.bozza": "1,1,1",
+        "ricarica.link": "0",
+        "ricarica.messaggio": "(nessuno)",
+        "ricarica.codice": "Bozza non emessa",
+        "ricarica.riga": "Bozza · 2025-03-15 · Bozza · 152,00 € Anello banco 152 telefono 👤 Acquirente Banco 152 telefono · 🏷 Etsy",
+        "dipendente.pulsanti": "1,0",
+        "dipendente.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.",
+        "dipendente.messaggio": "(nessuno)",
+        "dipendente.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
+        "dipendente.link": "(nessuno)",
+        "dipendente.codice": "Bozza non emessa",
+        "registro.sale-issued": "0"
+      }
+    }
+  },
+  "solo_go": [
+    {
+      "campo": "emetti.messaggio",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.errore",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.link",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.titolo",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.codice",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.stato",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.revisioni",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "emetti.bozza",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "ricarica.codice",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "ricarica.riga",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "dipendente.messaggio",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "dipendente.errore",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "dipendente.link",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "dipendente.codice",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    },
+    {
+      "campo": "registro.sale-issued",
+      "motivo": "D-145 (Stefano, 04/12/2026): senza indirizzo_pubblico il Go rifiuta l'emissione prima di toccare qualunque cosa; il Go del confronto del banco non ha indirizzo_pubblico (ce l'ha solo il Go con Telegram, slice 074b), lo standalone ha sempre l'host ed emette: per lo standalone il valore (codice V-2025-NNNN, messaggio, forma del link, «Emessa», revisione 1) è una nota, verificato nel giro s152a; l'emissione riuscita del Go la provano i test Go"
+    }
+  ]
+}

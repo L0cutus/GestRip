@@ -132,7 +132,7 @@ func TestSchedaVenditaRigheFacoltative(t *testing.T) {
 </div>
 <div id="staff-photos" class="vendita-foto">
 </div>
-<form id="sale-form" action="/sales/`+sid(bozza)+`/modifica" method="post"`, "</form>\n"+`<ol id="sale-revisions" class="vendita-revisioni">
+<form id="sale-form" action="/sales/`+sid(bozza)+`/modifica" method="post"`, "</form>\n</div>\n"+`<ol id="sale-revisions" class="vendita-revisioni">
 </ol>
 </section>`)
 

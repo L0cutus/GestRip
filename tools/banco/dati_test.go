@@ -211,7 +211,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "cerca-qr" || q.Percorso != "/cerca-qr" && q.Percorso != "/audit?action=repair.qr_lookup") &&
 				(s.Nome != "vendite-registro" && s.Nome != "vendite-registro-dipendente" && s.Nome != "vendite-scheda" &&
 					s.Nome != "vendite-scheda-dipendente" && s.Nome != "vendite-nuova" && s.Nome != "vendite-nuova-dipendente" &&
-					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" ||
+					s.Nome != "vendite-foto" && s.Nome != "vendite-foto-dipendente" && s.Nome != "vendite-emissione" &&
+					s.Nome != "vendite-emissione-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
@@ -1265,5 +1266,48 @@ func TestScenariFotoVenditaAtteseCoerenti(t *testing.T) {
 	}
 	if visti != 2 || foto != 24 || aperte != 2 {
 		t.Errorf("scenari delle foto delle vendite: %d (attesi 2), passi sulle foto con i due dati %d (attesi 24), aperte %d (attese 2)", visti, foto, aperte)
+	}
+}
+
+// Gli scenari dell'emissione (slice 152, vendite-emissione e vendite-emissione-dipendente): sola lettura; con ogni dato
+// nessun passo dopo l'accesso mostra «Emetti dati salvati», il riquadro del link o il messaggio dell'emissione (il link
+// si mostra una volta sola, e solo a chi emette: gli scenari HTTP non emettono), e nessun passo scrive (solo GET dopo il
+// login).
+func TestScenariEmissioneVenditaAtteseCoerenti(t *testing.T) {
+	ss, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	visti, guardati := 0, 0
+	for _, s := range ss {
+		if !strings.HasPrefix(s.Nome, "vendite-emissione") {
+			continue
+		}
+		visti++
+		accesso := false
+		for i, p := range s.Passi {
+			if p.Metodo == "POST" && p.Percorso == "/login" {
+				accesso = true
+				continue
+			}
+			if !accesso {
+				continue
+			}
+			if p.Metodo != "GET" {
+				t.Errorf("%s[%d]: %s %s: lo scenario non deve scrivere", s.Nome, i, p.Metodo, p.Percorso)
+			}
+			for _, dati := range []string{"", datiSinteticiImport} {
+				a := attesePer(p, dati)
+				guardati++
+				if a["visibile:issue-sale"] != "(assente)" || a["visibile:issued-public-link"] != "(assente)" ||
+					a["visibile:issued-public-link-missing"] != "(assente)" || a["testo:Emetti dati salvati"] != "assente" ||
+					a["testo:Link mostrato una volta"] != "assente" || a["testo:Documento emesso"] != "assente" {
+					t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
+				}
+			}
+		}
+	}
+	if visti != 2 || guardati != 12 {
+		t.Errorf("scenari dell'emissione: %d (attesi 2), passi guardati con i due dati %d (attesi 12)", visti, guardati)
 	}
 }

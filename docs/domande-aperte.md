@@ -391,6 +391,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (o di scrittura sulla connessione chiusa) invece di chiudere in silenzio. **Potrebbe essere la stessa causa della
    voce 12** (500 «foto non letta» nel banco s126, causa ignota): da indagare insieme. Solo in lista, non toccata.
 
+26. **PRIORITÀ, dentro la T4.12 prima della 157: l'emissione riuscita di una vendita non si confronta al banco (152, 04/12/2026).**
+   Il Go del confronto non ha `indirizzo_pubblico`, quindi per la D-145 rifiuta l'emissione. Lo scenario browser
+   `vendite-emetti` accetta i due esiti: i campi dell'esito sono `solo_go` e quelli dello standalone escono come NOTA.
+   Pulsante, conferma, garanzia, ricarica e pulsanti del dipendente sono confrontati; l'emissione riuscita del Go
+   (riquadro «Link mostrato una volta:», codice, riga del registro) la provano solo i test Go. **Da fare** (decisione
+   di Stefano tramite il coordinatore, 04/12): far girare lo scenario sul Go con l'indirizzo pubblico, così l'emissione
+   riuscita si confronta anche al banco. Nella 153 se ci sta in poco, comunque prima della 157 (il PDF usa il link emesso).
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

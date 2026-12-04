@@ -3,7 +3,8 @@ i filtri (un GET a /sales/filtra, che porta all'indirizzo del registro), il cont
 sua scheda), l'elenco vuoto e le pagine. Sotto il registro la sezione della vendita: sul registro e su /sales/nuova
 (slice 150) «Nuova vendita» con il modulo #sale-form vuoto; sulla scheda (slice 149, VEN-03, SalesLive :show) lo stato,
 il riquadro #sale-detail, la griglia delle foto #staff-photos (slice 151) e, per una bozza (slice 150), il modulo con i
-valori salvati, il caricamento delle foto #photo-form (151) e «Elimina bozza» del titolare;
+valori salvati, il caricamento delle foto #photo-form (151), «Emetti dati salvati» (152) e «Elimina bozza» del titolare;
+dopo l'emissione, una volta, il riquadro #issued-public-link «Link mostrato una volta:» (152);
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
 l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
@@ -33,7 +34,8 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 {{end}}{{if gt .Pagine 1}}<nav id="register-pages" class="storico-pagine">{{with .Precedente}}<a id="register-previous" href="{{.}}" class="pulsante-contorno">‹ Precedente</a> {{end}}<span id="register-page">Pagina {{.Pagina}} di {{.Pagine}}</span>{{with .Successiva}} <a id="register-next" href="{{.}}" class="pulsante-contorno">Successiva ›</a>{{end}}</nav>
 {{end}}{{if .Sezione}}<section class="vendita-scheda">
 <h2>{{.Sezione}}</h2>
-{{with .Scheda}}<div id="sale-detail" class="riquadro vendita-dettaglio">
+{{with .LinkEmesso}}<p id="issued-public-link" class="riquadro vendita-link">Link mostrato una volta: <a href="{{.URL}}">{{.URL}}</a></p>
+{{end}}{{with .Scheda}}<div id="sale-detail" class="riquadro vendita-dettaglio">
 <p id="sale-detail-code" class="vendita-codice">{{.Codice}}</p>
 <p id="sale-detail-status">{{.Stato}}</p>
 <p id="sale-detail-item">{{.Articolo}}</p>
@@ -134,12 +136,16 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 {{range .Errori}}<p class="field-error">{{.}}</p>
 {{end}}<button type="submit"{{if .Piena}} disabled{{end}}>Salva foto</button>
 </form>
-{{end}}{{with .Elimina}}<div class="vendita-azioni">
-<form action="{{.}}" method="post" data-invio-unico>
+{{end}}{{if .Emetti}}<div class="vendita-azioni">
+<form action="{{.Emetti}}" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button id="issue-sale" type="submit" data-confirm="Emettere i dati salvati? Non saranno modificabili.">Emetti dati salvati</button>
+</form>
+{{with .Elimina}}<form action="{{.}}" method="post" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <button id="delete-draft" type="submit" class="pulsante-pericolo" data-confirm="Eliminare questa bozza?">Elimina bozza</button>
 </form>
-</div>
+{{end}}</div>
 {{end}}<ol id="sale-revisions" class="vendita-revisioni">
 {{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}</li>
 {{end}}{{end}}</ol>

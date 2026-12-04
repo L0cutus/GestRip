@@ -22,8 +22,10 @@ import (
 //   - niente righe d'audit, come lo standalone;
 //   - una bozza ha sotto il riquadro il suo modulo e, per il titolare, «Elimina bozza» (slice 150, vendita_bozza.go);
 //   - la griglia delle foto e, per una bozza, il caricamento (slice 151, vendita_foto.go);
-//   - la correzione (153), l'emissione (152), la chiusura e la riapertura (154), la revoca (155), il PDF
-//     (157) e il cestino (158) arrivano con le loro slice.
+//   - una bozza ha «Emetti dati salvati» per tutto il personale, e la scheda dopo l'emissione mostra una volta il
+//     riquadro «Link mostrato una volta:» (slice 152, vendita_emissione.go);
+//   - la correzione (153), la chiusura e la riapertura (154), la revoca (155), il PDF (157) e il cestino (158) arrivano
+//     con le loro slice.
 
 const msgVenditaNonTrovata = "Vendita non trovata."
 
@@ -103,12 +105,19 @@ func (f *facciaWeb) schedaVendita(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
-	f.mostraScheda(w, r, s, "", nil, nil)
+	// Con il link della vendita appena emessa, una volta (slice 152, vendita_emissione.go).
+	f.disegnaSchedaVendita(w, r, s, "", true, nil, nil)
 }
 
 // mostraScheda disegna la scheda della vendita s sotto il registro dei filtri dell'indirizzo: per una bozza con il modulo
 // (i valori dati, nil: quelli salvati, e gli errori sotto i campi) e, per il titolare, «Elimina bozza» (slice 150).
 func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, valori map[string]string, errori map[string][]string) {
+	f.disegnaSchedaVendita(w, r, s, errore, false, valori, errori)
+}
+
+// disegnaSchedaVendita è mostraScheda; conLink prende dal deposito il link mostrato una volta e il suo messaggio (slice 152),
+// solo dopo che il registro è letto: un guasto prima non lo consuma, e la pagina ricaricata lo mostra ancora.
+func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, conLink bool, valori map[string]string, errori map[string][]string) {
 	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
 		f.registro.Error("registro delle vendite non letto")
@@ -119,15 +128,21 @@ func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendi
 	d.Indietro = conQuery(rottaRegistroVendite, d.selezione)
 	d.Scheda = vistaSchedaVendita(s)
 	d.Sezione = d.Scheda.Titolo
+	var esito string
+	if conLink {
+		esito, d.LinkEmesso = f.linkEmessoDaMostrare(w, r, s.ID)
+	}
 	conFotoDellaScheda(r, &d, s)
 	if s.Stato == vendite.StatoBozza {
 		if valori == nil {
 			valori = vendite.ValoriBozza(s)
 		}
 		d.Modulo = vistaModuloVendita(indirizzoVendita(s.ID, "/modifica", d.selezione), valori, errori)
+		// «Emetti dati salvati» per tutto il personale (slice 152), «Elimina bozza» solo per il titolare (150).
+		d.Emetti = indirizzoVendita(s.ID, "/emetti", d.selezione)
 		if titolareDi(r) {
 			d.Elimina = indirizzoVendita(s.ID, "/elimina", d.selezione)
 		}
 	}
-	f.mostraCon(w, r, "vendite", http.StatusOK, errore, d)
+	f.mostraConInfo(w, r, "vendite", http.StatusOK, errore, esito, d)
 }

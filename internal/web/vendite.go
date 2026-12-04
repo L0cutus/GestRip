@@ -51,6 +51,8 @@ type Vendite interface {
 	FotoAllegata(ctx context.Context, id int64, percorso string, c audit.Contesto) (int64, error)
 	RimuoviFoto(ctx context.Context, id int64, posizione string, c audit.Contesto) error
 	LeggiFotoPersonale(ctx context.Context, id int64, posizione string, c audit.Contesto) (*vendite.FotoLetta, error)
+	// L'emissione (slice 152, vendita_emissione.go).
+	Emetti(ctx context.Context, id int64, c audit.Contesto) (vendite.Emissione, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
@@ -74,6 +76,8 @@ type datiVendite struct {
 	Scheda                 *schedaVenditaVista // la vendita aperta sotto il registro (149), nil per la vendita nuova
 	Modulo                 *moduloVenditaVista // #sale-form (150): la vendita nuova o una bozza, nil per le altre
 	Elimina                string              // l'azione di «Elimina bozza» (150), "" se non c'è
+	Emetti                 string              // l'azione di «Emetti dati salvati» (152), "" fuori dalla bozza
+	LinkEmesso             *linkVenditaVista   // il riquadro «Link mostrato una volta:» (152), nil se non c'è
 	Foto                   []fotoVenditaVista  // la griglia #staff-photos (151): nil per la vendita nuova
 	CaricaFoto             *caricaFotoVista    // #photo-form (151): solo su una bozza
 	selezione              []coppiaQuery       // selection/1: i filtri letti alla pagina mostrata
@@ -91,6 +95,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.azioneDelTitolare(mux, "POST /sales/{id}/elimina", msgSoloTitolare, tornaAllaVendita, f.eliminaVendita)
 	// Le foto (slice 151, vendita_foto.go).
 	f.registraFotoVendite(mux)
+	// L'emissione (slice 152, vendita_emissione.go).
+	f.rotta(mux, "POST /sales/{id}/emetti", personale, f.emettiVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

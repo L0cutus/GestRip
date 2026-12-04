@@ -1,0 +1,117 @@
+{
+  "nome": "vendite-emissione",
+  "inventario": [
+    "VEN-11",
+    "VEN-13"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:issue-sale",
+        "visibile:issued-public-link",
+        "visibile:issued-public-link-missing",
+        "testo:Emetti dati salvati",
+        "testo:Link mostrato una volta",
+        "testo:Documento emesso",
+        "visibile:sale-detail-code"
+      ],
+      "atteso": {
+        "visibile:issue-sale": "(assente)",
+        "visibile:issued-public-link": "(assente)",
+        "visibile:issued-public-link-missing": "(assente)",
+        "testo:Emetti dati salvati": "assente",
+        "testo:Link mostrato una volta": "assente",
+        "testo:Documento emesso": "assente",
+        "codice": "302",
+        "intestazione:location": "/sales",
+        "visibile:sale-detail-code": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "visibile:sale-detail-code": "V-2026-0001"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales/nuova",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:issue-sale",
+        "visibile:issued-public-link",
+        "visibile:issued-public-link-missing",
+        "testo:Emetti dati salvati",
+        "testo:Link mostrato una volta",
+        "testo:Documento emesso"
+      ],
+      "atteso": {
+        "visibile:issue-sale": "(assente)",
+        "visibile:issued-public-link": "(assente)",
+        "visibile:issued-public-link-missing": "(assente)",
+        "testo:Emetti dati salvati": "assente",
+        "testo:Link mostrato una volta": "assente",
+        "testo:Documento emesso": "assente",
+        "codice": "200",
+        "intestazione:location": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/sales",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "visibile:issue-sale",
+        "visibile:issued-public-link",
+        "visibile:issued-public-link-missing",
+        "testo:Emetti dati salvati",
+        "testo:Link mostrato una volta",
+        "testo:Documento emesso",
+        "visibile:register-total"
+      ],
+      "atteso": {
+        "visibile:issue-sale": "(assente)",
+        "visibile:issued-public-link": "(assente)",
+        "visibile:issued-public-link-missing": "(assente)",
+        "testo:Emetti dati salvati": "assente",
+        "testo:Link mostrato una volta": "assente",
+        "testo:Documento emesso": "assente",
+        "codice": "200",
+        "intestazione:location": "",
+        "visibile:register-total": "0 vendite"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:register-total": "1 vendita"
+        }
+      }
+    }
+  ]
+}

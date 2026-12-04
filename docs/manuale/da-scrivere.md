@@ -567,6 +567,22 @@ del browser e non si fotografano: il capitolo le cita.
 - Dopo l'emissione (slice 152) la scheda mostra le foto **del documento emesso**, che non si tolgono più.
 - Ogni foto aperta dal personale resta scritta nel registro delle azioni.
 
+## Vendite: l'emissione (slice 152) *(capitolo 13 «Vendite con garanzia», slice 160)*
+
+- Quando la bozza è a posto si preme **«Emetti dati salvati»** sotto la scheda (titolare e dipendente). La domanda è
+  «Emettere i dati salvati? Non saranno modificabili.»: si emettono i dati **salvati**, quindi prima si salva la bozza.
+- Il documento prende il suo numero **V-AAAA-NNNN** (per esempio V-2026-0001), con l'anno della **data di vendita**, non
+  quello di oggi: una vendita del 2025 emessa a gennaio prende un numero del 2025. I numeri non si riusano mai.
+- Esce «Documento emesso. Conserva subito il link pubblico.» e il riquadro **«Link mostrato una volta:»** con il link della
+  garanzia per l'acquirente. **Va copiato subito**: ricaricando la pagina o aprendo un'altra vendita sparisce, e il
+  programma non lo può più ricostruire (conserva solo un'impronta, non il link).
+- Se manca l'indirizzo pubblico dell'apparecchio il documento **non** si emette: «Documento non emesso: …» dice quale riga
+  scrivere e in quale file; la bozza resta com'era e nessun numero si perde.
+- Senza il profilo del negozio («Impostazioni del negozio») l'emissione si ferma con «Configura prima il profilo negozio.» e
+  niente cambia.
+- Dopo l'emissione la scheda mostra «Emessa», il numero e «Revisione 1»; i dati e le foto non si toccano più (le
+  correzioni del titolare arrivano con la slice 153).
+
 ## Accesso (T1, da recuperare)
 
 Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo

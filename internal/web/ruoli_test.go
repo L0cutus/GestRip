@@ -283,6 +283,8 @@ var tabellaPermessi = []struct {
 	{"evento save-photo (SalesLive)", "POST /sales/{id}/foto", personale, "VEN-08", ""},
 	{"evento remove-photo (SalesLive)", "POST /sales/{id}/foto/{posizione}/rimuovi", personale, "VEN-09", ""},
 	{"get /sales/:id/photos/:position (SalePhotoController)", "GET /sales/{id}/photos/{posizione}", personale, "VEN-10", ""},
+	// L'emissione (slice 152): l'evento issue per tutto il personale.
+	{"evento issue (SalesLive)", "POST /sales/{id}/emetti", personale, "VEN-11", ""},
 	{"live /cestino (TrashLive)", "GET /cestino", personale, "RIP-S-51", ""},
 	{"evento restore di una busta (TrashLive)", "POST /cestino/repair/{id}/ripristina", personale, "RIP-S-52", ""},
 	{"evento purge di una busta (TrashLive, Accounts.owner?)", "POST /cestino/repair/{id}/elimina", soloTitolare, "RIP-S-53", ""},

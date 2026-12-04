@@ -490,7 +490,8 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"raccolta-interruttore": {"RIP-H-49"}, "raccolta-esclusioni": {"RIP-H-49", "RIP-H-50", "ADM-12"}, "messaggio-cliente": {"CLI-12"},
 		"domanda-foto": {"RIP-H-29", "RIP-H-40"}, "cestino": {"RIP-S-49", "RIP-S-50", "RIP-S-51", "RIP-S-52", "RIP-S-53"},
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
-		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"}}
+		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
+		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -642,6 +643,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"rimuovi.finestra": "confirm: Rimuovere la foto dalla bozza?", "rimuovi.posizioni": "2", "terza.posizioni": "1,2",
 			"pulizia": "0 vendite", "emessa.posizioni": "1", "emessa.rimuovi": "(nessuno)", "emessa.caricamento": "0",
 			"registro.sale-photo-added": "3", "registro.sale-photo-removed": "1"},
+		// L'emissione (slice 152): le bozze sue con «Emetti dati salvati» e la domanda, per titolare e dipendente. Nel banco il Go
+		// del confronto non ha indirizzo_pubblico: per la D-145 rifiuta e la bozza resta (campi solo_go; lo standalone emette,
+		// il suo valore è una nota). Le altre attese, per vista, sono in bench/browser/vendite-emetti.json.
+		"vendite-emetti": {"bozza.pulsante": "Emetti dati salvati", "bozza.link": "0",
+			"emetti.finestra": "confirm: Emettere i dati salvati? Non saranno modificabili.", "emetti.messaggio": "(nessuno)",
+			"emetti.errore": "Documento non emesso: manca «indirizzo_pubblico = https://host[:porta]» in /etc/gestrip/apparecchio.conf, poi riavvia gestrip serve con «sudo systemctl restart gestrip».",
+			"emetti.link":   "(nessuno)", "emetti.codice": "Bozza non emessa", "emetti.bozza": "1,1,1", "ricarica.link": "0",
+			"dipendente.pulsanti": "1,0", "dipendente.codice": "Bozza non emessa", "registro.sale-issued": "0"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -701,6 +710,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			if nome == "vendite-foto-bozza" {
 				if vuoto["pagina.griglia"] != "0" || vuoto["pagina.caricamento"] != "0" || vuoto["una.messaggio"] != "" ||
 					vuoto["registro.sale-photo-added"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// L'emissione (slice 152) sul vuoto guarda solo /sales/nuova: niente bozze create né emesse.
+			if nome == "vendite-emetti" {
+				if vuoto["pagina.pulsante"] != "0" || vuoto["emetti.messaggio"] != "" || vuoto["registro.sale-issued"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
