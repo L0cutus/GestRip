@@ -3629,8 +3629,9 @@ Via del coordinatore del 17/11, tutto approvato:
   pagina (`GiorniCestino`, come la 136). **Ripristino:** `POST /cestino/<famiglia>/{id}/ripristina`, la sola scrittura
   `… SET cancellata_il = NULL, aggiornato_il = adesso WHERE id = ? AND cancellata_il IS NOT NULL` decide, con
   `<famiglia>.restored` nella stessa transazione; niente da ripristinare (id malformato, che non c'è, fuori dal cestino) e
-  i guasti tornano a `/cestino` con «Busta non ripristinata.» nello stesso flash di «Ripristinato.» (**D-126**; lo
-  standalone ignora l'evento), i guasti anche con una riga fissa nel registro. Lo stato si scrive con `etichettaStato`
+  i guasti tornano a `/cestino` con «Busta non ripristinata.» o «Vendita non ripristinata.» nel riquadro rosso degli errori
+  (**D-136**, dalla 158; prima D-126 nel flash di «Ripristinato.»; lo standalone ignora l'evento), i guasti anche con una
+  riga fissa nel registro. Lo stato si scrive con `etichettaStato`
   come nella scheda (**D-125**). Nessun limite di tempo. **Mai il token del link del cliente** nella pagina: la lettura non lo prende.
   **Famiglie (domanda K):** il cestino è l'elenco `famiglieCestino` (nome dello standalone, lettura, scrittura del
   ripristino, ruolo); la faccia web fa una rotta di ripristino per famiglia con il permesso di `SoloTitolare` (che decide
@@ -4047,6 +4048,37 @@ Via del coordinatore del 17/11, tutto approvato:
   sostituisce con `:pdf:formato`, `:pdf:testo` e `:pdf:qr` («= link mostrato», mai il testo del QR). Il link mostrato si
   legge dal **testo** del riquadro (lo standalone ha nell'href solo `/w/<token>`). Il file grezzo delle osservazioni porta
   il PDF, quindi il QR con il token della vendita inventata: è un temporaneo del giro.
+
+## Vendite: il cestino, spostamento, pagina e ripristino (slice 158, VEN-18 senza l'eliminazione definitiva)
+
+- **Dove:** `internal/buste/cestino_vendite.go` (`SpostaVenditaNelCestino`, `venditeNelCestino`, la famiglia
+  `FamigliaVendite` = `"sale"` in `famiglieCestino`), `internal/web/vendita_cestino.go` (pulsante `#trash-sale` e
+  `POST /sales/{id}/cestino`), `internal/web/cestino_pagina.go` (riga «Vendita», `tipiCestino`). Il cestino resta nelle
+  buste (buste non importa vendite). Chi decide: **lo standalone** (`Trash.discard/4`, `Trash.restore/4`, l'evento `trash`
+  di `SalesLive`, `TrashLive`).
+- **Spostamento:** solo il titolare (`azioneDelTitolare`: il dipendente torna alla scheda con «Operazione riservata al
+  titolare.»), solo una vendita non in bozza. La sola scrittura `UPDATE vendite SET cancellata_il … WHERE id = ? AND
+  cancellata_il IS NULL AND stato <> 'draft'` decide; `sale.trashed` (risorsa `sale`, dati `{}`) nella stessa transazione.
+  Riuscita: il registro con i filtri e «Vendita spostata nel cestino.»; bozza: la scheda con «Operazione riservata al
+  titolare.» (senza D: come l'evento dello standalone); già nel cestino, assente, id malformato: il registro con «Vendita
+  non spostata nel cestino.» (**D-156**: lo standalone resta sulla scheda in memoria); guasto: la scheda con lo stesso
+  messaggio e una riga fissa nel registro dell'applicazione, senza la causa. Domanda: quella dello standalone più «Finché
+  resta nel cestino il QR del pacco non apre la garanzia.» (**D-138**).
+- **Filtro:** ogni lettura e scrittura di `internal/vendite` ha `cancellata_il IS NULL` (controllo di
+  `TestFiltroDelCestinoInOgniQuery`): registro, scheda, foto del personale (riga «denied»), PDF (404 unico), revoca,
+  chiusura, riapertura, correzione, bozza. Revisioni, foto, sigilli e revoche non si toccano (trigger 0009 e 0027).
+  L'inventario delle query è nella ricevuta `docs/slices/158-cestino-vendite.md`. Le **tabelle figlie** delle vendite
+  (revisioni, foto della bozza e della revisione, sigilli, revoche) hanno il loro controllo statico,
+  `TestFiltroDelCestinoNelleFiglie`: ogni pezzo SQL che le legge vuole nello stesso pezzo la vendita con il filtro, o
+  un'eccezione in `eccezioniFiglieCestino` (oggi solo query che vengono dopo la lettura filtrata della vendita nella stessa
+  transazione). Le figlie delle buste no (decine di query per id di una busta già letta; il loro inventario è della 136).
+  `buste.StatoVenditaBozza` è legata a `vendite.StatoBozza` da `TestStatoBozzaUgualeNeiDuePacchetti` (internal/web).
+- **Pagina:** riga «Vendita» con `V-AAAA-NNNN · descrizione`, acquirente e stato in italiano (**D-137**); «↩ Ripristina» solo
+  del titolare (la rotta è `soloTitolare`: il dipendente che la forgia va a `/` con «Operazione riservata al titolare.»,
+  **D-155**; lo standalone ignora l'evento); `sale.restored` come le buste. **Niente «Elimina definitivamente» per le
+  vendite** finché la 159 non lo fa: `Eliminabile()` della famiglia è falso e la rotta non c'è.
+- **Banco:** browser `vendite-cestino` (anno 2020, `SUL_GO_CON_INDIRIZZO`), che alla fine ripristina la sua vendita
+  (lo scenario «cestino» legge `#trash-empty`).
 
 ## Documenti PDF (slice 042)
 

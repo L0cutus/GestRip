@@ -307,7 +307,8 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 }
 
 // Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. VEN-26 è
-// divisa fra la T4.12 (155) e la T4.13; VEN-20, divisa fra la 156 e la 157, non lo è più (chiusa dalla 157).
+// divisa fra la T4.12 (155) e la T4.13; VEN-18 fra la 158 e la 159; VEN-20, divisa fra la 156 e la 157, non lo è più
+// (chiusa dalla 157).
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
 	segni, _ := leggiSegni("esempio/a_test.go", strings.NewReader(testFinto))
@@ -328,8 +329,11 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	if vecchie["VEN-26"] != "parte interna fatta (155), effetto pubblico nella T4.13" {
 		t.Errorf("VEN-26 non è fra le voci divise: %v", vecchie)
 	}
-	if _, c := vecchie["VEN-20"]; c || len(vecchie) != 1 {
-		t.Errorf("voci divise dopo la 157: %v (solo VEN-26)", vecchie)
+	if vecchie["VEN-18"] != "spostamento, pagina e ripristino fatti (158), eliminazione definitiva nella 159" {
+		t.Errorf("VEN-18 non è fra le voci divise: %v", vecchie)
+	}
+	if _, c := vecchie["VEN-20"]; c || len(vecchie) != 2 {
+		t.Errorf("voci divise dopo la 158: %v (solo VEN-18 e VEN-26)", vecchie)
 	}
 }
 

@@ -302,17 +302,26 @@ func TestRipristinaDalCestinoTuttoONiente(t *testing.T) {
 }
 
 // inventario: RIP-S-52
-// Trash.owner_only?/1 e Trash.names/0: le buste sono di tutti; un nome che il cestino non conosce è del titolare.
+// Trash.owner_only?/1 e Trash.names/0: le buste sono di tutti, le vendite del titolare (slice 158); un nome che il
+// cestino non conosce è del titolare. Eliminabile: le buste sì, le vendite non ancora (slice 159), uno sconosciuto no.
 func TestFamiglieCestino(t *testing.T) {
-	if got := FamiglieCestino(); !reflect.DeepEqual(got, []FamigliaCestino{FamigliaBuste}) {
+	if got := FamiglieCestino(); !reflect.DeepEqual(got, []FamigliaCestino{FamigliaBuste, FamigliaVendite}) {
 		t.Errorf("famiglie %v", got)
 	}
 	if FamigliaBuste.SoloTitolare() {
 		t.Error("le buste sono solo del titolare")
 	}
-	for _, f := range []FamigliaCestino{"sale", "", "user"} {
+	for _, f := range []FamigliaCestino{FamigliaVendite, "", "user", "SALE"} {
 		if !f.SoloTitolare() {
 			t.Errorf("%q non è del titolare", f)
+		}
+	}
+	if !FamigliaBuste.Eliminabile() {
+		t.Error("le buste non sono eliminabili")
+	}
+	for _, f := range []FamigliaCestino{FamigliaVendite, "", "user"} {
+		if f.Eliminabile() {
+			t.Errorf("%q eliminabile", f)
 		}
 	}
 }

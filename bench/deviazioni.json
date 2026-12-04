@@ -4237,5 +4237,125 @@
     "standalone": "confirm: Confermare la chiusura definitiva?",
     "go": "confirm: Confermare la chiusura?",
     "motivo": "D-139 (Stefano, 03/12/2026, risposta H del piano T4.12; slice 154): la conferma della chiusura di una vendita è «Confermare la chiusura?», perché la vendita si può riaprire (VEN-17); lo standalone chiede «Confermare la chiusura definitiva?»"
+  },
+  {
+    "id": "D-138",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "sposta.finestra",
+    "standalone": "confirm: Spostare questa vendita nel cestino? Resta recuperabile.",
+    "go": "confirm: Spostare questa vendita nel cestino? Resta recuperabile. Finché resta nel cestino il QR del pacco non apre la garanzia.",
+    "motivo": "D-138 (Stefano, 03/12/2026, risposta D del piano T4.12; slice 158): la domanda dello spostamento di una vendita nel cestino aggiunge «Finché resta nel cestino il QR del pacco non apre la garanzia.»"
+  },
+  {
+    "id": "D-138",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "di-nuovo.finestra",
+    "standalone": "confirm: Spostare questa vendita nel cestino? Resta recuperabile.",
+    "go": "confirm: Spostare questa vendita nel cestino? Resta recuperabile. Finché resta nel cestino il QR del pacco non apre la garanzia.",
+    "motivo": "D-138 (Stefano, 03/12/2026, risposta D del piano T4.12; slice 158): la domanda dello spostamento di una vendita nel cestino aggiunge «Finché resta nel cestino il QR del pacco non apre la garanzia.»"
+  },
+  {
+    "id": "D-138",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "sposta.finestra",
+    "standalone": "confirm: Spostare questa vendita nel cestino? Resta recuperabile.",
+    "go": "confirm: Spostare questa vendita nel cestino? Resta recuperabile. Finché resta nel cestino il QR del pacco non apre la garanzia.",
+    "motivo": "D-138 (Stefano, 03/12/2026, risposta D del piano T4.12; slice 158): la domanda dello spostamento di una vendita nel cestino aggiunge «Finché resta nel cestino il QR del pacco non apre la garanzia.»"
+  },
+  {
+    "id": "D-138",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "di-nuovo.finestra",
+    "standalone": "confirm: Spostare questa vendita nel cestino? Resta recuperabile.",
+    "go": "confirm: Spostare questa vendita nel cestino? Resta recuperabile. Finché resta nel cestino il QR del pacco non apre la garanzia.",
+    "motivo": "D-138 (Stefano, 03/12/2026, risposta D del piano T4.12; slice 158): la domanda dello spostamento di una vendita nel cestino aggiunge «Finché resta nel cestino il QR del pacco non apre la garanzia.»"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "cestino.etichetta",
+    "standalone": "Anello banco 158 desktop",
+    "go": "V-2020-0001 · Anello banco 158 desktop",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "cestino.stato",
+    "standalone": "issued",
+    "go": "Emessa",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "dipendente.etichetta",
+    "standalone": "Anello banco 158 desktop",
+    "go": "V-2020-0001 · Anello banco 158 desktop",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 0,
+    "campo": "dipendente.stato",
+    "standalone": "issued",
+    "go": "Emessa",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "cestino.etichetta",
+    "standalone": "Anello banco 158 telefono",
+    "go": "V-2020-0002 · Anello banco 158 telefono",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "cestino.stato",
+    "standalone": "issued",
+    "go": "Emessa",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "dipendente.etichetta",
+    "standalone": "Anello banco 158 telefono",
+    "go": "V-2020-0002 · Anello banco 158 telefono",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-137",
+    "livello": "browser",
+    "scenario": "vendite-cestino",
+    "passo": 1,
+    "campo": "dipendente.stato",
+    "standalone": "issued",
+    "go": "Emessa",
+    "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
   }
 ]

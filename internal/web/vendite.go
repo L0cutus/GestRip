@@ -93,6 +93,7 @@ type datiVendite struct {
 	Chiusura               *chiusuraVenditaVista   // #close-form (154): solo su un'emessa
 	Riapertura             *riaperturaVenditaVista // #reopen-form (154): solo su una chiusa, per il titolare
 	PDF                    *pdfVenditaVista        // #sale-pdf-form (157): su una vendita non in bozza
+	Cestino                *cestinoVenditaVista    // #trash-sale (158): su una vendita non in bozza, per il titolare
 	selezione              []coppiaQuery           // selection/1: i filtri letti alla pagina mostrata
 }
 
@@ -120,6 +121,8 @@ func (f *facciaWeb) registraVendite(mux *http.ServeMux) {
 	f.azioneDelTitolareConGuscio(mux, rottaRevocaVendita, msgSoloTitolare, tornaAllaVendita, f.revocaVendita)
 	// Il documento di cortesia (slice 157, vendita_documento.go): sono byte, niente guscio; per tutto il personale.
 	f.rotta(mux, rottaDocumentoVendita, personale, f.documentoVendita)
+	// Il cestino (slice 158, vendita_cestino.go): solo il titolare; il dipendente torna alla scheda.
+	f.azioneDelTitolare(mux, rottaCestinoVendita, msgSoloTitolare, tornaAllaVendita, f.cestinaVendita)
 }
 
 // testoPulito è clean_string/1 di SaleIndex: un testo senza spazi ai bordi; "" se non è un testo.

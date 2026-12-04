@@ -7,6 +7,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
 // La pagina «🗑 Cestino» e il ripristino (slice 137, RIP-S-51, RIP-S-52), come TrashLive dello standalone a go-baseline,
@@ -20,13 +21,17 @@ import (
 //   - lo stato con l'etichetta delle altre pagine («In lavorazione», etichettaStato; D-125, Stefano 28/11/2026: lo
 //     standalone stampa lo stato com'è salvato);
 //   - POST /cestino/<famiglia>/{id}/ripristina, con il CSRF di ogni modulo: riuscita «Ripristinato.» sulla pagina;
-//     niente da ripristinare (id malformato, che non c'è, fuori dal cestino) o un guasto: la pagina con «Busta non
-//     ripristinata.» nello stesso flash (D-126; lo standalone ignora l'evento); il guasto con una riga fissa nel
-//     registro, senza numeri.
+//     niente da ripristinare (id malformato, che non c'è, fuori dal cestino) o un guasto: la pagina con il messaggio
+//     della famiglia, «Busta non ripristinata.» o «Vendita non ripristinata.», nel riquadro degli errori (D-136, che
+//     aggiorna la D-126; lo standalone ignora l'evento); il guasto con una riga fissa nel registro, senza numeri.
 //
-// Pronto per le vendite (domanda K): una rotta di ripristino per famiglia (buste.FamiglieCestino), con il permesso di
-// buste.FamigliaCestino.SoloTitolare, che decide anche se il pulsante si disegna; il tipo della voce viene da
-// tipiCestino. La T4.12 aggiunge «Vendita» qui e la famiglia nel dominio.
+// Le famiglie (domanda K): una rotta di ripristino per famiglia (buste.FamiglieCestino), con il permesso di
+// buste.FamigliaCestino.SoloTitolare, che decide anche se il pulsante si disegna; il tipo della voce e il messaggio del
+// ripristino non riuscito vengono da tipiCestino. Le vendite (slice 158, VEN-18): «Vendita», solo del titolare, con il
+// numero del documento davanti alla descrizione dell'articolo e lo stato in italiano (D-137, come la D-125 per le buste);
+// niente «Elimina definitivamente» né la sua rotta finché la famiglia non è Eliminabile (slice 159). Il ripristino di una
+// vendita è solo del titolare: il dipendente che lo forgia (con il suo token) va a / con «Operazione riservata al
+// titolare.», come le altre rotte soloTitolare (**D-155**; lo standalone ignora l'evento in silenzio).
 //
 // L'eliminazione definitiva (slice 140, RIP-S-53 «pagina», D-129), come l'evento purge di TrashLive:
 //   - «Elimina definitivamente» solo per il titolare e solo a finestra scaduta (zero giorni rimasti, come
@@ -42,18 +47,25 @@ import (
 //     lo standalone che ignora l'evento; un guasto anche una riga fissa nel registro, senza numeri.
 
 const (
-	rottaCestino    = "/cestino"
-	msgRipristinato = "Ripristinato."
-	// D-126 (Stefano, 28/11/2026): il ripristino non riuscito lo dice, nello stesso flash.
-	msgNonRipristinata = "Busta non ripristinata."
-	domandaRipristino  = "Riportare questo elemento fra quelli attivi?"
+	rottaCestino      = "/cestino"
+	msgRipristinato   = "Ripristinato."
+	domandaRipristino = "Riportare questo elemento fra quelli attivi?"
 	// L'evento purge di TrashLive.
 	msgEliminato        = "Eliminato definitivamente."
 	domandaEliminazione = "Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l'operazione non può essere annullata."
 )
 
-// tipiCestino è family_label/1: il cartellino della voce.
-var tipiCestino = map[buste.FamigliaCestino]string{buste.FamigliaBuste: "Busta"}
+// tipoCestino è quello che la pagina dice di una famiglia: il cartellino (family_label/1) e il messaggio del ripristino
+// non riuscito (D-126, poi D-136: uno per tipo, nel riquadro degli errori).
+type tipoCestino struct {
+	Cartellino, NonRipristinata string
+}
+
+// tipiCestino sono i tipi delle famiglie.
+var tipiCestino = map[buste.FamigliaCestino]tipoCestino{
+	buste.FamigliaBuste:   {Cartellino: "Busta", NonRipristinata: "Busta non ripristinata."},
+	buste.FamigliaVendite: {Cartellino: "Vendita", NonRipristinata: "Vendita non ripristinata."},
+}
 
 // azioneRipristino è l'indirizzo del ripristino di una voce.
 func azioneRipristino(f buste.FamigliaCestino, id string) string {
@@ -86,11 +98,14 @@ func (f *facciaWeb) registraCestino(mux *http.ServeMux) {
 	for _, fam := range buste.FamiglieCestino() {
 		chi := personale
 		if fam.SoloTitolare() {
-			chi = soloTitolare
+			chi = soloTitolare // le vendite: D-155
 		}
 		f.rotta(mux, "POST "+azioneRipristino(fam, "{id}"), chi, f.ripristinaDalCestino(fam))
-		// L'eliminazione definitiva è del titolare per ogni famiglia (Accounts.owner? nell'evento purge).
-		f.rotta(mux, "POST "+azioneEliminazione(fam, "{id}"), soloTitolare, f.eliminaDalCestino(fam))
+		// L'eliminazione definitiva è del titolare per ogni famiglia (Accounts.owner? nell'evento purge), e solo per quelle
+		// che ce l'hanno già (le vendite dalla slice 159).
+		if fam.Eliminabile() {
+			f.rotta(mux, "POST "+azioneEliminazione(fam, "{id}"), soloTitolare, f.eliminaDalCestino(fam))
+		}
 	}
 }
 
@@ -106,14 +121,18 @@ func (f *facciaWeb) paginaCestino(w http.ResponseWriter, r *http.Request) {
 	d := datiCestino{Giorni: c.Giorni, DomandaRipristino: domandaRipristino, DomandaEliminazione: domandaEliminazione}
 	for _, v := range c.Voci {
 		id := strconv.FormatInt(v.ID, 10)
-		x := voceCestinoVista{Famiglia: string(v.Famiglia), ID: id, Tipo: tipiCestino[v.Famiglia], Etichetta: v.Etichetta,
+		x := voceCestinoVista{Famiglia: string(v.Famiglia), ID: id, Tipo: tipiCestino[v.Famiglia].Cartellino, Etichetta: v.Etichetta,
 			Dettaglio: v.Dettaglio, Stato: etichettaStato(v.Stato), Il: clock.Timbro(v.CancellataIl), Giorni: v.GiorniRimasti,
 			Scaduta: v.GiorniRimasti == 0}
+		if v.Famiglia == buste.FamigliaVendite {
+			// D-137: il numero del documento davanti alla descrizione, lo stato con la parola del registro delle vendite.
+			x.Etichetta, x.Stato = etichettaVenditaCestino(v), vendite.EtichettaStato(v.Stato)
+		}
 		if !v.Famiglia.SoloTitolare() || titolare {
 			x.Ripristina = azioneRipristino(v.Famiglia, id)
 		}
-		// days_left == 0 and Accounts.owner?: lo stesso zero che disegna «Finestra scaduta».
-		if x.Scaduta && titolare {
+		// days_left == 0 and Accounts.owner?: lo stesso zero che disegna «Finestra scaduta»; solo dove l'eliminazione c'è.
+		if x.Scaduta && titolare && v.Famiglia.Eliminabile() {
 			x.Elimina = azioneEliminazione(v.Famiglia, id)
 		}
 		d.Voci = append(d.Voci, x)
@@ -121,9 +140,18 @@ func (f *facciaWeb) paginaCestino(w http.ResponseWriter, r *http.Request) {
 	f.mostraCon(w, r, "cestino", http.StatusOK, "", d)
 }
 
+// etichettaVenditaCestino è l'etichetta di una vendita nel cestino (D-137): «V-AAAA-NNNN · descrizione», o la sola
+// descrizione senza numero (una vendita non in bozza ha sempre il numero; un dato importato strano no).
+func etichettaVenditaCestino(v buste.VoceCestino) string {
+	if c := vendite.CodiceDocumento(v.AnnoDocumento, v.NumeroDocumento); c != "" {
+		return c + " · " + v.Etichetta
+	}
+	return v.Etichetta
+}
+
 // ripristinaDalCestino è POST /cestino/<famiglia>/{id}/ripristina (l'evento restore). Ogni rifiuto (id malformato,
-// riga che non c'è o non più nel cestino, guasto) torna alla pagina con «Busta non ripristinata.» nello stesso flash
-// di «Ripristinato.» (D-126: lo standalone lo ignora in silenzio).
+// riga che non c'è o non più nel cestino, guasto) torna alla pagina con il messaggio della famiglia nel riquadro degli
+// errori (D-136: lo standalone lo ignora in silenzio).
 func (f *facciaWeb) ripristinaDalCestino(fam buste.FamigliaCestino) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		st := statoDi(r)
@@ -136,10 +164,10 @@ func (f *facciaWeb) ripristinaDalCestino(fam buste.FamigliaCestino) http.Handler
 		case err == nil:
 			st.dati.Info = msgRipristinato
 		case errors.Is(err, buste.ErrNonNelCestino):
-			st.dati.Info = msgNonRipristinata
+			st.dati.Errore = tipiCestino[fam].NonRipristinata
 		default:
 			f.registro.Error("elemento non ripristinato dal cestino")
-			st.dati.Info = msgNonRipristinata
+			st.dati.Errore = tipiCestino[fam].NonRipristinata
 		}
 		st.cambiata = true
 		f.vaiA(w, r, rottaCestino)

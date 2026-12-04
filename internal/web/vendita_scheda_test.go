@@ -101,7 +101,8 @@ func TestSchedaVenditaCompleta(t *testing.T) {
 		if nome == "dipendente" {
 			contiene(t, nome, r.corpo, sezione+pdf+revisioni)
 		} else {
-			contiene(t, nome, r.corpo, sezione+`<form id="reopen-form" action="/sales/`+sid(id)+`/riapri" method="post"`, codaRiapertura("")+strings.TrimPrefix(pdf, `<form id="sale-pdf-form"`)+revisioni)
+			// «🗑 Sposta nel cestino» (slice 158) solo per il titolare, fra le foto e la riapertura.
+			contiene(t, nome, r.corpo, sezione+cestinoVenditaAtteso(id, "", b.token)+`<form id="reopen-form" action="/sales/`+sid(id)+`/riapri" method="post"`, codaRiapertura("")+strings.TrimPrefix(pdf, `<form id="sale-pdf-form"`)+revisioni)
 		}
 		nonContiene(t, nome, r.corpo, "Revisione di un&#39;altra vendita", `role="alert"`)
 		// Con i filtri e una pagina oltre l'ultima: il registro filtrato, la barra e le righe alla pagina mostrata.

@@ -168,8 +168,8 @@ func TestPaginaCestinoRipristina(t *testing.T) {
 				t.Fatalf("di nuovo: %d %q", r.codice, r.location)
 			}
 			r = b.vai("GET", "/cestino", nil, nil)
-			contiene(t, "di nuovo", r.corpo, `<div role="status" class="flash flash-info">Busta non ripristinata.</div>`)
-			nonContiene(t, "di nuovo", r.corpo, "Ripristinato.", "flash-errore")
+			contiene(t, "di nuovo", r.corpo, `<div role="alert" class="flash flash-errore">Busta non ripristinata.</div>`)
+			nonContiene(t, "di nuovo", r.corpo, "Ripristinato.", "flash-info")
 			if n := contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.restored'`); n != 1 {
 				t.Errorf("il secondo POST ha scritto: %d righe", n)
 			}
@@ -178,10 +178,10 @@ func TestPaginaCestinoRipristina(t *testing.T) {
 }
 
 // inventario: RIP-S-52
-// Rifiuti: id malformati, che non c'è, di una busta fuori dal cestino: la pagina con «Busta non ripristinata.» (D-126) e niente scritto; senza
-// CSRF o con un CSRF falso 403; una famiglia che il Go non ha (vendite: T4.12) non ha rotta; un guasto (l'audit che non si
-// scrive) torna alla pagina con «Busta non ripristinata.», con una riga fissa nel registro senza numero, nome né testo dell'errore, e la
-// busta resta nel cestino.
+// Rifiuti: id malformati, che non c'è, di una busta fuori dal cestino: la pagina con «Busta non ripristinata.» nel riquadro
+// degli errori (D-126, poi D-136) e niente scritto; senza CSRF o con un CSRF falso 403; una famiglia che il Go non ha non ha
+// rotta; un guasto (l'audit che non si scrive) torna alla pagina con «Busta non ripristinata.», con una riga fissa nel
+// registro senza numero, nome né testo dell'errore, e la busta resta nel cestino.
 func TestPaginaCestinoRifiuti(t *testing.T) {
 	var reg bytes.Buffer
 	p := facciaConRaccolta(t, &reg, nil)
@@ -204,8 +204,8 @@ func TestPaginaCestinoRifiuti(t *testing.T) {
 			t.Errorf("%s: %d %q", percorso, r.codice, r.location)
 		}
 		r := b.vai("GET", "/cestino", nil, nil)
-		contiene(t, percorso, r.corpo, `<div role="status" class="flash flash-info">Busta non ripristinata.</div>`)
-		nonContiene(t, percorso, r.corpo, "Ripristinato.", "flash-errore")
+		contiene(t, percorso, r.corpo, `<div role="alert" class="flash flash-errore">Busta non ripristinata.</div>`)
+		nonContiene(t, percorso, r.corpo, "Ripristinato.", "flash-info")
 	}
 	nelCestino("id")
 	if r := b.vai("POST", azioneRipristinoBusta(c.ID), url.Values{}, nil); r.codice != 403 {
@@ -214,7 +214,7 @@ func TestPaginaCestinoRifiuti(t *testing.T) {
 	if r := b.vai("POST", azioneRipristinoBusta(c.ID), url.Values{"_csrf_token": {"falso"}}, nil); r.codice != 403 {
 		t.Errorf("CSRF falso: %d", r.codice)
 	}
-	if r := b.vai("POST", "/cestino/sale/"+strconv.FormatInt(c.ID, 10)+"/ripristina", url.Values{"_csrf_token": {b.token}}, nil); r.codice == 302 {
+	if r := b.vai("POST", "/cestino/ordine/"+strconv.FormatInt(c.ID, 10)+"/ripristina", url.Values{"_csrf_token": {b.token}}, nil); r.codice == 302 {
 		t.Errorf("famiglia sconosciuta: %d %q", r.codice, r.location)
 	}
 	nelCestino("CSRF e famiglia")
@@ -224,7 +224,7 @@ func TestPaginaCestinoRifiuti(t *testing.T) {
 	}
 	r := b.vai("GET", "/cestino", nil, nil)
 	contiene(t, "guasto", r.corpo, `id="restore-repair-`+strconv.FormatInt(c.ID, 10)+`"`)
-	contiene(t, "guasto", r.corpo, `<div role="status" class="flash flash-info">Busta non ripristinata.</div>`)
+	contiene(t, "guasto", r.corpo, `<div role="alert" class="flash flash-errore">Busta non ripristinata.</div>`)
 	nonContiene(t, "guasto", r.corpo, "Ripristinato.")
 	nelCestino("guasto")
 	contiene(t, "registro", reg.String(), "elemento non ripristinato dal cestino")
@@ -232,13 +232,17 @@ func TestPaginaCestinoRifiuti(t *testing.T) {
 }
 
 // inventario: RIP-S-51
-// Ogni famiglia del cestino ha il suo cartellino (family_label/1): una famiglia nuova senza la sua voce in tipiCestino
-// fa fallire il test, invece di disegnare una riga senza tipo.
+// Ogni famiglia del cestino ha il suo cartellino (family_label/1) e il suo messaggio del ripristino non riuscito (D-136):
+// una famiglia nuova senza la sua voce in tipiCestino fa fallire il test, invece di disegnare una riga senza tipo.
 func TestTipiCestinoPerOgniFamiglia(t *testing.T) {
 	for _, f := range buste.FamiglieCestino() {
-		if strings.TrimSpace(tipiCestino[f]) == "" {
-			t.Errorf("famiglia %q senza cartellino", f)
+		if strings.TrimSpace(tipiCestino[f].Cartellino) == "" || strings.TrimSpace(tipiCestino[f].NonRipristinata) == "" {
+			t.Errorf("famiglia %q senza cartellino o messaggio", f)
 		}
+	}
+	if tipiCestino[buste.FamigliaBuste] != (tipoCestino{"Busta", "Busta non ripristinata."}) ||
+		tipiCestino[buste.FamigliaVendite] != (tipoCestino{"Vendita", "Vendita non ripristinata."}) {
+		t.Errorf("tipi: %+v", tipiCestino)
 	}
 	if len(tipiCestino) != len(buste.FamiglieCestino()) {
 		t.Errorf("tipiCestino ha %d voci, le famiglie sono %d", len(tipiCestino), len(buste.FamiglieCestino()))

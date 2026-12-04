@@ -61,6 +61,8 @@ type Buste interface {
 	EscludiClienteDellaBusta(ctx context.Context, busta int64, c audit.Contesto) (int64, bool, error)
 	// «🗑 Sposta nel cestino» della scheda (slice 136, cestino.go).
 	SpostaNelCestino(ctx context.Context, id int64, c audit.Contesto) (int64, error)
+	// Lo spostamento di una vendita nel cestino (slice 158, vendita_cestino.go): il cestino delle vendite sta nelle buste.
+	SpostaVenditaNelCestino(ctx context.Context, id int64, c audit.Contesto) error
 	// La pagina «🗑 Cestino» e il ripristino (slice 137, cestino_pagina.go).
 	Cestino(ctx context.Context) (buste.Cestino, error)
 	RipristinaDalCestino(ctx context.Context, famiglia buste.FamigliaCestino, id int64, c audit.Contesto) error

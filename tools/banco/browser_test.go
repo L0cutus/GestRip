@@ -499,7 +499,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
 		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
-		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}}
+		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -687,6 +687,17 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"revocata.messaggio": "Link revocato.", "revocata.riga": "Link revocato il GG/MM/AAAA hh:mm · QR sbagliato banco 155",
 			"revocata.moduli": "0,1", "gia-revocata.errore": "Link già revocato.", "gia-revocata.moduli": "0,1",
 			"dipendente.moduli": "0", "registro.sale-issued": "1", "registro.sale-revised": "1", "registro.sale-public-access-revoked": "1"},
+		// Il cestino delle vendite (slice 158): la vendita sua emessa, «🗑 Sposta nel cestino» (la domanda è la D-138), la
+		// vendita fuori da ricerca e scheda, il secondo tocco da una scheda aperta prima, la riga «Vendita» di /cestino (numero e
+		// stato sono la D-137), il dipendente senza «↩ Ripristina», il ripristino; sul Go con l'indirizzo pubblico. Le altre
+		// attese, per vista, in bench/browser/vendite-cestino.json.
+		"vendite-cestino": {"bozza.pulsante": "0", "scheda.pulsante": "🗑 Sposta nel cestino", "sposta.messaggio": "Vendita spostata nel cestino.",
+			"di-nuovo.errore": "Vendita non spostata nel cestino.", "dopo.ricerca": "0", "dopo.scheda.errore": "Vendita non trovata.",
+			"cestino.riga": "1", "cestino.tipo": "Vendita", "cestino.pulsante": "↩ Ripristina", "cestino.elimina": "(nessuno)",
+			"dipendente.riga": "1", "dipendente.pulsante": "(nessuno)", "dipendente.scheda.errore": "Vendita non trovata.",
+			"ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?", "ripristina.messaggio": "Ripristinato.",
+			"ripristina.riga": "0", "tornata.ricerca": "1", "tornata.pulsante": "1",
+			"registro.sale-issued": "1", "registro.sale-trashed": "1", "registro.sale-restored": "1"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -774,6 +785,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// La revoca (slice 155) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse, corrette o revocate.
 			if nome == "vendite-revoca-link" {
 				if vuoto["pagina.revoca"] != "0" || vuoto["revocata.messaggio"] != "" || vuoto["registro.sale-public-access-revoked"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// Il cestino delle vendite (slice 158) sul vuoto guarda solo /sales/nuova: niente vendite create, spostate o ripristinate.
+			if nome == "vendite-cestino" {
+				if vuoto["pagina.cestino"] != "0" || vuoto["sposta.messaggio"] != "" || vuoto["registro.sale-trashed"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -970,6 +988,20 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-139 vendite-chiudi[%d] %s.finestra=confirm: Confermare la chiusura definitiva?/confirm: Confermare la chiusura?", p, c))
 		}
 	}
+	// D-138 e D-137 (slice 158, Stefano 03/12/2026, risposte D e C): la domanda dello spostamento di una vendita nel cestino
+	// con la conseguenza per il QR; nella pagina del cestino il numero davanti alla descrizione e lo stato in italiano.
+	for p := range 2 {
+		for _, c := range []string{"sposta", "di-nuovo"} {
+			deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-138 vendite-cestino[%d] %s.finestra=confirm: Spostare questa vendita nel cestino? Resta recuperabile./confirm: Spostare questa vendita nel cestino? Resta recuperabile. Finché resta nel cestino il QR del pacco non apre la garanzia.", p, c))
+		}
+	}
+	for p, v := range []string{"desktop", "telefono"} {
+		for _, k := range []string{"cestino", "dipendente"} {
+			deviazioniAttese = append(deviazioniAttese,
+				fmt.Sprintf("D-137 vendite-cestino[%d] %s.etichetta=Anello banco 158 %s/V-2020-%04d · Anello banco 158 %s", p, k, v, p+1, v),
+				fmt.Sprintf("D-137 vendite-cestino[%d] %s.stato=issued/Emessa", p, k))
+		}
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}
@@ -1159,7 +1191,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

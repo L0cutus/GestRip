@@ -27,17 +27,17 @@ import (
 //     Nessun limite di tempo: anche dopo la finestra. Il dettato cancellato al cestinamento non torna (domanda L), le
 //     iscrizioni Telegram spente dal trigger della 0014 restano spente, come nello standalone.
 //
-// Pronto per le vendite (domanda K del piano T4.11, VEN-18 nella T4.12): il cestino è un elenco di famiglie
-// (famiglieCestino). Ogni famiglia porta il suo nome (quello dello standalone: "repair", "sale"), la sua lettura,
-// la sua scrittura del ripristino e la regola del ruolo (SoloTitolare, Trash.owner_only?/1). La T4.12 aggiunge la
-// famiglia "sale" (vendite.cancellata_il c'è già dalla 0009) con la sua riga qui, la sua rotta di ripristino del
-// titolare e l'etichetta «Vendita» nella pagina; né l'ordine, né i giorni, né la pagina cambiano.
+// Le famiglie (domanda K del piano T4.11): il cestino è un elenco di famiglie (famiglieCestino). Ogni famiglia porta
+// il suo nome (quello dello standalone: "repair", "sale"), la sua lettura, la sua scrittura del ripristino, la regola
+// del ruolo (SoloTitolare, Trash.owner_only?/1) e se si elimina già per sempre (Eliminabile). La slice 158 (T4.12,
+// VEN-18) ha aggiunto la famiglia "sale" (cestino_vendite.go), solo del titolare e non ancora eliminabile (159); né
+// l'ordine, né i giorni, né la pagina cambiano.
 
 // FamigliaCestino è una famiglia del cestino, con il nome dello standalone (Trash.names/0, l'id dei pulsanti
 // «restore-<famiglia>-<id>» e la risorsa dell'audit).
 type FamigliaCestino string
 
-// FamigliaBuste sono le buste (:repair). Le vendite (:sale) arrivano con la T4.12.
+// FamigliaBuste sono le buste (:repair). Le vendite (:sale) sono FamigliaVendite (cestino_vendite.go).
 const FamigliaBuste FamigliaCestino = "repair"
 
 // ErrNonNelCestino è il rifiuto del ripristino: niente da ripristinare (famiglia sconosciuta, id non positivo, riga che
@@ -49,10 +49,12 @@ type VoceCestino struct {
 	Famiglia      FamigliaCestino
 	ID            int64
 	CancellataIl  time.Time
-	Etichetta     string // label: il numero visibile della busta (D-64)
-	Dettaglio     string // detail: la descrizione della busta
+	Etichetta     string // label: il numero visibile della busta (D-64), la descrizione dell'articolo della vendita
+	Dettaglio     string // detail: la descrizione della busta, il nome dell'acquirente della vendita
 	Stato         string // status, com'è salvato (lo standalone lo stampa così)
 	GiorniRimasti int64  // days_left
+	// Solo le vendite: anno e numero del documento, che la pagina mette davanti all'etichetta (D-137); nil per le buste.
+	AnnoDocumento, NumeroDocumento *int64
 }
 
 // Cestino è la pagina: la finestra letta una volta e le voci, dal più recente.
@@ -65,6 +67,7 @@ type Cestino struct {
 type famigliaCestino struct {
 	nome         FamigliaCestino
 	soloTitolare bool // Trash.owner_only?/1
+	eliminabile  bool // l'eliminazione definitiva c'è già (buste: 139-140; vendite: 159)
 	elenca       func(b *Buste, ctx context.Context) ([]VoceCestino, error)
 	ripristino   string // UPDATE condizionato: ?1 adesso, ?2 id
 }
@@ -74,7 +77,8 @@ const sqlRipristinoBusta = `UPDATE buste SET cancellata_il = NULL, aggiornato_il
 
 // famiglieCestino sono le famiglie, nell'ordine in cui si leggono (discarded(:repair) ++ discarded(:sale)).
 var famiglieCestino = []famigliaCestino{
-	{nome: FamigliaBuste, soloTitolare: false, elenca: (*Buste).busteNelCestino, ripristino: sqlRipristinoBusta},
+	{nome: FamigliaBuste, soloTitolare: false, eliminabile: true, elenca: (*Buste).busteNelCestino, ripristino: sqlRipristinoBusta},
+	{nome: FamigliaVendite, soloTitolare: true, eliminabile: false, elenca: (*Buste).venditeNelCestino, ripristino: sqlRipristinoVendita},
 }
 
 // famigliaDi è la famiglia con quel nome; ok è false per un nome che il cestino non conosce.
@@ -101,6 +105,14 @@ func FamiglieCestino() []FamigliaCestino {
 func (f FamigliaCestino) SoloTitolare() bool {
 	g, ok := famigliaDi(f)
 	return !ok || g.soloTitolare
+}
+
+// Eliminabile dice se una riga di questa famiglia ha già l'eliminazione definitiva: la faccia web disegna «Elimina
+// definitivamente» e registra la sua rotta solo per queste. Le vendite arrivano con la slice 159; una famiglia sconosciuta
+// non lo è.
+func (f FamigliaCestino) Eliminabile() bool {
+	g, ok := famigliaDi(f)
+	return ok && g.eliminabile
 }
 
 // Cestino è Trash.list/1 con la finestra di load/1: le voci di tutte le famiglie, dalla più recente, con i giorni

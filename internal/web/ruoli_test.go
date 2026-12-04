@@ -273,7 +273,7 @@ var tabellaPermessi = []struct {
 	{"evento save di una vendita nuova (SalesLive)", "POST /sales/nuova", personale, "VEN-04", ""},
 	{"evento save di una bozza (SalesLive)", "POST /sales/{id}/modifica", personale, "VEN-06", ""},
 	{"evento save di una vendita emessa (SalesLive, revisione)", "POST /sales/{id}/correggi", soloTitolare, "VEN-14", "Operazione riservata al titolare."},
-	{"evento trash (SalesLive)", "", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
+	{"evento trash (SalesLive)", "POST /sales/{id}/cestino", soloTitolare, "VEN-18", "Operazione riservata al titolare."},
 	{"evento delete di una bozza (SalesLive)", "POST /sales/{id}/elimina", soloTitolare, "VEN-07", "Operazione riservata al titolare."},
 	{"evento reopen (SalesLive)", "POST /sales/{id}/riapri", soloTitolare, "VEN-17", "Operazione riservata al titolare."},
 	{"evento revoke (SalesLive, revisione)", "POST /sales/{id}/revoca", soloTitolare, "VEN-26", "Operazione riservata al titolare."},
@@ -294,7 +294,7 @@ var tabellaPermessi = []struct {
 	{"live /cestino (TrashLive)", "GET /cestino", personale, "RIP-S-51", ""},
 	{"evento restore di una busta (TrashLive)", "POST /cestino/repair/{id}/ripristina", personale, "RIP-S-52", ""},
 	{"evento purge di una busta (TrashLive, Accounts.owner?)", "POST /cestino/repair/{id}/elimina", soloTitolare, "RIP-S-53", ""},
-	{"evento restore di una vendita (TrashLive)", "", soloTitolare, "VEN-18", ""},
+	{"evento restore di una vendita (TrashLive)", "POST /cestino/sale/{id}/ripristina", soloTitolare, "VEN-18", ""},
 	{"evento purge (TrashLive)", "", soloTitolare, "RIP-S-53", ""},
 }
 

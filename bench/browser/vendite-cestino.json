@@ -1,0 +1,113 @@
+{
+  "nome": "vendite-cestino",
+  "inventario": [
+    "VEN-18"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.cestino": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.cestino": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.cestino": "0",
+        "bozza.pulsante": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "scheda.codice": "V-2020-0001",
+        "scheda.pulsante": "🗑 Sposta nel cestino",
+        "seconda-pagina.pulsante": "1",
+        "sposta.messaggio": "Vendita spostata nel cestino.",
+        "sposta.errore": "(nessuno)",
+        "di-nuovo.errore": "Vendita non spostata nel cestino.",
+        "di-nuovo.messaggio": "(nessuno)",
+        "dopo.ricerca": "0",
+        "dopo.scheda.errore": "Vendita non trovata.",
+        "dopo.scheda.percorso": "/sales",
+        "cestino.riga": "1",
+        "cestino.tipo": "Vendita",
+        "cestino.dettaglio": "Acquirente Banco 158 desktop",
+        "cestino.cestinato-il": "gg/mm/aaaa hh:mm",
+        "cestino.giorni": "30",
+        "cestino.pulsante": "↩ Ripristina",
+        "cestino.elimina": "(nessuno)",
+        "dipendente.riga": "1",
+        "dipendente.tipo": "Vendita",
+        "dipendente.dettaglio": "Acquirente Banco 158 desktop",
+        "dipendente.cestinato-il": "gg/mm/aaaa hh:mm",
+        "dipendente.giorni": "30",
+        "dipendente.pulsante": "(nessuno)",
+        "dipendente.elimina": "(nessuno)",
+        "dipendente.scheda.errore": "Vendita non trovata.",
+        "ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?",
+        "ripristina.messaggio": "Ripristinato.",
+        "ripristina.errore": "(nessuno)",
+        "ripristina.riga": "0",
+        "tornata.ricerca": "1",
+        "tornata.codice": "V-2020-0001",
+        "tornata.pulsante": "1",
+        "registro.sale-issued": "1",
+        "registro.sale-trashed": "1",
+        "registro.sale-restored": "1"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.cestino": "0",
+        "bozza.pulsante": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "scheda.codice": "V-2020-0002",
+        "scheda.pulsante": "🗑 Sposta nel cestino",
+        "seconda-pagina.pulsante": "1",
+        "sposta.messaggio": "Vendita spostata nel cestino.",
+        "sposta.errore": "(nessuno)",
+        "di-nuovo.errore": "Vendita non spostata nel cestino.",
+        "di-nuovo.messaggio": "(nessuno)",
+        "dopo.ricerca": "0",
+        "dopo.scheda.errore": "Vendita non trovata.",
+        "dopo.scheda.percorso": "/sales",
+        "cestino.riga": "1",
+        "cestino.tipo": "Vendita",
+        "cestino.dettaglio": "Acquirente Banco 158 telefono",
+        "cestino.cestinato-il": "gg/mm/aaaa hh:mm",
+        "cestino.giorni": "30",
+        "cestino.pulsante": "↩ Ripristina",
+        "cestino.elimina": "(nessuno)",
+        "dipendente.riga": "1",
+        "dipendente.tipo": "Vendita",
+        "dipendente.dettaglio": "Acquirente Banco 158 telefono",
+        "dipendente.cestinato-il": "gg/mm/aaaa hh:mm",
+        "dipendente.giorni": "30",
+        "dipendente.pulsante": "(nessuno)",
+        "dipendente.elimina": "(nessuno)",
+        "dipendente.scheda.errore": "Vendita non trovata.",
+        "ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?",
+        "ripristina.messaggio": "Ripristinato.",
+        "ripristina.errore": "(nessuno)",
+        "ripristina.riga": "0",
+        "tornata.ricerca": "1",
+        "tornata.codice": "V-2020-0002",
+        "tornata.pulsante": "1",
+        "registro.sale-issued": "1",
+        "registro.sale-trashed": "1",
+        "registro.sale-restored": "1"
+      }
+    }
+  }
+}

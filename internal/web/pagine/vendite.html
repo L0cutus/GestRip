@@ -154,6 +154,12 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 <button id="delete-draft" type="submit" class="pulsante-pericolo" data-confirm="Eliminare questa bozza?">Elimina bozza</button>
 </form>
 {{end}}</div>
+{{end}}{{with .Cestino}}<div class="vendita-azioni">
+<form action="{{.Azione}}" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button id="trash-sale" type="submit" class="pulsante-cestino" data-confirm="{{.Domanda}}">🗑 Sposta nel cestino</button>
+</form>
+</div>
 {{end}}{{with .Chiusura}}<form id="close-form" action="{{.Azione}}" method="post" class="vendita-chiusura" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <h3>Chiudi vendita e disattiva garanzia</h3>

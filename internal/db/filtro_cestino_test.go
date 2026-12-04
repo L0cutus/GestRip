@@ -24,7 +24,8 @@ import (
 //
 // Come legge: il sorgente Go (non i test) di internal/ e cmd/. Un «pezzo SQL» è una stringa o una concatenazione con +
 // che contiene almeno una stringa. Nel pezzo si contano i riferimenti alle tabelle `buste` e `vendite` (FROM, JOIN,
-// UPDATE, DELETE FROM; non INSERT INTO: una riga nuova non è nel cestino; non le tabelle figlie come `foto_vendite`) e i
+// UPDATE, DELETE FROM; non INSERT INTO: una riga nuova non è nel cestino; le tabelle figlie delle vendite hanno il loro
+// controllo, TestFiltroDelCestinoNelleFiglie, slice 158) e i
 // filtri `cancellata_il IS NULL` (con o senza alias): un pezzo che legge buste e vendite insieme vuole due filtri. Gli
 // operandi che non sono stringhe si risolvono così:
 //   - una variabile locale: il testo della sua assegnazione con meno filtri (un `cestino := "…IS NULL"` che un ramo
@@ -82,6 +83,8 @@ var eccezioniFiltroCestino = map[string]eccezioneCestino{
 	"internal/buste/cestino_elimina.go:const sqlEliminaBusta":       {1, "l'eliminazione definitiva (slice 139): la guardia è la data del cestino letta nella stessa transazione (cancellata_il = ?), la busta deve essere nel cestino"},
 	"internal/buste/cestino_pagina.go:Buste.busteNelCestino":        {1, "la pagina del cestino (slice 137, RIP-S-51): legge proprio le buste nel cestino (cancellata_il IS NOT NULL, discarded/1)"},
 	"internal/buste/cestino_pagina.go:const sqlRipristinoBusta":     {1, "il ripristino (slice 137, RIP-S-52): la guardia è cancellata_il IS NOT NULL, la busta deve essere nel cestino"},
+	"internal/buste/cestino_vendite.go:Buste.venditeNelCestino":     {1, "la pagina del cestino (slice 158, VEN-18): legge proprio le vendite nel cestino (cancellata_il IS NOT NULL, discarded(:sale))"},
+	"internal/buste/cestino_vendite.go:const sqlRipristinoVendita":  {1, "il ripristino di una vendita (slice 158, VEN-18): la guardia è cancellata_il IS NOT NULL, la vendita deve essere nel cestino"},
 	"internal/buste/consegne.go:aggiungibile":                       {1, "controllo dello stato su un id già trovato fuori dal cestino (bustaPerNumero, AggiungiAllaConsegna, AggiungiAlLotto)"},
 	"internal/buste/consegne.go:Buste.AggiungiAllaConsegna":         {1, motivoGiaLetta},
 	"internal/buste/consegne.go:Buste.ApriConsegna":                 {1, "condInRaccolta: una consegna con una busta uscita, anche nel cestino, non è più in raccolta (confirmed_handover_ids/0)"},
@@ -163,13 +166,22 @@ var (
 	// da un'altra virgola, da WHERE, da un JOIN o dalla fine del pezzo (non una colonna che si chiama così).
 	reRiferimentoVirgola = regexp.MustCompile("(?i),\\s*[\"`]?(?:buste|vendite)[\"`]?(?:\\s+(?:as\\s+)?[a-z_][a-z0-9_]*)?\\s*(?:,|\\bwhere\\b|\\b(?:left|inner|cross)?\\s*join\\b|$)")
 	reFiltroCestino      = regexp.MustCompile(`(?i)\b(?:[a-z_][a-z0-9_]*\.)?cancellata_il\s+is\s+null\b`)
+	// Le tabelle figlie delle vendite dopo FROM, JOIN o UPDATE (DELETE FROM compreso; non INSERT INTO), slice 158: lette
+	// da sole porterebbero fuori dal cestino revisioni, foto, sigilli o revoche di una vendita buttata.
+	reRiferimentoFiglie = regexp.MustCompile("(?i)\\b(?:from|join|update)\\s+[\"`]?(?:" + strings.Join(tabelleFiglie, "|") + ")[\"`]?(?:[^a-z0-9_]|$)")
 )
+
+// tabelleFiglie sono le figlie delle vendite che il controllo delle figlie guarda (slice 158, revisione B1). Le figlie
+// delle buste (foto_buste, firme, messaggi, giri, …) restano fuori: decine di query le leggono per id di una busta già
+// letta con il filtro (il motivo di motivoGiaLetta), e il cestino delle buste ha già il suo inventario dalla 136.
+var tabelleFiglie = []string{"revisioni_vendite", "foto_revisioni_vendite", "foto_vendite", "sigilli_revisioni_vendite",
+	"revoche_revisioni_vendite"}
 
 // inventario: RIP-S-50, VEN-01
 // Ogni query sulle buste e sulle vendite di internal/ e cmd/ ha il filtro del cestino, tranne le eccezioni elencate con il
 // motivo.
 func TestFiltroDelCestinoInOgniQuery(t *testing.T) {
-	trovate, viste := pezziSenzaFiltro(t, filepath.Join("..", ".."))
+	trovate, viste, _ := pezziSenzaFiltro(t, filepath.Join("..", ".."))
 	var errori []string
 	for f := range funzioniConWhere {
 		if viste[f] == 0 {
@@ -188,6 +200,55 @@ func TestFiltroDelCestinoInOgniQuery(t *testing.T) {
 	for chiave, e := range eccezioniFiltroCestino {
 		if _, ok := trovate[chiave]; !ok {
 			errori = append(errori, fmt.Sprintf("%s: eccezione per %d query che non ci sono più: togli la riga", chiave, e.pezzi))
+		}
+		if strings.TrimSpace(e.motivo) == "" {
+			errori = append(errori, chiave+": eccezione senza motivo")
+		}
+	}
+	sort.Strings(errori)
+	for _, e := range errori {
+		t.Error(e)
+	}
+}
+
+// eccezioniFiglieCestino: i pezzi SQL sulle tabelle figlie delle vendite (tabelleFiglie) senza una JOIN filtrata alla
+// vendita, voluti; chiave come eccezioniFiltroCestino.
+var eccezioniFiglieCestino = map[string]eccezioneCestino{
+	"internal/vendite/correzione.go:Vendite.Correggi":            {1, motivoVenditaGiaLetta + " (la scrittura condizionata della correzione)"},
+	"internal/vendite/correzione.go:leggiRevisioneCorrente":      {1, motivoVenditaGiaLetta + " (solo da Correggi, dopo leggiPerScrivere)"},
+	"internal/vendite/documento.go:Vendite.leggiDocumento":       {1, motivoVenditaGiaLetta + " (autorizzata, con la JOIN filtrata)"},
+	"internal/vendite/emissione.go:Vendite.Emetti":               {1, motivoVenditaGiaLetta + " (la scrittura condizionata dell'emissione)"},
+	"internal/vendite/foto.go:Vendite.RimuoviFoto":               {1, motivoVenditaGiaLetta + " (statoDi)"},
+	"internal/vendite/foto.go:const queryFotoBozza,queryFotoRev": {2, motivoVenditaGiaLetta + " (elencoFoto: da fotoPerStato, FotoAllegata, RimuoviFoto dopo statoDi; da leggiDocumento dopo autorizzata)"},
+	"internal/vendite/foto.go:fotoPerStato":                      {1, motivoVenditaGiaLetta + " (da FotoVisibili dopo statoDi, da dettaglio dopo la sua SELECT)"},
+	"internal/vendite/revoca.go:scriviRevoca":                    {1, motivoVenditaGiaLetta + " (il conto con la JOIN filtrata, poco sopra)"},
+	"internal/vendite/scheda.go:dettaglio":                       {1, motivoVenditaGiaLetta + " (la SELECT della vendita, poco sopra)"},
+}
+
+// motivoVenditaGiaLetta: la vendita è già stata letta (o presa con una scrittura condizionata) fuori dal cestino nella
+// stessa transazione; lo spostamento nel cestino (buste.SpostaVenditaNelCestino) scrive nella sua e SQLite ne fa una sola
+// alla volta.
+const motivoVenditaGiaLetta = "vendita già letta fuori dal cestino nella stessa transazione; la query riprende le figlie per id"
+
+// inventario: VEN-18
+// Le tabelle figlie delle vendite (revisioni, foto della bozza e della revisione, sigilli, revoche): ogni pezzo SQL che le
+// legge o le scrive ha nello stesso pezzo la vendita con «cancellata_il IS NULL», tranne le eccezioni con il motivo (slice
+// 158, revisione B1). Come per le buste, un'eccezione che non serve più (il numero non torna) fa fallire il test.
+func TestFiltroDelCestinoNelleFiglie(t *testing.T) {
+	_, _, figlie := pezziSenzaFiltro(t, filepath.Join("..", ".."))
+	var errori []string
+	for chiave, righe := range figlie {
+		e, ok := eccezioniFiglieCestino[chiave]
+		switch {
+		case !ok:
+			errori = append(errori, fmt.Sprintf("%s (righe %v): %d query sulle figlie delle vendite senza la vendita filtrata («cancellata_il IS NULL»): aggiungi la JOIN, o un'eccezione con il motivo", chiave, righe, len(righe)))
+		case e.pezzi != len(righe):
+			errori = append(errori, fmt.Sprintf("%s (righe %v): %d query sulle figlie senza filtro, l'eccezione ne dice %d", chiave, righe, len(righe), e.pezzi))
+		}
+	}
+	for chiave, e := range eccezioniFiglieCestino {
+		if _, ok := figlie[chiave]; !ok {
+			errori = append(errori, fmt.Sprintf("%s: eccezione delle figlie per %d query che non ci sono più: togli la riga", chiave, e.pezzi))
 		}
 		if strings.TrimSpace(e.motivo) == "" {
 			errori = append(errori, chiave+": eccezione senza motivo")
@@ -243,7 +304,15 @@ func TestFiltroDelCestinoRiconosce(t *testing.T) {
 		"func virgolaUnFiltro(q Q) { q.Query(\"SELECT 1 FROM buste b, vendite v WHERE b.id = v.id AND b.cancellata_il IS NULL\") }\n" +
 		"func virgolaDue(q Q) { q.Query(\"SELECT 1 FROM vendite AS v, buste WHERE v.cancellata_il IS NULL AND buste.cancellata_il IS NULL\") }\n" +
 		"func colonnaVendite(q Q) { q.Query(\"SELECT id, vendite FROM riepilogo WHERE x = ?\") }\n" +
-		"func insiemeDue(q Q) { q.Query(\"SELECT 1 FROM buste b JOIN vendite v ON v.id = b.id WHERE b.cancellata_il IS NULL AND v.cancellata_il IS NULL\") }\n"
+		"func insiemeDue(q Q) { q.Query(\"SELECT 1 FROM buste b JOIN vendite v ON v.id = b.id WHERE b.cancellata_il IS NULL AND v.cancellata_il IS NULL\") }\n" +
+		// Le figlie delle vendite (slice 158): da sole, con la vendita senza filtro, con la JOIN filtrata, in un INSERT.
+		"func figliaImpronta(q Q) { q.Query(\"SELECT id FROM revisioni_vendite WHERE impronta_token = ?\") }\n" +
+		"func figliaRevoca(q Q) { q.Query(`DELETE FROM \"revoche_revisioni_vendite\" WHERE id = ?`) }\n" +
+		"func figliaVenditaSenza(q Q) { q.Query(\"SELECT 1 FROM sigilli_revisioni_vendite s JOIN vendite v ON v.id = s.x\") }\n" +
+		"func figliaCon(q Q) { q.Query(\"SELECT 1 FROM foto_revisioni_vendite f JOIN revisioni_vendite r ON r.id = f.r JOIN vendite v ON v.id = r.vendita_id WHERE v.cancellata_il IS NULL\") }\n" +
+		"func figliaNuova(q Q) { q.Query(\"INSERT INTO revoche_revisioni_vendite (motivo) VALUES (?)\") }\n" +
+		"func figliaSimile(q Q) { q.Query(\"SELECT 1 FROM revisioni_vendite_vecchie WHERE id = ?\") }\n" +
+		"func figliaConcatenata(q Q) { q.Query(\"SELECT id \" + \"FROM foto_vendite WHERE vendita_id = ?\") }\n"
 	percorso := filepath.Join(t.TempDir(), "p.go")
 	if err := os.WriteFile(percorso, []byte(sorgente), 0o600); err != nil {
 		t.Fatal(err)
@@ -258,9 +327,17 @@ func TestFiltroDelCestinoRiconosce(t *testing.T) {
 	}
 	want := map[string]int{"p.go:senza": 1, "p.go:locale": 1, "p.go:parametro": 1, "p.go:join": 1, "p.go:cancella": 1,
 		"p.go:listaSenza": 1, "p.go:venditaSenza": 1, "p.go:venditaAggiorna": 1, "p.go:venditaCancella": 1, "p.go:insiemeUnFiltro": 1,
-		"p.go:venditaVirgolette": 1, "p.go:venditaApici": 1, "p.go:virgolaUnFiltro": 1}
+		"p.go:venditaVirgolette": 1, "p.go:venditaApici": 1, "p.go:virgolaUnFiltro": 1, "p.go:figliaVenditaSenza": 1}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("senza filtro = %v, attese %v", got, want)
+	}
+	figlie := map[string]int{}
+	for k, v := range pkg.figlie {
+		figlie[k] = len(v)
+	}
+	if want := map[string]int{"p.go:venditaFiglie": 1, "p.go:figliaImpronta": 1, "p.go:figliaRevoca": 1, "p.go:figliaVenditaSenza": 1,
+		"p.go:figliaConcatenata": 1}; fmt.Sprint(figlie) != fmt.Sprint(want) {
+		t.Errorf("figlie senza filtro = %v, attese %v", figlie, want)
 	}
 }
 
@@ -310,7 +387,7 @@ func TestFiltroDelCestinoGuardaLeVendite(t *testing.T) {
 }
 
 // pezziSenzaFiltro dà, per funzione, le righe dei pezzi SQL sulle buste senza il filtro, nel sorgente sotto radice.
-func pezziSenzaFiltro(t *testing.T, radice string) (map[string][]int, map[string]int) {
+func pezziSenzaFiltro(t *testing.T, radice string) (map[string][]int, map[string]int, map[string][]int) {
 	t.Helper()
 	perDir := map[string][][2]string{}
 	var file int
@@ -337,7 +414,7 @@ func pezziSenzaFiltro(t *testing.T, radice string) (map[string][]int, map[string
 	if file < 100 {
 		t.Fatalf("letti solo %d file Go: radice sbagliata?", file)
 	}
-	trovate, viste := map[string][]int{}, map[string]int{}
+	trovate, viste, figlie := map[string][]int{}, map[string]int{}, map[string][]int{}
 	for _, ff := range perDir {
 		var percorsi, rel []string
 		for _, f := range ff {
@@ -353,8 +430,11 @@ func pezziSenzaFiltro(t *testing.T, radice string) (map[string][]int, map[string
 		for k, n := range pkg.viste {
 			viste[k] += n
 		}
+		for k, v := range pkg.figlie {
+			figlie[k] = append(figlie[k], v...)
+		}
 	}
-	return trovate, viste
+	return trovate, viste, figlie
 }
 
 // pacchettoSQL è un pacchetto Go letto, con quello che serve a risolvere i pezzi.
@@ -366,6 +446,7 @@ type pacchettoSQL struct {
 	valori   map[string]ast.Expr        // costanti e variabili del pacchetto
 	chiamate map[string][]chiamataSQL   // per nome della funzione chiamata
 	viste    map[string]int             // chiamate trovate alle funzioni di funzioniConWhere
+	figlie   map[string][]int           // pezzi sulle figlie delle vendite senza il filtro della vendita, per dichiarazione
 }
 
 type chiamataSQL struct {
@@ -375,7 +456,7 @@ type chiamataSQL struct {
 
 func leggiPacchetto(percorsi, rel []string) (*pacchettoSQL, error) {
 	p := &pacchettoSQL{fset: token.NewFileSet(), rel: rel, funzioni: map[string][]*ast.FuncDecl{},
-		valori: map[string]ast.Expr{}, chiamate: map[string][]chiamataSQL{}, viste: map[string]int{}}
+		valori: map[string]ast.Expr{}, chiamate: map[string][]chiamataSQL{}, viste: map[string]int{}, figlie: map[string][]int{}}
 	for _, percorso := range percorsi {
 		f, err := parser.ParseFile(p.fset, percorso, nil, parser.SkipObjectResolution)
 		if err != nil {
@@ -456,8 +537,12 @@ func (p *pacchettoSQL) senzaFiltro() map[string][]int {
 				if !ok || !haStringa(e) {
 					return true
 				}
-				if p.conta(e, fn, 0).senzaFiltro() {
+				c := p.conta(e, fn, 0)
+				if c.senzaFiltro() {
 					trovate[chiave] = append(trovate[chiave], p.fset.Position(e.Pos()).Line)
+				}
+				if c.figlieSenzaFiltro() {
+					p.figlie[chiave] = append(p.figlie[chiave], p.fset.Position(e.Pos()).Line)
 				}
 				return false // i pezzi dentro una concatenazione sono contati con lei
 			})
@@ -491,14 +576,19 @@ func haStringa(e ast.Expr) bool {
 const profonditaMassima = 4
 
 // conto sono i riferimenti alle tabelle buste e vendite e i filtri del cestino di un pezzo.
-type conto struct{ rif, fil int }
+// fig sono i riferimenti alle tabelle figlie delle vendite (tabelleFiglie, slice 158).
+type conto struct{ rif, fil, fig int }
 
-func (c conto) piu(d conto) conto { return conto{c.rif + d.rif, c.fil + d.fil} }
+func (c conto) piu(d conto) conto { return conto{c.rif + d.rif, c.fil + d.fil, c.fig + d.fig} }
 
 func contoDi(sql string) conto {
 	rif := len(reRiferimentoBuste.FindAllStringIndex(sql, -1)) + len(reRiferimentoVirgola.FindAllStringIndex(sql, -1))
-	return conto{rif, len(reFiltroCestino.FindAllStringIndex(sql, -1))}
+	return conto{rif, len(reFiltroCestino.FindAllStringIndex(sql, -1)), len(reRiferimentoFiglie.FindAllStringIndex(sql, -1))}
 }
+
+// figlieSenzaFiltro: un pezzo che legge o scrive una tabella figlia delle vendite senza una JOIN (o un riferimento) alla
+// vendita con il filtro del cestino nello stesso pezzo.
+func (c conto) figlieSenzaFiltro() bool { return c.fig > 0 && (c.rif == 0 || c.fil == 0) }
 
 // conta conta l'espressione e, scritta nella funzione fn (nil: a livello del pacchetto). I riferimenti si contano
 // nelle stringhe del pezzo e nei valori del pacchetto che usa (i frammenti condivisi, come le colonne con il FROM), non
