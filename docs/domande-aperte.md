@@ -400,14 +400,15 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (o di scrittura sulla connessione chiusa) invece di chiudere in silenzio. **Potrebbe essere la stessa causa della
    voce 12** (500 «foto non letta» nel banco s126, causa ignota): da indagare insieme. Solo in lista, non toccata.
 
-27. **Link della garanzia e token del PDF che ricompaiono con il tasto «indietro» (revisione della 160, 05/12/2026).** Il
-   riquadro «Link mostrato una volta:» e il token precompilato del modulo del PDF si consumano alla prima GET della
-   scheda dopo l'emissione o la correzione, ma la pagina ha il `Cache-Control` di sempre (`max-age=0, private,
-   must-revalidate`, `cacheBase` in `internal/web/faccia.go`), non `no-store`: la cache avanti/indietro del browser può
-   rimostrare quella pagina, con il link e il token, anche dopo che il programma li ha dimenticati. Non riemette niente.
-   Il capitolo 13 del manuale non promette più che «indietro» non lo fa ricomparire. **Raccomandazione:** valutare
-   `Cache-Control: no-store` sulla sola scheda servita subito dopo emissione e correzione (quella che consuma il
-   deposito del link). Non corretto nella 160.
+27. **Link della garanzia e token del PDF che ricompaiono con il tasto «indietro» (revisione della 160, 05/12/2026;
+   corretta il 05/12 con la bozza del piano T4.13).** Il riquadro «Link mostrato una volta:» e il token precompilato del
+   modulo del PDF si consumano alla prima GET della scheda dopo l'emissione o la correzione. Quella risposta ha **già**
+   `Cache-Control: no-store` dalla slice 152 (`linkEmessoDaMostrare` in `internal/web/vendita_emissione.go`, provato dai
+   test): la revisione della 160 aveva guardato solo `cacheBase` in `faccia.go`. Resta un dubbio solo: la cache
+   avanti/indietro di Chrome in certi casi tiene anche le pagine `no-store`, e allora «indietro» potrebbe rimostrare il
+   link e il token. Non riemette niente. Il capitolo 13 del manuale non promette che «indietro» non lo fa ricomparire.
+   **Raccomandazione:** misurarlo nella T4.13 (slice 167 della bozza); solo se serve, una ricarica della scheda ripresa
+   da quella cache (D proposta nel piano).
    Nella stessa scheda, **testo da rivedere:** l'avviso sotto la revisione corrente (`#revoke-current-…` in
    `internal/web/pagine/vendite.html`) cita i percorsi tecnici «(/w/…/current)» e «i vecchi QR /g/», che il negozio non
    conosce. **Raccomandazione:** riscriverlo a parole quando la T4.13 porta le pagine pubbliche (per esempio «le pagine

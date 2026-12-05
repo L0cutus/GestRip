@@ -38,7 +38,7 @@
   nessuna riga delle vendite (voce `VEN-`, oppure SalesLive, SalePhotoController, SaleDocumentController, TrashLive su
   una vendita) senza rotta Go, tranne `azioniDelTitolareDentro` (D-152), che deve esistere nella tabella. Caso negativo
   con quattro righe finte; rosso misurato con una riga finta nella tabella vera. Eventi di `sales_live.ex` e
-  TrashLive a go-baseline d3bab62 confrontati: tutti con la loro riga. Marcatori VEN-33 anche su
+  TrashLive a go-baseline (`302439d`) confrontati: tutti con la loro riga. Marcatori VEN-33 anche su
   `TestOgniRottaHaIlSuoPermesso`, `TestDipendenteForzaLeRotteDelTitolare`, `TestChiusuraDelDipendente`,
   `TestRuoloRilettoAOgniRichiesta` e `TestSessioneRicontrollata` (con il commento sul perché).
 - **VEN-32:** marcatori sui test «audit guasto = niente cambia» di emissione, correzione, chiusura, riapertura, revoca,
