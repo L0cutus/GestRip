@@ -4145,7 +4145,7 @@ Via del coordinatore del 17/11, tutto approvato:
   `TestRottaGaranziaUgualeAlQR`); sulla interna risponde il 404 di sempre senza righe. Intestazioni no-store,
   no-referrer, `X-Robots-Tag: noindex, nofollow`; ogni rifiuto è `RifiutoPubblico` «Documento non disponibile»,
   identico al byte, e il limite ai tentativi lo conta nella famiglia `/w`. Il registro delle richieste scrive solo il
-  pattern, mai il token. Il link «Consulta la versione corrente» è della 162, le foto della 163.
+  pattern, mai il token. Il link «Consulta la versione corrente» dalla 162 (sezione sotto), le foto della 163.
 - **Da controllare nella 167:** lo standalone (Phoenix) serve anche `/w/<token>/` con la barra finale, il Go dà 404; da
   rivedere per tutte le rotte `/w/` e `/g/`.
 - **Banco, `{token_vendita}`:** il passo `vendita` della catena fa scrivere a `issue_sale` il token in
@@ -4161,6 +4161,32 @@ Via del coordinatore del 17/11, tutto approvato:
   del link, il **15/10/2029**: dopo, la data della vendita sintetica va spostata.
 - **`-race` obbligatorio** per `TestRigheGaranziaConcorrenti` (e gli altri test della slice):
   `CGO_ENABLED=1 go test -race -tags nodynamic -run Garanzia ./internal/vendite/ ./internal/web/`.
+
+## Vendite: la versione aggiornata `/w/{token}/current` e l'effetto pubblico della revoca (slice 162, VEN-22, VEN-26 su `/w/`)
+
+- **Dove:** `VersioneCorrente` e `queryCorrente` in `internal/vendite/garanzia_pubblica.go`, `versioneCorrente` e
+  `patternCorrente` (= `patternGaranzia` + `/current`) in `internal/web/garanzia_pubblica.go`. Chi decide: **lo
+  standalone** (`get_public_revision/2` con `current_public_revision/2`, `PublicSaleController.document/3` con `:current`).
+- **La corrente:** la revisione **sigillata più alta** della vendita, mostrata solo se non è revocata, non è scaduta e la
+  vendita è fuori dal cestino (la `queryCorrente` ha la sua JOIN filtrata, D-138). **Nessun ripiego** su una revisione più
+  vecchia: revocata o scaduta la corrente, le `/current` di **tutti** i QR della vendita sono il rifiuto unico, e la
+  pagina di ogni QR resta («sostituita», senza il link). Una correzione nuova le riapre sulla revisione nuova. La
+  proiezione dice solo `CorrenteAperta` (sì/no): il token della corrente non esce mai.
+- **Il link** «Consulta la versione corrente» (`<a class="garanzia-corrente">` dentro `#replaced-notice`) c'è solo se la
+  revisione del token è sostituita **e** la corrente è aperta; l'href è `/w/<token della pagina>/current`, come
+  `current_href` dello standalone.
+- **Audit, come lo standalone:** `/current` scrive la **stessa riga** della pagina del token (`sale.public_viewed` della
+  revisione del token, non della corrente) con la **stessa finestra** della D-160 (chiave impronta + indirizzo): pagina e
+  `/current` dello stesso QR dallo stesso indirizzo in 15 minuti fanno una riga. Se il token è buono ma la corrente è
+  chiusa, resta la riga «vista» e la risposta è il rifiuto (get_public_revision/2 scrive prima che document/3 scelga); un
+  token cattivo scrive `sale.public_access_denied` come la pagina.
+- **Banco:** scenario browser `garanzia-pubblica` (in `SUL_GO_CON_INDIRIZZO`), con l'anno **2018** suo per il contatore e
+  120 mesi: la striscia verde «fino al 14/03/2028» va cambiata dopo quella data, e dopo il **14/03/2030** (fine garanzia + 24
+  mesi: il link scade alle 23:59:59.999999 UTC di quel giorno) le pagine dei token sono il rifiuto: allora la data della
+  vendita dello scenario va spostata. Nelle risposte d'errore del browser (`pagina.risposte-errore`) il token dopo `/w/`
+  diventa `<token>` (`percorsoErrore`, per tutti gli scenari). Il token si legge dal testo del riquadro
+  «Link mostrato una volta:», non si scrive mai (href e percorsi per forma); i rifiuti si leggono con la richiesta del
+  contesto, così i 404 col token nel percorso non finiscono in `pagina.risposte-errore`.
 
 ## Documenti PDF (slice 042)
 

@@ -21,7 +21,7 @@ import (
 //   - ogni risposta ha no-store, no-referrer e X-Robots-Tag «noindex, nofollow» (page_headers/1);
 //   - la pagina: il nome del negozio, «Certificato di garanzia», «Documento V-AAAA-NNNN · acquisto del GG/MM/AAAA», la
 //     striscia dello stato (verde, gialla, rossa: warranty_banner/1), «Versione sostituita — Questo documento conserva i dati
-//     originali.» se la revisione è sostituita (il link «Consulta la versione corrente» è della 162), l'oggetto
+//     originali.» se la revisione è sostituita, con il link «Consulta la versione corrente» se la corrente è aperta, l'oggetto
 //     (descrizione, «Riferimento» se c'è, acquirente, mesi), le condizioni, i contatti del venditore (le righe vuote non si
 //     scrivono, il telefono come tel: senza spazi, l'email delle vendite se non è vuota) e il piè. Le foto sono della 163;
 //   - ogni rifiuto, per qualunque motivo (anche un guasto: lo standalone, con la transazione annullata, risponde lo stesso
@@ -32,6 +32,8 @@ import (
 const (
 	// patternGaranzia è la rotta della pagina: lo stesso percorso del QR e del link mostrato una volta.
 	patternGaranzia = "GET " + percorsoPubblicoGaranzia + "{token}"
+	// patternCorrente è la rotta della versione aggiornata (slice 162): la pagina più «/current».
+	patternCorrente = patternGaranzia + "/current"
 	// robotsGaranzia è x-robots-tag di page_headers/1.
 	robotsGaranzia = "noindex, nofollow"
 )
@@ -43,6 +45,7 @@ type datiGaranzia struct {
 	Striscia     string // warranty_banner/1
 	ClasseStato  string // banner_class/1: garanzia-valida, garanzia-terminata, garanzia-non-attiva
 	Sostituita   bool
+	LinkCorrente string // current_href: /w/<token della pagina>/current, "" senza (slice 162)
 	Descrizione  string
 	Riferimento  string // "" senza
 	Acquirente   string
@@ -75,14 +78,19 @@ func strisciaGaranzia(g vendite.PaginaGaranzia) (string, string) {
 	return "❌ Vendita " + vendite.ParolaStatoVendita(g.StatoVendita) + " — garanzia non attiva", "garanzia-non-attiva"
 }
 
-// datiDellaGaranzia scrive la pagina dalla proiezione pubblica.
-func datiDellaGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
+// datiDellaGaranzia scrive la pagina dalla proiezione pubblica; token è quello del percorso della pagina originale, ""
+// sulla versione aggiornata. Il link «Consulta la versione corrente» c'è solo sulla pagina di una revisione sostituita con
+// la corrente aperta (current_href con :if={@sale.replaced}): l'href ha il token della pagina, mai quello della corrente.
+func datiDellaGaranzia(g vendite.PaginaGaranzia, token string) datiGaranzia {
 	d := datiGaranzia{Negozio: g.VenditoreNome, Documento: "Documento " + g.Codice + " · acquisto del " + giornoOVuoto(&g.DataVendita),
 		Sostituita: g.Sostituita, Descrizione: g.Descrizione, Riferimento: presenteGaranzia(g.NumeroSerie), Acquirente: g.AcquirenteNome,
 		Mesi: strconv.FormatInt(g.MesiGaranzia, 10) + " mesi", Condizioni: g.Condizioni,
 		RagioneSoc: presenteGaranzia(g.VenditoreRagioneSociale), PartitaIVA: presenteGaranzia(g.VenditorePartitaIVA),
 		Indirizzo: presenteGaranzia(g.VenditoreIndirizzo), Telefono: presenteGaranzia(g.VenditoreTelefono), Email: g.EmailVenditore()}
 	d.Striscia, d.ClasseStato = strisciaGaranzia(g)
+	if g.Sostituita && g.CorrenteAperta && token != "" {
+		d.LinkCorrente = percorsoPubblicoGaranzia + token + "/current"
+	}
 	if d.Telefono != "" {
 		// telephone/1: «tel:» e il numero senza spazi. html/template non lascia passare lo schema tel: in un href.
 		d.HrefTelefono = attributoTel(strings.ReplaceAll(d.Telefono, " ", ""))
@@ -92,6 +100,18 @@ func datiDellaGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
 
 // paginaGaranzia è GET /w/{token} (show/2).
 func (f *facciaWeb) paginaGaranzia(w http.ResponseWriter, r *http.Request) {
+	f.documentoGaranzia(w, r, false)
+}
+
+// versioneCorrente è GET /w/{token}/current (current/2, slice 162, VEN-22): la revisione corrente della vendita dal token
+// di una sua revisione, con le stesse intestazioni, la stessa pagina (senza il riquadro «sostituita»: la corrente è la più
+// recente) e lo stesso rifiuto unico, anche quando il token è buono ma la corrente è revocata o scaduta.
+func (f *facciaWeb) versioneCorrente(w http.ResponseWriter, r *http.Request) {
+	f.documentoGaranzia(w, r, true)
+}
+
+// documentoGaranzia è document/3: la pagina del token (corrente false) o la sua versione aggiornata (corrente true).
+func (f *facciaWeb) documentoGaranzia(w http.ResponseWriter, r *http.Request, corrente bool) {
 	intestazioniPubbliche(w)
 	w.Header().Set("X-Robots-Tag", robotsGaranzia)
 	if f.vendite == nil {
@@ -99,7 +119,12 @@ func (f *facciaWeb) paginaGaranzia(w http.ResponseWriter, r *http.Request) {
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 		return
 	}
-	g, err := f.vendite.PaginaGaranzia(r.Context(), r.PathValue("token"), contestoCliente(r))
+	token := r.PathValue("token")
+	leggi, link := f.vendite.PaginaGaranzia, token
+	if corrente {
+		leggi, link = f.vendite.VersioneCorrente, ""
+	}
+	g, err := leggi(r.Context(), token, contestoCliente(r))
 	switch {
 	case errors.Is(err, vendite.ErrGaranziaNonDisponibile):
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
@@ -107,11 +132,12 @@ func (f *facciaWeb) paginaGaranzia(w http.ResponseWriter, r *http.Request) {
 		f.registro.Error("pagina della garanzia non letta")
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
-		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g))
+		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g, link))
 	}
 }
 
 // registraGaranzie registra le pagine pubbliche delle vendite sulla faccia pubblica.
 func (f *facciaWeb) registraGaranzie(mux *http.ServeMux) {
 	f.rottaPubblica(mux, patternGaranzia, f.paginaGaranzia)
+	f.rottaPubblica(mux, patternCorrente, f.versioneCorrente)
 }

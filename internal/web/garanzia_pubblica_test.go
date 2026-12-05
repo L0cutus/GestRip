@@ -164,7 +164,7 @@ Seconda riga &lt;b&gt;non&lt;/b&gt; grassetto.</p>
 // inventario: VEN-21, VEN-23
 // Le righe facoltative vuote non si scrivono (present?/1): senza riferimento, ragione sociale (e quindi la P.IVA), via,
 // telefono ed email non c'è la riga né un tel: o mailto: vuoto; con l'email delle vendite piena si scrive quella. La
-// revisione 1 di una vendita corretta ha «Versione sostituita» (senza link: è della 162) e i suoi dati; una vendita
+// revisione 1 di una vendita corretta ha «Versione sostituita» con il link alla corrente (slice 162) e i suoi dati; una vendita
 // chiusa ha la striscia rossa con lo stato in parole, anche dal QR vecchio; riaperta torna verde. Una garanzia finita
 // (oggi dopo la fine, giorno di Roma) ha la striscia gialla con la data.
 func TestPaginaGaranziaVarianti(t *testing.T) {
@@ -194,9 +194,10 @@ func TestPaginaGaranziaVarianti(t *testing.T) {
 <aside id="replaced-notice" class="garanzia-sostituita">
 <strong>Versione sostituita</strong>
 <p>Questo documento conserva i dati originali.</p>
+<a class="garanzia-corrente" href="/w/`+e1.Token+`/current">Consulta la versione corrente</a>
 </aside>
 <section class="garanzia-riquadro">`, `>Anello inventato</span>`)
-	nonContiene(t, "sostituita", r.corpo, "Consulta la versione corrente", "/current", e2.Token, "mailto:")
+	nonContiene(t, "sostituita", r.corpo, e2.Token, "mailto:")
 	r = b.vai("GET", "/w/"+e2.Token, nil, nil)
 	contiene(t, "corrente", r.corpo, `>Anello corretto</span>`,
 		`<a id="sale-public-email" class="garanzia-contatto" href="mailto:vendite@example.test">✉ vendite@example.test</a>`)

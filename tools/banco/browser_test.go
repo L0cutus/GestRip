@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -500,7 +501,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
 		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
 		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"},
-		"vendite-elimina": {"VEN-18"}}
+		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -707,6 +708,18 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"cestino.elimina": "(nessuno)", "elimina-falso.errore": "La finestra non è ancora scaduta.", "elimina-falso.riga": "1",
 			"elimina-falso.registro": "0", "ripristina.messaggio": "Ripristinato.", "ripristina.riga": "0",
 			"registro.sale-trashed": "1", "registro.sale-restored": "1", "registro.sale-purged": "0"},
+		// La pagina della garanzia nel browser (slice 162): la vendita sua (2018) emessa e corretta, la pagina del QR vecchio
+		// «sostituita» con il link alla corrente (per forma, mai il token), il link seguito, la revoca della corrente (pagina
+		// vecchia senza link, /current e QR revocato rifiutati), chiusura rossa e riapertura verde, cestino e ripristino, una
+		// correzione nuova che riapre la /current; sul Go con l'indirizzo pubblico. Le altre attese, per vista, in
+		// bench/browser/garanzia-pubblica.json.
+		"garanzia-pubblica": {"vecchio.link": "Consulta la versione corrente → /w/<token del QR vecchio>/current", "vecchio.token": "QR vecchio",
+			"segui.percorso": "/w/<token del QR vecchio>/current", "segui.sostituita": "(nessuno)", "segui.token": "(nessuno)",
+			"revoca.messaggio": "Link revocato.", "dopo-revoca.codice": "200", "dopo-revoca.link": "(nessuno)",
+			"dopo-revoca-corrente.codice": "404", "dopo-revoca-corrente.corpo": "Documento non disponibile", "revocato.codice": "404",
+			"revocato-corrente.codice": "404", "chiusa.striscia": "❌ Vendita rimborsata — garanzia non attiva",
+			"riaperta.striscia": "✅ Garanzia valida fino al 14/03/2028", "nel-cestino.codice": "404", "ripristinata.codice": "200",
+			"ricorretta.link": "Consulta la versione corrente → /w/<token del QR vecchio>/current", "ricorretta-corrente.codice": "200"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -795,6 +808,15 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			if nome == "vendite-revoca-link" {
 				if vuoto["pagina.revoca"] != "0" || vuoto["revocata.messaggio"] != "" || vuoto["registro.sale-public-access-revoked"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// La pagina della garanzia (slice 162) sul vuoto guarda solo il rifiuto della /current di un token inventato: niente
+			// vendite create, emesse o corrette.
+			if nome == "garanzia-pubblica" {
+				if vuoto["vuoto.codice"] != "404" || vuoto["vuoto.corpo"] != "Documento non disponibile" || vuoto["emetti.messaggio"] != "" ||
+					vuoto["vecchio.codice"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo il rifiuto: %v", nome, vista, vuoto)
 				}
 				continue
 			}
@@ -1192,7 +1214,8 @@ func TestOgniScenarioBrowserHaLaSuaFunzione(t *testing.T) {
 }
 
 // Gli scenari che sul Go girano sul Go con l'indirizzo pubblico (slice 153, voce 26 di docs/domande-aperte.md): in
-// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi, vendite-chiudi (slice 154) e vendite-revoca-link (slice 155), scenari del repo che girano solo con i dati
+// banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi, vendite-chiudi (slice 154), vendite-revoca-link (slice 155),
+// vendite-pdf, vendite-cestino, vendite-elimina e garanzia-pubblica (slice 162), scenari del repo che girano solo con i dati
 // (senza i dati il Go con Telegram non c'è e banco.mjs non ha GO_TELEGRAM_URL).
 func TestScenariSulGoConIndirizzo(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
@@ -1207,7 +1230,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino", "vendite-elimina"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino", "vendite-elimina", "garanzia-pubblica"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))
@@ -1223,4 +1246,65 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	if !bytes.Contains(b, []byte(`const goConIndirizzo = dati ? origine(process.env.GO_TELEGRAM_URL) : null;`)) {
 		t.Error("banco.mjs non legge GO_TELEGRAM_URL solo con i dati")
 	}
+}
+
+// Le risposte d'errore del browser non portano mai il token della pagina della garanzia (slice 162): in banco.mjs ogni
+// risposta ≥400 passa da percorsoErrore prima di finire in pagina.risposte-errore, che toglie il segmento dopo /w/. La
+// funzione si prova davvero con node (lo stesso del livello browser; senza node sulla macchina il test si salta, il
+// controllo statico resta).
+func TestPercorsoErroreSenzaToken(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(b, []byte("ctx.guasti.risposte.push(`${r.status()} ${r.request().method()} ${percorsoErrore(new URL(r.url()).pathname)}`);")) ||
+		bytes.Count(b, []byte("ctx.guasti.risposte.push(")) != 1 {
+		t.Fatal("le risposte d'errore non passano tutte da percorsoErrore")
+	}
+	def := regexp.MustCompile(`(?m)^const percorsoErrore = .*;$`).Find(b)
+	if def == nil {
+		t.Fatal("percorsoErrore non trovato in banco.mjs")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node non c'è: solo il controllo statico")
+	}
+	token := "SINTETICO-percorso_errore-0123456789abcdefg"
+	casi := map[string]string{
+		"/w/" + token:               "/w/<token>",
+		"/w/" + token + "/current":  "/w/<token>/current",
+		"/w/" + token + "/photos/1": "/w/<token>/photos/1",
+		"/w/corto":                  "/w/<token>",
+		"/r/abc/foto/1":             "/r/abc/foto/1",
+		"/repairs/12/photos":        "/repairs/12/photos",
+		"/sales/3/w/" + token:       "/sales/3/w/" + token,
+	}
+	var dentro []string
+	for k := range casi {
+		dentro = append(dentro, k)
+	}
+	slices.Sort(dentro)
+	js := string(def) + "\nfor (const p of " + mustJSON(t, dentro) + ") console.log(percorsoErrore(p));"
+	out, err := exec.Command(node, "-e", js).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	righe := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(righe) != len(dentro) {
+		t.Fatalf("uscita di node: %q", righe)
+	}
+	for i, k := range dentro {
+		if righe[i] != casi[k] {
+			t.Errorf("%s: %q, atteso %q", strings.ReplaceAll(k, token, "<t>"), righe[i], casi[k])
+		}
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

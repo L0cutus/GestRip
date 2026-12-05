@@ -17,6 +17,10 @@ const ADESSO = () => Date.now();
 let fase = '';
 const fa = f => { fase = f; };
 const NESSUNO = '(nessuno)';
+// percorsoErrore è il percorso di una risposta d'errore come si scrive in pagina.risposte-errore (e quindi nel rapporto):
+// il segmento dopo /w/ (il token della pagina della garanzia, slice 162) diventa «<token>», il resto (/current, /photos/N)
+// resta. Vale per tutti gli scenari; TestPercorsoErroreSenzaToken lo prova con node.
+const percorsoErrore = p => p.replace(/^\/w\/[^/]+/, '/w/<token>');
 
 // --- ambiente -------------------------------------------------------------------------------
 
@@ -215,7 +219,7 @@ async function contesto(browser, base, vista) {
       ctx.guasti.js.push(`console: ${senzaOrigine(m.text())}`);
     });
     page.on('response', r => {
-      if (r.status() >= 400) ctx.guasti.risposte.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+      if (r.status() >= 400) ctx.guasti.risposte.push(`${r.status()} ${r.request().method()} ${percorsoErrore(new URL(r.url()).pathname)}`);
     });
   });
   ctx.segnali = new Set();
@@ -7334,9 +7338,193 @@ async function domandaFoto(page, {base, app, vista}, o) {
   }
 }
 
+// garanzia-pubblica (slice 162): la pagina della garanzia nel browser, il link «Consulta la versione corrente», la versione
+// aggiornata /w/<token>/current e l'effetto pubblico della revoca (VEN-21, VEN-22, VEN-23, VEN-26), nelle due app. Sul
+// database vuoto solo il rifiuto della /current di un token inventato, letto con la richiesta del contesto. Con i dati lo
+// scenario crea la sua vendita, con nomi suoi per vista («Anello banco 162 <vista>», data del 14/03/2018: il contatore del
+// 2018 è solo suo; 120 mesi, quindi la striscia è verde fino al 14/03/2028, poi gialla: l'attesa va cambiata allora; dopo il
+// 14/03/2030, fine garanzia + 24 mesi (il link scade alle 23:59:59.999999 UTC di quel giorno), le pagine dei token sono
+// il rifiuto e la data va spostata), la
+// emette e la corregge; il token di ogni revisione si legge dal TESTO del riquadro «Link mostrato una volta:» (nello
+// standalone l'href è solo /w/<token>) e non si scrive mai: gli href e le pagine si confrontano per forma
+// («/w/<token del QR>/current»), e un errore di Playwright si riscrive senza i token. Poi, nel browser: la pagina del QR
+// vecchio («Versione sostituita» con il link), il link seguito (la corrente), la pagina del QR nuovo; la revoca della
+// corrente dalla scheda; la pagina del QR vecchio che resta senza il link, la sua /current e il QR revocato (pagina e
+// /current) che sono il rifiuto; la chiusura (striscia rossa sul QR vecchio) e la riapertura (verde); il cestino (rifiuto)
+// e il ripristino (la pagina torna); una correzione nuova, che riapre la versione aggiornata del QR vecchio. I rifiuti si
+// leggono con la richiesta del contesto, come i 404 voluti di vendite-pdf, così non finiscono in pagina.risposte-errore
+// con il token nel percorso. Le pagine pubbliche non sono LiveView: si aspetta il «load». Sul Go gira sul Go con
+// l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO). La vendita RESTA emessa nelle due app, fuori dal cestino, con tre revisioni.
+async function garanziaPubblica(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  const tokens = [];
+  try {
+    await garanziaPubblicaPassi(page, {base, app, vista, dati}, o, tokens);
+  } catch (e) {
+    let m = String(e && e.message || e);
+    for (const t of tokens) m = m.split(t).join('<token>');
+    const x = new Error(m);
+    x.name = e && e.name;
+    throw x;
+  }
+}
+
+async function garanziaPubblicaPassi(page, {base, app, vista, dati}, o, tokens) {
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  // Un pulsante con la domanda accettata (non letta: le domande di revoca, chiusura e cestino le confrontano i loro scenari);
+  // aspetta uno dei testi dati.
+  const premi = async (p, pulsante, testi) => {
+    const domanda = d => d.accept();
+    p.on('dialog', domanda);
+    try {
+      await pulsante.click();
+      await p.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(p, app);
+    } finally {
+      p.off('dialog', domanda);
+    }
+  };
+  // Una richiesta pubblica dalla richiesta del contesto (fuori dalla pagina): codice, intestazioni e corpo.
+  const chiedi = async (k, percorso, tutto = false) => {
+    const r = await page.request.get(`${base}${percorso}`, {maxRedirects: 0, failOnStatusCode: false, timeout: 90000});
+    const h = n => r.headers()[n] ?? '(assente)';
+    o[`${k}.codice`] = String(r.status());
+    o[`${k}.corpo`] = r.status() === 200 ? '(pagina)' : (await r.body()).toString('utf8');
+    if (tutto) {
+      o[`${k}.tipo`] = h('content-type');
+      o[`${k}.cache`] = h('cache-control');
+      o[`${k}.referrer`] = h('referrer-policy');
+      o[`${k}.robots`] = h('x-robots-tag');
+    }
+  };
+  fa('vuoto');
+  await chiedi('vuoto', `/w/${'A'.repeat(43)}/current`, true);
+  if (!dati) return;
+  const articolo = `Anello banco 162 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2018-03-14');
+  await page.locator('#sale_channel').selectOption('Sito');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 162 ${vista}`);
+  await page.locator('#sale_price_euros').fill('162');
+  // 120 mesi (il massimo): il link scade a fine garanzia + 24 mesi, con meno mesi dal 2018 sarebbe già scaduto.
+  await page.locator('#sale_warranty_months').fill('120');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  // Il token dal testo del riquadro del link mostrato una volta (l'indirizzo intero nelle due app); resta in tokens.
+  const tokenMostrato = async () => {
+    const box = page.locator('#issued-public-link');
+    if (await box.count() === 0) throw new Error('link non mostrato');
+    const m = testo(await box.innerText()).match(/^Link mostrato una volta: \S*\/w\/([A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error('link mostrato di forma diversa');
+    tokens.push(m[1]);
+    return m[1];
+  };
+  const correggi = async (k, descrizione) => {
+    await vai(page, `/sales/${id}`);
+    await page.locator('#sale_item_description').fill(descrizione);
+    await premi(page, page.locator('#sale-form button', {hasText: 'Emetti correzione'}), ['Documento emesso.', 'Documento non emesso', 'Operazione non consentita.']);
+    o[`${k}.messaggio`] = await messaggio(page);
+    return tokenMostrato();
+  };
+  fa('emetti');
+  await vai(page, `/sales/${id}`);
+  await premi(page, page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  const t1 = await tokenMostrato();
+  fa('correggi');
+  const t2 = await correggi('correggi', `${articolo} corretto`);
+  // Una pagina pubblica nel browser, dalla sua risposta: codice, intestazioni, documento (numero mascherato), striscia,
+  // articolo, riquadro «sostituita», il link alla corrente per forma e quali token ha la pagina (per forma).
+  const forma = (x, t) => (x === `/w/${t1}/current` ? '/w/<token del QR vecchio>/current' : x === `/w/${t}/current` ? '/w/<token del QR>/current' : 'diverso');
+  const leggiPagina = async (k, r, t) => {
+    await page.waitForLoadState('load');
+    o[`${k}.codice`] = String(r.status());
+    o[`${k}.cache`] = r.headers()['cache-control'] ?? '(assente)';
+    o[`${k}.robots`] = r.headers()['x-robots-tag'] ?? '(assente)';
+    o[`${k}.documento`] = (await leggi(page, '#sale-public-document')).replace(/V-2018-[0-9]{4}/, 'V-2018-NNNN');
+    o[`${k}.striscia`] = await leggi(page, '#sale-public-banner');
+    o[`${k}.articolo`] = await leggi(page, '#sale-public-item');
+    o[`${k}.sostituita`] = await leggi(page, '#replaced-notice');
+    const link = page.locator('#replaced-notice a');
+    o[`${k}.link`] = (await link.count()) ? `${testo(await link.innerText())} → ${forma(await link.getAttribute('href'), t)}` : NESSUNO;
+    const html = await page.content();
+    o[`${k}.token`] = [['QR vecchio', t1], ['QR corretto', t2], ...(tokens[2] ? [['QR ricorretto', tokens[2]]] : [])]
+      .filter(([, x]) => html.includes(x)).map(([n]) => n).join(', ') || NESSUNO;
+  };
+  const pubblica = async (k, t, corrente = false) => {
+    fa(k);
+    const r = await page.goto(`${base}/w/${t}${corrente ? '/current' : ''}`);
+    await leggiPagina(k, r, t);
+  };
+  await pubblica('vecchio', t1);
+  fa('segui');
+  const [r] = await Promise.all([page.waitForNavigation(), page.locator('#replaced-notice a').click()]);
+  await leggiPagina('segui', r, t1);
+  o['segui.percorso'] = forma(percorso(page), t1);
+  await pubblica('nuovo', t2);
+  fa('revoca');
+  await vai(page, `/sales/${id}`);
+  const revisioni = {};
+  for (const li of await page.locator('#sale-revisions > li').all()) {
+    const n = (testo((await li.innerText()).split('\n')[0]).match(/^Revisione (\d+) ·/) || [])[1];
+    if (n) revisioni[n] = (await li.getAttribute('id')).slice('revision-'.length);
+  }
+  if (!revisioni['2']) throw new Error(`revisioni lette: ${Object.keys(revisioni).join(',')}`);
+  await page.locator(`#revoke-reason-${revisioni['2']}`).fill('Corrente revocata banco 162');
+  await premi(page, page.locator(`#revoke-form-${revisioni['2']} button`), ['Link revocato.', 'Link già revocato.', 'Revoca non consentita.']);
+  o['revoca.messaggio'] = await messaggio(page);
+  await pubblica('dopo-revoca', t1);
+  fa('rifiuti');
+  await chiedi('dopo-revoca-corrente', `/w/${t1}/current`);
+  await chiedi('revocato', `/w/${t2}`);
+  await chiedi('revocato-corrente', `/w/${t2}/current`);
+  fa('chiudi');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#closure_operation').selectOption('refund');
+  await page.locator('#closure_closed_on').fill('2018-04-02');
+  await page.locator('#closure_reason').fill('Rimborso banco 162');
+  await premi(page, page.locator('#close-form button'), ['Vendita salvata.', 'Chiusura non consentita', 'Operazione non consentita.']);
+  o['chiudi.messaggio'] = await messaggio(page);
+  await pubblica('chiusa', t1);
+  fa('riapri');
+  await vai(page, `/sales/${id}`);
+  await page.locator('#reopen_reason').fill('Rimborso registrato per errore banco 162');
+  await premi(page, page.locator('#reopen-form button'), ['Vendita riaperta.', 'Scrivi il motivo della riapertura.', 'Riapertura non consentita.']);
+  o['riapri.messaggio'] = await messaggio(page);
+  await pubblica('riaperta', t1);
+  fa('cestino');
+  await vai(page, `/sales/${id}`);
+  await premi(page, page.locator('#trash-sale'), ['Vendita spostata nel cestino.', 'Vendita non spostata nel cestino.']);
+  o['cestino.messaggio'] = await messaggio(page);
+  await chiedi('nel-cestino', `/w/${t1}`);
+  fa('ripristina');
+  await vai(page, '/cestino');
+  await premi(page, page.locator(`#restore-sale-${id}`), ['Ripristinato.', 'Vendita non ripristinata.']);
+  o['ripristina.messaggio'] = await messaggio(page);
+  await pubblica('ripristinata', t1);
+  fa('ricorreggi');
+  const t3 = await correggi('ricorreggi', `${articolo} ricorretto`);
+  await pubblica('ricorretta', t1);
+  await pubblica('ricorretta-corrente', t1, true);
+  await pubblica('ricorretta-nuovo', t3, true);
+}
+
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto, 'garanzia-pubblica': garanziaPubblica,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
@@ -7348,7 +7536,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino', 'vendite-elimina']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino', 'vendite-elimina', 'garanzia-pubblica']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

@@ -65,6 +65,8 @@ type Vendite interface {
 		fai func(vendite.RevisioneDocumento) ([]byte, error)) (vendite.Documento, error)
 	// La pagina della garanzia del QR, sulla faccia pubblica (slice 161, garanzia_pubblica.go).
 	PaginaGaranzia(ctx context.Context, token string, c audit.Contesto) (vendite.PaginaGaranzia, error)
+	// La versione aggiornata /w/{token}/current (slice 162, garanzia_pubblica.go).
+	VersioneCorrente(ctx context.Context, token string, c audit.Contesto) (vendite.PaginaGaranzia, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.

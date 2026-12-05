@@ -866,6 +866,7 @@ body:has(.gs-viewer-frame:target){overflow:hidden;}
 .garanzia-non-attiva { background: #fee2e2; color: #991b1b; }
 .garanzia-sostituita { margin-top: 1rem; border-left: 4px solid #d97706; background: #fffbeb; padding: 1rem; }
 .garanzia-sostituita p { margin: 0; }
+.garanzia-corrente { display: inline-block; margin-top: .5rem; color: inherit; text-decoration: underline; }
 .garanzia-riquadro { margin-top: 1rem; border: 1px solid #e7e5e4; border-radius: .75rem; background: #fff; padding: 1rem; }
 .garanzia-riquadro h2 { margin: 0 0 .5rem; font-size: 1rem; font-weight: 400; color: #78716c; }
 .garanzia-riquadro p { margin: 0; padding: .25rem 0; overflow-wrap: anywhere; }

@@ -82,7 +82,7 @@ func TestPaginaGaranzia(t *testing.T) {
 			VenditoreRagioneSociale: ptr("Negozio Prova S.r.l."), VenditoreIndirizzo: ptr("Via Inventata 1"), VenditoreCAP: ptr("00000"),
 			VenditoreCitta: ptr("Paese di Prova"), VenditoreProvincia: ptr("PR"), VenditoreEmail: ptr("negozio@example.test"),
 			VenditoreEmailVendite: ptr("vendite@example.test"), VenditoreTelefono: ptr("000 000"), VenditorePartitaIVA: ptr("00000000000"),
-			Condizioni: "Condizioni di garanzia inventate."}
+			Condizioni: "Condizioni di garanzia inventate.", CorrenteAperta: true}
 		if !reflect.DeepEqual(g, atteso) {
 			t.Errorf("revisione %d:\n%+v\natteso\n%+v", c.n, g, atteso)
 		}
@@ -107,7 +107,7 @@ func TestPaginaGaranziaSoloCampiPubblici(t *testing.T) {
 		nomi = append(nomi, tipo.Field(i).Name)
 	}
 	slices.Sort(nomi)
-	attesi := []string{"AcquirenteNome", "Codice", "Condizioni", "DataChiusura", "DataVendita", "Descrizione", "GaranziaAl",
+	attesi := []string{"AcquirenteNome", "Codice", "Condizioni", "CorrenteAperta", "DataChiusura", "DataVendita", "Descrizione", "GaranziaAl",
 		"GaranziaDal", "MesiGaranzia", "NumeroRevisione", "NumeroSerie", "StatoGaranzia", "StatoVendita", "Sostituita",
 		"VenditoreCAP", "VenditoreCitta", "VenditoreEmail", "VenditoreEmailVendite", "VenditoreIndirizzo", "VenditoreNome",
 		"VenditorePartitaIVA", "VenditoreProvincia", "VenditoreRagioneSociale", "VenditoreTelefono"}

@@ -33,7 +33,10 @@ import (
 //     volta per revisione, indirizzo e FinestraRigaGaranzia; ogni rifiuto scrive sempre la sua;
 //   - ogni rifiuto è ErrGaranziaNonDisponibile; un guasto è il suo errore. Nessun errore porta il token (nelle query va
 //     solo l'impronta) e l'audit non porta né il token né l'impronta.
-// La versione aggiornata (/current, con il link «Consulta la versione corrente») è della 162, le foto della 163.
+// La versione aggiornata /w/<token>/current (slice 162, VEN-22; VersioneCorrente) parte dalla revisione del token, con la
+// stessa riga d'audit e la stessa finestra, e mostra la corrente della vendita solo se è sigillata, non revocata e non
+// scaduta (queryCorrente): revocata o scaduta la corrente, le /current di tutti i QR della vendita sono chiuse e la pagina
+// di ogni QR resta, senza la corrente aperta (VEN-26, effetto pubblico della revoca). Le foto sono della 163.
 
 // ErrGaranziaNonDisponibile: token di forma sbagliata o che non c'è, revisione non sigillata, revocata o scaduta, vendita
 // nel cestino o eliminata (:error di get_public_revision/2).
@@ -63,6 +66,10 @@ type PaginaGaranzia struct {
 	StatoGaranzia   string  // GaranziaValida, GaranziaTerminata, GaranziaNonAttiva
 	StatoVendita    string  // lo stato di adesso della vendita
 	DataChiusura    *string // closed_on: la data della chiusura, nil se non è chiusa
+	// CorrenteAperta: la revisione corrente della vendita (la sigillata più alta) non è revocata né scaduta, quindi la
+	// versione aggiornata /current si apre (current non nil di get_public_revision/2; slice 162). Un sì o no, mai il
+	// token della corrente.
+	CorrenteAperta bool
 
 	VenditoreNome                                             string
 	VenditoreRagioneSociale, VenditoreIndirizzo, VenditoreCAP *string
@@ -128,48 +135,104 @@ func FormaToken(token string) bool {
 	return true
 }
 
-// queryGaranzia è public_revision/1 con current_revision/2 in un solo pezzo SQL: la revisione dell'impronta, sigillata,
-// non revocata, non scaduta, della vendita fuori dal cestino, con lo stato e la data di chiusura di adesso della vendita e
-// il numero della revisione sigillata più alta.
-const queryGaranzia = `SELECT r.id, r.numero_revisione, r.anno_documento, r.numero_documento, r.data_vendita, r.descrizione,
+// colonneGaranzia sono le colonne della proiezione pubblica (public_projection/3), della revisione r e della vendita v, con
+// il numero della revisione sigillata più alta (current_revision/2, per Sostituita) e l'id della vendita. Sta in
+// queryGaranzia e queryCorrente così com'è, senza le tabelle: ogni pezzo SQL ha la sua vendita filtrata (D-138).
+const colonneGaranzia = `r.id, r.numero_revisione, r.anno_documento, r.numero_documento, r.data_vendita, r.descrizione,
 	r.numero_serie, r.acquirente_nome, r.mesi_garanzia, r.garanzia_dal, r.garanzia_al, r.venditore_nome,
 	r.venditore_ragione_sociale, r.venditore_indirizzo, r.venditore_cap, r.venditore_citta, r.venditore_provincia,
 	r.venditore_email, r.venditore_email_vendite, r.venditore_telefono, r.venditore_partita_iva, r.condizioni_garanzia,
-	v.stato, v.data_chiusura,
+	v.stato, v.data_chiusura, `
+
+// queryGaranzia è public_revision/1 con current_revision/2 in un solo pezzo SQL: la revisione dell'impronta, sigillata,
+// non revocata, non scaduta, della vendita fuori dal cestino, con lo stato e la data di chiusura di adesso della vendita e
+// il numero della revisione sigillata più alta.
+const queryGaranzia = `SELECT ` + colonneGaranzia + `
 	(SELECT max(x.numero_revisione) FROM revisioni_vendite x JOIN sigilli_revisioni_vendite y ON y.revisione_vendita_id = x.id
-		WHERE x.vendita_id = r.vendita_id)
+		WHERE x.vendita_id = r.vendita_id), r.vendita_id
 	FROM revisioni_vendite r
 	JOIN vendite v ON v.id = r.vendita_id
 	JOIN sigilli_revisioni_vendite s ON s.revisione_vendita_id = r.id
 	WHERE r.hash_token_pubblico = ? AND v.cancellata_il IS NULL AND r.token_pubblico_scade_il > ?
 	AND NOT EXISTS (SELECT 1 FROM revoche_revisioni_vendite k WHERE k.revisione_vendita_id = r.id)`
 
-// leggiGaranzia legge la proiezione della revisione dell'impronta ad adesso, con lo stato della garanzia sul giorno oggi;
-// dà anche l'id della revisione. ErrGaranziaNonDisponibile se non si dà.
-func leggiGaranzia(ctx context.Context, q interrogatore, impronta []byte, adesso, oggi string) (PaginaGaranzia, int64, error) {
+// queryCorrente è current_revision/2 con current_public_revision/2 (slice 162): la revisione sigillata più alta della
+// vendita, solo se non è revocata e non è scaduta (nessun ripiego su una revisione più vecchia: revocata o scaduta la
+// corrente, la versione aggiornata è chiusa per tutti i QR della vendita, VEN-26), della vendita fuori dal cestino.
+const queryCorrente = `SELECT ` + colonneGaranzia + `
+	(SELECT max(x.numero_revisione) FROM revisioni_vendite x JOIN sigilli_revisioni_vendite y ON y.revisione_vendita_id = x.id
+		WHERE x.vendita_id = r.vendita_id), r.vendita_id
+	FROM revisioni_vendite r
+	JOIN vendite v ON v.id = r.vendita_id
+	JOIN sigilli_revisioni_vendite s ON s.revisione_vendita_id = r.id
+	WHERE r.vendita_id = ? AND v.cancellata_il IS NULL AND r.token_pubblico_scade_il > ?
+	AND r.numero_revisione = (SELECT max(x.numero_revisione) FROM revisioni_vendite x
+		JOIN sigilli_revisioni_vendite y ON y.revisione_vendita_id = x.id WHERE x.vendita_id = r.vendita_id)
+	AND NOT EXISTS (SELECT 1 FROM revoche_revisioni_vendite k WHERE k.revisione_vendita_id = r.id)`
+
+// leggiProiezione legge una riga di queryGaranzia o queryCorrente: la proiezione con lo stato della garanzia sul giorno
+// oggi, l'id della revisione e quello della vendita. ErrGaranziaNonDisponibile se la riga non c'è.
+func leggiProiezione(riga *sql.Row, oggi string) (PaginaGaranzia, int64, int64, error) {
 	var g PaginaGaranzia
-	var rev, anno, numero, ultima int64
-	err := q.QueryRowContext(ctx, queryGaranzia, impronta, adesso).Scan(&rev, &g.NumeroRevisione, &anno, &numero, &g.DataVendita,
+	var rev, anno, numero, ultima, vendita int64
+	err := riga.Scan(&rev, &g.NumeroRevisione, &anno, &numero, &g.DataVendita,
 		&g.Descrizione, &g.NumeroSerie, &g.AcquirenteNome, &g.MesiGaranzia, &g.GaranziaDal, &g.GaranziaAl, &g.VenditoreNome,
 		&g.VenditoreRagioneSociale, &g.VenditoreIndirizzo, &g.VenditoreCAP, &g.VenditoreCitta, &g.VenditoreProvincia,
 		&g.VenditoreEmail, &g.VenditoreEmailVendite, &g.VenditoreTelefono, &g.VenditorePartitaIVA, &g.Condizioni,
-		&g.StatoVendita, &g.DataChiusura, &ultima)
+		&g.StatoVendita, &g.DataChiusura, &ultima, &vendita)
 	if errors.Is(err, sql.ErrNoRows) {
-		return PaginaGaranzia{}, 0, ErrGaranziaNonDisponibile
+		return PaginaGaranzia{}, 0, 0, ErrGaranziaNonDisponibile
 	}
 	if err != nil {
-		return PaginaGaranzia{}, 0, err
+		return PaginaGaranzia{}, 0, 0, err
 	}
 	g.Codice = CodiceDocumento(&anno, &numero)
 	g.Sostituita = g.NumeroRevisione < ultima
 	g.StatoGaranzia = statoGaranziaDi(g.StatoVendita, g.GaranziaAl, oggi)
-	return g, rev, nil
+	return g, rev, vendita, nil
 }
 
-// PaginaGaranzia è get_public_revision/2 per il token del percorso, con il contesto della richiesta (attore «public» e
-// indirizzo): la proiezione pubblica della revisione, oppure ErrGaranziaNonDisponibile, o l'errore del database (anche la
-// riga d'audit che non si scrive). In ogni caso nessun errore porta il token, e niente esce senza la riga dovuta.
+// leggiGaranzia legge ad adesso la proiezione della revisione dell'impronta e, nella stessa transazione, quella della
+// corrente della sua vendita (nil se la corrente è revocata o scaduta), con lo stato della garanzia sul giorno oggi e
+// CorrenteAperta; dà anche l'id della revisione dell'impronta. ErrGaranziaNonDisponibile se la revisione del token non si
+// dà.
+func leggiGaranzia(ctx context.Context, q interrogatore, impronta []byte, adesso, oggi string) (PaginaGaranzia, *PaginaGaranzia, int64, error) {
+	g, rev, vendita, err := leggiProiezione(q.QueryRowContext(ctx, queryGaranzia, impronta, adesso), oggi)
+	if err != nil {
+		return PaginaGaranzia{}, nil, 0, err
+	}
+	c, _, _, err := leggiProiezione(q.QueryRowContext(ctx, queryCorrente, vendita, adesso), oggi)
+	switch {
+	case errors.Is(err, ErrGaranziaNonDisponibile):
+		return g, nil, rev, nil
+	case err != nil:
+		return PaginaGaranzia{}, nil, 0, err
+	}
+	g.CorrenteAperta, c.CorrenteAperta = true, true
+	return g, &c, rev, nil
+}
+
+// PaginaGaranzia è get_public_revision/2 con document/3 :original per il token del percorso, con il contesto della
+// richiesta (attore «public» e indirizzo): la proiezione pubblica della revisione del token, oppure
+// ErrGaranziaNonDisponibile, o l'errore del database (anche la riga d'audit che non si scrive). In ogni caso nessun errore
+// porta il token, e niente esce senza la riga dovuta.
 func (v *Vendite) PaginaGaranzia(ctx context.Context, token string, c audit.Contesto) (PaginaGaranzia, error) {
+	return v.garanzia(ctx, token, c, false)
+}
+
+// VersioneCorrente è get_public_revision/2 con document/3 :current (slice 162, VEN-22): dal token del percorso, la
+// proiezione della revisione corrente della vendita (la sigillata più alta, non revocata, non scaduta). La riga d'audit è
+// quella della pagina del token, con la stessa finestra della D-160, come lo standalone: get_public_revision/2 scrive
+// sale.public_viewed della revisione del token prima che document/3 scelga. Se il token è buono ma la corrente è chiusa,
+// la riga «vista» resta e la risposta è ErrGaranziaNonDisponibile. Il token della corrente non esce mai: la proiezione non
+// lo ha.
+func (v *Vendite) VersioneCorrente(ctx context.Context, token string, c audit.Contesto) (PaginaGaranzia, error) {
+	return v.garanzia(ctx, token, c, true)
+}
+
+// garanzia legge la pagina del token (corrente false) o la sua versione aggiornata (corrente true), con la riga d'audit
+// della pagina del token nella stessa transazione.
+func (v *Vendite) garanzia(ctx context.Context, token string, c audit.Contesto, corrente bool) (PaginaGaranzia, error) {
 	forma := FormaToken(token)
 	var impronta []byte
 	var fin *finestraRiga
@@ -177,7 +240,8 @@ func (v *Vendite) PaginaGaranzia(ctx context.Context, token string, c audit.Cont
 		impronta = ImprontaToken(token)
 		// La finestra della D-160 si prende prima della transazione (lo stesso ordine per tutti: niente stalli con la
 		// connessione di scrittura) e tiene insieme controllo e scrittura: due aperture insieme scrivono una riga sola.
-		// La chiave è l'impronta, che vale una revisione (hash_token_pubblico è UNIQUE).
+		// La chiave è l'impronta, che vale una revisione (hash_token_pubblico è UNIQUE): pagina e versione aggiornata
+		// dello stesso token scrivono la stessa riga e dividono la finestra.
 		fin = v.righeGaranzia.prendi(chiaveRigaGaranzia{impronta: string(impronta), ip: c.IP}, v.o.Adesso())
 		defer v.righeGaranzia.lascia(fin)
 		fin.mu.Lock()
@@ -189,10 +253,10 @@ func (v *Vendite) PaginaGaranzia(ctx context.Context, token string, c audit.Cont
 	}
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
 	adesso := v.o.Adesso()
-	g, rev := PaginaGaranzia{}, int64(0)
+	g, cor, rev := PaginaGaranzia{}, (*PaginaGaranzia)(nil), int64(0)
 	err = ErrGaranziaNonDisponibile
 	if forma {
-		g, rev, err = leggiGaranzia(ctx, tx, impronta, adesso.UTC().Format(db.FormatoIstante), clock.DataDi(adesso).String())
+		g, cor, rev, err = leggiGaranzia(ctx, tx, impronta, adesso.UTC().Format(db.FormatoIstante), clock.DataDi(adesso).String())
 	}
 	switch {
 	case errors.Is(err, ErrGaranziaNonDisponibile):
@@ -206,8 +270,18 @@ func (v *Vendite) PaginaGaranzia(ctx context.Context, token string, c audit.Cont
 	case err != nil:
 		return PaginaGaranzia{}, err
 	}
+	// La risposta: la pagina del token, o la corrente (document/3: {:ok, original, current} con current nil è il rifiuto).
+	esito := func() (PaginaGaranzia, error) {
+		switch {
+		case !corrente:
+			return g, nil
+		case cor == nil:
+			return PaginaGaranzia{}, ErrGaranziaNonDisponibile
+		}
+		return *cor, nil
+	}
 	if nellaFinestraGaranzia(fin.scritta, adesso) {
-		return g, nil // la riga di questa revisione e di questo indirizzo c'è già (D-160); la transazione non ha scritto
+		return esito() // la riga di questa revisione e di questo indirizzo c'è già (D-160); la transazione non ha scritto
 	}
 	if err := v.reg.Scrivi(ctx, tx, c, "sale.public_viewed", "sale_revision", rev, "ok",
 		map[string]any{"revision": g.NumeroRevisione}); err != nil {
@@ -217,7 +291,7 @@ func (v *Vendite) PaginaGaranzia(ctx context.Context, token string, c audit.Cont
 		return PaginaGaranzia{}, err
 	}
 	fin.scritta = adesso
-	return g, nil
+	return esito()
 }
 
 // FinestraRigaGaranzia è la finestra della D-160: una riga sale.public_viewed per revisione e indirizzo ogni 15 minuti,

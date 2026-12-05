@@ -1,6 +1,6 @@
 {{define "garanzia"}}{{template "testa" .}}{{with .Dati}}<main class="garanzia">
 {{/* public_sale_html/show.html.heex dello standalone (go-baseline), VEN-21 e VEN-23 (slice 161): il certificato della
-revisione del token, con gli id dello standalone. Il link «Consulta la versione corrente» è della 162, le foto della 163.
+revisione del token, con gli id dello standalone; il link «Consulta la versione corrente» dalla 162 (VEN-22), le foto della 163.
 Descrizione e condizioni stanno attaccate ai tag (il testo va a capo dove l'ha scritto il negozio). */}}<article id="public-warranty" class="garanzia-scheda">
 <p id="sale-public-shop" class="garanzia-negozio">{{.Negozio}}</p>
 <h1>Certificato di garanzia</h1>
@@ -9,7 +9,8 @@ Descrizione e condizioni stanno attaccate ai tag (il testo va a capo dove l'ha s
 {{if .Sostituita}}<aside id="replaced-notice" class="garanzia-sostituita">
 <strong>Versione sostituita</strong>
 <p>Questo documento conserva i dati originali.</p>
-</aside>
+{{with .LinkCorrente}}<a class="garanzia-corrente" href="{{.}}">Consulta la versione corrente</a>
+{{end}}</aside>
 {{end}}<section class="garanzia-riquadro">
 <h2>Oggetto</h2>
 <div class="garanzia-riga"><span class="garanzia-etichetta">Descrizione</span> <span id="sale-public-item" class="garanzia-testo">{{.Descrizione}}</span></div>
