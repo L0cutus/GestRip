@@ -82,7 +82,7 @@ func TestPaginaGaranzia(t *testing.T) {
 			VenditoreRagioneSociale: ptr("Negozio Prova S.r.l."), VenditoreIndirizzo: ptr("Via Inventata 1"), VenditoreCAP: ptr("00000"),
 			VenditoreCitta: ptr("Paese di Prova"), VenditoreProvincia: ptr("PR"), VenditoreEmail: ptr("negozio@example.test"),
 			VenditoreEmailVendite: ptr("vendite@example.test"), VenditoreTelefono: ptr("000 000"), VenditorePartitaIVA: ptr("00000000000"),
-			Condizioni: "Condizioni di garanzia inventate.", CorrenteAperta: true}
+			Condizioni: "Condizioni di garanzia inventate.", CorrenteAperta: true, PosizioniFoto: []int64{1}}
 		if !reflect.DeepEqual(g, atteso) {
 			t.Errorf("revisione %d:\n%+v\natteso\n%+v", c.n, g, atteso)
 		}
@@ -108,7 +108,7 @@ func TestPaginaGaranziaSoloCampiPubblici(t *testing.T) {
 	}
 	slices.Sort(nomi)
 	attesi := []string{"AcquirenteNome", "Codice", "Condizioni", "CorrenteAperta", "DataChiusura", "DataVendita", "Descrizione", "GaranziaAl",
-		"GaranziaDal", "MesiGaranzia", "NumeroRevisione", "NumeroSerie", "StatoGaranzia", "StatoVendita", "Sostituita",
+		"GaranziaDal", "MesiGaranzia", "NumeroRevisione", "NumeroSerie", "PosizioniFoto", "StatoGaranzia", "StatoVendita", "Sostituita",
 		"VenditoreCAP", "VenditoreCitta", "VenditoreEmail", "VenditoreEmailVendite", "VenditoreIndirizzo", "VenditoreNome",
 		"VenditorePartitaIVA", "VenditoreProvincia", "VenditoreRagioneSociale", "VenditoreTelefono"}
 	slices.Sort(attesi)
@@ -446,7 +446,7 @@ func TestRigheGaranziaConcorrenti(t *testing.T) {
 // Le finestre delle righe in memoria si tolgono quando sono finite e nessuno le usa (al più una volta al minuto), così
 // i token inventati di chi prova a caso non restano in memoria.
 func TestFinestreGaranziaPulite(t *testing.T) {
-	f := nuoveFinestreRighe()
+	f := nuoveFinestreRighe[chiaveRigaGaranzia](FinestraRigaGaranzia)
 	adesso := time.Date(2026, 11, 21, 9, 0, 0, 0, time.UTC)
 	for i := range 5 {
 		v := f.prendi(chiaveRigaGaranzia{impronta: hex.EncodeToString([]byte{byte(i)}), ip: "x"}, adesso)

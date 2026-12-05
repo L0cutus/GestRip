@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/L0cutus/gestrip/internal/clientip"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
@@ -23,7 +24,8 @@ import (
 //     striscia dello stato (verde, gialla, rossa: warranty_banner/1), «Versione sostituita — Questo documento conserva i dati
 //     originali.» se la revisione è sostituita, con il link «Consulta la versione corrente» se la corrente è aperta, l'oggetto
 //     (descrizione, «Riferimento» se c'è, acquirente, mesi), le condizioni, i contatti del venditore (le righe vuote non si
-//     scrivono, il telefono come tel: senza spazi, l'email delle vendite se non è vuota) e il piè. Le foto sono della 163;
+//     scrivono, il telefono come tel: senza spazi, l'email delle vendite se non è vuota) e il piè; dalla 163 la griglia
+//     delle foto, e le foto stesse su /photos/{posizione} (immagineGaranzia);
 //   - ogni rifiuto, per qualunque motivo (anche un guasto: lo standalone, con la transazione annullata, risponde lo stesso
 //     404), è il 404 «Documento non disponibile» di RifiutoPubblico (risposta E del piano T4.13), identico al byte; il limite
 //     ai tentativi lo conta nella famiglia /w (limiti.go). Un guasto lascia anche una riga fissa nel registro
@@ -34,6 +36,10 @@ const (
 	patternGaranzia = "GET " + percorsoPubblicoGaranzia + "{token}"
 	// patternCorrente è la rotta della versione aggiornata (slice 162): la pagina più «/current».
 	patternCorrente = patternGaranzia + "/current"
+	// patternFotoGaranzia e patternFotoCorrente sono le foto della pagina e della versione aggiornata (slice 163), come
+	// /w/:token/photos/:position e /w/:token/current/photos/:position dello standalone.
+	patternFotoGaranzia = patternGaranzia + "/photos/{posizione}"
+	patternFotoCorrente = patternCorrente + "/photos/{posizione}"
 	// robotsGaranzia è x-robots-tag di page_headers/1.
 	robotsGaranzia = "noindex, nofollow"
 )
@@ -56,7 +62,14 @@ type datiGaranzia struct {
 	Indirizzo    string // "" senza
 	Telefono     string // "" senza
 	HrefTelefono template.HTMLAttr
-	Email        string // seller_email/1, "" senza
+	Email        string            // seller_email/1, "" senza
+	Foto         []fotoDellaPagina // token_photos/3 (slice 163): niente riquadro se è vuota
+}
+
+// fotoDellaPagina è una foto della griglia: la posizione e il link (href e src), con il token della pagina.
+type fotoDellaPagina struct {
+	Posizione int64
+	Link      string
 }
 
 // presenteGaranzia è present?/1 di PublicSaleHTML: il valore c'è e non è vuoto ("" altrimenti).
@@ -78,18 +91,26 @@ func strisciaGaranzia(g vendite.PaginaGaranzia) (string, string) {
 	return "❌ Vendita " + vendite.ParolaStatoVendita(g.StatoVendita) + " — garanzia non attiva", "garanzia-non-attiva"
 }
 
-// datiDellaGaranzia scrive la pagina dalla proiezione pubblica; token è quello del percorso della pagina originale, ""
-// sulla versione aggiornata. Il link «Consulta la versione corrente» c'è solo sulla pagina di una revisione sostituita con
-// la corrente aperta (current_href con :if={@sale.replaced}): l'href ha il token della pagina, mai quello della corrente.
-func datiDellaGaranzia(g vendite.PaginaGaranzia, token string) datiGaranzia {
+// datiDellaGaranzia scrive la pagina dalla proiezione pubblica; token è quello del percorso, corrente dice se è la
+// versione aggiornata. Il link «Consulta la versione corrente» c'è solo sulla pagina di una revisione sostituita con la
+// corrente aperta (current_href con :if={@sale.replaced}): l'href ha il token della pagina, mai quello della corrente. Le
+// foto (token_photos/3, slice 163) hanno il token del percorso, con /current/photos/ sulla versione aggiornata.
+func datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) datiGaranzia {
 	d := datiGaranzia{Negozio: g.VenditoreNome, Documento: "Documento " + g.Codice + " · acquisto del " + giornoOVuoto(&g.DataVendita),
 		Sostituita: g.Sostituita, Descrizione: g.Descrizione, Riferimento: presenteGaranzia(g.NumeroSerie), Acquirente: g.AcquirenteNome,
 		Mesi: strconv.FormatInt(g.MesiGaranzia, 10) + " mesi", Condizioni: g.Condizioni,
 		RagioneSoc: presenteGaranzia(g.VenditoreRagioneSociale), PartitaIVA: presenteGaranzia(g.VenditorePartitaIVA),
 		Indirizzo: presenteGaranzia(g.VenditoreIndirizzo), Telefono: presenteGaranzia(g.VenditoreTelefono), Email: g.EmailVenditore()}
 	d.Striscia, d.ClasseStato = strisciaGaranzia(g)
-	if g.Sostituita && g.CorrenteAperta && token != "" {
+	if g.Sostituita && g.CorrenteAperta && !corrente {
 		d.LinkCorrente = percorsoPubblicoGaranzia + token + "/current"
+	}
+	foto := percorsoPubblicoGaranzia + token + "/photos/"
+	if corrente {
+		foto = percorsoPubblicoGaranzia + token + "/current/photos/"
+	}
+	for _, p := range g.PosizioniFoto {
+		d.Foto = append(d.Foto, fotoDellaPagina{Posizione: p, Link: foto + strconv.FormatInt(p, 10)})
 	}
 	if d.Telefono != "" {
 		// telephone/1: «tel:» e il numero senza spazi. html/template non lascia passare lo schema tel: in un href.
@@ -120,9 +141,9 @@ func (f *facciaWeb) documentoGaranzia(w http.ResponseWriter, r *http.Request, co
 		return
 	}
 	token := r.PathValue("token")
-	leggi, link := f.vendite.PaginaGaranzia, token
+	leggi := f.vendite.PaginaGaranzia
 	if corrente {
-		leggi, link = f.vendite.VersioneCorrente, ""
+		leggi = f.vendite.VersioneCorrente
 	}
 	g, err := leggi(r.Context(), token, contestoCliente(r))
 	switch {
@@ -132,12 +153,53 @@ func (f *facciaWeb) documentoGaranzia(w http.ResponseWriter, r *http.Request, co
 		f.registro.Error("pagina della garanzia non letta")
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
-		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g, link))
+		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g, token, corrente))
 	}
 }
 
-// registraGaranzie registra le pagine pubbliche delle vendite sulla faccia pubblica.
+// fotoGaranzia è GET /w/{token}/photos/{posizione} (photo/2, slice 163, VEN-24): la foto della revisione del token.
+func (f *facciaWeb) fotoGaranzia(w http.ResponseWriter, r *http.Request) {
+	f.immagineGaranzia(w, r, false)
+}
+
+// fotoCorrente è GET /w/{token}/current/photos/{posizione} (current_photo/2): la foto della revisione corrente.
+func (f *facciaWeb) fotoCorrente(w http.ResponseWriter, r *http.Request) {
+	f.immagineGaranzia(w, r, true)
+}
+
+// immagineGaranzia è image/3 con media_headers/1: no-store e no-referrer (niente X-Robots-Tag, come lo standalone), il
+// limite delle foto pubbliche (D-122) prima di guardare token o database, poi la foto con il tipo dei byte (send_photo/2).
+// Ogni rifiuto (token, revisione, posizione, file, limite) è il 404 «Documento non disponibile» di RifiutoPubblico,
+// identico al byte; il limite ai tentativi non lo conta (famigliaDiSegmenti esclude le foto). Un errore vuol dire che la
+// riga d'audit non c'è: la pagina 500 senza byte (D-100), con una riga fissa nel registro, senza la causa né il token.
+func (f *facciaWeb) immagineGaranzia(w http.ResponseWriter, r *http.Request, corrente bool) {
+	intestazioniPubbliche(w)
+	if !f.fotoGaranziaConcessa(w, r) {
+		return
+	}
+	if f.vendite == nil {
+		f.registro.Error("foto della garanzia: vendite assenti")
+		Errore(w, r)
+		return
+	}
+	m, err := f.vendite.FotoGaranzia(r.Context(), r.PathValue("token"), r.PathValue("posizione"), corrente, clientip.Di(r))
+	switch {
+	case err != nil:
+		f.registro.Error("foto della garanzia non letta")
+		Errore(w, r)
+	case m == nil:
+		RifiutoPubblico(w, r, rifiutoDocumento, false)
+	default:
+		w.Header().Set("Content-Type", tipoServito(m.Tipo))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(m.Byte)
+	}
+}
+
+// registraGaranzie registra le pagine pubbliche delle vendite e le loro foto sulla faccia pubblica.
 func (f *facciaWeb) registraGaranzie(mux *http.ServeMux) {
 	f.rottaPubblica(mux, patternGaranzia, f.paginaGaranzia)
 	f.rottaPubblica(mux, patternCorrente, f.versioneCorrente)
+	f.rottaPubblica(mux, patternFotoGaranzia, f.fotoGaranzia)
+	f.rottaPubblica(mux, patternFotoCorrente, f.fotoCorrente)
 }

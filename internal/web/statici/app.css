@@ -876,6 +876,10 @@ body:has(.gs-viewer-frame:target){overflow:hidden;}
 .garanzia-riquadro .garanzia-condizioni { white-space: pre-line; font-size: .875rem; padding: 0; }
 .garanzia-riquadro .garanzia-tenue { font-size: .875rem; color: #78716c; }
 .garanzia-contatto { display: block; min-height: 2.5rem; padding: .5rem 0; font-weight: 600; color: #92400e; }
+/* La griglia delle foto (slice 163): due colonne, tre da 640px, foto quadrate (grid-cols-2 sm:grid-cols-3, aspect-square). */
+.garanzia-foto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+@media (min-width: 640px) { .garanzia-foto { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.garanzia-foto img { display: block; aspect-ratio: 1 / 1; width: 100%; object-fit: cover; border: 1px solid #e7e5e4; border-radius: .5rem; }
 .garanzia-piede { margin: 1.5rem 0; text-align: center; font-size: .75rem; color: #78716c; }
 
 /* Il popup «📲 Avvisa cliente» (slice 066), come NoticePopup dello standalone: senza JavaScript una pagina

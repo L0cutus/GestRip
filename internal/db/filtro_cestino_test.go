@@ -225,7 +225,7 @@ var eccezioniFiglieCestino = map[string]eccezioneCestino{
 	"internal/vendite/documento.go:Vendite.leggiDocumento":                  {1, motivoVenditaGiaLetta + " (autorizzata, con la JOIN filtrata)"},
 	"internal/vendite/emissione.go:Vendite.Emetti":                          {1, motivoVenditaGiaLetta + " (la scrittura condizionata dell'emissione)"},
 	"internal/vendite/foto.go:Vendite.RimuoviFoto":                          {1, motivoVenditaGiaLetta + " (statoDi)"},
-	"internal/vendite/foto.go:const queryFotoBozza,queryFotoRev":            {2, motivoVenditaGiaLetta + " (elencoFoto: da fotoPerStato, FotoAllegata, RimuoviFoto dopo statoDi; da leggiDocumento dopo autorizzata)"},
+	"internal/vendite/foto.go:const queryFotoBozza,queryFotoRev":            {2, motivoVenditaGiaLetta + " (elencoFoto: da fotoPerStato, FotoAllegata, RimuoviFoto dopo statoDi; da leggiDocumento dopo autorizzata; da posizioniFoto e fotoDellaGaranzia dopo queryGaranzia o queryCorrente, slice 163)"},
 	"internal/vendite/foto.go:fotoPerStato":                                 {1, motivoVenditaGiaLetta + " (da FotoVisibili dopo statoDi, da dettaglio dopo la sua SELECT)"},
 	"internal/vendite/revoca.go:scriviRevoca":                               {1, motivoVenditaGiaLetta + " (il conto con la JOIN filtrata, poco sopra)"},
 	"internal/vendite/scheda.go:dettaglio":                                  {1, motivoVenditaGiaLetta + " (la SELECT della vendita, poco sopra)"},

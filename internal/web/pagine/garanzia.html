@@ -1,6 +1,7 @@
 {{define "garanzia"}}{{template "testa" .}}{{with .Dati}}<main class="garanzia">
 {{/* public_sale_html/show.html.heex dello standalone (go-baseline), VEN-21 e VEN-23 (slice 161): il certificato della
-revisione del token, con gli id dello standalone; il link «Consulta la versione corrente» dalla 162 (VEN-22), le foto della 163.
+revisione del token, con gli id dello standalone; il link «Consulta la versione corrente» dalla 162 (VEN-22), la griglia delle foto
+dalla 163 (VEN-24: token_photos/3, solo se la revisione ha foto).
 Descrizione e condizioni stanno attaccate ai tag (il testo va a capo dove l'ha scritto il negozio). */}}<article id="public-warranty" class="garanzia-scheda">
 <p id="sale-public-shop" class="garanzia-negozio">{{.Negozio}}</p>
 <h1>Certificato di garanzia</h1>
@@ -18,7 +19,13 @@ Descrizione e condizioni stanno attaccate ai tag (il testo va a capo dove l'ha s
 {{end}}<div class="garanzia-riga"><span class="garanzia-etichetta">Acquirente</span> <span id="sale-public-buyer">{{.Acquirente}}</span></div>
 <div class="garanzia-riga"><span class="garanzia-etichetta">Garanzia</span> <span id="sale-public-months">{{.Mesi}}</span></div>
 </section>
-<section class="garanzia-riquadro">
+{{with .Foto}}<section class="garanzia-riquadro">
+<h2>Foto</h2>
+<div id="public-photos" class="garanzia-foto">
+{{range .}}<a href="{{.Link}}" rel="noopener" target="_blank"><img src="{{.Link}}" alt="Foto {{.Posizione}}" loading="lazy"></a>
+{{end}}</div>
+</section>
+{{end}}<section class="garanzia-riquadro">
 <h2>Condizioni di garanzia</h2>
 <p id="sale-public-terms" class="garanzia-condizioni">{{.Condizioni}}</p>
 </section>

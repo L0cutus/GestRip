@@ -1,0 +1,343 @@
+{
+  "nome": "garanzia-foto",
+  "inventario": [
+    "VEN-24",
+    "VEN-27"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "conteggio:/photos/",
+        "conteggio:/current/photos/",
+        "visibile:public-photos",
+        "attributo:public-photos/a:href",
+        "attributo:public-photos/a:rel",
+        "attributo:public-photos/a:target",
+        "attributo:public-photos/img:src",
+        "attributo:public-photos/img:alt",
+        "attributo:public-photos/img:loading",
+        "attributo:public-photos/img@2:src"
+      ],
+      "atteso": {
+        "codice": "200",
+        "conteggio:/photos/": "2",
+        "conteggio:/current/photos/": "0",
+        "attributo:public-photos/a:href": "/w/{token_vendita}/photos/1",
+        "attributo:public-photos/img:src": "/w/{token_vendita}/photos/1",
+        "attributo:public-photos/img:alt": "Foto 1"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/current",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "conteggio:/photos/",
+        "conteggio:/current/photos/",
+        "visibile:public-photos",
+        "attributo:public-photos/a:href",
+        "attributo:public-photos/a:rel",
+        "attributo:public-photos/a:target",
+        "attributo:public-photos/img:src",
+        "attributo:public-photos/img:alt",
+        "attributo:public-photos/img:loading",
+        "attributo:public-photos/img@2:src"
+      ],
+      "atteso": {
+        "codice": "200",
+        "conteggio:/photos/": "2",
+        "conteggio:/current/photos/": "2",
+        "attributo:public-photos/a:href": "/w/{token_vendita}/current/photos/1",
+        "attributo:public-photos/img:src": "/w/{token_vendita}/current/photos/1",
+        "attributo:public-photos/img:alt": "Foto 1"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "HEAD",
+      "percorso": "/w/{token_vendita}/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": "",
+        "corpo": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/current/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/photos/2",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/photos/01",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/photos/0",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}/current/photos/2",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "HEAD",
+      "percorso": "/w/{token_vendita}/photos/2",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/SINTETICO-banco-garanzia-nessuna-xxxxxxxxxx/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/{token_vendita}A/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/w/corto/current/photos/1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    }
+  ]
+}

@@ -36,7 +36,8 @@ import (
 // La versione aggiornata /w/<token>/current (slice 162, VEN-22; VersioneCorrente) parte dalla revisione del token, con la
 // stessa riga d'audit e la stessa finestra, e mostra la corrente della vendita solo se è sigillata, non revocata e non
 // scaduta (queryCorrente): revocata o scaduta la corrente, le /current di tutti i QR della vendita sono chiuse e la pagina
-// di ogni QR resta, senza la corrente aperta (VEN-26, effetto pubblico della revoca). Le foto sono della 163.
+// di ogni QR resta, senza la corrente aperta (VEN-26, effetto pubblico della revoca). Le foto (slice 163, VEN-24) stanno in
+// garanzia_foto.go.
 
 // ErrGaranziaNonDisponibile: token di forma sbagliata o che non c'è, revisione non sigillata, revocata o scaduta, vendita
 // nel cestino o eliminata (:error di get_public_revision/2).
@@ -49,8 +50,8 @@ const (
 	GaranziaNonAttiva = "inactive"
 )
 
-// PaginaGaranzia è la proiezione pubblica di una revisione (public_projection/3, senza le posizioni delle foto, che sono
-// della 163): i dati fotografati nella revisione, lo stato attuale della vendita e se la revisione è sostituita. Ha solo
+// PaginaGaranzia è la proiezione pubblica di una revisione (public_projection/3, con le posizioni delle foto dalla 163): i
+// dati fotografati nella revisione, lo stato attuale della vendita e se la revisione è sostituita. Ha solo
 // i campi che la pagina può stampare (TestPaginaGaranziaSoloCampiPubblici).
 type PaginaGaranzia struct {
 	Codice          string // V-AAAA-NNNN della revisione
@@ -70,6 +71,9 @@ type PaginaGaranzia struct {
 	// versione aggiornata /current si apre (current non nil di get_public_revision/2; slice 162). Un sì o no, mai il
 	// token della corrente.
 	CorrenteAperta bool
+	// PosizioniFoto sono le posizioni delle foto della revisione mostrata, nell'ordine (public_photo_positions/1, slice 163):
+	// la griglia della pagina viene dalla stessa risposta che dà i byte (FotoGaranzia). Solo i numeri, mai chiavi o nomi.
+	PosizioniFoto []int64
 
 	VenditoreNome                                             string
 	VenditoreRagioneSociale, VenditoreIndirizzo, VenditoreCAP *string
@@ -201,15 +205,35 @@ func leggiGaranzia(ctx context.Context, q interrogatore, impronta []byte, adesso
 	if err != nil {
 		return PaginaGaranzia{}, nil, 0, err
 	}
-	c, _, _, err := leggiProiezione(q.QueryRowContext(ctx, queryCorrente, vendita, adesso), oggi)
+	if g.PosizioniFoto, err = posizioniFoto(ctx, q, rev); err != nil {
+		return PaginaGaranzia{}, nil, 0, err
+	}
+	c, crev, _, err := leggiProiezione(q.QueryRowContext(ctx, queryCorrente, vendita, adesso), oggi)
 	switch {
 	case errors.Is(err, ErrGaranziaNonDisponibile):
 		return g, nil, rev, nil
 	case err != nil:
 		return PaginaGaranzia{}, nil, 0, err
 	}
+	if c.PosizioniFoto, err = posizioniFoto(ctx, q, crev); err != nil {
+		return PaginaGaranzia{}, nil, 0, err
+	}
 	g.CorrenteAperta, c.CorrenteAperta = true, true
 	return g, &c, rev, nil
+}
+
+// posizioniFoto sono le posizioni delle foto della revisione rev, nell'ordine (public_photo_positions/1 con
+// SalePhotos.visible/2 :buyer: la tabella delle foto delle revisioni, mai quella della bozza).
+func posizioniFoto(ctx context.Context, q interrogatore, rev int64) ([]int64, error) {
+	ff, err := elencoFoto(ctx, q, queryFotoRev, rev)
+	if err != nil {
+		return nil, err
+	}
+	var v []int64
+	for _, f := range ff {
+		v = append(v, f.Posizione)
+	}
+	return v, nil
 }
 
 // PaginaGaranzia è get_public_revision/2 con document/3 :original per il token del percorso, con il contesto della
@@ -300,7 +324,12 @@ const FinestraRigaGaranzia = 15 * time.Minute
 
 // nellaFinestraGaranzia: la riga scritta a «scritta» copre adesso. Con l'orologio tornato indietro no (una riga in più).
 func nellaFinestraGaranzia(scritta, adesso time.Time) bool {
-	return !scritta.IsZero() && !adesso.Before(scritta) && adesso.Sub(scritta) < FinestraRigaGaranzia
+	return nellaFinestra(scritta, adesso, FinestraRigaGaranzia)
+}
+
+// nellaFinestra: la riga scritta a «scritta» copre adesso in una finestra lunga durata. Con l'orologio tornato indietro no.
+func nellaFinestra(scritta, adesso time.Time, durata time.Duration) bool {
+	return !scritta.IsZero() && !adesso.Before(scritta) && adesso.Sub(scritta) < durata
 }
 
 // chiaveRigaGaranzia distingue le finestre: l'impronta del token (una revisione) e l'indirizzo.
@@ -318,26 +347,28 @@ type finestraRiga struct {
 	inUso   int
 }
 
-// finestreRighe tiene le finestre aperte; si usa da più goroutine.
-type finestreRighe struct {
+// finestreRighe tiene le finestre aperte, lunghe durata, con le chiavi di tipo K (le pagine della D-160, le foto della
+// D-122); si usa da più goroutine.
+type finestreRighe[K comparable] struct {
 	mu     sync.Mutex
-	voci   map[chiaveRigaGaranzia]*finestraRiga
+	durata time.Duration
+	voci   map[K]*finestraRiga
 	pulito time.Time
 }
 
-func nuoveFinestreRighe() *finestreRighe {
-	return &finestreRighe{voci: map[chiaveRigaGaranzia]*finestraRiga{}}
+func nuoveFinestreRighe[K comparable](durata time.Duration) *finestreRighe[K] {
+	return &finestreRighe[K]{durata: durata, voci: map[K]*finestraRiga{}}
 }
 
 // prendi dà la finestra di k (nuova se non c'è) segnandola in uso, e al più una volta al minuto toglie quelle finite e non
 // in uso (anche quelle dei token inventati, che non si aprono mai).
-func (r *finestreRighe) prendi(k chiaveRigaGaranzia, adesso time.Time) *finestraRiga {
+func (r *finestreRighe[K]) prendi(k K, adesso time.Time) *finestraRiga {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if d := adesso.Sub(r.pulito); d < 0 || d >= time.Minute {
 		r.pulito = adesso
 		for x, v := range r.voci {
-			if v.inUso == 0 && !nellaFinestraGaranzia(v.scritta, adesso) {
+			if v.inUso == 0 && !nellaFinestra(v.scritta, adesso, r.durata) {
 				delete(r.voci, x)
 			}
 		}
@@ -351,14 +382,14 @@ func (r *finestreRighe) prendi(k chiaveRigaGaranzia, adesso time.Time) *finestra
 	return v
 }
 
-func (r *finestreRighe) lascia(v *finestraRiga) {
+func (r *finestreRighe[K]) lascia(v *finestraRiga) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	v.inUso--
 }
 
 // quante conta le finestre tenute (per i test della pulizia).
-func (r *finestreRighe) quante() int {
+func (r *finestreRighe[K]) quante() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return len(r.voci)

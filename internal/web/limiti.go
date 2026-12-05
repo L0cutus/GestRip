@@ -171,21 +171,37 @@ func limitePubblico(l *ratelimit.Limitatore, blocco func(ctx context.Context, ip
 
 // fotoConcessa è il limite delle foto delle pagine pubbliche (D-122, slice 145, solo del Go): ogni
 // richiesta di una foto conta, ratelimit.RichiesteFoto per indirizzo in ratelimit.FinestraFoto. Lo chiama
-// ogni rotta di una foto pubblica (/r, /stato con /foto e /thumb, /artigiano, /lotto) dopo le sue
-// intestazioni e prima di guardare token, firme o database. Oltre il limite la risposta è il 404 «Foto
+// ogni rotta di una foto pubblica (/r, /stato con /foto e /thumb, /artigiano, /lotto; /w con
+// fotoGaranziaConcessa, slice 163) dopo le sue intestazioni e prima di guardare token, firme o database. Oltre il limite la risposta è il 404 «Foto
 // non disponibile» della rotta, identico a quello di una foto che non c'è (come il blocco dei tentativi,
 // D-05): niente byte e nessuna riga d'audit. Il primo rifiuto di un indirizzo lascia una riga nel
 // registro del processo, senza l'indirizzo.
 func (f *facciaWeb) fotoConcessa(w http.ResponseWriter, r *http.Request) bool {
-	passa, primo := f.limiti.Foto(clientip.Di(r))
-	if passa {
+	if f.limiteFotoPassa(r) {
 		return true
-	}
-	if primo {
-		f.registro.Warn("limite delle foto pubbliche raggiunto da un indirizzo")
 	}
 	rispostaFotoPubblica(w, nil)
 	return false
+}
+
+// fotoGaranziaConcessa è fotoConcessa per le foto della garanzia /w (slice 163, D-122 estesa): lo stesso conto per
+// indirizzo, e oltre il limite il loro 404 «Documento non disponibile», identico a quello di una foto che non c'è.
+func (f *facciaWeb) fotoGaranziaConcessa(w http.ResponseWriter, r *http.Request) bool {
+	if f.limiteFotoPassa(r) {
+		return true
+	}
+	RifiutoPubblico(w, r, rifiutoDocumento, false)
+	return false
+}
+
+// limiteFotoPassa conta la richiesta nel limite delle foto pubbliche; il primo rifiuto di un indirizzo lascia la riga nel
+// registro del processo, senza l'indirizzo.
+func (f *facciaWeb) limiteFotoPassa(r *http.Request) bool {
+	passa, primo := f.limiti.Foto(clientip.Di(r))
+	if !passa && primo {
+		f.registro.Warn("limite delle foto pubbliche raggiunto da un indirizzo")
+	}
+	return passa
 }
 
 // registraBlocco è record_block/2: all'inizio di ogni blocco una riga security.attempts_blocked

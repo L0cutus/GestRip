@@ -4145,7 +4145,7 @@ Via del coordinatore del 17/11, tutto approvato:
   `TestRottaGaranziaUgualeAlQR`); sulla interna risponde il 404 di sempre senza righe. Intestazioni no-store,
   no-referrer, `X-Robots-Tag: noindex, nofollow`; ogni rifiuto è `RifiutoPubblico` «Documento non disponibile»,
   identico al byte, e il limite ai tentativi lo conta nella famiglia `/w`. Il registro delle richieste scrive solo il
-  pattern, mai il token. Il link «Consulta la versione corrente» dalla 162 (sezione sotto), le foto della 163.
+  pattern, mai il token. Il link «Consulta la versione corrente» dalla 162, le foto dalla 163 (sezioni sotto).
 - **Da controllare nella 167:** lo standalone (Phoenix) serve anche `/w/<token>/` con la barra finale, il Go dà 404; da
   rivedere per tutte le rotte `/w/` e `/g/`.
 - **Banco, `{token_vendita}`:** il passo `vendita` della catena fa scrivere a `issue_sale` il token in
@@ -4187,6 +4187,44 @@ Via del coordinatore del 17/11, tutto approvato:
   diventa `<token>` (`percorsoErrore`, per tutti gli scenari). Il token si legge dal testo del riquadro
   «Link mostrato una volta:», non si scrive mai (href e percorsi per forma); i rifiuti si leggono con la richiesta del
   contesto, così i 404 col token nel percorso non finiscono in `pagina.risposte-errore`.
+
+## Vendite: le foto pubbliche della garanzia e la scadenza del link (slice 163, VEN-24, VEN-25)
+
+- **Dove:** `FotoGaranzia` in `internal/vendite/garanzia_foto.go`; `immagineGaranzia`, `patternFotoGaranzia` e
+  `patternFotoCorrente` in `internal/web/garanzia_pubblica.go`; la griglia in `pagine/garanzia.html`. Chi decide: **lo
+  standalone** (`read_public_photo/4`, `SalePhotos.read_public/5`, `visible/2` con `:buyer`, `public_photo_positions/1`,
+  `PublicSaleController.image/3`, `token_photos/3`), più le D-100 e D-122 estese (risposta F del piano T4.13).
+- **Rotte:** `GET /w/{token}/photos/{posizione}` e `GET /w/{token}/current/photos/{posizione}`, solo sulla faccia pubblica.
+  Ogni lettura ricontrolla token e revisione con **le stesse query** della pagina e della corrente (`queryGaranzia`,
+  `queryCorrente`: sigillo, revoca, scadenza, cestino), in una transazione di sola lettura; la foto è fra quelle della
+  **revisione** (`foto_revisioni_vendite`, mai `foto_vendite` della bozza), alla posizione scritta come `to_string/1`
+  (`allaPosizione`: «01», «+1», «0» sono il rifiuto). I byte si leggono fuori dalla transazione; un file guasto è un
+  rifiuto; il tipo è quello dei byte (`media.TipoImmagine`, senza il ripiego sul tipo della riga).
+- **Risposte:** 200 con il tipo dei byte, `no-store` e `no-referrer`, **senza** `X-Robots-Tag` (`media_headers/1`); ogni
+  rifiuto è `RifiutoPubblico(…, rifiutoDocumento, false)`, identico al byte; il limite ai tentativi non conta le foto
+  (`famigliaDiSegmenti`). Oltre il limite delle foto (D-122, `fotoGaranziaConcessa`, stesso conto di `fotoConcessa`) lo
+  stesso 404, senza riga. **Un errore** (la riga d'audit che non si scrive, il database, l'archivio assente) è la pagina
+  500 senza byte (D-100), con la riga fissa «foto della garanzia non letta» nel registro.
+- **Audit, come lo standalone ma con la D-122:** `sale.public_photo_viewed` (`sale_revision`, id della revisione
+  **servita**, `{"position": N}`) o `sale.public_photo_denied` (`sale_revision`, `unknown`, `{}`), attore `public`
+  **senza indirizzo** (lo standalone passa `%{actor: "public"}` alle foto). La riga si scrive prima di dare i byte. Finestra
+  di 15 minuti in memoria (`FinestraRigaFotoGaranzia` = `buste.FinestraRigaFoto`, tenute uguali da `TestRotteFotoGaranzia`):
+  una riga «viewed» per revisione servita, posizione e indirizzo; **una riga «denied» per indirizzo**, qualunque token o
+  posizione (la riga dice solo `unknown`). La finestra delle pagine (D-160) è un'altra: `finestreRighe` è generica sulla
+  chiave, con la sua durata.
+- **Griglia della pagina:** `PosizioniFoto` nella proiezione (dalla stessa tabella dei byte); il riquadro «Foto» con
+  `#public-photos` sta fra l'oggetto e le condizioni solo se la revisione ha foto; i link hanno il token del percorso,
+  con `/current/photos/` sulla versione aggiornata (mai il token della corrente).
+- **Scadenza (VEN-25):** chiusa all'istante esatto `token_pubblico_scade_il` su pagina, corrente, foto e foto della
+  corrente (`TestScadenzaLinkGaranzia`); il PDF dalla 157.
+- **Test che toccano le revisioni sigillate:** `mettiFotoRevisione` (test di `internal/vendite`) toglie e rimette il
+  trigger `foto_revisioni_vendite_solo_aperte` per scrivere una correzione con foto diverse dalla revisione di prima, che
+  nessun programma scrive.
+- **Banco:** scenario HTTP `garanzia-foto` (`{token_vendita}`): griglia della pagina e della corrente (numero di link,
+  `href`, `src`, `alt`), foto 1 (codice, lunghezza, dimensioni, intestazioni; mai il corpo), HEAD, rifiuti (posizioni che
+  non ci sono o scritte in un altro modo, token inventati). Le righe d'audit delle foto non si confrontano (D-122: il Go ne
+  scrive meno).
+- **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Garanzia|FinestreGaranzia' ./internal/vendite/ ./internal/web/`.
 
 ## Documenti PDF (slice 042)
 

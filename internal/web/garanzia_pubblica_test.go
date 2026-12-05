@@ -14,6 +14,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/media"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
 	"github.com/L0cutus/gestrip/internal/stampe"
 	"github.com/L0cutus/gestrip/internal/vendite"
@@ -29,6 +30,7 @@ type provaGaranzia struct {
 	v                 *vendite.Vendite
 	o                 *clock.Finto
 	reg               *registroSicuro
+	archivio          *media.Archivio // le foto delle vendite (slice 163)
 }
 
 var chiGaranzia = audit.Contesto{Attore: "titolare@example.test"}
@@ -53,7 +55,8 @@ func facceGaranzia(t *testing.T) provaGaranzia {
 		'0423 000 000', 'IT00000000000', 'CFNEGOZIOINVENTATO', ?, ?, ?)`,
 		"Condizioni inventate.\nSeconda riga <b>non</b> grassetto.", "2026-11-01T09:00:00.000000Z", "2026-11-01T09:00:00.000000Z")
 	reg := &registroSicuro{}
-	v := vendite.Nuove(d, o)
+	a := media.Nuovo(filepath.Join(t.TempDir(), "media"))
+	v := vendite.Nuove(d, o).ConFoto(a, normalizzaQui{})
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, slog.New(slog.NewTextHandler(reg, nil)), accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti, dd.Vendite = o, ratelimit.Nuovo(o), v
 	dd.IndirizzoPubblico, dd.Configurazione = pubblicoVendite, configProva
@@ -61,7 +64,7 @@ func facceGaranzia(t *testing.T) provaGaranzia {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return provaGaranzia{interna: mustInterna(t, dd), pubblica: pub, d: d, v: v, o: o, reg: reg}
+	return provaGaranzia{interna: mustInterna(t, dd), pubblica: pub, d: d, v: v, o: o, reg: reg, archivio: a}
 }
 
 // emessa crea ed emette una vendita con i campi dati (più quelli minimi) e dà il suo id e l'emissione.

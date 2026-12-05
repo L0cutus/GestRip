@@ -423,6 +423,16 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `docs/SVILUPPO.md` («Schermate del manuale»: `banco manuale` per ultimo, su un'istanza sua). **Raccomandazione:** far
    rifiutare anche al livello browser un'istanza con `manuale_girato`, con un test. Non corretto nella 160.
 
+29. **Il lucchetto della finestra D-160 delle pagine `/w/` non lo prova nessun test (revisione della 163, 05/12/2026).**
+   Il lucchetto `fin.mu` in `garanzia()` (`internal/vendite/garanzia_pubblica.go`) tiene una sola riga
+   `sale.public_viewed` per revisione, indirizzo e 15 minuti anche con aperture simultanee. Toglierlo non fa fallire
+   nessun test, nemmeno con 50 aperture fatte partire insieme e `-race`: la transazione passa dall'unica connessione di
+   scrittura e `scritta` si segna subito dopo il Commit, quindi oggi il lucchetto è ridondante in pratica, ma non
+   garantito (basta segnare `scritta` più tardi). Per le foto (`rigaFotoGaranzia`) il test c'è dalla 163 e uccide la
+   stessa mutazione. **Raccomandazione:** un gancio solo per i test fra il Commit e la riga che segna `scritta`
+   (nil in produzione, come `provaDopoIlPermesso` della 159), con un test che lo usa; nella 167, che chiude il lato
+   tecnico della T4.13. Non corretto nella 163.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

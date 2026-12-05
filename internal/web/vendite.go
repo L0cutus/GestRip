@@ -67,6 +67,8 @@ type Vendite interface {
 	PaginaGaranzia(ctx context.Context, token string, c audit.Contesto) (vendite.PaginaGaranzia, error)
 	// La versione aggiornata /w/{token}/current (slice 162, garanzia_pubblica.go).
 	VersioneCorrente(ctx context.Context, token string, c audit.Contesto) (vendite.PaginaGaranzia, error)
+	// Le foto della pagina e della versione aggiornata (slice 163, garanzia_pubblica.go); ip solo per le finestre (D-122).
+	FotoGaranzia(ctx context.Context, token, posizione string, corrente bool, ip string) (*vendite.FotoLetta, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.
