@@ -338,6 +338,7 @@ func (f *facciaWeb) registraCliente(mux *http.ServeMux) {
 	f.registraStoriche(mux)
 	f.registraArtigiano(mux)
 	f.registraLottoPubblico(mux)
+	f.registraGaranzie(mux) // la pagina della garanzia /w/ (slice 161)
 	f.registraTelegram(mux)
 	f.registraEmail(mux)
 	f.registraPortaleEPrivacy(mux)

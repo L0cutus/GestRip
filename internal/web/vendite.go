@@ -63,6 +63,8 @@ type Vendite interface {
 	// Il documento di cortesia (slice 157, vendita_documento.go).
 	DocumentoCortesia(ctx context.Context, vendita, revisione int64, token string, c audit.Contesto,
 		fai func(vendite.RevisioneDocumento) ([]byte, error)) (vendite.Documento, error)
+	// La pagina della garanzia del QR, sulla faccia pubblica (slice 161, garanzia_pubblica.go).
+	PaginaGaranzia(ctx context.Context, token string, c audit.Contesto) (vendite.PaginaGaranzia, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.

@@ -42,8 +42,9 @@ type dockerFinto struct {
 	outLavori    string // in suDiProva: la riga del passo dei lavori spenti riuscito
 	errLavori    error
 	errHome      error
-	fotoDoppia   bool // il «container» della vendita salva anche un secondo file nei media
-	chiaroLink   bool // il «container» della decifratura piazza un collegamento al posto del file
+	fotoDoppia   bool    // il «container» della vendita salva anche un secondo file nei media
+	tokenVendita *string // il token che il «container» della vendita scrive (nil: uno buono, slice 161)
+	chiaroLink   bool    // il «container» della decifratura piazza un collegamento al posto del file
 	errImportGo  error
 	guastaReport func(*importer.Report) // nil: report riconciliato e coerente
 	senzaReport  bool
@@ -58,6 +59,8 @@ type dockerFinto struct {
 const (
 	fotoFinta       = "foto normalizzata"
 	chiaveFotoFinta = "5979b8b780d3cae6e50100529998c9e1cf0f630ea724b873a12829bc8b84b7f1" // sha256 di fotoFinta
+	// tokenVenditaFinto è il token che il «container» della vendita scrive (slice 161): 43 caratteri base64url inventati.
+	tokenVenditaFinto = "SINTETICO-banco-token-vendita-finto-xxxxxxx"
 )
 
 const okImportSA = "GR_IMPORT:{\"mode\":\"synthetic\",\"verdict\":\"reconciled\",\"sha256\":\"ab\"}\n"
@@ -122,6 +125,17 @@ func (f *dockerFinto) installa(t *testing.T) {
 			if f.fotoDoppia {
 				f.scrivi(t, filepath.Join(f.n.dir, "media", "altro"), "x")
 			}
+			// Il file del token (slice 161): montato in scrittura, già creato vuoto e privato.
+			if src, ro := montaggio(a, "/catena/token_vendita"); src != p.tokenVendita || ro {
+				t.Errorf("token montato da %q ro=%v", src, ro)
+			} else if st, err := os.Stat(src); err != nil || st.Size() != 0 || st.Mode().Perm() != 0o600 {
+				t.Errorf("file del token prima del passo: %v %v", st, err)
+			}
+			tk := tokenVenditaFinto
+			if f.tokenVendita != nil {
+				tk = *f.tokenVendita
+			}
+			f.scrivi(t, p.tokenVendita, tk)
 			return f.outVendita, f.errVendita
 		case passoEmergenza:
 			if src, _ := montaggio(a, "/catena/foto.jpg"); src != "" {
@@ -410,6 +424,10 @@ func TestSuLaCatenaSiFerma(t *testing.T) {
 			f.errVendita = errors.New("exit status 1")
 		}, "vendita", false},
 		"foto della vendita non nei media": {func(f *dockerFinto) { f.fotoAssente = true }, "vendita", false},
+		"vendita senza token":              {func(f *dockerFinto) { f.tokenVendita = new("") }, "vendita", false},
+		"vendita con un token corto": {func(f *dockerFinto) {
+			f.tokenVendita = new(tokenVenditaFinto[:42])
+		}, "vendita", false},
 		"vendita riuscita ma container con errore": {func(f *dockerFinto) {
 			f.errVendita = errors.New("exit status 1")
 		}, "vendita", false},

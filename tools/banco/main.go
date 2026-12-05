@@ -164,6 +164,15 @@ func cmdConfronta(args []string) error {
 			}
 			*dest = strings.TrimSpace(string(b))
 		}
+		// Il token della vendita sintetica (slice 161): c'è solo con un'istanza della catena; senza, gli scenari che lo
+		// usano danno un errore che lo dice.
+		tk, err := leggiTokenVendita(filepath.Join(*credDir, "token_vendita"))
+		switch {
+		case err == nil:
+			cred.TokenVendita = tk
+		case !errors.Is(err, os.ErrNotExist):
+			return err
+		}
 	}
 	fmt.Println("dati:", datiDi(*dati != ""))
 	rap := eseguiScenariTutti(ss, devs, istanza{"standalone", *su, c}, istanza{"go", *gx, c}, tg, cred, *dati)

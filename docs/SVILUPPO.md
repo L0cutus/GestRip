@@ -4118,6 +4118,50 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Banco:** browser `vendite-elimina` (anno 2019, `SUL_GO_CON_INDIRIZZO`): il rifiuto del modulo falso a finestra aperta
   («La finestra non è ancora scaduta.»), poi il ripristino. La riuscita la provano i test Go.
 
+## Vendite: la pagina pubblica della garanzia (slice 161, VEN-21 in parte, VEN-23, VEN-27 per `/w/`)
+
+- **Dove:** `internal/vendite/garanzia_pubblica.go` (le regole: `PaginaGaranzia`, `FormaToken`, la query unica, lo stato
+  della garanzia, la finestra della D-160) e `internal/web/garanzia_pubblica.go` con `pagine/garanzia.html` (rotta,
+  intestazioni, testi). Chi decide: **lo standalone** (`get_public_revision/2`, `public_projection/3`, `warranty_status`,
+  `PublicSaleController.show/2`, `PublicSaleHTML`).
+- **Una query sola:** la revisione dall'impronta del token, con il sigillo, senza revoca, con la scadenza del link nel
+  futuro e la vendita **non nel cestino** (`v.cancellata_il IS NULL`, D-138) nella stessa SQL; lo stato attuale della
+  vendita e il numero della revisione sigillata più alta (per «Versione sostituita») vengono dalla stessa lettura. Lo
+  stato della garanzia (valida, terminata, non attiva) è sul giorno di Roma (`clock.DataDi`) e sullo stato **attuale**
+  della vendita: anche il QR vecchio di una vendita resa mostra la striscia rossa.
+- **Audit nella stessa transazione di scrittura:** `sale.public_viewed` (risorsa `sale_revision`, id della revisione,
+  `{"revision": <numero>}`) o `sale.public_access_denied` (`unknown`, `denied`), attore `public` e indirizzo del cliente.
+  La pagina non esce mai senza la riga dovuta: se la riga non si scrive la risposta è il rifiuto (come lo standalone, che
+  annulla la transazione), con la riga fissa «pagina della garanzia non letta» nel registro.
+- **D-160, finestra in memoria:** una riga `sale.public_viewed` per revisione, indirizzo e 15 minuti
+  (`FinestraRigaGaranzia`), con la chiave impronta del token + indirizzo (l'impronta è UNIQUE, quindi è la revisione). La
+  finestra si prende **prima** della transazione (ordine fisso dei lucchetti) e si segna solo dopo il commit. Sta in
+  memoria come quella delle foto (D-122): un riavvio la azzera, al più una riga in più, mai una in meno; anche l'orologio
+  tornato indietro dà una riga in più. La pulizia (al più una volta al minuto) toglie solo le finestre finite e non in uso.
+  I rifiuti scrivono sempre la loro riga.
+- **`FormaToken`:** 43 caratteri base64url, come i token di `issue_sale`; un token di forma sbagliata non tocca il database
+  ma dà lo stesso rifiuto con la sua riga `denied` (scelta tecnica 9).
+- **Rotta solo sulla faccia pubblica:** `GET /w/{token}` (`patternGaranzia`, uguale a `stampe.PercorsoQR` + token:
+  `TestRottaGaranziaUgualeAlQR`); sulla interna risponde il 404 di sempre senza righe. Intestazioni no-store,
+  no-referrer, `X-Robots-Tag: noindex, nofollow`; ogni rifiuto è `RifiutoPubblico` «Documento non disponibile»,
+  identico al byte, e il limite ai tentativi lo conta nella famiglia `/w`. Il registro delle richieste scrive solo il
+  pattern, mai il token. Il link «Consulta la versione corrente» è della 162, le foto della 163.
+- **Da controllare nella 167:** lo standalone (Phoenix) serve anche `/w/<token>/` con la barra finale, il Go dà 404; da
+  rivedere per tutte le rotte `/w/` e `/g/`.
+- **Banco, `{token_vendita}`:** il passo `vendita` della catena fa scrivere a `issue_sale` il token in
+  `/catena/token_vendita`, cioè il file dell'istanza `catena/vendita/token`, creato vuoto con permessi 0600 e montato in
+  scrittura solo in quel passo; il token **non** passa mai dalla riga `GR_VENDITA` (che il banco stampa) e la catena lo
+  rilegge con `leggiTokenVendita` (forma di `FormaToken`, errore senza il contenuto). `banco esegui` lo monta in **sola
+  lettura** come `/banco/cred/token_vendita`, solo con i dati della catena e se il file c'è. Nello scenario il segnaposto
+  sta solo nel percorso e solo con `prova_con: ["sintetici-import"]` (`controllaTokenVendita`); nelle risposte, nelle
+  intestazioni e negli errori del client il token torna segnaposto, così né le differenze né gli errori lo stampano.
+- **Scenari:** `garanzia-pagina` (200 con id, intestazioni e testi; il corpo intero no, perché lo standalone ha già le
+  foto) e `garanzia-pagina-rifiuti`. La vendita sintetica ha la data fissa 15/10/2026 (`tools/banco/vendita.go`) e 12 mesi:
+  la striscia «valida» cambia dopo il 15/10/2027 (per questo non è fra le attese), e l'attesa 200 vale fino alla scadenza
+  del link, il **15/10/2029**: dopo, la data della vendita sintetica va spostata.
+- **`-race` obbligatorio** per `TestRigheGaranziaConcorrenti` (e gli altri test della slice):
+  `CGO_ENABLED=1 go test -race -tags nodynamic -run Garanzia ./internal/vendite/ ./internal/web/`.
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

@@ -1,0 +1,35 @@
+{{define "garanzia"}}{{template "testa" .}}{{with .Dati}}<main class="garanzia">
+{{/* public_sale_html/show.html.heex dello standalone (go-baseline), VEN-21 e VEN-23 (slice 161): il certificato della
+revisione del token, con gli id dello standalone. Il link «Consulta la versione corrente» è della 162, le foto della 163.
+Descrizione e condizioni stanno attaccate ai tag (il testo va a capo dove l'ha scritto il negozio). */}}<article id="public-warranty" class="garanzia-scheda">
+<p id="sale-public-shop" class="garanzia-negozio">{{.Negozio}}</p>
+<h1>Certificato di garanzia</h1>
+<p id="sale-public-document" class="garanzia-documento">{{.Documento}}</p>
+<p id="sale-public-banner" class="garanzia-striscia {{.ClasseStato}}">{{.Striscia}}</p>
+{{if .Sostituita}}<aside id="replaced-notice" class="garanzia-sostituita">
+<strong>Versione sostituita</strong>
+<p>Questo documento conserva i dati originali.</p>
+</aside>
+{{end}}<section class="garanzia-riquadro">
+<h2>Oggetto</h2>
+<div class="garanzia-riga"><span class="garanzia-etichetta">Descrizione</span> <span id="sale-public-item" class="garanzia-testo">{{.Descrizione}}</span></div>
+{{with .Riferimento}}<div class="garanzia-riga"><span class="garanzia-etichetta">Riferimento</span> <span id="sale-public-serial">{{.}}</span></div>
+{{end}}<div class="garanzia-riga"><span class="garanzia-etichetta">Acquirente</span> <span id="sale-public-buyer">{{.Acquirente}}</span></div>
+<div class="garanzia-riga"><span class="garanzia-etichetta">Garanzia</span> <span id="sale-public-months">{{.Mesi}}</span></div>
+</section>
+<section class="garanzia-riquadro">
+<h2>Condizioni di garanzia</h2>
+<p id="sale-public-terms" class="garanzia-condizioni">{{.Condizioni}}</p>
+</section>
+<section id="sale-public-contact" class="garanzia-riquadro">
+<h2>Per assistenza contatta il venditore</h2>
+<p>{{.Negozio}}</p>
+{{with .RagioneSoc}}<p class="garanzia-tenue">{{.}}{{with $.Dati.PartitaIVA}} <span>— P.IVA {{.}}</span>{{end}}</p>
+{{end}}{{with .Indirizzo}}<p class="garanzia-tenue">{{.}}</p>
+{{end}}{{if .Telefono}}<a id="sale-public-phone" class="garanzia-contatto" {{.HrefTelefono}}>📞 {{.Telefono}}</a>
+{{end}}{{with .Email}}<a id="sale-public-email" class="garanzia-contatto" href="mailto:{{.}}">✉ {{.}}</a>
+{{end}}</section>
+<footer class="garanzia-piede">Pagina di consultazione garanzia — non è un documento fiscale.</footer>
+</article>
+</main>
+{{end}}{{template "coda" .}}{{end}}

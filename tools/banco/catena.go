@@ -60,6 +60,7 @@ type percorsiCatena struct {
 	flask            string // la cattura sintetica (riparazioni.db, foto, firme, pdf, logs…)
 	chiaveArchivio   string // la chiave di prova dell'archivio del legacy import
 	foto             string // la foto sintetica della vendita
+	tokenVendita     string // il token del link della garanzia della vendita sintetica (slice 161), letto da banco esegui
 	fotoBusta        string // la foto sintetica caricata sulla 1/26 (passo delle foto)
 	uscitaStandalone string // report, archivio e copia della sorgente del legacy import
 	cifrato          string // la copia del database dello standalone, ancora cifrato
@@ -76,6 +77,7 @@ func catenaPer(n nomi) percorsiCatena {
 		flask:            filepath.Join(d, "cattura", "flask"),
 		chiaveArchivio:   filepath.Join(d, "chiave-archivio"),
 		foto:             filepath.Join(d, "vendita", "foto.jpg"),
+		tokenVendita:     filepath.Join(d, "vendita", "token"),
 		fotoBusta:        filepath.Join(d, "foto-busta", "foto.jpg"),
 		uscitaStandalone: filepath.Join(d, "import-standalone"),
 		cifrato:          filepath.Join(d, "cifrato"),

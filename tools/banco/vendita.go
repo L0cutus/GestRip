@@ -21,11 +21,13 @@ import (
 	"image/jpeg"
 	"io"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/importer"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
 // tabelleVendita sono le tabelle che il passo della vendita riempie, con la tabella Go in cui
@@ -73,7 +75,11 @@ var colonneIstanteSenzaZona = map[string]bool{
 // viene dal legacy import (ensure_profile in legacy_import/operational.ex crea «Negozio»): se
 // manca, issue_sale dà {:error, :shop_profile_missing} e il banco si ferma con il motivo.
 // Tutti i dati sono inventati. L'esito è una sola riga GR_VENDITA: con i conteggi delle tabelle
-// delle vendite letti nello standalone; un errore esce con stato 1.
+// delle vendite letti nello standalone; un errore esce con stato 1. Dalla slice 161 (scelta tecnica 3 del
+// piano T4.13) il token del link della garanzia che issue_sale dà va nel file /catena/token_vendita
+// (tokenVendita dell'istanza, mai nel repo né nell'uscita, che il banco stampa): gli scenari della pagina /w/
+// lo usano con il segnaposto {token_vendita}. La data della vendita è fissa: lo scenario garanzia-pagina vede la pagina
+// (200) fino alla scadenza del link, il 15/10/2029; dopo, la data va spostata.
 const venditaStandalone = `GestripStandalone.LegacyImport.Release.quiet!()
 {:ok, _} = Application.ensure_all_started(:gestrip_standalone)
 alias GestripStandalone.{OnlineSales, Repo, SalePhotos}
@@ -85,7 +91,8 @@ risultato =
          "warranty_months" => "12", "buyer_display_name" => "Acquirente Sintetico", "buyer_email" => "acquirente@example.invalid",
          "buyer_city" => "Paese di Prova"}, audit),
        {:ok, %{storage_key: chiave}} <- SalePhotos.attach(bozza, "/catena/foto.jpg", audit),
-       {:ok, emessa, revisione, _token} <- OnlineSales.issue_sale(bozza, audit) do
+       {:ok, emessa, revisione, token} <- OnlineSales.issue_sale(bozza, audit),
+       :ok <- File.write("/catena/token_vendita", token) do
     %{esito: "ok", vendita: emessa.id, revisione: revisione.id, chiave: chiave,
       conteggi: Map.new(~w(sales sale_revisions sale_photos sale_revision_photos sale_revision_seals), &{&1, conta.(&1)})}
   else
@@ -101,6 +108,7 @@ func comandoVendita(n nomi, img string, env []string, p percorsiCatena) []string
 	a := append(passoSenzaRete(n, passoVendita), protezioniStandalone(n)...)
 	a = append(a, montaggiStandalone(n)...)
 	a = append(a, monta(p.foto, "/catena/foto.jpg", true)...)
+	a = append(a, monta(p.tokenVendita, "/catena/token_vendita", false)...)
 	a = append(a, env...)
 	return append(a, img, "bin/gestrip_standalone", "eval", venditaStandalone)
 }
@@ -190,6 +198,10 @@ func venditaConFoto(n nomi, img string, env []string, p percorsiCatena) (esitoVe
 	if err := scriviPrivato(p.foto, string(foto)); err != nil {
 		return esitoVendita{}, 0, err
 	}
+	// Il file del token esiste prima, vuoto e privato, perché docker lo monti (non crea un file al suo posto).
+	if err := scriviPrivato(p.tokenVendita, ""); err != nil {
+		return esitoVendita{}, 0, err
+	}
 	media := filepath.Join(n.dir, "media")
 	prima, err := contaFile(media)
 	if err != nil {
@@ -214,7 +226,23 @@ func venditaConFoto(n nomi, img string, env []string, p percorsiCatena) (esitoVe
 	if dopo-prima != 1 {
 		return esitoVendita{}, 0, fmt.Errorf("vendita nello standalone: %d file in più nei media, atteso uno", dopo-prima)
 	}
+	if _, err := leggiTokenVendita(p.tokenVendita); err != nil {
+		return esitoVendita{}, 0, err
+	}
 	return e, dopo - prima, nil
+}
+
+// leggiTokenVendita legge il token della vendita sintetica scritto dal passo della vendita: 43 caratteri base64url
+// (vendite.FormaToken), come lo dà issue_sale. L'errore non porta mai il contenuto del file.
+func leggiTokenVendita(percorso string) (string, error) {
+	b, err := os.ReadFile(percorso)
+	if err != nil {
+		return "", fmt.Errorf("token della vendita sintetica: %w", err)
+	}
+	if !vendite.FormaToken(string(b)) {
+		return "", fmt.Errorf("token della vendita sintetica: %d byte, non nella forma di issue_sale", len(b))
+	}
+	return string(b), nil
 }
 
 // controllaVendita confronta il report dell'import Go con la vendita: le righe delle vendite

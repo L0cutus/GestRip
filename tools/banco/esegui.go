@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -46,6 +47,30 @@ type credenziali struct {
 	Email, Password, EmailDipendente, PasswordDipendente string
 	// IPCliente è {ip_cliente}: nuovo per ogni scenario, uguale sulle due istanze.
 	IPCliente string
+	// TokenVendita è {token_vendita} (slice 161, scelta tecnica 3 del piano T4.13): il token del link della garanzia della
+	// vendita sintetica, scritto dal passo della vendita della catena; "" senza la catena.
+	TokenVendita string
+}
+
+// segnapostoTokenVendita è il token della vendita sintetica nel percorso di un passo. Il token non deve mai finire
+// nell'uscita del banco: si mette solo nell'indirizzo della richiesta e si toglie da risposte ed errori
+// (copriTokenVendita), così né le differenze né gli errori lo stampano.
+const segnapostoTokenVendita = "{token_vendita}"
+
+// copriTokenVendita rimette il segnaposto al posto del token in un testo.
+func copriTokenVendita(s, token string) string {
+	if token == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, token, segnapostoTokenVendita)
+}
+
+// erroreSenzaToken è err con il segnaposto al posto del token; senza token err com'è.
+func erroreSenzaToken(err error, token string) error {
+	if token == "" || !strings.Contains(err.Error(), token) {
+		return err
+	}
+	return errors.New(copriTokenVendita(err.Error(), token))
 }
 
 // ipCasuale è un indirizzo IPv6 di documentazione (2001:db8::/32) con un /64 casuale: i limiti
@@ -83,10 +108,18 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 		}
 		corpo = bytes.NewReader(b)
 	}
+	percorso := gettoniPhoenix(p.Percorso, time.Now())
+	if strings.Contains(percorso, segnapostoTokenVendita) {
+		if cred.TokenVendita == "" {
+			return risposta{}, errors.New(segnapostoTokenVendita + " senza il token della vendita sintetica (serve un banco su -dati " +
+				datiSinteticiImport + ")")
+		}
+		percorso = strings.ReplaceAll(percorso, segnapostoTokenVendita, cred.TokenVendita)
+	}
 	// Il percorso si attacca alla base: anche «//altro/x» resta un percorso sull'istanza (test).
-	req, err := http.NewRequest(p.Metodo, strings.TrimRight(i.Base, "/")+gettoniPhoenix(p.Percorso, time.Now()), corpo)
+	req, err := http.NewRequest(p.Metodo, strings.TrimRight(i.Base, "/")+percorso, corpo)
 	if err != nil {
-		return risposta{}, err
+		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
 	}
 	if p.Corpo != "" {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -103,14 +136,26 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := c.Do(req)
 	if err != nil {
-		return risposta{}, err
+		// L'errore del client porta l'indirizzo, quindi il token.
+		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
 	}
 	defer func() { _ = res.Body.Close() }() // in lettura: l'errore utile è quello di ReadAll
 	letto, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 	if err != nil {
-		return risposta{}, err
+		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
 	}
-	return risposta{Codice: res.StatusCode, Corpo: string(letto), Intestazioni: res.Header}, nil
+	r := risposta{Codice: res.StatusCode, Corpo: copriTokenVendita(string(letto), cred.TokenVendita), Intestazioni: res.Header}
+	if cred.TokenVendita != "" {
+		// Le due app hanno lo stesso token: con il segnaposto le risposte restano confrontabili (gli indirizzi delle foto
+		// della pagina, un Location) e nessuna differenza stampata porta il token.
+		r.Intestazioni = map[string][]string{}
+		for k, vv := range res.Header {
+			for _, v := range vv {
+				r.Intestazioni[k] = append(r.Intestazioni[k], copriTokenVendita(v, cred.TokenVendita))
+			}
+		}
+	}
+	return r, nil
 }
 
 // rePhoenixArtigiano è {phoenix_artigiano:<id>:<secondi fa>} nel percorso (slice 084): il

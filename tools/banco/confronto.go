@@ -488,6 +488,9 @@ func leggiScenario(file string, r io.Reader) (scenario, error) {
 		if err := controllaPassoTelegram(s, p); err != nil {
 			return s, fmt.Errorf("%s: passo %d: %w", file, i, err)
 		}
+		if err := controllaTokenVendita(s, p); err != nil {
+			return s, fmt.Errorf("%s: passo %d: %w", file, i, err)
+		}
 		// Un passo solo_go può cominciare con un segnaposto, che dà sempre un percorso relativo.
 		if p.Metodo == "" || !strings.HasPrefix(p.Percorso, "/") && (p.SoloGo == "" || !strings.HasPrefix(p.Percorso, "{")) {
 			return s, fmt.Errorf("%s: passo %d: metodo e percorso relativo (/…) obbligatori", file, i)
@@ -554,6 +557,23 @@ func leggiScenario(file string, r io.Reader) (scenario, error) {
 		}
 	}
 	return s, nil
+}
+
+// controllaTokenVendita: {token_vendita} (slice 161) solo nel percorso, e solo in uno scenario che gira soltanto con i
+// dati della catena (prova_con: sintetici-import), l'unica istanza che ha la vendita sintetica e il suo token.
+func controllaTokenVendita(s scenario, p passo) error {
+	if strings.Contains(p.Corpo, segnapostoTokenVendita) {
+		return errors.New(segnapostoTokenVendita + " solo nel percorso")
+	}
+	for _, v := range p.Intestazioni {
+		if strings.Contains(v, segnapostoTokenVendita) {
+			return errors.New(segnapostoTokenVendita + " solo nel percorso")
+		}
+	}
+	if strings.Contains(p.Percorso, segnapostoTokenVendita) && !slices.Equal(s.ProvaCon, []string{datiSinteticiImport}) {
+		return errors.New(segnapostoTokenVendita + " solo in uno scenario con prova_con [" + datiSinteticiImport + "]")
+	}
+	return nil
 }
 
 // controllaPassoTelegram sono le regole dei passi della slice 074b: in uno scenario go-telegram solo passi

@@ -25,10 +25,14 @@ type Vendite struct {
 	// Le foto (slice 151, foto.go): l'archivio dei media e il normalizzatore, nil senza i media.
 	archivio       *media.Archivio
 	normalizzatore Normalizzatore
+	// Le finestre delle righe delle pagine della garanzia viste (D-160, slice 161, garanzia_pubblica.go).
+	righeGaranzia *finestreRighe
 }
 
 // Nuove dà le vendite del database d, con l'orologio del negozio (le ore delle righe scritte e del registro).
-func Nuove(d *db.DB, o clock.Orologio) *Vendite { return &Vendite{d: d, o: o, reg: audit.Nuovo(d, o)} }
+func Nuove(d *db.DB, o clock.Orologio) *Vendite {
+	return &Vendite{d: d, o: o, reg: audit.Nuovo(d, o), righeGaranzia: nuoveFinestreRighe()}
+}
 
 // Gli stati di una vendita (Sale.statuses/0), nel loro ordine.
 const (

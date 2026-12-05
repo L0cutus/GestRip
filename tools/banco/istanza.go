@@ -12,6 +12,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -674,6 +675,15 @@ func comandiEseguiCon(n nomi, bin, scen, dev, inv, dati string, conTelegram bool
 	argConf := []string{"/banco/banco", "confronta", "-ca", "/banco/ca.crt", "-standalone", su, "-go", gx,
 		"-scenari", "/banco/scenari", "-deviazioni", "/banco/deviazioni.json", "-esito", "/banco/esito/esito.json",
 		"-credenziali", "/banco/cred"}
+	// Il token della vendita sintetica (slice 161), scritto dal passo della vendita della catena: in sola lettura accanto
+	// alle credenziali, se c'è (un'istanza senza la catena non l'ha).
+	if tk := catenaPer(n).tokenVendita; dati != "" {
+		if _, err := os.Stat(tk); err == nil {
+			conf = append(conf, "--mount", "type=bind,src="+tk+",dst=/banco/cred/token_vendita,readonly")
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	}
 	if conInventario {
 		conf = append(conf, "--mount", "type=bind,src="+abs["inventario"]+",dst=/banco/inventario.md,readonly")
 		argConf = append(argConf, "-inventario", "/banco/inventario.md")
