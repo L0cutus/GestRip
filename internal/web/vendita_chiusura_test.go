@@ -163,7 +163,7 @@ func TestChiudiVenditaDallaScheda(t *testing.T) {
 	}
 }
 
-// inventario: VEN-16, ACC-05
+// inventario: VEN-16, ACC-05, VEN-33
 // Il dipendente chiude con «Reso» (anche con la data nelle tre parti closure[closed_on][year|month|day]); un rimborso o un
 // annullamento forgiati sono «Operazione riservata al titolare.» sulla scheda, senza toccare niente, come un'operazione che
 // non c'è («Operazione non consentita.», anche mancante o come lista) per tutti.

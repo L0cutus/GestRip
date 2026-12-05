@@ -91,7 +91,7 @@ func TestComandoManuale(t *testing.T) {
 		"src=" + script + ",dst=/gate/banco.mjs,readonly", "src=" + elenco + ",dst=/banco/schermate.json,readonly",
 		",dst=/banco/ca.crt,readonly", ",dst=/banco/cred/email,readonly", ",dst=/banco/cred/password,readonly",
 		"src=" + filepath.Join(n.dir, "esito", "manuale") + ",dst=/banco/esito",
-		"--env GO_URL=https://synthetic-t0-go:8443", "--env SCHERMATE=/banco/schermate.json", "--env USCITA=/banco/esito"} {
+		"--env GO_URL=https://synthetic-t0-go:8443", "--env GO_TELEGRAM_URL=" + indirizzoGoTelegram, "--env SCHERMATE=/banco/schermate.json", "--env USCITA=/banco/esito"} {
 		if !strings.Contains(s, v) {
 			t.Errorf("manca %q in %s", v, s)
 		}

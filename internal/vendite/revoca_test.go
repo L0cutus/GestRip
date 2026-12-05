@@ -242,7 +242,7 @@ func TestScriviRevocaGuardia(t *testing.T) {
 	}
 }
 
-// inventario: VEN-26
+// inventario: VEN-26, VEN-32
 // Un guasto dell'INSERT della revoca o della riga d'audit annulla tutto: niente revoca, niente audit; tolto il guasto la
 // revoca riesce.
 func TestRevocaFallitaNonLasciaNiente(t *testing.T) {

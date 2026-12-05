@@ -441,7 +441,9 @@ func TestLogout(t *testing.T) {
 	}
 }
 
-// inventario: ACC-04, ACC-17
+// inventario: ACC-04, ACC-17, VEN-33
+// (VEN-33: le pagine e le rotte delle vendite passano dallo stesso f.rotta, quindi un account disattivato le perde
+// al primo clic come tutte le altre.)
 // A ogni richiesta la sessione si ricontrolla: account disattivato o «chiudi tutte» (versione
 // cambiata) → fuori al primo clic; un cookie manomesso o dell'altra faccia non vale.
 func TestSessioneRicontrollata(t *testing.T) {

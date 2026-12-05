@@ -38,9 +38,10 @@ all'oreficeria. La scheda la chiama anche «busta conto terzi» (capitolo 9).
 **Canale.** Chi, fuori dal negozio, può vedere una foto: il cliente, l'orefice o l'artigiano. Si
 sceglie con i pulsanti sotto ogni foto.
 
-**Cestino («🗑 Cestino»).** La pagina del menu ☰ dove vanno le buste buttate con «🗑 Sposta nel cestino». Una busta
-nel cestino sparisce dalla lista, dalla ricerca e dai contatori, ma è intera: si ripristina con «↩ Ripristina» finché
-il titolare non la elimina per sempre (capitolo 12).
+**Cestino («🗑 Cestino»).** La pagina del menu ☰ dove vanno le buste e le vendite buttate con «🗑 Sposta nel cestino».
+Una busta nel cestino sparisce dalla lista, dalla ricerca e dai contatori, ma è intera: si ripristina con «↩ Ripristina»
+finché il titolare non la elimina per sempre (capitolo 12). Una vendita nel cestino sparisce dal registro e il suo QR
+non apre la garanzia; solo il titolare la ripristina (capitolo 13).
 
 **Chiave dei backup.** La chiave che apre i backup: una riga che comincia con «AGE-SECRET-KEY-». Il programma la
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
@@ -110,9 +111,14 @@ del modulo con «✦ Estrai con AI». Non salva niente: la busta si crea con «G
 **Dipendente.** Chi lavora in negozio con un accesso di dipendente. Fa quasi tutto; alcune cose sono
 solo del titolare.
 
+**Documento di cortesia.** Il foglio A4 da mettere nel pacco di una vendita: numero V-AAAA-NNNN, dati del negozio e
+dell'acquirente, articolo, foto, garanzia e il QR della garanzia. **Non è un documento fiscale.** Si scarica dalla
+scheda della vendita con «Scarica PDF» e il token della revisione (capitolo 13).
+
 **Eliminazione definitiva.** «Elimina definitivamente» nella pagina «🗑 Cestino»: cancella per sempre una busta, con
-foto, firme e messaggi. La può fare solo il titolare, solo a finestra scaduta e solo con un backup verificato fatto
-dopo che la busta è andata nel cestino. Non si annulla (capitolo 12).
+foto, firme e messaggi, o una vendita, con revisioni e foto. La può fare solo il titolare, solo a finestra scaduta e
+solo con un backup verificato fatto dopo che la busta o la vendita è andata nel cestino. Non si annulla (capitoli 12 e
+13).
 
 **Etichetta busta.** L'etichetta di 76×127 mm con numero, codice QR e dati della busta, da attaccare
 alla busta di carta.
@@ -164,6 +170,10 @@ QR, il codice si legge anche fuori dalla riga.
 **Link del lotto.** L'indirizzo, nella forma «…/lotto/…», che apre la pagina del lotto sul telefono
 dell'oreficeria, senza accesso. Funziona solo dopo «📤 Chiudi e invia» (capitolo 9).
 
+**Link della garanzia.** L'indirizzo, nella forma «…/w/…», che apre la pagina della garanzia di una revisione per
+l'acquirente: è quello del QR del documento di cortesia. Si vede **una volta sola**, subito dopo l'emissione o la
+correzione, e va copiato subito (capitolo 13).
+
 **Lista («🏠 Lista»).** Il pulsante in basso a destra nelle pagine di GestRip che riporta alla pagina
 iniziale. La pagina di firma non ce l'ha.
 
@@ -176,6 +186,10 @@ sola. La prima accensione ne apre uno; spegnere e riaccendere non lo ricarica (c
 
 **MiB.** Unità di misura della grandezza di un file: 1 MiB è poco più di un milione di byte. Una foto
 può essere grande al massimo 25 MiB.
+
+**Numero della vendita (V-AAAA-NNNN).** Il numero che una vendita prende quando si emette, per esempio V-2026-0002:
+l'anno è quello della data di vendita, il numero va in ordine e non si riusa mai, nemmeno dopo un'eliminazione
+(capitolo 13).
 
 **Numero interno.** Il numero «45/26» che GestRip dà a ogni busta. Si vede, come «N. 45/26», solo
 sulle buste senza etichetta QR; le altre mostrano il numero dell'etichetta. Il cliente, nei messaggi e
@@ -226,6 +240,14 @@ delle foto (capitolo 12).
 
 **Report.** Il PDF A4 con le schede di più buste, al massimo 50.
 
+**Revisione.** Una versione del documento di una vendita. All'emissione nasce la Revisione 1; ogni correzione del
+titolare ne aggiunge una nuova (2, 3…) con lo stesso numero, le stesse foto e un link nuovo. Una revisione emessa non
+cambia più; quelle vecchie restano «sostituite» e il loro QR continua a funzionare (capitolo 13).
+
+**Revoca del link.** Lo spegnimento, deciso dal titolare con un motivo, del link di una revisione: il QR stampato di
+quella revisione smette di aprire il documento. Non si annulla; per un link nuovo si emette una correzione (capitolo
+13).
+
 **Ricevuta.** Il foglio di 80 mm di larghezza da dare al cliente quando lascia l'oggetto.
 
 **Ripristino.** Rimettere i dati di un backup su un apparecchio nuovo, con il comando `gestrip restore` (o
@@ -246,6 +268,9 @@ firma.
 **Senza QR («⚠ senza QR»).** Il segno della busta aperta senza etichetta QR: senza nessun codice
 o con un QR di altro formato.
 
+**Sigillo.** L'impronta di tutti i dati di una revisione emessa, che il programma ricontrolla: dice che la revisione
+non è più stata toccata. Non si vede nelle pagine (capitolo 13).
+
 **Stampa diretta.** Mandare un documento alla stampante senza aprire il PDF. Si accende scegliendo una
 stampante in Impostazioni → «Stampanti».
 
@@ -265,7 +290,11 @@ ci sono le 20 buste pronte che servono per l'intervallo; altrimenti è quello sc
 (capitolo 10).
 
 **Titolare.** Chi ha l'accesso del titolare: fa tutto, comprese le impostazioni, l'azzeramento del
-contatore delle etichette e «↺ Rifai firma».
+contatore delle etichette, «↺ Rifai firma» e, nelle vendite, correzioni, rimborsi, annullamenti, revoche e cestino.
+
+**Token.** L'ultimo pezzo del link della garanzia, dopo «/w/»: 43 caratteri fra lettere, cifre, «-» e «_». È la
+chiave della garanzia: serve per ristampare il documento di cortesia e apre la pagina dell'acquirente. Il programma non
+lo conserva e non lo rigenera: va copiato all'emissione (capitolo 13).
 
 **Trascrizione.** Il servizio che trasforma la voce dettata in testo: il pulsante è «🎤 Detta a voce». Si
 configura in Impostazioni → «Assistente» con l'indirizzo del servizio e le «Parole di questo negozio». GestRip
@@ -274,5 +303,9 @@ trascrizione, che riceve la clip com'è, non è in mano a GestRip (capitolo 10).
 
 **Ultra HDR.** Un tipo di foto dei telefoni recenti con la luminosità in più per gli schermi che la
 mostrano. GestRip le accetta e salva la foto normale.
+
+**Vendita.** Un oggetto venduto fuori dal banco (eBay, Vinted, Etsy, Subito, il sito o altro) che parte con il
+documento di cortesia e la garanzia. È una **bozza** finché non si emette; poi è «Emessa» e, se torna indietro,
+«Reso», «Rimborsata» o «Annullata» (capitolo 13).
 
 **Visualizzatore.** La foto a tutto schermo che si apre toccando una miniatura nella scheda.

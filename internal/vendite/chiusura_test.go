@@ -227,7 +227,7 @@ func TestScriviChiusuraGuardia(t *testing.T) {
 	}
 }
 
-// inventario: VEN-16
+// inventario: VEN-16, VEN-32
 // Una chiusura che fallisce (l'UPDATE della vendita o la riga d'audit) non lascia niente: la vendita resta emessa, nessuna
 // riga d'audit. Tolto il guasto, la stessa chiusura riesce.
 func TestChiusuraFallitaNonLasciaNiente(t *testing.T) {
@@ -356,7 +356,7 @@ func TestRiapriRifiuti(t *testing.T) {
 	}
 }
 
-// inventario: VEN-17
+// inventario: VEN-17, VEN-32
 // Una riapertura la cui riga d'audit non si scrive (a fail reopening audit rolls the status back) non lascia niente: la
 // vendita resta chiusa con data e motivo. Lo stesso con l'UPDATE guasto.
 func TestRiaperturaFallitaNonLasciaNiente(t *testing.T) {

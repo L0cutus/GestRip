@@ -315,7 +315,7 @@ func TestEliminaVenditaRifiuti(t *testing.T) {
 	}
 }
 
-// inventario: VEN-18
+// inventario: VEN-18, VEN-32
 // Tutto o niente: un guasto a ogni passo (la cancellazione delle foto della bozza, dei sigilli, della vendita, l'audit,
 // prima del commit, un contesto senza attore): niente cancellato, niente in coda, niente audit, i file al loro posto e
 // nessun permesso rimasto.

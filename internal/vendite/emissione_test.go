@@ -331,7 +331,7 @@ func TestNumerazioneAnnuale(t *testing.T) {
 	}
 }
 
-// inventario: VEN-11, VEN-12
+// inventario: VEN-11, VEN-12, VEN-32
 // Un'emissione che fallisce in qualunque passo (vendita, revisione, catena, foto, sigillo, audit) non lascia niente:
 // la bozza resta bozza con le sue foto, nessuna revisione, foto di revisione o sigillo, nessuna riga sale.issued, il
 // contatore com'era (il numero non si consuma). Dopo, la stessa bozza si emette con il numero che toccava.

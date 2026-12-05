@@ -4559,15 +4559,23 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   ogni ricetta presente nello script.
 - **Script:** `tools/banco/browser/manuale.mjs`, montato al posto di `banco.mjs` nella stessa immagine
   `grgo-banco-browser` (niente immagine nuova: l'impronta non cambia). Container `grgo-<nome>-manuale`
-  con le protezioni del livello browser, solo l'indirizzo del Go, solo l'accesso del titolare
+  con le protezioni del livello browser, solo gli indirizzi dei due Go (sotto), solo l'accesso del titolare
   sintetico; scrive solo in `esito/manuale` dell'istanza. Ogni voce gira in un contesto nuovo (login
   compreso), nell'ordine dell'elenco: l'ordine conta, perché alcune ricette cambiano i dati (sceglie le
   code finte in «Stampanti», crea una busta con le foto, carica tre foto sulla 5/26, manda un foglio
   di etichette alla coda finta, firma la 6/26, butta nel cestino una busta nuova del manuale per il capitolo 12). Le
   foto sono disegni generati nello script.
+- **Vendite (capitolo 13, slice 160):** le ricette in `SUL_GO_CON_INDIRIZZO` di `manuale.mjs` girano sul Go con
+  l'indirizzo pubblico (il Go con Telegram della 074b, `GO_TELEGRAM_URL`, che `banco manuale` passa al container): il
+  Go del confronto non ha `indirizzo_pubblico` e per la D-145 non emette. Una vendita del manuale fa tutto il giro, una
+  ricetta dopo l'altra (bozza con due foto, emissione, chiusura con «Reso», cestino), quindi l'ordine delle voci `13-`
+  conta. Il link «mostrato una volta» si riscrive con indirizzo e token inventati prima della foto: il token vero
+  cambia a ogni giro e non va in un'immagine.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.
+  **`banco manuale` per ultimo, su un'istanza sua** (revisione della 160): il livello browser di `banco esegui` non
+  guarda `manuale_girato` e partirebbe sui dati cambiati dalle schermate (voce 28 di `docs/domande-aperte.md`).
 - **Stabilità:** l'ora del timbro della firma si scrive fissa nella pagina (15/03/2026 10:30) prima
   della foto; il cursore e le animazioni sono spenti. Restano legati al giorno del giro solo l'anno
   (etichette QR, numeri «/26») e il numero della busta nuova. Nei ritagli i pulsanti flottanti si

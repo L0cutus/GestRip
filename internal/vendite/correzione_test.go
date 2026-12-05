@@ -405,7 +405,7 @@ func TestCorreggiDallaRevisione(t *testing.T) {
 	}
 }
 
-// inventario: VEN-14, VEN-15
+// inventario: VEN-14, VEN-15, VEN-32
 // Una correzione che fallisce in qualunque passo (vendita, revisione, catena, foto, sigillo, audit) non lascia niente: la
 // revisione corrente resta quella, la vendita com'era, nessuna foto, sigillo o riga sale.revised. Tolto il guasto, la
 // stessa correzione dà la revisione 2.

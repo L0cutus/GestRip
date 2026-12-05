@@ -400,6 +400,28 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (o di scrittura sulla connessione chiusa) invece di chiudere in silenzio. **Potrebbe essere la stessa causa della
    voce 12** (500 «foto non letta» nel banco s126, causa ignota): da indagare insieme. Solo in lista, non toccata.
 
+27. **Link della garanzia e token del PDF che ricompaiono con il tasto «indietro» (revisione della 160, 05/12/2026).** Il
+   riquadro «Link mostrato una volta:» e il token precompilato del modulo del PDF si consumano alla prima GET della
+   scheda dopo l'emissione o la correzione, ma la pagina ha il `Cache-Control` di sempre (`max-age=0, private,
+   must-revalidate`, `cacheBase` in `internal/web/faccia.go`), non `no-store`: la cache avanti/indietro del browser può
+   rimostrare quella pagina, con il link e il token, anche dopo che il programma li ha dimenticati. Non riemette niente.
+   Il capitolo 13 del manuale non promette più che «indietro» non lo fa ricomparire. **Raccomandazione:** valutare
+   `Cache-Control: no-store` sulla sola scheda servita subito dopo emissione e correzione (quella che consuma il
+   deposito del link). Non corretto nella 160.
+   Nella stessa scheda, **testo da rivedere:** l'avviso sotto la revisione corrente (`#revoke-current-…` in
+   `internal/web/pagine/vendite.html`) cita i percorsi tecnici «(/w/…/current)» e «i vecchi QR /g/», che il negozio non
+   conosce. **Raccomandazione:** riscriverlo a parole quando la T4.13 porta le pagine pubbliche (per esempio «le pagine
+   "versione aggiornata" dei QR di questa vendita e i QR del vecchio programma delle garanzie»); è il testo dello
+   standalone, quindi sarebbe una D nuova.
+
+28. **Il livello browser non rifiuta un'istanza su cui è già girato `banco manuale` (revisione della 160, 05/12/2026).**
+   `banco manuale` rifiuta un'istanza con `browser_girato` o `manuale_girato` (`segnoManuale`), ma `banco esegui` con il
+   livello browser guarda solo `browser_girato` (`browserGirato` in `tools/banco/istanza.go`): dopo le schermate, che
+   cambiano i dati (dalla 160 anche sul Go con l'indirizzo pubblico: vendita emessa, chiusa, nel cestino), il livello
+   browser partirebbe su dati diversi da quelli attesi e darebbe differenze false. Per ora la regola è scritta in
+   `docs/SVILUPPO.md` («Schermate del manuale»: `banco manuale` per ultimo, su un'istanza sua). **Raccomandazione:** far
+   rifiutare anche al livello browser un'istanza con `manuale_girato`, con un test. Non corretto nella 160.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

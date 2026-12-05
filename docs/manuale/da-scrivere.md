@@ -14,7 +14,8 @@ per altri capitoli è nelle sezioni «Oreficerie, per i capitoli 01, 02 e 07», 
 la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
 della sezione «Backup: figure mancanti». Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
 sono passati nel capitolo 12 con la slice 146; restano le figure della sezione «Cestino e conservazione: figure
-mancanti».
+mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160; resta la sezione «Vendite: la
+pagina della garanzia (T4.13)».
 
 ## Numero della busta ed etichette *(da fare: messaggi; capitoli 01 e 02)*
 
@@ -313,7 +314,7 @@ dove nasce la cosa:
 - *(capitolo 07)* Il pulsante «📲 Avvisa oreficeria» della scheda e «Azzera l'avviso»: il capitolo 09 li cita
   per le buste che non entrano in un lotto perché già avvisate.
 
-## Profilo del negozio (slice 087 e D-97) *(per il capitolo 13 Amministrazione)*
+## Profilo del negozio (slice 087 e D-97) *(per il capitolo 14 Amministrazione)*
 
 - Impostazioni › «Negozio» (la prima scheda, solo il titolare) ha i dati del negozio che finiscono su
   ricevute, schede PDF, report, messaggi ai clienti, informativa privacy e piè della pagina del lotto delle
@@ -338,7 +339,7 @@ dove nasce la cosa:
   «Negozio», non il nome del profilo: lo porta la tappa T4.15. Nella scheda «Negozio» per ora c'è solo il
   profilo; le altre impostazioni del negozio arrivano con le prossime slice.
 
-## Esportazione dei dettati (slice 117) *(per il capitolo 13 Amministrazione)*
+## Esportazione dei dettati (slice 117) *(per il capitolo 14 Amministrazione)*
 
 - Il comando `gestrip esporta-dettati [-db FILE] FILE.jsonl` si lancia a mano sul computer dove gira GestRip; lo
   lancia chi gestisce l'installazione. Il database usato è `/var/lib/gestrip/gestrip.db`; con `-db FILE` se ne
@@ -507,139 +508,26 @@ avrà; intanto il capitolo le descrive a parole.
 Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
 del browser e non si fotografano: il capitolo le cita.
 
-## Vendite: il registro (slice 148) *(capitolo 13 «Vendite con garanzia», slice 160)*
+## Vendite: la pagina della garanzia (T4.13) *(capitolo 13 «Vendite con garanzia»)*
 
-- Dal menu ☰ «Vendite» apre il «Registro vendite», per titolare e dipendente: in alto il numero delle vendite
-  («12 vendite», «1 vendita»), sotto una riga per vendita con il numero del documento `V-2026-0001` (o «Bozza» se non è
-  ancora emessa), la data di vendita, lo stato, il prezzo, l'articolo, 👤 l'acquirente e 🏷 il canale.
-- Ordine: prima le bozze, poi le vendite emesse dalla più recente per numero di documento. 30 righe per pagina, con
-  «‹ Precedente», «Pagina 1 di 3» e «Successiva ›».
-- La ricerca guarda nome dell'acquirente, articolo, matricola e numero del documento (anche solo un pezzo, per esempio
-  «2026-00»); i filtri sono stato, canale e «Vendute dal / al» (giorni inclusi). Si preme «Filtra»; l'indirizzo della
-  pagina tiene i filtri, quindi si può salvare o mandare.
-- «%» e «_» si cercano come sono scritti (non fanno da jolly).
-- Senza vendite: «Nessuna vendita registrata.»; con un filtro che non trova niente: «Nessuna vendita per questi filtri.».
-- Le vendite nel cestino non compaiono nel registro.
-- *(da fare: 150)* «Nuova bozza».
+Il capitolo 13 (slice 160) spiega le vendite dal lato del negozio. Resta da scrivere, quando la T4.13 porta le pagine
+pubbliche, cosa vede l'acquirente aprendo il QR o il link della garanzia: una revisione valida, una «sostituita» con la
+«versione aggiornata», una vendita chiusa (reso, rimborso, annullamento), un link revocato, una vendita nel cestino o
+eliminata, un vecchio QR del programma di prima. Il capitolo per ora dice solo che la pagina «sarà spiegata in questo
+capitolo quando sarà pronta».
 
-## Vendite: la scheda di una vendita (slice 149) *(capitolo 13 «Vendite con garanzia», slice 160)*
+- **Ricontrollare alla T4.13** le frasi del capitolo 13 e del glossario che parlano della pagina pubblica, scritte
+  prima che esista nel Go: il QR «apre la pagina della garanzia» (introduzione, «Il token»); «quello lo dice la pagina
+  del QR» (documento di cortesia); nel cestino «il QR del pacco non apre la garanzia» e, ripristinando, «con il suo QR
+  di nuovo attivo»; «Il QR del pacco e ogni link della vendita non funzioneranno mai più» (eliminazione); le revisioni
+  «sostituite» il cui QR continua a funzionare (correzione, «Da sapere»); nel glossario Cestino, Link della garanzia,
+  Revisione, Revoca del link, Token.
 
-- Si tocca una riga del registro e la vendita si apre **sotto il registro**, sulla stessa pagina; l'indirizzo è quello
-  della vendita (`/sales/12`), quindi si può salvare o mandare. Per titolare e dipendente.
-- Il riquadro mostra il numero del documento (o «Bozza non emessa»), stato · data · canale, l'articolo, la matricola,
-  il prezzo (quello importato com'era scritto, se c'è), «Garanzia: N mesi», l'acquirente con indirizzo, email, telefono
-  e identificativo fiscale, le note interne e, per una vendita chiusa, la data e il motivo della chiusura.
-- Sotto, l'elenco delle revisioni («Revisione 1 · data · articolo»); una revisione con il link revocato dice «Link
-  revocato il …» e il motivo. Per ora si legge soltanto: modificare, emettere, chiudere, revocare e stampare arrivano
-  con le slice dopo.
-- «← Indietro» in cima torna al registro con gli stessi filtri e la stessa pagina.
-- Una vendita che non c'è (o nel cestino): si torna al registro con «Vendita non trovata.».
-
-## Vendite: la bozza (slice 150) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Sotto il registro c'è sempre il modulo «Nuova vendita»; «Nuova bozza» in alto apre la stessa cosa con «← Indietro».
-  Per titolare e dipendente.
-- Obbligatori: data di vendita (oggi già scritta), canale (eBay, Vinted, Etsy, Subito, Sito, Altro), articolo e nome
-  dell'acquirente. La garanzia è in mesi, da 0 a 120, con 24 già scritto. Gli spazi all'inizio e alla fine dei testi si
-  tolgono da soli.
-- Il prezzo si scrive in euro: «150», «150,50» o «150.50». Niente simbolo dell'euro, niente punti delle migliaia: in quei
-  casi il campo dice «Prezzo non valido: scrivi l'importo in euro, per esempio 150 oppure 150,50.». Vuoto = nessun prezzo.
-- Con un errore la pagina resta con quello che si è scritto e il messaggio sotto il campo; niente si salva. Fatto bene:
-  «Vendita salvata.» e la bozza si apre sotto il registro, dove si può correggere quante volte si vuole.
-- Una vendita importata con il prezzo scritto a parole (per esempio «120 circa») lo tiene finché non si cambia il campo
-  del prezzo; scrivendo un prezzo nuovo il testo vecchio sparisce.
-- «Elimina bozza» (solo il titolare) chiede «Eliminare questa bozza?» e la cancella davvero: non va nel cestino. Una
-  vendita già emessa non si elimina così.
-
-## Vendite: le foto della bozza (slice 151) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Le foto si aggiungono a una bozza **già salvata**: sotto il modulo della bozza c'è «Foto salvate: N / 6», si sceglie una
-  foto (JPEG, PNG o WebP, al massimo 25 MiB) e si preme «Salva foto». Una foto per volta, al massimo 6. Per titolare e
-  dipendente.
-- La foto si salva come JPEG senza i dati nascosti del telefono (posizione, modello, data): «Foto salvata.» e la foto
-  compare nella griglia sotto il riquadro della vendita.
-- Un file che non è una foto, la settima foto o una vendita già emessa: «Foto rifiutata: massimo sei immagini valide, solo
-  su bozza salvata.». Sotto il campo si legge anche il perché: «Formato non supportato.», «Foto oltre il limite di 25 MiB.»
-  o «Una foto per volta.». Se compare «Foto non elaborata adesso: riprova tra poco.» la foto non è sbagliata: basta
-  riprovare.
-- «Rimuovi foto N» sotto ogni foto (solo nella bozza) chiede «Rimuovere la foto dalla bozza?». Il posto liberato si riusa:
-  la prossima foto va lì.
-- Dopo l'emissione (slice 152) la scheda mostra le foto **del documento emesso**, che non si tolgono più.
-- Ogni foto aperta dal personale resta scritta nel registro delle azioni.
-
-## Vendite: l'emissione (slice 152) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Quando la bozza è a posto si preme **«Emetti dati salvati»** sotto la scheda (titolare e dipendente). La domanda è
-  «Emettere i dati salvati? Non saranno modificabili.»: si emettono i dati **salvati**, quindi prima si salva la bozza.
-- Il documento prende il suo numero **V-AAAA-NNNN** (per esempio V-2026-0001), con l'anno della **data di vendita**, non
-  quello di oggi: una vendita del 2025 emessa a gennaio prende un numero del 2025. I numeri non si riusano mai.
-- Esce «Documento emesso. Conserva subito il link pubblico.» e il riquadro **«Link mostrato una volta:»** con il link della
-  garanzia per l'acquirente. **Va copiato subito**: ricaricando la pagina o aprendo un'altra vendita sparisce, e il
-  programma non lo può più ricostruire (conserva solo un'impronta, non il link).
-- Se manca l'indirizzo pubblico dell'apparecchio il documento **non** si emette: «Documento non emesso: …» dice quale riga
-  scrivere e in quale file; la bozza resta com'era e nessun numero si perde.
-- Senza il profilo del negozio («Impostazioni del negozio») l'emissione si ferma con «Configura prima il profilo negozio.» e
-  niente cambia.
-- Dopo l'emissione la scheda mostra «Emessa», il numero e «Revisione 1»; i dati e le foto non si toccano più (le
-  correzioni del titolare arrivano con la slice 153).
-
-## Vendite: la correzione (slice 153) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Solo il **titolare** vede sotto una vendita emessa il modulo con i dati e il pulsante **«Emetti correzione»**; la domanda
-  è «Emettere una nuova revisione immutabile?». Il dipendente non lo vede.
-- La correzione **non cambia** il documento già spedito: crea una **revisione nuova** (Revisione 2, 3…) con lo stesso
-  numero V-AAAA-NNNN, le stesse foto e un **link nuovo**, che si mostra una volta come all'emissione e va copiato subito.
-  Il QR già nel pacco continua ad aprire la sua revisione (che diventerà «sostituita»).
-- La data di vendita si può cambiare solo **dentro lo stesso anno** del documento: altrimenti «Deve restare nell'anno del
-  documento.» e niente cambia. Anche gli altri errori (mesi oltre 120, articolo vuoto, prezzo scritto male) fermano la
-  correzione senza creare revisioni.
-- Un prezzo importato come testo (per esempio «120 trattabili») resta finché non si cambia il prezzo; scrivendo un prezzo
-  nuovo, il testo vecchio sparisce.
-- Le note interne non fanno parte del documento: la correzione non le mostra e non le cambia.
-- Senza indirizzo pubblico «Correzione non salvata: …» (dice quale riga scrivere e in quale file) e senza profilo del
-  negozio «Configura prima il profilo negozio.»: niente cambia e i dati scritti restano nel modulo.
-
-## Vendite: la chiusura e la riapertura (slice 154) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Sotto una vendita emessa c'è **«Chiudi vendita e disattiva garanzia»**: si sceglie l'operazione, la data e il motivo
-  (obbligatori), poi **«Conferma chiusura»** e la domanda «Confermare la chiusura?». Il dipendente può solo registrare un
-  **«Reso»**; «Rimborso totale» e «Annullamento» sono del titolare.
-- La data non può essere prima della data di vendita: altrimenti «Chiusura non consentita: verifica data e motivo
-  obbligatori.» e niente cambia (lo stesso senza motivo).
-- Dopo la chiusura la scheda mostra lo stato («Reso», «Rimborsata», «Annullata») e la riga «data: motivo»; la vendita non si
-  corregge più. Data e motivo restano anche nel registro attività, pure dopo una riapertura. (Cosa vede l'acquirente dalla
-  sua pagina della garanzia lo dirà la T4.13: da scrivere lì.)
-- Solo il **titolare** può **riaprire** una vendita chiusa (per esempio un rimborso registrato sulla vendita sbagliata):
-  «Riapri la vendita», il motivo (obbligatorio: «Scrivi il motivo della riapertura.») e «Riapri» con la domanda «Riportare
-  la vendita a emessa?». La vendita torna «Emessa»; nel registro attività restano sia la chiusura sia la riapertura.
-
-## Vendite: la revoca del link (slice 155) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- Se un QR è finito nel pacco sbagliato, il **titolare** può spegnere il link di **una** revisione: sotto la revisione c'è
-  «Motivo della revoca» e **«Revoca link»**, con la domanda «Revocare il link della revisione N? L'azione non si annulla:
-  il QR già stampato smetterà di aprire il documento.». Il motivo è obbligatorio («Scrivi il motivo della revoca (al
-  massimo 2000 caratteri).»).
-- Sotto la revisione **corrente** (l'ultima) c'è un avviso: revocandola smettono di funzionare anche le pagine «versione
-  aggiornata» dei QR di questa vendita, finché non si emette una nuova revisione.
-- Dopo: «Link revocato.» e, sotto la revisione, «Link revocato il GG/MM/AAAA hh:mm · motivo». Le altre revisioni restano
-  valide. La revoca **non si annulla**: se serve un link nuovo si emette una correzione. Se qualcun altro l'ha già revocato:
-  «Link già revocato.». Il dipendente vede la riga della revoca ma non il pulsante.
-- (Cosa vede l'acquirente aprendo un QR revocato lo dirà la T4.13: da scrivere lì.)
-
-## Vendite: il documento di cortesia (slice 156) *(capitolo 13 «Vendite con garanzia», slice 160)*
-
-- (Il pulsante per stamparlo arriva con la 157: qui solo cosa c'è sul foglio.)
-- Un foglio A4 da mettere nel pacco: in alto il nome del negozio (la prima parola in nero, il resto in oro) con i suoi dati,
-  a destra «DOCUMENTO DI CORTESIA / GARANZIA» con il numero `V-AAAA-NNNN`, la data di vendita e il canale.
-- Sotto, i riquadri VENDITORE e ACQUIRENTE, l'articolo con il prezzo, fino a 6 foto, la garanzia come «24 mesi — valida
-  fino al GG/MM/AAAA» con le condizioni, il QR della garanzia e la nota «NON valido ai fini fiscali».
-- Il foglio stampa sempre i dati **di quando la revisione è stata emessa**, anche se dopo il profilo del negozio cambia. Non
-  dice mai se la vendita è chiusa o se la garanzia è ancora valida: quello lo dice la pagina del QR.
-- Una revisione vecchia (dopo una correzione) porta in fondo «Versione sostituita: il QR conserva questa versione
-  originale.».
-- Emoji e caratteri cinesi, giapponesi o coreani nei testi della vendita escono sul foglio come «�»: il
-  programma non ha i caratteri per disegnarli. Meglio scrivere descrizione e nomi senza.
-- Senza l'indirizzo pubblico configurato il foglio non si stampa (come l'emissione); una foto rovinata ferma il foglio.
+Figure del capitolo 13 che restano a parole (il banco non le prepara, o non servono): la riga del cestino con
+«Finestra scaduta» e «Elimina definitivamente» per una vendita (come per le buste del capitolo 12: sul banco la
+vendita buttata ha ancora tutti i giorni); il modulo della correzione (gli stessi campi della bozza, senza le note
+interne); una revisione revocata; il foglio del documento di cortesia (è un PDF, non una pagina); le domande di
+conferma, che sono finestre del browser.
 
 ## Accesso (T1, da recuperare)
 

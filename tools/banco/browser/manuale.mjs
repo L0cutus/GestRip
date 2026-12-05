@@ -13,6 +13,10 @@
 // (tools/banco/stampa.go). Le pagine si toccano in due punti soli, prima della foto: l'ora del timbro
 // della firma, che cambia a ogni giro, si scrive fissa (ricetta firma-fatta); nei ritagli i pulsanti
 // fissi si nascondono e la barra «← Indietro» non resta ferma in alto (ritaglio).
+//
+// Le ricette delle vendite (capitolo 13, slice 160, SUL_GO_CON_INDIRIZZO) girano sul Go con l'indirizzo pubblico del
+// banco ($GO_TELEGRAM_URL, il Go con Telegram della slice 074b): il Go del confronto non ha indirizzo_pubblico e per la
+// D-145 non emette. Il link mostrato dopo l'emissione si riscrive con indirizzo e token inventati prima della foto (un altro tocco alla pagina).
 import {constants} from 'node:fs';
 import {open, readFile} from 'node:fs/promises';
 import {deflateSync, crc32} from 'node:zlib';
@@ -405,6 +409,78 @@ function wavProva() {
   return Buffer.concat([t, dati]);
 }
 
+// --- capitolo 13, le vendite con garanzia (slice 160) -----------------------------------------
+// Tutto con dati inventati, sul Go con l'indirizzo pubblico. Una vendita sola del manuale, preparata dalla prima ricetta
+// che la vuole e portata avanti dalle altre (bozza con due foto, emessa da vendita-emessa, chiusa con «Reso», nel cestino):
+// le date si scrivono fisse nel modulo, quindi il numero del documento è V-2026-… e le figure non cambiano da un giro
+// all'altro (resta legato ai dati sintetici solo il numero: la vendita sintetica è V-2026-0001).
+const VENDITA_MANUALE = {data: '2026-03-15', canale: 'Etsy', articolo: 'Anello in oro giallo con zaffiro', matricola: 'MAN-0001',
+  prezzo: '150,50', acquirente: 'Acquirente del manuale', indirizzo: 'Via del Manuale 1', cap: '00000', citta: 'Paese inventato',
+  email: 'acquirente@esempio.test'};
+const SECONDA_BOZZA = {data: '2026-03-20', canale: 'Vinted', articolo: 'Collana in argento con ciondolo',
+  acquirente: 'Seconda acquirente del manuale'};
+const GIORNO_CHIUSURA = '2026-04-02';
+// LINK_MANUALE è il link mostrato una volta nella figura: indirizzo e token inventati (43 caratteri, come un token vero).
+const LINK_MANUALE = 'https://negozio.esempio.test/w/TokenInventatoDelManualeNonVero-00000000000';
+let venditaManuale = null;
+let venditaEmessa = false;
+let venditaChiusa = false;
+let secondaBozza = false;
+
+// compilaVendita scrive i campi del modulo della vendita (#sale-form) che la voce ha; la garanzia resta quella già
+// scritta (24 mesi).
+async function compilaVendita(page, v) {
+  await page.locator('#sale_sale_on').fill(v.data);
+  await page.locator('#sale_channel').selectOption(v.canale);
+  await page.locator('#sale_item_description').fill(v.articolo);
+  await page.locator('#sale_buyer_display_name').fill(v.acquirente);
+  for (const [campo, sel] of [['matricola', '#sale_serial_number'], ['prezzo', '#sale_price_euros'],
+    ['indirizzo', '#sale_buyer_address'], ['cap', '#sale_buyer_postal_code'], ['citta', '#sale_buyer_city'],
+    ['email', '#sale_buyer_email']]) {
+    if (v[campo]) await page.locator(sel).fill(v[campo]);
+  }
+}
+
+// preparaBozzaVendita salva la bozza della vendita del manuale e le carica due foto, una per volta come dal modulo; dà
+// l'id. Una volta per giro.
+async function preparaBozzaVendita(page, base) {
+  if (venditaManuale) return venditaManuale;
+  await vai(page, base, '/sales/nuova');
+  await compilaVendita(page, VENDITA_MANUALE);
+  await Promise.all([page.waitForURL(u => /^\/sales\/\d+$/.test(u.pathname)), page.locator('#sale-form button[type=submit]').click()]);
+  await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
+  const id = Number(new URL(page.url()).pathname.split('/').pop());
+  for (const [nome, seme] of [['anello-fronte.png', 1], ['anello-lato.png', 8]]) {
+    await vai(page, base, `/sales/${id}`);
+    await page.locator('#photo-form input[type=file]').setInputFiles([foto(nome, seme)]);
+    await page.locator('#photo-form button[type=submit]').click();
+    await page.locator('#flash-info, .flash-info', {hasText: 'Foto salvata.'}).first().waitFor();
+  }
+  venditaManuale = id;
+  return id;
+}
+
+// preparaVenditaEmessa dà l'id della vendita del manuale già emessa da vendita-emessa (che deve girare prima).
+async function preparaVenditaEmessa() {
+  if (!venditaManuale || !venditaEmessa) throw new Error('la vendita del manuale non è ancora emessa (ricetta vendita-emessa)');
+  return venditaManuale;
+}
+
+// preparaVenditaChiusa chiude la vendita del manuale con «Reso», la data e il motivo (la domanda si accetta). Una volta.
+async function preparaVenditaChiusa(page, base) {
+  const id = await preparaVenditaEmessa();
+  if (venditaChiusa) return id;
+  await vai(page, base, `/sales/${id}`);
+  await page.locator('#closure_operation').selectOption('return');
+  await page.locator('#closure_closed_on').fill(GIORNO_CHIUSURA);
+  await page.locator('#closure_reason').fill("L'acquirente ha restituito l'anello: la misura non andava bene.");
+  page.once('dialog', d => d.accept());
+  await page.locator('#close-form button[type=submit]').click();
+  await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
+  venditaChiusa = true;
+  return id;
+}
+
 // --- ricette --------------------------------------------------------------------------------
 // Ognuna riceve la pagina già entrata e prepara quello che la schermata mostra.
 
@@ -748,6 +824,81 @@ const RICETTE = {
       }
     }, `${GIORNO_FISSO} ${ORA_FISSA}:00`);
   },
+  // --- capitolo 13, le vendite con garanzia (slice 160) ---
+  // Sul Go con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO). Una vendita del manuale fa tutto il giro, una ricetta dopo
+  // l'altra: bozza con due foto, emissione, chiusura con «Reso», cestino. Le domande di conferma, la correzione, la revoca,
+  // il PDF e l'eliminazione definitiva restano a parole nel capitolo.
+  // «Nuova vendita» compilata e non salvata: non cambia i dati.
+  'vendita-bozza': async (page, {base}) => {
+    await vai(page, base, '/sales/nuova');
+    await compilaVendita(page, VENDITA_MANUALE);
+  },
+  // La bozza salvata con le due foto: il riquadro «Bozza non emessa» e la griglia con «Rimuovi foto N».
+  'vendita-foto': async (page, {base}) => {
+    const id = await preparaBozzaVendita(page, base);
+    await vai(page, base, `/sales/${id}`);
+    await immaginiCaricate(page, '#staff-photos img');
+  },
+  // Sotto il modulo della bozza: «Foto salvate: 2 / 6», il campo, «Salva foto», «Emetti dati salvati» e «Elimina bozza».
+  'vendita-foto-modulo': async (page, {base}) => {
+    const id = await preparaBozzaVendita(page, base);
+    await vai(page, base, `/sales/${id}`);
+    await page.locator('#photo-count', {hasText: '2 / 6'}).waitFor();
+  },
+  // «Emetti dati salvati» con la domanda accettata: la scheda subito dopo, con «Link mostrato una volta:». Il riquadro si
+  // vede una volta sola, quindi questa ricetta è l'unica che emette; il link si riscrive con l'indirizzo e il token
+  // inventati (LINK_MANUALE) prima della foto: il token vero cambia a ogni giro e non va in un'immagine.
+  'vendita-emessa': async (page, {base}) => {
+    const id = await preparaBozzaVendita(page, base);
+    if (venditaEmessa) throw new Error('la vendita del manuale è già emessa');
+    await vai(page, base, `/sales/${id}`);
+    page.once('dialog', d => d.accept());
+    await page.locator('#issue-sale').click();
+    await page.locator('#issued-public-link a').waitFor();
+    venditaEmessa = true;
+    await page.locator('#issued-public-link a').evaluate((a, link) => { a.href = link; a.textContent = link; }, LINK_MANUALE);
+  },
+  // La scheda emessa ricaricata (il link non c'è più), del titolare: «Chiudi vendita e disattiva garanzia» con la data
+  // scritta fissa, «Documento PDF con QR» con il campo del token vuoto, la revisione con «Revoca link».
+  'vendita-scheda-emessa': async (page, {base}) => {
+    const id = await preparaVenditaEmessa();
+    await vai(page, base, `/sales/${id}`);
+    await page.locator('#close-form').waitFor();
+    await page.locator('#closure_closed_on').fill(GIORNO_CHIUSURA);
+  },
+  // Chiusa con «Reso» (data e motivo scritti fissi; la domanda si accetta): il riquadro con «Reso» e la riga della
+  // chiusura, e sotto «Riapri la vendita». Cambia i dati: una volta per giro.
+  'vendita-chiusa': async (page, {base}) => {
+    const id = await preparaVenditaChiusa(page, base);
+    await vai(page, base, `/sales/${id}`);
+    await page.locator('#reopen-form').waitFor();
+    await immaginiCaricate(page, '#staff-photos img');
+  },
+  // Il registro con una seconda bozza del manuale, la vendita del manuale chiusa e la vendita dei dati sintetici.
+  'vendite-registro': async (page, {base}) => {
+    await preparaVenditaChiusa(page, base);
+    if (!secondaBozza) {
+      await vai(page, base, '/sales/nuova');
+      await compilaVendita(page, SECONDA_BOZZA);
+      await page.locator('#sale-form button[type=submit]').click();
+      await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
+      secondaBozza = true;
+    }
+    await vai(page, base, '/sales');
+    await page.locator('#sales a').first().waitFor();
+  },
+  // «🗑 Sposta nel cestino» sulla vendita chiusa (la domanda si accetta), poi la pagina «🗑 Cestino» con la riga «Vendita»;
+  // «cestinato il» con l'ora scritta fissa.
+  'vendite-cestino': async (page, {base}) => {
+    const id = await preparaVenditaChiusa(page, base);
+    await vai(page, base, `/sales/${id}`);
+    page.once('dialog', d => d.accept());
+    await Promise.all([page.waitForURL(u => u.pathname === '/sales'), page.locator('#trash-sale').click()]);
+    await page.locator('#flash-info, .flash-info', {hasText: 'Vendita spostata nel cestino.'}).first().waitFor();
+    await vai(page, base, '/cestino');
+    await page.locator(`#trash-sale-${id}`).waitFor();
+    await fissaOra(page, 'main');
+  },
   // «Assistente e dettatura» come la prepara chi installa: i due servizi sulla stessa macchina (127.0.0.1) con una chiave
   // inventata, salvata (la casella resta vuota), e qualche parola del negozio. Per ultima: dopo, il dettato non risponde più.
   'assistente-configurato': async (page, {base}) => {
@@ -772,10 +923,16 @@ const RICETTE = {
 // nessuna fotocamera (la ricetta senza-fotocamera).
 const CON_FOTOCAMERE = new Set(['fotocamera']);
 
+// Le ricette che girano sul Go con l'indirizzo pubblico ($GO_TELEGRAM_URL), con il loro accesso: le vendite del
+// capitolo 13 (senza indirizzo_pubblico il Go non emette, D-145).
+const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-foto-modulo', 'vendita-emessa',
+  'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino']);
+
 // --- giro -----------------------------------------------------------------------------------
 
 async function main() {
-  const base = origine(process.env.GO_URL);
+  const goConfronto = origine(process.env.GO_URL);
+  const goConIndirizzo = origine(process.env.GO_TELEGRAM_URL);
   const elenco = JSON.parse(await readFile(process.env.SCHERMATE, 'utf8')).schermate;
   for (const s of elenco) if (!RICETTE[s.ricetta]) throw new Error(`ricetta sconosciuta: ${s.ricetta}`);
   const cred = {email: await filePrivato('/banco/cred/email'), password: await filePrivato('/banco/cred/password')};
@@ -790,6 +947,7 @@ async function main() {
         browserCamere = await chromium.launch({headless: true, chromiumSandbox: true, args: ['--lang=it-IT',
           '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream']});
       }
+      const base = SUL_GO_CON_INDIRIZZO.has(s.ricetta) ? goConIndirizzo : goConfronto;
       const {ctx, page} = await contesto(camere ? browserCamere : browser, base, s.vista, cred);
       if (camere) await ctx.grantPermissions(['camera'], {origin: base});
       try {

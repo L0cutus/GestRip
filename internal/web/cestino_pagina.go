@@ -45,7 +45,7 @@ import (
 //   - riuscita: «Eliminato definitivamente.» sulla pagina, la riga sparita; i rifiuti con il loro messaggio
 //     (buste.MessaggioEliminazione: i quattro dello standalone e i due della D-129) nel blocco degli errori; quelli
 //     senza messaggio (manca la conferma, id malformato, la busta non più nel cestino o cambiata) solo la pagina, come
-//     lo standalone che ignora l'evento; un guasto il messaggio rosso msgEliminazioneGuasta (slice 159, provvisorio) e
+//     lo standalone che ignora l'evento; un guasto il messaggio rosso msgEliminazioneGuasta (slice 159, D-158) e
 //     una riga fissa nel registro, senza numeri.
 
 const (
@@ -58,8 +58,8 @@ const (
 	// D-138 (Stefano, 03/12/2026, risposta D del piano T4.12): la frase in più per l'eliminazione di una vendita.
 	fraseQRMaiPiu = "Il QR del pacco non funzionerà mai più."
 	// Slice 159 (revisione B1, stile D-129): un guasto dell'eliminazione (per esempio una catena di revisioni rovinata
-	// o buste.ErrPermessoRimasto) non lascia più la pagina muta. Testo provvisorio, in attesa della conferma di Stefano:
-	// si cambia solo qui.
+	// o buste.ErrPermessoRimasto) non lascia più la pagina muta. D-158 (Stefano, 05/12/2026): testo approvato, per vendite e
+	// buste; si cambia solo qui.
 	msgEliminazioneGuasta = "Eliminazione non riuscita: avvisa chi ti segue il programma."
 )
 

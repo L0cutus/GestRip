@@ -164,7 +164,7 @@ func TestSpostaVenditaNelCestinoBozzaGiaButtata(t *testing.T) {
 	}
 }
 
-// inventario: VEN-18
+// inventario: VEN-18, VEN-32
 // Tutto o niente: senza autore, con l'audit che non si scrive o un errore prima del commit la vendita resta fuori dal
 // cestino, senza righe sale.trashed.
 func TestSpostaVenditaNelCestinoTuttoONiente(t *testing.T) {
@@ -260,7 +260,7 @@ func TestRipristinaVenditaDalCestino(t *testing.T) {
 	}
 }
 
-// inventario: VEN-18
+// inventario: VEN-18, VEN-32
 // Tutto o niente del ripristino di una vendita: senza autore, con l'audit che non si scrive o un errore prima del commit
 // la vendita resta nel cestino con la sua data, senza righe sale.restored.
 func TestRipristinaVenditaTuttoONiente(t *testing.T) {

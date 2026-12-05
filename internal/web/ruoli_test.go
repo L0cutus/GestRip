@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,15 @@ import (
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/clock"
 )
+
+// rigaPermesso è una riga di tabellaPermessi.
+type rigaPermesso struct {
+	standalone string // rotta o evento dello standalone
+	goRotta    string // pattern del mux Go, "" se non c'è ancora
+	chi        permesso
+	voce       string
+	rifiuto    string // per le azioni dentro una pagina comune: il messaggio dello standalone
+}
 
 // tabellaPermessi è la tabella dei permessi dello standalone a go-baseline = d3bab62 (ACC-05):
 // router.ex (pipeline :require_owner_user, live_session :owner), user_auth.ex e gli eventi delle
@@ -28,13 +38,7 @@ import (
 // titolare.» (require_owner/2, on_mount :ensure_owner). Le azioni dentro una pagina comune hanno
 // invece il loro messaggio (rifiuto), sulla stessa pagina, senza scrivere niente: la slice che ne
 // porta una le dà un permesso apposta, mai personale (TestUnaVoceUnPermesso).
-var tabellaPermessi = []struct {
-	standalone string // rotta o evento dello standalone
-	goRotta    string // pattern del mux Go, "" se non c'è ancora
-	chi        permesso
-	voce       string
-	rifiuto    string // per le azioni dentro una pagina comune: il messaggio dello standalone
-}{
+var tabellaPermessi = []rigaPermesso{
 	{"GET /healthz", "GET /healthz", aperta, "ADM-20", ""},
 	{"GET /login", "GET /login", aperta, "ACC-01", ""},
 	{"POST /login", "POST /login", aperta, "ACC-01", ""},
@@ -299,7 +303,7 @@ var tabellaPermessi = []struct {
 	{"evento purge (TrashLive)", "", soloTitolare, "RIP-S-53", ""},
 }
 
-// inventario: ACC-05
+// inventario: ACC-05, VEN-33
 // Ogni rotta della faccia interna sta nella tabella dei permessi dello standalone con lo stesso
 // permesso, e ogni riga della tabella che nomina una rotta Go la trova registrata.
 func TestOgniRottaHaIlSuoPermesso(t *testing.T) {
@@ -342,6 +346,66 @@ func TestOgniRottaHaIlSuoPermesso(t *testing.T) {
 // di tutti; il comportamento lo prova il test della rotta (TestChiusuraDelDipendente per la chiusura, slice 154).
 var azioniDelTitolareDentro = map[string]string{
 	"evento close con rimborso o annullamento (SalesLive)": "POST /sales/{id}/chiudi",
+}
+
+// rigaDelleVendite dice se una riga della tabella è delle vendite: la voce VEN-…, o il nome dello standalone di una pagina
+// o di un controller delle vendite (SalesLive, SalePhotoController, SaleDocumentController), o un evento di TrashLive su
+// una vendita; così una riga di SalesLive scritta con un'altra voce non sfugge.
+func rigaDelleVendite(r rigaPermesso) bool {
+	return strings.HasPrefix(r.voce, "VEN-") || strings.Contains(r.standalone, "SalesLive") ||
+		strings.Contains(r.standalone, "SalePhotoController") || strings.Contains(r.standalone, "SaleDocumentController") ||
+		(strings.Contains(r.standalone, "TrashLive") && strings.Contains(r.standalone, "vendita"))
+}
+
+// venditeSenzaRotta sono le righe delle vendite (rigaDelleVendite) della tabella senza una rotta Go, tolte le azioni di
+// azioniDelTitolareDentro (D-152), che una rotta di tutti fa già.
+func venditeSenzaRotta(tabella []rigaPermesso) []string {
+	var senza []string
+	for _, r := range tabella {
+		if !rigaDelleVendite(r) || r.goRotta != "" {
+			continue
+		}
+		if _, dentro := azioniDelTitolareDentro[r.standalone]; dentro {
+			continue
+		}
+		senza = append(senza, r.standalone)
+	}
+	return senza
+}
+
+// inventario: VEN-33
+// Con la T4.12 finita (slice 160) nessuna riga delle vendite resta senza rotta: ogni evento di SalesLive e di TrashLive
+// sulle vendite dello standalone a go-baseline (filter, new, save, issue, trash, delete, reopen, revoke, close,
+// save-photo, remove-photo, restore e purge di una vendita) ha la sua rotta con il suo permesso, che
+// TestOgniRottaHaIlSuoPermesso e TestDipendenteForzaLeRotteDelTitolare provano. L'unica eccezione è la chiusura con
+// rimborso o annullamento (azioniDelTitolareDentro, D-152), che il gestore di POST /sales/{id}/chiudi ferma per il
+// dipendente (TestChiusuraDelDipendente). Le rotte pubbliche delle vendite (/w/, /g/) sono della T4.13. Una riga finta
+// senza rotta si vede.
+func TestVenditeNessunaRigaSenzaRotta(t *testing.T) {
+	if senza := venditeSenzaRotta(tabellaPermessi); len(senza) != 0 {
+		t.Errorf("righe delle vendite senza rotta: %q", senza)
+	}
+	// Righe finte senza rotta: una con la voce VEN-, una di SalesLive con un'altra voce, una di TrashLive su una vendita;
+	// l'evento generico di TrashLive su una busta non è delle vendite.
+	finte := []rigaPermesso{
+		{"evento finto (SalesLive)", "", soloTitolare, "VEN-99", "Operazione riservata al titolare."},
+		{"evento finto due (SalesLive)", "", soloTitolare, "ACC-05", "Operazione riservata al titolare."},
+		{"evento finto di una vendita (TrashLive)", "", soloTitolare, "RIP-S-53", ""},
+		{"evento finto di una busta (TrashLive)", "", soloTitolare, "RIP-S-53", ""},
+	}
+	finta := append(slices.Clone(tabellaPermessi), finte...)
+	if senza := venditeSenzaRotta(finta); !slices.Equal(senza, []string{"evento finto (SalesLive)", "evento finto due (SalesLive)",
+		"evento finto di una vendita (TrashLive)"}) {
+		t.Errorf("righe finte senza rotta: %q", senza)
+	}
+	// L'eccezione c'è davvero nella tabella, senza rotta e con il messaggio.
+	for nome := range azioniDelTitolareDentro {
+		if !slices.ContainsFunc(tabellaPermessi, func(r rigaPermesso) bool {
+			return r.standalone == nome && strings.HasPrefix(r.voce, "VEN-") && r.goRotta == "" && r.rifiuto != ""
+		}) {
+			t.Errorf("eccezione %q non nella tabella delle vendite", nome)
+		}
+	}
 }
 
 // inventario: ACC-05
@@ -471,7 +535,7 @@ func facciaConRotteDelTitolare(t *testing.T, u *utentiFinti, o clock.Orologio) (
 
 const msgSoloTitolareAtteso = "Operazione riservata al titolare."
 
-// inventario: ACC-05
+// inventario: ACC-05, VEN-33
 // Il dipendente che forza un indirizzo del titolare, pagina o modulo con un token valido, va a /
 // con «Operazione riservata al titolare.» (non un 403) e il gestore non lavora; un modulo senza
 // token è il 403 del CSRF, controllato prima come nello standalone (protect_from_forgery prima di
@@ -556,7 +620,9 @@ func TestDipendenteForzaLeRotteDelTitolare(t *testing.T) {
 	}
 }
 
-// inventario: ACC-04, ACC-05
+// inventario: ACC-04, ACC-05, VEN-33
+// (VEN-33: le rotte delle vendite del titolare passano dallo stesso f.rotta e azioneDelTitolare, quindi il declassamento
+// vale subito anche per loro.)
 // Il ruolo si rilegge a ogni richiesta: un titolare declassato perde le pagine del titolare al
 // clic dopo, un dipendente promosso le trova, senza rifare l'accesso.
 func TestRuoloRilettoAOgniRichiesta(t *testing.T) {

@@ -62,7 +62,8 @@ Se il cestino è vuoto la pagina dice «Il cestino è vuoto.».
 **Ripristinare.** «↩ Ripristina» chiede «Riportare questo elemento fra quelli attivi?»; se rispondi sì la pagina dice
 «Ripristinato.» e la busta torna com'era nella lista, nella ricerca e nei contatori. Si può ripristinare anche dopo
 la finestra, finché la busta non è stata eliminata per sempre. Restano persi il dettato e le notifiche Telegram
-(sopra).
+(sopra). Se il ripristino non riesce (per esempio la busta è già stata ripristinata da un altro telefono), in cima alla
+pagina compare in rosso «Busta non ripristinata.» e non cambia niente.
 
 La pagina non ha il link alla scheda: per guardare la busta, prima la si ripristina.
 
@@ -127,6 +128,7 @@ La busta resta sempre nel cestino. La pagina dice perché:
 | «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato (chiavetta tolta o cambiata), oppure l'orologio dell'apparecchio non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
 | «È in corso un backup: riprova fra qualche minuto.» | Il backup sta leggendo le foto proprio in quel momento. | Riprova fra qualche minuto. |
 | «Questa busta ha un file con un nome non valido e non si può eliminare. Avvisa chi ti segue il programma.» | Un file della busta, arrivato con il programma di prima, ha un nome rovinato. | Avvisa chi ti segue il programma. |
+| «Eliminazione non riuscita: avvisa chi ti segue il programma.» | Un guasto del programma o dei dati (per esempio dati arrivati rovinati dal programma di prima). | Avvisa chi ti segue il programma. |
 
 ### Cosa va via e cosa resta
 

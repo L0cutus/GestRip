@@ -101,7 +101,10 @@ func cartellaManuale(n nomi) string { return filepath.Join(n.dir, "esito", "manu
 
 // comandoManuale è il `docker run` delle schermate: come comandoBrowser, ma solo il Go (nessun
 // indirizzo dello standalone), le sole credenziali sintetiche del titolare, l'elenco in sola lettura
-// e la cartella esito/manuale per scrivere.
+// e la cartella esito/manuale per scrivere. Oltre al Go del confronto c'è l'indirizzo del Go con
+// l'indirizzo pubblico (il Go con Telegram della slice 074b, che `banco su` crea sempre con i dati, e le
+// schermate li vogliono): le ricette delle vendite del capitolo 13 (slice 160) girano lì, perché senza
+// indirizzo_pubblico il Go non emette (D-145), come gli scenari SUL_GO_CON_INDIRIZZO di banco.mjs.
 func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	for _, p := range []string{script, elenco} {
 		if !filepath.IsAbs(p) {
@@ -122,7 +125,7 @@ func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	c = append(c, monta(filepath.Join(n.dir, "secrets", "admin_password"), "/banco/cred/password", true)...)
 	c = append(c, monta(cartellaManuale(n), "/banco/esito", false)...)
 	c = append(c, "--env", "TEST_CA_FILE=/banco/ca.crt", "--env", "GO_URL=https://"+n.host+"-go:8443",
-		"--env", "SCHERMATE=/banco/schermate.json", "--env", "USCITA=/banco/esito", immagineBrowser)
+		"--env", "GO_TELEGRAM_URL="+indirizzoGoTelegram, "--env", "SCHERMATE=/banco/schermate.json", "--env", "USCITA=/banco/esito", immagineBrowser)
 	return c, nil
 }
 

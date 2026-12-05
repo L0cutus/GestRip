@@ -399,7 +399,7 @@ verificato, la cancellazione aspetta il giorno dopo, senza avvisi.
 
 L'esportazione mette in un file i dettati raccolti, per addestrare il modello che compila le buste. La fa chi
 gestisce l'installazione, a mano, sul computer dove gira GestRip: il comando, le sue opzioni e i messaggi che
-escono a schermo sono nel capitolo 13 Amministrazione.
+escono a schermo sono nel capitolo 14 Amministrazione.
 
 Il file è leggibile solo da chi lo ha creato: gli altri utenti del computer non possono aprirlo.
 
