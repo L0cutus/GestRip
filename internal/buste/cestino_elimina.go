@@ -14,8 +14,10 @@ import (
 )
 
 // L'eliminazione definitiva dal cestino, il motore (slice 139, T4.11; RIP-S-53 parte «motore», OPS-17 parte «chi la
-// usa», D-11, D-121), come Trash.purge/4 dello standalone a go-baseline (lib/gestrip_standalone/trash.ex), senza pagina
-// né rotta (la 140). Irreversibile: ogni dubbio è un «no», con un errore che dice quale.
+// usa», D-11, D-121), come Trash.purge/4 dello standalone a go-baseline (lib/gestrip_standalone/trash.ex); la pagina e la
+// rotta sono della 140. Irreversibile: ogni dubbio è un «no», con un errore che dice quale. Dalla slice 159 (T4.12,
+// VEN-18) vale anche per le vendite (famiglia "sale", cestino_elimina_vendite.go): lo stesso ordine, le stesse prove e gli
+// stessi errori; cambia solo il punto 3 (cosa si cancella), che ogni famiglia porta con sé (famigliaCestino.cancella).
 //
 // L'ordine, lo stesso dello standalone:
 //  1. fuori da transazioni e lucchetti: la conferma, la famiglia, la busta nel cestino, la finestra scaduta (giorni di
@@ -29,12 +31,13 @@ import (
 //     (un ripristino o un nuovo cestinamento nel frattempo annullano), la finestra riletta (cambiata nel frattempo
 //     annulla), la soglia riletta e la riga del registro usata (ProvaBackup.AncoraValida: ancora l'ultima, ancora dopo
 //     la soglia, archivio ancora lo stesso file);
-//  3. nella transazione: le chiavi dei media della busta, poi **ogni** tabella figlia (figlieBusta, D-121: anche quelle
+//  3. nella transazione, per le buste (cancellaBusta): le chiavi dei media della busta, poi **ogni** tabella figlia (figlieBusta, D-121: anche quelle
 //     che lo standalone non ha, e i messaggi in uscita invece del SET NULL dello schema), le righe di emergenza
 //     staccate con i loro dati fiscali, la busta (con la guardia sulla data del cestino), il cliente se non ha altre
-//     buste (anche nel cestino), le chiavi in coda (media.Accoda), la riga repair.purged con la data del cestino, la
-//     finestra, l'impronta e l'ora di cattura del backup e quante chiavi in coda. Un errore qualsiasi annulla tutto,
-//     anche l'audit;
+//     buste (anche nel cestino); per le vendite cancellaVendita (il permesso temporaneo, revoche, foto, sigilli,
+//     revisioni e foto della bozza, la vendita). Poi, per tutte, le chiavi in coda (media.Accoda), la riga
+//     «<famiglia>.purged» con la data del cestino, la finestra, l'impronta e l'ora di cattura del backup e quante chiavi
+//     in coda. Un errore qualsiasi annulla tutto, anche l'audit (e il permesso, che non esce mai dalla transazione);
 //  4. dopo il commit, con i lucchetti ancora presi, la coda si svuota (delete_pending_while_locked/0): un suo errore non
 //     disfa l'eliminazione e torna in Eliminazione.Svuotamento; la coda la finisce il giro dopo.
 //
@@ -114,8 +117,8 @@ func MessaggioEliminazione(err error) string {
 	return ""
 }
 
-// azioneEliminata è la riga d'audit dell'eliminazione ("#{family}.purged").
-const azioneEliminata = "repair.purged"
+// suffissoEliminata è la fine della riga d'audit dell'eliminazione ("#{family}.purged": repair.purged, sale.purged).
+const suffissoEliminata = ".purged"
 
 // cosaFiglia è quello che l'eliminazione fa delle righe di una tabella figlia.
 type cosaFiglia int
@@ -208,31 +211,39 @@ func (b *Buste) ConPulizia(p *media.Pulizia) *Buste {
 	return b
 }
 
-// bustaNelCestino è la busta da eliminare: la data del cestino com'è scritta e il cliente.
-type bustaNelCestino struct {
+// rigaNelCestino è la riga da eliminare: la data del cestino com'è scritta e, per una busta, il cliente (0 per una
+// vendita, che non ha un genitore: purge_orphan_parent(:sale) non fa niente).
+type rigaNelCestino struct {
 	cancellata string
 	quando     time.Time
 	cliente    int64
 }
 
-func leggiBustaNelCestino(ctx context.Context, q lettore, id int64) (bustaNelCestino, bool, error) {
+// leggiBustaNelCestino è la busta id con la data del cestino; ok è false se non c'è o non è nel cestino.
+func leggiBustaNelCestino(ctx context.Context, q lettore, id int64) (rigaNelCestino, bool, error) {
+	return leggiRigaNelCestino(ctx, q, sqlBustaDaEliminare, id)
+}
+
+// leggiRigaNelCestino legge con la query q (data del cestino e cliente) la riga id; ok è false se non c'è o non è nel
+// cestino.
+func leggiRigaNelCestino(ctx context.Context, q lettore, query string, id int64) (rigaNelCestino, bool, error) {
 	var (
-		v          bustaNelCestino
+		v          rigaNelCestino
 		cancellata sql.NullString
 	)
-	err := q.QueryRowContext(ctx, sqlBustaDaEliminare, id).Scan(&cancellata, &v.cliente)
+	err := q.QueryRowContext(ctx, query, id).Scan(&cancellata, &v.cliente)
 	if errors.Is(err, sql.ErrNoRows) {
-		return bustaNelCestino{}, false, nil
+		return rigaNelCestino{}, false, nil
 	}
 	if err != nil {
-		return bustaNelCestino{}, false, err
+		return rigaNelCestino{}, false, err
 	}
 	if !cancellata.Valid {
-		return bustaNelCestino{}, false, nil
+		return rigaNelCestino{}, false, nil
 	}
 	v.cancellata = cancellata.String
 	if v.quando, err = time.Parse(db.FormatoIstante, v.cancellata); err != nil {
-		return bustaNelCestino{}, false, fmt.Errorf("buste: data del cestino illeggibile: %w", err)
+		return rigaNelCestino{}, false, fmt.Errorf("buste: data del cestino illeggibile: %w", err)
 	}
 	return v, true, nil
 }
@@ -298,14 +309,15 @@ func (b *Buste) eliminaUnaVolta(ctx context.Context, famiglia FamigliaCestino, i
 	if !confermata {
 		return Eliminazione{}, 0, ErrConfermaEliminazione
 	}
-	if _, ok := famigliaDi(famiglia); !ok || famiglia != FamigliaBuste || id < 1 {
+	f, ok := famigliaDi(famiglia)
+	if !ok || !f.eliminabile || id < 1 {
 		return Eliminazione{}, 0, ErrNienteDaEliminare
 	}
 	if b.pulizia == nil || (b.archivio != nil && b.archivio != b.pulizia.Archivio()) {
 		return Eliminazione{}, 0, ErrSenzaCodaMedia
 	}
 	adesso, _ := b.adesso()
-	prima, ok, err := leggiBustaNelCestino(ctx, b.d.Lettura, id)
+	prima, ok, err := f.leggiNelCestino(ctx, b.d.Lettura, id)
 	if err != nil {
 		return Eliminazione{}, 0, err
 	}
@@ -342,7 +354,7 @@ func (b *Buste) eliminaUnaVolta(ctx context.Context, famiglia FamigliaCestino, i
 	svuotata, err := b.pulizia.ConLucchettiESvuotaEntro(ctx, attesa, func() error {
 		atteso = b.oraAttesa().Sub(inizio)
 		var err error
-		e, err = b.eliminaNellaTransazione(ctx, id, prima, prova, c, adesso)
+		e, err = b.eliminaNellaTransazione(ctx, f, id, prima, prova, c, adesso)
 		return err
 	})
 	if errors.Is(err, media.ErrCancellazioniOccupate) {
@@ -381,13 +393,13 @@ func (b *Buste) oraAttesa() time.Time {
 }
 
 // eliminaNellaTransazione è purge_transaction/6: ricontrolla e cancella, tutto o niente.
-func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bustaNelCestino, prova db.ProvaBackup, c audit.Contesto, adesso time.Time) (Eliminazione, error) {
+func (b *Buste) eliminaNellaTransazione(ctx context.Context, f famigliaCestino, id int64, prima rigaNelCestino, prova db.ProvaBackup, c audit.Contesto, adesso time.Time) (Eliminazione, error) {
 	tx, err := b.d.Scrittura.BeginTx(ctx, nil) // immediate (_txlock del DSN)
 	if err != nil {
 		return Eliminazione{}, err
 	}
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
-	dopo, ok, err := leggiBustaNelCestino(ctx, tx, id)
+	dopo, ok, err := f.leggiNelCestino(ctx, tx, id)
 	if err != nil {
 		return Eliminazione{}, err
 	}
@@ -409,35 +421,7 @@ func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bus
 	if err := prova.AncoraValida(ctx, tx, soglia); err != nil {
 		return Eliminazione{}, errors.Join(ErrBackupNonVerificabile, err)
 	}
-	chiavi, err := chiaviMediaBusta(ctx, tx, id)
-	if err != nil {
-		return Eliminazione{}, err
-	}
-	for _, f := range figlieBusta {
-		q := "DELETE FROM " + f.tabella + " WHERE " + f.colonna + " = ?"
-		if f.cosa == staccaFiglia {
-			q = "UPDATE " + f.tabella + " SET " + f.colonna + " = NULL WHERE " + f.colonna + " = ?"
-		}
-		if _, err := tx.ExecContext(ctx, q, id); err != nil {
-			return Eliminazione{}, fmt.Errorf("buste: eliminazione, %s: %w", f.tabella, err)
-		}
-	}
-	res, err := tx.ExecContext(ctx, sqlEliminaBusta, id, prima.cancellata)
-	if err != nil {
-		return Eliminazione{}, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return Eliminazione{}, err
-	}
-	if n != 1 {
-		return Eliminazione{}, ErrCambiataNelFrattempo
-	}
-	res, err = tx.ExecContext(ctx, sqlClienteOrfano, prima.cliente)
-	if err != nil {
-		return Eliminazione{}, err
-	}
-	clienti, err := res.RowsAffected()
+	chiavi, clienteEliminato, err := f.cancella(ctx, tx, id, prima)
 	if err != nil {
 		return Eliminazione{}, err
 	}
@@ -454,7 +438,7 @@ func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bus
 		"backup_captured_at":   prova.CatturatoIl.UTC().Format(db.FormatoIstante),
 		"media_objects_queued": len(chiavi),
 	}
-	if err := b.reg.Scrivi(ctx, tx, c, azioneEliminata, string(FamigliaBuste), id, "ok", dati); err != nil {
+	if err := b.reg.Scrivi(ctx, tx, c, string(f.nome)+suffissoEliminata, string(f.nome), id, "ok", dati); err != nil {
 		return Eliminazione{}, err
 	}
 	if err := b.provaPrimaDelCommit(tx); err != nil {
@@ -463,12 +447,61 @@ func (b *Buste) eliminaNellaTransazione(ctx context.Context, id int64, prima bus
 	if err := tx.Commit(); err != nil {
 		return Eliminazione{}, err
 	}
-	return Eliminazione{ID: id, MediaInCoda: len(chiavi), ClienteEliminato: clienti == 1}, nil
+	return Eliminazione{ID: id, MediaInCoda: len(chiavi), ClienteEliminato: clienteEliminato}, nil
 }
 
-// chiaviMediaBusta sono le chiavi di sqlChiaviMediaBusta, senza ripetizioni (UNION).
-func chiaviMediaBusta(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
-	rr, err := tx.QueryContext(ctx, sqlChiaviMediaBusta, id)
+// cancellaBusta è purge_dependents(:repair) più la busta e purge_orphan_parent(:repair), nella transazione che ha già
+// ricontrollato tutto: le chiavi dei media, ogni tabella figlia (figlieBusta), la busta con la guardia sulla data del
+// cestino (un'altra data: ErrCambiataNelFrattempo), il cliente se non ha altre buste.
+func cancellaBusta(ctx context.Context, tx *sql.Tx, id int64, prima rigaNelCestino) (chiavi []string, clienteEliminato bool, _ error) {
+	chiavi, err := chiaviMedia(ctx, tx, sqlChiaviMediaBusta, id)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, f := range figlieBusta {
+		q := "DELETE FROM " + f.tabella + " WHERE " + f.colonna + " = ?"
+		if f.cosa == staccaFiglia {
+			q = "UPDATE " + f.tabella + " SET " + f.colonna + " = NULL WHERE " + f.colonna + " = ?"
+		}
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return nil, false, fmt.Errorf("buste: eliminazione, %s: %w", f.tabella, err)
+		}
+	}
+	if err := eliminaUnaRiga(ctx, tx, sqlEliminaBusta, id, prima.cancellata); err != nil {
+		return nil, false, err
+	}
+	res, err := tx.ExecContext(ctx, sqlClienteOrfano, prima.cliente)
+	if err != nil {
+		return nil, false, err
+	}
+	clienti, err := res.RowsAffected()
+	if err != nil {
+		return nil, false, err
+	}
+	return chiavi, clienti == 1, nil
+}
+
+// eliminaUnaRiga esegue la DELETE q (?1 id, ?2 la data del cestino) e vuole proprio una riga: nessuna è
+// ErrCambiataNelFrattempo.
+func eliminaUnaRiga(ctx context.Context, tx *sql.Tx, q string, id int64, cancellata string) error {
+	res, err := tx.ExecContext(ctx, q, id, cancellata)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrCambiataNelFrattempo
+	}
+	return nil
+}
+
+// chiaviMedia sono le chiavi della query q (sqlChiaviMediaBusta, sqlChiaviMediaVendita) per la riga id, senza
+// ripetizioni (UNION).
+func chiaviMedia(ctx context.Context, tx *sql.Tx, q string, id int64) ([]string, error) {
+	rr, err := tx.QueryContext(ctx, q, id)
 	if err != nil {
 		return nil, err
 	}

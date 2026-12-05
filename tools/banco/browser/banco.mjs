@@ -4983,6 +4983,85 @@ async function venditeCestino(page, {base, app, vista, dati, credDipendente}, o)
   for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
 }
 
+// vendite-elimina (slice 159): l'eliminazione definitiva di una vendita dal cestino (VEN-18), il RIFIUTO nelle due app (la
+// riuscita non si confronta, come per le buste nella 140: la provano i test Go). Sul database vuoto solo /cestino, senza
+// pulsanti dell'eliminazione delle vendite. Con i dati lo scenario crea la sua vendita, con nomi suoi per vista («Anello banco
+// 159 <vista>», data del 2019: il contatore del 2019 è solo suo), la emette e la sposta nel cestino dalla scheda (le
+// domande si accettano e non si leggono: quella dello spostamento è la D-138, già confrontata da vendite-cestino). Nel
+// cestino la vendita è stata buttata adesso: la finestra non è scaduta e nel banco non si può far passare un giorno, quindi
+// il titolare non vede «Elimina definitivamente» nelle due app. Poi il modulo falso dell'eliminazione (eliminaFalso con la
+// famiglia 'sale': nello standalone il pulsante phx-click="purge" con phx-value-family="sale", nel Go il POST
+// /cestino/sale/<id>/elimina con il CSRF della pagina e confirm=1): le due app lo rifiutano con «La finestra non è ancora
+// scaduta.», la riga resta, nessuna sale.purged. Infine il ripristino («Ripristinato.»), così la vendita RESTA emessa e
+// fuori dal cestino (lo scenario «cestino» legge #trash-empty). Sul Go gira sul Go con l'indirizzo pubblico (senza il Go
+// non emette, D-145).
+async function venditeElimina(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  const vai = async (p, indirizzo) => {
+    await p.goto(`${base}${indirizzo}`);
+    await pronta(p, app);
+  };
+  const attendi = async (p, t) => {
+    await p.waitForFunction(x => !!document.body && document.body.innerText.includes(x), t);
+    await pronta(p, app);
+  };
+  // Un pulsante con la domanda accettata (non letta); aspetta uno dei testi dati.
+  const premi = async (quale, testi) => {
+    const domanda = d => d.accept();
+    page.on('dialog', domanda);
+    try {
+      await quale.click();
+      await page.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(page, app);
+    } finally {
+      page.off('dialog', domanda);
+    }
+  };
+  fa('pagina');
+  await vai(page, '/cestino');
+  o['pagina.elimina'] = String(await page.locator('[id^="purge-sale-"]').count());
+  if (!dati) return;
+  const azioni = ['sale.issued', 'sale.trashed', 'sale.restored', 'sale.purged'];
+  const registro = {};
+  for (const a of azioni) registro[a] = await contaRegistro(page, base, a);
+  await pronta(page, app);
+  const articolo = `Anello banco 159 ${vista}`;
+  fa('bozza');
+  await vai(page, '/sales/nuova');
+  await page.locator('#sale_sale_on').fill('2019-06-20');
+  await page.locator('#sale_channel').selectOption('Etsy');
+  await page.locator('#sale_item_description').fill(articolo);
+  await page.locator('#sale_buyer_display_name').fill(`Acquirente Banco 159 ${vista}`);
+  await page.locator('#sale_warranty_months').fill('12');
+  await page.locator('#sale-form button').click();
+  await attendi(page, 'Vendita salvata.');
+  await vai(page, `/sales?cerca=${encodeURIComponent(articolo)}`);
+  const righe = page.locator('#sales [id^="sale-"]');
+  if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+  const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+  fa('emetti');
+  await vai(page, `/sales/${id}`);
+  await premi(page.locator('#issue-sale'), ['Documento emesso.', 'Documento non emesso']);
+  o['emetti.messaggio'] = await messaggio(page);
+  fa('sposta');
+  await vai(page, `/sales/${id}`);
+  o['sposta.codice'] = testo(await page.locator('#sale-detail-code').innerText()).replace(/^V-2019-[0-9]{4}$/, 'V-2019-NNNN');
+  await premi(page.locator('#trash-sale'), ['Vendita spostata nel cestino.', 'Vendita non spostata nel cestino.', 'Operazione riservata al titolare.']);
+  o['sposta.messaggio'] = await messaggio(page);
+  fa('cestino');
+  await vai(page, '/cestino');
+  o['cestino.riga'] = String(await page.locator(`#trash-sale-${id}`).count());
+  o['cestino.giorni'] = await leggi(page, `#trash-days-sale-${id}`);
+  o['cestino.elimina'] = await leggi(page, `#purge-sale-${id}`);
+  await eliminaFalso(page, {base, app, busta: id, famiglia: 'sale'}, o);
+  fa('ripristina');
+  await premi(page.locator(`#restore-sale-${id}`), ['Ripristinato.', 'Vendita non ripristinata.']);
+  o['ripristina.messaggio'] = await messaggio(page);
+  o['ripristina.riga'] = String(await page.locator(`#trash-sale-${id}`).count());
+  fa('registro');
+  for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+}
+
 // stima-negozio (slice 102): la sezione «Stima tempi» di /settings/shop (ADM-04, RIP-H-55), nelle due app. Sul database vuoto
 // solo la pagina (senza dati la stima non ha buste da leggere e non c'è una scheda da guardare). Con i dati l'interruttore e i
 // giorni sono quelli di partenza (spenta, 7-8: nessun import li accende) e lo scenario li CAMBIA: per vista prova cinque
@@ -5633,20 +5712,22 @@ async function paginaCestino(page, {base, app, busta, cerca, lavorazione, lavora
 // finestra non è ancora scaduta.» sulla pagina /cestino; la riga resta; nessuna repair.purged. Alla fine la pagina si
 // riapre (il flash d'errore di LiveView resterebbe accanto a «Ripristinato.»), e il ripristino va avanti come nella 137.
 // La riuscita e il rifiuto «Serve un backup verificato dopo il cestinamento.» (finestra scaduta) li provano i test Go.
-async function eliminaFalso(page, {base, app, busta}, o) {
-  const prima = await contaRegistro(page, base, 'repair.purged');
+// Con famiglia 'sale' (slice 159, vendite-elimina) lo stesso modulo falso per una vendita: busta è l'id della vendita, la
+// riga è #trash-sale-<id> e si contano le righe sale.purged.
+async function eliminaFalso(page, {base, app, busta, famiglia = 'repair'}, o) {
+  const prima = await contaRegistro(page, base, `${famiglia}.purged`);
   fa('elimina-falso');
   await page.goto(`${base}/cestino`);
   await pronta(page, app);
-  await page.evaluate(({app, busta}) => {
-    const riga = document.getElementById(`trash-repair-${busta}`);
+  await page.evaluate(({app, busta, famiglia}) => {
+    const riga = document.getElementById(`trash-${famiglia}-${busta}`);
     if (app === 'standalone') {
       const b = document.createElement('button');
       b.id = 'banco-purge';
       b.type = 'button';
       b.textContent = 'Elimina (modulo falso del banco)';
       b.setAttribute('phx-click', 'purge');
-      b.setAttribute('phx-value-family', 'repair');
+      b.setAttribute('phx-value-family', famiglia);
       b.setAttribute('phx-value-id', String(busta));
       b.setAttribute('phx-value-confirm', '1');
       riga.appendChild(b);
@@ -5654,7 +5735,7 @@ async function eliminaFalso(page, {base, app, busta}, o) {
     }
     const f = document.createElement('form');
     f.method = 'post';
-    f.action = `/cestino/repair/${busta}/elimina`;
+    f.action = `/cestino/${famiglia}/${busta}/elimina`;
     for (const [n, v] of [['_csrf_token', riga.querySelector('input[name="_csrf_token"]').value], ['confirm', '1']]) {
       const i = document.createElement('input');
       i.type = 'hidden';
@@ -5668,15 +5749,15 @@ async function eliminaFalso(page, {base, app, busta}, o) {
     b.textContent = 'Elimina (modulo falso del banco)';
     f.appendChild(b);
     riga.appendChild(f);
-  }, {app, busta});
+  }, {app, busta, famiglia});
   await page.locator('#banco-purge').click();
   await page.locator(SEL_ERRORE).first().waitFor();
   await pronta(page, app);
   o['elimina-falso.errore'] = await errore(page);
   o['elimina-falso.messaggio'] = await messaggio(page);
   o['elimina-falso.percorso'] = percorso(page);
-  o['elimina-falso.riga'] = String(await page.locator(`#trash-repair-${busta}`).count());
-  o['elimina-falso.registro'] = String((await contaRegistro(page, base, 'repair.purged')) - prima);
+  o['elimina-falso.riga'] = String(await page.locator(`#trash-${famiglia}-${busta}`).count());
+  o['elimina-falso.registro'] = String((await contaRegistro(page, base, `${famiglia}.purged`)) - prima);
   await page.goto(`${base}/cestino`);
   await pronta(page, app);
 }
@@ -7255,7 +7336,7 @@ async function domandaFoto(page, {base, app, vista}, o) {
 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
-  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-foto-bozza': venditeFoto,
+  'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto,
   'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
@@ -7267,7 +7348,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino', 'vendite-elimina']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

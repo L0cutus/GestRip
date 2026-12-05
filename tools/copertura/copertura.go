@@ -38,8 +38,6 @@ var destini = []string{"dopo-v1", "sostituita", "mai", "v1"}
 var vociDivise = map[string]string{
 	// Decisione del coordinatore (04/12/2026, slice 155, incongruenza 1 del piano T4.12).
 	"VEN-26": "parte interna fatta (155), effetto pubblico nella T4.13",
-	// Piano T4.12: spostamento, pagina e ripristino nella 158, eliminazione definitiva nella 159.
-	"VEN-18": "spostamento, pagina e ripristino fatti (158), eliminazione definitiva nella 159",
 }
 
 type voce struct {

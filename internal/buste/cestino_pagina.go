@@ -2,6 +2,7 @@ package buste
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"sort"
 	"time"
@@ -29,9 +30,10 @@ import (
 //
 // Le famiglie (domanda K del piano T4.11): il cestino è un elenco di famiglie (famiglieCestino). Ogni famiglia porta
 // il suo nome (quello dello standalone: "repair", "sale"), la sua lettura, la sua scrittura del ripristino, la regola
-// del ruolo (SoloTitolare, Trash.owner_only?/1) e se si elimina già per sempre (Eliminabile). La slice 158 (T4.12,
-// VEN-18) ha aggiunto la famiglia "sale" (cestino_vendite.go), solo del titolare e non ancora eliminabile (159); né
-// l'ordine, né i giorni, né la pagina cambiano.
+// del ruolo (SoloTitolare, Trash.owner_only?/1) e se si elimina già per sempre (Eliminabile), con la lettura e le
+// cancellazioni dell'eliminazione definitiva. La slice 158 (T4.12, VEN-18) ha aggiunto la famiglia "sale"
+// (cestino_vendite.go), solo del titolare; la 159 la rende eliminabile (cestino_elimina_vendite.go). Né l'ordine, né i
+// giorni, né la pagina cambiano.
 
 // FamigliaCestino è una famiglia del cestino, con il nome dello standalone (Trash.names/0, l'id dei pulsanti
 // «restore-<famiglia>-<id>» e la risorsa dell'audit).
@@ -67,9 +69,14 @@ type Cestino struct {
 type famigliaCestino struct {
 	nome         FamigliaCestino
 	soloTitolare bool // Trash.owner_only?/1
-	eliminabile  bool // l'eliminazione definitiva c'è già (buste: 139-140; vendite: 159)
+	eliminabile  bool // l'eliminazione definitiva c'è (buste: 139-140; vendite: 159)
 	elenca       func(b *Buste, ctx context.Context) ([]VoceCestino, error)
 	ripristino   string // UPDATE condizionato: ?1 adesso, ?2 id
+	// L'eliminazione definitiva (cestino_elimina.go): la lettura della riga nel cestino (eligible_row/3 e il ricontrollo
+	// di purge_transaction/6) e le cancellazioni nella transazione (purge_dependents/2, la riga, purge_orphan_parent/2),
+	// con le chiavi dei media da mettere in coda.
+	leggiNelCestino func(ctx context.Context, q lettore, id int64) (rigaNelCestino, bool, error)
+	cancella        func(ctx context.Context, tx *sql.Tx, id int64, prima rigaNelCestino) (chiavi []string, clienteEliminato bool, _ error)
 }
 
 // sqlRipristinoBusta è la scrittura del ripristino di una busta (Trash.restore/4 con la guardia not is_nil(deleted_at)).
@@ -77,8 +84,10 @@ const sqlRipristinoBusta = `UPDATE buste SET cancellata_il = NULL, aggiornato_il
 
 // famiglieCestino sono le famiglie, nell'ordine in cui si leggono (discarded(:repair) ++ discarded(:sale)).
 var famiglieCestino = []famigliaCestino{
-	{nome: FamigliaBuste, soloTitolare: false, eliminabile: true, elenca: (*Buste).busteNelCestino, ripristino: sqlRipristinoBusta},
-	{nome: FamigliaVendite, soloTitolare: true, eliminabile: false, elenca: (*Buste).venditeNelCestino, ripristino: sqlRipristinoVendita},
+	{nome: FamigliaBuste, soloTitolare: false, eliminabile: true, elenca: (*Buste).busteNelCestino, ripristino: sqlRipristinoBusta,
+		leggiNelCestino: leggiBustaNelCestino, cancella: cancellaBusta},
+	{nome: FamigliaVendite, soloTitolare: true, eliminabile: true, elenca: (*Buste).venditeNelCestino, ripristino: sqlRipristinoVendita,
+		leggiNelCestino: leggiVenditaNelCestino, cancella: cancellaVendita},
 }
 
 // famigliaDi è la famiglia con quel nome; ok è false per un nome che il cestino non conosce.
@@ -107,9 +116,9 @@ func (f FamigliaCestino) SoloTitolare() bool {
 	return !ok || g.soloTitolare
 }
 
-// Eliminabile dice se una riga di questa famiglia ha già l'eliminazione definitiva: la faccia web disegna «Elimina
-// definitivamente» e registra la sua rotta solo per queste. Le vendite arrivano con la slice 159; una famiglia sconosciuta
-// non lo è.
+// Eliminabile dice se una riga di questa famiglia ha l'eliminazione definitiva: la faccia web disegna «Elimina
+// definitivamente» e registra la sua rotta solo per queste. Buste (139-140) e vendite (159) sì; una famiglia sconosciuta
+// no.
 func (f FamigliaCestino) Eliminabile() bool {
 	g, ok := famigliaDi(f)
 	return ok && g.eliminabile

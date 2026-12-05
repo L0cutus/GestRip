@@ -4075,10 +4075,48 @@ Via del coordinatore del 17/11, tutto approvato:
   `buste.StatoVenditaBozza` è legata a `vendite.StatoBozza` da `TestStatoBozzaUgualeNeiDuePacchetti` (internal/web).
 - **Pagina:** riga «Vendita» con `V-AAAA-NNNN · descrizione`, acquirente e stato in italiano (**D-137**); «↩ Ripristina» solo
   del titolare (la rotta è `soloTitolare`: il dipendente che la forgia va a `/` con «Operazione riservata al titolare.»,
-  **D-155**; lo standalone ignora l'evento); `sale.restored` come le buste. **Niente «Elimina definitivamente» per le
-  vendite** finché la 159 non lo fa: `Eliminabile()` della famiglia è falso e la rotta non c'è.
+  **D-155**; lo standalone ignora l'evento); `sale.restored` come le buste. «Elimina definitivamente» dalla 159 (sotto).
 - **Banco:** browser `vendite-cestino` (anno 2020, `SUL_GO_CON_INDIRIZZO`), che alla fine ripristina la sua vendita
   (lo scenario «cestino» legge `#trash-empty`).
+
+## Vendite: l'eliminazione definitiva dal cestino (slice 159, VEN-18, D-138, D-157)
+
+- **Dove:** `internal/buste/cestino_elimina_vendite.go` (`cancellaVendita`, `figlieVendita`, il permesso), dentro il motore
+  della 139 (`cestino_elimina.go`): ogni famiglia di `famiglieCestino` porta la sua lettura della riga nel cestino
+  (`leggiNelCestino`) e le sue cancellazioni (`cancella`); il motore fa il resto uguale per tutte (conferma, finestra,
+  prova del backup verificato **dopo** il cestinamento fuori dalla transazione e riletta dentro, lucchetti dei media,
+  `media.Accoda`, la riga `<famiglia>.purged` con `deleted_at`, `retention_days`, `backup_sha256`, `backup_captured_at`,
+  `media_objects_queued`). Chi decide: **lo standalone** (`purge_dependents(:sale)`, migrazioni `20260917210000` e
+  `20260918140000`).
+- **Il permesso temporaneo** (migrazione **0028**): tabella `permessi_eliminazione_definitiva (famiglia, id_risorsa)`, solo
+  `'sale'`; i trigger di cancellazione di revisioni, foto delle revisioni, sigilli e revoche (stessi nomi e messaggi della
+  0009) lasciano passare solo le righe della vendita che ha il permesso. `cancellaVendita` lo scrive dopo aver controllato
+  che la tabella sia vuota, cancella, lo toglie (una riga, se no `ErrPermessoRimasto`) e ricontrolla la tabella vuota
+  **prima** di cancellare la vendita e di fare il commit: il permesso non esce mai dalla transazione (un errore lo porta
+  via con il rollback). Il trigger delle **modifiche** delle revisioni resta senza eccezione (differenza dallo standalone,
+  che stacca il legame con un UPDATE): il Go cancella le revisioni dalla più recente (`sqlRevisioniFoglie`, a giri finché
+  ne resta), e una revisione nominata da un'altra vendita ferma tutto.
+- **D-157** (coordinatore, 05/12/2026): il permesso apre solo le DELETE (le modifiche restano chiuse dalla 0009, le
+  riscritture con INSERT OR REPLACE dalla 0027); `CHECK (famiglia IN ('sale'))`; un permesso rimasto ferma ogni
+  eliminazione di vendite, con una riga fissa nel registro.
+- **Guasto:** un errore del motore senza messaggio suo (una catena di revisioni rovinata, `ErrPermessoRimasto`, un
+  guasto del database) dà sulla pagina il rosso `msgEliminazioneGuasta` («Eliminazione non riuscita: avvisa chi ti segue
+  il programma.», **provvisorio**, aspetta la conferma di Stefano: una sola costante in `internal/web/cestino_pagina.go`)
+  e nel registro la riga fissa «elemento non eliminato dal cestino». Vale per tutte le famiglie.
+- **Ordine:** chiavi dei media (foto della bozza e delle revisioni), permesso, revoche, foto delle revisioni, sigilli,
+  revisioni, foto della bozza, via il permesso, la vendita (`cancellata_il = ?` della transazione). Restano l'audit della
+  vendita (D-14) e il contatore dell'anno (il numero non si riusa, risposta E del piano T4.12).
+- **Tabelle nuove:** una colonna con una chiave esterna verso `vendite` o `revisioni_vendite`, o con un nome da vendita
+  (`vendita_id`, `revisione_…_id`, `sale_id`…), va in `figlieVendita` o fra le escluse con il perché:
+  `TestFiglieVenditaCopronoLoSchema` legge lo schema delle migrazioni (prende anche `vendita`, `vendita_…`, `sale_…`
+  senza chiave esterna). I riferimenti «tabella + id» (`corrispondenze_import_flask.id_standalone`,
+  `eventi_audit.id_risorsa`) restano come nello standalone e sono fra le escluse; uno nuovo di quel tipo il test non lo
+  riconosce dal nome.
+- **Pagina:** lo stesso pulsante e la stessa rotta delle buste (`POST /cestino/sale/{id}/elimina`, `soloTitolare`, CSRF,
+  `confirm=1`), gli stessi messaggi; la domanda ha in fondo «Il QR del pacco non funzionerà mai più.» (**D-138**,
+  `tipiCestino`).
+- **Banco:** browser `vendite-elimina` (anno 2019, `SUL_GO_CON_INDIRIZZO`): il rifiuto del modulo falso a finestra aperta
+  («La finestra non è ancora scaduta.»), poi il ripristino. La riuscita la provano i test Go.
 
 ## Documenti PDF (slice 042)
 

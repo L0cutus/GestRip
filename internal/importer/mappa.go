@@ -519,7 +519,7 @@ var Mappa = []Tabella{
 	// Scartate.
 	{Standalone: "permanent_deletion_permits", Nota: "nessun dato: le righe esistono solo dentro la transazione di " +
 		"eliminazione definitiva e vi tornano indietro con essa, quindi in una copia a riposo è vuota (l'import controlla che lo sia). " +
-		"Il meccanismo arriva con la sua area: RIP-S-53, VEN-15, VEN-18"},
+		"Nel Go è permessi_eliminazione_definitiva (slice 159, VEN-18, migrazione 0028), che l'import lascia vuota (TabelleSoloGo)"},
 	{Standalone: "schema_migrations", Nota: "le migrazioni di Ecto: il Go ha le sue (PIANO §1.4); la presenza della colonna version " +
 		"è ciò che fa riconoscere un database dello standalone (db.Migra)"},
 	{Standalone: "sqlite_sequence", Nota: "tabella interna di SQLite per AUTOINCREMENT: non si copia come tabella, ma l'import porta " +
@@ -578,6 +578,10 @@ var TabelleSoloGo = map[string]string{
 	"prove_remote": "il registro delle prove mensili della copia remota (slice 129c, download e verifica): lo standalone " +
 		"controlla la copia fuori sede su otto-vps, fuori dal pacchetto; le prove sono delle copie di questa macchina, " +
 		"quindi l'import la lascia vuota (come verifiche_backup)",
+	"permessi_eliminazione_definitiva": "il permesso temporaneo dell'eliminazione definitiva di una vendita (slice 159, " +
+		"VEN-18, migrazione 0028): è permanent_deletion_permits dello standalone, che la mappa scarta perché a riposo è " +
+		"vuota (l'import lo controlla); le righe esistono solo dentro la transazione dell'eliminazione, quindi l'import la " +
+		"lascia vuota",
 	"invii_foto": "gli invii riusciti della coda delle foto in background (slice 044b, D-58): l'identificativo casuale di " +
 		"ogni foto e la foto salvata, perché un nuovo invio non la duplichi; lo standalone non ha l'identificativo, e una " +
 		"coda di prima dell'import non ha niente da riprendere, quindi l'import la lascia vuota",
@@ -716,18 +720,17 @@ var TriggerSoloGo = map[string]string{
 
 // Trigger sono i trigger dello standalone e la loro destinazione nel Go.
 var Trigger = map[string]DestinoTrigger{
-	// Immutabilità (VEN-15): portata subito, perché protegge i dati e non chiede logica. Senza
-	// l'eccezione del permesso di eliminazione definitiva, che arriva con VEN-18 e RIP-S-53 (la
-	// slice rifà questi trigger).
-	"sale_revisions_no_update":                   {"revisioni_vendite_immutabili_modifica", "VEN-15, senza il permesso di eliminazione definitiva (VEN-18)"},
-	"sale_revisions_no_delete":                   {"revisioni_vendite_immutabili_cancellazione", "VEN-15, senza il permesso di eliminazione definitiva (VEN-18)"},
+	// Immutabilità (VEN-15): portata subito, perché protegge i dati e non chiede logica. L'eccezione del permesso di
+	// eliminazione definitiva (VEN-18) è arrivata con la slice 159 (migrazione 0028), sui soli trigger di cancellazione.
+	"sale_revisions_no_update":                   {"revisioni_vendite_immutabili_modifica", "VEN-15, senza il permesso di eliminazione definitiva anche dopo la slice 159: lo standalone lo apre (20260917213000) per staccare il legame fra le revisioni, il Go le cancella dalla più recente"},
+	"sale_revisions_no_delete":                   {"revisioni_vendite_immutabili_cancellazione", "VEN-15, con il permesso di eliminazione definitiva come lo standalone (VEN-18, slice 159, migrazione 0028)"},
 	"sale_revision_photos_no_update":             {"foto_revisioni_vendite_immutabili_modifica", "VEN-15, come nello standalone"},
-	"sale_revision_photos_no_delete":             {"foto_revisioni_vendite_immutabili_cancellazione", "VEN-15, senza il permesso di eliminazione definitiva (VEN-18)"},
+	"sale_revision_photos_no_delete":             {"foto_revisioni_vendite_immutabili_cancellazione", "VEN-15, con il permesso di eliminazione definitiva come lo standalone (VEN-18, slice 159, migrazione 0028)"},
 	"sale_revision_photos_require_open_revision": {"foto_revisioni_vendite_solo_aperte", "VEN-15: niente foto su una revisione sigillata; l'import scrive le foto prima del sigillo"},
 	"sale_revision_revocations_no_update":        {"revoche_revisioni_vendite_immutabili_modifica", "VEN-15, come nello standalone"},
-	"sale_revision_revocations_no_delete":        {"revoche_revisioni_vendite_immutabili_cancellazione", "VEN-15, senza il permesso di eliminazione definitiva (VEN-18)"},
+	"sale_revision_revocations_no_delete":        {"revoche_revisioni_vendite_immutabili_cancellazione", "VEN-15, con il permesso di eliminazione definitiva come lo standalone (VEN-18, slice 159, migrazione 0028)"},
 	"sale_revision_seals_no_update":              {"sigilli_revisioni_vendite_immutabili_modifica", "VEN-15, come nello standalone"},
-	"sale_revision_seals_no_delete":              {"sigilli_revisioni_vendite_immutabili_cancellazione", "VEN-15, senza il permesso di eliminazione definitiva (VEN-18)"},
+	"sale_revision_seals_no_delete":              {"sigilli_revisioni_vendite_immutabili_cancellazione", "VEN-15, con il permesso di eliminazione definitiva come lo standalone (VEN-18, slice 159, migrazione 0028)"},
 	"historical_documents_no_update":             {"documenti_storici_immutabili_modifica", "i PDF storici non cambiano, come nello standalone"},
 	"historical_documents_no_delete":             {"documenti_storici_immutabili_cancellazione", "i PDF storici non si cancellano, come nello standalone"},
 	"legacy_import_capture_immutable_update":     {"cattura_import_flask_immutabile_modifica", "la cattura del Flask non cambia, come nello standalone"},

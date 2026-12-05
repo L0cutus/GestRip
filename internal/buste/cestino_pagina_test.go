@@ -303,7 +303,8 @@ func TestRipristinaDalCestinoTuttoONiente(t *testing.T) {
 
 // inventario: RIP-S-52
 // Trash.owner_only?/1 e Trash.names/0: le buste sono di tutti, le vendite del titolare (slice 158); un nome che il
-// cestino non conosce è del titolare. Eliminabile: le buste sì, le vendite non ancora (slice 159), uno sconosciuto no.
+// cestino non conosce è del titolare. Eliminabile: le buste e le vendite (slice 159) sì, con la lettura e le cancellazioni
+// dell'eliminazione; uno sconosciuto no.
 func TestFamiglieCestino(t *testing.T) {
 	if got := FamiglieCestino(); !reflect.DeepEqual(got, []FamigliaCestino{FamigliaBuste, FamigliaVendite}) {
 		t.Errorf("famiglie %v", got)
@@ -316,10 +317,17 @@ func TestFamiglieCestino(t *testing.T) {
 			t.Errorf("%q non è del titolare", f)
 		}
 	}
-	if !FamigliaBuste.Eliminabile() {
-		t.Error("le buste non sono eliminabili")
+	for _, f := range []FamigliaCestino{FamigliaBuste, FamigliaVendite} {
+		if !f.Eliminabile() {
+			t.Errorf("%q non è eliminabile", f)
+		}
 	}
-	for _, f := range []FamigliaCestino{FamigliaVendite, "", "user"} {
+	for _, g := range famiglieCestino {
+		if g.eliminabile && (g.leggiNelCestino == nil || g.cancella == nil) {
+			t.Errorf("%q eliminabile senza la lettura o le cancellazioni", g.nome)
+		}
+	}
+	for _, f := range []FamigliaCestino{"", "user", "SALE"} {
 		if f.Eliminabile() {
 			t.Errorf("%q eliminabile", f)
 		}

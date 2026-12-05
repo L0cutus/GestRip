@@ -1,7 +1,7 @@
 {{/* La pagina «🗑 Cestino» (slice 137, RIP-S-51, RIP-S-52), come TrashLive dello standalone: la frase con la finestra,
 «Il cestino è vuoto.» o una riga per voce dal più recente (tipo, numero visibile, descrizione · stato · cestinato il, i
 giorni rimasti, «Finestra scaduta» a zero) con «↩ Ripristina» (data-confirm, data-invio-unico) dove il ruolo lo
-permette e, solo per il titolare a finestra scaduta, «Elimina definitivamente» (slice 140). Gli id sono quelli dello standalone, con la famiglia («trash-repair-7»), pronti per le vendite. Nessun link
+permette e, solo per il titolare a finestra scaduta, «Elimina definitivamente» (slice 140; per le vendite dalla 159, con la domanda della D-138). Gli id sono quelli dello standalone, con la famiglia («trash-repair-7»), pronti per le vendite. Nessun link
 alla scheda e mai il token del link del cliente. */}}
 {{define "cestino"}}{{template "testa" .}}<main class="gs-page">
 {{with .Dati}}<div>
@@ -16,7 +16,7 @@ alla scheda e mai il token del link del cliente. */}}
 <div class="cestino-giorni"><div id="trash-days-{{.Famiglia}}-{{.ID}}" class="cestino-numero">{{.Giorni}}</div><div class="cestino-unita">giorni</div></div>
 {{if .Scaduta}}<span class="cestino-scaduta">Finestra scaduta</span>
 {{end}}{{with .Ripristina}}<form action="{{.}}" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><button id="restore-{{$v.Famiglia}}-{{$v.ID}}" type="submit" class="pulsante-contorno" data-confirm="{{$.Dati.DomandaRipristino}}">↩ Ripristina</button></form>
-{{end}}{{with .Elimina}}<form action="{{.}}" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><input name="confirm" type="hidden" value="1"><button id="purge-{{$v.Famiglia}}-{{$v.ID}}" type="submit" class="pulsante-cestino" data-confirm="{{$.Dati.DomandaEliminazione}}">Elimina definitivamente</button></form>
+{{end}}{{with .Elimina}}<form action="{{.}}" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><input name="confirm" type="hidden" value="1"><button id="purge-{{$v.Famiglia}}-{{$v.ID}}" type="submit" class="pulsante-cestino" data-confirm="{{$v.DomandaEliminazione}}">Elimina definitivamente</button></form>
 {{end}}</li>
 {{end}}</ul>
 {{end}}{{end}}</main>

@@ -29,8 +29,7 @@ import (
 //     all'etichetta (D-137). Mai il token né la sua impronta;
 //   - il ripristino è RipristinaDalCestino (cestino_pagina.go) con sqlRipristinoVendita: tocca solo cancellata_il e
 //     aggiornato_il, la riga sale.restored nella stessa transazione;
-//   - l'eliminazione definitiva di una vendita è della slice 159: la famiglia non è eliminabile (Eliminabile), la pagina non
-//     disegna il pulsante e la rotta non c'è; il motore della 139 la rifiuta comunque (ErrNienteDaEliminare).
+//   - l'eliminazione definitiva di una vendita è della slice 159 (cestino_elimina_vendite.go), nel motore della 139.
 
 // FamigliaVendite sono le vendite (:sale).
 const FamigliaVendite FamigliaCestino = "sale"

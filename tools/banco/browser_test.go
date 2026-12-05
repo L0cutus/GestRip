@@ -499,7 +499,8 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"cestino-durata": {"RIP-S-54", "ADM-14"}, "conservazione-foto": {"RIP-S-56", "ADM-15"},
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
 		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
-		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"}}
+		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"},
+		"vendite-elimina": {"VEN-18"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -698,6 +699,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			"ripristina.finestra": "confirm: Riportare questo elemento fra quelli attivi?", "ripristina.messaggio": "Ripristinato.",
 			"ripristina.riga": "0", "tornata.ricerca": "1", "tornata.pulsante": "1",
 			"registro.sale-issued": "1", "registro.sale-trashed": "1", "registro.sale-restored": "1"},
+		// L'eliminazione definitiva di una vendita (slice 159): la vendita sua (2019) emessa e buttata, nessun pulsante a
+		// finestra aperta, il modulo falso dell'eliminazione rifiutato con «La finestra non è ancora scaduta.» (il rifiuto: la
+		// riuscita la provano i test Go), il ripristino; sul Go con l'indirizzo pubblico. Le altre attese, per vista, in
+		// bench/browser/vendite-elimina.json.
+		"vendite-elimina": {"sposta.codice": "V-2019-NNNN", "sposta.messaggio": "Vendita spostata nel cestino.", "cestino.riga": "1",
+			"cestino.elimina": "(nessuno)", "elimina-falso.errore": "La finestra non è ancora scaduta.", "elimina-falso.riga": "1",
+			"elimina-falso.registro": "0", "ripristina.messaggio": "Ripristinato.", "ripristina.riga": "0",
+			"registro.sale-trashed": "1", "registro.sale-restored": "1", "registro.sale-purged": "0"},
 		"tentativi": {"errore.tentativi": "5", "errore.attese": "rispettate", "errore.dopo-fermo": "0",
 			"errore.striscia": "❌ Busta B1: 0/1 foto caricate, errore 503. Riprova ✕", "riprova.foto": "Foto (1)"},
 	}
@@ -785,6 +794,13 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			// La revoca (slice 155) sul vuoto guarda solo /sales/nuova: niente vendite create, emesse, corrette o revocate.
 			if nome == "vendite-revoca-link" {
 				if vuoto["pagina.revoca"] != "0" || vuoto["revocata.messaggio"] != "" || vuoto["registro.sale-public-access-revoked"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
+			// L'eliminazione di una vendita (slice 159) sul vuoto guarda solo /cestino: niente vendite create, buttate o eliminate.
+			if nome == "vendite-elimina" {
+				if vuoto["pagina.elimina"] != "0" || vuoto["sposta.messaggio"] != "" || vuoto["elimina-falso.errore"] != "" {
 					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
 				}
 				continue
@@ -1191,7 +1207,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino", "vendite-elimina"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

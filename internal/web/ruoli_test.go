@@ -295,6 +295,7 @@ var tabellaPermessi = []struct {
 	{"evento restore di una busta (TrashLive)", "POST /cestino/repair/{id}/ripristina", personale, "RIP-S-52", ""},
 	{"evento purge di una busta (TrashLive, Accounts.owner?)", "POST /cestino/repair/{id}/elimina", soloTitolare, "RIP-S-53", ""},
 	{"evento restore di una vendita (TrashLive)", "POST /cestino/sale/{id}/ripristina", soloTitolare, "VEN-18", ""},
+	{"evento purge di una vendita (TrashLive, Accounts.owner?)", "POST /cestino/sale/{id}/elimina", soloTitolare, "VEN-18", ""},
 	{"evento purge (TrashLive)", "", soloTitolare, "RIP-S-53", ""},
 }
 

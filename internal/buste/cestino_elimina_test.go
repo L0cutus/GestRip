@@ -863,14 +863,15 @@ func TestEliminaDefinitivamenteProvaValoreZero(t *testing.T) {
 // escluseDaFiglie sono le colonne dello schema che per il nome sembrano un riferimento a una busta e non lo sono, o che
 // nominano una busta senza chiave esterna e restano apposta, con il perché.
 var escluseDaFiglie = map[string]string{
-	"foto_buste.foto_busta":                     "un segno 0/1 (la foto della busta), non un riferimento",
-	"buste.numero_import":                       "il numero di prima della D-77 della busta stessa (134)",
-	"eventi_audit.id_risorsa":                   "l'audit resta (D-14), anche repair.purged; nomina la busta come risorsa, come nello standalone",
-	"corrispondenze_import_flask.id_standalone": "la provenienza dell'import Flask (solo id, nessun dato del cliente): resta come nello standalone; gli id delle buste sono AUTOINCREMENT, mai riusati",
-	"corrispondenze_import_flask.id_flask":      "l'id nella vecchia app Flask, non una busta del Go",
-	"vendite.id_flask":                          "l'id della vendita nella vecchia app Flask",
-	"giri_artigiani.consegna_artigiano_id":      "una consegna all'artigiano, non una busta (senza chiave esterna dalla 0019); la busta del giro è busta_id",
-	"iscrizioni_telegram.chat_id":               "la chat Telegram del cliente, non una busta",
+	"foto_buste.foto_busta":                       "un segno 0/1 (la foto della busta), non un riferimento",
+	"buste.numero_import":                         "il numero di prima della D-77 della busta stessa (134)",
+	"eventi_audit.id_risorsa":                     "l'audit resta (D-14), anche repair.purged; nomina la busta come risorsa, come nello standalone",
+	"corrispondenze_import_flask.id_standalone":   "la provenienza dell'import Flask (solo id, nessun dato del cliente): resta come nello standalone; gli id delle buste sono AUTOINCREMENT, mai riusati",
+	"corrispondenze_import_flask.id_flask":        "l'id nella vecchia app Flask, non una busta del Go",
+	"vendite.id_flask":                            "l'id della vendita nella vecchia app Flask",
+	"giri_artigiani.consegna_artigiano_id":        "una consegna all'artigiano, non una busta (senza chiave esterna dalla 0019); la busta del giro è busta_id",
+	"iscrizioni_telegram.chat_id":                 "la chat Telegram del cliente, non una busta",
+	"permessi_eliminazione_definitiva.id_risorsa": "il permesso temporaneo dell'eliminazione di una vendita (159): esiste solo dentro la sua transazione e nomina una vendita, mai una busta (famiglia solo 'sale')",
 }
 
 // reRiferimentoBusta sono i nomi di colonna che fanno pensare a una busta; reIdSenzaChiave quelli di un id di un'altra

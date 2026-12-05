@@ -1,0 +1,73 @@
+{
+  "nome": "vendite-elimina",
+  "inventario": [
+    "VEN-18"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.elimina": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.elimina": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.elimina": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "sposta.codice": "V-2019-NNNN",
+        "sposta.messaggio": "Vendita spostata nel cestino.",
+        "cestino.riga": "1",
+        "cestino.giorni": "30",
+        "cestino.elimina": "(nessuno)",
+        "elimina-falso.errore": "La finestra non è ancora scaduta.",
+        "elimina-falso.messaggio": "(nessuno)",
+        "elimina-falso.percorso": "/cestino",
+        "elimina-falso.riga": "1",
+        "elimina-falso.registro": "0",
+        "ripristina.messaggio": "Ripristinato.",
+        "ripristina.riga": "0",
+        "registro.sale-issued": "1",
+        "registro.sale-trashed": "1",
+        "registro.sale-restored": "1",
+        "registro.sale-purged": "0"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.elimina": "0",
+        "emetti.messaggio": "Documento emesso. Conserva subito il link pubblico.",
+        "sposta.codice": "V-2019-NNNN",
+        "sposta.messaggio": "Vendita spostata nel cestino.",
+        "cestino.riga": "1",
+        "cestino.giorni": "30",
+        "cestino.elimina": "(nessuno)",
+        "elimina-falso.errore": "La finestra non è ancora scaduta.",
+        "elimina-falso.messaggio": "(nessuno)",
+        "elimina-falso.percorso": "/cestino",
+        "elimina-falso.riga": "1",
+        "elimina-falso.registro": "0",
+        "ripristina.messaggio": "Ripristinato.",
+        "ripristina.riga": "0",
+        "registro.sale-issued": "1",
+        "registro.sale-trashed": "1",
+        "registro.sale-restored": "1",
+        "registro.sale-purged": "0"
+      }
+    }
+  }
+}

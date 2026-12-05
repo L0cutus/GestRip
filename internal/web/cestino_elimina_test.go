@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -77,17 +78,24 @@ func (pe provaElimina140) nelCestino(t *testing.T, nome, qr, il string) buste.Cr
 // backup scrive un archivio inventato sulla «chiavetta» e la sua verifica riuscita, catturata a catturato.
 func (pe provaElimina140) backup(t *testing.T, catturato string) {
 	t.Helper()
+	scriviBackupProva(t, pe.d, pe.chiavetta, catturato)
+}
+
+// scriviBackupProva scrive un archivio inventato nella cartella chiavetta e la sua verifica riuscita sulla chiavetta nel
+// registro di d, catturata a catturato.
+func scriviBackupProva(t *testing.T, d *db.DB, chiavetta, catturato string) {
+	t.Helper()
 	quando, err := time.Parse(db.FormatoIstante, catturato)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(pe.chiavetta, "b-"+strings.ReplaceAll(catturato, ":", "")+".tar.age")
+	p := filepath.Join(chiavetta, "b-"+strings.ReplaceAll(catturato, ":", "")+".tar.age")
 	contenuto := []byte("archivio cifrato inventato " + catturato)
 	if err := os.WriteFile(p, contenuto, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h := sha256.Sum256(contenuto)
-	if err := db.RegistraVerificaBackup(context.Background(), pe.d, db.VerificaBackup{Riuscita: true, Destinazione: db.DestinazioneChiavetta,
+	if err := db.RegistraVerificaBackup(context.Background(), d, db.VerificaBackup{Riuscita: true, Destinazione: db.DestinazioneChiavetta,
 		Archivio: p, SHA256: hex.EncodeToString(h[:]), Byte: int64(len(contenuto)), CatturatoIl: quando, VerificatoIl: quando.Add(time.Minute),
 		Conteggi: map[string]int64{"buste": 1}}); err != nil {
 		t.Fatal(err)
@@ -233,9 +241,14 @@ func TestPaginaCestinoEliminaRifiuti(t *testing.T) {
 		}
 		nonContiene(t, percorso, tit.vai("GET", "/cestino", nil, nil).corpo, "flash-errore", "flash-info")
 	}
-	if r := tit.vai("POST", "/cestino/sale/"+strconv.FormatInt(c.ID, 10)+"/elimina", url.Values{"_csrf_token": {tit.token}, "confirm": {"1"}}, nil); r.codice == 302 {
+	if r := tit.vai("POST", "/cestino/user/"+strconv.FormatInt(c.ID, 10)+"/elimina", url.Values{"_csrf_token": {tit.token}, "confirm": {"1"}}, nil); r.codice == 302 {
 		t.Errorf("famiglia sconosciuta: %d %q", r.codice, r.location)
 	}
+	// L'id di una busta chiesto come vendita (slice 159): nessuna vendita nel cestino con quell'id, niente da eliminare.
+	if r := tit.vai("POST", "/cestino/sale/"+strconv.FormatInt(c.ID, 10)+"/elimina", url.Values{"_csrf_token": {tit.token}, "confirm": {"1"}}, nil); !redirectA(r, "/cestino") {
+		t.Errorf("busta come vendita: %d %q", r.codice, r.location)
+	}
+	nonContiene(t, "busta come vendita", tit.vai("GET", "/cestino", nil, nil).corpo, "flash-errore", "flash-info")
 	pe.nelCestinoAncora(t, "moduli del titolare", c.ID)
 	if n := contaRighe(t, pe.d, `SELECT count(*) FROM buste WHERE id = `+strconv.FormatInt(fuori.ID, 10)+` AND cancellata_il IS NULL`); n != 1 {
 		t.Error("la busta fuori dal cestino è cambiata")
@@ -325,8 +338,8 @@ func (f *eliminaFinta) EliminaDalCestino(_ context.Context, _ buste.FamigliaCest
 
 // inventario: RIP-S-53
 // Ogni errore del motore con il suo messaggio nel blocco degli errori (i quattro dello standalone, anche con la causa
-// unita, e i due della D-129); quelli che lo standalone ignora solo la pagina; un guasto la pagina e una riga fissa nel
-// registro (senza numero, nome né testo dell'errore); la riuscita con lo svuotamento della coda non riuscito resta una
+// unita, e i due della D-129); quelli che lo standalone ignora solo la pagina; un guasto il messaggio provvisorio
+// msgEliminazioneGuasta (slice 159) e una riga fissa nel registro (senza numero, nome né testo dell'errore); la riuscita con lo svuotamento della coda non riuscito resta una
 // riuscita, con un avviso nel registro.
 func TestPaginaCestinoEliminaMessaggi(t *testing.T) {
 	finta := &eliminaFinta{}
@@ -350,8 +363,10 @@ func TestPaginaCestinoEliminaMessaggi(t *testing.T) {
 		{buste.ErrCambiataNelFrattempo, ""},
 		{buste.ErrNienteDaEliminare, ""},
 		{buste.ErrConfermaEliminazione, ""},
-		{buste.ErrSenzaCodaMedia, ""},
-		{errors.New("guasto-prova-140 Ofelia"), ""},
+		// Slice 159 (B1): un guasto ha il messaggio rosso provvisorio, oltre alla riga fissa nel registro.
+		{buste.ErrSenzaCodaMedia, msgEliminazioneGuasta},
+		{errors.New("guasto-prova-140 Ofelia"), msgEliminazioneGuasta},
+		{fmt.Errorf("guasto-prova-159 Ofelia: %w", buste.ErrPermessoRimasto), msgEliminazioneGuasta},
 	} {
 		reg.Reset()
 		finta.err, finta.confermata = caso.err, false
@@ -375,7 +390,8 @@ func TestPaginaCestinoEliminaMessaggi(t *testing.T) {
 		if atteso := errors.Is(caso.err, buste.ErrSenzaCodaMedia) || strings.HasPrefix(caso.err.Error(), "guasto-prova"); guasto != atteso {
 			t.Errorf("%v: riga del guasto nel registro %v, attesa %v", caso.err, guasto, atteso)
 		}
-		nonContiene(t, "registro", reg.String(), "guasto-prova-140", "Ofelia", c.Numero)
+		nonContiene(t, "registro", reg.String(), "guasto-prova-140", "guasto-prova-159", "Ofelia", c.Numero)
+		nonContiene(t, "pagina", r.corpo, "guasto-prova", "permesso")
 	}
 	reg.Reset()
 	finta.err, finta.e = nil, buste.Eliminazione{ID: c.ID, Svuotamento: errors.New("svuotamento-prova Ofelia")}

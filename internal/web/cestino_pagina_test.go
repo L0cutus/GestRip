@@ -232,16 +232,19 @@ func TestPaginaCestinoRifiuti(t *testing.T) {
 }
 
 // inventario: RIP-S-51
-// Ogni famiglia del cestino ha il suo cartellino (family_label/1) e il suo messaggio del ripristino non riuscito (D-136):
+// Ogni famiglia del cestino ha il suo cartellino (family_label/1), il suo messaggio del ripristino non riuscito (D-136) e
+// la domanda dell'eliminazione definitiva (quella dello standalone; per le vendite con la frase della D-138, slice 159):
 // una famiglia nuova senza la sua voce in tipiCestino fa fallire il test, invece di disegnare una riga senza tipo.
 func TestTipiCestinoPerOgniFamiglia(t *testing.T) {
 	for _, f := range buste.FamiglieCestino() {
-		if strings.TrimSpace(tipiCestino[f].Cartellino) == "" || strings.TrimSpace(tipiCestino[f].NonRipristinata) == "" {
-			t.Errorf("famiglia %q senza cartellino o messaggio", f)
+		if strings.TrimSpace(tipiCestino[f].Cartellino) == "" || strings.TrimSpace(tipiCestino[f].NonRipristinata) == "" ||
+			f.Eliminabile() && strings.TrimSpace(tipiCestino[f].DomandaEliminazione) == "" {
+			t.Errorf("famiglia %q senza cartellino, messaggio o domanda", f)
 		}
 	}
-	if tipiCestino[buste.FamigliaBuste] != (tipoCestino{"Busta", "Busta non ripristinata."}) ||
-		tipiCestino[buste.FamigliaVendite] != (tipoCestino{"Vendita", "Vendita non ripristinata."}) {
+	const domanda = "Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l'operazione non può essere annullata."
+	if tipiCestino[buste.FamigliaBuste] != (tipoCestino{"Busta", "Busta non ripristinata.", domanda}) ||
+		tipiCestino[buste.FamigliaVendite] != (tipoCestino{"Vendita", "Vendita non ripristinata.", domanda + " Il QR del pacco non funzionerà mai più."}) {
 		t.Errorf("tipi: %+v", tipiCestino)
 	}
 	if len(tipiCestino) != len(buste.FamiglieCestino()) {

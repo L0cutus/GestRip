@@ -28,6 +28,7 @@ type provaCestinoVendite struct {
 	provaVendite
 	o   *clock.Finto
 	reg *bytes.Buffer
+	b   *buste.Buste
 }
 
 func facciaConCestinoVendite(t *testing.T) provaCestinoVendite {
@@ -47,12 +48,13 @@ func facciaConCestinoVendite(t *testing.T) provaCestinoVendite {
 		accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti = o, ratelimit.Nuovo(o)
 	dd.Vendite = vendite.Nuove(d, o)
-	dd.Buste = buste.Nuove(d, o)
+	bb := buste.Nuove(d, o)
+	dd.Buste = bb
 	h, _, err := costruisciInterna(dd, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return provaCestinoVendite{provaVendite: provaVendite{h: h, d: d}, o: o, reg: &reg}
+	return provaCestinoVendite{provaVendite: provaVendite{h: h, d: d}, o: o, reg: &reg, b: bb}
 }
 
 // cestinoVenditaAtteso è il riquadro di «🗑 Sposta nel cestino» della scheda (D-138), con i filtri query dell'azione.
@@ -81,6 +83,15 @@ func rigaCestinoVendita(b *browser, id int64, etichetta, acquirente, stato, il s
 			`"><button id="restore-sale-` + sid(id) + `" type="submit" class="pulsante-contorno" data-confirm="Riportare questo elemento fra quelli attivi?">↩ Ripristina</button></form>` + "\n"
 	}
 	return s + `</li>`
+}
+
+// formEliminaVendita è il modulo di «Elimina definitivamente» di una vendita (slice 159), con la domanda dello
+// standalone e la frase della D-138.
+func formEliminaVendita(b *browser, id int64) string {
+	return `<form action="/cestino/sale/` + sid(id) + `/elimina" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token +
+		`"><input name="confirm" type="hidden" value="1"><button id="purge-sale-` + sid(id) + `" type="submit" class="pulsante-cestino" ` +
+		`data-confirm="Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l&#39;operazione non può essere annullata. ` +
+		`Il QR del pacco non funzionerà mai più.">Elimina definitivamente</button></form>`
 }
 
 const (
@@ -129,7 +140,8 @@ func TestCestinoVenditaPulsante(t *testing.T) {
 // registro (anche cercata) e la scheda è «Vendita non trovata.»; il PDF con il token giusto è il 404 unico (prima del
 // cestino era il 404 della D-145: il token passava); sale.trashed nel registro. La pagina /cestino ha la riga «Vendita»
 // con il numero davanti alla descrizione, l'acquirente, lo stato in italiano (D-137), i giorni e, solo per il titolare,
-// «↩ Ripristina»; mai «Elimina definitivamente», nemmeno a finestra scaduta (slice 159). Il ripristino del titolare:
+// «↩ Ripristina»; a finestra scaduta «Elimina definitivamente» per il titolare (slice 159, con la domanda della D-138;
+// l'eliminazione la prova TestCestinoVenditaElimina). Il ripristino del titolare:
 // «Ripristinato.», sale.restored, la vendita di nuovo nel registro e nella scheda.
 func TestCestinoVenditaSpostaERipristina(t *testing.T) {
 	p := facciaConCestinoVendite(t)
@@ -177,16 +189,13 @@ func TestCestinoVenditaSpostaERipristina(t *testing.T) {
 		rigaCestinoVendita(tit, id, "V-2026-0004 · Orologio &lt;inventato&gt;", "Acquirente Uno", "Reso", il, "30", false, true))
 	contiene(t, "cestino dipendente", dip.vai("GET", "/cestino", nil, nil).corpo,
 		rigaCestinoVendita(dip, id, "V-2026-0004 · Orologio &lt;inventato&gt;", "Acquirente Uno", "Reso", il, "30", false, false))
-	// A finestra scaduta: «Finestra scaduta», ma niente «Elimina definitivamente» per le vendite (slice 159).
+	// A finestra scaduta: «Finestra scaduta» e, per il titolare, «Elimina definitivamente» (slice 159).
 	p.o.Imposta(time.Date(2027, 1, 30, 9, 0, 0, 0, time.UTC))
 	tit = titolareDentro(t, p.h) // la sessione di prima è scaduta
 	tit.vai("GET", "/sales", nil, nil)
 	c := tit.vai("GET", "/cestino", nil, nil).corpo
-	contiene(t, "scaduta", c, rigaCestinoVendita(tit, id, "V-2026-0004 · Orologio &lt;inventato&gt;", "Acquirente Uno", "Reso", il, "0", true, true))
-	nonContiene(t, "scaduta", c, "purge-sale", "/cestino/sale/"+sid(id)+"/elimina", "Elimina definitivamente")
-	if r := tit.vai("POST", "/cestino/sale/"+sid(id)+"/elimina", url.Values{"_csrf_token": {tit.token}, "confirm": {"1"}}, nil); r.codice != 404 {
-		t.Errorf("eliminazione di una vendita: %d %q", r.codice, r.location)
-	}
+	contiene(t, "scaduta", c, strings.TrimSuffix(rigaCestinoVendita(tit, id, "V-2026-0004 · Orologio &lt;inventato&gt;", "Acquirente Uno",
+		"Reso", il, "0", true, true), "</li>")+formEliminaVendita(tit, id)+"\n</li>")
 	// Il ripristino del titolare.
 	if r := tit.vai("POST", "/cestino/sale/"+sid(id)+"/ripristina", url.Values{"_csrf_token": {tit.token}}, nil); !redirectA(r, "/cestino") {
 		t.Fatalf("ripristino: %d %q", r.codice, r.location)

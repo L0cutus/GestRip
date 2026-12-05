@@ -547,10 +547,12 @@ func TestMigrazioneGiriSuUnDatabaseInUso(t *testing.T) {
 	for _, tr := range []string{"revisioni_vendite", "foto_revisioni_vendite", "sigilli_revisioni_vendite", "revoche_revisioni_vendite"} {
 		esegui(t, d, `DROP TRIGGER `+tr+`_nessuna_riscrittura`)
 	}
+	// La 0028 (slice 159): la tabella dei permessi temporanei (i trigger di cancellazione li rifà lei, con DROP e CREATE).
+	esegui(t, d, `DROP TABLE permessi_eliminazione_definitiva`)
 	esegui(t, d, `DELETE FROM schema_migrations WHERE versione >= 19`)
 	fatte, err := d.Migra(ctx, o)
 	// La 0020 (slice 086, la riga 1 di oreficerie) segue la 0019 e su un database in uso non cambia niente.
-	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27}) {
+	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27, 28}) {
 		t.Fatalf("migra: %v %v", fatte, err)
 	}
 	r, _ := ricostruite(t, d)
