@@ -1,0 +1,273 @@
+{
+  "nome": "garanzia-flask-foto",
+  "inventario": [
+    "VEN-29"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "conteggio:/g/4711/foto/photo.jpg?sig=",
+        "conteggio:exp=",
+        "conteggio:/foto/",
+        "conteggio:?t=",
+        "visibile:public-photos",
+        "attributo:public-photos/a:rel",
+        "attributo:public-photos/a:target",
+        "attributo:public-photos/img:alt",
+        "attributo:public-photos/img:loading",
+        "attributo:public-photos/img@2:src",
+        "testo:22a134877d4da2e12a19f63727b81fab",
+        "testo:/w/",
+        "testo:/photos/"
+      ],
+      "atteso": {
+        "codice": "200",
+        "conteggio:/g/4711/foto/photo.jpg?sig=": "2",
+        "conteggio:exp=": "2",
+        "conteggio:/foto/": "2",
+        "conteggio:?t=": "0",
+        "attributo:public-photos/a:rel": "noopener",
+        "attributo:public-photos/a:target": "_blank",
+        "attributo:public-photos/img:alt": "Foto 1",
+        "attributo:public-photos/img:loading": "lazy",
+        "testo:22a134877d4da2e12a19f63727b81fab": "assente",
+        "testo:/w/": "assente",
+        "testo:/photos/": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/photo.jpg?sig=b2d01ca2c4bb8997c5587e7dc3a7e0f4&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "HEAD",
+      "percorso": "/g/4711/foto/photo.jpg?sig=b2d01ca2c4bb8997c5587e7dc3a7e0f4&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": "",
+        "corpo": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/1?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "image/jpeg",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/photo.jpg",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/photo.jpg?sig=B2D01CA2C4BB8997C5587E7DC3A7E0F4&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/photo.jpg?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/1?sig=ec2d0d561a78170ada202f1493051ebb&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711/foto/2?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    },
+    {
+      "metodo": "HEAD",
+      "percorso": "/g/4711/foto/photo.jpg?sig=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "",
+        "intestazione:content-type": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": ""
+      }
+    }
+  ]
+}

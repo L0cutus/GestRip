@@ -436,6 +436,26 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `internal/vendite/garanzia_flask.go`): la mutazione che toglie il lucchetto resta viva (revisione della 164). Il
    gancio della 167 va messo su tutte e due le finestre.
 
+30. **Foto dei vecchi QR `/g/` con lo stesso nome file (slice 165, 06/12/2026).** Lo standalone dà a ogni foto caricata
+   il nome `photo.jpg` (`sale_photos.ex`, dalla sua slice 191; prima `photo.png`) e la pagina `/g/` firma i link
+   `?sig=` sul nome file, poi cerca la foto per nome (la prima che lo porta). Su una vendita con un vecchio QR e due o più
+   foto caricate col programma nuovo, tutti i link della griglia puntano a `photo.jpg` e mostrano sempre la prima foto.
+   Le foto importate dal Flask hanno i loro nomi originali e non hanno il problema. Il Go fa come lo standalone (c'è un
+   test sui nomi doppi). **Raccomandazione:** una D per far usare alla griglia `/g/`, quando il nome si ripete, la forma
+   `?t=…&exp=…` con la posizione (che lo standalone accetta già), così ogni foto si vede; da decidere prima della 168.
+   **Decisa (Stefano, 06/12/2026, «Correggere nel Go»): D-162.** Quando il nome file si ripete nella vendita, la griglia
+   `/g/` usa la forma `?t=…&exp=…` con la posizione; le foto importate dal Flask restano come oggi. Da fare nella 167
+   (chiusura tecnica della T4.13).
+
+31. **Scenario browser `sfondo`: il Go ha contato meno foto in un giro (banco della 165, 06/12/2026).** Nel giro s165a,
+   insieme alla nota 8 dello standalone su altri scenari, i controlli «solo Go» di `sfondo` hanno visto «Foto (1)» al
+   posto di «Foto (2)» (`due-buste.foto-seconda`, desktop e telefono) e di «Foto (4)» (`naviga.foto`, telefono), con la
+   coda del browser vuota e tutti gli invii a 201; nel log del Go nessuna foto rifiutata (solo un «foto non letta», voce
+   25). Il giro dopo (s165b) è verde. La 165 non tocca buste né foto delle buste. Ipotesi ragionata, non misurata: la
+   scheda conta le foto prima che il server abbia finito di salvarle. **Raccomandazione:** se ricompare, salvare l'esito
+   e i log del Go di quel giro e misurare i tempi fra la risposta 201 e la lettura della scheda; finché non ricompare,
+   resta in lista.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

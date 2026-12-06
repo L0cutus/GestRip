@@ -71,6 +71,8 @@ type Vendite interface {
 	FotoGaranzia(ctx context.Context, token, posizione string, corrente bool, ip string) (*vendite.FotoLetta, error)
 	// La pagina dei vecchi QR del Flask /g/{id}?t=&exp= (slice 164, garanzia_flask.go).
 	PaginaGaranziaFlask(ctx context.Context, id, firma, scad string, c audit.Contesto) (vendite.PaginaGaranzia, error)
+	// Le foto dei vecchi QR /g/{id}/foto/{nome} (slice 165, garanzia_flask.go); ip solo per le finestre (D-122).
+	FotoGaranziaFlask(ctx context.Context, id, nome string, c vendite.CredenzialeFotoFlask, ip string) (*vendite.FotoLetta, error)
 }
 
 // rigaVenditaVista è una vendita del registro come la disegna la pagina.

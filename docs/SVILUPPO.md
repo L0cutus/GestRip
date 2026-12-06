@@ -4253,9 +4253,8 @@ Via del coordinatore del 17/11, tutto approvato:
   (`TestPaginaGaranziaFlaskVenditaEliminata`).
 - **La pagina:** la proiezione pubblica della revisione corrente e lo stato **attuale** della vendita (chiusa e
   riaperta si vede subito); mai «Versione sostituita», mai il link alla versione corrente. A parità di revisione il
-  corpo è identico a quello di `/w/<token della corrente>` (`TestPaginaGaranziaFlaskPubblica`). **Le foto della `/g/`
-  sono della 165**: fino ad allora la pagina non ha il riquadro delle foto (lo standalone lo ha, con link firmati
-  `/g/<id>/foto/<file>?sig=&exp=`).
+  corpo è identico a quello di `/w/<token della corrente>` per una vendita senza foto (`TestPaginaGaranziaFlaskPubblica`).
+  Dalla 165 il riquadro delle foto ha i link firmati `/g/<id>/foto/<file>?sig=&exp=` (sezione sotto).
 - **Audit nella stessa transazione:** `sale.legacy_public_viewed` (`sale_revision`, id della revisione mostrata, `{}`) o
   `sale.legacy_public_denied` (`sale_revision`, `unknown`, `{}`), attore `public` e indirizzo, come lo standalone. **D-160:**
   una riga «vista» per vendita, indirizzo e 15 minuti (`righeFlask`, chiave `id_flask` + indirizzo: l'`id_flask` è uno per
@@ -4278,6 +4277,51 @@ Via del coordinatore del 17/11, tutto approvato:
   calcolate fuori col segreto sintetico del banco e scadenza nel 2100 (`TestFirmeScenariGaranziaFlask`). Nessuna pagina
   delle due app mostra `legacy_id`/`id_flask` (scheda, registro, cestino, revoca: lette a go-baseline e nel Go), quindi
   gli scenari delle vendite già esistenti non cambiano. `percorsoErrore` del livello browser toglie anche la query.
+- **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Flask' ./internal/vendite/ ./internal/web/`.
+
+## Vendite: le foto dei vecchi QR del Flask `/g/{id}/foto/{nome}` (slice 165, VEN-29)
+
+- **Dove:** `FotoGaranziaFlask`, `CredenzialeFotoFlask`, `FotoFlask`, `DurataFotoFlask` in
+  `internal/vendite/garanzia_flask_foto.go` (la coda comune con le `/w/` è `serviFotoGaranzia` in `garanzia_foto.go`);
+  `fotoGaranziaFlask`, `patternFotoGaranziaFlask` (`GET /g/{id}/foto/{nome}`) e `fotoDellaPaginaFlask` in
+  `internal/web/garanzia_flask.go`, con `rispostaFotoGaranzia` comune alle `/w/`; `VerificaFotoVendita` e
+  `FirmaFotoVendita` in `internal/firmeflask`. Chi decide: **lo standalone** (`PublicSaleController.legacy_photo/2` e
+  `legacy_photos/2`, `read_legacy_public_photo_filename/5`, `read_legacy_public_photo/5`, `SalePhotos.read_public_filename/5`
+  e `read_public_file/5`, `LegacyPublicLinks.verify_sale_photo/6` e `sign_sale_photo/4`), più D-100 e D-122 estese (F).
+- **Due forme sulla stessa rotta.** Se `sig` c'è come testo (`parametroQuery`, anche vuoto: `if param(params, "sig")`)
+  conta **solo** `sig`: HMAC-SHA256 con il segreto Flask su `vendite/<id>:<nome file>:<exp>` (l'id senza zeri né segno,
+  il nome com'è), 32 esadecimali minuscoli, `exp ≥ adesso`, e la foto si cerca per **nome del file** originale (la prima
+  nell'ordine delle posizioni se due hanno lo stesso nome, come `Enum.find/2`). Altrimenti la forma vecchia `?t=&exp=`:
+  la firma della garanzia (`VerificaGaranzia`) e il nome letto come **posizione** (`allaPosizione`, come le `/w/`: «01»,
+  «+1», «0» sono il rifiuto). `sig[]=…` vale come assente, quindi passa alla forma `t`, come Plug. L'id si legge come
+  `Id.positive/1` (`IdFlask`); nessuna query prima che la firma sia buona. Vettore fisso nei test: vendita 4711,
+  `ring.png`, exp 2000000000, segreto `synthetic-legacy-secret` → `452b22abd305edfe3ef9b04db47862c4`.
+- **Condizioni:** a ogni lettura `queryFlask` della 164 (vendita per `id_flask`, fuori dal cestino, accesso storico
+  acceso, revisione corrente sigillata e non revocata, nessun ripiego), in una transazione di sola lettura; solo le foto
+  di quella revisione (`foto_revisioni_vendite`), mai la bozza né una revisione vecchia. La scadenza del token `/w/` non
+  conta. Senza segreto ogni foto `/g/` è il rifiuto.
+- **Risposte e audit come le foto `/w/` (163):** tipo dei byte **con il ripiego sul tipo della riga** (`image_type/2`,
+  poi `tipoServito` della D-47), `no-store` e `no-referrer` senza `X-Robots-Tag`, limite delle foto (D-122,
+  `fotoGaranziaConcessa`, lo stesso conto delle `/w/`, 600 al minuto) prima di tutto, rifiuto unico
+  `RifiutoPubblico(…, rifiutoDocumento, false)`; un errore (riga d'audit, database, archivio assente) è la pagina 500
+  senza byte (D-100) con la riga fissa «foto del vecchio QR non letta». Le righe sono quelle dello standalone per le foto
+  legacy: `sale.public_photo_viewed` (`sale_revision`, revisione servita, `{"position": N}`) o `sale.public_photo_denied`
+  (`unknown`), attore `public` senza indirizzo, **con le stesse finestre** delle `/w/` (la stessa foto della stessa
+  revisione dallo stesso indirizzo è una riga ogni 15 minuti, da `/w/` o da `/g/`). Il limite ai tentativi non conta le
+  foto (`famigliaDiSegmenti` escludeva già `/g/<id>/foto/<nome>`).
+- **Griglia della pagina `/g/` (`legacy_photos/2`):** `PaginaGaranziaFlask` legge le foto della revisione mostrata nella
+  stessa transazione e le firma con scadenza **adesso + 3600 secondi** (`FotoFlask`, `ScadenzaFotoFlask`); il link è
+  `/g/<id del percorso com'è>/foto/<nome>?sig=…&exp=…`, segmenti scritti come `~p` (`segmentoPhoenix`: tutto tranne
+  lettere, cifre e `-._~` in `%XX`), query come Plug; nella pagina `&` diventa `&amp;`. Né `sig`, né `t`, né `exp` vanno
+  in errori, query, audit o nel registro delle richieste (solo il pattern). Come lo standalone, un id del percorso con il
+  segno (`/g/+4711?t=…`) apre la pagina (`Id.positive/1`) ma non dà firme (`sign_sale_photo/4` vuole solo cifre): i link
+  escono `/g/%2B4711/foto/<nome>?sig=&exp=…` e le foto sono il rifiuto (`soloCifre`, `TestPaginaGaranziaFlaskFoto`).
+- **Banco:** scenario HTTP `garanzia-flask-foto`: la pagina `/g/4711` (numero e forma dei link — `conteggio` di
+  `/g/4711/foto/photo.jpg?sig=` e di `exp=`, `rel`, `target`, `alt`, `loading` —, non `href`/`src`, che cambiano a ogni
+  giro), la foto con `sig` (GET con lunghezza e dimensioni, HEAD), la foto con `t` e posizione 1, i rifiuti (rotta nuda,
+  `sig` maiuscola, `t` con il nome, `sig` col nome «1», posizione 2, `t` messa in `sig` con HEAD). Firme calcolate fuori
+  col segreto sintetico del banco, scadenza nel 2100 (`TestFirmeScenarioGaranziaFlaskFoto`). `percorsoErrore` toglie la
+  query anche dalle foto (`TestPercorsoErroreSenzaToken`).
 - **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Flask' ./internal/vendite/ ./internal/web/`.
 
 ## Documenti PDF (slice 042)
@@ -4890,6 +4934,12 @@ cosa è autorizzato e dove fermarsi. Dentro la tappa si lavora una slice dopo l'
   libera», la slice si committa solo in locale con «banco da fare» nella ricevuta, senza push; push, copertura e riga
   di avanzamento dopo il giro verde (una correzione è un commit in più prima del push). Al massimo una slice in questo
   stato: alla seconda ci si ferma e lo si dice al coordinatore.
+- **Banco caduto solo per la nota 8 (Stefano, 06/12/2026):** il giro cade «solo per la nota 8» quando valgono tutte
+  insieme: HTTP verde; Go conforme alle attese (nessuna differenza inattesa né errore dal lato Go); «database is
+  locked»/«Database busy» nel log dello standalone dentro l'intervallo dello scenario caduto; scenario estraneo alla
+  slice. Allora si rilancia una volta su un'istanza nuova. Se ricade così, gli estratti (righe del log, senza token) vanno
+  al coordinatore: se lui conferma le condizioni, la slice si pubblica senza chiedere a Stefano e la caduta va in lista
+  (riga di avanzamento e ricevuta). Se manca anche una sola condizione, decide Stefano come prima.
 - I temporanei usa e getta della slice si cancellano dopo il commit. Restano `history-backup/` e
   tutto ciò che contiene dati o copie di documenti; il README della cartella si aggiorna sempre.
 

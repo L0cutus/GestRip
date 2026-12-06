@@ -95,6 +95,9 @@ func (venditeFinte) FotoGaranzia(context.Context, string, string, bool, string) 
 func (venditeFinte) PaginaGaranziaFlask(context.Context, string, string, string, audit.Contesto) (vendite.PaginaGaranzia, error) {
 	return vendite.PaginaGaranzia{}, vendite.ErrGaranziaNonDisponibile
 }
+func (venditeFinte) FotoGaranziaFlask(context.Context, string, string, vendite.CredenzialeFotoFlask, string) (*vendite.FotoLetta, error) {
+	return nil, nil
+}
 
 // venditeGuaste rispondono sempre con un errore.
 type venditeGuaste struct{}
@@ -160,6 +163,9 @@ func (venditeGuaste) FotoGaranzia(context.Context, string, string, bool, string)
 }
 func (venditeGuaste) PaginaGaranziaFlask(context.Context, string, string, string, audit.Contesto) (vendite.PaginaGaranzia, error) {
 	return vendite.PaginaGaranzia{}, errors.New("database guasto")
+}
+func (venditeGuaste) FotoGaranziaFlask(context.Context, string, string, vendite.CredenzialeFotoFlask, string) (*vendite.FotoLetta, error) {
+	return nil, errors.New("database guasto")
 }
 
 func (venditeGuaste) Registro(context.Context, vendite.Filtri) (vendite.Registro, error) {

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -111,7 +112,7 @@ func TestPaginaGaranziaFlaskVettore(t *testing.T) {
 
 // inventario: VEN-28
 // Una vendita corretta con il vecchio QR del Flask: la pagina è sempre quella della revisione corrente (la 2), con lo stato
-// attuale, mai Sostituita né CorrenteAperta e senza foto (la griglia della /g/ è della 165); la riga
+// attuale, mai Sostituita né CorrenteAperta, con la griglia delle foto della corrente (slice 165); la riga
 // sale.legacy_public_viewed sulla revisione mostrata, senza dati, con attore «public» e indirizzo. L'id del percorso si
 // legge come Id.positive/1 («+4711», «04711» e «+004711» sono 4711) e la scadenza con gli zeri davanti vale: tutte le
 // forme aprono la stessa pagina. La scadenza del token /w/ non conta: a token scaduto il vecchio QR apre ancora.
@@ -130,6 +131,10 @@ func TestPaginaGaranziaFlask(t *testing.T) {
 		VenditoreRagioneSociale: ptr("Negozio Prova S.r.l."), VenditoreIndirizzo: ptr("Via Inventata 1"), VenditoreCAP: ptr("00000"),
 		VenditoreCitta: ptr("Paese di Prova"), VenditoreProvincia: ptr("PR"), VenditoreEmail: ptr("negozio@example.test"),
 		VenditoreTelefono: ptr("000 000"), VenditorePartitaIVA: ptr("00000000000"), Condizioni: "Condizioni di garanzia inventate."}
+	// La griglia delle foto della pagina /g/ (slice 165): la foto della corrente con la firma sul nome, per un'ora.
+	scadFoto := strconv.FormatInt(p.o.Adesso().Unix()+3600, 10)
+	atteso.FotoFlask = []FotoFlask{{Posizione: 1, NomeFile: "photo.jpg", Firma: firmaFotoFlask("4711", "photo.jpg", scadFoto)}}
+	atteso.ScadenzaFotoFlask = scadFoto
 	firma := firmaFlask("4711", scad2100)
 	var attese []string
 	for i, c := range []struct{ id, exp string }{
@@ -137,7 +142,11 @@ func TestPaginaGaranziaFlask(t *testing.T) {
 	} {
 		ip := "192.0.2." + sid(int64(50+i))
 		g, err := apriFlask(p, c.id, firma, c.exp, ip)
-		if err != nil || !reflect.DeepEqual(g, atteso) {
+		a := atteso
+		if strings.HasPrefix(c.id, "+") { // legacy_photos/2: l'id con il segno non dà firme (slice 165)
+			a.FotoFlask = []FotoFlask{{Posizione: 1, NomeFile: "photo.jpg"}}
+		}
+		if err != nil || !reflect.DeepEqual(g, a) {
 			t.Errorf("%s %s: %v\n%+v\natteso\n%+v", c.id, c.exp, err, g, atteso)
 		}
 		attese = append(attese, vistaFlask(e2.Revisione, ip))

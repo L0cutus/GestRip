@@ -56,10 +56,22 @@ func (v *Vendite) FotoGaranzia(ctx context.Context, token, posizione string, cor
 	if err != nil {
 		return nil, err
 	}
+	return v.serviFotoGaranzia(ctx, f, rev, ip, false)
+}
+
+// serviFotoGaranzia è la coda di read_public/5 (e di read_public_file/5 e read_public_filename/5 per i vecchi QR /g/,
+// slice 165): la foto f della revisione rev (nil se la lettura è un rifiuto) si legge dall'archivio fuori da ogni
+// transazione, un file guasto è un rifiuto, e la riga «viewed» o «denied» si scrive (con le finestre della D-122) prima di
+// dare i byte. Il tipo è quello dei byte (image_type/1); con ripiego, se i byte non hanno una firma nota, quello della riga
+// (image_type/2, come public_file_result/2 dello standalone per i vecchi QR).
+func (v *Vendite) serviFotoGaranzia(ctx context.Context, f *Foto, rev int64, ip string, ripiego bool) (*FotoLetta, error) {
 	var m *FotoLetta
 	if f != nil {
 		if b, err := v.archivio.Leggi(f.Chiave); err == nil {
 			m = &FotoLetta{Byte: b, Tipo: media.TipoImmagine(b)}
+			if ripiego {
+				m.Tipo = media.TipoImmagineORegistrato(b, f.TipoMime)
+			}
 		}
 	}
 	c := audit.Contesto{Attore: "public"}

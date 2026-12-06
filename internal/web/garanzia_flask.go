@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/L0cutus/gestrip/internal/clientip"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
@@ -15,8 +16,8 @@ import (
 //     come assente); la firma si cerca **solo** in t (un sig= non apre la pagina). Come lo standalone (log: false) il
 //     registro delle richieste scrive solo il pattern, mai la query. HEAD come GET, senza corpo;
 //   - le intestazioni e la pagina sono quelle di /w/ (page_headers/1, show.html.heex) con la proiezione della revisione
-//     corrente: mai «Versione sostituita», mai il link alla versione corrente (current_href: nil). La griglia delle foto
-//     (link firmati /g/{id}/foto/…) è della slice 165: fino ad allora la pagina /g/ non ha il riquadro delle foto;
+//     corrente: mai «Versione sostituita», mai il link alla versione corrente (current_href: nil). Dalla slice 165 la
+//     griglia delle foto della corrente, con i link firmati /g/{id}/foto/<nome>?sig=…&exp=… (fotoDellaPaginaFlask);
 //   - ogni rifiuto, anche un guasto, è il 404 «Documento non disponibile» di RifiutoPubblico, identico al byte; il limite
 //     ai tentativi lo conta nella famiglia /g (limiti.go).
 
@@ -44,6 +45,49 @@ func (f *facciaWeb) paginaGaranziaFlask(w http.ResponseWriter, r *http.Request) 
 	default:
 		d := datiProiezioneGaranzia(g)
 		d.Sostituita = false // sempre la corrente (la proiezione lo dice già: qui per costruzione)
+		d.Foto = fotoDellaPaginaFlask(r.PathValue("id"), g)
 		f.mostraPubblica(w, r, "garanzia", http.StatusOK, d)
 	}
+}
+
+// fotoDellaPaginaFlask è legacy_photos/2: per ogni foto della corrente il link /g/<id>/foto/<nome>?sig=…&exp=…, con l'id
+// del percorso com'è e il nome scritti come ~p scrive un segmento (segmentoPhoenix) e la query come Plug, nell'ordine.
+func fotoDellaPaginaFlask(id string, g vendite.PaginaGaranzia) []fotoDellaPagina {
+	var v []fotoDellaPagina
+	base := "/g/" + segmentoPhoenix(id) + "/foto/"
+	for _, x := range g.FotoFlask {
+		v = append(v, fotoDellaPagina{Posizione: x.Posizione, Link: base + segmentoPhoenix(x.NomeFile) + "?" +
+			queryPlug([]campoNascosto{{"sig", x.Firma}, {"exp", g.ScadenzaFotoFlask}})})
+	}
+	return v
+}
+
+// patternFotoGaranziaFlask è la rotta delle foto dei vecchi QR (slice 165, /g/:id/foto/:filename dello standalone).
+const patternFotoGaranziaFlask = patternGaranziaFlask + "/foto/{nome}"
+
+// fotoGaranziaFlask è GET /g/{id}/foto/{nome} (legacy_photo/2, slice 165, VEN-29) con media_headers/1: no-store e
+// no-referrer (niente X-Robots-Tag), il limite delle foto pubbliche (D-122) prima di guardare firme o database. sig, t ed
+// exp si leggono come param/2 (parametroQuery); se sig c'è come testo conta solo sig (la firma sul nome del file),
+// altrimenti t (la firma della garanzia, il nome letto come posizione). Le regole stanno in
+// internal/vendite/garanzia_flask_foto.go; la risposta è quella delle foto /w/ (rispostaFotoGaranzia): il 404 unico per
+// ogni rifiuto, il 500 senza byte se la riga d'audit non si scrive (D-100), con una riga fissa nel registro senza firme.
+func (f *facciaWeb) fotoGaranziaFlask(w http.ResponseWriter, r *http.Request) {
+	intestazioniPubbliche(w)
+	if !f.fotoGaranziaConcessa(w, r) {
+		return
+	}
+	if f.vendite == nil {
+		f.registro.Error("foto del vecchio QR: vendite assenti")
+		Errore(w, r)
+		return
+	}
+	var c vendite.CredenzialeFotoFlask
+	c.Sig, c.ConSig = parametroQuery(r.URL.RawQuery, "sig")
+	c.T, _ = parametroQuery(r.URL.RawQuery, "t")
+	c.Exp, _ = parametroQuery(r.URL.RawQuery, "exp")
+	m, err := f.vendite.FotoGaranziaFlask(r.Context(), r.PathValue("id"), r.PathValue("nome"), c, clientip.Di(r))
+	if err != nil {
+		f.registro.Error("foto del vecchio QR non letta")
+	}
+	rispostaFotoGaranzia(w, r, m, err)
 }

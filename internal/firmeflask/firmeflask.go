@@ -12,7 +12,7 @@
 //
 // Il Go porta la pagina /stato e le foto /foto e /thumb (slice 064) e la vecchia pagina
 // dell'artigiano /artigiano/<busta>/<anno>?t= (slice 084, ART-26) e la vecchia pagina della
-// garanzia /g/<id>?t=&exp= (slice 164, VEN-28); le foto delle vendite useranno firma con le loro parti.
+// garanzia /g/<id>?t=&exp= (slice 164, VEN-28) con le sue foto /g/<id>/foto/<file>?sig=&exp= (slice 165, VEN-29).
 //
 // Il segreto sta in un tipo che non si stampa: fmt, slog e JSON scrivono solo un segnaposto, e dentro
 // un'altra struttura fmt ne vede solo l'indirizzo.
@@ -273,4 +273,23 @@ func (s Segreto) FirmaGaranzia(id, scad int64) string {
 		return ""
 	}
 	return s.firma([]string{"garanzia", strconv.FormatInt(id, 10)}, strconv.FormatInt(scad, 10), lunghezzaFirma)
+}
+
+// VerificaFotoVendita è verify_sale_photo/6: la firma sig di /g/<id>/foto/<file>?sig=&exp= sulla vendita del Flask e sul
+// nome del file («vendite/<id>:<file>:<exp>», l'id scritto senza zeri né segno), con l'id positivo e il nome non vuoto
+// (slice 165, VEN-29). L'id lo legge chi chiama (vendite.IdFlask, come Id.positive/1); il nome entra com'è.
+func (s Segreto) VerificaFotoVendita(id int64, file, firma, scad string, adesso int64) bool {
+	if id < 1 || file == "" {
+		return false
+	}
+	return s.verifica([]string{"vendite/" + strconv.FormatInt(id, 10), file}, firma, scad, adesso, lunghezzaFirma)
+}
+
+// FirmaFotoVendita è sign_sale_photo/4: la firma che la pagina /g/ mette sul link di una foto per la scadenza scad (in
+// secondi Unix); "" senza segreto, con un id che non è positivo o con il nome vuoto.
+func (s Segreto) FirmaFotoVendita(id int64, file string, scad int64) string {
+	if id < 1 || file == "" {
+		return ""
+	}
+	return s.firma([]string{"vendite/" + strconv.FormatInt(id, 10), file}, strconv.FormatInt(scad, 10), lunghezzaFirma)
 }

@@ -74,6 +74,11 @@ type PaginaGaranzia struct {
 	// PosizioniFoto sono le posizioni delle foto della revisione mostrata, nell'ordine (public_photo_positions/1, slice 163):
 	// la griglia della pagina viene dalla stessa risposta che dà i byte (FotoGaranzia). Solo i numeri, mai chiavi o nomi.
 	PosizioniFoto []int64
+	// FotoFlask sono le foto della pagina dei vecchi QR /g/ (legacy_photos/2 con legacy_public_photos/1, slice 165): quelle
+	// della revisione corrente, nell'ordine, con il nome del file e la firma sig sul nome per la scadenza ScadenzaFotoFlask
+	// (adesso + DurataFotoFlask, in secondi Unix). Vuote sulle pagine /w/.
+	FotoFlask         []FotoFlask
+	ScadenzaFotoFlask string
 
 	VenditoreNome                                             string
 	VenditoreRagioneSociale, VenditoreIndirizzo, VenditoreCAP *string

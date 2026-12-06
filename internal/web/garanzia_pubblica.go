@@ -190,9 +190,17 @@ func (f *facciaWeb) immagineGaranzia(w http.ResponseWriter, r *http.Request, cor
 		return
 	}
 	m, err := f.vendite.FotoGaranzia(r.Context(), r.PathValue("token"), r.PathValue("posizione"), corrente, clientip.Di(r))
+	if err != nil {
+		f.registro.Error("foto della garanzia non letta")
+	}
+	rispostaFotoGaranzia(w, r, m, err)
+}
+
+// rispostaFotoGaranzia è la risposta di una foto della garanzia (/w/ e, dalla 165, i vecchi QR /g/): il 500 senza byte con
+// un errore (D-100), il 404 «Documento non disponibile» per un rifiuto, altrimenti i byte con il loro tipo (tipoServito).
+func rispostaFotoGaranzia(w http.ResponseWriter, r *http.Request, m *vendite.FotoLetta, err error) {
 	switch {
 	case err != nil:
-		f.registro.Error("foto della garanzia non letta")
 		Errore(w, r)
 	case m == nil:
 		RifiutoPubblico(w, r, rifiutoDocumento, false)
@@ -210,4 +218,5 @@ func (f *facciaWeb) registraGaranzie(mux *http.ServeMux) {
 	f.rottaPubblica(mux, patternFotoGaranzia, f.fotoGaranzia)
 	f.rottaPubblica(mux, patternFotoCorrente, f.fotoCorrente)
 	f.rottaPubblica(mux, patternGaranziaFlask, f.paginaGaranziaFlask)
+	f.rottaPubblica(mux, patternFotoGaranziaFlask, f.fotoGaranziaFlask)
 }

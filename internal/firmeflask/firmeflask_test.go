@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -388,5 +389,79 @@ func TestVerificaGaranziaVettori(t *testing.T) {
 	}
 	if g := (Segreto{}).FirmaGaranzia(4711, 2_000_000_000); g != "" {
 		t.Errorf("firma senza segreto: %q", g)
+	}
+}
+
+// inventario: VEN-29
+// La firma delle foto dei vecchi QR della garanzia (verify_sale_photo/6, sign_sale_photo/4): il vettore dello standalone
+// (vendita 4711, «ring.png», scadenza 2000000000) apre; la scadenza con gli zeri davanti vale; il secondo della scadenza è
+// ancora buono, quello dopo no; tutto il resto no: firma maiuscola, corta, lunga, toccata, di un'altra vendita, di un
+// altro nome (anche solo una maiuscola), di un'altra famiglia (la garanzia, lo stato), nome vuoto, id zero o negativo,
+// nessun segreto o un altro. Il nome entra nel testo com'è (anche con «:» o lettere accentate). Le firme attese sono
+// calcolate fuori dal codice (HMAC-SHA256 di Python).
+func TestVerificaFotoVenditaVettori(t *testing.T) {
+	s := Nuovo(segretoVettori)
+	const buona = "452b22abd305edfe3ef9b04db47862c4"
+	if !s.VerificaFotoVendita(4711, "ring.png", buona, scadVettori, adessoVettori) {
+		t.Fatal("il vettore dello standalone non passa")
+	}
+	if g := s.FirmaFotoVendita(4711, "ring.png", 2_000_000_000); g != buona {
+		t.Errorf("firma %q", g)
+	}
+	if !s.VerificaFotoVendita(4711, "ring.png", buona, "0002000000000", adessoVettori) {
+		t.Error("la scadenza con gli zeri davanti non passa")
+	}
+	if !s.VerificaFotoVendita(4711, "ring.png", buona, scadVettori, adessoVettori-1) {
+		t.Error("prima della scadenza non passa")
+	}
+	for nome, c := range map[string]struct {
+		id                int64
+		file, firma, scad string
+		adesso            int64
+		segreto           Segreto
+	}{
+		"secondo dopo":         {4711, "ring.png", buona, scadVettori, adessoVettori + 1, s},
+		"maiuscole":            {4711, "ring.png", strings.ToUpper(buona), scadVettori, adessoVettori, s},
+		"31":                   {4711, "ring.png", buona[:31], scadVettori, adessoVettori, s},
+		"33":                   {4711, "ring.png", buona + "0", scadVettori, adessoVettori, s},
+		"toccata":              {4711, "ring.png", buona[:31] + "5", scadVettori, adessoVettori, s},
+		"vuota":                {4711, "ring.png", "", scadVettori, adessoVettori, s},
+		"altra vendita":        {4712, "ring.png", buona, scadVettori, adessoVettori, s},
+		"altro nome":           {4711, "photo.jpg", buona, scadVettori, adessoVettori, s},
+		"nome maiuscolo":       {4711, "Ring.png", buona, scadVettori, adessoVettori, s},
+		"nome vuoto":           {4711, "", "2029c3a515d2c47a6e1c70a4317fb97e", scadVettori, adessoVettori, s},      // giusta per il nome vuoto
+		"id zero":              {0, "ring.png", "190255e4f08da9151ef7363fa22a523e", scadVettori, adessoVettori, s}, // giusta per «vendite/0»
+		"id negativo":          {-4711, "ring.png", buona, scadVettori, adessoVettori, s},
+		"firma della garanzia": {4711, "ring.png", "be1ef8346aa9e1af8b075773dfe98b1a", scadVettori, adessoVettori, s},
+		"firma dello stato":    {4711, "ring.png", "dabbdeed7a356af74ce85ca0fd25b859", scadVettori, adessoVettori, s},
+		"scadenza con segno":   {4711, "ring.png", buona, "+2000000000", adessoVettori, s},
+		"scadenza vuota":       {4711, "ring.png", buona, "", adessoVettori, s},
+		"senza segreto":        {4711, "ring.png", buona, scadVettori, adessoVettori, Segreto{}},
+		"altro segreto":        {4711, "ring.png", buona, scadVettori, adessoVettori, Nuovo("un-altro-segreto-inventato")},
+	} {
+		if c.segreto.VerificaFotoVendita(c.id, c.file, c.firma, c.scad, c.adesso) {
+			t.Errorf("%s: passa", nome)
+		}
+	}
+	for _, c := range []struct {
+		id    int64
+		file  string
+		scad  int64
+		firma string
+	}{{4711, "ring.png", 4102444800, "c2e8b9050806a0bcb827bcadab7a3d51"}, {4712, "ring.png", 2_000_000_000, "9074b51a37d3f82a6da2589973fb589f"},
+		{4711, "photo.jpg", 2_000_000_000, "e02b27a4757a53c8c806d0168b8848f6"}, {4711, "a:b.png", 2_000_000_000, "8d99e80496c96b358e909a993c41c680"},
+		{4711, "anello è.png", 2_000_000_000, "e5df0e0587cd669f8efc7356f98df05b"}} {
+		if g := s.FirmaFotoVendita(c.id, c.file, c.scad); g != c.firma {
+			t.Errorf("%d %q %d: %q", c.id, c.file, c.scad, g)
+		}
+		if !s.VerificaFotoVendita(c.id, c.file, c.firma, strconv.FormatInt(c.scad, 10), 0) {
+			t.Errorf("%d %q: non passa", c.id, c.file)
+		}
+	}
+	for nome, g := range map[string]string{"id zero": s.FirmaFotoVendita(0, "ring.png", 2_000_000_000),
+		"nome vuoto": s.FirmaFotoVendita(4711, "", 2_000_000_000), "senza segreto": (Segreto{}).FirmaFotoVendita(4711, "ring.png", 2_000_000_000)} {
+		if g != "" {
+			t.Errorf("firma con %s: %q", nome, g)
+		}
 	}
 }

@@ -23,8 +23,8 @@ import (
 //     acceso (accesso_flask_spento_il vuoto, legacy_access_disabled_at), e la sua revisione corrente (la sigillata più
 //     alta, current_revision/2) non revocata. La scadenza del token /w/ non conta: conta l'exp del QR;
 //   - mostra sempre la revisione corrente e lo stato attuale della vendita: mai Sostituita, mai CorrenteAperta (la pagina
-//     /g/ non ha il link alla versione corrente). Le foto della pagina /g/ sono della slice 165: fino ad allora la
-//     proiezione non ha posizioni e la pagina non ha la griglia;
+//     /g/ non ha il link alla versione corrente). Le foto della griglia sono quelle della revisione
+//     corrente con la firma sul nome del file (FotoFlask, slice 165, garanzia_flask_foto.go);
 //   - nella stessa transazione la riga sale.legacy_public_viewed (sale_revision, id della revisione mostrata, nessun dato,
 //     attore «public» e indirizzo) o sale.legacy_public_denied (sale_revision, «unknown», nessun dato), come
 //     audit_or_rollback/5: se la riga non si scrive, la pagina non esce. **D-160**: la riga della pagina vista si scrive una
@@ -97,6 +97,9 @@ func (v *Vendite) PaginaGaranziaFlask(ctx context.Context, id, firma, scad strin
 	err = ErrGaranziaNonDisponibile
 	if valida {
 		g, rev, _, err = leggiProiezione(tx.QueryRowContext(ctx, queryFlask, n), clock.DataDi(adesso).String())
+		if err == nil {
+			err = v.fotoDellaPaginaFlask(ctx, tx, &g, id, n, rev, adesso.Unix())
+		}
 	}
 	switch {
 	case errors.Is(err, ErrGaranziaNonDisponibile):

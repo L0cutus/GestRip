@@ -1283,6 +1283,8 @@ func TestPercorsoErroreSenzaToken(t *testing.T) {
 		"/g/4711?t=" + firma + "&exp=4102444800": "/g/4711",
 		"/g/4711#t=" + firma:                     "/g/4711",
 		"/w/" + token + "?t=" + firma:            "/w/<token>",
+		// Le foto dei vecchi QR (slice 165): il nome resta, la firma sig e la scadenza no.
+		"/g/4711/foto/photo.jpg?sig=" + firma + "&exp=4102444800": "/g/4711/foto/photo.jpg",
 	}
 	var dentro []string
 	for k := range casi {

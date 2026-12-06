@@ -151,3 +151,55 @@ func TestFirmeScenariGaranziaFlask(t *testing.T) {
 		t.Errorf("firme sbagliate apposta: %d (attese 3), buone %d", sbagliate, buone)
 	}
 }
+
+// Le firme dello scenario garanzia-flask-foto (slice 165) sono quelle del segreto sintetico del banco: sig su
+// «vendite/<id>:<nome>:<exp>» e t su «garanzia:<id>:<exp>», con la scadenza nel 2100 e l'id della vendita sintetica
+// (idFlaskBanco). Le sbagliate sono solo quelle volute: sig maiuscola e la t messa in sig; i rifiuti con le firme buone
+// (t con il nome, sig del nome «1» dove la foto non c'è, la posizione 2 che la vendita sintetica non ha) contano fra le
+// buone.
+func TestFirmeScenarioGaranziaFlaskFoto(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "bench", "scenari", "garanzia-flask-foto.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sc scenario
+	if err := json.Unmarshal(b, &sc); err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`^/g/` + idFlaskBanco + `(?:/foto/([^/?]+))?(?:\?(.*))?$`)
+	sig, tt, sbagliate, nude := 0, 0, 0, 0
+	for i, p := range sc.Passi {
+		m := re.FindStringSubmatch(p.Percorso)
+		if m == nil {
+			t.Errorf("passo %d: percorso %q", i, p.Percorso)
+			continue
+		}
+		q, err := url.ParseQuery(m[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q.Get("exp") != "" && q.Get("exp") != "4102444800" {
+			t.Errorf("passo %d: scadenza %q", i, q.Get("exp"))
+		}
+		switch {
+		case q.Has("sig") && q.Get("sig") == firmaFlask("vendite/"+idFlaskBanco, m[1], q.Get("exp")):
+			sig++
+		case !q.Has("sig") && q.Get("t") == firmaFlask("garanzia", idFlaskBanco, q.Get("exp")):
+			tt++
+		case m[2] == "":
+			nude++
+		default:
+			sbagliate++
+			if !strings.Contains(p.Percorso, strings.ToUpper(firmaFlask("vendite/"+idFlaskBanco, m[1], q.Get("exp")))) &&
+				q.Get("sig") != firmaFlask("garanzia", idFlaskBanco, q.Get("exp")) {
+				t.Errorf("passo %d: firma sbagliata non voluta in %q", i, p.Percorso)
+			}
+		}
+	}
+	if sig != 3 || tt != 4 || sbagliate != 2 || nude != 1 {
+		t.Errorf("firme: sig %d (attese 3), t %d (attese 4), sbagliate %d (attese 2), senza query %d (atteso 1)", sig, tt, sbagliate, nude)
+	}
+	if !strings.HasPrefix(sc.Passi[0].Percorso, "/g/"+idFlaskBanco+"?t=") {
+		t.Errorf("il primo passo non è la pagina del vecchio QR: %q", sc.Passi[0].Percorso)
+	}
+}

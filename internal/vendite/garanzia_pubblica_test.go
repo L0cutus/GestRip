@@ -107,8 +107,8 @@ func TestPaginaGaranziaSoloCampiPubblici(t *testing.T) {
 		nomi = append(nomi, tipo.Field(i).Name)
 	}
 	slices.Sort(nomi)
-	attesi := []string{"AcquirenteNome", "Codice", "Condizioni", "CorrenteAperta", "DataChiusura", "DataVendita", "Descrizione", "GaranziaAl",
-		"GaranziaDal", "MesiGaranzia", "NumeroRevisione", "NumeroSerie", "PosizioniFoto", "StatoGaranzia", "StatoVendita", "Sostituita",
+	attesi := []string{"AcquirenteNome", "Codice", "Condizioni", "CorrenteAperta", "DataChiusura", "DataVendita", "Descrizione", "FotoFlask", "GaranziaAl",
+		"GaranziaDal", "MesiGaranzia", "NumeroRevisione", "NumeroSerie", "PosizioniFoto", "ScadenzaFotoFlask", "StatoGaranzia", "StatoVendita", "Sostituita",
 		"VenditoreCAP", "VenditoreCitta", "VenditoreEmail", "VenditoreEmailVendite", "VenditoreIndirizzo", "VenditoreNome",
 		"VenditorePartitaIVA", "VenditoreProvincia", "VenditoreRagioneSociale", "VenditoreTelefono"}
 	slices.Sort(attesi)
