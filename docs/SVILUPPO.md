@@ -4694,6 +4694,25 @@ al tag `go-baseline`) gira per conto suo ogni minuto. Senza canali, ogni lavoro 
   alla partenza e una volta al giorno la ritenzione delle foto) e `TelegramPoller`. Se la nota 8 si ripresenta con i
   lavori spenti, il sospetto passa a loro; le comparse vanno confrontate con l'ora di quei giri.
 
+## Banco browser: il registro letto a pagina pronta (slice 165b, nota 8)
+
+Opzione B della proposta sulla nota 8 (Stefano, 06/12/2026). Lo standalone, aprendo `/audit`, fa `AuditLog.load` in una
+transazione `:immediate` (conta il registro e scrive `audit.viewed`), una volta per la pagina HTTP e una per la
+connessione LiveView. `contaRegistro` di `tools/banco/browser/banco.mjs` leggeva `#audit-total` e cambiava pagina
+pochi millisecondi dopo, prima del collegamento: la transazione interrotta teneva il permesso di scrittura fino al
+`busy_timeout` (5 s) e la richiesta successiva prendeva un 500 «database is locked»/«Database busy».
+
+- **Cosa cambia:** dopo `page.goto` di `/audit?action=…` `contaRegistro` chiama `pronta(page, app)` (standalone:
+  `.phx-connected`; Go: `load`, che `page.goto` ha già aspettato) e solo dopo legge il totale. L'app la ricava
+  dall'origine (`APP_DELL_ORIGINE`, riempita da `main`, Go con l'indirizzo pubblico compreso). Scenari JSON, copia e
+  configurazione dello standalone e confronto non cambiano; il numero letto è lo stesso.
+- **Misura:** a fine giro il container del browser stampa, prima di «osservazioni scritte», la riga
+  `contaRegistro: standalone N chiamate, X s di attesa; go N chiamate, Y s di attesa` (solo il tempo dentro la nuova
+  attesa). Non entra in `browser.json` né nell'esito confrontato.
+- **Come si vede se funziona:** giri delle slice normali senza «locked/busy» nel log dello standalone; se restano cadute
+  senza un `/audit` vicino, la causa è un'altra.
+- Test: `TestContaRegistroAspettaLaPagina` (`tools/banco/browser_test.go`, controllo statico del sorgente).
+
 ## Banco con il canale Telegram acceso (slice 074b)
 
 Lo standalone del banco non ha il bot e la sua immagine non cambia: il flusso Telegram con il canale acceso si prova

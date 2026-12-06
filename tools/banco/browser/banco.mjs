@@ -2450,8 +2450,23 @@ async function lettore(app, nomeApp, dati, cred, uscita) {
 const LINK_BUSTA = /https:\/\/[^\s/]+\/r\/[A-Za-z0-9_-]+/g;
 const DATA_ORA = /[0-9]{2}\/[0-9]{2}\/[0-9]{4}( [0-9]{2}:[0-9]{2})?/g;
 
+// APP_DELL_ORIGINE dice di quale app è un'origine (main la riempie): contaRegistro riceve solo base.
+const APP_DELL_ORIGINE = new Map();
+// ATTESA_REGISTRO misura la sola attesa di pronta in contaRegistro (slice 165b): si stampa a fine giro, fuori dal confronto.
+const ATTESA_REGISTRO = {standalone: {chiamate: 0, ms: 0}, go: {chiamate: 0, ms: 0}};
+
+// contaRegistro conta le righe del registro di un'azione. Prima di leggere e lasciare /audit aspetta la pagina pronta
+// (slice 165b, nota 8): sullo standalone la connessione LiveView ha finito AuditLog.load (transazione :immediate che
+// conta il registro e scrive audit.viewed); lasciarla a metà teneva il permesso di scrittura fino al busy_timeout
+// di 5 s e la richiesta dopo prendeva un 500 «database is locked». Sul Go page.goto ha già aspettato il load.
 async function contaRegistro(page, base, azione) {
+  const app = APP_DELL_ORIGINE.get(base);
+  if (!app) throw new Error('contaRegistro: origine di nessuna app');
   await page.goto(`${base}/audit?action=${azione}`);
+  const inizio = performance.now();
+  await pronta(page, app);
+  ATTESA_REGISTRO[app].chiamate++;
+  ATTESA_REGISTRO[app].ms += performance.now() - inizio;
   return Number((testo(await page.locator('#audit-total').innerText()).match(/^(\d+)/) || [0, -1])[1]);
 }
 
@@ -7596,6 +7611,8 @@ async function main() {
   if (process.env.DATI !== '' && !dati) throw new Error('DATI sconosciuti');
   // Il Go con l'indirizzo pubblico c'è solo con i dati (banco su -dati sintetici-import).
   const goConIndirizzo = dati ? origine(process.env.GO_TELEGRAM_URL) : null;
+  APP_DELL_ORIGINE.set(app.standalone, 'standalone').set(app.go, 'go');
+  if (goConIndirizzo) APP_DELL_ORIGINE.set(goConIndirizzo, 'go');
   const nomi = (process.env.SCENARI || '').split(',').filter(Boolean);
   for (const s of nomi) if (!Object.hasOwn(SCENARI, s)) throw new Error(`scenario browser sconosciuto: ${s}`);
   const cred = {email: await filePrivato('/banco/cred/email'), password: await filePrivato('/banco/cred/password')};
@@ -7662,6 +7679,9 @@ async function main() {
   }
   await writeFile(process.env.USCITA, JSON.stringify(uscita, null, 2) + '\n', {mode: 0o600});
   for (const e of uscita.errori) console.log('ERRORE', e);
+  // Solo una misura del tempo (slice 165b): non entra in browser.json né nel confronto.
+  const attesa = a => `${ATTESA_REGISTRO[a].chiamate} chiamate, ${(ATTESA_REGISTRO[a].ms / 1000).toFixed(1)} s di attesa`;
+  console.log(`contaRegistro: standalone ${attesa('standalone')}; go ${attesa('go')}`);
   console.log(`osservazioni scritte, errori ${uscita.errori.length}`);
 }
 

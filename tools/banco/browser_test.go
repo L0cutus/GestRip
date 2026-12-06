@@ -1320,3 +1320,27 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+// Slice 165b (nota 8, opzione B della proposta del 06/12/2026): contaRegistro aspetta la pagina del registro pronta
+// (pronta: sullo standalone LiveView collegata, cioè finita la transazione di AuditLog.load) prima di leggere
+// #audit-total e cambiare pagina, misura quell'attesa per app e il giro la stampa in una riga a parte.
+func TestContaRegistroAspettaLaPagina(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)\nasync function contaRegistro\(page, base, azione\) \{\n(.*?)\n\}\n`).FindSubmatch(b)
+	if m == nil {
+		t.Fatal("contaRegistro non trovata in banco.mjs")
+	}
+	corpo := string(m[1])
+	vai := strings.Index(corpo, "page.goto(")
+	aspetta := strings.Index(corpo, "await pronta(page, app)")
+	totale := strings.Index(corpo, "#audit-total")
+	if vai < 0 || aspetta < 0 || totale < 0 || !(vai < aspetta && aspetta < totale) {
+		t.Errorf("contaRegistro deve andare su /audit, aspettare pronta(page, app) e solo dopo leggere #audit-total:\n%s", corpo)
+	}
+	if !strings.Contains(string(b), "console.log(`contaRegistro: standalone ${") {
+		t.Error("manca la riga di misura «contaRegistro: standalone …» nel riepilogo del giro")
+	}
+}
