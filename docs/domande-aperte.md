@@ -456,7 +456,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    e i log del Go di quel giro e misurare i tempi fra la risposta 201 e la lettura della scheda; finché non ricompare,
    resta in lista. Nel giro s135a (slice 135) `sfondo` era caduto ed era stato classificato nota 8; stavolta la
    differenza era **dal lato Go**: se ricompare si guarda sul serio, **non** rientra nella regola della nota 8
-   (coordinatore, 06/12/2026).
+   (coordinatore, 06/12/2026). Prova del giro s165a conservata fuori dal repo (`to-be-deleted-after-use/slice-165/esito-s165a/`).
 
 ## Note per lo standalone
 
