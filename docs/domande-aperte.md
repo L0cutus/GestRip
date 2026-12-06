@@ -426,6 +426,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    dopo l'emissione la scheda è ripresa dalla cache, il link ricompare e il token del PDF resta precompilato (desktop e
    telefono). Il `no-store` non basta. D-163 proposta al coordinatore (ricarica all'evento `pageshow` con `persisted`), da
    fare in una slice dopo la 167.
+   **Decisa: D-163** (coordinatore, 06/12/2026; «D solo se serve» della scelta tecnica 7 del piano T4.13 approvato da
+   Stefano, resa necessaria dalla misura): la scheda ripresa dalla cache avanti/indietro (`pageshow` con `persisted`) si
+   ricarica, così link e token non ricompaiono. Da fare nella **167b**, prima slice del giro del 7/12, prima della 168; la
+   misura del banco diventa un'attesa «link 0».
 28. **Il livello browser non rifiuta un'istanza su cui è già girato `banco manuale` (revisione della 160, 05/12/2026).**
    `banco manuale` rifiuta un'istanza con `browser_girato` o `manuale_girato` (`segnoManuale`), ma `banco esegui` con il
    livello browser guarda solo `browser_girato` (`browserGirato` in `tools/banco/istanza.go`): dopo le schermate, che
