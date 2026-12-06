@@ -80,7 +80,7 @@ sulla nota 8, su scenari estranei alla 164:**
 - Guardia mai scattata (minimo ~26,8 GiB). `banco giu`: «AVANZI: nessuno» in tutti e due i giri.
 - Prove: `to-be-deleted-after-use/slice-164/nota8-s164a.txt` e `nota8-s164b.txt` (senza token).
 - Copertura senza esito del banco.
-- Pubblicazione: STATO_PUBBLICAZIONE
+- Pubblicata per decisione di Stefano («Pubblica la 164», 06/12/2026, tramite il coordinatore), come la 159 e la 162.
 
 ## Per il manuale (168)
 
