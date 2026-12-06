@@ -190,7 +190,7 @@ func scriviSegreto(t *testing.T, contenuto string, permessi os.FileMode) string 
 	return p
 }
 
-// inventario: CLI-16
+// inventario: CLI-16, OPS-27
 // Il file del segreto: assente vuol dire nessun segreto (nessun errore); presente e giusto, il valore
 // senza gli spazi ai bordi; ogni file sbagliato è un errore che non riporta il contenuto.
 func TestLeggi(t *testing.T) {

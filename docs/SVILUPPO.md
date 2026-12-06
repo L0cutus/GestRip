@@ -4324,6 +4324,55 @@ Via del coordinatore del 17/11, tutto approvato:
   query anche dalle foto (`TestPercorsoErroreSenzaToken`).
 - **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Flask' ./internal/vendite/ ./internal/web/`.
 
+## Vendite: accesso storico dei vecchi QR dopo l'import (slice 166, VEN-31, D-161) e segreto Flask (OPS-27)
+
+- **Chi decide:** lo standalone (`activate_imported_legacy_access/1`, `finalize_imported_revision/2`,
+  `revision_photo_metadata/3` in `online_sales.ex`; trigger `sales_legacy_access_requires_seal_insert` e `_update` della
+  migrazione 20260919120000). Il Go non rifà la procedura (sigillare la revisione 1 e poi accendere l'accesso): importa
+  dati dove è già fatta, e controlla.
+- **Nell'import (D-161, come la catena della D-146):** `controllaAccessoFlask` (`internal/importer/importa.go`, query
+  `queryAccessoFlask`), dopo la copia e le chiavi esterne, nella transazione dell'import. Ogni vendita con `id_flask` e
+  `accesso_flask_spento_il` vuoto deve avere la revisione **1** sigillata con le foto **uguali** a quelle della vendita:
+  le stesse righe, campo per campo, di `revision_photo_metadata/3` (posizione, chiave, nome del file, tipo, byte,
+  SHA-256; la data della foto no), cioè le due differenze d'insieme vuote (la posizione è unica per vendita e per
+  revisione). Altrimenti una differenza bloccante per vendita con il **solo id** (`Tabella` «sales», `Colonna`
+  «legacy_id»): `vendite/accesso_flask_senza_sigillo` (revisione 1 che non c'è o non sigillata) o
+  `vendite/accesso_flask_foto_diverse` (sigillata, foto diverse: una in più, una in meno, un campo diverso). L'import si
+  ferma come per ogni differenza: la transazione si annulla, il database nuovo non resta. Accesso spento o niente
+  `id_flask`: la vendita non si guarda. Conta anche le vendite nel cestino (eccezione `motivoAccessoFlask` in
+  `internal/db/filtro_cestino_test.go`), come lo standalone. Le foto di una vendita cambiano solo in bozza e la
+  correzione copia quelle della revisione corrente, quindi una vendita emessa e poi corretta resta uguale alla sua
+  revisione 1.
+- **Nel database (migrazione 0029):** `vendite_accesso_flask_richiede_sigillo`, `BEFORE UPDATE OF id_flask,
+  accesso_flask_spento_il`, è `sales_legacy_access_requires_seal_update` con i nomi del Go: rifiuta la modifica che dà o
+  cambia un `id_flask`, o riaccende l'accesso, a una vendita senza revisione 1 sigillata; scatta solo sul passaggio e
+  lascia a `vendite_id_flask` il rifiuto di un doppione. Niente trigger sugli INSERT (l'import scrive le vendite prima
+  di revisioni e sigilli). Nessun codice del Go cambia quelle colonne: è una rete. `importer.Trigger` lo dice.
+- **Non portato (differenza da guardare):** la guardia della migrazione dello standalone che rifiuta di installare il
+  trigger su un database già con vendite «accese» senza sigillo. Nel Go la 0029 arriva prima del passaggio, e ogni
+  import la sostituisce con `controllaAccessoFlask`.
+- **`sale.legacy_linked`:** non portata, scritto nella sezione della slice 164 (scelta tecnica 6).
+- **Banco:** nessun cambio. Il passo `vendita` emette la vendita sintetica nello standalone (`issue_sale` copia le foto
+  della bozza nella revisione 1 con gli stessi campi e la sigilla) e poi le dà `legacy_id` 4711 con l'accesso acceso:
+  il controllo la accetta; la catena lo prova a ogni giro (un import bloccato ferma la catena).
+- **Prove:** `TestAccessoFlaskImportBuono`, `TestAccessoFlaskImportFermo`, `TestTriggerAccessoFlask`
+  (`internal/importer/accesso_flask_test.go`): vendite fuori e dentro il cestino, corretta più volte (revisioni 2 e 3
+  sigillate), impronte nel formato vero dello standalone (TEXT di 32 byte in `sale_photos` e `sale_revision_photos`,
+  D-42: lo schema dice BLOB, `attach/3` passa il binario a `Repo.query` e `copy_draft_photos/4` copia con INSERT … SELECT,
+  che tiene il tipo) e miste TEXT/BLOB (lo standalone non le produce, provate lo stesso): l'import le scrive BLOB in
+  tutte e due, quindi il confronto è dopo la traduzione; un byte dell'impronta cambiato ferma l'import. Il confronto di `sha256` non si vede da solo nei test: il CHECK
+  `chiave = lower(hex(sha256))` lo lega alla chiave, già confrontata. `TestPaginaGaranziaFlaskCorrenteEStato` (vendita con
+  `id_flask` e la sola revisione 1 non sigillata) ora crea quella vendita con un INSERT, perché la UPDATE la rifiuta il
+  trigger; `TestMigrazioneGiriSuUnDatabaseInUso` e `TestMigrazioniSuDatabaseVuotoEDopoIlRiavvio` contano la 0029.
+- **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'AccessoFlask' ./internal/importer/`.
+- **OPS-27 (segreto Flask):** i segni sui test che già c'erano: lettura (`firmeflask.TestLeggi`: assente, permessi,
+  16–4096 byte, UTF-8, link; `TestServeSegretoFlask`, `TestServeSegretoFlaskGaranzia`: senza file ogni `/g/` e
+  `/stato` firmato è il rifiuto), archivio (`TestArchivioContenuto`: il segreto è **dentro** il backup, come vuole il
+  destino Go) e ripristino (`TestRipristinoInCartellaNuova`: torna uguale, 0600). **OPS-27 resta in `vociDivise`**
+  (`tools/copertura/copertura.go`, scelta del coordinatore, incongruenza 6 del piano T4.13) finché l'installer e il
+  cutover della T5 non copiano il segreto vero e non rifiutano un valore diverso da quello installato prima di fermare
+  il servizio.
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

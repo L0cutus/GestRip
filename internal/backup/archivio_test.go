@@ -129,7 +129,9 @@ func sha(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Voci OPS-16 e OPS-27, in parte: niente segno «inventario:», che chiuderebbe le voci (lo mette la slice che le chiude).
+// Voce OPS-16, in parte: niente segno «inventario:» per lei (la chiude TestGiroConCopiaRemota). OPS-27 (slice 166): il
+// segreto Flask è dentro il backup, come vuole il destino Go della voce.
+// inventario: OPS-27
 // Il tar ha il database, tutte le foto, il segreto Flask e quello dello standalone, inventory.json
 // e snapshot.json; non ha i temporanei dei media né la chiave dei backup.
 func TestArchivioContenuto(t *testing.T) {

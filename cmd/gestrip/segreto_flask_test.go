@@ -96,7 +96,7 @@ func scriviSegretoFlask(t *testing.T, dbp, contenuto string, permessi os.FileMod
 	}
 }
 
-// inventario: CLI-16
+// inventario: CLI-16, OPS-27
 // Senza il file la firma del vettore è rifiutata (404) e serve parte; con il file giusto la stessa
 // firma apre la pagina; un file sbagliato ferma l'avvio senza dire il contenuto e senza toccare il
 // database.
@@ -169,7 +169,7 @@ func venditaStorica(t *testing.T, dbp string) {
 	}
 }
 
-// inventario: VEN-30
+// inventario: VEN-30, OPS-27
 // Il segreto Flask di serve arriva anche alle vendite (slice 164): senza il file il vecchio QR della garanzia del vettore
 // dello standalone (id 4711, scadenza 2000000000) è rifiutato (404), con il file apre la pagina.
 func TestServeSegretoFlaskGaranzia(t *testing.T) {

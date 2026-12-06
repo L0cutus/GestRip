@@ -38,6 +38,8 @@ var destini = []string{"dopo-v1", "sostituita", "mai", "v1"}
 var vociDivise = map[string]string{
 	// Decisione del coordinatore (04/12/2026, slice 155, incongruenza 1 del piano T4.12).
 	"VEN-26": "parte interna fatta (155), effetto pubblico nella T4.13",
+	// Decisione del coordinatore (06/12/2026, slice 166, incongruenza 6 del piano T4.13).
+	"OPS-27": "lettura, backup e ripristino fatti (064, 119, 130, segni nella 166); la copia del segreto vero al passaggio e il rifiuto di un valore diverso da quello installato sono dell'installer e del cutover (T5)",
 }
 
 type voce struct {

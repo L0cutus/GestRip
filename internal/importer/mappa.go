@@ -748,8 +748,8 @@ var Trigger = map[string]DestinoTrigger{
 
 	// Logica di un'area: arriva con la sua slice, che scrive anche i test.
 	"sale_revisions_validate_chain":            {"", "VEN-11 (slice 152, scelta tecnica 2 del piano T4.12): nel codice dell'emissione, nella sua transazione (vendite.controllaCatena); non nel database perché l'import scrive revisioni storiche con un profilo vecchio, di vendite poi chiuse o corrette, e i sigilli dopo le revisioni"},
-	"sales_legacy_access_requires_seal_insert": {"", "rinviato a VEN-31 (abilitazione dei vecchi link dopo l'import)"},
-	"sales_legacy_access_requires_seal_update": {"", "rinviato a VEN-31 (abilitazione dei vecchi link dopo l'import)"},
+	"sales_legacy_access_requires_seal_insert": {"", "VEN-31, D-161 (slice 166): nell'import, dopo la copia e nella sua transazione (controllaAccessoFlask), con anche le foto della revisione 1 uguali a quelle della vendita; non nel database perché l'import scrive le vendite prima delle revisioni e dei sigilli"},
+	"sales_legacy_access_requires_seal_update": {"vendite_accesso_flask_richiede_sigillo", "VEN-31, D-161 (slice 166, migrazione 0029): sulle sole modifiche di id_flask e accesso_flask_spento_il, come nello standalone"},
 	"telegram_subscriptions_off_when_closed":   {"iscrizioni_telegram_spente_alla_chiusura", "come nello standalone (CLI-50, slice 030 con RIP-S-13): migrazione 0014"},
 	"telegram_subscriptions_off_when_trashed":  {"iscrizioni_telegram_spente_nel_cestino", "come nello standalone (CLI-50, slice 030 con RIP-S-13): migrazione 0014"},
 	"telegram_subscriptions_off_when_b2b":      {"iscrizioni_telegram_spente_per_oreficeria", "come nello standalone (CLI-50, slice 030 con RIP-S-13): migrazione 0014"},

@@ -331,9 +331,14 @@ func TestPaginaGaranziaFlaskCorrenteEStato(t *testing.T) {
 	if err != nil || g.NumeroRevisione != 1 || g.Descrizione != "Anello inventato" {
 		t.Errorf("con una revisione 2 non sigillata: %v %+v", err, g)
 	}
+	// Dalla 0029 (slice 166, D-161) nessuna UPDATE dà un id_flask senza la revisione 1 sigillata: la vendita nasce già così
+	// con un INSERT, come la scriverebbe l'import (che poi la rifiuta in controllaAccessoFlask). Qui si prova la rete della
+	// lettura.
 	sola := crea(t, p.v, minimo("sale_on", "2026-09-07"))
-	eseguiSQL(t, p.d, `UPDATE vendite SET stato = 'issued', anno_documento = 2026, numero_documento = 9, emessa_il = ?, id_flask = 4713
-		WHERE id = ?`, istanteProva, sola)
+	eseguiSQL(t, p.d, `INSERT INTO vendite (data_vendita, canale, descrizione, acquirente_nome, stato, anno_documento, numero_documento,
+		emessa_il, id_flask, creato_il, aggiornato_il) SELECT data_vendita, canale, descrizione, acquirente_nome, 'issued', 2026, 9, ?,
+		4713, creato_il, aggiornato_il FROM vendite WHERE id = ?`, istanteProva, sola)
+	sola = int64(conta(t, p.d, `SELECT max(id) FROM vendite`))
 	eseguiSQL(t, p.d, `INSERT INTO revisioni_vendite (vendita_id, numero_revisione, anno_documento, numero_documento, data_vendita,
 		canale, descrizione, mesi_garanzia, garanzia_dal, garanzia_al, acquirente_nome, venditore_nome, condizioni_garanzia,
 		hash_token_pubblico, token_pubblico_scade_il, emessa_il, creato_il) VALUES (?, 1, 2026, 9, '2026-09-07', 'eBay', 'X', 24,

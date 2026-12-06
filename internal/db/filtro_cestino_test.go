@@ -146,6 +146,7 @@ var eccezioniFiltroCestino = map[string]eccezioneCestino{
 	"internal/buste/telegram_avvisi.go:Buste.avvisaMessaggio":               {1, motivoGiaLetta},
 	"internal/buste/telegram_bot.go:Buste.ConsensoTelegram":                 {1, "iscrizione non fermata: il trigger della 0014 ferma le iscrizioni della busta che va nel cestino"},
 	"internal/buste/telegram_bot.go:Buste.FermaChatTelegram":                {1, "lo stop della chat spegne le iscrizioni rimaste; il numero è solo per l'audit"},
+	"internal/importer/importa.go:const queryAccessoFlask":                  {1, motivoAccessoFlask},
 	"internal/importer/riscritture.go:copiatore.codiciNormalizzati":         {2, motivoImport},
 	"internal/importer/riscritture.go:copiatore.numeriSenzaZeri":            {2, motivoImport},
 	"internal/importer/riscritture.go:copiatore.riscriviBuste":              {1, motivoImport},
@@ -220,6 +221,7 @@ var eccezioniFiglieCestino = map[string]eccezioneCestino{
 	"internal/buste/cestino_elimina_vendite.go:const sqlChiaviMediaVendita": {1, motivoVenditaNelCestino + " (le chiavi dei media delle revisioni)"},
 	"internal/buste/cestino_elimina_vendite.go:const sqlContaRevisioni":     {1, motivoVenditaNelCestino + " (le revisioni rimaste)"},
 	"internal/buste/cestino_elimina_vendite.go:const sqlRevisioniFoglie":    {1, motivoVenditaNelCestino + " (le revisioni dalla più recente)"},
+	"internal/importer/importa.go:const queryAccessoFlask":                  {1, motivoAccessoFlask},
 	"internal/vendite/correzione.go:Vendite.Correggi":                       {1, motivoVenditaGiaLetta + " (la scrittura condizionata della correzione)"},
 	"internal/vendite/correzione.go:leggiRevisioneCorrente":                 {1, motivoVenditaGiaLetta + " (solo da Correggi, dopo leggiPerScrivere)"},
 	"internal/vendite/documento.go:Vendite.leggiDocumento":                  {1, motivoVenditaGiaLetta + " (autorizzata, con la JOIN filtrata)"},
@@ -230,6 +232,11 @@ var eccezioniFiglieCestino = map[string]eccezioneCestino{
 	"internal/vendite/revoca.go:scriviRevoca":                               {1, motivoVenditaGiaLetta + " (il conto con la JOIN filtrata, poco sopra)"},
 	"internal/vendite/scheda.go:dettaglio":                                  {1, motivoVenditaGiaLetta + " (la SELECT della vendita, poco sopra)"},
 }
+
+// motivoAccessoFlask: il controllo dell'accesso storico dei vecchi QR nell'import (VEN-31, D-161, slice 166) guarda anche
+// le vendite nel cestino, come activate_imported_legacy_access/1 (with_discarded) e il trigger dello standalone: una vendita
+// ripristinata dal cestino riapre il suo vecchio QR.
+const motivoAccessoFlask = "import: l'accesso storico dei vecchi QR si controlla anche sulle vendite nel cestino (VEN-31, D-161)"
 
 // motivoVenditaNelCestino: l'eliminazione definitiva (slice 159) tocca proprio le figlie di una vendita nel cestino, riletta
 // nella stessa transazione immediata con la data del cestino (purge_transaction/6).

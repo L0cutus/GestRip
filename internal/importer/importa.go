@@ -398,6 +398,9 @@ func costruisci(ctx context.Context, copia, nuovo, media string, impronta [32]by
 	if err := c.chiaviEsterne(ctx); err != nil {
 		return err
 	}
+	if err := c.controllaAccessoFlask(ctx); err != nil {
+		return err
+	}
 	if err := c.sequenze(ctx); err != nil {
 		return err
 	}
@@ -1137,6 +1140,68 @@ func (c *copiatore) chiaviEsterne(ctx context.Context) error {
 		// esterne (versioni_stato_buste) ha come chiave primaria intera la colonna stessa, che è il
 		// rowid in tutti e due.
 		c.rep.blocca(Voce{Codice: "vincolo/chiave_esterna", Tabella: t.Standalone, Id: ptr(o.id), Colonna: standaloneDi(t, colGo)})
+	}
+	return nil
+}
+
+// Codici delle vendite con l'accesso storico acceso che non lo possono avere (controllaAccessoFlask).
+const (
+	codiceAccessoSenzaSigillo = "vendite/accesso_flask_senza_sigillo"
+	codiceAccessoFotoDiverse  = "vendite/accesso_flask_foto_diverse"
+)
+
+// queryAccessoFlask dà, in ordine di id, le vendite con id_flask e l'accesso storico acceso che non hanno la revisione 1
+// sigillata (sigillata = 0) o che l'hanno con le foto diverse da quelle della vendita (sigillata = 1). Foto uguali vuol dire
+// le stesse righe, campo per campo, di revision_photo_metadata/3 dello standalone: posizione, chiave, nome del file, tipo,
+// byte e SHA-256 (la data della foto no). La posizione è unica per vendita e per revisione, quindi le due differenze di
+// insiemi vuote vogliono dire le stesse righe.
+const queryAccessoFlask = `
+SELECT v.id, r.id IS NOT NULL
+FROM vendite v
+LEFT JOIN revisioni_vendite r ON r.vendita_id = v.id AND r.numero_revisione = 1
+  AND EXISTS (SELECT 1 FROM sigilli_revisioni_vendite s WHERE s.revisione_vendita_id = r.id)
+WHERE v.id_flask IS NOT NULL AND v.accesso_flask_spento_il IS NULL
+  AND (r.id IS NULL
+    OR EXISTS (
+      SELECT posizione, chiave, nome_file, tipo_mime, byte, sha256 FROM foto_vendite WHERE vendita_id = v.id
+      EXCEPT
+      SELECT posizione, chiave, nome_file, tipo_mime, byte, sha256 FROM foto_revisioni_vendite WHERE revisione_vendita_id = r.id)
+    OR EXISTS (
+      SELECT posizione, chiave, nome_file, tipo_mime, byte, sha256 FROM foto_revisioni_vendite WHERE revisione_vendita_id = r.id
+      EXCEPT
+      SELECT posizione, chiave, nome_file, tipo_mime, byte, sha256 FROM foto_vendite WHERE vendita_id = v.id))
+ORDER BY v.id`
+
+// controllaAccessoFlask è VEN-31 nell'import (D-161, come la catena delle revisioni della D-146): dopo la copia, nella
+// stessa transazione, ogni vendita con id_flask e l'accesso storico acceso deve avere la revisione 1 sigillata con le
+// foto uguali a quelle della vendita, come le lascia activate_imported_legacy_access/1 dello standalone. Altrimenti una
+// differenza bloccante per vendita, con il solo id: l'import si ferma e niente resta. Il trigger dello standalone sugli
+// INSERT non si porta (l'import scrive le vendite prima delle revisioni e dei sigilli); quello sulle modifiche è la
+// migrazione 0029.
+func (c *copiatore) controllaAccessoFlask(ctx context.Context) error {
+	rows, err := c.tx.QueryContext(ctx, queryAccessoFlask)
+	if err != nil {
+		return err
+	}
+	var voci []Voce
+	for rows.Next() {
+		var id int64
+		var sigillata bool
+		if err := rows.Scan(&id, &sigillata); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		codice := codiceAccessoSenzaSigillo
+		if sigillata {
+			codice = codiceAccessoFotoDiverse
+		}
+		voci = append(voci, Voce{Codice: codice, Tabella: "sales", Id: ptr(id), Colonna: "legacy_id"})
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for _, v := range voci {
+		c.rep.blocca(v)
 	}
 	return nil
 }

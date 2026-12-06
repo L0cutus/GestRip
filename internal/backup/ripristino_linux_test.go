@@ -72,7 +72,7 @@ func senzaRestiDelRipristino(t *testing.T, padre string) {
 }
 
 // Voce OPS-18: il ripristino su una cartella nuova, con la sola chiave dei backup.
-// inventario: OPS-18
+// inventario: OPS-18, OPS-27
 // gestrip restore in una cartella che non c'è: la cartella nasce 0700 con database, media e segreti uguali al
 // backup (file 0600) e la chiave dei backup data; il database è isolato (canali e copia remota spenti e messi da
 // parte, stato degli avvisi tolto, registri dei backup vuoti, chiave del server nuova); nessun temporaneo resta.

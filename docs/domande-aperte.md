@@ -458,6 +458,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    differenza era **dal lato Go**: se ricompare si guarda sul serio, **non** rientra nella regola della nota 8
    (coordinatore, 06/12/2026). Prova del giro s165a conservata fuori dal repo (`to-be-deleted-after-use/slice-165/esito-s165a/`).
 
+32. **Test instabile `TestLavoratoreFotoCheLoStandaloneAccetta` (`internal/imaging`, slice 166, 06/12/2026).** In un giro
+   di `scripts/check` dell'implementatore della 166 il test è caduto; rilanciato da solo è passato, e anche nei giri
+   completi dopo (compreso quello del capo-slice). La 166 non tocca `internal/imaging`. Come le voci 18 e 23: si
+   rilancia; se ricade, salvare l'uscita del test (`go test -run TestLavoratoreFotoCheLoStandaloneAccetta -count=20`) e
+   capire da cosa dipende.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il
