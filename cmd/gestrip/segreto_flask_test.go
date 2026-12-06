@@ -16,6 +16,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/firmephoenix"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
 // Il segreto Flask di serve (slice 064, PIANO §1.9 e §2.4): secrets/segreto_flask accanto al
@@ -129,6 +130,58 @@ func TestServeSegretoFlask(t *testing.T) {
 		if _, e := os.Stat(nuovo); e == nil {
 			t.Errorf("%s: ha creato il database", nome)
 		}
+	}
+}
+
+// venditaStorica prepara un database con una vendita emessa che ha l'id del Flask 4711, quello del vettore dello
+// standalone (slice 164).
+func venditaStorica(t *testing.T, dbp string) {
+	t.Helper()
+	d, err := db.Apri(dbp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Chiudi() }()
+	ctx := context.Background()
+	if _, err := d.Migra(ctx, clock.Sistema{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Scrittura.Exec(`INSERT INTO profilo_negozio (nome, condizioni_garanzia, creato_il, aggiornato_il)
+		VALUES ('Negozio Prova', 'Condizioni inventate.', '2026-11-01T09:00:00.000000Z', '2026-11-01T09:00:00.000000Z')`); err != nil {
+		t.Fatal(err)
+	}
+	v := vendite.Nuove(d, clock.Sistema{})
+	m := vendite.ModuloBozza{}
+	for k, x := range map[string]string{"sale_on": "2026-09-05", "channel": "Vinted", "item_description": "Anello sintetico",
+		"buyer_display_name": "Acquirente Prova"} {
+		m[k] = &x
+	}
+	c := audit.Contesto{Attore: "titolare@esempio.it"}
+	id, err := v.CreaBozza(ctx, m, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Emetti(ctx, id, c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Scrittura.Exec(`UPDATE vendite SET id_flask = 4711 WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// inventario: VEN-30
+// Il segreto Flask di serve arriva anche alle vendite (slice 164): senza il file il vecchio QR della garanzia del vettore
+// dello standalone (id 4711, scadenza 2000000000) è rifiutato (404), con il file apre la pagina.
+func TestServeSegretoFlaskGaranzia(t *testing.T) {
+	const firmata = "/g/4711?t=be1ef8346aa9e1af8b075773dfe98b1a&exp=2000000000"
+	dbp := filepath.Join(t.TempDir(), "gestrip.db")
+	venditaStorica(t, dbp)
+	if c, err := avviaConSegreto(t, dbp, firmata); err != nil || c != http.StatusNotFound {
+		t.Errorf("senza segreto: %d %v", c, err)
+	}
+	scriviSegretoFlask(t, dbp, segretoFlaskProva+"\n", 0o600)
+	if c, err := avviaConSegreto(t, dbp, firmata); err != nil || c != http.StatusOK {
+		t.Errorf("con il segreto: %d %v", c, err)
 	}
 }
 

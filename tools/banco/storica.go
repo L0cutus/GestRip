@@ -29,8 +29,8 @@ const nomeSegretoFlaskStandalone = "legacy_warranty_secret"
 
 // percorsiPubblici sono i percorsi che il Caddy del banco manda alla faccia pubblica del Go (dalla
 // slice 065 anche il portale ritirato /m/ e l'informativa /privacy, dalla 084 le pagine dell'artigiano, dalla
-// 092 la pagina pubblica del lotto e le sue foto, dalla 161 le pagine della garanzia /w/).
-var percorsiPubblici = []string{"/r/*", "/stato/*", "/foto/*", "/thumb/*", "/m/*", "/privacy", "/artigiano/*", "/lotto/*", "/w/*"}
+// 092 la pagina pubblica del lotto e le sue foto, dalla 161 le pagine della garanzia /w/, dalla 164 i vecchi QR /g/).
+var percorsiPubblici = []string{"/r/*", "/stato/*", "/foto/*", "/thumb/*", "/m/*", "/privacy", "/artigiano/*", "/lotto/*", "/w/*", "/g/*"}
 
 // scriviSegretoFlaskGo scrive il segreto sintetico in <dati>/secrets/segreto_flask (cartella 0700,
 // file 0600), dove gestrip serve lo cerca per il database <dati>/gestrip.db; dalla 084 anche il

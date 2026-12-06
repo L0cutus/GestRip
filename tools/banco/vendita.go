@@ -80,9 +80,19 @@ var colonneIstanteSenzaZona = map[string]bool{
 // (tokenVendita dell'istanza, mai nel repo né nell'uscita, che il banco stampa): gli scenari della pagina /w/
 // lo usano con il segnaposto {token_vendita}. La data della vendita è fissa: lo scenario garanzia-pagina vede la pagina
 // (200) fino alla scadenza del link, il 15/10/2029; dopo, la data va spostata.
+//
+// Dalla slice 164 (scelta tecnica 4 del piano T4.13) la vendita emessa riceve anche l'id di una riga del Flask
+// (idFlaskBanco, sales.legacy_id) con Repo.update_all, come fa il passo dei token (token.go): nessuna funzione dello
+// standalone lo scrive (put_legacy_id/3 non ha chiamanti), lo scrive solo l'import storico. Il trigger
+// sales_legacy_access_requires_seal_update lo permette perché la revisione 1 è già sigillata; l'accesso storico resta
+// acceso (legacy_access_disabled_at vuoto) e update_all non tocca updated_at. L'import Go lo porta in vendite.id_flask, e
+// gli scenari garanzia-flask aprono /g/<idFlaskBanco>?t=&exp= sulle due app con le firme del segreto sintetico del banco.
+// Lo script lo riconferma rileggendo la vendita, senza aprire la pagina /g/ (che scriverebbe una riga d'audit).
 const venditaStandalone = `GestripStandalone.LegacyImport.Release.quiet!()
 {:ok, _} = Application.ensure_all_started(:gestrip_standalone)
+import Ecto.Query
 alias GestripStandalone.{OnlineSales, Repo, SalePhotos}
+alias GestripStandalone.OnlineSales.Sale
 audit = %{actor: "/run/secrets/admin_email" |> File.read!() |> String.trim_trailing()}
 conta = fn tabella -> %{rows: [[n]]} = Repo.query!("SELECT count(*) FROM " <> tabella); n end
 risultato =
@@ -92,7 +102,10 @@ risultato =
          "buyer_city" => "Paese di Prova"}, audit),
        {:ok, %{storage_key: chiave}} <- SalePhotos.attach(bozza, "/catena/foto.jpg", audit),
        {:ok, emessa, revisione, token} <- OnlineSales.issue_sale(bozza, audit),
-       :ok <- File.write("/catena/token_vendita", token) do
+       :ok <- File.write("/catena/token_vendita", token),
+       eid = emessa.id,
+       {1, _} <- Repo.update_all(from(x in Sale, where: x.id == ^eid), set: [legacy_id: ` + idFlaskBanco + `]),
+       %Sale{id: ^eid, legacy_access_disabled_at: nil} <- Repo.get_by(Sale, legacy_id: ` + idFlaskBanco + `) do
     %{esito: "ok", vendita: emessa.id, revisione: revisione.id, chiave: chiave,
       conteggi: Map.new(~w(sales sale_revisions sale_photos sale_revision_photos sale_revision_seals), &{&1, conta.(&1)})}
   else
@@ -100,6 +113,10 @@ risultato =
   end
 IO.puts("GR_VENDITA:" <> Jason.encode!(risultato))
 if risultato.esito != "ok", do: System.halt(1)`
+
+// idFlaskBanco è l'id inventato della riga del Flask che il passo della vendita dà alla vendita sintetica (slice 164):
+// gli scenari garanzia-flask lo scrivono nei percorsi /g/.
+const idFlaskBanco = "4711"
 
 // comandoVendita gira come il legacy import: stessa immagine, senza rete, stesse protezioni e
 // stessi dati dell'istanza, più la foto sintetica in sola lettura (al posto del file temporaneo

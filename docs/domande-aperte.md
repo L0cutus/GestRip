@@ -432,6 +432,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    stessa mutazione. **Raccomandazione:** un gancio solo per i test fra il Commit e la riga che segna `scritta`
    (nil in produzione, come `provaDopoIlPermesso` della 159), con un test che lo usa; nella 167, che chiude il lato
    tecnico della T4.13. Non corretto nella 163.
+   **Slice 164:** lo stesso vale per la finestra dei vecchi QR `/g/` (`righeFlask` in
+   `internal/vendite/garanzia_flask.go`): la mutazione che toglie il lucchetto resta viva (revisione della 164). Il
+   gancio della 167 va messo su tutte e due le finestre.
 
 ## Note per lo standalone
 

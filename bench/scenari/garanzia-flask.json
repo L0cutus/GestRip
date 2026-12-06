@@ -1,0 +1,96 @@
+{
+  "nome": "garanzia-flask",
+  "inventario": [
+    "VEN-28",
+    "VEN-30"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/g/4711?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag",
+        "visibile:sale-public-shop",
+        "visibile:sale-public-document",
+        "visibile:sale-public-banner",
+        "visibile:replaced-notice",
+        "visibile:sale-public-item",
+        "visibile:sale-public-serial",
+        "visibile:sale-public-buyer",
+        "visibile:sale-public-months",
+        "visibile:sale-public-terms",
+        "visibile:sale-public-contact",
+        "visibile:sale-public-phone",
+        "visibile:sale-public-email",
+        "attributo:sale-public-phone:href",
+        "attributo:sale-public-email:href",
+        "testo:Certificato di garanzia",
+        "testo:Pagina di consultazione garanzia — non è un documento fiscale.",
+        "testo:Versione sostituita",
+        "testo:acquirente@example.invalid",
+        "testo:120,50",
+        "testo:eBay",
+        "testo:/current",
+        "testo:/w/",
+        "testo:22a134877d4da2e12a19f63727b81fab"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:content-type": "text/html; charset=utf-8",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": "noindex, nofollow",
+        "visibile:sale-public-document": "Documento V-2026-0001 · acquisto del 15/10/2026",
+        "visibile:replaced-notice": "(assente)",
+        "visibile:sale-public-item": "Orologio sintetico di prova",
+        "visibile:sale-public-serial": "SINT-0001",
+        "visibile:sale-public-buyer": "Acquirente Sintetico",
+        "visibile:sale-public-months": "12 mesi",
+        "testo:Certificato di garanzia": "presente",
+        "testo:Versione sostituita": "assente",
+        "testo:acquirente@example.invalid": "assente",
+        "testo:120,50": "assente",
+        "testo:eBay": "assente",
+        "testo:/current": "assente",
+        "testo:/w/": "assente",
+        "testo:22a134877d4da2e12a19f63727b81fab": "assente"
+      }
+    },
+    {
+      "metodo": "HEAD",
+      "percorso": "/g/4711?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "intestazione:x-content-type-options",
+        "intestazione:content-security-policy",
+        "intestazione:x-robots-tag"
+      ],
+      "atteso": {
+        "codice": "200",
+        "corpo": "",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "intestazione:x-robots-tag": "noindex, nofollow"
+      }
+    }
+  ]
+}

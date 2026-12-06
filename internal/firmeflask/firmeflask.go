@@ -11,8 +11,8 @@
 //     spazi ai bordi e in maiuscolo, confrontato a tempo costante con l'impronta importata.
 //
 // Il Go porta la pagina /stato e le foto /foto e /thumb (slice 064) e la vecchia pagina
-// dell'artigiano /artigiano/<busta>/<anno>?t= (slice 084, ART-26); garanzia e foto delle vendite
-// useranno firma con le loro parti.
+// dell'artigiano /artigiano/<busta>/<anno>?t= (slice 084, ART-26) e la vecchia pagina della
+// garanzia /g/<id>?t=&exp= (slice 164, VEN-28); le foto delle vendite useranno firma con le loro parti.
 //
 // Il segreto sta in un tipo che non si stampa: fmt, slog e JSON scrivono solo un segnaposto, e dentro
 // un'altra struttura fmt ne vede solo l'indirizzo.
@@ -254,4 +254,23 @@ func (s Segreto) FirmaArtigiano(numero string, scad int64) string {
 	}
 	e := strconv.FormatInt(scad, 10)
 	return e + "." + s.firma([]string{"artigiano", numero}, e, lunghezzaFirmaArtigiano)
+}
+
+// VerificaGaranzia è verify_warranty/5: la firma t di /g/<id>?t=&exp= sull'id della riga del Flask
+// («garanzia:<id>:<exp>», l'id scritto senza zeri né segno: positive_decimal/1), che deve essere
+// positivo. L'id lo legge chi chiama (vendite.IdFlask, come Id.positive/1).
+func (s Segreto) VerificaGaranzia(id int64, firma, scad string, adesso int64) bool {
+	if id < 1 {
+		return false
+	}
+	return s.verifica([]string{"garanzia", strconv.FormatInt(id, 10)}, firma, scad, adesso, lunghezzaFirma)
+}
+
+// FirmaGaranzia è la firma che il Flask stampava nel QR della garanzia per la scadenza scad (i test
+// e il banco): "" senza segreto o con un id che non è positivo.
+func (s Segreto) FirmaGaranzia(id, scad int64) string {
+	if id < 1 {
+		return ""
+	}
+	return s.firma([]string{"garanzia", strconv.FormatInt(id, 10)}, strconv.FormatInt(scad, 10), lunghezzaFirma)
 }

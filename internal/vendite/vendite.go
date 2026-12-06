@@ -14,6 +14,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/firmeflask"
 	"github.com/L0cutus/gestrip/internal/media"
 )
 
@@ -29,12 +30,17 @@ type Vendite struct {
 	righeGaranzia *finestreRighe[chiaveRigaGaranzia]
 	// Le finestre delle righe delle foto della garanzia (D-122 estesa, slice 163, garanzia_foto.go).
 	righeFotoGaranzia *finestreRighe[chiaveRigaFotoGaranzia]
+	// Le finestre delle righe dei vecchi QR /g/ visti (D-160 per vendita, slice 164, garanzia_flask.go).
+	righeFlask *finestreRighe[chiaveRigaFlask]
+	// Il segreto Flask dei vecchi QR /g/ (slice 164, VEN-30): il valore zero rifiuta ogni firma.
+	segretoFlask firmeflask.Segreto
 }
 
 // Nuove dà le vendite del database d, con l'orologio del negozio (le ore delle righe scritte e del registro).
 func Nuove(d *db.DB, o clock.Orologio) *Vendite {
 	return &Vendite{d: d, o: o, reg: audit.Nuovo(d, o), righeGaranzia: nuoveFinestreRighe[chiaveRigaGaranzia](FinestraRigaGaranzia),
-		righeFotoGaranzia: nuoveFinestreRighe[chiaveRigaFotoGaranzia](FinestraRigaFotoGaranzia)}
+		righeFotoGaranzia: nuoveFinestreRighe[chiaveRigaFotoGaranzia](FinestraRigaFotoGaranzia),
+		righeFlask:        nuoveFinestreRighe[chiaveRigaFlask](FinestraRigaGaranzia)}
 }
 
 // Gli stati di una vendita (Sale.statuses/0), nel loro ordine.

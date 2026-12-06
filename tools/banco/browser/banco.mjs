@@ -19,8 +19,9 @@ const fa = f => { fase = f; };
 const NESSUNO = '(nessuno)';
 // percorsoErrore è il percorso di una risposta d'errore come si scrive in pagina.risposte-errore (e quindi nel rapporto):
 // il segmento dopo /w/ (il token della pagina della garanzia, slice 162) diventa «<token>», il resto (/current, /photos/N)
-// resta. Vale per tutti gli scenari; TestPercorsoErroreSenzaToken lo prova con node.
-const percorsoErrore = p => p.replace(/^\/w\/[^/]+/, '/w/<token>');
+// resta. Dalla 164 cade anche la query, se arriva (?t=…&exp=… dei vecchi QR /g/ del Flask: la firma), anche se il
+// chiamante passa già il solo pathname. Vale per tutti gli scenari; TestPercorsoErroreSenzaToken lo prova con node.
+const percorsoErrore = p => p.replace(/[?#].*$/, '').replace(/^\/w\/[^/]+/, '/w/<token>');
 
 // --- ambiente -------------------------------------------------------------------------------
 

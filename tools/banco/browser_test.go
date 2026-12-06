@@ -1270,6 +1270,7 @@ func TestPercorsoErroreSenzaToken(t *testing.T) {
 		t.Skip("node non c'è: solo il controllo statico")
 	}
 	token := "SINTETICO-percorso_errore-0123456789abcdefg"
+	firma := "0123456789abcdef0123456789abcdef" // inventata
 	casi := map[string]string{
 		"/w/" + token:               "/w/<token>",
 		"/w/" + token + "/current":  "/w/<token>/current",
@@ -1278,6 +1279,10 @@ func TestPercorsoErroreSenzaToken(t *testing.T) {
 		"/r/abc/foto/1":             "/r/abc/foto/1",
 		"/repairs/12/photos":        "/repairs/12/photos",
 		"/sales/3/w/" + token:       "/sales/3/w/" + token,
+		// I vecchi QR del Flask (slice 164): l'id resta, la firma t e la scadenza no.
+		"/g/4711?t=" + firma + "&exp=4102444800": "/g/4711",
+		"/g/4711#t=" + firma:                     "/g/4711",
+		"/w/" + token + "?t=" + firma:            "/w/<token>",
 	}
 	var dentro []string
 	for k := range casi {
@@ -1292,6 +1297,11 @@ func TestPercorsoErroreSenzaToken(t *testing.T) {
 	righe := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(righe) != len(dentro) {
 		t.Fatalf("uscita di node: %q", righe)
+	}
+	// Come lo chiama banco.mjs (new URL(r.url()).pathname): la query di un vecchio QR non arriva nemmeno.
+	js = string(def) + "\nconsole.log(percorsoErrore(new URL('https://banco.invalid/g/4711?t=" + firma + "&exp=4102444800').pathname));"
+	if out, err := exec.Command(node, "-e", js).Output(); err != nil || strings.TrimSpace(string(out)) != "/g/4711" {
+		t.Errorf("vecchio QR dal pathname: %q %v", out, err)
 	}
 	for i, k := range dentro {
 		if righe[i] != casi[k] {

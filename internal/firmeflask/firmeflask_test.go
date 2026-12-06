@@ -320,3 +320,73 @@ func TestVerificaArtigianoVettori(t *testing.T) {
 		t.Error("firma senza segreto o senza numero")
 	}
 }
+
+// inventario: VEN-28
+// La firma dei vecchi QR della garanzia (verify_warranty/5): il vettore dello standalone (id 4711, scadenza 2000000000)
+// apre; la scadenza con gli zeri davanti vale (si firma il numero, Integer.to_string/1); il secondo della scadenza è
+// ancora buono, quello dopo no; tutto il resto no: firma maiuscola, corta, lunga, toccata, di un altro id, di un'altra
+// famiglia (lo stato, la foto della vendita), scadenza non di cifre, id zero o negativo, nessun segreto o un altro. Le firme
+// attese sono calcolate fuori dal codice (HMAC-SHA256 di Python).
+func TestVerificaGaranziaVettori(t *testing.T) {
+	s := Nuovo(segretoVettori)
+	const buona = "be1ef8346aa9e1af8b075773dfe98b1a"
+	if !s.VerificaGaranzia(4711, buona, scadVettori, adessoVettori) {
+		t.Fatal("il vettore dello standalone non passa")
+	}
+	if g := s.FirmaGaranzia(4711, 2_000_000_000); g != buona {
+		t.Errorf("firma %q", g)
+	}
+	if !s.VerificaGaranzia(4711, buona, "0002000000000", adessoVettori) {
+		t.Error("la scadenza con gli zeri davanti non passa")
+	}
+	if !s.VerificaGaranzia(4711, buona, scadVettori, adessoVettori-1) {
+		t.Error("prima della scadenza non passa")
+	}
+	for nome, c := range map[string]struct {
+		id          int64
+		firma, scad string
+		adesso      int64
+		segreto     Segreto
+	}{
+		"secondo dopo":       {4711, buona, scadVettori, adessoVettori + 1, s},
+		"maiuscole":          {4711, strings.ToUpper(buona), scadVettori, adessoVettori, s},
+		"una maiuscola":      {4711, "B" + buona[1:], scadVettori, adessoVettori, s},
+		"31":                 {4711, buona[:31], scadVettori, adessoVettori, s},
+		"33":                 {4711, buona + "0", scadVettori, adessoVettori, s},
+		"64":                 {4711, buona + buona, scadVettori, adessoVettori, s},
+		"toccata":            {4711, buona[:31] + "b", scadVettori, adessoVettori, s},
+		"vuota":              {4711, "", scadVettori, adessoVettori, s},
+		"altro id":           {4712, buona, scadVettori, adessoVettori, s},
+		"id zero":            {0, "3c84f46a8551af6a950600e9e28289be", scadVettori, adessoVettori, s}, // la firma giusta di «garanzia:0:…»
+		"id negativo":        {-4711, buona, scadVettori, adessoVettori, s},
+		"firma dello stato":  {4711, "dabbdeed7a356af74ce85ca0fd25b859", scadVettori, adessoVettori, s},
+		"firma della foto":   {4711, "452b22abd305edfe3ef9b04db47862c4", scadVettori, adessoVettori, s},
+		"scadenza con segno": {4711, buona, "+2000000000", adessoVettori, s},
+		"scadenza vuota":     {4711, buona, "", adessoVettori, s},
+		"scadenza parola":    {4711, buona, "domani", adessoVettori, s},
+		"scadenza spazio":    {4711, buona, "2000000000 ", adessoVettori, s},
+		"senza segreto":      {4711, buona, scadVettori, adessoVettori, Segreto{}},
+		"altro segreto":      {4711, buona, scadVettori, adessoVettori, Nuovo("un-altro-segreto-inventato")},
+	} {
+		if c.segreto.VerificaGaranzia(c.id, c.firma, c.scad, c.adesso) {
+			t.Errorf("%s: passa", nome)
+		}
+	}
+	// Firme calcolate fuori: un'altra scadenza (2100) e un'altra riga.
+	for _, c := range []struct {
+		id    int64
+		scad  int64
+		firma string
+	}{{4711, 4102444800, "67f3a25dad5295aad08d8eead28ccf89"}, {4712, 4102444800, "6661bf51ef7070735a5ddfbf374f8c76"},
+		{4711, 1999999999, "490df817f65bb77dd6e321a5227e38aa"}} {
+		if g := s.FirmaGaranzia(c.id, c.scad); g != c.firma {
+			t.Errorf("%d %d: %q", c.id, c.scad, g)
+		}
+	}
+	if g := s.FirmaGaranzia(0, 2_000_000_000); g != "" {
+		t.Errorf("firma dell'id zero: %q", g)
+	}
+	if g := (Segreto{}).FirmaGaranzia(4711, 2_000_000_000); g != "" {
+		t.Errorf("firma senza segreto: %q", g)
+	}
+}

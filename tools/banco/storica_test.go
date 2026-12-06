@@ -101,3 +101,53 @@ func TestSegretoFlaskBanco(t *testing.T) {
 		t.Error("riscrive un segreto che c'è già")
 	}
 }
+
+// Le firme dei vecchi QR della garanzia negli scenari garanzia-flask* (slice 164) sono quelle del segreto sintetico del
+// banco su «garanzia:<id>:<exp>»; le uniche sbagliate sono quelle volute: la firma maiuscola e quella di zeri (l'id non
+// numerico non conta: si rifiuta prima della firma). L'id
+// della pagina buona è quello che il passo della vendita dà alla vendita sintetica (idFlaskBanco), e la sua scadenza è
+// nel 2100.
+func TestFirmeScenariGaranziaFlask(t *testing.T) {
+	re := regexp.MustCompile(`^/g/([^/?]+)\?(.*)$`)
+	sbagliate, buone := 0, 0
+	for _, nome := range []string{"garanzia-flask.json", "garanzia-flask-rifiuti.json"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "bench", "scenari", nome))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sc scenario
+		if err := json.Unmarshal(b, &sc); err != nil {
+			t.Fatal(err)
+		}
+		for i, p := range sc.Passi {
+			m := re.FindStringSubmatch(p.Percorso)
+			if m == nil {
+				t.Errorf("%s passo %d: percorso %q", nome, i, p.Percorso)
+				continue
+			}
+			q, err := url.ParseQuery(m[2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := q.Get("t") + q.Get("sig")
+			if f == "" || strings.Trim(m[1], "0123456789") != "" { // senza firma, o l'id non numerico (rifiutato prima)
+				continue
+			}
+			if f == firmaFlask("garanzia", m[1], q.Get("exp")) {
+				buone++
+				continue
+			}
+			if f != strings.Repeat("0", 32) && f != strings.ToUpper(firmaFlask("garanzia", m[1], q.Get("exp"))) {
+				t.Errorf("%s passo %d: firma %s, attesa %s", nome, i, f, firmaFlask("garanzia", m[1], q.Get("exp")))
+			}
+			sbagliate++
+		}
+		if nome == "garanzia-flask.json" && (len(sc.Passi) == 0 || !strings.HasPrefix(sc.Passi[0].Percorso, "/g/"+idFlaskBanco+"?") ||
+			!strings.Contains(sc.Passi[0].Percorso, "&exp=4102444800")) {
+			t.Errorf("la pagina buona non è quella della vendita sintetica: %q", sc.Passi[0].Percorso)
+		}
+	}
+	if sbagliate != 3 || buone != 5 { // la maiuscola (GET e HEAD) e quella di zeri
+		t.Errorf("firme sbagliate apposta: %d (attese 3), buone %d", sbagliate, buone)
+	}
+}

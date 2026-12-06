@@ -4226,6 +4226,60 @@ Via del coordinatore del 17/11, tutto approvato:
   scrive meno).
 - **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Garanzia|FinestreGaranzia' ./internal/vendite/ ./internal/web/`.
 
+## Vendite: i vecchi QR della garanzia del Flask `/g/{id}?t=…&exp=…` (slice 164, VEN-28, VEN-30 per `/g/`)
+
+- **Dove:** `PaginaGaranziaFlask`, `IdFlask`, `queryFlask` e `ConSegretoFlask` in `internal/vendite/garanzia_flask.go`;
+  `paginaGaranziaFlask` e `patternGaranziaFlask` (`GET /g/{id}`) in `internal/web/garanzia_flask.go`, con la stessa
+  `pagine/garanzia.html`; `VerificaGaranzia` e `FirmaGaranzia` in `internal/firmeflask`. Chi decide: **lo standalone**
+  (`get_legacy_public_sale/4`, `legacy_revision/3`, `legacy_current_revision/1`, `LegacyPublicLinks.verify_warranty/5`,
+  `Id.positive/1`, `PublicSaleController.legacy/2`).
+- **Firma:** HMAC-SHA256 con il segreto Flask su `garanzia:<id>:<exp>`, primi 32 esadecimali **minuscoli** (una maiuscola
+  è il rifiuto), confronto a tempo costante; `exp` solo cifre, gli zeri davanti non contano (si firma il numero), valido
+  finché `exp ≥ adesso` in secondi Unix (il secondo della scadenza vale, quello dopo no). L'id si legge come
+  `Id.positive/1`: `+4711`, `04711` e `+004711` sono 4711 (misurato con `Integer.parse/1` nell'immagine Elixir dello
+  standalone), zero, negativi, spazi, punto, `_`, esadecimale e numeri oltre int64 sono il rifiuto. La firma si legge
+  **solo** da `t` (un `sig=` non apre la pagina), con `parametroQuery` come Plug: vince l'ultima assegnazione, `t[]=…` vale
+  come assente. Vettore fisso nei test: id 4711, exp 2000000000, segreto `synthetic-legacy-secret` →
+  `be1ef8346aa9e1af8b075773dfe98b1a`.
+- **Segreto:** quello dei link storici (`secrets/segreto_flask`, slice 064), dato anche alle vendite in `serve`
+  (`mediaServe.vendite`). Senza segreto ogni `/g/` è il rifiuto (`TestServeSegretoFlaskGaranzia`).
+- **La vendita:** si cerca **solo** per `vendite.id_flask` (scelta tecnica 2), fuori dal cestino (D-138), con
+  `accesso_flask_spento_il` vuoto, e la sua revisione **sigillata più alta** se non è revocata (nessun ripiego su una
+  più vecchia: revocata la corrente, il vecchio QR è chiuso finché una correzione non ne sigilla una nuova). La
+  scadenza del token `/w/` non conta: conta l'`exp` del QR. Nessuna query prima che la firma sia buona. Il codice delle
+  rotte pubbliche non nomina la tabella delle corrispondenze dell'import (`TestRottePubblicheSenzaCorrispondenze`):
+  dopo un'eliminazione definitiva (motore della 159) la riga di corrispondenza resta, la vendita no, e il QR dà il
+  rifiuto per sempre; l'id della vendita non torna (AUTOINCREMENT) e una vendita nuova non ha `id_flask`
+  (`TestPaginaGaranziaFlaskVenditaEliminata`).
+- **La pagina:** la proiezione pubblica della revisione corrente e lo stato **attuale** della vendita (chiusa e
+  riaperta si vede subito); mai «Versione sostituita», mai il link alla versione corrente. A parità di revisione il
+  corpo è identico a quello di `/w/<token della corrente>` (`TestPaginaGaranziaFlaskPubblica`). **Le foto della `/g/`
+  sono della 165**: fino ad allora la pagina non ha il riquadro delle foto (lo standalone lo ha, con link firmati
+  `/g/<id>/foto/<file>?sig=&exp=`).
+- **Audit nella stessa transazione:** `sale.legacy_public_viewed` (`sale_revision`, id della revisione mostrata, `{}`) o
+  `sale.legacy_public_denied` (`sale_revision`, `unknown`, `{}`), attore `public` e indirizzo, come lo standalone. **D-160:**
+  una riga «vista» per vendita, indirizzo e 15 minuti (`righeFlask`, chiave `id_flask` + indirizzo: l'`id_flask` è uno per
+  vendita, indice unico `vendite_id_flask`), finestra presa solo con la firma buona; ogni rifiuto scrive la sua riga. La
+  finestra è separata da quella di `/w/` (azioni diverse). Né la firma né la scadenza finiscono in errori, query o audit.
+- **Rotta solo sulla faccia pubblica** (scelta tecnica 10): sulla interna il 404 di sempre senza righe. Intestazioni
+  no-store, no-referrer, `X-Robots-Tag: noindex, nofollow`; ogni rifiuto, guasto compreso (riga fissa «pagina del vecchio
+  QR non letta»), è `RifiutoPubblico` «Documento non disponibile», identico al byte, anche con HEAD; il limite ai
+  tentativi lo conta nella famiglia `/g` (era già in `famigliaDiSegmenti`). Il registro delle richieste scrive solo il
+  pattern.
+- **`sale.legacy_linked` (scelta tecnica 6): non portata.** A go-baseline la scrive solo `put_legacy_id/3`, che non ha
+  chiamanti; l'`id_flask` lo scrive l'import storico. Il Go non ha né la funzione né l'azione, come lo standalone non la
+  scrive mai.
+- **Banco (scelta tecnica 4):** il passo `vendita` dà alla vendita sintetica `legacy_id` 4711 (`idFlaskBanco`) con
+  `Repo.update_all` dentro lo standalone (come `token.go`; il trigger dello standalone lo permette perché la revisione 1 è
+  sigillata) e lo riconferma rileggendo la vendita, senza aprire la `/g/` (che scriverebbe audit). L'import lo porta in
+  `id_flask`. `/g/*` è fra i `percorsiPubblici` del Caddy. Scenari HTTP `garanzia-flask` (pagina e HEAD: id, intestazioni
+  e testi, niente corpo intero per le foto della 165) e `garanzia-flask-rifiuti` (firma maiuscola, firma di zeri, exp
+  passato firmato giusto, id non numerico, id che nessuna vendita ha, senza `t`, firma in `sig`, HEAD), con le firme
+  calcolate fuori col segreto sintetico del banco e scadenza nel 2100 (`TestFirmeScenariGaranziaFlask`). Nessuna pagina
+  delle due app mostra `legacy_id`/`id_flask` (scheda, registro, cestino, revoca: lette a go-baseline e nel Go), quindi
+  gli scenari delle vendite già esistenti non cambiano. `percorsoErrore` del livello browser toglie anche la query.
+- **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Flask' ./internal/vendite/ ./internal/web/`.
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

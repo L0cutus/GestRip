@@ -602,7 +602,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			return err
 		}
 	}
-	// Il segreto Flask dei link storici (/stato, /foto, /thumb; PIANO §1.9 e §2.4) sta accanto al
+	// Il segreto Flask dei link storici (/stato, /foto, /thumb, /g/; PIANO §1.9 e §2.4) sta accanto al
 	// database, in secrets/segreto_flask: assente vuol dire che ogni firma della vecchia app è
 	// rifiutata (i codici brevi ?pw= funzionano lo stesso); presente ma sbagliato ferma l'avvio, con
 	// un errore che non riporta il contenuto.
@@ -1251,7 +1251,8 @@ func (m mediaServe) buste(d *db.DB) *buste.Buste {
 // vendite sono le vendite di serve, con le foto (slice 151) se ci sono i media: lo stesso archivio e lo stesso processo
 // delle immagini delle buste.
 func (m mediaServe) vendite(d *db.DB) *vendite.Vendite {
-	v := vendite.Nuove(d, clock.Sistema{})
+	// Il segreto Flask anche alle vendite: i vecchi QR della garanzia /g/ (slice 164, VEN-30).
+	v := vendite.Nuove(d, clock.Sistema{}).ConSegretoFlask(m.segretoFlask)
 	if m.archivio != nil {
 		v.ConFoto(m.archivio, m.lavoratore)
 	}

@@ -96,12 +96,7 @@ func strisciaGaranzia(g vendite.PaginaGaranzia) (string, string) {
 // corrente aperta (current_href con :if={@sale.replaced}): l'href ha il token della pagina, mai quello della corrente. Le
 // foto (token_photos/3, slice 163) hanno il token del percorso, con /current/photos/ sulla versione aggiornata.
 func datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) datiGaranzia {
-	d := datiGaranzia{Negozio: g.VenditoreNome, Documento: "Documento " + g.Codice + " · acquisto del " + giornoOVuoto(&g.DataVendita),
-		Sostituita: g.Sostituita, Descrizione: g.Descrizione, Riferimento: presenteGaranzia(g.NumeroSerie), Acquirente: g.AcquirenteNome,
-		Mesi: strconv.FormatInt(g.MesiGaranzia, 10) + " mesi", Condizioni: g.Condizioni,
-		RagioneSoc: presenteGaranzia(g.VenditoreRagioneSociale), PartitaIVA: presenteGaranzia(g.VenditorePartitaIVA),
-		Indirizzo: presenteGaranzia(g.VenditoreIndirizzo), Telefono: presenteGaranzia(g.VenditoreTelefono), Email: g.EmailVenditore()}
-	d.Striscia, d.ClasseStato = strisciaGaranzia(g)
+	d := datiProiezioneGaranzia(g)
 	if g.Sostituita && g.CorrenteAperta && !corrente {
 		d.LinkCorrente = percorsoPubblicoGaranzia + token + "/current"
 	}
@@ -112,6 +107,18 @@ func datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) da
 	for _, p := range g.PosizioniFoto {
 		d.Foto = append(d.Foto, fotoDellaPagina{Posizione: p, Link: foto + strconv.FormatInt(p, 10)})
 	}
+	return d
+}
+
+// datiProiezioneGaranzia è la parte della pagina che viene dalla sola proiezione pubblica (la stessa per /w/ e per i
+// vecchi QR /g/ della 164): testi, striscia, «sostituita» e contatti; senza link alla corrente e senza foto.
+func datiProiezioneGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
+	d := datiGaranzia{Negozio: g.VenditoreNome, Documento: "Documento " + g.Codice + " · acquisto del " + giornoOVuoto(&g.DataVendita),
+		Sostituita: g.Sostituita, Descrizione: g.Descrizione, Riferimento: presenteGaranzia(g.NumeroSerie), Acquirente: g.AcquirenteNome,
+		Mesi: strconv.FormatInt(g.MesiGaranzia, 10) + " mesi", Condizioni: g.Condizioni,
+		RagioneSoc: presenteGaranzia(g.VenditoreRagioneSociale), PartitaIVA: presenteGaranzia(g.VenditorePartitaIVA),
+		Indirizzo: presenteGaranzia(g.VenditoreIndirizzo), Telefono: presenteGaranzia(g.VenditoreTelefono), Email: g.EmailVenditore()}
+	d.Striscia, d.ClasseStato = strisciaGaranzia(g)
 	if d.Telefono != "" {
 		// telephone/1: «tel:» e il numero senza spazi. html/template non lascia passare lo schema tel: in un href.
 		d.HrefTelefono = attributoTel(strings.ReplaceAll(d.Telefono, " ", ""))
@@ -202,4 +209,5 @@ func (f *facciaWeb) registraGaranzie(mux *http.ServeMux) {
 	f.rottaPubblica(mux, patternCorrente, f.versioneCorrente)
 	f.rottaPubblica(mux, patternFotoGaranzia, f.fotoGaranzia)
 	f.rottaPubblica(mux, patternFotoCorrente, f.fotoCorrente)
+	f.rottaPubblica(mux, patternGaranziaFlask, f.paginaGaranziaFlask)
 }
