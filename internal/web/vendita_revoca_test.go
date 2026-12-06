@@ -24,7 +24,9 @@ import (
 // refused», «a second revocation from another open page is refused without a crash», «a sale moved to the trash meanwhile
 // is not revoked»), senza LiveView. Tutti i dati sono inventati.
 
-const avvisoRevocaCorrente = "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/."
+// avvisoRevocaCorrente è il testo del Go della D-159 (riga dell'inventario, parola per parola): lo standalone cita i
+// percorsi tecnici «(/w/…/current)» e «i vecchi QR /g/» (slice 167).
+const avvisoRevocaCorrente = "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione."
 
 // moduloRevocaAtteso è #revoke-form-<rev> della revisione numero n della vendita id, byte per byte, con la query, il token
 // della pagina, l'avviso della corrente e il motivo nel campo, fino alla fine della riga dell'elenco.

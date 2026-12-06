@@ -44,7 +44,6 @@
       "atteso": {
         "codice": "302",
         "intestazione:location": "/sales",
-        "visibile:revoke-current-1": "(assente)",
         "attributo:revoke-reason-1:name": "(assente)",
         "attributo:revoke-reason-1:maxlength": "(assente)",
         "attributo:revoke-reason-1:required": "(assente)",
@@ -59,7 +58,6 @@
         "sintetici-import": {
           "codice": "200",
           "intestazione:location": "",
-          "visibile:revoke-current-1": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
           "attributo:revoke-reason-1:name": "revoke[reason]",
           "attributo:revoke-reason-1:maxlength": "2000",
           "attributo:revoke-reason-1:required": "",

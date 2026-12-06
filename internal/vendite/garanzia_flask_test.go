@@ -183,7 +183,7 @@ func firmaMaiNelDatabase(t *testing.T, p provaFoto, firme ...string) {
 	}
 }
 
-// inventario: VEN-28, VEN-30
+// inventario: VEN-28, VEN-30, VEN-26
 // Ogni rifiuto è ErrGaranziaNonDisponibile con una riga sale.legacy_public_denied («unknown», nessun dato, l'indirizzo), e
 // la firma mai nell'errore: firma maiuscola (tutta o un carattere), toccata, corta, lunga, vuota, di un altro id, del
 // vettore di stato; scadenza passata (firmata giusta), con il segno, con lo spazio, vuota, a parole; id zero (firmato

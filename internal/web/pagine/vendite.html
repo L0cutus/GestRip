@@ -205,7 +205,7 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 {{with .Scheda}}{{range .Revisioni}}<li id="revision-{{.ID}}">{{.Testo}}{{with .Revocato}}<p class="vendita-revoca">{{.}}</p>{{end}}{{with .Revoca}}<form id="revoke-form-{{.ID}}" action="{{.Azione}}" method="post" class="vendita-revoca-modulo" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <input type="hidden" name="revoke[revision_id]" value="{{.ID}}">
-{{if .Corrente}}<p id="revoke-current-{{.ID}}" class="vendita-revoca-avviso">È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.</p>
+{{if .Corrente}}<p id="revoke-current-{{.ID}}" class="vendita-revoca-avviso">Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento "versione aggiornata" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione.</p>
 {{end}}<div class="fieldset">
 <label for="revoke-reason-{{.ID}}"><span class="label">Motivo della revoca</span>
 <textarea id="revoke-reason-{{.ID}}" name="revoke[reason]" maxlength="2000" required>

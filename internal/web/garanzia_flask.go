@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/L0cutus/gestrip/internal/clientip"
 	"github.com/L0cutus/gestrip/internal/vendite"
@@ -52,12 +53,17 @@ func (f *facciaWeb) paginaGaranziaFlask(w http.ResponseWriter, r *http.Request) 
 
 // fotoDellaPaginaFlask è legacy_photos/2: per ogni foto della corrente il link /g/<id>/foto/<nome>?sig=…&exp=…, con l'id
 // del percorso com'è e il nome scritti come ~p scrive un segmento (segmentoPhoenix) e la query come Plug, nell'ordine.
+// D-162 (slice 167): una foto il cui nome si ripete nella revisione ha invece /g/<id>/foto/<posizione>?t=…&exp=….
 func fotoDellaPaginaFlask(id string, g vendite.PaginaGaranzia) []fotoDellaPagina {
 	var v []fotoDellaPagina
 	base := "/g/" + segmentoPhoenix(id) + "/foto/"
 	for _, x := range g.FotoFlask {
-		v = append(v, fotoDellaPagina{Posizione: x.Posizione, Link: base + segmentoPhoenix(x.NomeFile) + "?" +
-			queryPlug([]campoNascosto{{"sig", x.Firma}, {"exp", g.ScadenzaFotoFlask}})})
+		segmento, firma := segmentoPhoenix(x.NomeFile), "sig"
+		if x.PerPosizione {
+			segmento, firma = strconv.FormatInt(x.Posizione, 10), "t"
+		}
+		v = append(v, fotoDellaPagina{Posizione: x.Posizione, Link: base + segmento + "?" +
+			queryPlug([]campoNascosto{{firma, x.Firma}, {"exp", g.ScadenzaFotoFlask}})})
 	}
 	return v
 }

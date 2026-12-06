@@ -1040,6 +1040,12 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 				fmt.Sprintf("D-137 vendite-cestino[%d] %s.stato=issued/Emessa", p, k))
 		}
 	}
+	// D-159 (slice 167, Stefano 05/12/2026, risposta A del piano T4.13): l'avviso sopra «Revoca link» della corrente a parole.
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-159 vendite-revoca-link[%d] modulo.avviso=%s/%s", p,
+			"È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+			avvisoRevocaCorrenteD159))
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}
@@ -1342,5 +1348,50 @@ func TestContaRegistroAspettaLaPagina(t *testing.T) {
 	}
 	if !strings.Contains(string(b), "console.log(`contaRegistro: standalone ${") {
 		t.Error("manca la riga di misura «contaRegistro: standalone …» nel riepilogo del giro")
+	}
+}
+
+// misura_go (slice 167, voce 27): un campo che solo il Go osserva, per una misura il cui valore atteso non è ancora
+// deciso. Non si confronta: il valore del Go si stampa come MISURA per ogni vista, e lo scenario resta verde qualunque
+// valore abbia (anche assente) e anche se lo standalone non lo osserva. Gli altri campi restano severi. Una misura non ha
+// attese, non è da decidere né solo_go, c'è una volta sola e ha il motivo.
+func TestCampoMisuraGo(t *testing.T) {
+	j := `{"nome":"prova","atteso":{"desktop":{"a":"1"},"telefono":{"a":"1"}},
+	  "misura_go":[{"campo":"indietro.link","motivo":"voce 27"}]}`
+	s, err := leggiScenarioBrowser("prova.json", strings.NewReader(j))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ss := []scenarioBrowser{s}
+	sa := map[string]string{"a": "1"}
+	gox := map[string]string{"a": "1", "indietro.link": "1"}
+	gox2 := map[string]string{"a": "1"}
+	rap := confrontaBrowser(ss, osservazioniProva(vistaUguale(sa), map[string]map[string]string{"desktop": gox, "telefono": gox2}), nil, "")
+	righe := strings.Join(rap.Righe, "\n")
+	if !rap.ok() || !rap.Verdi["prova"] || rap.Inattese != 0 || rap.DaDecidere != 0 ||
+		!strings.Contains(righe, `MISURA go prova[0] indietro.link: "1" (voce 27)`) ||
+		!strings.Contains(righe, `MISURA go prova[1] indietro.link: "`+assente+`" (voce 27)`) {
+		t.Fatalf("rapporto = %+v", rap)
+	}
+	// Anche lo standalone che la osserva con un altro valore non fa rosso.
+	sa2 := map[string]string{"a": "1", "indietro.link": "0"}
+	if rap := confrontaBrowser(ss, osservazioniProva(vistaUguale(sa2), vistaUguale(gox)), nil, ""); !rap.ok() || !rap.Verdi["prova"] {
+		t.Fatalf("misura confrontata con lo standalone: %+v", rap)
+	}
+	// Gli altri campi restano severi.
+	if rap := confrontaBrowser(ss, osservazioniProva(vistaUguale(sa), vistaUguale(map[string]string{"a": "2", "indietro.link": "1"})), nil, ""); rap.ok() {
+		t.Fatalf("altro campo non controllato: %+v", rap)
+	}
+	for _, j := range []string{
+		`{"nome":"prova","misura_go":[{"campo":"x","motivo":""}]}`,
+		`{"nome":"prova","misura_go":[{"campo":"X Y","motivo":"m"}]}`,
+		`{"nome":"prova","misura_go":[{"campo":"x","motivo":"m"},{"campo":"x","motivo":"n"}]}`,
+		`{"nome":"prova","atteso":{"desktop":{"x":"1"}},"misura_go":[{"campo":"x","motivo":"m"}]}`,
+		`{"nome":"prova","atteso_dati":{"sintetici-import":{"telefono":{"x":"1"}}},"misura_go":[{"campo":"x","motivo":"m"}]}`,
+		`{"nome":"prova","da_decidere":[{"campo":"x","standalone":"a","go":"b","motivo":"m"}],"misura_go":[{"campo":"x","motivo":"m"}]}`,
+	} {
+		if _, err := leggiScenarioBrowser("prova.json", strings.NewReader(j)); err == nil {
+			t.Errorf("accettato %s", j)
+		}
 	}
 }

@@ -135,7 +135,7 @@ func TestFotoGaranziaFlaskPubblica(t *testing.T) {
 	}
 }
 
-// inventario: VEN-29, VEN-30
+// inventario: VEN-29, VEN-30, VEN-26
 // Il rifiuto unico delle foto /g/: lo stesso 404 «Documento non disponibile» delle foto /w/ (no-store, no-referrer, senza
 // Content-Type né X-Robots-Tag) per la rotta nuda, la firma maiuscola, di zeri, di un'altra foto o di un'altra vendita, la
 // firma t messa in sig e viceversa, il nome con t e la posizione con sig, sig vuoto con un t buono, sig come lista, una
@@ -307,4 +307,71 @@ func TestFotoGaranziaFlaskRotta(t *testing.T) {
 	if !strings.Contains(reg.String(), "foto del vecchio QR: vendite assenti") {
 		t.Errorf("registro:\n%s", reg.String())
 	}
+}
+
+// inventario: VEN-29
+// D-162 (slice 167, voce 30): una vendita con il vecchio QR e tre foto caricate col programma nuovo, due con lo stesso nome
+// («photo.jpg», come le chiama lo standalone) e una con un nome suo. Nella griglia della pagina /g/ le due doppie hanno la
+// forma ?t=…&exp=… con la loro posizione (la firma della garanzia sull'id letto, con la scadenza delle altre: adesso + 3600
+// secondi), e ognuna dà la sua foto (byte diversi); quella col nome suo resta ?sig=…&exp=… sul nome, come prima. Con il
+// segno nel percorso («+4711») nessuna firma, né sig né t, come per le altre foto. Le firme mai nel registro.
+func TestFotoGaranziaFlaskNomiDoppi(t *testing.T) {
+	p := facceGaranzia(t)
+	p.v.ConSegretoFlask(firmeflask.Nuovo(segretoFlaskGaranzia))
+	m := vendite.ModuloBozza{}
+	for k, v := range map[string]string{"sale_on": "2026-09-05", "channel": "Vinted", "item_description": "Anello inventato",
+		"buyer_display_name": "Acquirente Inventato"} {
+		m[k] = &v
+	}
+	ctx := context.Background()
+	id, err := p.v.CreaBozza(ctx, m, chiGaranzia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		f := filepath.Join(t.TempDir(), "caricamento.png")
+		if err := os.WriteFile(f, sintetiche.PNG(40+i, 30, uint32(i+7)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.v.FotoAllegata(ctx, id, f, chiGaranzia); err != nil {
+			t.Fatal(err)
+		}
+	}
+	eseguiSQL(t, p.d, `UPDATE foto_vendite SET nome_file = 'anello-proprio.jpg' WHERE vendita_id = ? AND posizione = 3`, id)
+	e, err := p.v.Emetti(ctx, id, chiGaranzia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eseguiSQL(t, p.d, `UPDATE vendite SET id_flask = 4711 WHERE id = ?`, id)
+	if n := contaRighe(t, p.d, `SELECT count(*) FROM foto_revisioni_vendite WHERE revisione_vendita_id = `+strconv.FormatInt(e.Revisione, 10)+
+		` AND nome_file = 'photo.jpg'`); n != 2 {
+		t.Fatalf("foto con lo stesso nome nella revisione: %d", n)
+	}
+	b := nuovoBrowser(t, p.pubblica)
+	b.ip = "203.0.113.91"
+	exp := strconv.FormatInt(p.o.Adesso().Unix()+3600, 10)
+	t1 := "/g/4711/foto/1?t=" + firmaGaranziaFlask("4711", exp) + "&amp;exp=" + exp
+	t2 := "/g/4711/foto/2?t=" + firmaGaranziaFlask("4711", exp) + "&amp;exp=" + exp
+	sig3 := linkFotoFlask("4711", "anello-proprio.jpg", "anello-proprio.jpg", exp)
+	contiene(t, "pagina", b.vai("GET", qrFlask("4711"), nil, nil).corpo, grigliaFoto(t1, t2, sig3))
+	visti := map[string]bool{}
+	for i, l := range []string{t1, t2, sig3} {
+		r := b.vai("GET", strings.ReplaceAll(l, "&amp;", "&"), nil, nil)
+		if r.codice != 200 || r.corpo != string(p.byteFoto(t, e.Revisione, i+1)) {
+			t.Errorf("foto %d: %d", i+1, r.codice)
+		}
+		visti[r.corpo] = true
+	}
+	if len(visti) != 3 {
+		t.Errorf("le tre foto non sono diverse: %d", len(visti))
+	}
+	// Con il segno la pagina si apre ma nessuna firma: né t né sig, e la foto è il rifiuto.
+	q := "/g/+4711?t=" + firmaGaranziaFlask("4711", scadFlask2100) + "&exp=" + scadFlask2100
+	vuota := "/g/%2B4711/foto/1?t=&amp;exp=" + exp
+	contiene(t, "pagina con +4711", b.vai("GET", q, nil, nil).corpo, grigliaFoto(vuota, "/g/%2B4711/foto/2?t=&amp;exp="+exp,
+		"/g/%2B4711/foto/anello-proprio.jpg?sig=&amp;exp="+exp))
+	if r := b.vai("GET", strings.ReplaceAll(vuota, "&amp;", "&"), nil, nil); r.codice != 404 || r.corpo != "Documento non disponibile" {
+		t.Errorf("foto doppia senza firma: %d", r.codice)
+	}
+	firmaMaiVista(t, p, firmaGaranziaFlask("4711", exp), firmaFotoGaranziaFlask("4711", "anello-proprio.jpg", exp))
 }

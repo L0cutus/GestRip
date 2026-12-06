@@ -116,7 +116,7 @@ func TestPaginaGaranziaFlaskPubblica(t *testing.T) {
 	}
 }
 
-// inventario: VEN-28, VEN-30
+// inventario: VEN-28, VEN-30, VEN-26
 // Il rifiuto unico: ogni modo di fallire dà lo stesso 404 «Documento non disponibile», identico al byte, con le
 // intestazioni della pagina (senza Content-Type): firma maiuscola, sbagliata, di un altro id, scadenza passata, a parole,
 // mancante; senza t; la firma in sig invece che in t; t ed exp come lista o mappa (param/2); una seconda exp che vince

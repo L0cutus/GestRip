@@ -36,8 +36,8 @@ var destini = []string{"dopo-v1", "sostituita", "mai", "v1"}
 // vociDivise sono le voci fatte in parte in una tappa e finite in un'altra, senza dividerle in due voci: restano parziali
 // anche con test e banco verdi, finché la tappa che le finisce non toglie la riga. Il testo è quello della ricevuta.
 var vociDivise = map[string]string{
-	// Decisione del coordinatore (04/12/2026, slice 155, incongruenza 1 del piano T4.12).
-	"VEN-26": "parte interna fatta (155), effetto pubblico nella T4.13",
+	// VEN-26 (155 nella T4.12, effetto pubblico nelle 162-164) è stata divisa fino alla 167 (decisione del coordinatore
+	// del 04/12/2026, slice 155, incongruenza 1 del piano T4.12).
 	// Decisione del coordinatore (06/12/2026, slice 166, incongruenza 6 del piano T4.13).
 	"OPS-27": "lettura, backup e ripristino fatti (064, 119, 130, segni nella 166); la copia del segreto vero al passaggio e il rifiuto di un valore diverso da quello installato sono dell'installer e del cutover (T5)",
 }

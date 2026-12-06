@@ -1380,6 +1380,15 @@ func TestScenariRevocaVenditaAtteseCoerenti(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f, err := os.Open(filepath.Join("..", "..", "bench", "deviazioni.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }() // solo lettura
+	devs, err := leggiDeviazioni(f)
+	if err != nil {
+		t.Fatal(err)
+	}
 	visti, guardati := 0, 0
 	for _, s := range ss {
 		if !strings.HasPrefix(s.Nome, "vendite-revoca") {
@@ -1406,9 +1415,19 @@ func TestScenariRevocaVenditaAtteseCoerenti(t *testing.T) {
 				if dati != "" && titolare {
 					pulsante, campo, motivo = "Revoca link", "revoke[reason]", "presente"
 				}
+				// L'avviso della corrente (D-159, slice 167): per il titolare il testo è diverso fra le app, quindi non è
+				// un'attesa ma un campo confrontato con la riga D-159 di deviazioni.json; per il dipendente resta assente.
+				avviso, conAvviso := a["visibile:revoke-current-1"]
+				avvisoBuono := conAvviso && avviso == "(assente)" && !titolare
+				if titolare {
+					avvisoBuono = !conAvviso && slices.Contains(p.Confronta, "visibile:revoke-current-1") &&
+						slices.ContainsFunc(devs, func(d deviazione) bool {
+							return d.ID == "D-159" && d.Scenario == s.Nome && d.Passo == i && d.Campo == "visibile:revoke-current-1" &&
+								strings.HasPrefix(d.Standalone, "È la revisione corrente") && d.Go == avvisoRevocaCorrenteD159
+						})
+				}
 				if a["visibile:revoke-form-1/button"] != pulsante || a["attributo:revoke-reason-1:name"] != campo ||
-					a["testo:Motivo della revoca"] != motivo || a["testo:Link revocato il"] != "assente" ||
-					strings.HasPrefix(a["visibile:revoke-current-1"], "È la revisione corrente") != (pulsante != "(assente)") ||
+					a["testo:Motivo della revoca"] != motivo || a["testo:Link revocato il"] != "assente" || !avvisoBuono ||
 					strings.Contains(a["attributo:revoke-form-1/button:data-confirm"], "non si annulla") != (pulsante != "(assente)") {
 					t.Errorf("%s[%d] con i dati %q: %v", s.Nome, i, dati, a)
 				}
@@ -1419,6 +1438,10 @@ func TestScenariRevocaVenditaAtteseCoerenti(t *testing.T) {
 		t.Errorf("scenari della revoca: %d (attesi 2), passi guardati con i due dati %d (attesi 4)", visti, guardati)
 	}
 }
+
+// avvisoRevocaCorrenteD159 è il testo del Go della D-159 (inventario, parola per parola) sopra «Revoca link» della
+// revisione corrente; lo standalone ha il suo (slice 167).
+const avvisoRevocaCorrenteD159 = "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione."
 
 // inventario: VEN-19, ACC-05
 // Gli scenari HTTP del documento di cortesia (slice 157, vendite-documento e vendite-documento-dipendente): con i dati la vendita

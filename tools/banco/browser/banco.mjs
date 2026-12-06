@@ -4147,7 +4147,7 @@ async function venditeFoto(page, {base, app, vista, dati}, o) {
 // link) si stampa come NOTA. Del link si legge solo la FORMA (indirizzo che finisce in /w/ più 43 caratteri base64url),
 // mai il token né l'origine. Nello standalone le vendite emesse RESTANO (si toglieranno con il cestino delle vendite,
 // slice 158), nel Go restano bozze: nessun altro scenario le cerca. sale.issued si conta prima e dopo.
-async function venditeEmissione(page, {base, app, vista, dati, credDipendente}, o) {
+async function venditeEmissione(page, {base, app, vista, dati, cred, credDipendente}, o) {
   page.__app = app;
   const vai = async (p, indirizzo) => {
     await p.goto(`${base}${indirizzo}`);
@@ -4252,6 +4252,80 @@ async function venditeEmissione(page, {base, app, vista, dati, credDipendente}, 
   }
   fa('registro');
   o['registro.sale-issued'] = String((await contaRegistro(page, base, 'sale.issued')) - prima);
+  // Dopo il conto del registro: la misura emette un'altra vendita (solo sul Go).
+  if (app === 'go') await indietroDopoEmissione({base, app, vista, cred}, o);
+}
+
+// indietroDopoEmissione è la misura della voce 27 di docs/domande-aperte.md (slice 167), solo sul Go: il riquadro «Link
+// mostrato una volta:» e il token precompilato del modulo del PDF ricompaiono con il tasto «indietro»? La scheda che li
+// consuma ha Cache-Control: no-store (linkEmessoDaMostrare, dalla 152), ma la cache avanti/indietro di Chromium in certi
+// casi tiene anche le pagine no-store. Playwright la spegne di suo (--disable-back-forward-cache) e la shell headless di
+// Chromium non la ha (BackForwardCacheDisabledForDelegate, provato nella 167 nell'immagine del banco): qui un Chromium a
+// parte, quello completo (channel «chromium», headless nuovo), senza quel flag, e un contesto semplice senza le rotte
+// del banco (come un browser vero; la rete del container è solo quella dell'istanza). Una pagina ripresa dalla cache
+// non rifà il «load»: si aspetta document.readyState. Una vendita sua («Anello banco 167 <vista>», data del 2017: il
+// contatore del 2017 è solo suo; 120 mesi: il link scade a maggio 2029, poi la data va spostata), emessa; sulla scheda di
+// dopo l'emissione si legge cosa c'è («prima»), si mette un segno nella pagina, si va al registro e si torna
+// «indietro». Se il segno c'è ancora la pagina viene dalla cache avanti/indietro, se no è stata chiesta di nuovo al
+// server. I campi indietro.* sono misura_go (bench/browser/vendite-emetti.json): si stampano come MISURA, senza
+// confronto né rosso; l'attesa si decide dopo la misura. Un errore della misura finisce in indietro.errore e non ferma
+// lo scenario. La vendita RESTA emessa nel Go.
+async function indietroDopoEmissione({base, app, vista, cred}, o) {
+  fa('indietro');
+  for (const k of ['prima', 'cache', 'link', 'token-pdf']) o[`indietro.${k}`] = NESSUNO;
+  o['indietro.errore'] = NESSUNO;
+  const leggiScheda = async p => {
+    const campo = p.locator('#sale-pdf-form input[name="public_token"]');
+    const token = (await campo.count()) === 0 ? 'nessun modulo' : ((await campo.inputValue()) ? 'precompilato' : 'vuoto');
+    return `link ${await p.locator('#issued-public-link').count()}, token del PDF ${token}`;
+  };
+  let b = null;
+  try {
+    b = await chromium.launch({channel: 'chromium', headless: true, chromiumSandbox: true,
+      ignoreDefaultArgs: ['--disable-back-forward-cache']});
+    const ctx = await b.newContext({...VISTE[vista], serviceWorkers: 'block', locale: 'it-IT', timezoneId: 'Europe/Rome'});
+    ctx.setDefaultTimeout(30000);
+    await accedi(ctx, base, app, cred);
+    const p = await ctx.newPage();
+    const articolo = `Anello banco 167 ${vista}`;
+    await p.goto(`${base}/sales/nuova`);
+    await pronta(p, app);
+    await p.locator('#sale_sale_on').fill('2017-05-10');
+    await p.locator('#sale_channel').selectOption('Etsy');
+    await p.locator('#sale_item_description').fill(articolo);
+    await p.locator('#sale_buyer_display_name').fill(`Acquirente Banco 167 ${vista}`);
+    await p.locator('#sale_price_euros').fill('167');
+    await p.locator('#sale_warranty_months').fill('120');
+    await p.locator('#sale-form button').click();
+    await p.waitForFunction(() => !!document.body && document.body.innerText.includes('Vendita salvata.'));
+    await p.goto(`${base}/sales?cerca=${encodeURIComponent(articolo)}`);
+    await pronta(p, app);
+    const righe = p.locator('#sales [id^="sale-"]');
+    if (await righe.count() !== 1) throw new Error(`righe per «${articolo}»: ${await righe.count()}`);
+    const id = (await righe.first().getAttribute('id')).slice('sale-'.length);
+    await p.goto(`${base}/sales/${id}`);
+    await pronta(p, app);
+    const domanda = d => d.accept();
+    p.on('dialog', domanda);
+    await p.locator('#issue-sale').click();
+    await p.waitForFunction(() => !!document.body &&
+      (document.body.innerText.includes('Documento emesso.') || document.body.innerText.includes('Documento non emesso')));
+    await pronta(p, app);
+    p.off('dialog', domanda);
+    o['indietro.prima'] = await leggiScheda(p);
+    await p.evaluate(() => { window.__banco167 = 'segno'; });
+    await p.goto(`${base}/sales`);
+    await pronta(p, app);
+    await p.goBack({waitUntil: 'commit'});
+    await p.waitForFunction(() => document.readyState === 'complete');
+    o['indietro.cache'] = await p.evaluate(() => (window.__banco167 === 'segno' ? 'avanti/indietro' : 'chiesta al server'));
+    o['indietro.link'] = String(await p.locator('#issued-public-link').count());
+    o['indietro.token-pdf'] = (await leggiScheda(p)).replace(/^link [0-9]+, token del PDF /, '');
+  } catch (e) {
+    o['indietro.errore'] = `${e && e.name}: ${String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>')}`;
+  } finally {
+    if (b) await b.close().catch(() => {});
+  }
 }
 
 // vendite-correggi (slice 153): la correzione di una vendita emessa (VEN-14), nelle due app. Sul database vuoto solo

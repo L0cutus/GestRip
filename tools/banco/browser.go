@@ -74,6 +74,10 @@ type scenarioBrowser struct {
 	// SoloGo sono campi la cui attesa vale solo per il Go: il valore dello standalone si stampa
 	// come NOTA, senza confronto né rosso (un difetto noto dello standalone, scritto nel motivo).
 	SoloGo []campoSoloGo `json:"solo_go,omitempty"`
+	// MisuraGo (slice 167) sono campi che solo il Go osserva, per una misura il cui valore atteso non è
+	// ancora deciso: non si confrontano, il valore del Go si stampa come MISURA e non fa rosso. Quando
+	// la misura è letta, il campo diventa un'attesa (o una D-xx) e la riga si toglie.
+	MisuraGo []campoSoloGo `json:"misura_go,omitempty"`
 }
 
 type campoSoloGo struct {
@@ -153,6 +157,19 @@ func leggiScenarioBrowser(file string, r io.Reader) (scenarioBrowser, error) {
 		if !conAttesa || strings.TrimSpace(g.Motivo) == "" || visti[g.Campo] ||
 			slices.ContainsFunc(s.SoloGo[:i], func(x campoSoloGo) bool { return x.Campo == g.Campo }) {
 			return s, fmt.Errorf("%s: solo_go %+v: un campo con un'attesa, non da decidere, una volta sola, con il motivo", file, g)
+		}
+	}
+	for i, m := range s.MisuraGo {
+		conAttesa := false
+		for _, v := range visteBrowser {
+			for _, dati := range []string{"", datiSinteticiImport} {
+				_, ok := attesePerBrowser(s, v, dati)[m.Campo]
+				conAttesa = conAttesa || ok
+			}
+		}
+		if conAttesa || !reCampoBrowser.MatchString(m.Campo) || strings.TrimSpace(m.Motivo) == "" || visti[m.Campo] ||
+			slices.ContainsFunc(s.MisuraGo[:i], func(x campoSoloGo) bool { return x.Campo == m.Campo }) {
+			return s, fmt.Errorf("%s: misura_go %+v: un campo valido senza attese, non da decidere, una volta sola, con il motivo", file, m)
 		}
 	}
 	return s, nil
@@ -276,6 +293,10 @@ func confrontaBrowser(ss []scenarioBrowser, u uscitaBrowser, devs deviazioni, da
 		for _, d := range s.DaDecidere {
 			decidere[d.Campo] = d
 		}
+		misure := map[string]bool{}
+		for _, m := range s.MisuraGo {
+			misure[m.Campo] = true
+		}
 		// diverso: il campo differisce fra le app in almeno una vista (con la coppia fissata o no);
 		// osservato: c'è dalle due parti in almeno una vista.
 		diverso, osservato := map[string]bool{}, map[string]bool{}
@@ -287,6 +308,9 @@ func confrontaBrowser(ss []scenarioBrowser, u uscitaBrowser, devs deviazioni, da
 				continue
 			}
 			rap.Passi++
+			for _, m := range s.MisuraGo {
+				rap.Righe = append(rap.Righe, fmt.Sprintf("MISURA go %s[%d] %s: %q (%s)", s.Nome, i, m.Campo, valoreOsservato(b, m.Campo), m.Motivo))
+			}
 			var diff []differenza
 			for c, atteso := range attesePerBrowser(s, v, dati) {
 				if m, ok := soloGo[c]; ok {
@@ -313,7 +337,7 @@ func confrontaBrowser(ss []scenarioBrowser, u uscitaBrowser, devs deviazioni, da
 			}
 			sort.Strings(campi)
 			for _, c := range campi {
-				if _, ok := soloGo[c]; ok {
+				if _, ok := soloGo[c]; ok || misure[c] {
 					continue
 				}
 				_, inA := a[c]

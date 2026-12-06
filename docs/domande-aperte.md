@@ -414,7 +414,18 @@ dove cadono meglio (coordinatore, 07/11/2026).
    conosce. **Raccomandazione:** riscriverlo a parole quando la T4.13 porta le pagine pubbliche (per esempio «le pagine
    "versione aggiornata" dei QR di questa vendita e i QR del vecchio programma delle garanzie»); è il testo dello
    standalone, quindi sarebbe una D nuova.
+   **Slice 167:** il testo dell'avviso è **chiuso** con la D-159 (il testo di Stefano, parola per parola). Per il link e il
+   token del PDF lo stato resta quello scritto sopra: `no-store` sulla scheda c'è dalla 152; resta solo la cache
+   avanti/indietro. **Misura in corso:** nel banco browser, in fondo a `vendite-emetti`, solo sul Go, un Chromium
+   completo con la cache avanti/indietro accesa emette una vendita, va al registro e torna «indietro» (campi `indietro.*`,
+   stampati come `MISURA`, senza attese né rosso). Provato a parte nell'immagine del banco: su una pagina di prova `no-store`
+   senza cookie il Chromium completo la riprende dalla cache. Il valore atteso, e se serve una D, si decidono dopo il giro
+   del banco della 167.
 
+   **Misura del banco s167a (06/12/2026):** con la cache avanti/indietro accesa (Chromium completo), tornando «indietro»
+   dopo l'emissione la scheda è ripresa dalla cache, il link ricompare e il token del PDF resta precompilato (desktop e
+   telefono). Il `no-store` non basta. D-163 proposta al coordinatore (ricarica all'evento `pageshow` con `persisted`), da
+   fare in una slice dopo la 167.
 28. **Il livello browser non rifiuta un'istanza su cui è già girato `banco manuale` (revisione della 160, 05/12/2026).**
    `banco manuale` rifiuta un'istanza con `browser_girato` o `manuale_girato` (`segnoManuale`), ma `banco esegui` con il
    livello browser guarda solo `browser_girato` (`browserGirato` in `tools/banco/istanza.go`): dopo le schermate, che
@@ -422,6 +433,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    browser partirebbe su dati diversi da quelli attesi e darebbe differenze false. Per ora la regola è scritta in
    `docs/SVILUPPO.md` («Schermate del manuale»: `banco manuale` per ultimo, su un'istanza sua). **Raccomandazione:** far
    rifiutare anche al livello browser un'istanza con `manuale_girato`, con un test. Non corretto nella 160.
+   **Chiusa nella 167:** `banco esegui` guarda `segnoManuale` e rifiuta il livello browser anche con `manuale_girato`
+   (`TestEseguiOrchestrazione/dopo_il_manuale_rifiutato`); il solo HTTP resta possibile.
 
 29. **Il lucchetto della finestra D-160 delle pagine `/w/` non lo prova nessun test (revisione della 163, 05/12/2026).**
    Il lucchetto `fin.mu` in `garanzia()` (`internal/vendite/garanzia_pubblica.go`) tiene una sola riga
@@ -435,6 +448,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Slice 164:** lo stesso vale per la finestra dei vecchi QR `/g/` (`righeFlask` in
    `internal/vendite/garanzia_flask.go`): la mutazione che toglie il lucchetto resta viva (revisione della 164). Il
    gancio della 167 va messo su tutte e due le finestre.
+   **Chiusa nella 167, senza gancio** (il coordinatore nella 163: niente ganci solo-test nel codice di produzione): un test
+   dentro il pacchetto (`internal/vendite/garanzia_lucchetto_test.go`) prende lui la finestra e ne tiene il lucchetto;
+   l'apertura deve aspettare e poi non scrive un'altra riga; una seconda variante lascia il lucchetto con otto aperture in
+   attesa e vuole una riga sola. **Limite:** togliere il lucchetto fa fallire i test su tutte e due le finestre; lasciarlo
+   subito (`fin.mu.Unlock()` invece di `defer`) resta vivo su `/w/` e cade solo con `-race` su `/g/`, perché la finestra
+   fra il Commit e `fin.scritta = adesso` non si apre in modo certo senza un gancio (escluso). Resta così, scritto.
 
 30. **Foto dei vecchi QR `/g/` con lo stesso nome file (slice 165, 06/12/2026).** Lo standalone dà a ogni foto caricata
    il nome `photo.jpg` (`sale_photos.ex`, dalla sua slice 191; prima `photo.png`) e la pagina `/g/` firma i link
@@ -446,6 +465,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Decisa (Stefano, 06/12/2026, «Correggere nel Go»): D-162.** Quando il nome file si ripete nella vendita, la griglia
    `/g/` usa la forma `?t=…&exp=…` con la posizione; le foto importate dal Flask restano come oggi. Da fare nella 167
    (chiusura tecnica della T4.13).
+   **Chiusa nella 167:** fatta (`TestFotoGaranziaFlaskNomiDoppi`; sezione della slice 167 in `docs/SVILUPPO.md`).
 
 31. **Scenario browser `sfondo`: il Go ha contato meno foto in un giro (banco della 165, 06/12/2026).** Nel giro s165a,
    insieme alla nota 8 dello standalone su altri scenari, i controlli «solo Go» di `sfondo` hanno visto «Foto (1)» al
@@ -463,6 +483,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    completi dopo (compreso quello del capo-slice). La 166 non tocca `internal/imaging`. Come le voci 18 e 23: si
    rilancia; se ricade, salvare l'uscita del test (`go test -run TestLavoratoreFotoCheLoStandaloneAccetta -count=20`) e
    capire da cosa dipende.
+   **Ricaduto nella 167 (06/12/2026, 14:50), due volte di fila (check intero e test da solo):** è il tetto di 5 s di CPU
+   del processo figlio sulle foto grandi (`lavoratore_test.go:509`): «progressivo CMYK 8640×6480» 5,10 s e 5,51 s, «CMYK di
+   base 8944×6708» 5,14 s e 5,34 s, con pc-fisso a load average 17-19 su 24 core (Basalt acceso al 92% di CPU, più le
+   altre sessioni). Causa capita: il tempo di CPU del figlio cresce con il carico della macchina e il margine sotto 5 s è di
+   pochi decimi. Non dipende dalle slice. **Raccomandazione:** decidere se alzare il tetto del test o misurarlo in un altro
+   modo (decisione del coordinatore: il tetto è un requisito delle foto, non solo del test). Uscite in
+   `to-be-deleted-after-use/slice-167/voce32/`.
 
 ## Note per lo standalone
 

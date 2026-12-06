@@ -439,14 +439,19 @@ func esegui(o opzioniEsegui) error {
 		return err
 	}
 	// Il browser cambia i dati (riapre, elimina, carica): un secondo giro sulla stessa istanza non è
-	// confrontabile con le attese. Si rifiuta prima di lanciare qualunque cosa.
+	// confrontabile con le attese, e nemmeno un giro dopo le schermate di banco manuale (manuale_girato,
+	// voce 28, slice 167). Si rifiuta prima di lanciare qualunque cosa.
 	if !o.senzaBrowser {
-		girato, err := browserGirato(n)
+		segno, err := segnoManuale(n)
 		if err != nil {
 			return err
 		}
-		if girato {
-			return fmt.Errorf("il browser è già girato sull'istanza %s: i dati sono cambiati, serve un'istanza nuova (banco giu, banco su)", n.base)
+		if segno != "" {
+			cosa := "il livello browser è già girato"
+			if segno == "manuale_girato" {
+				cosa = "banco manuale (le schermate) è già girato"
+			}
+			return fmt.Errorf("%s sull'istanza %s (%s): i dati sono cambiati, serve un'istanza nuova (banco giu, banco su)", cosa, n.base, segno)
 		}
 	}
 	if err := os.MkdirAll(filepath.Join(n.dir, "esito"), 0o700); err != nil {
@@ -476,20 +481,6 @@ func esegui(o opzioniEsegui) error {
 	errBrowser := eseguiBrowser(n, o.script, o.scenBrowser, o.dev, invBrowser, o.etichettaQR)
 	fmt.Println("esito:", esito)
 	return errors.Join(errHTTP, errBrowser)
-}
-
-// browserGirato legge in runtime.json il segno lasciato da eseguiBrowser.
-func browserGirato(n nomi) (bool, error) {
-	b, err := leggiPiccolo(filepath.Join(n.dir, "runtime.json"), 1<<20)
-	if err != nil {
-		return false, fmt.Errorf("runtime.json dell'istanza (prima banco su -nome …): %w", err)
-	}
-	var rt map[string]any
-	if err := json.Unmarshal(b, &rt); err != nil {
-		return false, fmt.Errorf("runtime.json dell'istanza: %w", err)
-	}
-	_, c := rt["browser_girato"]
-	return c, nil
 }
 
 // segnaBrowserGirato scrive in runtime.json che il browser è partito su questa istanza.

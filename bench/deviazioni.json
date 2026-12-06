@@ -4357,5 +4357,34 @@
     "standalone": "issued",
     "go": "Emessa",
     "motivo": "D-137 (Stefano, 03/12/2026, risposta C del piano T4.12; slice 158): nella pagina del cestino una vendita ha il numero V-AAAA-NNNN davanti alla descrizione e lo stato in italiano; lo standalone mostra la sola descrizione e lo stato interno inglese"
+  },
+  {
+    "id": "D-159",
+    "scenario": "vendite-revoca",
+    "passo": 2,
+    "campo": "visibile:revoke-current-1",
+    "standalone": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+    "go": "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione.",
+    "motivo": "D-159 (Stefano, 05/12/2026, risposta A del piano T4.13; slice 167): l'avviso sopra «Revoca link» della revisione corrente è scritto a parole, senza i percorsi tecnici; lo standalone cita «(/w/…/current)» e «i vecchi QR /g/»"
+  },
+  {
+    "id": "D-159",
+    "livello": "browser",
+    "scenario": "vendite-revoca-link",
+    "passo": 0,
+    "campo": "modulo.avviso",
+    "standalone": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+    "go": "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione.",
+    "motivo": "D-159 (Stefano, 05/12/2026, risposta A del piano T4.13; slice 167): l'avviso sopra «Revoca link» della revisione corrente è scritto a parole, senza i percorsi tecnici; lo standalone cita «(/w/…/current)» e «i vecchi QR /g/»"
+  },
+  {
+    "id": "D-159",
+    "livello": "browser",
+    "scenario": "vendite-revoca-link",
+    "passo": 1,
+    "campo": "modulo.avviso",
+    "standalone": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
+    "go": "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione.",
+    "motivo": "D-159 (Stefano, 05/12/2026, risposta A del piano T4.13; slice 167): l'avviso sopra «Revoca link» della revisione corrente è scritto a parole, senza i percorsi tecnici; lo standalone cita «(/w/…/current)» e «i vecchi QR /g/»"
   }
 ]

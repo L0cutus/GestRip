@@ -28,11 +28,14 @@ import (
 // DurataFotoFlask è la validità delle firme che la pagina /g/ mette sulle sue foto (legacy_photos/2: adesso + 3600).
 const DurataFotoFlask = 3600
 
-// FotoFlask è una foto della griglia della pagina /g/: la posizione, il nome del file e la firma sig sul nome.
+// FotoFlask è una foto della griglia della pagina /g/: la posizione, il nome del file e la firma sig sul nome; con
+// PerPosizione (D-162: il nome si ripete fra le foto della revisione) la firma è invece la t della garanzia e il link va
+// alla posizione.
 type FotoFlask struct {
-	Posizione int64
-	NomeFile  string
-	Firma     string
+	Posizione    int64
+	NomeFile     string
+	Firma        string
+	PerPosizione bool
 }
 
 // CredenzialeFotoFlask sono i parametri della query di una foto /g/ come arrivano (param/2: "" se mancano). ConSig dice se
@@ -47,6 +50,12 @@ type CredenzialeFotoFlask struct {
 // Flask n, che scadono adesso + DurataFotoFlask. Come legacy_photos/2, che firma con l'id del percorso com'è
 // (sign_sale_photo/4 con positive_decimal/1: solo cifre ASCII), un id scritto con il segno («+4711») apre la pagina
 // (Id.positive/1) ma non dà firme: i link escono con «sig=» vuoto e le foto sono il rifiuto.
+//
+// D-162 (Stefano, 06/12/2026, voce 30; slice 167): lo standalone chiama «photo.jpg» ogni foto caricata col programma
+// nuovo e cerca la foto per nome (la prima), quindi due foto con lo stesso nome mostrerebbero la stessa. Quando il nome
+// si ripete fra le foto della revisione, il Go firma quella foto con la forma vecchia ?t=…&exp=… (la firma della
+// garanzia, con la stessa scadenza) e il link va alla posizione, che la rotta delle foto accetta già. Le foto con un nome
+// unico (quelle importate dal Flask) restano col sig sul nome. Con il segno nel percorso nessuna firma, neanche t.
 func (v *Vendite) fotoDellaPaginaFlask(ctx context.Context, q interrogatore, g *PaginaGaranzia, id string, n, rev, adesso int64) error {
 	ff, err := elencoFoto(ctx, q, queryFotoRev, rev)
 	if err != nil {
@@ -55,9 +64,17 @@ func (v *Vendite) fotoDellaPaginaFlask(ctx context.Context, q interrogatore, g *
 	scad := adesso + DurataFotoFlask
 	g.ScadenzaFotoFlask = strconv.FormatInt(scad, 10)
 	firmabile := soloCifre(id)
+	quanti := map[string]int{}
 	for _, f := range ff {
-		x := FotoFlask{Posizione: f.Posizione, NomeFile: f.NomeFile}
-		if firmabile {
+		quanti[f.NomeFile]++
+	}
+	for _, f := range ff {
+		x := FotoFlask{Posizione: f.Posizione, NomeFile: f.NomeFile, PerPosizione: quanti[f.NomeFile] > 1}
+		switch {
+		case !firmabile:
+		case x.PerPosizione:
+			x.Firma = v.segretoFlask.FirmaGaranzia(n, scad)
+		default:
 			x.Firma = v.segretoFlask.FirmaFotoVendita(n, f.NomeFile, scad)
 		}
 		g.FotoFlask = append(g.FotoFlask, x)

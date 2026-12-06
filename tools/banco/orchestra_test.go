@@ -217,6 +217,25 @@ func TestEseguiOrchestrazione(t *testing.T) {
 			t.Errorf("solo HTTP: %v", err)
 		}
 	})
+	// Voce 28 (slice 167): dopo `banco manuale` (manuale_girato) i dati sono cambiati anche per il livello browser, che
+	// rifiuta l'istanza prima di lanciare qualunque cosa, come fa `banco manuale` stesso; il solo HTTP si può ancora fare.
+	t.Run("dopo il manuale rifiutato", func(t *testing.T) {
+		d, o := istanzaFinta(t)
+		if err := segnaManualeGirato(d.n); err != nil {
+			t.Fatal(err)
+		}
+		err := esegui(o)
+		if err == nil || !strings.Contains(err.Error(), "manuale_girato") || !strings.Contains(err.Error(), "banco manuale") {
+			t.Errorf("errore = %v", err)
+		}
+		if len(d.comandi) != 0 {
+			t.Errorf("comandi lanciati dopo il manuale: %v", d.comandi)
+		}
+		o.senzaBrowser = true
+		if err := esegui(o); err != nil {
+			t.Errorf("solo HTTP: %v", err)
+		}
+	})
 	t.Run("senza browser", func(t *testing.T) {
 		d, o := istanzaFinta(t)
 		o.senzaBrowser = true

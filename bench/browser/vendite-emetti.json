@@ -83,5 +83,27 @@
         "registro.sale-issued": "2"
       }
     }
-  }
+  },
+  "misura_go": [
+    {
+      "campo": "indietro.prima",
+      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+    },
+    {
+      "campo": "indietro.cache",
+      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+    },
+    {
+      "campo": "indietro.link",
+      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+    },
+    {
+      "campo": "indietro.token-pdf",
+      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+    },
+    {
+      "campo": "indietro.errore",
+      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+    }
+  ]
 }

@@ -306,9 +306,9 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 	}
 }
 
-// Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. VEN-26 è
-// divisa fra la T4.12 (155) e la T4.13, OPS-27 fra la T4.13 (166) e la T5; VEN-20 (156 e 157) e VEN-18 (158 e 159) non
-// lo sono più (chiuse dalla 157 e dalla 159).
+// Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. OPS-27 è
+// divisa fra la T4.13 (166) e la T5; VEN-20 (156 e 157), VEN-18 (158 e 159) e VEN-26 (155 e 162-164, tolta nella 167)
+// non lo sono più.
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
 	segni, _ := leggiSegni("esempio/a_test.go", strings.NewReader(testFinto))
@@ -326,16 +326,14 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 			t.Errorf("voce divisa: %q %q", x.Stato, x.Nota)
 		}
 	}
-	if vecchie["VEN-26"] != "parte interna fatta (155), effetto pubblico nella T4.13" {
-		t.Errorf("VEN-26 non è fra le voci divise: %v", vecchie)
-	}
 	// OPS-27 (slice 166, incongruenza 6 del piano T4.13): il resto è dell'installer e del cutover della T5.
 	if !strings.Contains(vecchie["OPS-27"], "T5") {
 		t.Errorf("OPS-27 non è fra le voci divise con la T5: %v", vecchie)
 	}
 	_, c20 := vecchie["VEN-20"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || len(vecchie) != 2 {
-		t.Errorf("voci divise dopo la 166: %v (solo VEN-26 e OPS-27)", vecchie)
+	_, c26 := vecchie["VEN-26"]
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || len(vecchie) != 1 {
+		t.Errorf("voci divise dopo la 167: %v (solo OPS-27)", vecchie)
 	}
 }
 

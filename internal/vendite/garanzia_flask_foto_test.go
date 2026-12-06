@@ -181,7 +181,7 @@ func TestFotoGaranziaFlask(t *testing.T) {
 	firmaMaiNelDatabase(t, p, garanzia, sig("photo.jpg").Sig, sig("photo.png").Sig)
 }
 
-// inventario: VEN-29, VEN-30
+// inventario: VEN-29, VEN-30, VEN-26
 // Ogni lettura ricontrolla le condizioni della pagina /g/ (queryFlask): la vendita nel cestino, l'accesso storico spento,
 // la revisione corrente revocata (senza ripiego sulla revisione 1, che non lo è), il file guasto, il segreto assente o un
 // altro: il rifiuto, con le due forme, e la riga «denied». Rimessa a posto ogni cosa, la foto torna. La scadenza del token

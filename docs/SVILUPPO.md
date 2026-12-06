@@ -4146,8 +4146,9 @@ Via del coordinatore del 17/11, tutto approvato:
   no-referrer, `X-Robots-Tag: noindex, nofollow`; ogni rifiuto è `RifiutoPubblico` «Documento non disponibile»,
   identico al byte, e il limite ai tentativi lo conta nella famiglia `/w`. Il registro delle richieste scrive solo il
   pattern, mai il token. Il link «Consulta la versione corrente» dalla 162, le foto dalla 163 (sezioni sotto).
-- **Da controllare nella 167:** lo standalone (Phoenix) serve anche `/w/<token>/` con la barra finale, il Go dà 404; da
-  rivedere per tutte le rotte `/w/` e `/g/`.
+- **Barra finale (controllata nella 167):** lo standalone serve `/w/<token>/` (e tutte le rotte `/w/` e `/g/`) con la
+  barra finale, e il Go fa già lo stesso con `percorsoPhoenix` (`faccia.go`): la nota «il Go dà 404» non era giusta.
+  Sezione della slice 167.
 - **Banco, `{token_vendita}`:** il passo `vendita` della catena fa scrivere a `issue_sale` il token in
   `/catena/token_vendita`, cioè il file dell'istanza `catena/vendita/token`, creato vuoto con permessi 0600 e montato in
   scrittura solo in quel passo; il token **non** passa mai dalla riga `GR_VENDITA` (che il banco stampa) e la catena lo
@@ -4316,6 +4317,8 @@ Via del coordinatore del 17/11, tutto approvato:
   in errori, query, audit o nel registro delle richieste (solo il pattern). Come lo standalone, un id del percorso con il
   segno (`/g/+4711?t=…`) apre la pagina (`Id.positive/1`) ma non dà firme (`sign_sale_photo/4` vuole solo cifre): i link
   escono `/g/%2B4711/foto/<nome>?sig=&exp=…` e le foto sono il rifiuto (`soloCifre`, `TestPaginaGaranziaFlaskFoto`).
+- **D-162 (slice 167):** nella griglia, una foto il cui nome si ripete nella revisione ha il link
+  `/g/<id>/foto/<posizione>?t=…&exp=…` invece di `?sig=` sul nome (sezione della slice 167).
 - **Banco:** scenario HTTP `garanzia-flask-foto`: la pagina `/g/4711` (numero e forma dei link — `conteggio` di
   `/g/4711/foto/photo.jpg?sig=` e di `exp=`, `rel`, `target`, `alt`, `loading` —, non `href`/`src`, che cambiano a ogni
   giro), la foto con `sig` (GET con lunghezza e dimensioni, HEAD), la foto con `t` e posizione 1, i rifiuti (rotta nuda,
@@ -4372,6 +4375,73 @@ Via del coordinatore del 17/11, tutto approvato:
   (`tools/copertura/copertura.go`, scelta del coordinatore, incongruenza 6 del piano T4.13) finché l'installer e il
   cutover della T5 non copiano il segreto vero e non rifiutano un valore diverso da quello installato prima di fermare
   il servizio.
+
+## Vendite: chiusura del lato tecnico della T4.13 (slice 167, VEN-26, D-159, D-162, voci 27-30)
+
+- **VEN-26 fuori da `vociDivise`** (`tools/copertura/copertura.go`): la parte interna è della 155, l'effetto pubblico
+  delle 162 (`/w/`), 163 (foto) e 164-165 (`/g/`). I test che revocano la corrente e trovano chiusi il vecchio QR e le
+  sue foto (`TestPaginaGaranziaFlaskRifiuti`, `TestFotoGaranziaFlaskRifiuti` in `internal/vendite`;
+  `TestPaginaGaranziaFlaskRifiutoUnico`, `TestFotoGaranziaFlaskRifiutoUnico` in `internal/web`) hanno ora anche il segno
+  VEN-26. `TestVociDiviseRestanoParziali` vuole solo OPS-27.
+- **D-159, l'avviso sopra «Revoca link» della corrente** (`#revoke-current-<id>`, `pagine/vendite.html`): il testo del
+  Go della riga D-159 dell'inventario, parola per parola, con le virgolette dritte di «"versione aggiornata"». Solo sulla
+  revisione corrente (il numero più alto), solo al titolare: `TestRevocaModuli` con `avvisoRevocaCorrente`. Banco: il
+  campo `visibile:revoke-current-1` di `vendite-revoca` (passo 2) e `modulo.avviso` di `vendite-revoca-link` non sono più
+  attese, si confrontano con le righe D-159 di `bench/deviazioni.json` (`TestScenariRevocaVenditaAtteseCoerenti`,
+  `TestScenariBrowserDelRepo`).
+- **D-162, foto dei vecchi QR con lo stesso nome** (`fotoDellaPaginaFlask` in `internal/vendite/garanzia_flask_foto.go`
+  e `internal/web/garanzia_flask.go`): quando il nome del file si ripete fra le foto della revisione servita, la foto ha
+  `PerPosizione` e il link è `/g/<id>/foto/<posizione>?t=<firma della garanzia>&exp=<adesso + 3600>` (la firma
+  `garanzia:<id>:<exp>` sull'id letto, la stessa scadenza degli altri link); le foto col nome unico (quelle importate dal
+  Flask) restano `?sig=` sul nome. La rotta delle foto accettava già la forma `t` con la posizione (slice 165), quindi
+  nessun cambio lì. Con il segno nel percorso (`/g/+4711`) nessuna firma, né `sig` né `t`, come per le altre.
+  **Differenza dallo standalone (D-162):** lo standalone firma sempre sul nome e, con due `photo.jpg`, tutti i link
+  mostrano la prima. Prova: `TestFotoGaranziaFlaskNomiDoppi` (due `photo.jpg` e una col nome suo: le doppie hanno `t` e
+  posizioni diverse e danno byte diversi, la terza ha `sig`). Il banco non cambia: la vendita sintetica ha una foto sola.
+- **Prove riassuntive (riga del piano):** `TestRifiutoUnicoDiTutteLeRotte` (`internal/web/garanzia_rifiuti_test.go`,
+  VEN-27): tutte le rotte `/w/`, `/current`, foto `/w/` e della corrente, `/g/` e foto `/g/`, in ogni modo di fallire e
+  poi con la vendita nel cestino, danno lo stesso rifiuto al byte (le pagine con `X-Robots-Tag`, le foto senza). Prima
+  le prove c'erano rotta per rotta (161-165), ma i test `/g/` non avevano il segno VEN-27. `TestOgniLetturaPubblicaScriveLaSuaRiga`
+  (VEN-32): una lettura per ognuna delle sei azioni pubbliche (`sale.public_viewed`, `sale.public_access_denied`,
+  `sale.public_photo_viewed`, `sale.public_photo_denied`, `sale.legacy_public_viewed`, `sale.legacy_public_denied`), da
+  `/w/`, `/current`, foto `/w/` e `/g/` e pagina `/g/`, scrive la sua riga (con l'indirizzo le pagine, senza le foto).
+  Prima le righe le provavano i test delle 161-165, senza il segno VEN-32.
+- **Barra finale (nota della 161):** a go-baseline Phoenix serve tutte e sei le rotte (`/w/:token`, `/current`,
+  `/photos/:position`, `/current/photos/:position`, `/g/:id`, `/g/:id/foto/:filename`) anche con la barra finale e con
+  le barre doppie, perché confronta `path_info`, che non ha segmenti vuoti (`attempt_limits_bypass_test.exs`: «double
+  slashes and a trailing slash count as the plain path»). Il Go lo fa già per tutte le rotte con `percorsoPhoenix`
+  (`faccia.go`, toglie i segmenti vuoti prima del mux): nessun cambio di codice. `TestGaranziaBarraFinale` lo tiene fermo
+  per le sei rotte, buone e rifiutate, GET e HEAD: risposta uguale al byte (salvo il token CSRF mascherato), pattern nel
+  registro, mai token né firma.
+- **Banco, livello browser dopo `banco manuale` (voce 28):** `esegui` guarda `segnoManuale` (`browser_girato` o
+  `manuale_girato`) invece del solo `browser_girato` e rifiuta l'istanza prima di lanciare qualunque cosa; il solo HTTP
+  (`-senza-browser`) si può ancora fare. `browserGirato` tolta. Prova: `TestEseguiOrchestrazione/dopo_il_manuale_rifiutato`.
+- **Banco, `misura_go` (voce 27):** campi di uno scenario browser che solo il Go osserva, per una misura il cui valore
+  atteso non è ancora deciso: non si confrontano, il valore del Go si stampa come `MISURA go <scenario>[<vista>] <campo>`
+  e non fa rosso; non possono avere attese, né essere da decidere o solo_go (`TestCampoMisuraGo`). Quando la misura è
+  letta il campo diventa un'attesa (o una D) e la riga si toglie.
+- **Banco, misura della cache avanti/indietro (voce 27):** in fondo a `vendite-emetti`, solo sul Go e dopo il conto di
+  `sale.issued`, `indietroDopoEmissione` (`banco.mjs`) apre un Chromium a parte **completo** (`channel: 'chromium'`,
+  headless nuovo) senza `--disable-back-forward-cache` (che Playwright mette di suo), con un contesto semplice senza le
+  rotte del banco; emette una vendita sua («Anello banco 167 <vista>», 2017, 120 mesi: il link scade a maggio 2029, poi
+  la data va spostata), legge la scheda (`indietro.prima`), mette un segno nella pagina, va al registro e torna
+  «indietro»: `indietro.cache` (`avanti/indietro` se il segno c'è ancora, `chiesta al server` se no), `indietro.link`,
+  `indietro.token-pdf`, `indietro.errore` (un errore della misura non ferma lo scenario). Tutti `misura_go`. Provato a
+  parte nell'immagine del banco (non nel giro): la shell headless di Chromium che Playwright usa di solito non ha la
+  cache avanti/indietro (`BackForwardCacheDisabledForDelegate`), il Chromium completo sì, e su una pagina di prova senza
+  cookie ha ripreso dalla cache anche una pagina `no-store`.
+- **Voce 29, il lucchetto delle finestre della D-160:** provato **senza ganci** nel codice di produzione (decisione del
+  coordinatore nella 163) da `internal/vendite/garanzia_lucchetto_test.go`, dentro il pacchetto, in due varianti. (1) Il
+  test prende lui la finestra (`righeGaranzia` o `righeFlask`) e ne tiene il lucchetto; l'apertura fatta partire intanto
+  non deve finire entro 300 ms; poi il test segna la riga scritta e lascia il lucchetto, e l'apertura non scrive
+  un'altra riga. (2) Il test tiene il lucchetto con la riga non scritta, fa partire otto aperture, lo lascia: una riga
+  sola. **Limite (revisione della 167):** la (1) uccide la mutazione che **toglie** il lucchetto, su tutte e due le
+  finestre. La mutazione che lo **lascia subito** (`defer fin.mu.Unlock()` → `fin.mu.Unlock()`) resta viva per
+  `garanzia()` (`/w/`), anche con `-race` e 32 aperture, ed è uccisa per `PaginaGaranziaFlask` (`/g/`) solo con `-race`.
+  La finestra da colpire è fra il `Commit` e `fin.scritta = adesso`, e l'apertura che aspetta la connessione di
+  scrittura arriva al controllo sempre dopo: senza un punto d'arresto lì dentro (un gancio, escluso) nessun test la apre
+  in modo certo.
+- **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Lucchetto|Flask|Garanzia' ./internal/vendite/ ./internal/web/`.
 
 ## Documenti PDF (slice 042)
 

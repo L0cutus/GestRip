@@ -130,7 +130,8 @@ func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 }
 
 // segnoManuale dice se su questa istanza è già girato qualcosa che cambia i dati nel browser: il
-// livello browser di esegui (browser_girato) o un giro delle schermate (manuale_girato).
+// livello browser di esegui (browser_girato) o un giro delle schermate (manuale_girato). Lo guardano
+// banco manuale e, dalla slice 167 (voce 28), il livello browser di banco esegui.
 func segnoManuale(n nomi) (string, error) {
 	b, err := leggiPiccolo(filepath.Join(n.dir, "runtime.json"), 1<<20)
 	if err != nil {
