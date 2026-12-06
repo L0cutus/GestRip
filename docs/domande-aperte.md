@@ -454,7 +454,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    25). Il giro dopo (s165b) è verde. La 165 non tocca buste né foto delle buste. Ipotesi ragionata, non misurata: la
    scheda conta le foto prima che il server abbia finito di salvarle. **Raccomandazione:** se ricompare, salvare l'esito
    e i log del Go di quel giro e misurare i tempi fra la risposta 201 e la lettura della scheda; finché non ricompare,
-   resta in lista.
+   resta in lista. Nel giro s135a (slice 135) `sfondo` era caduto ed era stato classificato nota 8; stavolta la
+   differenza era **dal lato Go**: se ricompare si guarda sul serio, **non** rientra nella regola della nota 8
+   (coordinatore, 06/12/2026).
 
 ## Note per lo standalone
 
