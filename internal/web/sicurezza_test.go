@@ -205,7 +205,7 @@ func altroPrimo(s string) string {
 // :browser (HealthController, PwaController, BrandingController, Plug.Static): niente
 // put_secure_browser_headers.
 var rotteSenzaPagina = []string{"GET /healthz", "GET /manifest.webmanifest", "GET /sw.js",
-	"GET /branding/icon-192.png", "GET /branding/icon-512.png", "GET /assets/{nome}"}
+	"GET /branding/logo.jpg", "GET /branding/icon-192.png", "GET /branding/icon-512.png", "GET /assets/{nome}"}
 
 // intestazioniPagina sono quelle di put_secure_browser_headers (Phoenix 1.8.13), misurate sullo
 // standalone (slice 006): nessuna CSP propria oltre questa.
@@ -433,7 +433,9 @@ func TestFacceConElenchiSeparati(t *testing.T) {
 	pubbliche := 0
 	for _, r := range fp.rotte {
 		pubbliche++
-		comune := r.pattern == rottaSalute || r.pattern == "GET /assets/{nome}" || r.pattern == "GET "+indirizzoIcona192
+		// Comuni: salute, asset, e dalla slice 170 il logo e le due icone (marchio.go).
+		comune := r.pattern == rottaSalute || r.pattern == "GET /assets/{nome}" || r.pattern == "GET "+indirizzoLogo ||
+			r.pattern == "GET "+indirizzoIcona192 || r.pattern == "GET "+indirizzoIcona512
 		if interne[r.pattern] && !comune {
 			t.Errorf("%s registrata su tutte e due le facce", r.pattern)
 		}

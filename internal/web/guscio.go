@@ -35,11 +35,8 @@ import (
 
 const (
 	chiaveTema = "app-tema"
-	// nomeNegozio è il ripiego di OnlineSales.shop_name/0. Il manifest e il titolo sotto l'icona dicono ancora
-	// sempre «Negozio»: il nome dal profilo (ADM-02, salvato dalla slice 087) lo legge ADM-07 (T4.15).
-	nomeNegozio = "Negozio"
-	oro         = "#b8960c"
-	inchiostro  = "#1c1409" // la barra del browser sul login e sulle pagine pubbliche
+	oro        = "#b8960c"
+	inchiostro = "#1c1409" // la barra del browser sul login e sulle pagine pubbliche
 	// Gli indirizzi del manifest e delle icone, scritti una volta (Pwa.precache/0).
 	indirizzoManifest = "/manifest.webmanifest"
 	indirizzoIcona192 = "/branding/icon-192.png"
@@ -270,12 +267,17 @@ func (f *facciaWeb) preparaGuscio() {
 	}
 }
 
-// guscioPer è il guscio della pagina nome per questa richiesta.
-func (f *facciaWeb) guscioPer(r *http.Request, nome string) guscio {
+// guscioPer è il guscio della pagina nome per questa richiesta. Il falso è un profilo del negozio che non si legge
+// su una pagina interna: il chiamante risponde 500, come lo standalone (shop_name/0 solleva nel layout).
+func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 	s := superficieRichiesta(r)
 	g := guscio{ColoreBarra: inchiostro, Installabile: s != superficiePubblica}
 	if s != superficieInterna {
-		return g
+		return g, true
+	}
+	nomeNegozio, ok := f.nomeNegozioPerApp(r)
+	if !ok {
+		return g, false
 	}
 	titolare := false
 	var utente int64
@@ -308,7 +310,7 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) guscio {
 	if utente != 0 {
 		g.CopiaIsolata = f.bannerCopiaIsolata(r, nome, titolare)
 	}
-	return g
+	return g, true
 }
 
 // campanellaVista è la campanella come la disegna Layouts.bell/1 (CLI-15): letta a ogni pagina e
@@ -379,10 +381,22 @@ func (f *facciaWeb) impostazioni(w http.ResponseWriter, r *http.Request) {
 
 // ---- PWA: manifest, worker, icone (ADM-07, quanto serve al guscio) ----
 
-// manifesto è Pwa.manifest/0.
-func manifesto() map[string]any {
+// nomeNegozioPerApp è il nome sotto l'icona dell'app (ADM-07, slice 170): OnlineSales.shop_name/0, il nome
+// del profilo o «Negozio». Un profilo che non si legge ferma la pagina con il 500, come il manifest e come lo
+// standalone (shop_name/0 solleva nel layout; coordinatore, revisione della 170): il falso, con la riga nel registro.
+func (f *facciaWeb) nomeNegozioPerApp(r *http.Request) (string, bool) {
+	p, err := f.buste.LeggiProfiloNegozio(r.Context())
+	if err != nil {
+		f.registro.Error("profilo del negozio non letto per il guscio")
+		return "", false
+	}
+	return nomeDelNegozio(p), true
+}
+
+// manifesto è Pwa.manifest/0 con il nome del negozio (OnlineSales.shop_name/0).
+func manifesto(nome string) map[string]any {
 	return map[string]any{
-		"name":             nomeNegozio,
+		"name":             nome,
 		"short_name":       "GestRip",
 		"description":      "Gestione riparazioni oreficeria",
 		"start_url":        "/",
@@ -412,10 +426,17 @@ func jsonComeJason(v any) []byte {
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
 }
 
-// serviManifest è PwaController.manifest/2: niente sessione, la cache di Plug.
-func serviManifest(w http.ResponseWriter, _ *http.Request) {
+// serviManifest è PwaController.manifest/2: niente sessione, la cache di Plug, il nome dal profilo (slice
+// 170). Un profilo che non si legge è il 500, come shop_name/0 che solleva nello standalone.
+func (f *facciaWeb) serviManifest(w http.ResponseWriter, r *http.Request) {
+	p, err := f.buste.LeggiProfiloNegozio(r.Context())
+	if err != nil {
+		f.registro.Error("profilo del negozio non letto per il manifest")
+		Errore(w, r)
+		return
+	}
 	w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
-	_, _ = w.Write(jsonComeJason(manifesto())) // un client andato via: niente da fare
+	_, _ = w.Write(jsonComeJason(manifesto(nomeDelNegozio(p)))) // un client andato via: niente da fare
 }
 
 // corpoWorker è priv/sw.js dello standalone con la lista del precache scritta dentro.
@@ -429,18 +450,6 @@ func serviWorker(w http.ResponseWriter, _ *http.Request) {
 	h.Set("Service-Worker-Allowed", "/")
 	h.Set("Cache-Control", "no-cache")
 	_, _ = w.Write([]byte(corpoWorker))
-}
-
-// serviIcona è BrandingController senza logo caricato: l'icona di ripiego, con la cache e il tipo
-// dello standalone (put_resp_content_type aggiunge il charset anche a un'immagine).
-func serviIcona(nome string) http.HandlerFunc {
-	corpo := leggiStatico(nome)
-	return func(w http.ResponseWriter, _ *http.Request) {
-		h := w.Header()
-		h.Set("Content-Type", "image/png; charset=utf-8")
-		h.Set("Cache-Control", "public, max-age=300, must-revalidate")
-		_, _ = w.Write(corpo)
-	}
 }
 
 // ---- Asset: foglio e script delle pagine, nel binario ----
@@ -534,12 +543,11 @@ func percorsoArrivato(r *http.Request) string {
 	return p
 }
 
-// registraGuscio registra /settings, manifest, worker, icone e asset sulla faccia interna.
+// registraGuscio registra /settings, manifest, worker, logo e icone (marchio.go) e asset sulla faccia interna.
 func (f *facciaWeb) registraGuscio(mux *http.ServeMux) {
 	f.rotta(mux, "GET /settings", soloTitolare, f.impostazioni)
-	f.speciale(mux, "GET "+indirizzoManifest, aperta, http.HandlerFunc(serviManifest))
+	f.speciale(mux, "GET "+indirizzoManifest, aperta, http.HandlerFunc(f.serviManifest))
 	f.speciale(mux, "GET /sw.js", aperta, http.HandlerFunc(serviWorker))
-	f.speciale(mux, "GET "+indirizzoIcona192, aperta, serviIcona("icon-192.png"))
-	f.speciale(mux, "GET "+indirizzoIcona512, aperta, serviIcona("icon-512.png"))
+	f.registraMarchio(mux)
 	f.speciale(mux, "GET /assets/{nome}", aperta, http.HandlerFunc(serviAsset))
 }

@@ -196,6 +196,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "pagina-cliente" && s.Nome != "pagina-cliente-limite" && s.Nome != "pagina-cliente-foto" && s.Nome != "pagina-cliente-preventivo" && s.Nome != "pagina-cliente-conversazione" || !strings.HasPrefix(q.Percorso, "/r/SINTETICO-banco-r-")) &&
 				(s.Nome != "pagina-storica" && s.Nome != "pagina-storica-rifiuti" || !strings.HasPrefix(q.Percorso, "/stato/")) &&
 				(s.Nome != "pagina-artigiano" || !strings.HasPrefix(q.Percorso, "/artigiano/")) &&
+				(s.Nome != "branding-lettura" || !strings.HasPrefix(q.Percorso, "/branding/logo.jpg")) && // il logo della catena (slice 170)
 				(s.Nome != "email-cliente" && s.Nome != "telegram-cliente" || !strings.HasPrefix(q.Percorso, "/r/SINTETICO-banco-r-") && !strings.HasPrefix(q.Percorso, "/stato/4/26")) &&
 				(s.Nome != "home" && s.Nome != "home-contatori" && s.Nome != "home-dipendente" && s.Nome != "home-filtri" && s.Nome != "home-cerca" &&
 					s.Nome != "home-galleria" ||

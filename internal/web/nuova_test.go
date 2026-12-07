@@ -277,6 +277,9 @@ func (busteFinte) AnteprimaCliente(context.Context, string, audit.Contesto) (bus
 func (busteFinte) LeggiProfiloNegozio(context.Context) (buste.ProfiloNegozio, error) {
 	return buste.ProfiloNegozio{}, nil
 }
+func (busteFinte) LeggiImmagineNegozio(context.Context, string) (buste.ImmagineNegozio, bool, error) {
+	return buste.ImmagineNegozio{}, false, nil
+}
 func (busteFinte) PaginaStorica(context.Context, string, buste.CredenzialeStorica, audit.Contesto) (buste.PaginaCliente, error) {
 	return buste.PaginaCliente{}, buste.ErrBustaNonTrovata
 }

@@ -478,6 +478,17 @@ clienti, un messaggio per email e per Telegram, secondo i canali accesi. Sono tr
   dopo l'import valgono quelle dello standalone.
 - La grandezza delle foto della galleria (capitolo 06) si sceglie qui.
 
+## Logo e app sul telefono (slice 170, D-165) *(per il capitolo 14 Amministrazione)*
+
+- Il logo del negozio si vede, tondo, in alto a sinistra nella barra di ogni pagina, accanto a «GestRip» (anche nella barra
+  scura della pagina iniziale), e sulla pagina del cliente accanto ai messaggi del negozio.
+- Finché non si carica un logo (la sezione «Logo e icone», slice 171) al suo posto c'è l'icona di GestRip, la stessa
+  dell'app sul telefono. Dopo l'import c'è il logo dello standalone, se ne aveva uno.
+- Un logo nuovo può metterci fino a 5 minuti a comparire su un telefono che aveva già aperto le pagine (la cache del
+  browser).
+- L'app installata sul telefono porta sotto l'icona il nome del negozio del profilo («Negozio» se il nome non c'è);
+  installarla davvero si prova sull'apparecchio con l'indirizzo HTTPS (T5).
+
 ## Import dallo standalone (slice 057, per il capitolo dell'amministrazione)
 
 - Dopo l'import le buste con il numero scritto con gli zeri davanti («0046/26») hanno il numero senza

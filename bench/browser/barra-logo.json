@@ -1,0 +1,66 @@
+{
+  "nome": "barra-logo",
+  "inventario": [
+    "ADM-05"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "bottega.loghi": "1",
+      "bottega.src": "/branding/logo.jpg",
+      "bottega.alt": "(vuoto)",
+      "bottega.link": "/",
+      "bottega.caricata": "sì",
+      "bottega.lato": "32x32",
+      "bottega.tondo": "sì",
+      "bottega.sfondo": "rgb(255, 255, 255)",
+      "bottega.adatta": "contain",
+      "negozio.loghi": "1",
+      "negozio.src": "/branding/logo.jpg",
+      "negozio.alt": "(vuoto)",
+      "negozio.link": "/",
+      "negozio.caricata": "sì",
+      "negozio.lato": "32x32",
+      "negozio.tondo": "sì",
+      "negozio.sfondo": "rgb(255, 255, 255)",
+      "negozio.adatta": "contain"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "bottega.loghi": "1",
+      "bottega.src": "/branding/logo.jpg",
+      "bottega.alt": "(vuoto)",
+      "bottega.link": "/",
+      "bottega.caricata": "sì",
+      "bottega.lato": "32x32",
+      "bottega.tondo": "sì",
+      "bottega.sfondo": "rgb(255, 255, 255)",
+      "bottega.adatta": "contain",
+      "negozio.loghi": "1",
+      "negozio.src": "/branding/logo.jpg",
+      "negozio.alt": "(vuoto)",
+      "negozio.link": "/",
+      "negozio.caricata": "sì",
+      "negozio.lato": "32x32",
+      "negozio.tondo": "sì",
+      "negozio.sfondo": "rgb(255, 255, 255)",
+      "negozio.adatta": "contain"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "bottega.naturale": "320x200",
+        "negozio.naturale": "320x200"
+      },
+      "telefono": {
+        "bottega.naturale": "320x200",
+        "negozio.naturale": "320x200"
+      }
+    }
+  }
+}

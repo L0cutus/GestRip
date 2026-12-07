@@ -166,10 +166,13 @@ var tabellaPermessi = []rigaPermesso{
 	{"nessuna rotta (GET; Bootstrap.admin_from_files/2)", "GET /configura/{codice}", aperta, "ACC-16", ""},
 	{"nessuna rotta (POST; Bootstrap.admin_from_files/2)", "POST /configura/{codice}", aperta, "ACC-16", ""},
 	// Aperte e senza sessione: il browser le chiede da solo (PwaController, BrandingController e
-	// Plug.Static nello standalone, fuori da ogni pipeline). Le icone sono quelle di ripiego finché
-	// il logo (ADM-05) non c'è; gli asset hanno nel nome un pezzo dell'hash del contenuto.
+	// Plug.Static nello standalone, fuori da ogni pipeline). Logo e icone dalla slice 170 (marchio.go), sulle
+	// due facce; gli asset hanno nel nome un pezzo dell'hash del contenuto.
 	{"GET /manifest.webmanifest", "GET /manifest.webmanifest", aperta, "ADM-07", ""},
 	{"GET /sw.js", "GET /sw.js", aperta, "ADM-07", ""},
+	// Il logo in lettura è di ADM-05 (pubblico), ma la voce ha il caricamento del titolare (POST /settings/logo) e
+	// TestUnaVoceUnPermesso vuole un permesso per voce: la riga sta con le icone, sotto ADM-07 (slice 170).
+	{"GET /branding/logo.jpg", "GET /branding/logo.jpg", aperta, "ADM-07", ""},
 	{"GET /branding/icon-192.png", "GET /branding/icon-192.png", aperta, "ADM-07", ""},
 	{"GET /branding/icon-512.png", "GET /branding/icon-512.png", aperta, "ADM-07", ""},
 	{"Plug.Static /assets e /settings-tabs.css", "GET /assets/{nome}", aperta, "ADM-22", ""},

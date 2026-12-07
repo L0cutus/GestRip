@@ -62,6 +62,7 @@ type percorsiCatena struct {
 	foto             string // la foto sintetica della vendita
 	tokenVendita     string // il token del link della garanzia della vendita sintetica (slice 161), letto da banco esegui
 	fotoBusta        string // la foto sintetica caricata sulla 1/26 (passo delle foto)
+	logo             string // il PNG inventato del passo del logo (slice 170)
 	uscitaStandalone string // report, archivio e copia della sorgente del legacy import
 	cifrato          string // la copia del database dello standalone, ancora cifrato
 	chiaro           string // la cartella del database decifrato (nomeChiaro)
@@ -79,6 +80,7 @@ func catenaPer(n nomi) percorsiCatena {
 		foto:             filepath.Join(d, "vendita", "foto.jpg"),
 		tokenVendita:     filepath.Join(d, "vendita", "token"),
 		fotoBusta:        filepath.Join(d, "foto-busta", "foto.jpg"),
+		logo:             filepath.Join(d, "logo", "logo.png"),
 		uscitaStandalone: filepath.Join(d, "import-standalone"),
 		cifrato:          filepath.Join(d, "cifrato"),
 		chiaro:           filepath.Join(d, "chiaro"),
@@ -135,6 +137,7 @@ const (
 	passoStati     = "stati"
 	passoLink      = "link"
 	passoFoto      = "foto"
+	passoLogo      = "logo"
 	passoNumeri    = "numeri"
 	passoHome      = "home"
 	passoDecifra   = "decifra"
@@ -145,7 +148,7 @@ const (
 // toglie: prima quelli che usano gli altri.
 func suffissiContainer() []string {
 	return []string{"-browser", "-manuale", "-banco", "-attendi", "-modello", "-gotg", "-bot", "-go", "-caddy", "-app",
-		"-" + passoImportGo, "-" + passoDecifra, "-" + passoLavori, "-" + passoToken, "-" + passoHome, "-" + passoNumeri, "-" + passoFoto, "-" + passoLink, "-" + passoStati, "-" + passoModifiche, "-" + passoEmergenza, "-" + passoVendita, "-" + passoImportSA, "-" + passoCattura, "-dipendente", "-boot"}
+		"-" + passoImportGo, "-" + passoDecifra, "-" + passoLavori, "-" + passoLogo, "-" + passoToken, "-" + passoHome, "-" + passoNumeri, "-" + passoFoto, "-" + passoLink, "-" + passoStati, "-" + passoModifiche, "-" + passoEmergenza, "-" + passoVendita, "-" + passoImportSA, "-" + passoCattura, "-dipendente", "-boot"}
 }
 
 func passoSenzaRete(n nomi, nome string) []string {
@@ -370,6 +373,11 @@ func leggiReportImport(b []byte, att sorgenteGo) (riassuntoImport, error) {
 		return riassuntoImport{}, fmt.Errorf("report dell'import Go: foto delle buste lette %d, scritte %d, nello standalone %d",
 			s.Lette["repair_photos"], s.Scritte["foto_buste"], att.fotoBuste.TotaleFoto)
 	}
+	// Le tre immagini del negozio del passo del logo (slice 170): lette e scritte tutte.
+	if n := int64(len(att.logo.Immagini)); n > 0 && (s.Lette["branding_assets"] != n || s.Scritte["immagini_negozio"] != n) {
+		return riassuntoImport{}, fmt.Errorf("report dell'import Go: immagini del negozio lette %d, scritte %d, nello standalone %d",
+			s.Lette["branding_assets"], s.Scritte["immagini_negozio"], n)
+	}
 	return s, nil
 }
 
@@ -561,17 +569,18 @@ type sorgenteGo struct {
 	fotoBuste            esitoFotoBuste   // la foto caricata dal passo delle foto
 	numeri               esitoNumeri      // le buste con zeri davanti e i rifiuti del passo dei numeri
 	home                 esitoHome        // le buste della lista della home (slice 050)
+	logo                 esitoLogo        // il logo e le icone del passo del logo (slice 170)
 }
 
 // catenaStandalone fa i passi della catena dalla parte dello standalone, con l'app ferma: cattura
 // sintetica, legacy import, vendita con foto, registro d'emergenza, buste modificate, stati e lotto, revoche e nuovi link, foto
 // della 1/26, numeri con zeri davanti e testi d'errore (confrontati con il Go), buste della home, token inventati della
-// pagina del cliente (token.go), copia del database e dei media,
+// pagina del cliente (token.go), logo inventato con le icone (logo.go, slice 170), copia del database e dei media,
 // decifratura. Va
 // chiamata dopo il bootstrap e prima di avviare il container dell'app.
 func catenaStandalone(n nomi, img string, env []string) (sorgenteGo, error) {
 	p := catenaPer(n)
-	for _, d := range []string{p.dir, filepath.Dir(p.script), filepath.Dir(p.flask), p.uscitaStandalone, filepath.Dir(p.foto), filepath.Dir(p.fotoBusta), p.chiaro} {
+	for _, d := range []string{p.dir, filepath.Dir(p.script), filepath.Dir(p.flask), p.uscitaStandalone, filepath.Dir(p.foto), filepath.Dir(p.fotoBusta), filepath.Dir(p.logo), p.chiaro} {
 		if err := dentroIstanza(n, d); err != nil {
 			return sorgenteGo{}, err
 		}
@@ -639,6 +648,10 @@ func catenaStandalone(n nomi, img string, env []string) (sorgenteGo, error) {
 	if err := tokenBuste(n, img, env); err != nil {
 		return sorgenteGo{}, err
 	}
+	logo, err := logoNelloStandalone(n, img, env, p)
+	if err != nil {
+		return sorgenteGo{}, err
+	}
 	// Per ultimo, prima della copia: il Go riceve con l'import le stesse impostazioni (slice 100, lavori.go).
 	if err := lavoriSpentiStandalone(n, img, env); err != nil {
 		return sorgenteGo{}, err
@@ -687,7 +700,7 @@ func catenaStandalone(n nomi, img string, env []string) (sorgenteGo, error) {
 	}
 	return sorgenteGo{sha: sha, dimensione: dim, conMiniature: conMiniature, fileMedia: fileMedia, byteMedia: byteMedia,
 		mediaVendita: mediaVendita, conteggiVendita: vendita.Conteggi, emergenza: emergenza, modifiche: modifiche,
-		stati: stati, link: link, fotoBuste: fotoB, numeri: numeri, home: home}, nil
+		stati: stati, link: link, fotoBuste: fotoB, numeri: numeri, home: home, logo: logo}, nil
 }
 
 // catenaGo importa nel Go il database decifrato e i media, e accetta solo un report riconciliato.

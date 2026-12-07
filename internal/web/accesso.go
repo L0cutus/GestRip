@@ -37,7 +37,7 @@ type Registro interface {
 var filePagine embed.FS
 
 var pagine = template.Must(template.New("").Funcs(template.FuncMap{"asset": percorsoAsset, "conModuli": conModuli, "rigaConv": rigaConv, "iconaConv": iconaConv,
-	"latiConversazione": func() []string { return latiConversazione }, "indirizzoIconaNegozio": func() string { return indirizzoIcona192 }}).ParseFS(filePagine, "pagine/*.html"))
+	"latiConversazione": func() []string { return latiConversazione }, "indirizzoLogoNegozio": func() string { return indirizzoLogo }}).ParseFS(filePagine, "pagine/*.html"))
 
 const (
 	msgCredenziali = "Email o password non validi."
@@ -100,7 +100,12 @@ func (f *facciaWeb) mostraConInfo(w http.ResponseWriter, r *http.Request, nome s
 	if esito != "" {
 		info = esito
 	}
-	d := datiPagina{Token: f.csrf.Token(w, r), Errore: errore, Info: info, Dati: dati, Guscio: f.guscioPer(r, nome)}
+	g, ok := f.guscioPer(r, nome)
+	if !ok {
+		Errore(w, r)
+		return
+	}
+	d := datiPagina{Token: f.csrf.Token(w, r), Errore: errore, Info: info, Dati: dati, Guscio: g}
 	// Il popup della notifica Telegram, una volta, su una pagina del personale.
 	if d.Guscio.Interna {
 		d.Telegram = f.popupTelegram(st, d.Token)

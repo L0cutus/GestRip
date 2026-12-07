@@ -315,7 +315,12 @@ func intestazioniPubbliche(w http.ResponseWriter) {
 // esito del personale, il token CSRF della faccia pubblica nella testa (get_csrf_token/0 del
 // layout radice).
 func (f *facciaWeb) mostraPubblica(w http.ResponseWriter, r *http.Request, nome string, codice int, dati any) {
-	d := datiPagina{Token: f.csrf.Token(w, r), Dati: dati, Guscio: f.guscioPer(r, nome)}
+	g, ok := f.guscioPer(r, nome)
+	if !ok {
+		Errore(w, r)
+		return
+	}
+	d := datiPagina{Token: f.csrf.Token(w, r), Dati: dati, Guscio: g}
 	// Il page_title di una pagina pubblica che lo dà (/m/, /privacy): live_title/1 lo scrive anche
 	// fuori dal guscio interno, con « · Laboratorio».
 	if t, ok := dati.(conTitolo); ok {
@@ -342,6 +347,6 @@ func (f *facciaWeb) registraCliente(mux *http.ServeMux) {
 	f.registraTelegram(mux)
 	f.registraEmail(mux)
 	f.registraPortaleEPrivacy(mux)
-	f.speciale(mux, "GET "+indirizzoIcona192, aperta, serviIcona("icon-192.png"))
+	f.registraMarchio(mux) // logo e icone, come sulla faccia interna (slice 170)
 	f.speciale(mux, "GET /assets/{nome}", aperta, http.HandlerFunc(serviAsset))
 }

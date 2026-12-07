@@ -86,13 +86,14 @@ JavaScript; app.js lo chiude toccando fuori e con Esc. «Esci» è un modulo POS
 link con data-method="delete", che senza JavaScript non funziona). */}}
 {{define "barra"}}{{$v := .Guscio.Variante}}<header class="navbar{{if eq $v "workshop"}} workshop-header{{end}}">
 {{with .Guscio.Bottega}}<div class="navbar-marchio"><a href="/" class="bottega">
+<img src="/branding/logo.jpg" alt="" class="navbar-logo">
 <div class="bottega-testi">
 <p class="bottega-marchio">GestRip</p>
 <h1 class="bottega-nome">{{.}}</h1>
 <p class="bottega-sotto">Banco riparazioni</p>
 </div>
 </a></div>
-{{else}}<div class="navbar-marchio"><a href="/">GestRip</a></div>
+{{else}}<div class="navbar-marchio"><a href="/"><img src="/branding/logo.jpg" alt="" class="navbar-logo">GestRip</a></div>
 {{end}}{{with .Guscio.Campanella}}<div id="nav-bell-wrap" data-count="{{.Totale}}">{{if .Totale}}<details data-close-outside>
 <summary id="nav-bell" title="{{.Titolo}}" aria-label="Notifiche non lette: {{.Totale}}" aria-haspopup="true" aria-controls="nav-bell-menu"><span class="bell-icona" aria-hidden="true">🔔</span><span id="nav-bell-count" class="bell-count">{{.Totale}}</span></summary>
 <div id="nav-bell-menu" role="menu">

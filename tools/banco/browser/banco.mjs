@@ -5272,6 +5272,45 @@ async function stimaNegozio(page, {base, app, vista, dati}, o) {
   o['registro.settings-estimate-updated'] = String((await registro()) - prima);
 }
 
+// barra-logo (slice 170): il logo del negozio nella barra delle pagine interne (ADM-05), nelle due app: la barra della bottega
+// (/) e quella di Layouts.app (/settings/shop). Un solo logo per barra, con l'indirizzo senza versione, alt vuoto, dentro il
+// link a /, caricato davvero (il browser l'ha decodificato), 32×32 (--navbar-logo-size di partenza: i colori della barra non
+// sono mai scelti nei dati del banco), tondo su bianco e intero. Senza dati lo standalone mostra il marchio di Phoenix e il Go
+// l'icona di GestRip (D-165): la grandezza naturale si scrive solo con i dati, dove tutte e due hanno il logo della catena
+// (logo.go, 320×200).
+async function barraLogo(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  for (const [nome, percorso] of [['bottega', '/'], ['negozio', '/settings/shop']]) {
+    fa(nome);
+    await page.goto(`${base}${percorso}`);
+    await pronta(page, app);
+    const loghi = page.locator('header img.navbar-logo');
+    o[`${nome}.loghi`] = String(await loghi.count());
+    const img = loghi.first();
+    await img.evaluate(el => el.complete || new Promise(fatto => {
+      el.addEventListener('load', fatto, {once: true});
+      el.addEventListener('error', fatto, {once: true});
+    }));
+    const v = await img.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return {src: el.getAttribute('src'), alt: el.getAttribute('alt'), link: el.closest('a') ? el.closest('a').getAttribute('href') : '',
+        caricata: el.complete && el.naturalWidth > 0, naturale: `${el.naturalWidth}x${el.naturalHeight}`,
+        lato: `${Math.round(r.width)}x${Math.round(r.height)}`, tondo: parseFloat(s.borderTopLeftRadius) >= r.width / 2,
+        sfondo: s.backgroundColor, adatta: s.objectFit};
+    });
+    o[`${nome}.src`] = v.src;
+    o[`${nome}.alt`] = v.alt === '' ? '(vuoto)' : String(v.alt);
+    o[`${nome}.link`] = v.link || NESSUNO;
+    o[`${nome}.caricata`] = v.caricata ? 'sì' : 'no';
+    o[`${nome}.lato`] = v.lato;
+    o[`${nome}.tondo`] = v.tondo ? 'sì' : 'no';
+    o[`${nome}.sfondo`] = v.sfondo;
+    o[`${nome}.adatta`] = v.adatta;
+    if (dati) o[`${nome}.naturale`] = v.naturale;
+  }
+}
+
 // operativita-negozio (slice 169): la sezione «Operatività» di /settings/shop (ADM-03), nelle due app. Sul database vuoto solo
 // la pagina (salvare scriverebbe le quattro righe, che non si possono togliere dalla pagina). Con i dati le impostazioni di
 // partenza sono quelle della semina della home (home.go: 12 giorni, pronte sì, consegnate no, foto medie) e lo scenario le
@@ -7714,7 +7753,7 @@ async function garanziaPubblicaPassi(page, {base, app, vista, dati}, o, tokens) 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto, 'garanzia-pubblica': garanziaPubblica,
-  'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
+  'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'barra-logo': barraLogo, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)

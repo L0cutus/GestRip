@@ -40,6 +40,8 @@ type dockerFinto struct {
 	outToken     string // in suDiProva: la riga del passo dei token riuscito
 	errToken     error
 	outLavori    string // in suDiProva: la riga del passo dei lavori spenti riuscito
+	outLogo      string // in suDiProva: la riga del passo del logo riuscito
+	errLogo      error
 	errLavori    error
 	errHome      error
 	fotoDoppia   bool    // il «container» della vendita salva anche un secondo file nei media
@@ -179,6 +181,14 @@ func (f *dockerFinto) installa(t *testing.T) {
 			return f.outToken, f.errToken
 		case passoLavori:
 			return f.outLavori, f.errLavori
+		case passoLogo:
+			if src, ro := montaggio(a, "/catena/logo.png"); src != p.logo || !ro {
+				t.Errorf("il passo del logo monta %q ro=%v: %v", src, ro, a)
+			}
+			if src, _ := montaggio(a, "/catena/foto.jpg"); src != "" {
+				t.Errorf("il passo del logo monta la foto della vendita: %v", a)
+			}
+			return f.outLogo, f.errLogo
 		case "decifra":
 			dst := filepath.Join(p.chiaro, nomeChiaro)
 			if f.chiaroLink {
@@ -204,6 +214,7 @@ func (f *dockerFinto) installa(t *testing.T) {
 				r := reportDiProva(sha)
 				r.Sorgente.Byte = dim
 				r.Tabelle[0].Lette, r.Tabelle[0].Scritte["buste"] = 40, 40 // le buste della cattura e dei passi delle modifiche, degli stati, del link, dei numeri e della home
+				r.Tabelle = append(r.Tabelle, importer.TabellaReport{Standalone: "branding_assets", Lette: 3, Scritte: map[string]int64{"immagini_negozio": 3}})
 				r.Tabelle = append(r.Tabelle, importer.TabellaReport{Standalone: "repair_photos", Lette: 4, Scritte: map[string]int64{"foto_buste": 4}})
 				r.Tabelle = append(r.Tabelle, importer.TabellaReport{Standalone: "ready_lots", Lette: 1, Scritte: map[string]int64{"lotti_avviso": 1}})
 				r.Media.FileCopiati, r.Media.ByteCopiati = 3, int64(10+len(fotoFinta))
@@ -256,7 +267,8 @@ func suDiProva(t *testing.T) (*dockerFinto, string) {
 	f := &dockerFinto{n: n, outImportSA: okImportSA, outDecifra: "GR_DECIFRATO\n", outVendita: rigaVendita(chiaveFotoFinta, conteggiUno),
 		outEmergenza: rigaEmergenza(esitoEmergenzaBuono), outModifiche: rigaModifiche(esitoModificheBuono),
 		outStati: rigaStati(esitoStatiBuono), outLink: rigaLink(esitoLinkBuono), outFoto: rigaFoto(esitoFotoBuono),
-		outNumeri: rigaNumeri(esitoNumeriBuono), outHome: rigaHome(esitoHomeBuono), outToken: "GR_TOKEN:ok\n", outLavori: "GR_LAVORI:ok\n"}
+		outNumeri: rigaNumeri(esitoNumeriBuono), outHome: rigaHome(esitoHomeBuono), outToken: "GR_TOKEN:ok\n", outLavori: "GR_LAVORI:ok\n",
+		outLogo: rigaLogo(esitoLogoBuono)}
 	f.installa(t)
 	return f, bin
 }
@@ -278,7 +290,7 @@ func TestSuConLaCatena(t *testing.T) {
 	}
 	// La catena finisce tutta (anche l'import Go) prima che parta un container che resta acceso.
 	// Il bot finto parte prima del Go con Telegram, che lo legge subito all'avvio.
-	voluti := []string{"boot", "dipendente", "cattura", "importsa", "vendita", "emergenza", "modifiche", "stati", "link", "foto", "numeri", "home", "token", "lavori", "decifra", "importgo", "raccolta", "app", "caddy", "go", "bot", "gotg", "modello"}
+	voluti := []string{"boot", "dipendente", "cattura", "importsa", "vendita", "emergenza", "modifiche", "stati", "link", "foto", "numeri", "home", "token", "logo", "lavori", "decifra", "importgo", "raccolta", "app", "caddy", "go", "bot", "gotg", "modello"}
 	if strings.Join(f.passi, " ") != strings.Join(voluti, " ") {
 		t.Errorf("passi = %v, voluti %v", f.passi, voluti)
 	}
@@ -524,6 +536,22 @@ func TestSuLaCatenaSiFerma(t *testing.T) {
 			f.outToken, f.errToken = "GR_TOKEN:errore [{:errore, \"2/26\", \"nil\"}]\n", errors.New("exit status 1")
 		}, "token", false},
 		"lavori senza GR_LAVORI": {func(f *dockerFinto) { f.outLavori = "fatto\n" }, "lavori", false},
+		"logo senza GR_LOGO":     {func(f *dockerFinto) { f.outLogo = "fatto\n" }, "logo", false},
+		"logo con errore": {func(f *dockerFinto) {
+			f.outLogo = rigaLogo(`{"esito":"errore","motivo":"{:error, :invalid_image}"}`)
+			f.errLogo = errors.New("exit status 1")
+		}, "logo", false},
+		"logo riuscito ma container con errore": {func(f *dockerFinto) {
+			f.errLogo = errors.New("exit status 1")
+		}, "logo", false},
+		"import Go senza il logo": {func(f *dockerFinto) {
+			f.guastaReport = func(r *importer.Report) {
+				r.Tabelle[len(r.Tabelle)-3].Lette, r.Tabelle[len(r.Tabelle)-3].Scritte["immagini_negozio"] = 0, 0
+			}
+		}, "importgo", true},
+		"import Go con le immagini del negozio scritte diverse": {func(f *dockerFinto) {
+			f.guastaReport = func(r *importer.Report) { r.Tabelle[len(r.Tabelle)-3].Scritte["immagini_negozio"] = 2 }
+		}, "importgo", true},
 		"lavori con errore": {func(f *dockerFinto) {
 			f.outLavori, f.errLavori = "GR_LAVORI:errore {[], [:overdue], [:overdue]}\n", errors.New("exit status 1")
 		}, "lavori", false},
@@ -567,7 +595,8 @@ func TestSuLaCatenaSiFerma(t *testing.T) {
 		}, "importgo", true},
 	}
 	// Dove conta, l'errore dice perché.
-	messaggi := map[string]string{"lavori senza GR_LAVORI": "0 righe GR_LAVORI", "lavori con errore": ":overdue", "vendita senza GR_VENDITA": "0 righe GR_VENDITA",
+	messaggi := map[string]string{"lavori senza GR_LAVORI": "0 righe GR_LAVORI", "logo senza GR_LOGO": "0 righe GR_LOGO", "logo con errore": ":invalid_image",
+		"import Go senza il logo": "immagini del negozio lette 0", "import Go con le immagini del negozio scritte diverse": "lette 3, scritte 2", "lavori con errore": ":overdue", "vendita senza GR_VENDITA": "0 righe GR_VENDITA",
 		"vendita con due file in più nei media": "2 file in più", "vendita con errore": "invalid_image",
 		"registro senza GR_EMERGENZA": "0 righe GR_EMERGENZA", "registro con errore": ":not_found",
 		"import Go senza l'avviso delle righe del registro": "emergency_entries.inserted_at",

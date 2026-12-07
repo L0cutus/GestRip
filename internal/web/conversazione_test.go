@@ -34,7 +34,7 @@ func TestPaginaClienteConversazione(t *testing.T) {
 	c := p.busta(t, nil)
 	altra := p.busta(t, nil)
 	r := b.vai("GET", "/r/"+c.Token, nil, nil)
-	contiene(t, "vuota", r.corpo, `<section id="public-thread" class="cliente-conversazione" data-poll-url="/r/`+c.Token+`/poll" data-shop-name="Bottega di Prova" data-logo-url="/branding/icon-192.png">`,
+	contiene(t, "vuota", r.corpo, `<section id="public-thread" class="cliente-conversazione" data-poll-url="/r/`+c.Token+`/poll" data-shop-name="Bottega di Prova" data-logo-url="/branding/logo.jpg">`,
 		"💬 Lascia un messaggio", `<li id="public-thread-empty" class="cliente-conv-vuota">Ancora nessun messaggio. Scrivi qui sotto per contattarci.</li>`,
 		`<form id="public-thread-form" action="/r/`+c.Token+`/messaggio" method="post" class="cliente-conv-modulo">`+"\n"+`<input name="_csrf_token" type="hidden" value="`+b.token+`">`,
 		`<textarea id="public-thread-text" name="testo" rows="3" maxlength="1000"`, `<button type="submit" id="public-thread-send">Invia messaggio</button>`,
@@ -50,7 +50,7 @@ func TestPaginaClienteConversazione(t *testing.T) {
 		`<li id="public-thread-message-2" data-party="customer" data-side="cliente" class="cliente-conv-riga">`,
 		`<span data-slot="at" class="cliente-conv-ora">31/10/2026 10:00</span><br>`+"\n"+`<span data-slot="body" class="cliente-conv-testo">Grazie &amp; ciao</span>`,
 		`<li id="public-thread-message-1" data-party="shop" data-side="negozio" class="cliente-conv-riga">`,
-		`<img src="/branding/icon-192.png" alt="Bottega di Prova" class="cliente-conv-logo">`, "Pronta &lt;domani&gt;",
+		`<img src="/branding/logo.jpg" alt="Bottega di Prova" class="cliente-conv-logo">`, "Pronta &lt;domani&gt;",
 		`<li id="public-thread-message-3" data-party="customer" data-side="wa"`, `aria-label="via WhatsApp"`)
 	if a, z := strings.Index(r.corpo, "Grazie &amp;"), strings.Index(r.corpo, "Via WhatsApp"); a < 0 || z < a || strings.Index(r.corpo, "Pronta &lt;") > z {
 		t.Error("ordine delle righe")

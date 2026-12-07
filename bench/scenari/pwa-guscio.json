@@ -1,6 +1,7 @@
 {
   "nome": "pwa-guscio",
   "inventario": [
+    "ADM-07",
     "ADM-08"
   ],
   "passi": [
@@ -12,10 +13,18 @@
         "corpo",
         "intestazione:content-type",
         "intestazione:cache-control",
-        "presenza:set-cookie"
+        "presenza:set-cookie",
+        "json:name",
+        "json:short_name",
+        "json:icons.0.src",
+        "json:icons.1.src"
       ],
       "atteso": {
-        "codice": "200"
+        "codice": "200",
+        "json:name": "Negozio",
+        "json:short_name": "GestRip",
+        "json:icons.0.src": "/branding/icon-192.png",
+        "json:icons.1.src": "/branding/icon-512.png"
       }
     },
     {

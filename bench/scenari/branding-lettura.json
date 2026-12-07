@@ -1,0 +1,105 @@
+{
+  "nome": "branding-lettura",
+  "inventario": [
+    "ADM-05",
+    "ADM-07"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg",
+      "confronta": [
+        "codice",
+        "impronta",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "presenza:set-cookie",
+        "presenza:x-content-type-options"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate",
+        "presenza:set-cookie": "assente",
+        "presenza:x-content-type-options": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "dimensioni": "320x200",
+          "intestazione:content-type": "image/jpeg; charset=utf-8"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg?v=0123456789ab",
+      "confronta": [
+        "codice",
+        "impronta",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "presenza:set-cookie",
+        "presenza:x-content-type-options"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate",
+        "presenza:set-cookie": "assente",
+        "presenza:x-content-type-options": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "dimensioni": "320x200",
+          "intestazione:content-type": "image/jpeg; charset=utf-8"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-192.png",
+      "confronta": [
+        "codice",
+        "impronta",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "presenza:set-cookie",
+        "presenza:x-content-type-options"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate",
+        "presenza:set-cookie": "assente",
+        "presenza:x-content-type-options": "assente",
+        "dimensioni": "192x192",
+        "intestazione:content-type": "image/png; charset=utf-8"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-512.png",
+      "confronta": [
+        "codice",
+        "impronta",
+        "lunghezza",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control",
+        "presenza:set-cookie",
+        "presenza:x-content-type-options"
+      ],
+      "atteso": {
+        "codice": "200",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate",
+        "presenza:set-cookie": "assente",
+        "presenza:x-content-type-options": "assente",
+        "dimensioni": "512x512",
+        "intestazione:content-type": "image/png; charset=utf-8"
+      }
+    }
+  ]
+}

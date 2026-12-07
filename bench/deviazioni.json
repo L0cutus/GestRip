@@ -4493,5 +4493,77 @@
     "standalone": "Impostazioni di operativita salvate.",
     "go": "Impostazioni di operatività salvate.",
     "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 0,
+    "campo": "impronta",
+    "standalone": "a730517dbca12868ac89a0711edfef20cb65e2801d1ac7063338d04a98457f0f",
+    "go": "d205c4fc0bf26bb5d67e4b137d809c2bd6610077fbe0dc2535ab897b90e7f0f6",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 0,
+    "campo": "lunghezza",
+    "standalone": "3072",
+    "go": "2207",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 0,
+    "campo": "dimensioni",
+    "standalone": "(non un'immagine)",
+    "go": "192x192",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 0,
+    "campo": "intestazione:content-type",
+    "standalone": "image/svg+xml; charset=utf-8",
+    "go": "image/png; charset=utf-8",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 1,
+    "campo": "impronta",
+    "standalone": "a730517dbca12868ac89a0711edfef20cb65e2801d1ac7063338d04a98457f0f",
+    "go": "d205c4fc0bf26bb5d67e4b137d809c2bd6610077fbe0dc2535ab897b90e7f0f6",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 1,
+    "campo": "lunghezza",
+    "standalone": "3072",
+    "go": "2207",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 1,
+    "campo": "dimensioni",
+    "standalone": "(non un'immagine)",
+    "go": "192x192",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-165",
+    "scenario": "branding-lettura",
+    "passo": 1,
+    "campo": "intestazione:content-type",
+    "standalone": "image/svg+xml; charset=utf-8",
+    "go": "image/png; charset=utf-8",
+    "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
   }
 ]

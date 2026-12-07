@@ -130,6 +130,8 @@ type Buste interface {
 	// /privacy (portale_privacy.go).
 	AnteprimaCliente(ctx context.Context, id string, c audit.Contesto) (buste.PaginaCliente, error)
 	LeggiProfiloNegozio(ctx context.Context) (buste.ProfiloNegozio, error)
+	// Il logo e le icone del negozio sulle due facce (marchio.go, slice 170).
+	LeggiImmagineNegozio(ctx context.Context, tipo string) (buste.ImmagineNegozio, bool, error)
 	// Il profilo del negozio nella pagina «Impostazioni del negozio» (negozio.go, slice 087).
 	ProfiloPerModulo(ctx context.Context) (map[string]string, error)
 	SalvaProfilo(ctx context.Context, m buste.ModuloProfilo, c audit.Contesto) error

@@ -332,8 +332,12 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	}
 	_, c20 := vecchie["VEN-20"]
 	_, c26 := vecchie["VEN-26"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || len(vecchie) != 1 {
-		t.Errorf("voci divise dopo la 167: %v (solo OPS-27)", vecchie)
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || len(vecchie) != 3 {
+		t.Errorf("voci divise dopo la 170: %v (OPS-27, ADM-05, ADM-07)", vecchie)
+	}
+	// ADM-05 (slice 170): la lettura qui, il caricamento nella 171, che toglie la riga. ADM-07: la prova su HTTPS alla T5.
+	if !strings.Contains(vecchie["ADM-05"], "171") || !strings.Contains(vecchie["ADM-07"], "T5") {
+		t.Errorf("ADM-05 o ADM-07 non sono fra le voci divise: %v", vecchie)
 	}
 }
 

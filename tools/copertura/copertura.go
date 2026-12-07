@@ -40,6 +40,10 @@ var vociDivise = map[string]string{
 	// del 04/12/2026, slice 155, incongruenza 1 del piano T4.12).
 	// Decisione del coordinatore (06/12/2026, slice 166, incongruenza 6 del piano T4.13).
 	"OPS-27": "lettura, backup e ripristino fatti (064, 119, 130, segni nella 166); la copia del segreto vero al passaggio e il rifiuto di un valore diverso da quello installato sono dell'installer e del cutover (T5)",
+	// Decisioni del coordinatore (07/12/2026, slice 170, piano T4.15): ADM-05 la toglie la 171; ADM-07 resta fino alla
+	// prova dell'app installata su HTTPS della T5 (domanda E del piano).
+	"ADM-05": "lettura del logo e delle icone fatta (170); il caricamento è della 171",
+	"ADM-07": "manifest, icone e nome del negozio fatti (170); la prova dell'app installata su HTTPS è della T5",
 }
 
 type voce struct {

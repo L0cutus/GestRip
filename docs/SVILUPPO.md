@@ -354,8 +354,8 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   e si salvano con «\n» (`aCapoUnix`, come le altre caselle di LiveView). **Chi legge il profilo** lo legge dalla tabella
   `profilo_negozio` e vede subito il salvato: `LeggiProfiloNegozio` (`/m/`, `/privacy`), `nomeNegozio` (intestazione della home, della
   nuova busta, delle scelte), `leggiProfiloAvviso` (`{negozio}`, `{citta}`, `{orari}`, `{social}` dei messaggi), ricevuta, scheda PDF e
-  report. **Il manifest e il titolo sotto l'icona (`apple-mobile-web-app-title`) dicono ancora «Negozio»**: il nome dal profilo lo porta
-  ADM-07 (T4.15). La pagina ha il profilo, dalla slice 102 la stima dei tempi e dalla 169 l'operatività: logo, colori della barra e
+  report. Il manifest e il titolo sotto l'icona (`apple-mobile-web-app-title`) leggono il nome dal profilo dalla slice 170
+  (ADM-07). La pagina ha il profilo, dalla slice 102 la stima dei tempi e dalla 169 l'operatività: logo, colori della barra e
   accessi (ADM-05…07 e gli accessi all'installazione) sono di altre slice. `/settings` va alla prima scheda, che ora è «Negozio». Banco: HTTP
   `negozio` e `negozio-dipendente`; browser `profilo-negozio`, che cambia il profilo e **alla fine lo rimette com'era** (i 17 valori
   riscritti dal modulo e riletti), perché gli altri scenari lo leggono; sul database vuoto guarda solo la pagina.
@@ -4505,6 +4505,52 @@ Via del coordinatore del 17/11, tutto approvato:
   e 366, «7abc» (campo cambiato in testo), la casella delle consegnate tolta dal modulo con il suo nascosto, «X» aggiunta
   alla tendina; alla fine **i valori di partenza rimessi** (`finally`), sei righe `settings.operator_updated` per vista.
   Le differenze di testo sono deviazioni D-164 (3 HTTP, 4 per vista nel browser).
+
+## Amministrazione: logo e icone in lettura, app installabile (slice 170, ADM-05, ADM-07, D-165)
+
+- **Dove:** dominio `internal/buste/immagini_negozio.go` (`LeggiImmagineNegozio`, `VersioneLogo`, `ErrImmagineGuasta`), web
+  `internal/web/marchio.go` (`registraMarchio`, chiamata da tutte e due le facce: `guscio.go` e `pagina_cliente.go`, scelta
+  tecnica 10 del piano T4.15). Le rotte `GET /branding/logo.jpg`, `/branding/icon-192.png`, `/branding/icon-512.png` sono
+  `f.speciale`, aperte e senza sessione, fuori da `Pagina` come nello standalone (nessuna intestazione delle pagine, nemmeno
+  `nosniff`), fuori dal limite dei tentativi. Righe nella tabella dei permessi tutte e tre sotto ADM-07 (la voce ADM-05 ha anche il caricamento del titolare e `TestUnaVoceUnPermesso` vuole un permesso per voce); le tre sono le
+  rotte comuni delle due facce in `TestFacceConElenchiSeparati`.
+- **Lettura (Branding.read/1 e verify/1):** la riga di `immagini_negozio` per tipo; i byte **solo per chiave** dall'archivio dei
+  media (`media.Archivio.Leggi`: forma della chiave, file regolare senza seguire link, dimensione, SHA-256 uguale alla chiave),
+  poi confrontati anche con `byte` e `sha256` della riga, a ogni richiesta. Il nome del file della riga e la query non contano:
+  nessun percorso dal client. Rovinati, mancanti o buste senza archivio → **503 senza corpo e senza tipo**, con la cache di Plug
+  (`max-age=0, private, must-revalidate`) e una riga `Warn` nel registro con il solo tipo; un guasto del database → 500.
+- **Risposta:** il tipo salvato con il charset (`image/jpeg; charset=utf-8`, come `put_resp_content_type`), `Cache-Control:
+  public, max-age=300, must-revalidate`. **Senza riga** le icone di ripiego del binario (gli stessi byte dello standalone) e, per
+  il logo, **l'icona di GestRip da 192** (`image/png`): **D-165** (Stefano, 07/12/2026, risposta B), lo standalone serve
+  `images/logo.svg`, il marchio di Phoenix. `VersioneLogo` = primi 12 caratteri della chiave del logo («» senza): il `?v=` della
+  sezione del logo (slice 171); la barra usa l'indirizzo senza versione, come lo standalone.
+- **Dove si vede il logo:** nella barra di ogni pagina interna (`pagine/base.html`, `<img src="/branding/logo.jpg" alt=""
+  class="navbar-logo">` dentro il link a «/», nella barra normale prima di «GestRip» e in quella della bottega prima dei testi,
+  come `layouts.ex:62-66` e `workshop_live.ex:1962`); `.navbar-logo` in `app.css`: `--navbar-logo-size` (2rem di partenza, i
+  colori della barra della 172 lo metteranno nello `style`), tondo, sfondo bianco, `object-fit: contain`. Nella conversazione
+  della pagina del cliente (`data-logo-url` e l'icona delle righe del negozio) al posto di `icon-192.png`: chiude il dubbio 4
+  della slice 063.
+- **Manifest e iOS (ADM-07):** `name` del manifest e `apple-mobile-web-app-title` dal profilo (`nomeDelNegozio`, «Negozio» senza
+  profilo o con il nome vuoto). Il manifest con il profilo che non si legge è il 500 (shop_name/0 solleva); anche una pagina
+  interna con il profilo che non si legge è il 500 con una riga nel registro, come lo standalone (shop_name/0 solleva
+  nel layout; deciso dal coordinatore nella revisione della 170, nessuna D; `TestPaginaInternaProfiloIlleggibile`). ADM-07 resta parziale: la prova dell'app
+  installata su HTTPS si fa alla T5 (domanda E del piano).
+- **Test:** `internal/buste/immagini_negozio_test.go` (`TestImmagineNegozio*`: senza riga, letta, guasta con byte cambiati, file
+  tolto, link, dimensione diversa, senza archivio; solo per chiave), `internal/web/marchio_test.go` (`TestImmaginiNegozioSenzaLogo`,
+  `TestImmaginiNegozioDalLogo`, `TestImmaginiNegozioGuaste`, `TestBarraConIlLogo`, `TestManifestConIlNomeDelNegozio`), le
+  attese della conversazione in `conversazione_test.go`, le tre rotte in `sicurezza_test.go`, `guscio_test.go` e `ruoli_test.go`.
+- **Banco:** passo **`logo`** della catena (`tools/banco/logo.go`, scelta tecnica 3): nello standalone fermo, dopo i token e
+  prima dei lavori spenti, un PNG inventato di 320×200 (un tondo oro e una barra blu su trasparente, generato a ogni giro) passa
+  da `Branding.replace/3` con le scelte predefinite; la riga `GR_LOGO:` deve dire `centrato_sfondo` e le tre immagini; l'import
+  Go deve leggere e scrivere le 3 righe (`branding_assets` → `immagini_negozio`). Le due app hanno quindi lo stesso logo con i
+  dati. HTTP **`branding-lettura`** (senza accesso): logo, logo con `?v=`, icone; codice, impronta, lunghezza, dimensioni, tipo,
+  cache, nessun cookie, nessun `nosniff`; con i dati il logo è 320×200 JPEG; senza dati 8 righe D-165 in `bench/deviazioni.json`
+  (impronta, lunghezza, dimensioni e tipo del marchio di Phoenix contro l'icona di GestRip, passi 0 e 1). **Il 503 di un file
+  rovinato non è nel banco**: un passo `solo_go` vuole una D, e il banco non ha un modo per rovinare un file di una sola app (lo
+  provano i test Go). `pwa-guscio` (con ADM-07) controlla anche `name`, `short_name` e le icone del manifest («Negozio» in tutti e
+  due i dati: è il nome del profilo sintetico). Browser **`barra-logo`** (`banco.mjs`, `barraLogo`): nella barra della bottega
+  (`/`) e in quella di `/settings/shop` un solo logo, indirizzo, alt vuoto, link a «/», caricato davvero, 32×32, tondo, bianco,
+  `contain`; con i dati anche la grandezza naturale 320×200.
 
 ## Documenti PDF (slice 042)
 
