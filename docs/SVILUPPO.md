@@ -4945,6 +4945,12 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   ricetta dopo l'altra (bozza con due foto, emissione, chiusura con «Reso», cestino), quindi l'ordine delle voci `13-`
   conta. Il link «mostrato una volta» si riscrive con indirizzo e token inventati prima della foto: il token vero
   cambia a ogni giro e non va in un'immagine.
+- **Cosa vede l'acquirente (capitolo 13, slice 168):** le ricette `garanzia-*` fotografano la pagina pubblica `/w/…` sul
+  Go con l'indirizzo pubblico, dopo `vendite-cestino` (registro e cestino delle figure 13.1 e 13.8 non vedono le loro
+  vendite): una vendita del 15/03/2026 emessa e corretta (verde fino al 15/03/2028, «Versione sostituita» sulla
+  Revisione 1, poi chiusa con «Reso» per la rossa), una del 10/01/2025 con 12 mesi per la gialla (il link scade il
+  10/01/2028: da lì la data va spostata) e il rifiuto dal link della vendita del manuale nel cestino. I token si leggono
+  dal link mostrato una volta e restano nello script; nei messaggi d'errore `/w/<token>`.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.

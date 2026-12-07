@@ -148,7 +148,8 @@ Indirizzo e codice del link sono inventati.*
 
 **Va copiato subito** e conservato (per esempio nel messaggio all'acquirente sul marketplace, o in un posto sicuro del
 negozio). Ricaricando la pagina o aprendo un'altra vendita il riquadro sparisce, e il programma **non lo può più
-ricostruire**: conserva solo un'impronta del link, non il link. Premere «indietro» nel browser non emette di nuovo.
+ricostruire**: conserva solo un'impronta del link, non il link. Premere «indietro» nel browser non emette di nuovo e
+non fa rivedere il link: tornando sulla scheda la pagina si ricarica e il riquadro non c'è più.
 
 L'ultimo pezzo del link, dopo `/w/`, è il **token**: un codice di 43 caratteri fra lettere, cifre, «-» e «_». Serve per ristampare il
 documento più avanti (sotto). Il token è la chiave della garanzia: chi lo ha apre la pagina della garanzia
@@ -178,7 +179,8 @@ dipendente:
 - **«Token originale della revisione»**: il token di quella revisione;
 - **«Scarica PDF»**: il documento si scarica come `cortesia-V-AAAA-NNNN.pdf` e si stampa come ogni altro PDF.
 
-**Subito dopo l'emissione** (o dopo una correzione) il token è già scritto nel campo: basta premere «Scarica PDF».
+**Subito dopo l'emissione** (o dopo una correzione) il token è già scritto nel campo: basta premere «Scarica PDF». Come
+il link, si vede una volta sola: ricaricando la pagina, o tornandoci con «indietro», il campo è vuoto.
 **Più avanti**, per ristampare, si incolla nel campo il token conservato: l'ultimo pezzo del link, dopo `/w/`. Il
 programma non rigenera mai un token.
 
@@ -197,14 +199,15 @@ foto, la garanzia («24 mesi — valida fino al GG/MM/AAAA») con le condizioni,
 ai fini fiscali».
 
 - Il foglio stampa sempre i dati **di quando la revisione è stata emessa**, anche se dopo cambia il profilo del negozio.
-- Il foglio non dice mai se la vendita è chiusa o se la garanzia è ancora valida: quello lo dice la pagina del QR.
+- Il foglio non dice mai se la vendita è chiusa o se la garanzia è ancora valida: quello lo dice la pagina che si apre
+  con il QR (vedi «Cosa vede l'acquirente»).
 - Una revisione vecchia, dopo una correzione, porta in fondo «Versione sostituita: il QR conserva questa versione
   originale.».
 - Emoji e caratteri cinesi, giapponesi o coreani escono sul foglio come «�»: meglio scrivere articolo e nomi senza.
 - Senza l'indirizzo pubblico il documento non si genera (come l'emissione), e nemmeno se una foto della revisione è
   rovinata («Documento non generato: una foto della revisione non si legge.»): avvisa chi ti segue il programma.
 
-La pagina della garanzia che l'acquirente apre con il QR sarà spiegata in questo capitolo quando sarà pronta.
+La pagina della garanzia che l'acquirente apre con il QR è spiegata più avanti, in «Cosa vede l'acquirente».
 
 ## Correggere una vendita emessa (solo il titolare)
 
@@ -214,7 +217,8 @@ Sotto una vendita emessa il titolare vede il modulo con i dati della vendita (se
 La correzione **non cambia il documento già spedito**: crea una **revisione nuova** (Revisione 2, 3…) con lo stesso
 numero V-AAAA-NNNN, le stesse foto e un **link nuovo**. Il link nuovo si vede una volta sola, come all'emissione, e va
 copiato subito; anche qui il token è già scritto nel riquadro del PDF per stampare subito il foglio nuovo. Il QR già nel
-pacco continua ad aprire la sua revisione, che diventa «sostituita».
+pacco continua ad aprire la sua revisione, che diventa «sostituita», con il collegamento alla versione più recente
+(vedi «Cosa vede l'acquirente»); se però il suo link era stato revocato, resta spento.
 
 - La data di vendita si può cambiare solo **dentro lo stesso anno** del documento: altrimenti «Deve restare nell'anno del
   documento.» e niente cambia. Anche gli altri errori (mesi oltre 120, articolo vuoto, prezzo scritto male) fermano la
@@ -233,11 +237,13 @@ revisione**. Sotto ogni revisione con il link ancora attivo c'è il campo **«Mo
 massimo 2000 caratteri) e il pulsante **«Revoca link»**, che chiede: «Revocare il link della revisione N? L'azione non si
 annulla: il QR già stampato smetterà di aprire il documento.».
 
-Sotto la revisione **corrente** (l'ultima) c'è anche un avviso: revocandola smettono di funzionare pure le pagine
-«versione aggiornata» che gli altri QR di questa vendita mostrano, finché non si emette una revisione nuova.
+Sotto la revisione **corrente** (l'ultima), sopra il campo del motivo, c'è anche un avviso: «Questa è la versione più
+recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento "versione aggiornata" che
+l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita
+viene da lì. Tornano a funzionare quando emetti una correzione.».
 
-- Dopo: «Link revocato.» e, sotto la revisione, «Link revocato il GG/MM/AAAA hh:mm · motivo». Le altre revisioni restano
-  valide.
+- Dopo: «Link revocato.» e, sotto la revisione, «Link revocato il GG/MM/AAAA hh:mm · motivo». Il QR di quella revisione
+  mostra solo «Documento non disponibile»; le altre revisioni restano valide.
 - La revoca **non si annulla**. Se serve un link nuovo, si emette una correzione.
 - Se qualcun altro l'ha già revocato: «Link già revocato.». Senza motivo: «Scrivi il motivo della revoca (al massimo 2000
   caratteri).».
@@ -278,8 +284,8 @@ programma chiede: «Spostare questa vendita nel cestino? Resta recuperabile. Fin
 apre la garanzia.». Se rispondi sì torni al registro con «Vendita spostata nel cestino.».
 
 Da quel momento la vendita **sparisce** dal registro e dalla ricerca, la sua scheda non si apre, le sue foto e il suo
-documento di cortesia non escono più, e **il QR del pacco non apre la garanzia**. La vendita però non è cancellata: è
-tutta lì, nel cestino.
+documento di cortesia non escono più, e **il QR del pacco non apre la garanzia**: l'acquirente vede solo «Documento
+non disponibile». La vendita però non è cancellata: è tutta lì, nel cestino.
 
 Nella pagina **«🗑 Cestino»** (menu ☰, capitolo 12) le vendite compaiono come **«Vendita»**, con il numero davanti
 all'articolo (per esempio «V-2026-0002 · Anello in oro giallo con zaffiro»), il nome dell'acquirente, lo stato in
@@ -293,7 +299,8 @@ giorni che restano e «↩ Ripristina».*
 
 **Ripristinare.** Solo il titolare vede **«↩ Ripristina»** accanto a una vendita (il dipendente vede la riga, ma non il
 pulsante). La domanda è «Riportare questo elemento fra quelli attivi?»; se rispondi sì la pagina dice «Ripristinato.» e
-la vendita torna com'era, nel registro, con il suo QR di nuovo attivo. Si può ripristinare anche dopo la finestra,
+la vendita torna com'era, nel registro, e i suoi QR tornano ad aprire la garanzia (non quelli con il link revocato o
+scaduto, che restano spenti). Si può ripristinare anche dopo la finestra,
 finché la vendita non è stata eliminata per sempre. Se il ripristino non riesce (per esempio perché un'altra persona
 l'ha già ripristinata) la pagina lo dice in rosso: «Vendita non ripristinata.».
 
@@ -316,7 +323,8 @@ definitivamente.».
 ### Cosa va via e cosa resta
 
 Con l'eliminazione vanno via la vendita, tutte le sue revisioni, le foto (della bozza e dei documenti), i sigilli e le
-revoche. Il QR del pacco e ogni link della vendita **non funzioneranno mai più**.
+revoche. Il QR del pacco e ogni link della vendita **non funzioneranno mai più**, compreso il QR del vecchio programma
+delle garanzie: mostrano solo «Documento non disponibile».
 
 Restano:
 
@@ -340,6 +348,113 @@ La vendita resta sempre nel cestino, intera. La pagina dice perché, con gli ste
 | «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato, oppure l'orologio dell'apparecchio non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
 | «È in corso un backup: riprova fra qualche minuto.» | Il backup sta leggendo i file proprio in quel momento. | Riprova fra qualche minuto. |
 | «Eliminazione non riuscita: avvisa chi ti segue il programma.» | Un guasto: per esempio i dati di una vendita arrivata dal vecchio programma delle garanzie non tornano. | Avvisa chi ti segue il programma. |
+
+## Cosa vede l'acquirente
+
+L'acquirente inquadra il QR del documento di cortesia con il telefono (o apre il link che gli hai mandato) e vede la
+pagina **«Certificato di garanzia»**. Non serve nessuna password: basta il QR. La pagina si apre solo da internet,
+all'indirizzo pubblico del negozio.
+
+![La pagina della garanzia valida, sul telefono](img/13-garanzia-valida-telefono.png)
+
+*Figura 13.9 — La pagina della garanzia che si apre con il QR: la striscia verde, l'oggetto, le foto, le condizioni e i
+contatti del negozio. Negozio, acquirente e oggetto sono inventati.*
+
+Dall'alto in basso:
+
+- il **nome del negozio**, «Certificato di garanzia» e la riga «Documento V-AAAA-NNNN · acquisto del GG/MM/AAAA»;
+- la **striscia dello stato** (sotto);
+- **«Oggetto»**: la descrizione, il «Riferimento» (la matricola, se c'è), il nome dell'acquirente e i mesi di garanzia;
+- **«Foto»**: le foto del documento, in una griglia; toccandone una si apre grande in un'altra scheda del browser;
+- **«Condizioni di garanzia»**;
+- **«Per assistenza contatta il venditore»**: il nome del negozio, la ragione sociale con la partita IVA, l'indirizzo, il
+  telefono (📞, si chiama toccandolo) e l'email (✉: quella delle vendite, se c'è, altrimenti quella del negozio). Le
+  righe vuote non compaiono;
+- in fondo, «Pagina di consultazione garanzia — non è un documento fiscale.».
+
+La pagina mostra i dati **di quando la revisione è stata emessa**, come il foglio: se poi cambi il profilo del negozio,
+il QR già spedito continua a mostrare i contatti di allora; una correzione li aggiorna solo nella versione nuova, che
+dal vecchio QR si apre con «Consulta la versione corrente». Il prezzo,
+l'indirizzo, l'email e il telefono dell'acquirente e le note interne **non ci sono mai**.
+
+### La striscia: verde, gialla, rossa
+
+La striscia dice lo stato della garanzia **di oggi**, anche quando la pagina è di una revisione vecchia:
+
+| La striscia dice… | Colore | Quando |
+|---|---|---|
+| «✅ Garanzia valida fino al GG/MM/AAAA» | verde | La vendita è «Emessa» e la garanzia non è finita (il giorno scritto è ancora compreso). |
+| «⏳ Garanzia terminata il GG/MM/AAAA» | gialla | La vendita è «Emessa» ma la garanzia è finita. |
+| «❌ Vendita resa — garanzia non attiva» (o «rimborsata», «annullata») | rossa | La vendita è stata chiusa con «Reso», «Rimborso totale» o «Annullamento». |
+
+Se il titolare **riapre** una vendita chiusa, la striscia torna verde (o gialla, se intanto la garanzia è finita).
+
+![La striscia gialla di una garanzia finita](img/13-garanzia-terminata-telefono.png)
+
+*Figura 13.10 — Una garanzia finita: la striscia gialla «⏳ Garanzia terminata il …».*
+
+![La striscia rossa di una vendita resa](img/13-garanzia-chiusa-telefono.png)
+
+*Figura 13.11 — Una vendita chiusa con «Reso»: la striscia rossa «❌ Vendita resa — garanzia non attiva».*
+
+### Dopo una correzione: «Versione sostituita»
+
+Il QR di una revisione vecchia continua ad aprire **la sua** revisione, con i dati di allora. Sotto la striscia compare
+il riquadro **«Versione sostituita»**, con «Questo documento conserva i dati originali.» e il collegamento **«Consulta la
+versione corrente»**, che apre la revisione più recente con i suoi dati, le sue foto e lo stato di oggi. Il QR della
+revisione più recente non ha il riquadro.
+
+![Una revisione sostituita, con il collegamento alla versione corrente](img/13-garanzia-sostituita-telefono.png)
+
+*Figura 13.12 — Il QR della Revisione 1 dopo una correzione: «Versione sostituita» e «Consulta la versione corrente».*
+
+Se il titolare **revoca il link della revisione più recente**, il collegamento «Consulta la versione corrente» sparisce
+da tutti gli altri QR della vendita (che continuano ad aprire la loro revisione) e chi l'aveva salvato riceve «Documento
+non disponibile». Con una correzione nuova il collegamento torna su tutti i QR non revocati né scaduti.
+
+### Quando la pagina non si apre
+
+In tutti questi casi l'acquirente vede una pagina bianca con la sola scritta **«Documento non disponibile»**, sempre
+la stessa, senza dire il perché:
+
+- il **link è stato revocato** dal titolare;
+- il **link è scaduto**: vale fino a **due anni dopo la fine della garanzia** (per esempio, garanzia fino al 15/03/2028,
+  link fino al 15/03/2030);
+- la vendita è **nel cestino** (torna a funzionare con il ripristino) o è stata **eliminata per sempre** (non torna
+  più);
+- il link è sbagliato o incompleto.
+
+Lo stesso vale per le foto e per «Consulta la versione corrente». Anche chi prova tanti link sbagliati di fila riceve
+per un po' solo questa risposta. Se un acquirente ti dice che vede «Documento non disponibile», guarda la scheda della
+vendita: se c'è una revoca, lì la vedi; se la vendita non si trova nel registro, guarda nel 🗑 Cestino; se la garanzia
+è finita da più di due anni, il link è scaduto. Se il link è andato perso o è revocato, l'unica strada per dargliene
+uno nuovo è una correzione.
+
+![La risposta «Documento non disponibile»](img/13-garanzia-rifiuto-telefono.png)
+
+*Figura 13.13 — Quello che vede l'acquirente con un link revocato, scaduto o di una vendita nel cestino.*
+
+### I QR stampati prima di GestRip
+
+- **I QR del programma di prima** (quelli con l'indirizzo «…/w/…», come i nuovi) funzionano come i QR di GestRip: le
+  vendite, le revisioni, le revoche e le scadenze sono state portate così come erano.
+- **I QR del vecchio programma delle garanzie** (quelli con l'indirizzo «…/g/…», sui fogli più vecchi) aprono la stessa
+  pagina «Certificato di garanzia», ma sempre con **la revisione più recente** della vendita e lo stato di oggi: non
+  compare mai «Versione sostituita». Le foto sono quelle della revisione più recente; i loro collegamenti valgono
+  **circa un'ora** dall'apertura della pagina: dopo basta riaprire la pagina dal QR.
+- Un vecchio QR «…/g/…» dà «Documento non disponibile» se la vendita è nel cestino o eliminata, se il link della
+  revisione più recente è revocato (torna con una correzione), se è passata la scadenza scritta nel QR stesso dal
+  vecchio programma, o se l'accesso era stato spento nel programma di prima.
+
+### Nel registro attività
+
+Ogni volta che qualcuno apre la pagina resta una riga nel registro attività, con l'indirizzo internet da cui è
+arrivato; per non riempire il registro, la stessa revisione aperta dallo stesso indirizzo lascia **una riga ogni 15
+minuti**, non una per apertura. Per le foto la riga c'è, ma senza l'indirizzo: una ogni 15 minuti per foto e
+indirizzo. Un «Documento non disponibile» della pagina lascia invece la sua riga ogni volta (per le foto, al più una
+ogni 15 minuti per indirizzo), tranne quando l'indirizzo è bloccato per troppi tentativi: allora c'è una sola riga
+all'inizio del blocco. Il link e il token non finiscono mai nel
+registro.
 
 ## Il registro attività
 
@@ -368,13 +483,22 @@ Le azioni delle vendite nell'elenco «Azione»:
 | `sale.trashed` | Una vendita è andata nel cestino. |
 | `sale.restored` | Una vendita è stata ripristinata dal cestino. |
 | `sale.purged` | Una vendita è stata eliminata per sempre (con l'impronta e l'ora del backup che lo ha permesso). |
+| `sale.public_viewed` | Qualcuno ha aperto la pagina della garanzia con il QR o il link (una riga ogni 15 minuti per revisione e indirizzo). |
+| `sale.public_access_denied` | Qualcuno ha aperto un link della garanzia che dà «Documento non disponibile». |
+| `sale.public_photo_viewed` | Qualcuno ha aperto una foto dalla pagina della garanzia (una riga ogni 15 minuti). |
+| `sale.public_photo_denied` | Una foto della pagina della garanzia ha dato «Documento non disponibile». |
+| `sale.legacy_public_viewed` | Qualcuno ha aperto la garanzia con un QR del vecchio programma delle garanzie. |
+| `sale.legacy_public_denied` | Un QR del vecchio programma delle garanzie ha dato «Documento non disponibile». |
 
 ## Da sapere
 
 - **Il link si copia subito**, all'emissione e a ogni correzione: dopo non si rivede più.
 - **Il token è la chiave della garanzia**: serve per ristampare e apre la pagina dell'acquirente. Si conserva come una
   password.
-- **Una correzione non riscrive niente**: aggiunge una revisione. I QR già spediti continuano a funzionare.
+- **Una correzione non riscrive niente**: aggiunge una revisione. I QR già spediti continuano ad aprire la loro
+  versione, con «Versione sostituita» e il collegamento alla più recente; un link revocato o scaduto resta spento.
 - **Una revoca non si annulla**; un'eliminazione nemmeno. Una chiusura sì: il titolare la riapre.
-- **Nel cestino il QR del pacco non apre la garanzia**; torna a funzionare con il ripristino.
+- **Nel cestino il QR del pacco non apre la garanzia**; torna a funzionare con il ripristino, se il suo link non è
+  revocato o scaduto.
+- **Il link della garanzia dura due anni dopo la fine della garanzia**: dopo, la pagina dell'acquirente non si apre più.
 - **I numeri V-AAAA-NNNN non si riusano mai**, nemmeno dopo un'emissione non riuscita o un'eliminazione.

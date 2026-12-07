@@ -14,8 +14,8 @@ per altri capitoli è nelle sezioni «Oreficerie, per i capitoli 01, 02 e 07», 
 la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
 della sezione «Backup: figure mancanti». Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
 sono passati nel capitolo 12 con la slice 146; restano le figure della sezione «Cestino e conservazione: figure
-mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160; resta la sezione «Vendite: la
-pagina della garanzia (T4.13)».
+mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160, la pagina della garanzia
+(T4.13, slice 161–167b) con la slice 168; restano le figure della sezione «Vendite: figure mancanti».
 
 ## Numero della busta ed etichette *(da fare: messaggi; capitoli 01 e 02)*
 
@@ -508,26 +508,15 @@ avrà; intanto il capitolo le descrive a parole.
 Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
 del browser e non si fotografano: il capitolo le cita.
 
-## Vendite: la pagina della garanzia (T4.13) *(capitolo 13 «Vendite con garanzia»)*
-
-Il capitolo 13 (slice 160) spiega le vendite dal lato del negozio. Resta da scrivere, quando la T4.13 porta le pagine
-pubbliche, cosa vede l'acquirente aprendo il QR o il link della garanzia: una revisione valida, una «sostituita» con la
-«versione aggiornata», una vendita chiusa (reso, rimborso, annullamento), un link revocato, una vendita nel cestino o
-eliminata, un vecchio QR del programma di prima. Il capitolo per ora dice solo che la pagina «sarà spiegata in questo
-capitolo quando sarà pronta».
-
-- **Ricontrollare alla T4.13** le frasi del capitolo 13 e del glossario che parlano della pagina pubblica, scritte
-  prima che esista nel Go: il QR «apre la pagina della garanzia» (introduzione, «Il token»); «quello lo dice la pagina
-  del QR» (documento di cortesia); nel cestino «il QR del pacco non apre la garanzia» e, ripristinando, «con il suo QR
-  di nuovo attivo»; «Il QR del pacco e ogni link della vendita non funzioneranno mai più» (eliminazione); le revisioni
-  «sostituite» il cui QR continua a funzionare (correzione, «Da sapere»); nel glossario Cestino, Link della garanzia,
-  Revisione, Revoca del link, Token.
+## Vendite: figure mancanti (slice 160 e 168) *(capitolo 13)*
 
 Figure del capitolo 13 che restano a parole (il banco non le prepara, o non servono): la riga del cestino con
 «Finestra scaduta» e «Elimina definitivamente» per una vendita (come per le buste del capitolo 12: sul banco la
 vendita buttata ha ancora tutti i giorni); il modulo della correzione (gli stessi campi della bozza, senza le note
-interne); una revisione revocata; il foglio del documento di cortesia (è un PDF, non una pagina); le domande di
-conferma, che sono finestre del browser.
+interne); una revisione revocata e l'avviso sopra «Revoca link» della revisione più recente; il foglio del documento di
+cortesia (è un PDF, non una pagina); la pagina aperta da un QR del vecchio programma delle garanzie («…/g/…»: è la
+stessa pagina della revisione più recente, senza «Versione sostituita»); le domande di conferma, che sono finestre del
+browser.
 
 ## Accesso (T1, da recuperare)
 

@@ -426,6 +426,10 @@ let venditaManuale = null;
 let venditaEmessa = false;
 let venditaChiusa = false;
 let secondaBozza = false;
+let venditaNelCestino = false;
+// tokenManuale è il token vero della vendita del manuale, letto prima di riscrivere il link: resta qui, mai in una foto o
+// in un messaggio. Serve a garanzia-rifiuto (la vendita è nel cestino).
+let tokenManuale = null;
 
 // compilaVendita scrive i campi del modulo della vendita (#sale-form) che la voce ha; la garanzia resta quella già
 // scritta (24 mesi).
@@ -479,6 +483,72 @@ async function preparaVenditaChiusa(page, base) {
   await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
   venditaChiusa = true;
   return id;
+}
+
+// --- capitolo 13, cosa vede l'acquirente (slice 168) --------------------------------------------
+// La pagina pubblica della garanzia /w/<token> (sul Go con l'indirizzo pubblico, che la serve sulla sua origine come nello
+// scenario garanzia-pubblica di banco.mjs). Una vendita sua, la «vendita della garanzia», con due foto, emessa e corretta
+// una volta (Revisione 1 sostituita, Revisione 2 la più recente), chiusa con «Reso» da garanzia-chiusa; una seconda
+// vendita del 10/01/2025 con 12 mesi per la striscia gialla (garanzia finita il 10/01/2026; il link vale fino al
+// 10/01/2028, poi la pagina è il rifiuto e la data va spostata). La striscia verde vale fino al 15/03/2028. I token si
+// leggono dal link mostrato una volta e restano qui: non vanno mai in una foto né in un messaggio d'errore. Le ricette
+// girano dopo vendite-cestino: il registro e il cestino delle figure 13.1 e 13.8 non vedono queste vendite.
+const VENDITA_GARANZIA = {data: '2026-03-15', canale: 'eBay', articolo: 'Bracciale in oro bianco a maglia veneziana',
+  matricola: 'MAN-0002', prezzo: '220', acquirente: 'Terzo acquirente del manuale'};
+const ARTICOLO_CORRETTO = 'Bracciale in oro bianco a maglia veneziana, 19 cm';
+const VENDITA_SCADUTA = {data: '2025-01-10', canale: 'Subito', articolo: 'Orecchini in argento con perla',
+  acquirente: 'Quarto acquirente del manuale', mesi: '12'};
+let garanzia = null; // {id, vecchio, nuovo}: i token della Revisione 1 e della 2
+let garanziaChiusa = false;
+let tokenScaduta = null;
+
+// tokenDelLink dà il token (l'ultimo pezzo dopo /w/) di un link mostrato una volta.
+function tokenDelLink(link) {
+  const m = String(link || '').match(/\/w\/([A-Za-z0-9_-]{43})$/);
+  if (!m) throw new Error('link mostrato di forma diversa');
+  return m[1];
+}
+
+// emettiEToken salva la bozza della vendita v (con le foto date), la emette (la domanda si accetta) e dà id e token.
+async function emettiEToken(page, base, v, fotoBozza) {
+  await vai(page, base, '/sales/nuova');
+  await compilaVendita(page, v);
+  if (v.mesi) await page.locator('#sale_warranty_months').fill(v.mesi);
+  await Promise.all([page.waitForURL(u => /^\/sales\/\d+$/.test(u.pathname)), page.locator('#sale-form button[type=submit]').click()]);
+  await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
+  const id = Number(new URL(page.url()).pathname.split('/').pop());
+  for (const [nome, seme] of fotoBozza) {
+    await vai(page, base, `/sales/${id}`);
+    await page.locator('#photo-form input[type=file]').setInputFiles([foto(nome, seme)]);
+    await page.locator('#photo-form button[type=submit]').click();
+    await page.locator('#flash-info, .flash-info', {hasText: 'Foto salvata.'}).first().waitFor();
+  }
+  await vai(page, base, `/sales/${id}`);
+  page.once('dialog', d => d.accept());
+  await page.locator('#issue-sale').click();
+  await page.locator('#issued-public-link a').waitFor();
+  return {id, token: tokenDelLink(await page.locator('#issued-public-link a').getAttribute('href'))};
+}
+
+// preparaGaranzia emette la vendita della garanzia e la corregge una volta (la descrizione cambia): dà id e i due token.
+async function preparaGaranzia(page, base) {
+  if (garanzia) return garanzia;
+  const {id, token} = await emettiEToken(page, base, VENDITA_GARANZIA, [['bracciale-fronte.png', 3], ['bracciale-chiusura.png', 5]]);
+  await vai(page, base, `/sales/${id}`);
+  await page.locator('#sale_item_description').fill(ARTICOLO_CORRETTO);
+  page.once('dialog', d => d.accept());
+  await page.locator('#sale-form button', {hasText: 'Emetti correzione'}).click();
+  await page.locator('#issued-public-link a').waitFor();
+  garanzia = {id, vecchio: token, nuovo: tokenDelLink(await page.locator('#issued-public-link a').getAttribute('href'))};
+  return garanzia;
+}
+
+// paginaGaranzia apre la pagina pubblica del token e aspetta le foto (caricate subito: sulla pagina sono «lazy»).
+async function paginaGaranzia(page, base, token) {
+  await vai(page, base, `/w/${token}`);
+  await page.locator('#public-warranty').waitFor();
+  await page.evaluate(() => document.querySelectorAll('#public-photos img').forEach(i => { i.loading = 'eager'; }));
+  await immaginiCaricate(page, '#public-photos img');
 }
 
 // --- ricette --------------------------------------------------------------------------------
@@ -856,6 +926,7 @@ const RICETTE = {
     await page.locator('#issue-sale').click();
     await page.locator('#issued-public-link a').waitFor();
     venditaEmessa = true;
+    tokenManuale = tokenDelLink(await page.locator('#issued-public-link a').getAttribute('href'));
     await page.locator('#issued-public-link a').evaluate((a, link) => { a.href = link; a.textContent = link; }, LINK_MANUALE);
   },
   // La scheda emessa ricaricata (il link non c'è più), del titolare: «Chiudi vendita e disattiva garanzia» con la data
@@ -895,9 +966,54 @@ const RICETTE = {
     page.once('dialog', d => d.accept());
     await Promise.all([page.waitForURL(u => u.pathname === '/sales'), page.locator('#trash-sale').click()]);
     await page.locator('#flash-info, .flash-info', {hasText: 'Vendita spostata nel cestino.'}).first().waitFor();
+    venditaNelCestino = true;
     await vai(page, base, '/cestino');
     await page.locator(`#trash-sale-${id}`).waitFor();
     await fissaOra(page, 'main');
+  },
+  // --- capitolo 13, cosa vede l'acquirente (slice 168): pagine pubbliche /w/, sul Go con l'indirizzo pubblico ---
+  // La revisione più recente (Revisione 2) della vendita della garanzia: striscia verde, foto, condizioni, contatti.
+  'garanzia-valida': async (page, {base}) => {
+    const g = await preparaGaranzia(page, base);
+    await paginaGaranzia(page, base, g.nuovo);
+  },
+  // La Revisione 1 dopo la correzione: «Versione sostituita» e «Consulta la versione corrente».
+  'garanzia-sostituita': async (page, {base}) => {
+    const g = await preparaGaranzia(page, base);
+    await paginaGaranzia(page, base, g.vecchio);
+    await page.locator('#replaced-notice a').waitFor();
+  },
+  // La striscia gialla: la vendita del 10/01/2025 con 12 mesi, emessa qui (una volta per giro).
+  'garanzia-terminata': async (page, {base}) => {
+    if (!tokenScaduta) tokenScaduta = (await emettiEToken(page, base, VENDITA_SCADUTA, [])).token;
+    await paginaGaranzia(page, base, tokenScaduta);
+    await page.locator('#sale-public-banner.garanzia-terminata').waitFor();
+  },
+  // La striscia rossa: la vendita della garanzia chiusa con «Reso» (la domanda si accetta), vista dalla Revisione 2.
+  'garanzia-chiusa': async (page, {base}) => {
+    const g = await preparaGaranzia(page, base);
+    if (!garanziaChiusa) {
+      await vai(page, base, `/sales/${g.id}`);
+      await page.locator('#closure_operation').selectOption('return');
+      await page.locator('#closure_closed_on').fill(GIORNO_CHIUSURA);
+      await page.locator('#closure_reason').fill('Il bracciale è tornato indietro: era troppo lungo.');
+      page.once('dialog', d => d.accept());
+      await page.locator('#close-form button[type=submit]').click();
+      await page.locator('#flash-info, .flash-info', {hasText: 'Vendita salvata.'}).first().waitFor();
+      garanziaChiusa = true;
+    }
+    await paginaGaranzia(page, base, g.nuovo);
+    await page.locator('#sale-public-banner.garanzia-non-attiva').waitFor();
+  },
+  // Il rifiuto «Documento non disponibile»: il link della vendita del manuale, nel cestino da vendite-cestino. La pagina
+  // è il solo testo (un 404 senza tipo): si fotografa solo la cima della finestra, alta 100 px CSS (200 px nel PNG), perché il
+  // resto è bianco (coordinatore, 07/12/2026, dopo il controllo a occhio di Stefano).
+  'garanzia-rifiuto': async (page, {base}) => {
+    if (!tokenManuale || !venditaNelCestino) throw new Error('la vendita del manuale non è nel cestino (ricette vendita-emessa e vendite-cestino)');
+    const r = await page.goto(`${base}/w/${tokenManuale}`);
+    if (r.status() !== 404) throw new Error(`rifiuto atteso, risposta ${r.status()}`);
+    await page.waitForFunction(() => !!document.body && document.body.innerText.includes('Documento non disponibile'));
+    await page.setViewportSize({width: page.viewportSize().width, height: 100});
   },
   // «Assistente e dettatura» come la prepara chi installa: i due servizi sulla stessa macchina (127.0.0.1) con una chiave
   // inventata, salvata (la casella resta vuota), e qualche parola del negozio. Per ultima: dopo, il dettato non risponde più.
@@ -926,7 +1042,8 @@ const CON_FOTOCAMERE = new Set(['fotocamera']);
 // Le ricette che girano sul Go con l'indirizzo pubblico ($GO_TELEGRAM_URL), con il loro accesso: le vendite del
 // capitolo 13 (senza indirizzo_pubblico il Go non emette, D-145).
 const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-foto-modulo', 'vendita-emessa',
-  'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino']);
+  'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino',
+  'garanzia-valida', 'garanzia-sostituita', 'garanzia-terminata', 'garanzia-chiusa', 'garanzia-rifiuto']);
 
 // --- giro -----------------------------------------------------------------------------------
 
@@ -960,7 +1077,8 @@ async function main() {
         console.log('fatta', s.file);
       } catch (e) {
         errori++;
-        console.log('ERRORE', s.file, `(${s.ricetta})`, e && e.name, String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>'));
+        console.log('ERRORE', s.file, `(${s.ricetta})`, e && e.name, String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>')
+          .replace(/\/w\/[A-Za-z0-9_-]{43}/g, '/w/<token>'));
       } finally {
         await ctx.close().catch(() => {});
       }

@@ -41,7 +41,7 @@ sceglie con i pulsanti sotto ogni foto.
 **Cestino («🗑 Cestino»).** La pagina del menu ☰ dove vanno le buste e le vendite buttate con «🗑 Sposta nel cestino».
 Una busta nel cestino sparisce dalla lista, dalla ricerca e dai contatori, ma è intera: si ripristina con «↩ Ripristina»
 finché il titolare non la elimina per sempre (capitolo 12). Una vendita nel cestino sparisce dal registro e il suo QR
-non apre la garanzia; solo il titolare la ripristina (capitolo 13).
+non apre la garanzia (l'acquirente vede solo «Documento non disponibile»); solo il titolare la ripristina (capitolo 13).
 
 **Chiave dei backup.** La chiave che apre i backup: una riga che comincia con «AGE-SECRET-KEY-». Il programma la
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
@@ -172,7 +172,8 @@ dell'oreficeria, senza accesso. Funziona solo dopo «📤 Chiudi e invia» (capi
 
 **Link della garanzia.** L'indirizzo, nella forma «…/w/…», che apre la pagina della garanzia di una revisione per
 l'acquirente: è quello del QR del documento di cortesia. Si vede **una volta sola**, subito dopo l'emissione o la
-correzione, e va copiato subito (capitolo 13).
+correzione, e va copiato subito. Vale fino a due anni dopo la fine della garanzia; un link revocato, scaduto o di una
+vendita nel cestino mostra solo «Documento non disponibile» (capitolo 13).
 
 **Lista («🏠 Lista»).** Il pulsante in basso a destra nelle pagine di GestRip che riporta alla pagina
 iniziale. La pagina di firma non ce l'ha.
@@ -200,6 +201,11 @@ chiave=valore, per esempio «Darkness=8».
 
 **Oreficeria.** Un'altra oreficeria che porta oggetti da riparare al negozio: una voce dell'anagrafica
 con un nome e, se serve, un numero WhatsApp. Non si elimina, si può rinominare (capitolo 9).
+
+**Pagina della garanzia («Certificato di garanzia»).** La pagina che l'acquirente apre con il QR del documento di
+cortesia, senza password: l'oggetto, le foto, le condizioni, i contatti del negozio e una striscia verde (garanzia
+valida), gialla (garanzia finita) o rossa (vendita resa, rimborsata o annullata). Una revisione vecchia porta
+«Versione sostituita» (capitolo 13).
 
 **Parole di questo negozio.** Le parole che aiutano la trascrizione della voce dettata: marche, cognomi,
 fornitori, una per riga o separate da virgola, al massimo 2000 caratteri una volta unite. Le scrive il titolare
@@ -242,10 +248,13 @@ delle foto (capitolo 12).
 
 **Revisione.** Una versione del documento di una vendita. All'emissione nasce la Revisione 1; ogni correzione del
 titolare ne aggiunge una nuova (2, 3…) con lo stesso numero, le stesse foto e un link nuovo. Una revisione emessa non
-cambia più; quelle vecchie restano «sostituite» e il loro QR continua a funzionare (capitolo 13).
+cambia più; quelle vecchie restano «sostituite»: il loro QR continua ad aprirle, con «Versione sostituita» e il
+collegamento alla più recente, se il loro link non è revocato o scaduto (capitolo 13).
 
 **Revoca del link.** Lo spegnimento, deciso dal titolare con un motivo, del link di una revisione: il QR stampato di
-quella revisione smette di aprire il documento. Non si annulla; per un link nuovo si emette una correzione (capitolo
+quella revisione smette di aprire il documento e mostra solo «Documento non disponibile». Se è la revisione più recente,
+smettono di funzionare anche «Consulta la versione corrente» sugli altri QR della vendita e il QR del vecchio programma
+delle garanzie, finché non si emette una correzione. Non si annulla; per un link nuovo si emette una correzione (capitolo
 13).
 
 **Ricevuta.** Il foglio di 80 mm di larghezza da dare al cliente quando lascia l'oggetto.
