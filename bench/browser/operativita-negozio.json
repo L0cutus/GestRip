@@ -1,0 +1,83 @@
+{
+  "nome": "operativita-negozio",
+  "inventario": [
+    "ADM-03"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.titolo": "Impostazioni del negozio",
+      "pagina.etichette": "Giorni della finestra «in scadenza» | Mostra in home le buste pronte | Mostra in home le buste consegnate | Dimensione delle foto nella galleria",
+      "pagina.campi": "operator[due_days]:number 1- | operator[show_ready]:hidden | operator[show_ready]:checkbox | operator[show_delivered]:hidden | operator[show_delivered]:checkbox | operator[gallery_size]:select-one",
+      "pagina.opzioni": "S:Piccole | M:Medie | L:Grandi"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.titolo": "Impostazioni del negozio",
+      "pagina.etichette": "Giorni della finestra «in scadenza» | Mostra in home le buste pronte | Mostra in home le buste consegnate | Dimensione delle foto nella galleria",
+      "pagina.campi": "operator[due_days]:number 1- | operator[show_ready]:hidden | operator[show_ready]:checkbox | operator[show_delivered]:hidden | operator[show_delivered]:checkbox | operator[gallery_size]:select-one",
+      "pagina.opzioni": "S:Piccole | M:Medie | L:Grandi"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.titolo": "Impostazioni del negozio",
+        "pagina.etichette": "Giorni della finestra «in scadenza» | Mostra in home le buste pronte | Mostra in home le buste consegnate | Dimensione delle foto nella galleria",
+        "pagina.campi": "operator[due_days]:number 1- | operator[show_ready]:hidden | operator[show_ready]:checkbox | operator[show_delivered]:hidden | operator[show_delivered]:checkbox | operator[gallery_size]:select-one",
+        "pagina.opzioni": "S:Piccole | M:Medie | L:Grandi",
+        "originale.campi": "{\"giorni\":\"12\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"M\"}",
+        "zero.errore": "(nessuno)",
+        "zero.campi": "{\"giorni\":\"1\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "oltre.errore": "(nessuno)",
+        "oltre.campi": "{\"giorni\":\"365\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "testo.errore": "(nessuno)",
+        "testo.campi": "{\"giorni\":\"7\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "mancante.errore": "(nessuno)",
+        "mancante.campi": "{\"giorni\":\"20\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"L\"}",
+        "galleria-x.errore": "(nessuno)",
+        "galleria-x.campi": "{\"giorni\":\"20\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"M\"}",
+        "ripristino.errore": "(nessuno)",
+        "ripristino.fatto": "true",
+        "ripristino.campi": "{\"giorni\":\"12\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"M\"}",
+        "ripristino.uguale": "true",
+        "registro.settings-operator-updated": "6"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "pagina.titolo": "Impostazioni del negozio",
+        "pagina.etichette": "Giorni della finestra «in scadenza» | Mostra in home le buste pronte | Mostra in home le buste consegnate | Dimensione delle foto nella galleria",
+        "pagina.campi": "operator[due_days]:number 1- | operator[show_ready]:hidden | operator[show_ready]:checkbox | operator[show_delivered]:hidden | operator[show_delivered]:checkbox | operator[gallery_size]:select-one",
+        "pagina.opzioni": "S:Piccole | M:Medie | L:Grandi",
+        "originale.campi": "{\"giorni\":\"12\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"M\"}",
+        "zero.errore": "(nessuno)",
+        "zero.campi": "{\"giorni\":\"1\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "oltre.errore": "(nessuno)",
+        "oltre.campi": "{\"giorni\":\"365\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "testo.errore": "(nessuno)",
+        "testo.campi": "{\"giorni\":\"7\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"S\"}",
+        "mancante.errore": "(nessuno)",
+        "mancante.campi": "{\"giorni\":\"20\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"L\"}",
+        "galleria-x.errore": "(nessuno)",
+        "galleria-x.campi": "{\"giorni\":\"20\",\"pronte\":true,\"consegnate\":true,\"galleria\":\"M\"}",
+        "ripristino.errore": "(nessuno)",
+        "ripristino.fatto": "true",
+        "ripristino.campi": "{\"giorni\":\"12\",\"pronte\":true,\"consegnate\":false,\"galleria\":\"M\"}",
+        "ripristino.uguale": "true",
+        "registro.settings-operator-updated": "6"
+      }
+    }
+  }
+}

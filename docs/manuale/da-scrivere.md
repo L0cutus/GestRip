@@ -466,12 +466,17 @@ clienti, un messaggio per email e per Telegram, secondo i canali accesi. Sono tr
   dice che il riquadro «avvisami via email» della pagina del cliente non compare, che l'email di pronta non
   parte, e cosa scrivere nel file di configurazione.
 
-## Galleria (slice 057) *(da fare: impostazioni)*
+## Operatività e galleria (slice 057 e 169, D-164) *(per il capitolo 14 Amministrazione)*
 
-- La grandezza delle foto della galleria (piccola, media, grande) si sceglie nelle impostazioni del
-  negozio *(da fare: la pagina delle impostazioni del Go non la ha ancora; oggi vale quella portata
-  dallo standalone con l'import, media se non c'è)*. Il capitolo 06 dice solo che è un'impostazione
-  del negozio.
+- Impostazioni › «Negozio», sezione «Operatività» (solo il titolare): «Giorni della finestra «in scadenza»», «Mostra in
+  home le buste pronte», «Mostra in home le buste consegnate» e «Dimensione delle foto nella galleria» (Piccole, Medie,
+  Grandi), poi «Salva operatività» e il messaggio «Impostazioni di operatività salvate.».
+- I due interruttori tolgono le righe dalla home solo quando non è attivo nessun filtro; i contatori restano sempre
+  completi, e toccare un riquadro le riporta in lista (capitolo 06).
+- I giorni vanno da 1 a 365: un numero più piccolo diventa 1, uno più grande 365, un testo che non è un numero 7. La
+  pagina, dopo il salvataggio, mostra il valore tenuto. Senza niente di salvato: 7 giorni, tutte e due accese, foto medie;
+  dopo l'import valgono quelle dello standalone.
+- La grandezza delle foto della galleria (capitolo 06) si sceglie qui.
 
 ## Import dallo standalone (slice 057, per il capitolo dell'amministrazione)
 

@@ -4386,5 +4386,112 @@
     "standalone": "È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
     "go": "Questa è la versione più recente del documento. Se revochi il suo link, smettono di funzionare anche il collegamento \"versione aggiornata\" che l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita viene da lì. Tornano a funzionare quando emetti una correzione.",
     "motivo": "D-159 (Stefano, 05/12/2026, risposta A del piano T4.13; slice 167): l'avviso sopra «Revoca link» della revisione corrente è scritto a parole, senza i percorsi tecnici; lo standalone cita «(/w/…/current)» e «i vecchi QR /g/»"
+  },
+  {
+    "id": "D-164",
+    "scenario": "negozio-operativita",
+    "passo": 2,
+    "campo": "testo:Operatività",
+    "standalone": "assente",
+    "go": "presente",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "scenario": "negozio-operativita",
+    "passo": 2,
+    "campo": "testo:non è attivo nessun",
+    "standalone": "assente",
+    "go": "presente",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "scenario": "negozio-operativita",
+    "passo": 2,
+    "campo": "visibile:operator-form/button",
+    "standalone": "Salva operativita",
+    "go": "Salva operatività",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 0,
+    "campo": "pagina.sezione",
+    "standalone": "Operativita",
+    "go": "Operatività",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 0,
+    "campo": "pagina.frase",
+    "standalone": "I due interruttori tolgono le righe dalla home soltanto quando non e' attivo nessun filtro. I contatori restano sempre completi, e seguire una card li riporta in lista.",
+    "go": "I due interruttori tolgono le righe dalla home soltanto quando non è attivo nessun filtro. I contatori restano sempre completi, e seguire una card li riporta in lista.",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 0,
+    "campo": "pagina.pulsante",
+    "standalone": "Salva operativita",
+    "go": "Salva operatività",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 0,
+    "campo": "zero.messaggio",
+    "standalone": "Impostazioni di operativita salvate.",
+    "go": "Impostazioni di operatività salvate.",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 1,
+    "campo": "pagina.sezione",
+    "standalone": "Operativita",
+    "go": "Operatività",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 1,
+    "campo": "pagina.frase",
+    "standalone": "I due interruttori tolgono le righe dalla home soltanto quando non e' attivo nessun filtro. I contatori restano sempre completi, e seguire una card li riporta in lista.",
+    "go": "I due interruttori tolgono le righe dalla home soltanto quando non è attivo nessun filtro. I contatori restano sempre completi, e seguire una card li riporta in lista.",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 1,
+    "campo": "pagina.pulsante",
+    "standalone": "Salva operativita",
+    "go": "Salva operatività",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
+  },
+  {
+    "id": "D-164",
+    "livello": "browser",
+    "scenario": "operativita-negozio",
+    "passo": 1,
+    "campo": "zero.messaggio",
+    "standalone": "Impostazioni di operativita salvate.",
+    "go": "Impostazioni di operatività salvate.",
+    "motivo": "D-164 (Stefano, 07/12/2026, risposta C del piano T4.15; slice 169): la sezione «Operatività» di /settings/shop ha gli accenti nel Go («Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività salvate.»); lo standalone scrive «Operativita», «non e' attivo», «Salva operativita», «Impostazioni di operativita salvate.»"
   }
 ]

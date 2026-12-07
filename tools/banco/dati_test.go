@@ -180,7 +180,9 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 	// caselle «Attivo» dei lavori (scenario promemoria, slice 100: spente nei dati importati, accese sul database vuoto)
 	// e la «Stima tempi» delle schede (scenario scheda-stima, slice 101: le buste 1, 5, 10, 24, 2 e 34 della catena) e la
 	// raccolta dei dettati della pagina dell'assistente (scenario assistente-raccolta, slice 114: accesa con una busta nel
-	// lotto dal comando banco con i dati, spenta e senza lotto sul database vuoto): cambia solo ciò che serve.
+	// lotto dal comando banco con i dati, spenta e senza lotto sul database vuoto) e l'operatività della pagina del negozio
+	// (scenario negozio-operativita, slice 169: 12 giorni e le consegnate spente della semina della home): cambia solo ciò
+	// che serve.
 	for _, s := range ss {
 		for i, q := range s.Passi {
 			if len(q.AttesoDati) > 0 && (s.Nome != "utenti" || i != 2) && (s.Nome != "promemoria" || i != 2) &&
@@ -199,7 +201,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					s.Nome != "home-galleria" ||
 					!strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/cerca?")) &&
 				(s.Nome != "anagrafiche" && s.Nome != "anagrafiche-dipendente" || q.Percorso != "/settings/anagrafiche") &&
-				(s.Nome != "negozio" || q.Percorso != "/settings/shop") &&
+				(s.Nome != "negozio" && s.Nome != "negozio-operativita" || q.Percorso != "/settings/shop") &&
 				(s.Nome != "assistente-raccolta" || q.Percorso != "/settings/assistente") &&
 				(s.Nome != "lotti" && s.Nome != "lotti-dipendente" || q.Percorso != "/ready-lots") &&
 				(s.Nome != "lotto-pagina" || q.Percorso != "/ready-lots/1") &&

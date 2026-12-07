@@ -482,6 +482,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"anagrafica-oreficerie": {"ORE-01", "ORE-02", "ORE-03"},
 		"profilo-negozio":       {"ADM-02"},
 		"stima-negozio":         {"ADM-04", "RIP-H-55"},
+		"operativita-negozio":   {"ADM-03"},
 		"lotti-apertura":        {"ORE-04", "ORE-05"},
 		"lotti-buste":           {"ORE-06", "ORE-08", "ORE-09"},
 		"lotti-invio":           {"ORE-10"},
@@ -594,6 +595,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"stima-negozio": {"originale.campi": `{"acceso":false,"min":"7","max":"8"}`, "fuori.campi": `{"acceso":true,"min":"0","max":"90"}`,
 			"invertiti.campi": `{"acceso":true,"min":"30","max":"30"}`, "testo.campi": `{"acceso":true,"min":"7","max":"8"}`,
 			"accesa.campi": `{"acceso":true,"min":"10","max":"12"}`, "ripristino.uguale": "true", "registro.settings-estimate-updated": "7"},
+		// L'operatività della home (slice 169): cinque salvataggi con i valori limite (giorni 0 e 366, «7abc», la casella delle
+		// consegnate non mandata, «X» per la galleria) e, alla fine, le impostazioni della semina della home rimesse com'erano
+		// (le altre attese, per vista, sono in bench/browser/operativita-negozio.json).
+		"operativita-negozio": {"originale.campi": `{"giorni":"12","pronte":true,"consegnate":false,"galleria":"M"}`,
+			"zero.campi": `{"giorni":"1","pronte":true,"consegnate":true,"galleria":"S"}`, "oltre.campi": `{"giorni":"365","pronte":true,"consegnate":true,"galleria":"S"}`,
+			"testo.campi": `{"giorni":"7","pronte":true,"consegnate":true,"galleria":"S"}`, "mancante.campi": `{"giorni":"20","pronte":true,"consegnate":false,"galleria":"L"}`,
+			"galleria-x.campi": `{"giorni":"20","pronte":true,"consegnate":true,"galleria":"M"}`, "ripristino.uguale": "true",
+			"registro.settings-operator-updated": "6"},
 		// I lotti d'avviso (slice 088): i rifiuti dell'apertura, l'apertura su un'oreficeria dello scenario e la ripresa dello
 		// stesso lotto, una riga ready_lot.opened per vista (le altre attese, per vista, sono in bench/browser/lotti-apertura.json).
 		"lotti-apertura": {"senza-scelta.errore": "Seleziona un'oreficeria.", "negozio.errore": "Non si può creare un avviso per l'oreficeria principale.",
@@ -842,6 +851,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 				}
 				continue
 			}
+			// L'operatività (slice 169) sul vuoto guarda solo la pagina: salvare scriverebbe le quattro righe, che non si tolgono.
+			if nome == "operativita-negozio" {
+				if vuoto["pagina.titolo"] != "Impostazioni del negozio" || vuoto["pagina.opzioni"] != "S:Piccole | M:Medie | L:Grandi" ||
+					vuoto["zero.campi"] != "" || vuoto["ripristino.uguale"] != "" {
+					t.Errorf("%s %s: senza dati lo scenario non guarda solo la pagina: %v", nome, vista, vuoto)
+				}
+				continue
+			}
 			// sessioni-rientro (slice 080) crea la sua busta: sul vuoto guarda solo la lista delle consegne.
 			if nome == "sessioni-rientro" {
 				if vuoto["vuoto.nessuno"] != "Nessun artigiano in anagrafica. Aggiungine uno" {
@@ -1045,6 +1062,14 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-159 vendite-revoca-link[%d] modulo.avviso=%s/%s", p,
 			"È la revisione corrente: revocandola smettono di funzionare anche le pagine «versione aggiornata» (/w/…/current) dei QR di questa vendita, finché non ne emetti una nuova revisione, e i vecchi QR /g/.",
 			avvisoRevocaCorrenteD159))
+	}
+	// D-164 (slice 169, Stefano 07/12/2026, risposta C del piano T4.15): gli accenti della sezione «Operatività».
+	const fraseOperativita = "I due interruttori tolgono le righe dalla home soltanto quando non %s attivo nessun filtro. I contatori restano sempre completi, e seguire una card li riporta in lista."
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-164 operativita-negozio[%d] pagina.sezione=Operativita/Operatività", p),
+			fmt.Sprintf("D-164 operativita-negozio[%d] pagina.frase=%s/%s", p, fmt.Sprintf(fraseOperativita, "e'"), fmt.Sprintf(fraseOperativita, "è")),
+			fmt.Sprintf("D-164 operativita-negozio[%d] pagina.pulsante=Salva operativita/Salva operatività", p),
+			fmt.Sprintf("D-164 operativita-negozio[%d] zero.messaggio=Impostazioni di operativita salvate./Impostazioni di operatività salvate.", p))
 	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)

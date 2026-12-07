@@ -2,6 +2,7 @@
   "nome": "negozio-dipendente",
   "inventario": [
     "ADM-02",
+    "ADM-03",
     "ADM-04"
   ],
   "passi": [

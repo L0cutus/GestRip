@@ -5272,6 +5272,99 @@ async function stimaNegozio(page, {base, app, vista, dati}, o) {
   o['registro.settings-estimate-updated'] = String((await registro()) - prima);
 }
 
+// operativita-negozio (slice 169): la sezione «Operatività» di /settings/shop (ADM-03), nelle due app. Sul database vuoto solo
+// la pagina (salvare scriverebbe le quattro righe, che non si possono togliere dalla pagina). Con i dati le impostazioni di
+// partenza sono quelle della semina della home (home.go: 12 giorni, pronte sì, consegnate no, foto medie) e lo scenario le
+// CAMBIA: per vista cinque salvataggi con i valori limite (giorni 0 e 366, «7abc», la casella delle consegnate tolta dal modulo
+// con il suo nascosto, cioè non mandata, e «X» per la galleria, un'opzione aggiunta alla tendina), poi RIMETTE I VALORI DI
+// PARTENZA. Le leggono la home e la galleria (scenari home*, galleria*, che girano prima o trovano i valori rimessi). Se un passo
+// cade, il ripristino gira lo stesso (finally). Le righe settings.operator_updated si contano prima e dopo: sei per vista. Il
+// browser rifiuta 0 («min» del campo): il modulo si invia con la convalida spenta (noValidate); «7abc» si scrive dopo aver
+// cambiato il tipo del campo in «text». Il messaggio di riuscita ha l'accento solo nel Go (D-164): lo si aspetta per app.
+async function operativitaNegozio(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  const pagina = async () => {
+    await page.goto(`${base}/settings/shop`);
+    await pronta(page, app);
+  };
+  const salvata = app === 'go' ? 'Impostazioni di operatività salvate.' : 'Impostazioni di operativita salvate.';
+  const leggiCampi = async () => JSON.stringify({giorni: await page.locator('#operator_due_days').inputValue(),
+    pronte: await page.locator('#operator_show_ready').isChecked(), consegnate: await page.locator('#operator_show_delivered').isChecked(),
+    galleria: await page.locator('#operator_gallery_size').inputValue()});
+  const registro = async () => {
+    const n = await contaRegistro(page, base, 'settings.operator_updated');
+    await pronta(page, app);
+    return n;
+  };
+  // salva scrive il modulo senza la convalida del browser: giorni (come testo se comeTesto), le due caselle (null = la casella
+  // e il suo nascosto tolti dal modulo), la galleria (un valore che la tendina non ha si aggiunge come opzione); dice il
+  // messaggio dopo l'invio.
+  const salva = async ({giorni, pronte, consegnate, galleria, comeTesto = false}) => {
+    await pagina();
+    await page.locator('#operator-form').evaluate((f, {comeTesto, togli, galleria}) => {
+      f.noValidate = true;
+      if (comeTesto) document.getElementById('operator_due_days').type = 'text';
+      if (togli) for (const e of f.querySelectorAll('[name="operator[show_delivered]"]')) e.remove();
+      const sel = document.getElementById('operator_gallery_size');
+      if (![...sel.options].some(x => x.value === galleria)) sel.add(new Option(galleria, galleria));
+    }, {comeTesto, togli: consegnate === null, galleria});
+    await page.locator('#operator_due_days').fill(giorni);
+    await page.locator('#operator_show_ready').setChecked(pronte);
+    if (consegnate !== null) await page.locator('#operator_show_delivered').setChecked(consegnate);
+    await page.locator('#operator_gallery_size').selectOption(galleria);
+    await page.locator('#operator-form button').click();
+    await page.waitForFunction(x => !!document.body && document.body.innerText.includes(x), salvata);
+    await pronta(page, app);
+    return messaggio(page);
+  };
+  fa('pagina');
+  await pagina();
+  o['pagina.titolo'] = testo(await page.locator('h1').first().innerText());
+  o['pagina.sezione'] = testo(await page.getByRole('heading', {name: /^Operativit/}).innerText());
+  o['pagina.frase'] = testo(await page.locator('#operator-form').locator('xpath=preceding-sibling::p[1]').innerText());
+  o['pagina.etichette'] = (await page.locator('#operator-form label > span').allInnerTexts()).map(testo).join(' | ');
+  o['pagina.campi'] = (await page.locator('#operator-form [name^="operator["]').evaluateAll(els => els.map(e =>
+    `${e.name}:${e.type}${e.type === 'number' ? ` ${e.min}-${e.max}` : ''}`))).join(' | ');
+  o['pagina.opzioni'] = (await page.locator('#operator_gallery_size option').evaluateAll(els => els.map(e =>
+    `${e.value}:${e.textContent.trim()}`))).join(' | ');
+  o['pagina.pulsante'] = testo(await page.locator('#operator-form button').innerText());
+  if (!dati) return;
+  const prima = await registro();
+  fa('originale');
+  await pagina();
+  o['originale.campi'] = await leggiCampi();
+  const orig = JSON.parse(o['originale.campi']);
+  let ripristinato = false;
+  let erroreRipristino = NESSUNO;
+  try {
+    for (const [nome, modulo] of [
+      ['zero', {giorni: '0', pronte: true, consegnate: true, galleria: 'S'}],
+      ['oltre', {giorni: '366', pronte: true, consegnate: true, galleria: 'S'}],
+      ['testo', {giorni: '7abc', pronte: true, consegnate: true, galleria: 'S', comeTesto: true}],
+      ['mancante', {giorni: '20', pronte: true, consegnate: null, galleria: 'L'}],
+      ['galleria-x', {giorni: '20', pronte: true, consegnate: true, galleria: 'X'}]]) {
+      fa(nome);
+      const m = await salva(modulo);
+      // Il messaggio si guarda una volta (D-164, uguale a ogni salvataggio).
+      if (nome === 'zero') o['zero.messaggio'] = m;
+      o[`${nome}.errore`] = await errore(page);
+      await pagina();
+      o[`${nome}.campi`] = await leggiCampi();
+    }
+  } finally {
+    await salva(orig).then(() => { ripristinato = true; })
+      .catch(e => { erroreRipristino = String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>'); });
+  }
+  fa('ripristino');
+  await pagina();
+  o['ripristino.errore'] = erroreRipristino;
+  o['ripristino.fatto'] = String(ripristinato);
+  o['ripristino.campi'] = await leggiCampi();
+  o['ripristino.uguale'] = String(o['ripristino.campi'] === o['originale.campi']);
+  fa('registro');
+  o['registro.settings-operator-updated'] = String((await registro()) - prima);
+}
+
 // sessioni-consegna (slice 077): la lista delle consegne e la sessione, nelle due app. Sul database vuoto solo la
 // lista («Nessun artigiano in anagrafica.»). Con i dati, per vista, una consegna per l'artigiano 1 («Laboratorio
 // Sintetico», con la consegna 1 della cattura ancora aperta): «Apri sessione» senza scelta, poi con l'artigiano;
@@ -7621,7 +7714,7 @@ async function garanziaPubblicaPassi(page, {base, app, vista, dati}, o, tokens) 
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto, 'garanzia-pubblica': garanziaPubblica,
-  'stima-negozio': stimaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
+  'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)

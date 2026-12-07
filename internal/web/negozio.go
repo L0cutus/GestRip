@@ -9,9 +9,9 @@ import (
 )
 
 // La pagina «Impostazioni del negozio», sezione del profilo (slice 087, ADM-02), come ShopLive dello standalone
-// (go-baseline) per gli eventi save e save_estimate, solo per il titolare (live_session :owner). Le altre sezioni
-// della pagina dello standalone (operatività, logo e icone, colori della barra, accessi) sono di altre voci
-// (ADM-03, 05…07 e gli accessi): qui non ci sono ancora. Senza LiveView:
+// (go-baseline) per gli eventi save, save_operator e save_estimate, solo per il titolare (live_session :owner). Le altre
+// sezioni della pagina dello standalone (logo e icone, colori della barra, accessi) sono di altre voci (ADM-05…07 e gli
+// accessi): qui non ci sono ancora. Senza LiveView:
 //   - GET /settings/shop disegna il modulo #shop-form con il profilo salvato (vuoto senza profilo);
 //   - POST /settings/shop è l'evento save (shop_profile[<campo>], gli stessi nomi dello standalone):
 //     riuscito, ritorno alla pagina (302) con «Impostazioni salvate. I documenti emessi restano invariati.»
@@ -24,22 +24,30 @@ import (
 //     riuscito, ritorno alla pagina (302, come push_navigate) con «Stima tempi salvata.»; un modulo senza la mappa
 //     estimate è lo stesso catch-all; un guasto del database «Stima tempi non salvata: riprova.» con le impostazioni
 //     lette di nuovo (non quelle scritte). I giorni non si rifiutano mai: si riportano (buste.SalvaStima).
+//   - la sezione «Operatività» (slice 169, ADM-03), fra il profilo e la stima come in ShopLive, ha il modulo #operator-form
+//     e la rotta POST /settings/shop/operativita (l'evento save_operator: operator[due_days], operator[show_ready],
+//     operator[show_delivered], operator[gallery_size]): riuscito, ritorno alla pagina (302) con «Impostazioni di
+//     operatività salvate.» (D-164: lo standalone scrive «operativita» senza accento); un modulo senza la mappa operator
+//     è lo stesso catch-all; un guasto del database «Impostazioni non salvate: riprova.» con le impostazioni rilette.
+//     Niente si rifiuta: si riporta (buste.SalvaOperativita, le regole della lettura della home).
 //
-// Le regole del changeset e la scrittura sono in buste.SalvaProfilo e buste.SalvaStima. Il profilo non va mai nel
-// registro, né i valori della stima.
+// Le regole del changeset e la scrittura sono in buste.SalvaProfilo, buste.SalvaOperativita e buste.SalvaStima. Il
+// profilo non va mai nel registro, né i valori dell'operatività e della stima.
 
 const (
-	rottaPaginaNegozio     = "/settings/shop"
-	rottaStimaNegozio      = "/settings/shop/stima"
-	msgStimaSalvata        = "Stima tempi salvata."
-	msgStimaNonSalvata     = "Stima tempi non salvata: riprova."
-	msgNegozioSalvato      = "Impostazioni salvate. I documenti emessi restano invariati."
-	msgNegozioNonRiconosc  = "Richiesta non riconosciuta: nessuna impostazione salvata."
-	msgNegozioNonSalvato   = "Impostazioni non salvate: riprova."
-	introNegozio           = "I dati sono congelati in ogni documento al momento dell'emissione. Nome e sottotitolo sono la testata della ricevuta che il cliente porta a casa."
-	campoNegozioTesto      = "text"
-	campoNegozioEmail      = "email"
-	campoNegozioAreaDiTest = "textarea"
+	rottaPaginaNegozio      = "/settings/shop"
+	rottaStimaNegozio       = "/settings/shop/stima"
+	rottaOperativitaNegozio = "/settings/shop/operativita"
+	msgOperativitaSalvata   = "Impostazioni di operatività salvate." // D-164: «operativita» senza accento nello standalone
+	msgStimaSalvata         = "Stima tempi salvata."
+	msgStimaNonSalvata      = "Stima tempi non salvata: riprova."
+	msgNegozioSalvato       = "Impostazioni salvate. I documenti emessi restano invariati."
+	msgNegozioNonRiconosc   = "Richiesta non riconosciuta: nessuna impostazione salvata."
+	msgNegozioNonSalvato    = "Impostazioni non salvate: riprova."
+	introNegozio            = "I dati sono congelati in ogni documento al momento dell'emissione. Nome e sottotitolo sono la testata della ricevuta che il cliente porta a casa."
+	campoNegozioTesto       = "text"
+	campoNegozioEmail       = "email"
+	campoNegozioAreaDiTest  = "textarea"
 )
 
 // campoNegozio è un campo del modulo, con l'etichetta e gli attributi di ShopLive.render/1.
@@ -77,10 +85,25 @@ var campiNegozio = []campoNegozio{
 }
 
 type datiNegozio struct {
-	Intro    string
-	Campi    []campoNegozio // tutti tranne la garanzia
-	Garanzia campoNegozio
-	Stima    stimaNegozio
+	Intro       string
+	Campi       []campoNegozio // tutti tranne la garanzia
+	Garanzia    campoNegozio
+	Operativita operativitaNegozio
+	Stima       stimaNegozio
+}
+
+// operativitaNegozio è la sezione «Operatività»: le impostazioni della home come si leggono (riparate, Operator.read/0),
+// con le tre grandezze della galleria nell'ordine del modulo dello standalone.
+type operativitaNegozio struct {
+	Giorni             int
+	Pronte, Consegnate bool
+	Galleria           []opzioneGalleria
+}
+
+// opzioneGalleria è un'opzione della grandezza delle foto: {"Piccole", "S"}, {"Medie", "M"}, {"Grandi", "L"}.
+type opzioneGalleria struct {
+	Valore, Etichetta string
+	Scelta            bool
 }
 
 // stimaNegozio è la sezione «Stima tempi»: le impostazioni salvate (quelle riparate che si leggono, non quelle scritte) e la
@@ -105,6 +128,12 @@ func (f *facciaWeb) mostraNegozio(w http.ResponseWriter, r *http.Request, errore
 			return
 		}
 	}
+	imp, err := f.buste.LeggiImpostazioniHome(r.Context())
+	if err != nil {
+		f.registro.Error("impostazioni di operatività non lette", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
 	p, err := f.buste.PaginaStima(r.Context())
 	if err != nil {
 		f.registro.Error("stima dei tempi non letta", "errore", err.Error())
@@ -115,6 +144,10 @@ func (f *facciaWeb) mostraNegozio(w http.ResponseWriter, r *http.Request, errore
 		Bottega: p.Bottega, Artigiano: p.Artigiano, Supplemento: p.Supplemento, Fonte: "dalle impostazioni"}}
 	if p.Oggi != nil {
 		d.Stima.Oggi = p.Oggi.Frase()
+	}
+	d.Operativita = operativitaNegozio{Giorni: imp.GiorniScadenza, Pronte: imp.MostraPronte, Consegnate: imp.MostraConsegnate}
+	for _, o := range [][2]string{{"S", "Piccole"}, {"M", "Medie"}, {"L", "Grandi"}} {
+		d.Operativita.Galleria = append(d.Operativita.Galleria, opzioneGalleria{Valore: o[0], Etichetta: o[1], Scelta: o[0] == imp.GalleriaDim})
 	}
 	if p.Misurato {
 		d.Stima.Fonte = "misurato sui dati"
@@ -138,8 +171,9 @@ func (f *facciaWeb) paginaNegozio(w http.ResponseWriter, r *http.Request) {
 // reCampoNegozio e reCampoStima sono un nome del modulo: shop_profile[<campo>] o estimate[<campo>] con, dopo, niente
 // (un testo) o altre parentesi (una lista o una mappa).
 var (
-	reCampoNegozio = regexp.MustCompile(`^shop_profile\[([^\[\]]+)\](.*)$`)
-	reCampoStima   = regexp.MustCompile(`^estimate\[([^\[\]]+)\](.*)$`)
+	reCampoNegozio     = regexp.MustCompile(`^shop_profile\[([^\[\]]+)\](.*)$`)
+	reCampoStima       = regexp.MustCompile(`^estimate\[([^\[\]]+)\](.*)$`)
+	reCampoOperativita = regexp.MustCompile(`^operator\[([^\[\]]+)\](.*)$`)
 )
 
 // moduloDelNegozio legge shop_profile[<campo>] (l'ultimo valore, come Plug). Il secondo valore dice se il modulo è
@@ -244,9 +278,29 @@ func (f *facciaWeb) salvaStima(w http.ResponseWriter, r *http.Request) {
 	f.vaiA(w, r, rottaPaginaNegozio)
 }
 
+// salvaOperativita è l'evento save_operator: niente si rifiuta, si riporta; riuscito, ritorno alla pagina (push_navigate)
+// con il messaggio. Un guasto del database ridisegna la pagina con le impostazioni rilette (assign_operator(Operator.read())).
+func (f *facciaWeb) salvaOperativita(w http.ResponseWriter, r *http.Request) {
+	campi, mappa := moduloAMappa(r, "operator", reCampoOperativita)
+	if !mappa {
+		f.mostraNegozio(w, r, msgNegozioNonRiconosc, nil, nil)
+		return
+	}
+	if err := f.buste.SalvaOperativita(r.Context(), buste.ModuloOperativita(campi), contestoDi(r)); err != nil {
+		// Mai i valori scritti nel registro.
+		f.registro.Error("impostazioni di operatività non salvate", "errore", err.Error())
+		f.mostraNegozio(w, r, msgNegozioNonSalvato, nil, nil)
+		return
+	}
+	st := statoDi(r)
+	st.dati.Info, st.cambiata = msgOperativitaSalvata, true
+	f.vaiA(w, r, rottaPaginaNegozio)
+}
+
 // registraNegozio registra le rotte della pagina (solo il titolare).
 func (f *facciaWeb) registraNegozio(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET /settings/shop", soloTitolare, f.paginaNegozio)
 	f.rottaConGuscio(mux, "POST /settings/shop", soloTitolare, f.salvaNegozio) // ridisegna dopo un rifiuto
+	f.rottaConGuscio(mux, "POST "+rottaOperativitaNegozio, soloTitolare, f.salvaOperativita)
 	f.rottaConGuscio(mux, "POST "+rottaStimaNegozio, soloTitolare, f.salvaStima)
 }

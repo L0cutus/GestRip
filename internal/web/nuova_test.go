@@ -58,8 +58,14 @@ func (busteFinte) PaginaStima(context.Context) (buste.PaginaStima, error) {
 	return buste.PaginaStima{Min: 7, Max: 8}, nil
 }
 func (busteFinte) SalvaStima(context.Context, buste.ModuloStima, audit.Contesto) error { return nil }
-func (busteFinte) PulisciConsegneVuote(context.Context) (int64, error)                 { return 0, nil }
-func (busteFinte) PulisciLottiVuoti(context.Context) (int64, error)                    { return 0, nil }
+func (busteFinte) LeggiImpostazioniHome(context.Context) (buste.ImpostazioniHome, error) {
+	return buste.ImpostazioniHome{GiorniScadenza: 7, MostraPronte: true, MostraConsegnate: true, GalleriaDim: "M"}, nil
+}
+func (busteFinte) SalvaOperativita(context.Context, buste.ModuloOperativita, audit.Contesto) error {
+	return nil
+}
+func (busteFinte) PulisciConsegneVuote(context.Context) (int64, error) { return 0, nil }
+func (busteFinte) PulisciLottiVuoti(context.Context) (int64, error)    { return 0, nil }
 func (busteFinte) LottiApertiOggi(context.Context) ([]buste.LottoAperto, error) {
 	return nil, nil
 }

@@ -355,8 +355,8 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   `profilo_negozio` e vede subito il salvato: `LeggiProfiloNegozio` (`/m/`, `/privacy`), `nomeNegozio` (intestazione della home, della
   nuova busta, delle scelte), `leggiProfiloAvviso` (`{negozio}`, `{citta}`, `{orari}`, `{social}` dei messaggi), ricevuta, scheda PDF e
   report. **Il manifest e il titolo sotto l'icona (`apple-mobile-web-app-title`) dicono ancora «Negozio»**: il nome dal profilo lo porta
-  ADM-07 (T4.15). La pagina ha il profilo e, dalla slice 102, la stima dei tempi: operatività, logo, colori della barra e accessi
-  (ADM-03, 05…07 e gli accessi all'installazione) sono di altre slice. `/settings` va alla prima scheda, che ora è «Negozio». Banco: HTTP
+  ADM-07 (T4.15). La pagina ha il profilo, dalla slice 102 la stima dei tempi e dalla 169 l'operatività: logo, colori della barra e
+  accessi (ADM-05…07 e gli accessi all'installazione) sono di altre slice. `/settings` va alla prima scheda, che ora è «Negozio». Banco: HTTP
   `negozio` e `negozio-dipendente`; browser `profilo-negozio`, che cambia il profilo e **alla fine lo rimette com'era** (i 17 valori
   riscritti dal modulo e riletti), perché gli altri scenari lo leggono; sul database vuoto guarda solo la pagina.
 - **Consegne all'artigiano (slice 077, ART-05…08, 10, 11):** sulla faccia interna `GET /handovers` (pulisce le
@@ -4472,6 +4472,39 @@ Via del coordinatore del 17/11, tutto approvato:
   le attese restano verdi senza mettere alla prova il gestore. Con `solo_go` lo standalone stampa a ogni giro 10 righe
   `NOTA standalone … (assente)` (5 campi per 2 viste), solo rumore. Le mutazioni del gestore in `app.js` le prende il
   confronto del testo nel test Go; il comportamento vero nel browser solo il banco.
+
+## Amministrazione: operatività della home e grandezza della galleria (slice 169, ADM-03, D-164)
+
+- **Dove:** sezione «Operatività» (`#shop-operator`) di `/settings/shop`, fra il profilo e la stima come in ShopLive, solo
+  titolare. Dominio: `internal/buste/operativita.go` (`SalvaOperativita`, `ModuloOperativita`); pagina: `internal/web/negozio.go`,
+  `pagine/negozio.html`. Il modulo `#operator-form` manda `POST /settings/shop/operativita` (nello standalone è l'evento
+  `save_operator`, senza URL: la rotta è solo del Go, riga nella tabella dei permessi) con `operator[due_days]` (numero, `min="1"`,
+  senza massimo come lo standalone), `operator[show_ready]` e `operator[show_delivered]` (il nascosto «false» e poi la casella),
+  `operator[gallery_size]` (Piccole/Medie/Grandi, `S`/`M`/`L`).
+- **Regole di `Settings.Operator.put/2`, copiate con le funzioni della lettura** (`indice.go`, T4.2: `giorniScadenza`,
+  `galleriaDim`, una sola funzione per lettura e scrittura come `due_days/1`): giorni interi letti per intero (segno e zeri
+  davanti ammessi; «7abc», spazi, virgola, vuoto → 7), portati fra 1 e 365; **un campo dei giorni che manca vale 7** (non tiene
+  il salvato, diverso dalla stima); interruttore acceso solo con «true», «1» o «on» (una casella che manca è spenta); galleria
+  «S», «M» o «L» esatti, altrimenti «M». Un campo scritto come lista o mappa vale come mancante. Niente si rifiuta.
+- **Esito:** riuscito, 302 alla pagina con «Impostazioni di operatività salvate.»; un modulo senza la mappa `operator` è il
+  catch-all «Richiesta non riconosciuta: nessuna impostazione salvata.» (come la 087 e la 102); un guasto del database
+  ridisegna la pagina (200) con «Impostazioni non salvate: riprova.» e le impostazioni rilette, una riga nel registro senza i
+  valori; una lettura che fallisce è la pagina d'errore (500).
+- **Audit:** una riga `settings.operator_updated` su `settings/operator`, esito `ok`, dati `{"changed": [<chiavi>]}` con i
+  nomi delle chiavi il cui **testo salvato** è diverso (`changed_keys/1`: «abc» e «7» si leggono uguali ma sono un cambio;
+  una riga che non c'è è cambiata), mai i valori, nella stessa transazione delle quattro chiavi.
+- **D-164 (Stefano, 07/12/2026):** «Operatività», «non è attivo», «Salva operatività», «Impostazioni di operatività
+  salvate.» con gli accenti; lo standalone li scrive senza.
+- **Test:** `internal/buste/operativita_test.go` (`TestOperativita*`), `internal/web/negozio_operativita_test.go`
+  (`TestPaginaNegozioOperativita`, `TestSalvaOperativitaNegozio`, `TestOperativitaNegozio*`, anche la home che legge le
+  consegnate spente), la riga in `ruoli_test.go`, la rotta in `TestRotteConGuscio`.
+- **Banco:** HTTP `negozio-operativita` (la sezione letta dalle due app: testi, etichette, attributi, opzioni, valori di
+  partenza: 7/accese/Medie sul vuoto, 12/consegnate spente/Medie con i dati, la semina della home) e `negozio-dipendente`
+  (con ADM-03: la pagina rifiutata). **Il salvataggio non si fa in HTTP**: nello standalone è un evento LiveView, e un passo
+  `solo_go` vorrebbe una D che non c'è; i valori limite li prova il browser `operativita-negozio` (solo con i dati): giorni 0
+  e 366, «7abc» (campo cambiato in testo), la casella delle consegnate tolta dal modulo con il suo nascosto, «X» aggiunta
+  alla tendina; alla fine **i valori di partenza rimessi** (`finally`), sei righe `settings.operator_updated` per vista.
+  Le differenze di testo sono deviazioni D-164 (3 HTTP, 4 per vista nel browser).
 
 ## Documenti PDF (slice 042)
 

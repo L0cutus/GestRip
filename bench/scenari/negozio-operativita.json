@@ -1,0 +1,99 @@
+{
+  "nome": "negozio-operativita",
+  "inventario": [
+    "ADM-03"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Operatività",
+        "testo:non è attivo nessun",
+        "testo:I due interruttori tolgono le righe dalla home soltanto quando non",
+        "testo:I contatori restano sempre completi, e seguire una card li riporta in lista.",
+        "visibile:operator-form/label@1",
+        "attributo:operator_due_days:type",
+        "attributo:operator_due_days:name",
+        "attributo:operator_due_days:value",
+        "attributo:operator_due_days:min",
+        "attributo:operator_due_days:max",
+        "visibile:operator-form/label@2",
+        "attributo:operator_show_ready:type",
+        "attributo:operator_show_ready:name",
+        "attributo:operator_show_ready:value",
+        "attributo:operator_show_ready:checked",
+        "visibile:operator-form/label@3",
+        "attributo:operator_show_delivered:type",
+        "attributo:operator_show_delivered:name",
+        "attributo:operator_show_delivered:value",
+        "attributo:operator_show_delivered:checked",
+        "visibile:operator-form/label@4",
+        "attributo:operator_gallery_size:name",
+        "attributo:operator_gallery_size/option@1:value",
+        "attributo:operator_gallery_size/option@1:selected",
+        "attributo:operator_gallery_size/option@2:value",
+        "attributo:operator_gallery_size/option@2:selected",
+        "attributo:operator_gallery_size/option@3:value",
+        "attributo:operator_gallery_size/option@3:selected",
+        "visibile:operator-form/button"
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:I due interruttori tolgono le righe dalla home soltanto quando non": "presente",
+        "testo:I contatori restano sempre completi, e seguire una card li riporta in lista.": "presente",
+        "visibile:operator-form/label@1": "Giorni della finestra «in scadenza»",
+        "attributo:operator_due_days:type": "number",
+        "attributo:operator_due_days:name": "operator[due_days]",
+        "attributo:operator_due_days:value": "7",
+        "attributo:operator_due_days:min": "1",
+        "attributo:operator_due_days:max": "(senza attributo)",
+        "visibile:operator-form/label@2": "Mostra in home le buste pronte",
+        "attributo:operator_show_ready:type": "checkbox",
+        "attributo:operator_show_ready:name": "operator[show_ready]",
+        "attributo:operator_show_ready:value": "true",
+        "attributo:operator_show_ready:checked": "",
+        "visibile:operator-form/label@3": "Mostra in home le buste consegnate",
+        "attributo:operator_show_delivered:type": "checkbox",
+        "attributo:operator_show_delivered:name": "operator[show_delivered]",
+        "attributo:operator_show_delivered:value": "true",
+        "attributo:operator_show_delivered:checked": "",
+        "visibile:operator-form/label@4": "Dimensione delle foto nella galleria Piccole Medie Grandi",
+        "attributo:operator_gallery_size:name": "operator[gallery_size]",
+        "attributo:operator_gallery_size/option@1:value": "S",
+        "attributo:operator_gallery_size/option@1:selected": "(senza attributo)",
+        "attributo:operator_gallery_size/option@2:value": "M",
+        "attributo:operator_gallery_size/option@2:selected": "",
+        "attributo:operator_gallery_size/option@3:value": "L",
+        "attributo:operator_gallery_size/option@3:selected": "(senza attributo)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "attributo:operator_due_days:value": "12",
+          "attributo:operator_show_delivered:checked": "(senza attributo)"
+        }
+      }
+    }
+  ]
+}

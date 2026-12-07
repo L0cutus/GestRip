@@ -136,6 +136,9 @@ type Buste interface {
 	// La sezione «Stima tempi» della stessa pagina (negozio.go, slice 102).
 	PaginaStima(ctx context.Context) (buste.PaginaStima, error)
 	SalvaStima(ctx context.Context, m buste.ModuloStima, c audit.Contesto) error
+	// La sezione «Operatività» della stessa pagina (negozio.go, slice 169): le impostazioni della home.
+	LeggiImpostazioniHome(ctx context.Context) (buste.ImpostazioniHome, error)
+	SalvaOperativita(ctx context.Context, m buste.ModuloOperativita, c audit.Contesto) error
 	// Il popup dell'avviso e l'avviso di ritiro (avvisi.go, slice 066).
 	ApriAvviso(ctx context.Context, id int64, scopo buste.ScopoAvviso) (buste.BozzaAvviso, error)
 	InviaAvviso(ctx context.Context, id int64, dis buste.Disegnata, testo, base string, c audit.Contesto) (buste.AvvisoInviato, error)
