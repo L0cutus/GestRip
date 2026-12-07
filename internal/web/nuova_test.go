@@ -280,6 +280,13 @@ func (busteFinte) LeggiProfiloNegozio(context.Context) (buste.ProfiloNegozio, er
 func (busteFinte) LeggiImmagineNegozio(context.Context, string) (buste.ImmagineNegozio, bool, error) {
 	return buste.ImmagineNegozio{}, false, nil
 }
+func (busteFinte) VersioneLogo(context.Context) (string, error) { return "", nil }
+func (busteFinte) PreferenzeLogo(context.Context) (buste.SceltaLogo, error) {
+	return buste.SceltaLogo{}, nil
+}
+func (busteFinte) SostituisciLogo(context.Context, []byte, buste.ModuloLogo, audit.Contesto) (buste.SceltaLogo, error) {
+	return buste.SceltaLogo{}, buste.ErrLogoNonSalvato
+}
 func (busteFinte) PaginaStorica(context.Context, string, buste.CredenzialeStorica, audit.Contesto) (buste.PaginaCliente, error) {
 	return buste.PaginaCliente{}, buste.ErrBustaNonTrovata
 }

@@ -251,7 +251,7 @@ var tabellaPermessi = []rigaPermesso{
 	{"GET /audit/export.csv", "", soloTitolare, "ADM-18", ""},
 	{"GET /export.zip", "", soloTitolare, "ADM-19", ""},
 	{"POST /settings/sessions/terminate-all", "", soloTitolare, "ACC-12", ""},
-	{"POST /settings/logo", "", soloTitolare, "ADM-05", ""},
+	{"POST /settings/logo", "POST /settings/logo", soloTitolare, "ADM-05", ""}, // slice 171 (logo.go)
 	// Lo storico delle consegne (slice 082): il dettaglio è /handovers/{storico}/{id} (storico.go: il mux di Go non
 	// prende /handovers/history/{id} accanto a /handovers/{id}/labels.pdf).
 	{"live /handovers/history (HandoverHistoryLive :index)", "GET /handovers/history", personale, "ART-15", ""},

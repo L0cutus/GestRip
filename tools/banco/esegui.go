@@ -108,6 +108,14 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 		}
 		corpo = bytes.NewReader(b)
 	}
+	tipoMultipart := ""
+	if len(p.CorpoMultipart) > 0 {
+		b, tipo, err := corpoMultipart(p.CorpoMultipart, token)
+		if err != nil {
+			return risposta{}, err
+		}
+		corpo, tipoMultipart = bytes.NewReader(b), tipo
+	}
 	percorso := gettoniPhoenix(p.Percorso, time.Now())
 	if strings.Contains(percorso, segnapostoTokenVendita) {
 		if cred.TokenVendita == "" {
@@ -123,6 +131,9 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 	}
 	if p.Corpo != "" {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if tipoMultipart != "" {
+		req.Header.Set("Content-Type", tipoMultipart)
 	}
 	for k, v := range p.Intestazioni {
 		// {csrf} in un'intestazione (x-csrf-token della coda delle foto, slice 039) è il token così

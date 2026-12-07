@@ -2745,6 +2745,10 @@ Via del coordinatore del 17/11, tutto approvato:
   di GitHub la foto più pesante ha usato fino a 7,92 s di CPU. Con la variabile la soglia di 5 s di
   CPU per foto (`cpuMassimaFotoGrande`, tarata su pc-fisso) non si controlla: la CPU di ogni foto
   si scrive comunque nel log. `scripts/check` non la mette: su pc-fisso la soglia vale.
+- **Il logo del negozio (slice 171):** il verbo `marchio` dello stesso figlio (`imaging.OpMarchio`,
+  `Lavoratore.Marchio`, `internal/imaging/marchio.go`) ha la memoria di `render_branding.py`,
+  **512 MiB** oltre l'avvio (`MemoriaMarchio`), e la CPU di sempre (8 s). Sullo standard input una riga
+  «modalità sfondo margine» e i byte; in uscita tre parti con la lunghezza (4 byte big endian).
 
 ## Archivio media e pulizia (slice 041)
 
@@ -4551,6 +4555,63 @@ Via del coordinatore del 17/11, tutto approvato:
   due i dati: è il nome del profilo sintetico). Browser **`barra-logo`** (`banco.mjs`, `barraLogo`): nella barra della bottega
   (`/`) e in quella di `/settings/shop` un solo logo, indirizzo, alt vuoto, link a «/», caricato davvero, 32×32, tondo, bianco,
   `contain`; con i dati anche la grandezza naturale 320×200.
+
+## Amministrazione: caricamento del logo (slice 171, ADM-05)
+
+- **Dove:** disegno `internal/imaging/marchio.go` (`DisegnaMarchio`, il verbo `marchio` del figlio), dominio
+  `internal/buste/marchio.go` (`SostituisciLogo`, `PreferenzeLogo`, `ConMarchio`), web `internal/web/logo.go` (`POST
+  /settings/logo` con `rottaConFile`, solo titolare, riga ADM-05 nella tabella dei permessi; la sezione «Logo e icone»
+  `#shop-logo` dopo la stima in `pagine/negozio.html`). `serve` collega il lavoratore delle foto (`main.go`, `ConMarchio`).
+- **Il corpo (BrandingController.update/2):** il limite di `Plug.Parsers`, 8 000 000 di byte contati sui contenuti delle
+  parti (token e campi compresi; intestazioni e separatori hanno 64 KiB in più nel lettore): oltre è il **413**. I parametri
+  come quelli di Phoenix: `modalita`, `sfondo` e `margine` nella query valgono come nel corpo, e il corpo vince
+  (`Plug.Parsers` fonde i parametri del corpo sopra la query). Per ogni nome l'ultima parte (anche per il file); un file con
+  il nome vuoto si scarta; `logo` come testo non è un file → «Nessun file selezionato.»; `modalita`, `sfondo` o `margine`
+  mandati come file (un `%Plug.Upload{}` nello standalone) tornano al predefinito.
+- **Differenza voluta, guardie del solo Go (decisione del coordinatore, 07/12/2026):** prima del file al più 16 campi di
+  testo (`maxCampiTesta`) di 4 KiB l'uno (`maxCampoTesta`, di `ModuloConFile`), dal primo file in poi al più `maxParti` (16)
+  parti: lo standalone non ha questi limiti, ma li supera solo una richiesta costruita a mano (la pagina manda il token, un
+  file e tre campi); oltre è il 400.
+- **Il disegno (`render_branding.py`, scelta tecnica 6):** file 1 byte … 8 MiB, JPEG/PNG/WebP riconosciuti dai byte, un
+  fotogramma, ≤ 16 000 000 di pixel, rotazione EXIF; logo JPEG q90 alle dimensioni della sorgente piatto su bianco (oltre
+  65500 px di lato è un rifiuto, `JPEG_MAX_DIMENSION` di libjpeg: l'encoder di Go arriverebbe a 65535); icone PNG 192 e
+  512 nelle quattro modalità (`stira`, `crop` con il margine,
+  le due `centrato` nel riquadro interno senza ingrandire); CatmullRom a righe sui colori premoltiplicati
+  (`ridimensionaConAlfa`, la memoria non dipende dall'altezza). In `centrato_trasparente` l'incolla è quello di Pillow con
+  la maschera (anche l'alfa si miscela: i bordi semitrasparenti escono più scuri, come lo standalone) e le icone sono
+  **sempre PNG RGBA** (tipo di colore 6) anche se vengono tutte opache, come Pillow; nelle altre modalità RGB. Nel figlio: 512 MiB
+  e 8 s di CPU; le immagini da 16 MP più pesanti (JPEG progressivo CMYK e 4:4:4, PNG RGBA a 16 bit) stanno sotto 1 s di CPU
+  su pc-fisso (`TestMarchioNeiLimiti`).
+- **La scelta:** mai rifiutata (`mode/1`, `background/1`, `margin/1`): modalità sconosciuta → `centrato_sfondo`, colore non
+  `#rrggbb` → `#FFFFFF` (le maiuscole restano), margine `Float.parse` per intero, troncato, in 0-30, altrimenti 0; un numero
+  oltre il massimo dei float («1e400», «2e308») è 0 come il `:error` di `Float.parse`. Le stesse regole per i valori
+  salvati (`PreferenzeLogo`).
+- **Differenza voluta, margine di 309 cifre senza esponente:** nello standalone `Float.parse` solleva `ArgumentError` e la
+  richiesta è un 500 (domande-aperte, bug dello standalone); il Go non copia il crash e lo tratta come gli altri numeri
+  fuori dai float: margine 0, il logo si carica.
+- **Tutto o niente:** disegno fuori dal lucchetto; sotto `archivio.ConLucchetto` i tre file, poi una transazione con le tre
+  righe di `immagini_negozio` (sostituite per tipo, nomi `logo.jpg`, `icon-192.png`, `icon-512.png`), `logo_modalita`,
+  `logo_sfondo`, `logo_margine`, `branding.updated` su `branding/logo` con le tre scelte e in coda di cancellazione le chiavi
+  vecchie che il logo nuovo non usa. Un guasto annulla la transazione e mette in coda le tre chiavi nuove (`queue_deletions`):
+  la pulizia toglie quelle che nessuna riga usa.
+- **Messaggi:** «Logo aggiornato. Le icone PWA sono state rigenerate.», «Il file deve essere un'immagine JPG, PNG o WebP (fino
+  a 16 megapixel).» (ogni cosa che il figlio non dà, **anche i suoi limiti**: lo script esce con 1, la D-48 è delle foto; la
+  causa va nel registro), «Logo non salvato: riprova.» (archivio o database, con una riga nel registro), «Nessun file
+  selezionato.»; sempre `302` a `/settings/shop`. Solo il figlio che **non parte** (l'eseguibile manca:
+  `buste.ErrLogoFiglioNonPartito`, `imaging.NonPartito`) è il **500** come `System.cmd` con `:enoent` nello standalone, senza
+  scrivere niente. L'anteprima `#logo-preview` porta `?v=` con `VersioneLogo`.
+- **Test:** `internal/imaging/marchio_test.go` (modalità, EXIF, rifiuti, sorgente sottile, figlio, limiti di memoria e CPU,
+  16 MP nei limiti, uscita del figlio), `cmd/gestrip` `TestMarchioConIlBinarioIntero`, `internal/buste/marchio_test.go`
+  (`TestLogo*`: salvato, scelte riportate, chiavi vecchie in coda, rifiuti, figlio non partito, tutto o niente con la
+  pulizia), `internal/web/logo_test.go` (`TestSezioneLogo`, `TestCaricaLogo*`: anche i parametri come Phoenix, il limite
+  esatto di 8 000 000 di byte, il 500 del figlio non partito). In `marchio_test.go` anche `TestMarchioLatoMassimoJPEG`,
+  `TestMarchioTrasparenteSempreRGBA`, `TestMarchioIncollaConMaschera` (il valore di Pillow su un bordo semitrasparente),
+  `TestMarchioLogoQualita90` (le tabelle di quantizzazione di q90) e l'MPO fra i rifiuti.
+- **Banco:** i passi HTTP hanno `corpo_multipart` (`tools/banco/multipart.go`): parti testo o file generati dal banco
+  (`logo-inventato` PNG 300×180, `logo-ruotato` JPEG 300×180 con EXIF 6, `testo`, `vuoto`, `grande` di 8 050 000 byte). Lo
+  scenario **`branding-caricamento`** gira **in fondo** (cambia il logo, che `branding-lettura` confronta byte per byte):
+  sezione e modulo, due caricamenti riusciti (messaggio, scelte ricordate, tipo e dimensioni delle tre immagini: 300×180,
+  poi 180×300; mai i byte), un file non immagine, uno vuoto, un modulo senza file, uno troppo grande (413).
 
 ## Documenti PDF (slice 042)
 

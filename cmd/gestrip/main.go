@@ -1243,7 +1243,8 @@ func (m mediaServe) buste(d *db.DB) *buste.Buste {
 		// la coda subito dopo il commit.
 		// Il compressore della conservazione delle foto (slice 143) è lo stesso processo delle immagini dei caricamenti.
 		b.ConFoto(m.archivio, m.lavoratore).ConMiniature(m.miniature).ConRiscaldatore(m.riscaldatore).
-			ConPulizia(media.NuovaPulizia(d, m.archivio, m.miniature)).ConCompressoreFoto(m.lavoratore)
+			ConPulizia(media.NuovaPulizia(d, m.archivio, m.miniature)).ConCompressoreFoto(m.lavoratore).
+			ConMarchio(m.lavoratore) // il logo e le icone del negozio (slice 171), nello stesso processo delle immagini
 	}
 	return b
 }

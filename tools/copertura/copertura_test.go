@@ -307,8 +307,8 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 }
 
 // Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. OPS-27 è
-// divisa fra la T4.13 (166) e la T5; VEN-20 (156 e 157), VEN-18 (158 e 159) e VEN-26 (155 e 162-164, tolta nella 167)
-// non lo sono più.
+// divisa fra la T4.13 (166) e la T5, ADM-07 fra la 170 e la T5; VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
+// 162-164, tolta nella 167) e ADM-05 (170 e 171, tolta nella 171) non lo sono più.
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
 	segni, _ := leggiSegni("esempio/a_test.go", strings.NewReader(testFinto))
@@ -332,12 +332,13 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	}
 	_, c20 := vecchie["VEN-20"]
 	_, c26 := vecchie["VEN-26"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || len(vecchie) != 3 {
-		t.Errorf("voci divise dopo la 170: %v (OPS-27, ADM-05, ADM-07)", vecchie)
+	_, a05 := vecchie["ADM-05"]
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || len(vecchie) != 2 {
+		t.Errorf("voci divise dopo la 171: %v (OPS-27, ADM-07)", vecchie)
 	}
-	// ADM-05 (slice 170): la lettura qui, il caricamento nella 171, che toglie la riga. ADM-07: la prova su HTTPS alla T5.
-	if !strings.Contains(vecchie["ADM-05"], "171") || !strings.Contains(vecchie["ADM-07"], "T5") {
-		t.Errorf("ADM-05 o ADM-07 non sono fra le voci divise: %v", vecchie)
+	// ADM-07 (slice 170): la prova dell'app installata su HTTPS alla T5.
+	if !strings.Contains(vecchie["ADM-07"], "T5") {
+		t.Errorf("ADM-07 non è fra le voci divise: %v", vecchie)
 	}
 }
 

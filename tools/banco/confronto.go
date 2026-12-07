@@ -171,6 +171,9 @@ type passo struct {
 	// base64 standard, mandato così com'è: nessun Content-Type di suo (lo dicono le intestazioni del
 	// passo). Mai insieme a Corpo.
 	CorpoBase64 string `json:"corpo_base64,omitempty"`
+	// CorpoMultipart è un modulo multipart/form-data (il logo, slice 171, multipart.go): le parti nell'ordine, testi
+	// ({csrf} è il token così com'è) o file generati dal banco. Mai insieme a Corpo o a CorpoBase64.
+	CorpoMultipart []parteMultipart `json:"corpo_multipart,omitempty"`
 	// Atteso sono valori che **tutte e due** le istanze devono dare (campo → valore): così un
 	// passo non è verde solo perché le due sbagliano allo stesso modo (per esempio un login che
 	// fallisce su entrambe).
@@ -494,6 +497,14 @@ func leggiScenario(file string, r io.Reader) (scenario, error) {
 		// Un passo solo_go può cominciare con un segnaposto, che dà sempre un percorso relativo.
 		if p.Metodo == "" || !strings.HasPrefix(p.Percorso, "/") && (p.SoloGo == "" || !strings.HasPrefix(p.Percorso, "{")) {
 			return s, fmt.Errorf("%s: passo %d: metodo e percorso relativo (/…) obbligatori", file, i)
+		}
+		if len(p.CorpoMultipart) > 0 {
+			if p.Corpo != "" || p.CorpoBase64 != "" {
+				return s, fmt.Errorf("%s: passo %d: corpo_multipart con un altro corpo", file, i)
+			}
+			if err := controllaMultipart(p.CorpoMultipart); err != nil {
+				return s, fmt.Errorf("%s: passo %d: %w", file, i, err)
+			}
 		}
 		if p.CorpoBase64 != "" {
 			if p.Corpo != "" {

@@ -132,6 +132,10 @@ type Buste interface {
 	LeggiProfiloNegozio(ctx context.Context) (buste.ProfiloNegozio, error)
 	// Il logo e le icone del negozio sulle due facce (marchio.go, slice 170).
 	LeggiImmagineNegozio(ctx context.Context, tipo string) (buste.ImmagineNegozio, bool, error)
+	// Il caricamento del logo e la sezione «Logo e icone» della pagina del negozio (logo.go, slice 171).
+	VersioneLogo(ctx context.Context) (string, error)
+	PreferenzeLogo(ctx context.Context) (buste.SceltaLogo, error)
+	SostituisciLogo(ctx context.Context, in []byte, m buste.ModuloLogo, c audit.Contesto) (buste.SceltaLogo, error)
 	// Il profilo del negozio nella pagina «Impostazioni del negozio» (negozio.go, slice 087).
 	ProfiloPerModulo(ctx context.Context) (map[string]string, error)
 	SalvaProfilo(ctx context.Context, m buste.ModuloProfilo, c audit.Contesto) error

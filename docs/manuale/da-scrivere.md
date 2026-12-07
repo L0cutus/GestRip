@@ -482,12 +482,24 @@ clienti, un messaggio per email e per Telegram, secondo i canali accesi. Sono tr
 
 - Il logo del negozio si vede, tondo, in alto a sinistra nella barra di ogni pagina, accanto a «GestRip» (anche nella barra
   scura della pagina iniziale), e sulla pagina del cliente accanto ai messaggi del negozio.
-- Finché non si carica un logo (la sezione «Logo e icone», slice 171) al suo posto c'è l'icona di GestRip, la stessa
+- Finché non si carica un logo (la sezione «Logo e icone», qui sotto) al suo posto c'è l'icona di GestRip, la stessa
   dell'app sul telefono. Dopo l'import c'è il logo dello standalone, se ne aveva uno.
 - Un logo nuovo può metterci fino a 5 minuti a comparire su un telefono che aveva già aperto le pagine (la cache del
   browser).
 - L'app installata sul telefono porta sotto l'icona il nome del negozio del profilo («Negozio» se il nome non c'è);
   installarla davvero si prova sull'apparecchio con l'indirizzo HTTPS (T5).
+
+## Caricare il logo (slice 171) *(per il capitolo 14 Amministrazione)*
+
+- In «Impostazioni del negozio», sotto «Stima tempi», la sezione «Logo e icone»: l'anteprima del logo attuale, la scelta
+  dell'immagine (JPG, PNG o WebP fino a 8 MB e 16 megapixel), «Come entra nell'icona» (centrato su sfondo, centrato con lo
+  sfondo trasparente, ritagliato al quadrato, stirato), il colore di sfondo e il margine (0-30 %), poi «Carica logo e
+  rigenera le icone». La foto del telefono viene raddrizzata da sola.
+- Dopo il caricamento: «Logo aggiornato. Le icone PWA sono state rigenerate.» e l'anteprima nuova subito; il modulo ricorda
+  le ultime scelte. Un file che non è un'immagine (o è vuoto, o troppo grande in pixel) dà «Il file deve essere
+  un'immagine JPG, PNG o WebP (fino a 16 megapixel).» e non cambia niente; senza file «Nessun file selezionato.».
+- Il logo si cambia caricandone un altro: non c'è un pulsante per toglierlo. Figure da fare: la sezione vuota e dopo un
+  caricamento.
 
 ## Import dallo standalone (slice 057, per il capitolo dell'amministrazione)
 

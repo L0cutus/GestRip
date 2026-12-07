@@ -100,6 +100,28 @@ func figlioDiProva(op string, resto []string) int {
 			return 98
 		}
 		return Figlio([]string{OpNormalizza}, os.Stdin, os.Stdout)
+	case "prova-marchio-memoria", "prova-marchio-poca", "prova-marchio-cpu":
+		// Il Figlio vero di OpMarchio, con i suoi limiti, e un disegno che chiede più memoria di MemoriaMarchio, meno
+		// della metà, o CPU senza fine.
+		marchioNelFiglioFn = func([]byte) ([]byte, error) {
+			n := uint64(MemoriaMarchio + 128<<20)
+			switch op {
+			case "prova-marchio-poca":
+				n = MemoriaMarchio / 2
+			case "prova-marchio-cpu":
+				for x := uint64(1); ; x = x*6364136223846793005 + 1 {
+					if x == 0 {
+						fmt.Print(x)
+					}
+				}
+			}
+			tieni = make([]byte, n)
+			for i := 0; i < len(tieni); i += 4096 {
+				tieni[i] = 1
+			}
+			return []byte("sopravvissuto"), nil
+		}
+		return Figlio(append([]string{OpMarchio}, resto...), os.Stdin, os.Stdout)
 	case "prova-panico":
 		// Il Figlio vero con una conversione che va in panic.
 		normalizzaNelFiglio = func([]byte) ([]byte, error) { panic("decoder") }

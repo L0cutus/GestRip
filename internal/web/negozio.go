@@ -10,8 +10,8 @@ import (
 
 // La pagina «Impostazioni del negozio», sezione del profilo (slice 087, ADM-02), come ShopLive dello standalone
 // (go-baseline) per gli eventi save, save_operator e save_estimate, solo per il titolare (live_session :owner). Le altre
-// sezioni della pagina dello standalone (logo e icone, colori della barra, accessi) sono di altre voci (ADM-05…07 e gli
-// accessi): qui non ci sono ancora. Senza LiveView:
+// sezioni della pagina dello standalone (colori della barra, accessi) sono di altre voci (ADM-06 e gli accessi): qui non
+// ci sono ancora; «Logo e icone» (ADM-05) dalla slice 171, in logo.go. Senza LiveView:
 //   - GET /settings/shop disegna il modulo #shop-form con il profilo salvato (vuoto senza profilo);
 //   - POST /settings/shop è l'evento save (shop_profile[<campo>], gli stessi nomi dello standalone):
 //     riuscito, ritorno alla pagina (302) con «Impostazioni salvate. I documenti emessi restano invariati.»
@@ -90,6 +90,7 @@ type datiNegozio struct {
 	Garanzia    campoNegozio
 	Operativita operativitaNegozio
 	Stima       stimaNegozio
+	Logo        logoNegozio
 }
 
 // operativitaNegozio è la sezione «Operatività»: le impostazioni della home come si leggono (riparate, Operator.read/0),
@@ -140,7 +141,13 @@ func (f *facciaWeb) mostraNegozio(w http.ResponseWriter, r *http.Request, errore
 		Errore(w, r)
 		return
 	}
-	d := datiNegozio{Intro: introNegozio, Stima: stimaNegozio{Attiva: p.Attiva, Min: p.Min, Max: p.Max, Minimo: p.Minimo,
+	logo, err := f.sezioneLogo(r)
+	if err != nil {
+		f.registro.Error("logo del negozio non letto", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	d := datiNegozio{Intro: introNegozio, Logo: logo, Stima: stimaNegozio{Attiva: p.Attiva, Min: p.Min, Max: p.Max, Minimo: p.Minimo,
 		Bottega: p.Bottega, Artigiano: p.Artigiano, Supplemento: p.Supplemento, Fonte: "dalle impostazioni"}}
 	if p.Oggi != nil {
 		d.Stima.Oggi = p.Oggi.Frase()
@@ -303,4 +310,5 @@ func (f *facciaWeb) registraNegozio(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST /settings/shop", soloTitolare, f.salvaNegozio) // ridisegna dopo un rifiuto
 	f.rottaConGuscio(mux, "POST "+rottaOperativitaNegozio, soloTitolare, f.salvaOperativita)
 	f.rottaConGuscio(mux, "POST "+rottaStimaNegozio, soloTitolare, f.salvaStima)
+	f.rottaConFile(mux, "POST "+rottaLogo, soloTitolare, limiteLogo+margineTesteLogo, f.caricaLogo) // slice 171, logo.go
 }

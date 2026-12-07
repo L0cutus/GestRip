@@ -6,7 +6,10 @@ segue la sezione «Stima tempi» #shop-estimate, come ShopLive: la frase, «Oggi
 che manda a /settings/shop/stima. Fra le due, dalla slice 169 (ADM-03), la sezione «Operatività» #shop-operator come
 ShopLive, con gli accenti della D-164: la frase e il modulo #operator-form (operator[due_days] da 1 senza massimo,
 operator[show_ready] e operator[show_delivered] con il nascosto «false», operator[gallery_size] Piccole/Medie/Grandi) che
-manda a /settings/shop/operativita. Le altre sezioni della pagina (logo, colori, accessi) non ci sono ancora.
+manda a /settings/shop/operativita. Dopo la stima, dalla slice 171 (ADM-05), la sezione «Logo e icone» #shop-logo come
+ShopLive: la frase, l'anteprima #logo-preview (con ?v= e la versione del logo, così il nuovo si vede subito) e il modulo
+#logo-form multipart verso /settings/logo (il file logo, la modalità, il colore e il margine con le ultime scelte). Le
+altre sezioni della pagina (colori, accessi) non ci sono ancora.
 I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-submit. */}}
 {{define "negozio"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<div class="anagrafiche-testa">
@@ -80,6 +83,33 @@ I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-s
 </div>
 </div>
 <button type="submit">Salva stima tempi</button>
+</form>
+</section>
+{{end}}{{with .Logo}}<section id="shop-logo" class="negozio-sezione">
+<h2>Logo e icone</h2>
+<p class="blocco-piccolo">Il logo compare nella barra dell'app; le icone dell'app installabile vengono rigenerate da questo logo. Scegli un'immagine JPG, PNG o WebP fino a 8 MB.</p>
+<img id="logo-preview" src="{{.Anteprima}}" alt="Logo attuale" class="logo-anteprima">
+<form id="logo-form" action="/settings/logo" method="post" enctype="multipart/form-data" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<div class="stima-campi">
+<div class="fieldset logo-file">
+<label for="logo-file"><span class="label">Immagine</span>
+<input id="logo-file" type="file" name="logo" accept="image/jpeg,image/png,image/webp" required></label>
+</div>
+<div class="fieldset">
+<label for="logo-mode"><span class="label">Come entra nell'icona</span>
+<select id="logo-mode" name="modalita">{{range .Modalita}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>{{end}}</select></label>
+</div>
+<div class="fieldset">
+<label for="logo-background"><span class="label">Colore di sfondo</span>
+<input id="logo-background" type="color" name="sfondo" value="{{.Sfondo}}"></label>
+</div>
+<div class="fieldset">
+<label for="logo-margin"><span class="label">Margine (0-30%)</span>
+<input id="logo-margin" type="number" name="margine" min="0" max="30" value="{{.Margine}}"></label>
+</div>
+</div>
+<button type="submit">Carica logo e rigenera le icone</button>
 </form>
 </section>
 {{end}}{{end}}</section>

@@ -94,7 +94,7 @@ func TestPaginaNegozioStima(t *testing.T) {
 	if i, j, k := strings.Index(r.corpo, `id="shop-form"`), strings.Index(r.corpo, `id="shop-estimate"`), strings.Index(r.corpo, `id="estimate-form"`); !(0 < i && i < j && j < k) {
 		t.Errorf("ordine: profilo %d, sezione %d, modulo %d", i, j, k)
 	}
-	nonContiene(t, "pagina", r.corpo, `class="field-error"`, "flash-errore", "flash-info", "Operativita", "Logo e icone", "Colori della barra")
+	nonContiene(t, "pagina", r.corpo, `class="field-error"`, "flash-errore", "flash-info", "Operativita", "Colori della barra")
 }
 
 // inventario: ADM-04

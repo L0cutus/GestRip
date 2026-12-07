@@ -1,0 +1,492 @@
+{
+  "nome": "branding-caricamento",
+  "inventario": [
+    "ADM-05"
+  ],
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ],
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo e icone",
+        "testo:Il logo compare nella barra dell",
+        "testo:rigenerate da questo logo. Scegli un",
+        "testo:JPG, PNG o WebP fino a 8 MB.",
+        "attributo:logo-preview:src",
+        "attributo:logo-preview:alt",
+        "attributo:logo-form:action",
+        "attributo:logo-form:method",
+        "attributo:logo-form:enctype",
+        "attributo:logo-file:type",
+        "attributo:logo-file:name",
+        "attributo:logo-file:accept",
+        "attributo:logo-file:required",
+        "attributo:logo-mode:name",
+        "attributo:logo-mode/option@1:value",
+        "attributo:logo-mode/option@2:value",
+        "attributo:logo-mode/option@3:value",
+        "attributo:logo-mode/option@4:value",
+        "attributo:logo-mode/option@1:selected",
+        "testo:Centrato su sfondo",
+        "testo:Centrato, sfondo trasparente",
+        "testo:Ritaglia al quadrato",
+        "testo:Adatta stirando",
+        "testo:Come entra nell",
+        "testo:Colore di sfondo",
+        "testo:Margine (0-30%)",
+        "attributo:logo-background:type",
+        "attributo:logo-background:name",
+        "attributo:logo-background:value",
+        "attributo:logo-margin:type",
+        "attributo:logo-margin:name",
+        "attributo:logo-margin:min",
+        "attributo:logo-margin:max",
+        "attributo:logo-margin:value",
+        "testo:Carica logo e rigenera le icone",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo e icone": "presente",
+        "attributo:logo-form:action": "/settings/logo",
+        "attributo:logo-form:enctype": "multipart/form-data",
+        "attributo:logo-file:name": "logo",
+        "attributo:logo-file:accept": "image/jpeg,image/png,image/webp",
+        "attributo:logo-mode:name": "modalita",
+        "attributo:logo-mode/option@1:value": "centrato_sfondo",
+        "attributo:logo-mode/option@4:value": "stira",
+        "attributo:logo-background:value": "#FFFFFF",
+        "attributo:logo-margin:value": "0",
+        "attributo:logo-margin:max": "30",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "assente",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "assente",
+        "testo:Nessun file selezionato.": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "logo",
+          "file": "logo-negozio.png",
+          "genera": "logo-inventato"
+        },
+        {
+          "nome": "modalita",
+          "valore": "crop"
+        },
+        {
+          "nome": "sfondo",
+          "valore": "#1e3ca0"
+        },
+        {
+          "nome": "margine",
+          "valore": "10"
+        }
+      ],
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/settings/shop"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato.",
+        "attributo:logo-mode/option@3:selected",
+        "attributo:logo-background:value",
+        "attributo:logo-margin:value"
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "presente",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "assente",
+        "testo:Nessun file selezionato.": "assente",
+        "attributo:logo-background:value": "#1e3ca0",
+        "attributo:logo-margin:value": "10"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "300x180",
+        "intestazione:content-type": "image/jpeg; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-192.png",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "192x192",
+        "intestazione:content-type": "image/png; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-512.png",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "512x512",
+        "intestazione:content-type": "image/png; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "logo",
+          "file": "foto-logo.jpg",
+          "genera": "logo-ruotato"
+        },
+        {
+          "nome": "modalita",
+          "valore": "stira"
+        },
+        {
+          "nome": "sfondo",
+          "valore": "#FFFFFF"
+        },
+        {
+          "nome": "margine",
+          "valore": "0"
+        }
+      ],
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/settings/shop"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "180x300",
+        "intestazione:content-type": "image/jpeg; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-192.png",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "192x192",
+        "intestazione:content-type": "image/png; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/icon-512.png",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "512x512",
+        "intestazione:content-type": "image/png; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.",
+        "attributo:logo-mode/option@4:selected"
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "logo",
+          "file": "logo.png",
+          "genera": "testo"
+        },
+        {
+          "nome": "modalita",
+          "valore": "crop"
+        }
+      ],
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/settings/shop"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "assente",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "presente",
+        "testo:Nessun file selezionato.": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "180x300",
+        "intestazione:content-type": "image/jpeg; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "logo",
+          "file": "vuoto.png",
+          "genera": "vuoto"
+        }
+      ],
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/settings/shop"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "presente",
+        "testo:Nessun file selezionato.": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "modalita",
+          "valore": "crop"
+        }
+      ],
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/settings/shop"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato.",
+        "attributo:logo-mode/option@4:selected"
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "assente",
+        "testo:Nessun file selezionato.": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/settings/logo",
+      "corpo_multipart": [
+        {
+          "nome": "_csrf_token",
+          "valore": "{csrf}"
+        },
+        {
+          "nome": "logo",
+          "file": "grande.png",
+          "genera": "grande"
+        }
+      ],
+      "confronta": [
+        "codice"
+      ],
+      "atteso": {
+        "codice": "413"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).",
+        "testo:Nessun file selezionato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:Logo aggiornato. Le icone PWA sono state rigenerate.": "assente",
+        "testo:JPG, PNG o WebP (fino a 16 megapixel).": "assente",
+        "testo:Nessun file selezionato.": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/branding/logo.jpg",
+      "confronta": [
+        "codice",
+        "dimensioni",
+        "intestazione:content-type",
+        "intestazione:cache-control"
+      ],
+      "atteso": {
+        "codice": "200",
+        "dimensioni": "180x300",
+        "intestazione:content-type": "image/jpeg; charset=utf-8",
+        "intestazione:cache-control": "public, max-age=300, must-revalidate"
+      }
+    }
+  ]
+}

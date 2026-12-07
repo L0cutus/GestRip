@@ -44,6 +44,8 @@ type Buste struct {
 	// archivio e normalizzatore servono alle foto (ConFoto); nil: le foto non si allegano.
 	archivio       *media.Archivio
 	normalizzatore Normalizzatore
+	// marchio disegna il logo e le icone del negozio (ConMarchio, slice 171); nil: il logo non si carica.
+	marchio DisegnatoreMarchio
 	// miniature fa le miniature delle foto (ConMiniature); nil: si serve sempre la foto intera.
 	miniature MiniatureFoto
 	// riscaldatore prepara le miniature dopo un caricamento (ConRiscaldatore); nil: niente.

@@ -28,6 +28,8 @@ const (
 	OpMiniatura  = "miniatura"
 	// OpComprimi è la compressione della conservazione delle foto (slice 143).
 	OpComprimi = "comprimi"
+	// OpMarchio è il logo del negozio e le due icone dell'app (slice 171, marchio.go).
+	OpMarchio = "marchio"
 )
 
 // TempoMassimo è quanto il padre aspetta il figlio prima di ucciderlo (timeout 10s dello
@@ -56,6 +58,11 @@ type Limiti struct {
 // Rimisurato nella slice 037c per bisezione con il Figlio vero: il CMYK passa con 1309–1315 MiB,
 // uguale con 24 o 4 processori e con un quarto di CPU; sotto, il figlio esce con 2 (memoria).
 var LimitiDelFiglio = Limiti{Memoria: 1440 * 1024 * 1024, CPU: 8}
+
+// MemoriaMarchio è il limite di memoria del figlio di OpMarchio (slice 171): i 512 MiB di render_branding.py, oltre i
+// dati dell'avvio come per le foto. L'immagine è al più di MaxPixelMarchio (16 MP), un quarto delle foto; la CPU è
+// quella di LimitiDelFiglio (8 s, come lo script). Misura delle immagini più pesanti in TestMarchioNeiLimiti.
+const MemoriaMarchio = 512 * 1024 * 1024
 
 // MaxFigli è il massimo di processi delle immagini che girano insieme in tutto il processo di
 // gestrip (domanda 13, Stefano 01/11/2026): normalizzazione e miniature, dalle pagine e dal
@@ -244,6 +251,16 @@ const (
 	CausaUscita Causa = "uscita"
 )
 
+// DettaglioNonPartito è il dettaglio di CausaAvvio per un figlio che non è nemmeno partito (l'eseguibile manca o non si
+// esegue), diverso da un figlio partito che non si è dato i limiti.
+const DettaglioNonPartito = "non partito"
+
+// NonPartito dice se err è un figlio che non è partito (CausaAvvio con DettaglioNonPartito). inventario: ADM-05
+func NonPartito(err error) bool {
+	var e *ErroreRisorse
+	return errors.As(err, &e) && e.Causa == CausaAvvio && e.Dettaglio == DettaglioNonPartito
+}
+
 // ErroreRisorse è ErrRisorse con la sua causa. Dettaglio è il segnale, il codice d'uscita o il
 // tempo, mai niente della foto né un percorso: l'errore si può scrivere nel registro.
 type ErroreRisorse struct {
@@ -301,7 +318,7 @@ func esitoDelFiglio(err error, ps *os.ProcessState, scaduto bool, tempo time.Dur
 		return &ErroreRisorse{Causa: CausaTempo, Dettaglio: "oltre " + tempo.String()}
 	case ps == nil:
 		// Il dettaglio è fisso: l'errore di exec nomina il percorso dell'eseguibile.
-		return &ErroreRisorse{Causa: CausaAvvio, Dettaglio: "non partito"}
+		return &ErroreRisorse{Causa: CausaAvvio, Dettaglio: DettaglioNonPartito}
 	}
 	if causa, segnale, ok := causaDelSegnale(ps, cpu); ok {
 		return &ErroreRisorse{Causa: causa, Dettaglio: segnale}
@@ -356,6 +373,9 @@ var errTroppo = errors.New("imaging: risultato oltre il massimo")
 // processo figlio per provare che un panic è un rifiuto.
 var normalizzaNelFiglio = Normalizza
 
+// marchioNelFiglioFn è marchioNelFiglio; i test la sostituiscono nel processo figlio per provarne i limiti.
+var marchioNelFiglioFn = marchioNelFiglio
+
 // Figlio è `gestrip image-worker <operazione> [<secondi di CPU>]`: si dà i limiti (quelli di
 // LimitiDelFiglio, con il limite di CPU del padre se c'è: limitiDagliArgomenti), legge la foto da
 // in (al più il massimo dell'operazione), scrive il risultato su out e dà il codice d'uscita:
@@ -379,6 +399,9 @@ func Figlio(args []string, in io.Reader, out io.Writer) int {
 		f, maxIn = Miniatura, MaxByteUscita
 	case OpComprimi:
 		f, maxIn = Comprimi, MaxByteUscita
+	case OpMarchio:
+		f, maxIn = marchioNelFiglioFn, MaxByteMarchio+maxTestaMarchio
+		lim.Memoria = min(lim.Memoria, MemoriaMarchio)
 	default:
 		return UscitaOperazione
 	}

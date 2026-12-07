@@ -672,6 +672,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `repair.public_photo_viewed` per foto, variante, indirizzo e 15 minuti, una sola riga «denied» per busta, indirizzo
    e 15 minuti; nessuna foto esce senza la sua riga (D-100). Numeri proposti dalla slice, confermati dal
    coordinatore il 03/12/2026. Lo standalone resta com'è: la nota serve solo se si volesse correggere anche lì.
+13. **Logo: margine di 309 cifre e crash (slice 171, coordinatore 07/12/2026).** Nello standalone a `go-baseline`,
+   `margin/1` in `lib/gestrip_standalone/branding.ex` passa il campo `margine` a `Float.parse/1`, che con un numero di 309
+   cifre senza esponente solleva `ArgumentError` invece di dare `:error`: `POST /settings/logo` risponde 500 e il logo non
+   si carica («1e400» e «2e308» invece danno `:error`, margine 0). Si arriva solo con una richiesta costruita a mano (il
+   campo della pagina è un numero 0-30). Il Go non copia il crash: margine 0, il logo si carica (differenza voluta,
+   `docs/SVILUPPO.md`, sezione della 171). Da passare alla sessione dello standalone, solo in lista.
 
 ## Risposte già registrate
 

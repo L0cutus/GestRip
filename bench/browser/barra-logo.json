@@ -50,17 +50,5 @@
       "negozio.sfondo": "rgb(255, 255, 255)",
       "negozio.adatta": "contain"
     }
-  },
-  "atteso_dati": {
-    "sintetici-import": {
-      "desktop": {
-        "bottega.naturale": "320x200",
-        "negozio.naturale": "320x200"
-      },
-      "telefono": {
-        "bottega.naturale": "320x200",
-        "negozio.naturale": "320x200"
-      }
-    }
   }
 }

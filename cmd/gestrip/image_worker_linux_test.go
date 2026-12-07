@@ -84,6 +84,33 @@ func TestImageWorkerConIlBinarioIntero(t *testing.T) {
 	}
 }
 
+// inventario: ADM-05
+// gestrip image-worker disegna anche il logo e le icone (OpMarchio, slice 171) con il binario intero: un'immagine
+// inventata dà il logo JPEG alle sue dimensioni e le icone 192 e 512; byte a caso sono un rifiuto; l'immagine più
+// pesante da 16 MP (JPEG progressivo CMYK 4000²) sta nei 512 MiB e negli 8 s di CPU del figlio.
+func TestMarchioConIlBinarioIntero(t *testing.T) {
+	l := &imaging.Lavoratore{Eseguibile: os.Args[0]}
+	ctx := context.Background()
+	s := imaging.SceltaMarchio{Modalita: imaging.ModalitaCentratoSfondo, Sfondo: "#FFFFFF"}
+	m, err := l.Marchio(ctx, sintetiche.PNG(300, 180, 1), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i, ok := sintetiche.LeggiJPEG(m.Logo); !ok || i.Larghezza != 300 || i.Altezza != 180 || len(m.Icona192) == 0 || len(m.Icona512) == 0 {
+		t.Errorf("marchio: %+v", i)
+	}
+	if _, err := l.Marchio(ctx, []byte("not an image"), s); !errors.Is(err, imaging.ErrImmagine) || errors.Is(err, imaging.ErrRisorse) {
+		t.Errorf("byte a caso: %v", err)
+	}
+	if !testing.Short() {
+		lg := &imaging.Lavoratore{Eseguibile: os.Args[0], Tempo: tempoFotoGrandi, CPU: cpuFiglioDeiTest(t)}
+		in := sintetiche.JPEGPiatto(4000, 4000, sintetiche.OpzioniJPEGPiatto{Progressivo: true, Componenti: 4})
+		if _, err := lg.Marchio(ctx, in, s); err != nil {
+			t.Errorf("progressivo CMYK 4000² nel binario intero: %v (causa %q)", err, imaging.CausaDi(err))
+		}
+	}
+}
+
 // cpuFiglioDeiTest è GESTRIP_TEST_CPU_FIGLIO, in secondi, o 0 (il limite di produzione) se non
 // c'è: il limite di CPU del figlio delle foto grandi nella CI (slice 037e; il perché è in
 // internal/imaging, cpuFiglioDeiTest). La legge solo il codice dei test.

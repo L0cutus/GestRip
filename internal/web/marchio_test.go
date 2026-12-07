@@ -155,9 +155,10 @@ func TestBarraConIlLogo(t *testing.T) {
 	p := facceAnteprima(t, indirizzoPubblicoProva)
 	b := titolareDentro(t, p.interna)
 	img := `<img src="/branding/logo.jpg" alt="" class="navbar-logo">`
-	for _, x := range []string{"/", "/settings/shop", "/audit"} {
+	// /settings/shop ha anche l'anteprima della sezione «Logo e icone» (slice 171).
+	for x, quanti := range map[string]int{"/": 1, "/settings/shop": 2, "/audit": 1} {
 		r := b.vai("GET", x, nil, nil)
-		if r.codice != http.StatusOK || strings.Count(r.corpo, img) != 1 || strings.Count(r.corpo, "/branding/logo.jpg") != 1 {
+		if r.codice != http.StatusOK || strings.Count(r.corpo, img) != 1 || strings.Count(r.corpo, "/branding/logo.jpg") != quanti {
 			t.Errorf("%s: %d, logo %d volte", x, r.codice, strings.Count(r.corpo, img))
 		}
 		testata := r.corpo[strings.Index(r.corpo, `<header class="navbar`):]
