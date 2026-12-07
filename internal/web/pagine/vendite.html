@@ -13,6 +13,8 @@ dello standalone (closure[…] con l'id closure_<campo>, reopen[reason] con l'id
 su una vendita non in bozza, per tutto il personale, #sale-pdf-form del documento di cortesia (slice 157: revision_id e
 public_token senza id, come lo standalone che non li lega a un campo; target _blank; il token solo subito dopo
 l'emissione o la correzione);
+con il riquadro del link (sempre da una GET, linkEmessoDaMostrare) la sezione ha data-ricarica-dal-ritorno, che app.js
+ricarica se la pagina è ripresa dalla cache avanti/indietro (D-163, slice 167b);
 l'elenco #sale-revisions c'è sempre, come nello standalone. Su /sales/nuova e sulla scheda in più «← Indietro» in cima.
 Gli id e i nomi dei campi sono quelli dello standalone (register-…, sale-<id>, filters[…], sale-detail-…, sale[…] con
 l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-count); l'etichetta «Città» con l'accento (D-97 estesa; lo standalone ha «Citta»). Gli errori dei campi sotto il campo, con il template errori-vendita. */}}
@@ -40,7 +42,7 @@ l'id sale_<campo>, delete-draft, revision-<id>, staff-photos, photo-form, photo-
 {{end}}</div>
 {{with .Vuoto}}<p id="register-empty">{{.}}</p>
 {{end}}{{if gt .Pagine 1}}<nav id="register-pages" class="storico-pagine">{{with .Precedente}}<a id="register-previous" href="{{.}}" class="pulsante-contorno">‹ Precedente</a> {{end}}<span id="register-page">Pagina {{.Pagina}} di {{.Pagine}}</span>{{with .Successiva}} <a id="register-next" href="{{.}}" class="pulsante-contorno">Successiva ›</a>{{end}}</nav>
-{{end}}{{if .Sezione}}<section class="vendita-scheda">
+{{end}}{{if .Sezione}}<section class="vendita-scheda"{{if .LinkEmesso}} data-ricarica-dal-ritorno{{end}}>
 <h2>{{.Sezione}}</h2>
 {{with .LinkEmesso}}<p id="issued-public-link" class="riquadro vendita-link">Link mostrato una volta: <a href="{{.URL}}">{{.URL}}</a></p>
 {{end}}{{with .Scheda}}<div id="sale-detail" class="riquadro vendita-dettaglio">

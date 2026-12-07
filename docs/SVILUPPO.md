@@ -4419,14 +4419,16 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Banco, `misura_go` (voce 27):** campi di uno scenario browser che solo il Go osserva, per una misura il cui valore
   atteso non è ancora deciso: non si confrontano, il valore del Go si stampa come `MISURA go <scenario>[<vista>] <campo>`
   e non fa rosso; non possono avere attese, né essere da decidere o solo_go (`TestCampoMisuraGo`). Quando la misura è
-  letta il campo diventa un'attesa (o una D) e la riga si toglie.
+  letta il campo diventa un'attesa (o una D) e la riga si toglie. **Dalla 167b** nessuno scenario usa più `misura_go`
+  (i campi `indietro.*` sono attese della D-163); il meccanismo resta per le misure future.
 - **Banco, misura della cache avanti/indietro (voce 27):** in fondo a `vendite-emetti`, solo sul Go e dopo il conto di
   `sale.issued`, `indietroDopoEmissione` (`banco.mjs`) apre un Chromium a parte **completo** (`channel: 'chromium'`,
   headless nuovo) senza `--disable-back-forward-cache` (che Playwright mette di suo), con un contesto semplice senza le
   rotte del banco; emette una vendita sua («Anello banco 167 <vista>», 2017, 120 mesi: il link scade a maggio 2029, poi
   la data va spostata), legge la scheda (`indietro.prima`), mette un segno nella pagina, va al registro e torna
   «indietro»: `indietro.cache` (`avanti/indietro` se il segno c'è ancora, `chiesta al server` se no), `indietro.link`,
-  `indietro.token-pdf`, `indietro.errore` (un errore della misura non ferma lo scenario). Tutti `misura_go`. Provato a
+  `indietro.token-pdf`, `indietro.errore` (un errore della misura non ferma lo scenario). Nella 167 tutti `misura_go`;
+  **dalla 167b sono attese solo Go della D-163** (sezione sotto). Provato a
   parte nell'immagine del banco (non nel giro): la shell headless di Chromium che Playwright usa di solito non ha la
   cache avanti/indietro (`BackForwardCacheDisabledForDelegate`), il Chromium completo sì, e su una pagina di prova senza
   cookie ha ripreso dalla cache anche una pagina `no-store`.
@@ -4442,6 +4444,34 @@ Via del coordinatore del 17/11, tutto approvato:
   scrittura arriva al controllo sempre dopo: senza un punto d'arresto lì dentro (un gancio, escluso) nessun test la apre
   in modo certo.
 - **`-race`:** `CGO_ENABLED=1 go test -race -tags nodynamic -run 'Lucchetto|Flask|Garanzia' ./internal/vendite/ ./internal/web/`.
+
+## Vendite: la scheda ripresa dalla cache avanti/indietro (slice 167b, D-163)
+
+- **Il problema (voce 27, misura del banco s167a):** la scheda che mostra una volta sola il riquadro «Link mostrato una
+  volta:» e il token precompilato del modulo del PDF ha `Cache-Control: no-store` dalla 152, ma Chrome la riprende dalla
+  cache avanti/indietro: col tasto «indietro» link e token ricomparivano (desktop e telefono).
+- **D-163:** con il riquadro del link (`LinkEmesso`, che `linkEmessoDaMostrare` dà solo a una GET) la sezione della
+  scheda in `vendite.html` è `<section class="vendita-scheda" data-ricarica-dal-ritorno>`. `app.js` ha un gestore di
+  `pageshow`: con `event.persisted` e una pagina segnata fa `location.reload()`. Lo script sta in `app.js` (il file
+  statico della testa, come gli altri gestori di `pageshow`): la CSP dello standalone non ha `script-src`.
+- **Perché la ricarica è sicura:** ricarica l'indirizzo della pagina, che è la GET della scheda dopo il redirect
+  dell'emissione o della correzione (`?esito=<id>`); il segno non c'è mai su una pagina ridisegnata da un POST (un
+  rifiuto della correzione), dove la ricarica rimanderebbe il modulo. Il deposito del link è già consumato: la GET
+  ridà la scheda senza link e con il token vuoto, e non emette né corregge niente.
+- **Test:** `TestSchedaConLinkSiRicaricaDallaCacheAvantiIndietro` (VEN-13, VEN-14, VEN-19): il segno dopo l'emissione
+  e dopo la correzione; non sulla bozza, sulla scheda ricaricata e sulla correzione rifiutata; il gestore in `app.js`.
+  Il comportamento nel browser lo prova il banco.
+- **Banco:** in `vendite-emetti` i campi `indietro.*` sono attese di `atteso_dati` (`sintetici-import`, desktop e
+  telefono) e `solo_go` con la D-163, come i campi della D-117 in `domanda-foto`: lo standalone non ha la D e non fa la
+  misura. Attese: `indietro.prima` «link 1, token del PDF precompilato», `indietro.cache` «chiesta al server» (il segno
+  messo nella pagina sparisce con la ricarica), `indietro.link` «0», `indietro.token-pdf` «vuoto», `indietro.errore`
+  «(nessuno)». `indietroDopoEmissione` dopo «indietro» aspetta al più 10 s una pagina completa senza il segno (la
+  ricarica); se non arriva legge la pagina che c'è e le attese fanno rosso.
+- **Limiti (revisione della 167b):** «chiesta al server» è uguale se la scheda è stata ripresa dalla cache e poi
+  ricaricata e se Chrome non l'ha mai messa in quella cache: se un giorno Chrome smette di tenere le pagine `no-store`,
+  le attese restano verdi senza mettere alla prova il gestore. Con `solo_go` lo standalone stampa a ogni giro 10 righe
+  `NOTA standalone … (assente)` (5 campi per 2 viste), solo rumore. Le mutazioni del gestore in `app.js` le prende il
+  confronto del testo nel test Go; il comportamento vero nel browser solo il banco.
 
 ## Documenti PDF (slice 042)
 

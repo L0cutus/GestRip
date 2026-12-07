@@ -188,6 +188,49 @@ func TestEmettiVendita(t *testing.T) {
 	}
 }
 
+// inventario: VEN-13, VEN-14, VEN-19
+// D-163 (slice 167b, voce 27): la scheda che mostra una volta sola il link e il token del PDF (dopo l'emissione e dopo la
+// correzione) ha la sezione segnata data-ricarica-dal-ritorno; app.js, quando una pagina segnata è ripresa dalla cache
+// avanti/indietro (pageshow con persisted), la ricarica: una GET dello stesso indirizzo, che trova il link già consumato.
+// Il segno c'è solo sulla GET che consuma il link: non sulla bozza, sulla scheda ricaricata o su quella ridisegnata da un
+// POST rifiutato (lì la ricarica rimanderebbe il modulo). Lo script sta in app.js, il file statico che la testa della
+// pagina carica: la CSP dello standalone non ha script-src (TestIntestazioniPagina).
+func TestSchedaConLinkSiRicaricaDallaCacheAvantiIndietro(t *testing.T) {
+	const segno = `<section class="vendita-scheda" data-ricarica-dal-ritorno>`
+	p := facciaEmissione(t, pubblicoVendite)
+	p.profilo(t)
+	id := p.vendita(t, "2025-06-30", "Etsy", "Anello inventato", "Acquirente Uno", "", 0, 0, 15000, false)
+	b := titolareDentro(t, p.h)
+	nonContiene(t, "bozza", b.vai("GET", "/sales/"+sid(id), nil, nil).corpo, "data-ricarica-dal-ritorno")
+	r := emettiDalla(b, id, "")
+	g := b.vai("GET", r.location, nil, nil)
+	contiene(t, "emissione", g.corpo, segno+"\n<h2>Emessa</h2>\n"+`<p id="issued-public-link"`,
+		`<script defer src="`+percorsoAsset("app.js")+`"></script>`)
+	if g.h.Get("Cache-Control") != "no-store" || !strings.Contains(g.corpo, `name="public_token" value="`) ||
+		strings.Contains(g.corpo, `name="public_token" value=""`) {
+		t.Errorf("emissione: senza no-store o senza il token del PDF")
+	}
+	ric := b.vai("GET", r.location, nil, nil).corpo
+	nonContiene(t, "ricaricata", ric, "data-ricarica-dal-ritorno", "issued-public-link")
+	contiene(t, "ricaricata: token del PDF vuoto", ric, `name="public_token" value=""`)
+	rif := correggiDalla(b, id, "", "sale_on", "2027-01-02")
+	if rif.codice != 200 {
+		t.Fatalf("correzione rifiutata: %d", rif.codice)
+	}
+	nonContiene(t, "correzione rifiutata", rif.corpo, "data-ricarica-dal-ritorno")
+	p.o.Sposta(time.Hour)
+	r = correggiDalla(b, id, "", "sale_on", "2025-06-30", "channel", "Etsy", "item_description", "Anello corretto",
+		"buyer_display_name", "Acquirente Uno", "price_euros", "150,00", "warranty_months", "24")
+	if r.codice != 302 {
+		t.Fatalf("correzione: %d", r.codice)
+	}
+	contiene(t, "correzione", b.vai("GET", r.location, nil, nil).corpo, segno+"\n<h2>Emessa</h2>\n"+`<p id="issued-public-link"`)
+	nonContiene(t, "correzione ricaricata", b.vai("GET", r.location, nil, nil).corpo, "data-ricarica-dal-ritorno")
+	contiene(t, "app.js", string(leggiStatico("app.js")), `window.addEventListener("pageshow", event => {
+  if (event.persisted && document.querySelector("[data-ricarica-dal-ritorno]")) location.reload()
+})`)
+}
+
 // inventario: VEN-13
 // Il link si mostra solo nella sessione che ha emesso e solo sulla sua vendita: un'altra sessione (anche dello stesso
 // utente) con lo stesso indirizzo non lo vede e non lo consuma, una HEAD non lo consuma, lo stesso identificativo su

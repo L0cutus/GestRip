@@ -4267,9 +4267,13 @@ async function venditeEmissione(page, {base, app, vista, dati, cred, credDipende
 // contatore del 2017 è solo suo; 120 mesi: il link scade a maggio 2029, poi la data va spostata), emessa; sulla scheda di
 // dopo l'emissione si legge cosa c'è («prima»), si mette un segno nella pagina, si va al registro e si torna
 // «indietro». Se il segno c'è ancora la pagina viene dalla cache avanti/indietro, se no è stata chiesta di nuovo al
-// server. I campi indietro.* sono misura_go (bench/browser/vendite-emetti.json): si stampano come MISURA, senza
-// confronto né rosso; l'attesa si decide dopo la misura. Un errore della misura finisce in indietro.errore e non ferma
-// lo scenario. La vendita RESTA emessa nel Go.
+// server. La misura della 167 (banco s167a) ha visto la scheda ripresa dalla cache con link e token: con la D-163 (slice
+// 167b) app.js ricarica la scheda ripresa da quella cache, quindi tornando «indietro» il segno sparisce e la scheda
+// riletta dal server non ha più né link né token. I campi indietro.* sono attese solo Go (solo_go di
+// bench/browser/vendite-emetti.json): lo standalone non ha la D e lo scenario lì non li osserva. Dopo «indietro» si
+// aspetta (al più 10 s) una pagina completa senza il segno, cioè la ricarica; se non arriva si legge comunque la pagina
+// che c'è, e le attese fanno rosso. Un errore finisce in indietro.errore e non ferma lo scenario. La vendita RESTA
+// emessa nel Go.
 async function indietroDopoEmissione({base, app, vista, cred}, o) {
   fa('indietro');
   for (const k of ['prima', 'cache', 'link', 'token-pdf']) o[`indietro.${k}`] = NESSUNO;
@@ -4317,6 +4321,8 @@ async function indietroDopoEmissione({base, app, vista, cred}, o) {
     await p.goto(`${base}/sales`);
     await pronta(p, app);
     await p.goBack({waitUntil: 'commit'});
+    await p.waitForFunction(() => document.readyState === 'complete' && window.__banco167 !== 'segno', null,
+      {timeout: 10000}).catch(() => {});
     await p.waitForFunction(() => document.readyState === 'complete');
     o['indietro.cache'] = await p.evaluate(() => (window.__banco167 === 'segno' ? 'avanti/indietro' : 'chiesta al server'));
     o['indietro.link'] = String(await p.locator('#issued-public-link').count());

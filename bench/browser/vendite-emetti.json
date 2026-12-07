@@ -51,7 +51,12 @@
         "dipendente.errore": "(nessuno)",
         "dipendente.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>",
         "dipendente.codice": "V-2025-0002",
-        "registro.sale-issued": "2"
+        "registro.sale-issued": "2",
+        "indietro.prima": "link 1, token del PDF precompilato",
+        "indietro.cache": "chiesta al server",
+        "indietro.link": "0",
+        "indietro.token-pdf": "vuoto",
+        "indietro.errore": "(nessuno)"
       },
       "telefono": {
         "pagina.errori-js": "(nessuno)",
@@ -80,30 +85,35 @@
         "dipendente.errore": "(nessuno)",
         "dipendente.link": "Link mostrato una volta: <origine>/w/<token di 43> href=…/w/<token>",
         "dipendente.codice": "V-2025-0004",
-        "registro.sale-issued": "2"
+        "registro.sale-issued": "2",
+        "indietro.prima": "link 1, token del PDF precompilato",
+        "indietro.cache": "chiesta al server",
+        "indietro.link": "0",
+        "indietro.token-pdf": "vuoto",
+        "indietro.errore": "(nessuno)"
       }
     }
   },
-  "misura_go": [
+  "solo_go": [
     {
       "campo": "indietro.prima",
-      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+      "motivo": "D-163 (coordinatore, 06/12/2026, scelta tecnica 7 del piano T4.13 approvato da Stefano; slice 167b): solo il Go ricarica la scheda con il link mostrato una volta ripresa dalla cache avanti/indietro, così tornando «indietro» link e token del PDF non ricompaiono; la misura è solo sul Go (indietroDopoEmissione), lo standalone non la fa"
     },
     {
       "campo": "indietro.cache",
-      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+      "motivo": "D-163 (coordinatore, 06/12/2026, scelta tecnica 7 del piano T4.13 approvato da Stefano; slice 167b): solo il Go ricarica la scheda con il link mostrato una volta ripresa dalla cache avanti/indietro, così tornando «indietro» link e token del PDF non ricompaiono; la misura è solo sul Go (indietroDopoEmissione), lo standalone non la fa"
     },
     {
       "campo": "indietro.link",
-      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+      "motivo": "D-163 (coordinatore, 06/12/2026, scelta tecnica 7 del piano T4.13 approvato da Stefano; slice 167b): solo il Go ricarica la scheda con il link mostrato una volta ripresa dalla cache avanti/indietro, così tornando «indietro» link e token del PDF non ricompaiono; la misura è solo sul Go (indietroDopoEmissione), lo standalone non la fa"
     },
     {
       "campo": "indietro.token-pdf",
-      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+      "motivo": "D-163 (coordinatore, 06/12/2026, scelta tecnica 7 del piano T4.13 approvato da Stefano; slice 167b): solo il Go ricarica la scheda con il link mostrato una volta ripresa dalla cache avanti/indietro, così tornando «indietro» link e token del PDF non ricompaiono; la misura è solo sul Go (indietroDopoEmissione), lo standalone non la fa"
     },
     {
       "campo": "indietro.errore",
-      "motivo": "voce 27 di docs/domande-aperte.md (slice 167): misura solo sul Go, con un Chromium a cache avanti/indietro accesa, di cosa mostra la scheda emessa tornando «indietro»; l'attesa si decide dopo la misura"
+      "motivo": "D-163 (coordinatore, 06/12/2026, scelta tecnica 7 del piano T4.13 approvato da Stefano; slice 167b): solo il Go ricarica la scheda con il link mostrato una volta ripresa dalla cache avanti/indietro, così tornando «indietro» link e token del PDF non ricompaiono; la misura è solo sul Go (indietroDopoEmissione), lo standalone non la fa"
     }
   ]
 }

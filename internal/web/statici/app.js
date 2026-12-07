@@ -162,6 +162,14 @@ window.addEventListener("pageshow", event => {
   })
 })
 
+// La scheda della vendita con il link mostrato una volta e il token del PDF (D-163, slice 167b): ripresa dalla cache
+// avanti/indietro (il tasto «indietro»: Chrome la tiene anche con Cache-Control: no-store) si ricarica. La ricarica è una
+// GET dello stesso indirizzo (il segno c'è solo sulla risposta a una GET, mai su una pagina ridisegnata da un POST), e il
+// server ha già consumato il link: tornano la scheda senza link e il campo del token vuoto. Niente si riemette.
+window.addEventListener("pageshow", event => {
+  if (event.persisted && document.querySelector("[data-ricarica-dal-ritorno]")) location.reload()
+})
+
 // «✦ Estrai con AI» (slice 108, dettato.go): il modulo del dettato (#assist-form) porta con sé il modulo della
 // busta com'è in questo momento (i campi repair[…], l'invio, la chiave delle foto, gli avvisi già dati) e se è
 // aperto (intake_aperto), così un rifiuto ridisegna la pagina senza toccare il modulo e la riuscita tiene la

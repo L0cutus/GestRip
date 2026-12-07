@@ -430,6 +430,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Stefano, resa necessaria dalla misura): la scheda ripresa dalla cache avanti/indietro (`pageshow` con `persisted`) si
    ricarica, così link e token non ricompaiono. Da fare nella **167b**, prima slice del giro del 7/12, prima della 168; la
    misura del banco diventa un'attesa «link 0».
+   **Slice 167b:** fatta, voce **chiusa**. La sezione della scheda con il link ha `data-ricarica-dal-ritorno` e `app.js`
+   la ricarica all'evento `pageshow` con `persisted` (una GET: il link è già consumato, niente si riemette); nel banco i
+   campi `indietro.*` di `vendite-emetti` sono attese solo Go della D-163 (link 0, token vuoto, «chiesta al server»).
 28. **Il livello browser non rifiuta un'istanza su cui è già girato `banco manuale` (revisione della 160, 05/12/2026).**
    `banco manuale` rifiuta un'istanza con `browser_girato` o `manuale_girato` (`segnoManuale`), ma `banco esegui` con il
    livello browser guarda solo `browser_girato` (`browserGirato` in `tools/banco/istanza.go`): dopo le schermate, che
