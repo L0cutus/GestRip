@@ -8,8 +8,12 @@ ShopLive, con gli accenti della D-164: la frase e il modulo #operator-form (oper
 operator[show_ready] e operator[show_delivered] con il nascosto «false», operator[gallery_size] Piccole/Medie/Grandi) che
 manda a /settings/shop/operativita. Dopo la stima, dalla slice 171 (ADM-05), la sezione «Logo e icone» #shop-logo come
 ShopLive: la frase, l'anteprima #logo-preview (con ?v= e la versione del logo, così il nuovo si vede subito) e il modulo
-#logo-form multipart verso /settings/logo (il file logo, la modalità, il colore e il margine con le ultime scelte). Le
-altre sezioni della pagina (colori, accessi) non ci sono ancora.
+#logo-form multipart verso /settings/logo (il file logo, la modalità, il colore e il margine con le ultime scelte). Dopo
+il logo, dalla slice 172 (ADM-06), la sezione «Colori della barra» #shop-appearance come ShopLive: la frase, il modulo
+#appearance-form verso /settings/shop/aspetto (appearance[navbar_bg] e appearance[navbar_text] come colori,
+appearance[navbar_logo_size] come cursore 24-64) e l'anteprima #navbar-mockup, che app.js aggiorna mentre si sceglie
+(data-sfondo, data-testo, data-grandezza: le scelte salvate, per un valore che non si legge). La sezione degli accessi
+non c'è ancora.
 I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-submit. */}}
 {{define "negozio"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<div class="anagrafiche-testa">
@@ -110,6 +114,36 @@ I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-s
 </div>
 </div>
 <button type="submit">Carica logo e rigenera le icone</button>
+</form>
+</section>
+{{end}}{{with .Aspetto}}<section id="shop-appearance" class="negozio-sezione">
+<h2>Colori della barra</h2>
+<p class="blocco-piccolo">Scegli i colori della barra in alto e la dimensione del logo. Valgono per tutte le pagine dopo il salvataggio.</p>
+<form id="appearance-form" action="/settings/shop/aspetto" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<div class="stima-campi">
+<div class="fieldset">
+<label for="appearance-bg"><span class="label">Colore di sfondo</span>
+<input id="appearance-bg" type="color" name="appearance[navbar_bg]" value="{{.Sfondo}}"></label>
+</div>
+<div class="fieldset">
+<label for="appearance-text"><span class="label">Colore del testo</span>
+<input id="appearance-text" type="color" name="appearance[navbar_text]" value="{{.Testo}}"></label>
+</div>
+<div class="fieldset stima-interruttore">
+<label for="appearance-size"><span class="label">Dimensione del logo: <span id="appearance-size-label">{{.Grandezza}}px</span></span>
+<input id="appearance-size" type="range" name="appearance[navbar_logo_size]" value="{{.Grandezza}}" min="24" max="64"></label>
+</div>
+<div class="stima-interruttore">
+<span class="label">Anteprima</span>
+<div id="navbar-mockup" data-sfondo="{{.Sfondo}}" data-testo="{{.Testo}}" data-grandezza="{{.Grandezza}}" style="{{.StileAnteprima}}">
+<img src="{{.Logo}}" alt="" class="aspetto-logo" style="{{.StileLogo}}">
+<span class="aspetto-nome">{{.Nome}}</span>
+<span class="aspetto-menu">☰</span>
+</div>
+</div>
+</div>
+<button type="submit">Salva colori</button>
 </form>
 </section>
 {{end}}{{end}}</section>

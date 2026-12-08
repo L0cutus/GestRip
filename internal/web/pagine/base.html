@@ -83,8 +83,10 @@ vuota. Quando app.js cambia pagina senza ricaricarla (fra la lista e «Nuova rip
 {{end}}
 {{/* La barra con il menu ☰ di Layouts.navigation/1: un <details> che si apre anche senza
 JavaScript; app.js lo chiude toccando fuori e con Esc. «Esci» è un modulo POST (nello standalone un
-link con data-method="delete", che senza JavaScript non funziona). */}}
-{{define "barra"}}{{$v := .Guscio.Variante}}<header class="navbar{{if eq $v "workshop"}} workshop-header{{end}}">
+link con data-method="delete", che senza JavaScript non funziona). Dalla slice 172 (ADM-06) la barra
+porta i colori scelti dal titolare: la classe navbar-tinted e lo style di Appearance.css/1, solo se
+scelti (senza, nessuno style). */}}
+{{define "barra"}}{{$v := .Guscio.Variante}}<header class="navbar{{if eq $v "workshop"}} workshop-header{{end}}{{if .Guscio.BarraColorata}} navbar-tinted{{end}}" style="{{.Guscio.StileBarra}}">
 {{with .Guscio.Bottega}}<div class="navbar-marchio"><a href="/" class="bottega">
 <img src="/branding/logo.jpg" alt="" class="navbar-logo">
 <div class="bottega-testi">

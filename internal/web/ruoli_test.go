@@ -186,6 +186,8 @@ var tabellaPermessi = []rigaPermesso{
 	{"evento save_estimate (ShopLive)", "POST /settings/shop/stima", soloTitolare, "ADM-04", ""},
 	// L'operatività della home e la grandezza della galleria (slice 169): l'evento save_operator, con la sua rotta solo del Go.
 	{"evento save_operator (ShopLive)", "POST /settings/shop/operativita", soloTitolare, "ADM-03", ""},
+	// I colori della barra e la grandezza del logo (slice 172): l'evento save_appearance, con la sua rotta solo del Go.
+	{"evento save_appearance (ShopLive)", "POST /settings/shop/aspetto", soloTitolare, "ADM-06", ""},
 	// La pagina «Provider di invio», parte email (slice 069b): live /settings/providers e gli eventi
 	// save_smtp e test di ProvidersLive, del titolare; solo Go l'interruttore dell'email (D-03) e le email
 	// rimaste in coda da scartare o mandare una per una (D-27).

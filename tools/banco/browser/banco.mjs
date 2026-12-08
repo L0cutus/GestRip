@@ -5404,6 +5404,116 @@ async function operativitaNegozio(page, {base, app, vista, dati}, o) {
   o['registro.settings-operator-updated'] = String((await registro()) - prima);
 }
 
+// colori-barra (slice 172): la sezione «Colori della barra» di /settings/shop e la barra in alto (ADM-06), nelle due app.
+// Gira per ultimo (IN_FONDO, dopo domanda-foto: ULTIMI), prima il telefono e poi il PC, perché salva i colori e lo stato «mai
+// scelti» non si rimette dalla pagina: finito il browser il banco toglie le tre chiavi dalle due app e ricontrolla la barra
+// con il livello HTTP (aspetto.go, bench/dopo-browser). Per vista: la pagina; l'anteprima (sfondo #00ff00, testo #000000,
+// logo 60: lo standalone la fa con preview_appearance, il Go con app.js; niente salvato, la pagina ricaricata torna ai valori
+// salvati); un salvataggio valido (#123456, #fafafa, 48) con la barra che cambia; «#12345» e «red» rifiutati senza cambiare
+// la barra; le grandezze 10, 100 e «abc» (24, 64, 40); per ultimo di nuovo #123456, #fafafa, 48, così il PC parte dalla
+// barra che il telefono ha lasciato. I valori non validi si scrivono senza eventi (il campo cambiato in «text», la
+// convalida spenta) e si mandano con «Salva colori»: nessuna anteprima di mezzo. Le righe branding.appearance_updated si
+// contano prima e dopo: cinque per vista.
+async function coloriBarra(page, {base, app}, o) {
+  page.__app = app;
+  const pagina = async () => {
+    await page.goto(`${base}/settings/shop`);
+    await pronta(page, app);
+  };
+  const barra = async (k) => {
+    const v = await page.locator('header.navbar').first().evaluate(h => {
+      const s = getComputedStyle(h);
+      const menu = h.querySelector('[id$="-mobile-menu-button"]');
+      const logo = h.querySelector('img.navbar-logo');
+      return {stile: h.getAttribute('style'), colorata: h.classList.contains('navbar-tinted'), sfondo: s.backgroundColor,
+        inchiostro: menu ? getComputedStyle(menu).color : '', logo: logo ? String(Math.round(logo.getBoundingClientRect().height)) : ''};
+    });
+    o[`${k}.barra-stile`] = v.stile || NESSUNO;
+    o[`${k}.barra-colorata`] = v.colorata ? 'sì' : 'no';
+    o[`${k}.barra-logo`] = v.logo || NESSUNO;
+    // Senza colori scelti lo sfondo è quello del tema di ciascuna app: si guarda solo quando la barra è colorata.
+    if (v.colorata) {
+      o[`${k}.barra-sfondo`] = v.sfondo;
+      o[`${k}.barra-inchiostro`] = v.inchiostro || NESSUNO;
+    }
+  };
+  const campi = async () => JSON.stringify({sfondo: await page.locator('#appearance-bg').inputValue(),
+    testo: await page.locator('#appearance-text').inputValue(), grandezza: await page.locator('#appearance-size').inputValue()});
+  const anteprima = async () => page.locator('#navbar-mockup').evaluate(m => {
+    const s = getComputedStyle(m);
+    const img = m.querySelector('img');
+    return JSON.stringify({sfondo: s.backgroundColor, testo: s.color, logo: img ? Math.round(img.getBoundingClientRect().height) : 0,
+      etichetta: (document.getElementById('appearance-size-label') || {}).textContent || ''});
+  });
+  const registro = async () => {
+    const n = await contaRegistro(page, base, 'branding.appearance_updated');
+    await pronta(page, app);
+    return n;
+  };
+  // salva scrive i tre campi senza eventi (un valore che il campo non accetta: comeTesto) e preme «Salva colori»; aspetta
+  // il messaggio di riuscita o di rifiuto.
+  const salva = async ({sfondo, testo, grandezza}) => {
+    await pagina();
+    await page.locator('#appearance-form').evaluate((f, v) => {
+      f.noValidate = true;
+      for (const [id, valore] of [['appearance-bg', v.sfondo], ['appearance-text', v.testo], ['appearance-size', v.grandezza]]) {
+        const c = document.getElementById(id);
+        c.type = 'text';
+        c.value = valore;
+      }
+    }, {sfondo, testo, grandezza});
+    await page.locator('#appearance-form button').click();
+    await page.waitForFunction(() => !!document.body && /Aspetto della barra aggiornato\.|Colori non validi/.test(document.body.innerText));
+    await pronta(page, app);
+    return {messaggio: await messaggio(page), errore: await errore(page)};
+  };
+  fa('pagina');
+  await pagina();
+  o['pagina.sezione'] = testo(await page.getByRole('heading', {name: 'Colori della barra'}).innerText());
+  o['pagina.frase'] = testo(await page.locator('#appearance-form').locator('xpath=preceding-sibling::p[1]').innerText());
+  o['pagina.etichette'] = (await page.locator('#appearance-form label > span').allInnerTexts()).map(testo).join(' | ');
+  o['pagina.campi'] = (await page.locator('#appearance-form [name^="appearance["]').evaluateAll(els => els.map(e =>
+    `${e.name}:${e.type}${e.type === 'range' ? ` ${e.min}-${e.max}` : ''}`))).join(' | ');
+  o['pagina.pulsante'] = testo(await page.locator('#appearance-form button').innerText());
+  o['pagina.valori'] = await campi();
+  o['pagina.anteprima'] = await anteprima();
+  await barra('pagina');
+  const prima = await registro();
+  fa('anteprima');
+  await pagina();
+  await page.locator('#appearance-bg').fill('#00ff00');
+  await page.locator('#appearance-text').fill('#000000');
+  await page.locator('#appearance-size').fill('60');
+  await page.waitForFunction(() => {
+    const m = document.getElementById('navbar-mockup');
+    const img = m && m.querySelector('img');
+    return m && getComputedStyle(m).backgroundColor === 'rgb(0, 255, 0)' && getComputedStyle(m).color === 'rgb(0, 0, 0)' &&
+      img && Math.round(img.getBoundingClientRect().height) === 60;
+  });
+  o['anteprima.anteprima'] = await anteprima();
+  await barra('anteprima');
+  await pagina();
+  o['anteprima.ricaricata'] = await campi();
+  for (const [nome, valori] of [
+    ['valido', {sfondo: '#123456', testo: '#fafafa', grandezza: '48'}],
+    ['corto', {sfondo: '#12345', testo: '#000000', grandezza: '30'}],
+    ['parola', {sfondo: '#000000', testo: 'red', grandezza: '30'}],
+    ['piccola', {sfondo: '#123456', testo: '#fafafa', grandezza: '10'}],
+    ['grande', {sfondo: '#123456', testo: '#fafafa', grandezza: '100'}],
+    ['testo', {sfondo: '#123456', testo: '#fafafa', grandezza: 'abc'}],
+    ['finale', {sfondo: '#123456', testo: '#fafafa', grandezza: '48'}]]) {
+    fa(nome);
+    const r = await salva(valori);
+    o[`${nome}.messaggio`] = r.messaggio;
+    o[`${nome}.errore`] = r.errore;
+    await pagina();
+    o[`${nome}.campi`] = await campi();
+    await barra(nome);
+  }
+  fa('registro');
+  o['registro.branding-appearance-updated'] = String((await registro()) - prima);
+}
+
 // sessioni-consegna (slice 077): la lista delle consegne e la sessione, nelle due app. Sul database vuoto solo la
 // lista («Nessun artigiano in anagrafica.»). Con i dati, per vista, una consegna per l'artigiano 1 («Laboratorio
 // Sintetico», con la consegna 1 della cattura ancora aperta): «Apri sessione» senza scelta, poi con l'artigiano;
@@ -7453,7 +7563,7 @@ async function messaggioCliente(page, {base, app, vista, dati}, o) {
 
 // La domanda della busta senza foto (D-117, slice 133), solo Go: lo standalone salva senza chiedere, qui non fa niente
 // (le sue osservazioni sono solo quelle della pagina). Questo scenario NON aggiunge senza_foto=1 (ctx.domandaVera).
-// Gira per ultimo (ULTIMO), perché lascia nel Go buste che lo standalone non ha.
+// Gira per ultimo (ULTIMI, prima di colori-barra), perché lascia nel Go buste che lo standalone non ha.
 //   (a) Senza IndexedDB (le foto della coda restano in memoria): una busta con una foto, il cui invio si trattiene, poi
 //       «+ Nuova» nel giro senza ricaricare, una busta senza foto: la domanda; doppio tocco su «Salva senza foto»: un
 //       invio solo che salva (200 la domanda, 302 il salvataggio), la pagina non si ricarica e la foto in memoria è
@@ -7758,7 +7868,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
-  'messaggio-cliente': null, 'raccolta-esclusioni': null, 'domanda-foto': null};
+  'messaggio-cliente': null, 'raccolta-esclusioni': null, 'domanda-foto': null, 'colori-barra': null};
 
 // SUL_GO_CON_INDIRIZZO sono gli scenari che, con i dati, sul Go girano sul Go con il canale Telegram acceso (slice 074b,
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
@@ -7773,9 +7883,11 @@ const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'ven
 // cancella dettati e ricarica il lotto dopo dettato-lotto.
 const IN_FONDO = {'assistente-salva': assistente, 'dettato-clip': dettatoClip, 'dettato-lotto': dettatoLotto, 'dettato-microfono': dettatoMicrofono,
   'dettato-nuova': dettatoNuova, 'messaggio-cliente': messaggioCliente, 'raccolta-esclusioni': raccoltaEsclusioni,
-  'domanda-foto': domandaFoto};
-// ULTIMO gira dopo tutti gli altri scenari IN_FONDO: lascia nel Go buste che lo standalone non ha (domanda-foto).
-const ULTIMO = 'domanda-foto';
+  'domanda-foto': domandaFoto, 'colori-barra': coloriBarra};
+// ULTIMI girano dopo tutti gli altri scenari IN_FONDO, in quest'ordine: domanda-foto lascia nel Go buste che lo standalone
+// non ha; colori-barra (slice 172) salva i colori della barra, che il banco toglie dopo il browser (aspetto.go).
+const ULTIMI = ['domanda-foto', 'colori-barra'];
+const rangoUltimo = s => ULTIMI.indexOf(s) + 1;
 // ARGOMENTI_IN_FONDO sono le opzioni di Chromium di uno scenario IN_FONDO: dettato-microfono ha il microfono finto (il WAV
 // di fotocamera.go; senza la finta richiesta del permesso il Chromium senza finestra risponde «Not supported»).
 const ARGOMENTI_IN_FONDO = {'dettato-microfono': ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
@@ -7886,7 +7998,7 @@ async function main() {
   if (nomi.includes('lettore-qr')) {
     for (const nomeApp of ['standalone', 'go']) await lettore(app, nomeApp, dati, cred, uscita);
   }
-  for (const s of nomi.filter(x => IN_FONDO[x]).sort((x, y) => (x === ULTIMO) - (y === ULTIMO))) {
+  for (const s of nomi.filter(x => IN_FONDO[x]).sort((x, y) => rangoUltimo(x) - rangoUltimo(y))) {
     for (const nomeApp of ['standalone', 'go']) await inFondo(s, app, nomeApp, dati, cred, credDipendente, uscita);
   }
   await writeFile(process.env.USCITA, JSON.stringify(uscita, null, 2) + '\n', {mode: 0o600});

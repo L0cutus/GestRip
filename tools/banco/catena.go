@@ -147,7 +147,7 @@ const (
 // suffissiContainer sono tutti i container che un'istanza può avere, nell'ordine in cui giu li
 // toglie: prima quelli che usano gli altri.
 func suffissiContainer() []string {
-	return []string{"-browser", "-manuale", "-banco", "-attendi", "-modello", "-gotg", "-bot", "-go", "-caddy", "-app",
+	return []string{"-browser", "-manuale", "-dopo", "-" + passoAspetto, "-banco", "-attendi", "-modello", "-gotg", "-bot", "-go", "-caddy", "-app",
 		"-" + passoImportGo, "-" + passoDecifra, "-" + passoLavori, "-" + passoLogo, "-" + passoToken, "-" + passoHome, "-" + passoNumeri, "-" + passoFoto, "-" + passoLink, "-" + passoStati, "-" + passoModifiche, "-" + passoEmergenza, "-" + passoVendita, "-" + passoImportSA, "-" + passoCattura, "-dipendente", "-boot"}
 }
 

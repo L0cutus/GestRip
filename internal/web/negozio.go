@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
 	"regexp"
 
@@ -9,9 +10,9 @@ import (
 )
 
 // La pagina «Impostazioni del negozio», sezione del profilo (slice 087, ADM-02), come ShopLive dello standalone
-// (go-baseline) per gli eventi save, save_operator e save_estimate, solo per il titolare (live_session :owner). Le altre
-// sezioni della pagina dello standalone (colori della barra, accessi) sono di altre voci (ADM-06 e gli accessi): qui non
-// ci sono ancora; «Logo e icone» (ADM-05) dalla slice 171, in logo.go. Senza LiveView:
+// (go-baseline) per gli eventi save, save_operator, save_estimate e save_appearance, solo per il titolare (live_session
+// :owner). La sezione degli accessi della pagina dello standalone non c'è ancora; «Logo e icone» (ADM-05) dalla slice
+// 171, in logo.go. Senza LiveView:
 //   - GET /settings/shop disegna il modulo #shop-form con il profilo salvato (vuoto senza profilo);
 //   - POST /settings/shop è l'evento save (shop_profile[<campo>], gli stessi nomi dello standalone):
 //     riuscito, ritorno alla pagina (302) con «Impostazioni salvate. I documenti emessi restano invariati.»
@@ -30,6 +31,14 @@ import (
 //     operatività salvate.» (D-164: lo standalone scrive «operativita» senza accento); un modulo senza la mappa operator
 //     è lo stesso catch-all; un guasto del database «Impostazioni non salvate: riprova.» con le impostazioni rilette.
 //     Niente si rifiuta: si riporta (buste.SalvaOperativita, le regole della lettura della home).
+//   - la sezione «Colori della barra» (slice 172, ADM-06), dopo «Logo e icone» come in ShopLive, ha il modulo
+//     #appearance-form e la rotta POST /settings/shop/aspetto (l'evento save_appearance: appearance[navbar_bg],
+//     appearance[navbar_text], appearance[navbar_logo_size]): riuscito, ritorno alla pagina (302, push_navigate) con
+//     «Aspetto della barra aggiornato.», così la barra si ridisegna con i colori nuovi; un colore che non è #RRGGBB
+//     «Colori non validi (formato #RRGGBB richiesto).» con i valori salvati (non quelli scritti); un guasto del
+//     database «Aspetto non salvato: riprova.»; un modulo senza la mappa appearance è lo stesso catch-all.
+//     L'anteprima (l'evento preview_appearance, che non salva niente) è uno script della pagina (app.js, scelta
+//     tecnica 7 del piano T4.15): senza JavaScript non c'è anteprima, ma il salvataggio funziona.
 //
 // Le regole del changeset e la scrittura sono in buste.SalvaProfilo, buste.SalvaOperativita e buste.SalvaStima. Il
 // profilo non va mai nel registro, né i valori dell'operatività e della stima.
@@ -38,6 +47,11 @@ const (
 	rottaPaginaNegozio      = "/settings/shop"
 	rottaStimaNegozio       = "/settings/shop/stima"
 	rottaOperativitaNegozio = "/settings/shop/operativita"
+	rottaAspettoNegozio     = "/settings/shop/aspetto"
+	msgAspettoSalvato       = "Aspetto della barra aggiornato."
+	msgColoriNonValidi      = "Colori non validi (formato #RRGGBB richiesto)."
+	msgAspettoNonSalvato    = "Aspetto non salvato: riprova."
+	nomeAnteprimaAspetto    = "Nome negozio"                         // @profile.shop_name || "Nome negozio", senza profilo
 	msgOperativitaSalvata   = "Impostazioni di operatività salvate." // D-164: «operativita» senza accento nello standalone
 	msgStimaSalvata         = "Stima tempi salvata."
 	msgStimaNonSalvata      = "Stima tempi non salvata: riprova."
@@ -91,6 +105,29 @@ type datiNegozio struct {
 	Operativita operativitaNegozio
 	Stima       stimaNegozio
 	Logo        logoNegozio
+	Aspetto     aspettoNegozio
+}
+
+// aspettoNegozio è la sezione «Colori della barra»: le scelte salvate come le manda il modulo (form_values/1, con i
+// predefiniti) e l'anteprima #navbar-mockup disegnata con quelle. Gli style sono fatti solo di valori controllati
+// (buste.LeggiAspetto): mai testo libero.
+type aspettoNegozio struct {
+	Sfondo, Testo, Grandezza  string
+	StileAnteprima, StileLogo template.CSS
+	Logo                      string // l'indirizzo del logo con la versione, come l'anteprima di «Logo e icone»
+	Nome                      string
+}
+
+// sezioneAspetto è la sezione dei colori con l'aspetto salvato a, il logo e il nome del negozio.
+func sezioneAspetto(a buste.Aspetto, logo string, p buste.ProfiloNegozio) aspettoNegozio {
+	v := a.ValoriModulo()
+	s := aspettoNegozio{Sfondo: v.Sfondo, Testo: v.Testo, Grandezza: v.Grandezza, Logo: logo, Nome: nomeAnteprimaAspetto,
+		StileAnteprima: template.CSS("background-color:" + v.Sfondo + ";color:" + v.Testo),
+		StileLogo:      template.CSS("height:" + v.Grandezza + "px;width:" + v.Grandezza + "px")}
+	if p.Presente {
+		s.Nome = p.Nome
+	}
+	return s
 }
 
 // operativitaNegozio è la sezione «Operatività»: le impostazioni della home come si leggono (riparate, Operator.read/0),
@@ -147,7 +184,19 @@ func (f *facciaWeb) mostraNegozio(w http.ResponseWriter, r *http.Request, errore
 		Errore(w, r)
 		return
 	}
-	d := datiNegozio{Intro: introNegozio, Logo: logo, Stima: stimaNegozio{Attiva: p.Attiva, Min: p.Min, Max: p.Max, Minimo: p.Minimo,
+	aspetto, err := f.buste.LeggiAspetto(r.Context())
+	if err != nil {
+		f.registro.Error("colori della barra non letti", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	profilo, err := f.buste.LeggiProfiloNegozio(r.Context())
+	if err != nil {
+		f.registro.Error("profilo del negozio non letto", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	d := datiNegozio{Intro: introNegozio, Logo: logo, Aspetto: sezioneAspetto(aspetto, logo.Anteprima, profilo), Stima: stimaNegozio{Attiva: p.Attiva, Min: p.Min, Max: p.Max, Minimo: p.Minimo,
 		Bottega: p.Bottega, Artigiano: p.Artigiano, Supplemento: p.Supplemento, Fonte: "dalle impostazioni"}}
 	if p.Oggi != nil {
 		d.Stima.Oggi = p.Oggi.Frase()
@@ -181,6 +230,7 @@ var (
 	reCampoNegozio     = regexp.MustCompile(`^shop_profile\[([^\[\]]+)\](.*)$`)
 	reCampoStima       = regexp.MustCompile(`^estimate\[([^\[\]]+)\](.*)$`)
 	reCampoOperativita = regexp.MustCompile(`^operator\[([^\[\]]+)\](.*)$`)
+	reCampoAspetto     = regexp.MustCompile(`^appearance\[([^\[\]]+)\](.*)$`)
 )
 
 // moduloDelNegozio legge shop_profile[<campo>] (l'ultimo valore, come Plug). Il secondo valore dice se il modulo è
@@ -304,11 +354,35 @@ func (f *facciaWeb) salvaOperativita(w http.ResponseWriter, r *http.Request) {
 	f.vaiA(w, r, rottaPaginaNegozio)
 }
 
+// salvaAspetto è l'evento save_appearance: i due colori #RRGGBB o niente; riuscito, ritorno alla pagina (push_navigate)
+// con il messaggio. Un rifiuto o un guasto ridisegnano la pagina con i colori salvati (assign_appearance(Appearance.read())).
+func (f *facciaWeb) salvaAspetto(w http.ResponseWriter, r *http.Request) {
+	campi, mappa := moduloAMappa(r, "appearance", reCampoAspetto)
+	if !mappa {
+		f.mostraNegozio(w, r, msgNegozioNonRiconosc, nil, nil)
+		return
+	}
+	_, err := f.buste.SalvaAspetto(r.Context(), buste.ModuloAspetto(campi), contestoDi(r))
+	switch {
+	case errors.Is(err, buste.ErrColoriNonValidi):
+		f.mostraNegozio(w, r, msgColoriNonValidi, nil, nil)
+	case err != nil:
+		// Mai i valori scritti nel registro.
+		f.registro.Error("colori della barra non salvati", "errore", err.Error())
+		f.mostraNegozio(w, r, msgAspettoNonSalvato, nil, nil)
+	default:
+		st := statoDi(r)
+		st.dati.Info, st.cambiata = msgAspettoSalvato, true
+		f.vaiA(w, r, rottaPaginaNegozio)
+	}
+}
+
 // registraNegozio registra le rotte della pagina (solo il titolare).
 func (f *facciaWeb) registraNegozio(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET /settings/shop", soloTitolare, f.paginaNegozio)
 	f.rottaConGuscio(mux, "POST /settings/shop", soloTitolare, f.salvaNegozio) // ridisegna dopo un rifiuto
 	f.rottaConGuscio(mux, "POST "+rottaOperativitaNegozio, soloTitolare, f.salvaOperativita)
 	f.rottaConGuscio(mux, "POST "+rottaStimaNegozio, soloTitolare, f.salvaStima)
+	f.rottaConGuscio(mux, "POST "+rottaAspettoNegozio, soloTitolare, f.salvaAspetto)
 	f.rottaConFile(mux, "POST "+rottaLogo, soloTitolare, limiteLogo+margineTesteLogo, f.caricaLogo) // slice 171, logo.go
 }

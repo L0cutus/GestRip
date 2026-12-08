@@ -60,6 +60,11 @@ th, td { padding: .35rem .5rem; border-bottom: 1px solid var(--color-base-300); 
 /* La barra della bottega (pagina iniziale), scura come quella di WorkshopLive. */
 .workshop-header { position: sticky; top: 0; z-index: 40; background: #211c14; color: #f5f5f4; border-bottom-color: rgba(245, 158, 11, .2); }
 .workshop-header .navbar-marchio a, .workshop-header summary { color: #fbbf24; }
+/* I colori della barra scelti dal titolare (slice 172, ADM-06): lo style della barra mette lo sfondo e le due proprietà
+   (--navbar-text, --navbar-logo-size); l'inchiostro va solo sul testo della barra (navbar-ink dello standalone: marchio,
+   nome e sottotitolo della bottega, ☰ e campanella), mai sul pannello del menu, che tiene i suoi colori. */
+.navbar-tinted .navbar-marchio a, .navbar-tinted .bottega-marchio, .navbar-tinted .bottega-nome,
+.navbar-tinted .bottega-sotto, .navbar-tinted > .menu > summary, .navbar-tinted #nav-bell { color: var(--navbar-text); }
 
 /* Il menu ☰: un <details> che si apre anche senza JavaScript; app.js lo chiude toccando fuori e
    con Esc. Altezza limitata con scorrimento sui telefoni, come lo standalone. */
@@ -1165,7 +1170,13 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 @media (min-width: 640px) { .stima-campi { grid-template-columns: 1fr 1fr; } .stima-campi > .stima-interruttore { grid-column: 1 / -1; } }
 /* L'operatività (slice 169): i due interruttori uno sotto l'altro, accanto ai giorni da 640px, come ShopLive. */
 .operativita-interruttori { display: grid; align-content: end; gap: .25rem; }
-#shop-form button[type="submit"], #operator-form button[type="submit"], #estimate-form button[type="submit"] { min-height: 2.5rem; margin-top: 1rem; padding: 0 1rem; border: 0; border-radius: .375rem; background: #f59e0b; color: #0c0a09; font: inherit; font-weight: 700; cursor: pointer; }
+/* L'anteprima dei colori della barra (slice 172): la barra in piccolo, come #navbar-mockup di ShopLive. */
+#navbar-mockup { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; padding: .75rem 1rem; border-radius: .5rem; font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 1px 2px -1px rgba(0, 0, 0, .1); }
+.aspetto-logo { flex-shrink: 0; border-radius: 9999px; background: #fff; object-fit: contain; }
+.aspetto-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aspetto-menu { margin-left: auto; }
+#appearance-size { width: 100%; }
+#shop-form button[type="submit"], #operator-form button[type="submit"], #appearance-form button[type="submit"], #estimate-form button[type="submit"] { min-height: 2.5rem; margin-top: 1rem; padding: 0 1rem; border: 0; border-radius: .375rem; background: #f59e0b; color: #0c0a09; font: inherit; font-weight: 700; cursor: pointer; }
 /* Promemoria e job (slice 098): un riquadro per lavoro, i tre campi in colonna su telefono e in riga da 640px, le
    sette caselle dei giorni di apertura (D-102) che vanno a capo, lo storico come elenco. */
 .promemoria-lavoro { margin-top: 1.5rem; padding: 1rem; border: 1px solid #d6d3d1; border-radius: .5rem; }

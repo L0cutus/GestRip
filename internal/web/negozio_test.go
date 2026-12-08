@@ -101,9 +101,9 @@ func TestPaginaNegozio(t *testing.T) {
 		ultimo = i
 	}
 	nonContiene(t, "pagina", r.corpo, `class="field-error"`, "flash-errore", "flash-info")
-	// La pagina non porta le sezioni delle altre voci (operatività, logo, colori, accessi): non ci sono ancora. La stima
-	// dei tempi (slice 102, ADM-04) ha il suo test (negozio_stima_test.go).
-	nonContiene(t, "pagina", r.corpo, "Operativita", "Colori della barra", "Accessi all&#39;installazione")
+	// La pagina non porta la sezione degli accessi: non c'è ancora. La stima dei tempi (slice 102, ADM-04) e i colori della
+	// barra (slice 172, ADM-06) hanno i loro test (negozio_stima_test.go, negozio_aspetto_test.go).
+	nonContiene(t, "pagina", r.corpo, "Operativita", "Accessi all&#39;installazione")
 }
 
 // inventario: ADM-02

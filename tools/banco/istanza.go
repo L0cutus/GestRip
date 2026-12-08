@@ -479,8 +479,10 @@ func esegui(o opzioniEsegui) error {
 		invBrowser = o.inv
 	}
 	errBrowser := eseguiBrowser(n, o.script, o.scenBrowser, o.dev, invBrowser, o.etichettaQR)
+	// I colori della barra salvati dal browser (slice 172): tolti dalle due app, poi la barra ricontrollata.
+	errAspetto := aspettoDopoIlBrowser(n, o, filepath.Join(filepath.Dir(o.scen), filepath.Base(cartellaDopoBrowser)))
 	fmt.Println("esito:", esito)
-	return errors.Join(errHTTP, errBrowser)
+	return errors.Join(errHTTP, errBrowser, errAspetto)
 }
 
 // segnaBrowserGirato scrive in runtime.json che il browser è partito su questa istanza.

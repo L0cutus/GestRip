@@ -64,6 +64,10 @@ func (busteFinte) LeggiImpostazioniHome(context.Context) (buste.ImpostazioniHome
 func (busteFinte) SalvaOperativita(context.Context, buste.ModuloOperativita, audit.Contesto) error {
 	return nil
 }
+func (busteFinte) LeggiAspetto(context.Context) (buste.Aspetto, error) { return buste.Aspetto{}, nil }
+func (busteFinte) SalvaAspetto(context.Context, buste.ModuloAspetto, audit.Contesto) (buste.Aspetto, error) {
+	return buste.Aspetto{}, nil
+}
 func (busteFinte) PulisciConsegneVuote(context.Context) (int64, error) { return 0, nil }
 func (busteFinte) PulisciLottiVuoti(context.Context) (int64, error)    { return 0, nil }
 func (busteFinte) LottiApertiOggi(context.Context) ([]buste.LottoAperto, error) {

@@ -236,6 +236,11 @@ type guscio struct {
 	SenzaPulsanti bool
 	// Bottega è il nome del negozio nell'intestazione della bottega (conBottega), "" senza.
 	Bottega string
+	// StileBarra e BarraColorata sono lo style e la classe navbar-tinted della barra (slice 172, ADM-06: Appearance.css/1
+	// e tinted?/1 in Layouts.app e nella barra di WorkshopLive): "" e falso finché il titolare non sceglie. Lo style è
+	// fatto solo dei valori che buste.LeggiAspetto ha ricontrollato (colori #RRGGBB, grandezza intera), mai testo libero.
+	StileBarra    template.CSS
+	BarraColorata bool
 	// Campanella è la campanella del negozio (CLI-15), nil senza un utente o se non si legge.
 	Campanella *campanellaVista
 	// AllarmeBackup è il banner rosso dei backup (slice 126, risposta H): solo per il titolare, solo sulle pagine
@@ -284,6 +289,13 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 	if u := statoDi(r).utente; u != nil {
 		titolare, utente = u.Ruolo == accounts.Titolare, u.ID
 	}
+	aspetto, err := f.buste.LeggiAspetto(r.Context())
+	if err != nil {
+		// Appearance.read/0 solleva nel layout dello standalone: la pagina è quella d'errore.
+		f.registro.Error("colori della barra non letti", "errore", err.Error())
+		return g, false
+	}
+	g.StileBarra, g.BarraColorata = template.CSS(aspetto.CSS()), aspetto.Colorata()
 	g.Interna, g.ColoreBarra, g.NomeNegozio, g.Utente = true, oro, nomeNegozio, utente
 	g.Variante, g.Titolo, g.SenzaPulsanti = "app", titoloDelModello[nome], senzaPulsantiDelModello[nome]
 	if v, ok := varianteDelModello[nome]; ok {

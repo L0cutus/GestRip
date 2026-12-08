@@ -4613,6 +4613,45 @@ Via del coordinatore del 17/11, tutto approvato:
   sezione e modulo, due caricamenti riusciti (messaggio, scelte ricordate, tipo e dimensioni delle tre immagini: 300×180,
   poi 180×300; mai i byte), un file non immagine, uno vuoto, un modulo senza file, uno troppo grande (413).
 
+## Amministrazione: colori della barra e grandezza del logo (slice 172, ADM-06)
+
+- **Dove:** dominio `internal/buste/aspetto.go` (`LeggiAspetto`, `SalvaAspetto`, `Aspetto.CSS`, `Aspetto.Colorata`,
+  `ErrColoriNonValidi`: `Branding.Appearance` dello standalone), pagina `internal/web/negozio.go` e `pagine/negozio.html`
+  (sezione «Colori della barra» `#shop-appearance` dopo «Logo e icone», solo titolare), barra in `guscio.go`
+  (`StileBarra`, `BarraColorata`) e `pagine/base.html`. Il modulo `#appearance-form` manda `POST /settings/shop/aspetto`
+  (nello standalone l'evento `save_appearance`, senza URL: rotta solo del Go, riga nella tabella dei permessi) con
+  `appearance[navbar_bg]`, `appearance[navbar_text]` (colori) e `appearance[navbar_logo_size]` (cursore 24-64). Chiavi di
+  `impostazioni` uguali allo standalone (`navbar_bg`, `navbar_text`, `navbar_logo_size`): l'import le porta già.
+- **Regole di `Appearance.put/2`:** i due colori `#RRGGBB` dopo il trim (maiuscole tenute) o niente; un colore che manca
+  o scritto come lista vale non valido. Grandezza intera letta per intero dopo il trim (segno ammesso), portata in 24-64,
+  altrimenti 40. Le tre chiavi e `branding.appearance_updated` su `branding/appearance` (`{"bg","size","text"}`) nella
+  stessa transazione.
+- **Esito:** riuscito, 302 alla pagina con «Aspetto della barra aggiornato.»; colori non validi, pagina (200) con «Colori
+  non validi (formato #RRGGBB richiesto).» e i valori salvati; guasto, «Aspetto non salvato: riprova.»; modulo senza la
+  mappa `appearance`, il catch-all della pagina. Una lettura che fallisce è la pagina d'errore (500), anche nella barra di
+  ogni pagina interna (come `Appearance.read/0` nel layout).
+- **Barra:** lo `style` di `Appearance.css/1` (`background-color`, `--navbar-text`, `--navbar-logo-size`) e la classe
+  `navbar-tinted` di `tinted?/1`, fatti solo dei valori riletti con lo stesso controllo della scrittura (un valore
+  importato che non è un colore o un numero si scarta); finché il titolare non sceglie, `style=""` vuoto, come LiveView
+  stampa uno `style` nil (test dello standalone `shop_appearance_test.exs:223`; banco s172a, coordinatore 08/12). L'inchiostro va
+  sul marchio, sul nome e sul sottotitolo della bottega, su ☰ e sulla campanella (le classi `navbar-ink` dello
+  standalone), con un selettore del foglio sotto `.navbar-tinted`: il markup della barra non cambia.
+- **Anteprima (scelta tecnica 7):** `app.js` aggiorna `#navbar-mockup` e l'etichetta della grandezza a ogni `input` del
+  modulo, senza richieste; un valore che non si legge tiene quello salvato (`data-sfondo`, `data-testo`,
+  `data-grandezza`), come `from_params/2`. Senza JavaScript niente anteprima, il salvataggio funziona.
+- **Test:** `internal/buste/aspetto_test.go` (`TestAspetto*`), `internal/web/negozio_aspetto_test.go`
+  (`TestPaginaNegozioAspetto`, `TestSalvaAspettoNegozio`, `TestAspettoNegozio*`, `TestAspettoBarraLettaRicontrollata`,
+  `TestAspettoFoglioEScript`), la riga in `ruoli_test.go`, la rotta in `TestRotteConGuscio`;
+  `tools/banco/aspetto_test.go`.
+- **Banco:** HTTP `aspetto-barra` (sola lettura: sezione, attributi, anteprima, barra con `style` vuoto su `/settings/shop`,
+  `/` e `/audit`). **Il salvataggio non si fa in HTTP** (evento LiveView, come la 169): i valori li prova il browser
+  `colori-barra`, IN_FONDO dopo `domanda-foto` (`ULTIMI`), prima il telefono e poi il PC: anteprima (#00ff00, #000000,
+  60, niente salvato), salvataggio valido, «#12345» e «red» rifiutati, grandezze 10/100/«abc» (24/64/40), di nuovo il
+  valido alla fine; cinque righe `branding.appearance_updated` per vista. Finito il browser, `tools/banco/aspetto.go`
+  toglie le tre chiavi dalle due app (standalone con lo script della sua immagine e Exqlite sulla chiave, Go dall'host) e
+  fa girare con il livello HTTP gli scenari di `bench/dopo-browser` (`aspetto-barra-tolto`: barra con `style` vuoto), con
+  l'esito in `esito-dopo.json`; un rosso rende rosso `esito.json` (`dopo_browser`, `colori-barra`).
+
 ## Documenti PDF (slice 042)
 
 - Ogni PDF si fa con il motore `internal/pdf` (sopra `github.com/signintech/gopdf` v0.38.3, MIT; QR

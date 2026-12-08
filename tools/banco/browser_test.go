@@ -484,6 +484,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"stima-negozio":         {"ADM-04", "RIP-H-55"},
 		"operativita-negozio":   {"ADM-03"},
 		"barra-logo":            {"ADM-05"},
+		"colori-barra":          {"ADM-06"},
 		"lotti-apertura":        {"ORE-04", "ORE-05"},
 		"lotti-buste":           {"ORE-06", "ORE-08", "ORE-09"},
 		"lotti-invio":           {"ORE-10"},

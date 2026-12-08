@@ -1,0 +1,64 @@
+{
+  "nome": "aspetto-barra-tolto",
+  "inventario": [
+    "ADM-06"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/settings/shop",
+      "confronta": [
+        "codice",
+        "attributo:.navbar@1:style",
+        "visibile:.navbar-tinted@1",
+        "attributo:appearance-bg:value",
+        "attributo:appearance-text:value",
+        "attributo:appearance-size:value",
+        "attributo:navbar-mockup:style"
+      ],
+      "atteso": {
+        "codice": "200",
+        "attributo:.navbar@1:style": "",
+        "visibile:.navbar-tinted@1": "(assente)",
+        "attributo:appearance-bg:value": "#1a1a1a",
+        "attributo:appearance-text:value": "#ffffff",
+        "attributo:appearance-size:value": "40",
+        "attributo:navbar-mockup:style": "background-color:#1a1a1a;color:#ffffff"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/",
+      "confronta": [
+        "codice",
+        "attributo:.workshop-header@1:style",
+        "visibile:.navbar-tinted@1"
+      ],
+      "atteso": {
+        "codice": "200",
+        "attributo:.workshop-header@1:style": "",
+        "visibile:.navbar-tinted@1": "(assente)"
+      }
+    }
+  ]
+}

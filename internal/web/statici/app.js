@@ -3032,3 +3032,37 @@ document.addEventListener("click", (event) => {
     window.print()
   }
 })
+
+// L'anteprima dei colori della barra (slice 172, ADM-06), l'evento preview_appearance dello standalone: mentre si
+// sceglie, #navbar-mockup prende i colori e la grandezza del modulo #appearance-form, senza richieste e senza salvare.
+// Un valore che non è #RRGGBB o un intero tiene quello salvato (data-sfondo, data-testo, data-grandezza: from_params/2
+// con le scelte lette all'apertura della pagina); la grandezza si riporta in 24-64. Senza questo file non c'è
+// anteprima, ma il salvataggio funziona lo stesso.
+document.addEventListener("input", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("#appearance-form")) return
+  const form = event.target.closest("#appearance-form")
+  const anteprima = document.getElementById("navbar-mockup")
+  if (!anteprima) return
+  const colore = (v) => {
+    const t = String(v || "").trim()
+    return /^#[0-9A-Fa-f]{6}$/.test(t) ? t : null
+  }
+  const misura = (v) => {
+    const t = String(v || "").trim()
+    if (!/^[+-]?[0-9]+$/.test(t)) return null
+    return Math.min(64, Math.max(24, parseInt(t, 10)))
+  }
+  const campo = (nome) => form.elements.namedItem(`appearance[${nome}]`)
+  const sfondo = colore(campo("navbar_bg") && campo("navbar_bg").value) || anteprima.dataset.sfondo
+  const testo = colore(campo("navbar_text") && campo("navbar_text").value) || anteprima.dataset.testo
+  const grandezza = misura(campo("navbar_logo_size") && campo("navbar_logo_size").value) || anteprima.dataset.grandezza
+  anteprima.style.backgroundColor = sfondo
+  anteprima.style.color = testo
+  const logo = anteprima.querySelector("img")
+  if (logo) {
+    logo.style.height = grandezza + "px"
+    logo.style.width = grandezza + "px"
+  }
+  const etichetta = document.getElementById("appearance-size-label")
+  if (etichetta) etichetta.textContent = grandezza + "px"
+})
