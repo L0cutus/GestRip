@@ -527,10 +527,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    invitare di nuovo la stessa email (il controllo dell'email già usata guarda solo gli account attivi), ma non è
    verificato. Raccomandazione: misurare cosa fa lo standalone; se è uguale, lasciare così e scrivere nel manuale la
    strada che funziona; una strada nuova sarebbe una D.
+   **Stefano, 08/12/2026: raccomandazione accettata** (misurare prima lo standalone).
 37. **Nome sotto l'icona dell'app sul telefono (slice 177, 08/12/2026), da verificare nella T5.** Nel manifest il nome
    lungo è quello del negozio, il nome breve è fisso «GestRip»: su Android sotto l'icona di solito compare il nome breve.
    La ricevuta 170 dice che si vede il nome del negozio; il manuale usa una frase prudente. Da guardare con la prova HTTPS
-   di ADM-07.
+   di ADM-07. **Stefano, 08/12/2026: raccomandazione accettata** (si verifica nella T5).
 
 ## Note per lo standalone
 
