@@ -18,8 +18,8 @@ import (
 // come WorkshopLive (:index) dello standalone a go-baseline, senza LiveView: una GET con dei link, il
 // modulo GET del cassetto e il POST del campo unico (cerca.go), che funziona senza JavaScript.
 //   - intestazione della bottega: «GestRip», nome del negozio, «Banco riparazioni» (shop_header/1);
-//     la campanella e il logo non ci sono ancora (ADM-05); il pulsante «📷 Scan» non c'è (D-63:
-//     il 📷 è dentro il campo unico, risposta 6 del 05/11/2026);
+//     il logo (ADM-05, slice 170) e la campanella (CLI-15, slice 063) sono nella barra del guscio (base.html);
+//     il pulsante «📷 Scan» non c'è (D-63: il 📷 è dentro il campo unico, risposta 6 del 05/11/2026);
 //   - i riquadri dei contatori, ognuno un link al filtro che conta (dashboard_card/1);
 //   - le pillole dei filtri attivi con «× Azzera filtro» (solo con un filtro esplicito), il link
 //     «⧉ Schede PDF» al report della selezione (i filtri senza la pagina), il campo unico

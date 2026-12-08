@@ -98,6 +98,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    WhatsApp/Telegram dopo la risposta del negozio (T4.6/T4.7), e lo stesso vale per CLI-15, a cui
    manca l'aggiornamento in tempo reale della campanella. Serve un modo per tenere una voce
    «parziale» finché manca un pezzo. Nell'inventario privato queste voci sono segnate «Parziale».
+   **Chiusa nella 174** (`1210176`) per ACC-13 e ACC-14, lo stesso caso (incongruenza 3 del piano T4.15): la
+   password dimenticata ora manda il link su Telegram o per email e l'avviso «password cambiata».
+   Per CLI-14, RIP-S-20 e CLI-15 la voce resta aperta come scritto sopra.
 
 4. **Comando `esporta-dettati`: quattro difetti BASSI della 117 (revisione Opus indipendente, 24/11/2026).** Solo in lista,
    niente correzioni senza un nuovo ok di Stefano (coordinatore, ok di Stefano del 24/11).
@@ -512,6 +515,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    scrive come avvertenza (`docs/packaging.md`, «Session-revocation downgrade boundary»); nel Go non è documentato.
    **Raccomandazione:** una riga nel manuale del ripristino (cap. 11) e nella pagina di conferma di `gestrip restore`,
    o un rinnovo della chiave dei cookie al ripristino; da decidere prima del cutover.
+
+35. **Errore sotto il campo email dell'invito (ACC-07, slice 175, 08/12/2026), da misurare dal vivo.** Lo standalone,
+   con un'email non valida nell'invito, probabilmente mostra anche l'errore sotto il campo (`<.input>` con il changeset
+   dopo `Multi.insert`: «Formato non valido.», «Troppo lungo (massimo 120 caratteri).», in italiano dalla sua slice 220);
+   il Go mostra solo «Email non valida.» in alto. Differenza ragionata, non misurata: va vista sulle due app prima di
+   decidere se copiarla (coordinatore, 08/12: in lista).
 
 ## Note per lo standalone
 

@@ -381,8 +381,8 @@ func quandoCampanella(t time.Time, oggi clock.Data) string {
 	return clock.Formatta(t, "02/01 15:04")
 }
 
-// impostazioni è /settings: nello standalone è la scheda Negozio (ADM-02), che il Go non ha
-// ancora; fino ad allora va alla prima scheda che c'è.
+// impostazioni è /settings: nello standalone è la scheda Negozio (ADM-02, nel Go dalla slice 087), la prima
+// delle schede; va alla prima scheda che c'è.
 func (f *facciaWeb) impostazioni(w http.ResponseWriter, r *http.Request) {
 	dove := "/"
 	if len(f.schede) > 0 {

@@ -2,7 +2,8 @@
   "nome": "portale-privacy",
   "inventario": [
     "CLI-53",
-    "CLI-54"
+    "CLI-54",
+    "ADM-23"
   ],
   "passi": [
     {

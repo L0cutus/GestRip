@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -101,9 +102,9 @@ func TestPaginaNegozio(t *testing.T) {
 		ultimo = i
 	}
 	nonContiene(t, "pagina", r.corpo, `class="field-error"`, "flash-errore", "flash-info")
-	// La pagina non porta la sezione degli accessi: non c'è ancora. La stima dei tempi (slice 102, ADM-04) e i colori della
-	// barra (slice 172, ADM-06) hanno i loro test (negozio_stima_test.go, negozio_aspetto_test.go).
-	nonContiene(t, "pagina", r.corpo, "Operativita", "Accessi all&#39;installazione")
+	// La stima dei tempi (slice 102, ADM-04), i colori della barra (slice 172, ADM-06) e gli accessi all'installazione
+	// (slice 173, ACC-12) hanno i loro test (negozio_stima_test.go, negozio_aspetto_test.go, negozio_sessioni_test.go).
+	nonContiene(t, "pagina", r.corpo, "Operativita")
 }
 
 // inventario: ADM-02
@@ -410,5 +411,35 @@ func TestNegozioGuasto(t *testing.T) {
 	nonContiene(t, "registro", reg.String(), "Paese Segreto", "Bottega Sintetica", "Dodici mesi")
 	if contaRighe(t, d, `SELECT count(*) FROM profilo_negozio`) != 0 {
 		t.Fatal("il guasto ha scritto")
+	}
+}
+
+// inventario: ADM-02
+// Le sezioni della pagina sono ben chiuse (slice 175): ogni </section> chiude una <section> aperta, la scheda
+// #settings-panel compresa, e alla fine non ne resta aperta nessuna.
+func TestNegozioSezioniBenChiuse(t *testing.T) {
+	h, _ := facciaConBuste(t, nil)
+	b := titolareDentro(t, h)
+	r := b.vai("GET", rottaNegozio, nil, nil)
+	if r.codice != 200 {
+		t.Fatalf("pagina %d", r.codice)
+	}
+	for _, id := range []string{"settings-panel", "shop-profile", "shop-operator", "shop-estimate", "shop-logo",
+		"shop-appearance", "installation-sessions"} {
+		contiene(t, "pagina", r.corpo, `<section id="`+id+`"`)
+	}
+	aperte := 0
+	for _, m := range regexp.MustCompile(`</?section[\s>]`).FindAllString(r.corpo, -1) {
+		if strings.HasPrefix(m, "</") {
+			aperte--
+		} else {
+			aperte++
+		}
+		if aperte < 0 {
+			t.Fatal("un </section> senza la sua <section>")
+		}
+	}
+	if aperte != 0 {
+		t.Errorf("%d sezioni non chiuse", aperte)
 	}
 }

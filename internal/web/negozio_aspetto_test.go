@@ -321,7 +321,9 @@ func TestAspettoNegozioGuasto(t *testing.T) {
 	contiene(t, "scrittura", r.corpo, `<div role="alert" class="flash flash-errore">Aspetto non salvato: riprova.</div>`)
 	contiene(t, "valori salvati", r.corpo, campiAspetto("#1a1a1a", "#ffffff", "40")...)
 	contiene(t, "registro", reg.String(), "colori della barra non salvati")
-	nonContiene(t, "registro", reg.String(), "0a0b0c", "61", "appearance[")
+	// La grandezza si cerca come uscirebbe (chiave=valore o JSON), non «61» da solo: un orario o una durata nel registro
+	// possono contenerlo (test instabile nella 175).
+	nonContiene(t, "registro", reg.String(), "0a0b0c", "=61", `:61`, `"61"`, "navbar_logo_size", "appearance[")
 	if chiaviAspetto(t, d) != "∅|∅|∅" || righeAuditAspetto(t, d) != 0 {
 		t.Fatal("il guasto ha scritto")
 	}

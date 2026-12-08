@@ -333,8 +333,16 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	_, c20 := vecchie["VEN-20"]
 	_, c26 := vecchie["VEN-26"]
 	_, a05 := vecchie["ADM-05"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || len(vecchie) != 2 {
-		t.Errorf("voci divise dopo la 171: %v (OPS-27, ADM-07)", vecchie)
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || len(vecchie) != 4 {
+		t.Errorf("voci divise dopo la 175: %v (OPS-27, ADM-07, ADM-23, CLI-54)", vecchie)
+	}
+	// ADM-23 e CLI-54 (slice 175, incongruenza 4 e domanda D del piano T4.15): la stessa pagina /privacy, fatta
+	// nella 065; il testo nuovo aspetta la D-168 e la slice 176, spostata nella T5.
+	for _, id := range []string{"ADM-23", "CLI-54"} {
+		if n := vecchie[id]; !strings.Contains(n, "testo da riscrivere prima del cutover") || !strings.Contains(n, "D-168") ||
+			!strings.Contains(n, "T5") {
+			t.Errorf("%s non è fra le voci divise con il testo da riscrivere: %q", id, n)
+		}
 	}
 	// ADM-07 (slice 170): la prova dell'app installata su HTTPS alla T5.
 	if !strings.Contains(vecchie["ADM-07"], "T5") {

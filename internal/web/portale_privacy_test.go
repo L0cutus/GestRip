@@ -141,7 +141,7 @@ func TestPortaleRitiratoRegistroELimite(t *testing.T) {
 	contiene(t, "registro", p.reg.String(), `rotta="GET /m/{codice}/{resto...}"`, `rotta="GET /m/{codice}/sw.js"`)
 }
 
-// inventario: CLI-54
+// inventario: CLI-54, ADM-23
 // L'intestazione del titolare dal profilo: la ragione sociale (non il nome), P.IVA, sede, contatti;
 // il titolo della finestra con il nome del negozio. Nessuna riga d'audit.
 func TestPrivacyIntestazione(t *testing.T) {
@@ -182,7 +182,7 @@ func testoDi(corpo, id string) string {
 	return corpo[i : i+j]
 }
 
-// inventario: CLI-54
+// inventario: CLI-54, ADM-23
 // Ogni campo vuoto o assente toglie la sua etichetta: con il solo nome «Bottega di Prova» e nessun
 // contatto i diritti si esercitano «direttamente in negozio»; senza profilo il titolare è «Il negozio»
 // e il titolo «Privacy — Negozio».
@@ -216,7 +216,7 @@ func TestPrivacyCampiAssenti(t *testing.T) {
 		"direttamente in negozio")
 }
 
-// inventario: CLI-54
+// inventario: CLI-54, ADM-23
 // Pagina pubblica senza busta: niente manifest, worker, tavolozze o menu; nessun dato di una busta;
 // solo sulla faccia pubblica.
 func TestPrivacyPubblicaSenzaBuste(t *testing.T) {
@@ -340,7 +340,7 @@ func moduliQR(t *testing.T, svg, contenuto string) bool {
 	return len(scuri) > 0 && strings.Contains(svg, `viewBox="0 0 `+strconv.Itoa(n+8)+" "+strconv.Itoa(n+8)+`"`)
 }
 
-// inventario: CLI-54
+// inventario: CLI-54, ADM-23
 // Il QR è quello dell'indirizzo pubblico configurato più /privacy, mai dell'Host della richiesta, con
 // la sua didascalia; senza indirizzo configurato niente QR. La pagina si stampa su un A4: @page,
 // il blocco isolato, il QR fuori dal flusso e il pulsante che non si stampa, con un ascoltatore

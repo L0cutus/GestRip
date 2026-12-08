@@ -39,8 +39,9 @@ import (
 //   - l'audit dice **se** c'è un motivo, mai il testo.
 // L'avviso Telegram al negozio dopo la risposta (CLI-08, slice 074, telegram_avvisi.go) parte dopo il
 // commit, in una transazione sua: senza Telegram o con la coda che rifiuta la risposta resta e, come lo
-// standalone, il mancato avviso non lascia righe. La campanella che lo standalone avvisa (Notifications.announce/0) nel Go non c'è ancora (ADM-05):
-// il filtro «notifiche» della home legge i segni dal database.
+// standalone, il mancato avviso non lascia righe. La campanella (CLI-15, slice 063) non riceve un
+// annuncio come Notifications.announce/0: la leggono ogni pagina e il filtro «notifiche» della home,
+// dai segni nel database.
 
 // Gli esiti della risposta e della revoca, con i nomi dello standalone.
 var (

@@ -43,6 +43,10 @@ var vociDivise = map[string]string{
 	// Decisioni del coordinatore (07/12/2026, slice 170, piano T4.15): ADM-07 resta fino alla prova dell'app installata
 	// su HTTPS della T5 (domanda E del piano). ADM-05 (lettura nella 170) è stata divisa fino al caricamento della 171.
 	"ADM-07": "manifest, icone e nome del negozio fatti (170); la prova dell'app installata su HTTPS è della T5",
+	// Decisione del coordinatore (08/12/2026, slice 175, incongruenza 4 e domanda D del piano T4.15): ADM-23 e CLI-54
+	// sono la stessa pagina /privacy, portata nella 065 con il testo dello standalone; la 176 non si è fatta.
+	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
+	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 }
 
 type voce struct {
