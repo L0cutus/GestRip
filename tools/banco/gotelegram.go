@@ -64,9 +64,13 @@ var auditBanco = audit.Contesto{Attore: "console"}
 var eseguibileBanco = os.Executable
 
 // confGoTelegram è il file di configurazione dell'apparecchio del Go con Telegram: l'indirizzo pubblico
-// è quello del suo sito nel Caddy, così il pulsante dei messaggi porta alla pagina vera della busta.
+// è quello del suo sito nel Caddy, così il pulsante dei messaggi porta alla pagina vera della busta. Dalla
+// slice 174 anche l'indirizzo interno, lo stesso sito (il Caddy manda alla faccia interna tutto quello che
+// non è pubblico): il link della password dimenticata che il Go manda al bot finto si costruisce lì (D-28,
+// senza nessun invio: D-167), e l'avviso al negozio di un messaggio del cliente ha il link intero della scheda.
 func confGoTelegram() string {
-	return "# banco 074b: Go con il canale Telegram acceso\nindirizzo_pubblico = " + indirizzoGoTelegram + "\n"
+	return "# banco 074b: Go con il canale Telegram acceso\nindirizzo_pubblico = " + indirizzoGoTelegram + "\n" +
+		"indirizzo_interno = " + indirizzoGoTelegram + "\n"
 }
 
 // seminaTelegramGo accende Telegram nel database (che deve esserci: l'import l'ha scritto) con le funzioni

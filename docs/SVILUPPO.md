@@ -917,7 +917,8 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
 - **Fuori dalla 071:** iscrizioni e riquadro della pagina del cliente (fatti con la 072, sezione sotto),
   lettore `getUpdates` e comandi del bot (073), avvisi di cambio stato e nuovo messaggio (fatti con la 074,
   sezione «Avvisi Telegram»), risposte e pulizia (fatte con la 075, sezione «Risposte del cliente e pulizia
-  Telegram»), il reset della password via Telegram (ACC-13: `ConsegnaAMano` alla chat del negozio è già pronta).
+  Telegram»), il reset della password via Telegram (ACC-13: fatto con la 174, sezione «Password dimenticata: invio
+  del link e avviso»; usa `Consegna`, con l'interruttore, non `ConsegnaAMano`: D-166).
 
 ## Iscrizione Telegram della pagina del cliente (slice 072, CLI-44, CLI-45, CLI-19, D-16)
 
@@ -1781,7 +1782,7 @@ Risposte del 13/11 ai Dubbi della 071 (via del coordinatore): ok a tutte le racc
 interruttori Telegram (il lettore legge solo con tutti e due accesi), la prova subito senza coda, la descrizione di
 Telegram nell'errore salvato (senza token, tagliata a 500), l'audit di «Notifiche Telegram ai clienti» anche a stato
 invariato; il banco con i canali accesi è la 074b; i testi solo Go si rivedono con il manuale. **Reset della password
-via Telegram (ACC-13):** una slice piccola dopo la T4.7, insieme all'email del reset.
+via Telegram (ACC-13):** una slice piccola dopo la T4.7, insieme all'email del reset (fatta con la 174).
 
 **Ordine al prossimo via:** slice piccola della pagina del cliente (date e numero, sopra; fatta con la 074c), poi 074b, poi 075.
 
@@ -4651,6 +4652,38 @@ Via del coordinatore del 17/11, tutto approvato:
   toglie le tre chiavi dalle due app (standalone con lo script della sua immagine e Exqlite sulla chiave, Go dall'host) e
   fa girare con il livello HTTP gli scenari di `bench/dopo-browser` (`aspetto-barra-tolto`: barra con `style` vuoto), con
   l'esito in `esito-dopo.json`; un rosso rende rosso `esito.json` (`dopo_browser`, `colori-barra`).
+
+## Password dimenticata: invio del link e avviso (slice 174, ACC-13, ACC-14)
+
+- **Dove:** `internal/accounts/recupero.go` (`RichiestaDallaPagina` con `consegna`, `deliver/3`; `Reimposta` con `avvisa`,
+  `notify_changed/2`), l'interfaccia `accounts.ConsegnaSubito` implementata da `uscita.Coda.MandaSubitoAlNegozio`
+  (`internal/uscita/manda_subito.go`: `destination_for_shop/1` con `deliver_now/2`; scelta tecnica 1, `accounts` non
+  importa `uscita`), cablata in `serve` da `recuperoDiServe` (`cmd/gestrip/main.go`) con `indirizzo_interno`.
+- **Richiesta:** dopo i limiti e il titolare (invariati), il link `indirizzo_interno + /reset/<token>` (D-28) va prima su
+  Telegram (chat del bot del negozio) e, se non va, per email (mittente dell'SMTP del negozio), **subito e mai in coda**,
+  con i testi dello standalone e il nome del profilo («Negozio» senza). Preso: `canale` sulla riga del link e
+  `password_reset.requested` «ok» `{"channel":…}`. Nessuno: link annullato e «failed» con
+  `{"telegram":…,"email":…,"channel":"none"}` (`not_configured` o `refused`, mai le parole del provider). Un canale
+  spento è «non configurato» perché passa da `Consegna` con l'interruttore (D-166); nella copia isolata non ci sono
+  provider. Senza `indirizzo_interno` niente invio, link annullato e `{"address":"not_configured","channel":"none"}`
+  (D-167). La pagina risponde sempre uguale e prima (`inDisparte` di `web/reset.go`).
+- **Avviso:** dopo il commit di `Reimposta`, in disparte (`Recupero.disparte`), «✅ Password del titolare cambiata» sul
+  canale del link (oggetto solo per l'email), con l'ora del negozio e l'IP («?» senza);
+  `password_reset.notice` dell'attore «system» «ok» o «failed» `{"channel":…}`. Un link della console (D-04) non avvisa.
+- **Token:** solo nel testo dato al provider. Mai nel registro delle azioni, nel database (solo l'impronta), nella coda,
+  nel registro del processo (un panico del provider scrive solo il canale), negli errori (l'esito è una parola).
+- **Test:** `internal/accounts/recupero_invio_test.go` (invio finto: canali, testi, esiti, D-166/D-167, avviso,
+  `TestTokenDelResetMaiFuori` su tutte le tabelle e il registro), `internal/uscita/manda_subito_test.go` (Bot API finto e
+  SMTP finto: chat e mittente del negozio, spento, rifiuti, panico, nessuna riga in coda),
+  `cmd/gestrip/recupero_serve_test.go`, `tools/banco/tokenreset_test.go`.
+- **Banco:** scenario `reset-telegram` (solo Go, `go-telegram`, D-166): richiesta, link nel bot finto sulla chat del
+  negozio, pagina del link, reset con la password sintetica di sempre (gli scenari dopo accedono come prima), link speso
+  (400), avviso senza link. Il token preso dal messaggio del bot è `{token_reset}`: solo nel percorso, coperto in risposte,
+  differenze ed errori (`credenziali.copri`). Il Go con Telegram ha ora anche `indirizzo_interno` (lo stesso sito; cambia
+  il link intero della scheda nell'avviso al negozio di `telegram-acceso`). Limiti: l'IP è nuovo per ogni scenario
+  (`ipCasuale`); il tetto di 5 al giorno conta solo le righe del Go con Telegram, dove solo questo scenario chiede un link:
+  un giro per istanza (il browser rifiuta un secondo giro); più di cinque `esegui -senza-browser` sulla stessa istanza in
+  24 ore lo fanno scattare (serve un `banco su` nuovo).
 
 ## Documenti PDF (slice 042)
 

@@ -7,6 +7,9 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"io"
+	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -23,9 +26,12 @@ import (
 // indirizzo e 5 al giorno in tutto, contate sulle righe (anche quelle che non hanno raggiunto
 // nessuno). Il link vale 30 minuti, una volta; uno nuovo annulla quelli aperti.
 //
-// Canali: il Go non ha ancora Telegram né email (T4.6, T4.7), quindi dalla pagina il link non
-// arriva a nessuno, come nello standalone senza canali, e si annulla. Il comando locale
-// (D-04) lo stampa sul terminale: non conta nei limiti della pagina.
+// Canali (slice 174): dalla pagina il link va al negozio su Telegram e, se non va, per email
+// (deliver/3), subito e mai in coda, con ConsegnaSubito; un canale spento (D-03) è come non
+// configurato (D-166); senza indirizzo_interno (D-28) non parte niente (D-167). Nessun canale: il
+// link si annulla. Il comando locale (D-04) lo stampa sul terminale: non conta nei limiti della
+// pagina. Il token sta solo nel testo dato all'invio: mai nel registro delle azioni, nel database
+// (solo il suo SHA-256), nel registro del processo, negli errori.
 
 const (
 	// DurataReset è la validità di un link (RESET_TOKEN_TTL_MIN).
@@ -43,16 +49,45 @@ var (
 	ErrLinkNonValido   = errors.New("accounts: link non valido")
 )
 
+// ConsegnaSubito è destination_for_shop/1 con deliver_now/2 di Outgoing: manda adesso un messaggio al
+// negozio sul canale («telegram»: la chat del bot del negozio; «email»: il mittente dell'SMTP del
+// negozio), mai attraverso la coda, così il link non resta salvato in chiaro. oggetto è "" per Telegram.
+// Dà "" se il provider l'ha preso, altrimenti l'esito di send_on/2: «not_configured» (canale senza
+// configurazione o spento, D-166) o «refused». È uscita.Coda.MandaSubitoAlNegozio: accounts non
+// importa uscita (scelta tecnica 1 del piano T4.15).
+type ConsegnaSubito interface {
+	MandaSubitoAlNegozio(ctx context.Context, canale, oggetto, testo string) string
+}
+
 // Recupero gestisce i link di reimpostazione.
 type Recupero struct {
 	d   *db.DB
 	o   clock.Orologio
 	reg *audit.Registro
+	// invio e interno sono i canali del negozio e indirizzo_interno, la base del link (ConInvio).
+	invio   ConsegnaSubito
+	interno string
+	log     *slog.Logger
+	// disparte fa girare l'avviso «password cambiata» dopo la risposta (run/1 dello standalone); i
+	// test lo fanno girare subito.
+	disparte func(func())
 }
 
-// NuovoRecupero dà il recupero del database d.
+// NuovoRecupero dà il recupero del database d, senza canali e senza indirizzo interno.
 func NuovoRecupero(d *db.DB, o clock.Orologio) *Recupero {
-	return &Recupero{d: d, o: o, reg: audit.Nuovo(d, o)}
+	return &Recupero{d: d, o: o, reg: audit.Nuovo(d, o), log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		disparte: func(f func()) { go f() }}
+}
+
+// ConInvio dà al recupero l'invio subito sui canali del negozio (nil: nessun canale), indirizzo_interno
+// (la faccia interna, D-28: "" e la pagina non manda niente, D-167) e il registro del processo (nil:
+// nessuno), dove va solo un audit non scritto dell'avviso, senza valori.
+func (r *Recupero) ConInvio(c ConsegnaSubito, interno string, log *slog.Logger) *Recupero {
+	r.invio, r.interno = c, interno
+	if log != nil {
+		r.log = log
+	}
+	return r
 }
 
 func (r *Recupero) adesso() (time.Time, string) {
@@ -61,11 +96,11 @@ func (r *Recupero) adesso() (time.Time, string) {
 }
 
 // RichiestaDallaPagina è perform_request/2: crea un link per il titolare se i limiti lo permettono
-// e lo consegna. Dà quello che è successo, per il registro e i test: «no_channel» (senza canali,
-// oggi sempre), «rate_limited» o «no_account». Chi chiede non lo vede mai: la pagina risponde
-// uguale e prima.
+// e lo consegna (deliver/3). Dà quello che è successo, per il registro e i test: il canale
+// («telegram» o «email»), «no_channel», «no_address» (D-167), «rate_limited» o «no_account». Chi
+// chiede non lo vede mai: la pagina risponde uguale e prima.
 func (r *Recupero) RichiestaDallaPagina(ctx context.Context, ip string) (string, error) {
-	_, limite, utente, riga, _, err := r.crea(ctx, "pagina", ip)
+	token, limite, utente, riga, _, err := r.crea(ctx, "pagina", ip)
 	switch {
 	case err != nil:
 		return "", err
@@ -75,21 +110,87 @@ func (r *Recupero) RichiestaDallaPagina(ctx context.Context, ip string) (string,
 		return "no_account", r.reg.Registra(ctx, audit.Contesto{Attore: "public", IP: ip}, "password_reset.requested",
 			"installation", "password", "no_account", nil)
 	}
-	// Nessun canale: il link si annulla e il registro dice perché (deliver/3 senza canali).
+	canale, esiti, err := r.consegna(ctx, token)
+	if err != nil {
+		return "", err
+	}
 	_, ora := r.adesso()
 	tx, err := r.d.Scrittura.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
+	a := audit.Contesto{Attore: "public", IP: ip}
+	if canale != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE reset_password SET canale = ?, aggiornato_il = ? WHERE id = ?`, canale, ora, riga); err != nil {
+			return "", err
+		}
+		if err := r.reg.Scrivi(ctx, tx, a, "password_reset.requested", "user", utente, "ok", map[string]any{"channel": canale}); err != nil {
+			return "", err
+		}
+		return canale, tx.Commit()
+	}
+	// Nessun canale (o nessun indirizzo): il link si annulla e il registro dice perché.
 	if _, err := tx.ExecContext(ctx, `UPDATE reset_password SET revocato_il = ?, aggiornato_il = ? WHERE id = ?`, ora, ora, riga); err != nil {
 		return "", err
 	}
-	if err := r.reg.Scrivi(ctx, tx, audit.Contesto{Attore: "public", IP: ip}, "password_reset.requested", "user", utente, "failed",
-		map[string]any{"telegram": "not_configured", "email": "not_configured", "channel": "none"}); err != nil {
+	if err := r.reg.Scrivi(ctx, tx, a, "password_reset.requested", "user", utente, "failed", esiti); err != nil {
 		return "", err
 	}
+	if _, ok := esiti["address"]; ok {
+		return "no_address", tx.Commit()
+	}
 	return "no_channel", tx.Commit()
+}
+
+// consegna è deliver/3: il link su indirizzo_interno, Telegram poi email. Dà il canale che l'ha preso,
+// oppure "" con gli esiti per la riga «failed». Senza indirizzo_interno non manda niente (D-167).
+func (r *Recupero) consegna(ctx context.Context, token string) (string, map[string]any, error) {
+	if r.interno == "" {
+		return "", map[string]any{"address": "not_configured", "channel": "none"}, nil
+	}
+	nome, err := r.nomeNegozio(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	url := r.interno + "/reset/" + token
+	minuti := strconv.Itoa(int(DurataReset.Minutes()))
+	telegram := r.manda(ctx, "telegram", "", "🔐 Reset password del titolare\n"+
+		"Negozio: "+nome+"\n\n"+
+		"Link valido "+minuti+" min, monouso:\n"+url+"\n\n"+
+		"Se non hai richiesto il reset, ignora questo messaggio.")
+	if telegram == "" {
+		return "telegram", nil, nil
+	}
+	email := r.manda(ctx, "email", "["+nome+"] Reset password del titolare",
+		"Reset della password del titolare per "+nome+".\n\n"+
+			"Link valido "+minuti+" minuti, monouso:\n"+url+"\n\n"+
+			"Se non hai richiesto il reset, ignora questa email.")
+	if email == "" {
+		return "email", nil, nil
+	}
+	return "", map[string]any{"telegram": telegram, "email": email, "channel": "none"}, nil
+}
+
+// manda è send_on/2: "" se preso, altrimenti «not_configured» o «refused».
+func (r *Recupero) manda(ctx context.Context, canale, oggetto, testo string) string {
+	if r.invio == nil {
+		return "not_configured"
+	}
+	return r.invio.MandaSubitoAlNegozio(ctx, canale, oggetto, testo)
+}
+
+// nomeNegozio è OnlineSales.shop_name/0: il nome del profilo, «Negozio» senza profilo o con il nome vuoto.
+func (r *Recupero) nomeNegozio(ctx context.Context) (string, error) {
+	var nome sql.NullString
+	err := r.d.Lettura.QueryRowContext(ctx, `SELECT nome FROM profilo_negozio WHERE ambito = 'default'`).Scan(&nome)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	if nome.String == "" {
+		return "Negozio", nil
+	}
+	return nome.String, nil
 }
 
 // LinkDallaConsole è il comando locale (D-04): un link per il titolare, da stampare sul terminale
@@ -242,7 +343,8 @@ func (r *Recupero) AccountDel(ctx context.Context, token string) (string, bool, 
 // Reimposta è reset/4: prima le due password (un errore costa solo un altro tentativo), poi il
 // link; in una transazione si spende il link, si scrive la password sull'account solo se è ancora
 // titolare attivo, si chiudono tutte le sue sessioni, si annullano i suoi altri link, e si scrive
-// la riga password_reset.completed.
+// la riga password_reset.completed. Dopo il commit, in disparte, l'avviso «password cambiata» sul canale
+// da cui è partito il link (notify_changed/2): nessuno per un link della console.
 func (r *Recupero) Reimposta(ctx context.Context, token, password, conferma, ip string) (err error) {
 	switch {
 	case password != conferma:
@@ -267,7 +369,8 @@ func (r *Recupero) Reimposta(ctx context.Context, token, password, conferma, ip 
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
 	var id, utente int64
 	var email string
-	err = tx.QueryRowContext(ctx, `SELECT r.id, u.id, u.email `+apertoTitolare, h, ora).Scan(&id, &utente, &email)
+	var canale sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT r.id, u.id, u.email, r.canale `+apertoTitolare, h, ora).Scan(&id, &utente, &email, &canale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrLinkNonValido
 	}
@@ -289,5 +392,54 @@ func (r *Recupero) Reimposta(ctx context.Context, token, password, conferma, ip 
 	if err := r.reg.Scrivi(ctx, tx, audit.Contesto{Attore: email, IP: ip}, "password_reset.completed", "user", utente, "ok", nil); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if c, ok := canaleDellAvviso(canale.String); ok {
+		dopo := context.WithoutCancel(ctx)
+		r.disparte(func() { r.avvisa(dopo, c, ip) })
+	}
+	return nil
+}
+
+// canaleDellAvviso dice dove va l'avviso «password cambiata»: sullo stesso canale da cui è partito il link, come lo
+// standalone. Un link della console (`gestrip reset-link`, D-04) non ha canale e non manda l'avviso: decisione del
+// coordinatore dell'08/12/2026 (slice 174), DA CONFERMARE CON STEFANO; per cambiarla basta questa funzione e
+// TestAvvisoPasswordCambiata.
+func canaleDellAvviso(origine string) (string, bool) {
+	if origine == "telegram" || origine == "email" {
+		return origine, true
+	}
+	return "", false
+}
+
+// avvisa è notify_changed/2: l'avviso sul canale del link e la riga password_reset.notice («ok» o
+// «failed») dell'attore «system». Un audit non scritto va nel registro del processo, senza valori.
+func (r *Recupero) avvisa(ctx context.Context, canale, ip string) {
+	nome, err := r.nomeNegozio(ctx)
+	if err != nil {
+		nome = "Negozio"
+	}
+	t, _ := r.adesso()
+	mostraIP := ip
+	if mostraIP == "" {
+		mostraIP = "?"
+	}
+	testo := "✅ Password del titolare cambiata\n" +
+		"Negozio: " + nome + "\n" +
+		"Quando: " + clock.Timbro(t) + "\n" +
+		"IP: " + mostraIP + "\n\n" +
+		"Se non sei stato tu, intervieni subito: chi l'ha cambiata ha avuto accesso a questo canale."
+	oggetto := ""
+	if canale == "email" {
+		oggetto = "[" + nome + "] Password del titolare cambiata"
+	}
+	esito := "failed"
+	if r.manda(ctx, canale, oggetto, testo) == "" {
+		esito = "ok"
+	}
+	if err := r.reg.Registra(ctx, audit.Contesto{Attore: "system", IP: ip}, "password_reset.notice", "installation", "password",
+		esito, map[string]any{"channel": canale}); err != nil {
+		r.log.Error("recupero della password: riga dell'avviso non scritta")
+	}
 }

@@ -50,11 +50,49 @@ type credenziali struct {
 	// TokenVendita è {token_vendita} (slice 161, scelta tecnica 3 del piano T4.13): il token del link della garanzia della
 	// vendita sintetica, scritto dal passo della vendita della catena; "" senza la catena.
 	TokenVendita string
+	// TokenReset è {token_reset} (slice 174): il token del link della password dimenticata preso dal messaggio del bot
+	// finto in questo scenario (catturaTokenReset); "" finché un passo del bot non l'ha visto.
+	TokenReset string
+}
+
+// segnapostoTokenReset è il token del link del reset nel percorso di un passo del Go con Telegram. Come il token della
+// vendita, non finisce mai nell'uscita del banco: si toglie dalle risposte del bot e del Go e dagli errori.
+const segnapostoTokenReset = "{token_reset}"
+
+// reLinkReset è il token di un link /reset/<token> (43 caratteri base64url) in un messaggio del bot finto.
+var reLinkReset = regexp.MustCompile(`/reset/([A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)`)
+
+// catturaTokenReset prende il token del link del reset dal corpo (se c'è, il più recente) e lo copre con il segnaposto.
+func catturaTokenReset(corpo string, tok *string) string {
+	if m := reLinkReset.FindStringSubmatch(corpo); m != nil {
+		*tok = m[1]
+	}
+	return copriToken(corpo, *tok, segnapostoTokenReset)
+}
+
+// copri toglie da un testo i due token del banco (vendita e reset).
+func (c credenziali) copri(s string) string {
+	return copriToken(copriTokenVendita(s, c.TokenVendita), c.TokenReset, segnapostoTokenReset)
+}
+
+// erroreCoperto è err con i segnaposto al posto dei token.
+func (c credenziali) erroreCoperto(err error) error {
+	if s := c.copri(err.Error()); s != err.Error() {
+		return errors.New(s)
+	}
+	return err
+}
+
+func copriToken(s, token, segnaposto string) string {
+	if token == "" {
+		return s
+	}
+	return strings.ReplaceAll(s, token, segnaposto)
 }
 
 // segnapostoTokenVendita è il token della vendita sintetica nel percorso di un passo. Il token non deve mai finire
 // nell'uscita del banco: si mette solo nell'indirizzo della richiesta e si toglie da risposte ed errori
-// (copriTokenVendita), così né le differenze né gli errori lo stampano.
+// (copriTokenVendita, credenziali.copri), così né le differenze né gli errori lo stampano.
 const segnapostoTokenVendita = "{token_vendita}"
 
 // copriTokenVendita rimette il segnaposto al posto del token in un testo.
@@ -63,14 +101,6 @@ func copriTokenVendita(s, token string) string {
 		return s
 	}
 	return strings.ReplaceAll(s, token, segnapostoTokenVendita)
-}
-
-// erroreSenzaToken è err con il segnaposto al posto del token; senza token err com'è.
-func erroreSenzaToken(err error, token string) error {
-	if token == "" || !strings.Contains(err.Error(), token) {
-		return err
-	}
-	return errors.New(copriTokenVendita(err.Error(), token))
 }
 
 // ipCasuale è un indirizzo IPv6 di documentazione (2001:db8::/32) con un /64 casuale: i limiti
@@ -124,10 +154,16 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 		}
 		percorso = strings.ReplaceAll(percorso, segnapostoTokenVendita, cred.TokenVendita)
 	}
+	if strings.Contains(percorso, segnapostoTokenReset) {
+		if cred.TokenReset == "" {
+			return risposta{}, errors.New(segnapostoTokenReset + " senza un link del reset in un messaggio del bot finto prima")
+		}
+		percorso = strings.ReplaceAll(percorso, segnapostoTokenReset, cred.TokenReset)
+	}
 	// Il percorso si attacca alla base: anche «//altro/x» resta un percorso sull'istanza (test).
 	req, err := http.NewRequest(p.Metodo, strings.TrimRight(i.Base, "/")+percorso, corpo)
 	if err != nil {
-		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
+		return risposta{}, cred.erroreCoperto(err)
 	}
 	if p.Corpo != "" {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -148,21 +184,21 @@ func chiediCon(i istanza, p passo, token string, cred credenziali) (risposta, er
 	res, err := c.Do(req)
 	if err != nil {
 		// L'errore del client porta l'indirizzo, quindi il token.
-		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
+		return risposta{}, cred.erroreCoperto(err)
 	}
 	defer func() { _ = res.Body.Close() }() // in lettura: l'errore utile è quello di ReadAll
 	letto, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 	if err != nil {
-		return risposta{}, erroreSenzaToken(err, cred.TokenVendita)
+		return risposta{}, cred.erroreCoperto(err)
 	}
-	r := risposta{Codice: res.StatusCode, Corpo: copriTokenVendita(string(letto), cred.TokenVendita), Intestazioni: res.Header}
-	if cred.TokenVendita != "" {
+	r := risposta{Codice: res.StatusCode, Corpo: cred.copri(string(letto)), Intestazioni: res.Header}
+	if cred.TokenVendita != "" || cred.TokenReset != "" {
 		// Le due app hanno lo stesso token: con il segnaposto le risposte restano confrontabili (gli indirizzi delle foto
 		// della pagina, un Location) e nessuna differenza stampata porta il token.
 		r.Intestazioni = map[string][]string{}
 		for k, vv := range res.Header {
 			for _, v := range vv {
-				r.Intestazioni[k] = append(r.Intestazioni[k], copriTokenVendita(v, cred.TokenVendita))
+				r.Intestazioni[k] = append(r.Intestazioni[k], cred.copri(v))
 			}
 		}
 	}
@@ -267,8 +303,9 @@ func tokenStart(prima risposta) (string, error) {
 }
 
 // passoBot esegue un passo «bot» sul bot finto, con {start} dalla risposta di prima del Go; con attendi
-// rifà la richiesta finché le attese tornano o finisce il tempo, e dà l'ultima risposta.
-func passoBot(bot istanza, p passo, prima risposta, dati string) (risposta, error) {
+// rifà la richiesta finché le attese tornano o finisce il tempo, e dà l'ultima risposta. Il token di un link del
+// reset nella risposta va in tokReset e, nella risposta, diventa {token_reset} (slice 174).
+func passoBot(bot istanza, p passo, prima risposta, dati string, tokReset *string) (risposta, error) {
 	if strings.Contains(p.Corpo, "{start}") {
 		t, err := tokenStart(prima)
 		if err != nil {
@@ -279,6 +316,7 @@ func passoBot(bot istanza, p passo, prima risposta, dati string) (risposta, erro
 	fine := time.Now().Add(time.Duration(p.Attendi) * time.Second)
 	for {
 		r, err := chiedi(bot, p)
+		r.Corpo = catturaTokenReset(r.Corpo, tokReset)
 		if err != nil || p.Attendi == 0 || len(differenzeSoloGo(p, dati, r)) == 0 || !time.Now().Before(fine) {
 			return r, err
 		}
@@ -339,7 +377,7 @@ func eseguiScenariTutti(ss []scenario, devs deviazioni, standalone0, gox0 istanz
 		for n, p := range s.Passi {
 			if p.Bot {
 				// Il passo del bot non è una pagina del Go: token e risposta di prima restano quelli del Go.
-				b, err := passoBot(tg.Bot, p, primaB, dati)
+				b, err := passoBot(tg.Bot, p, primaB, dati, &cred.TokenReset)
 				if err != nil {
 					rap.Errori = append(rap.Errori, fmt.Sprintf("%s[%d] %s %s (bot, %s): %v", s.Nome, n, p.Metodo, p.Percorso, p.SoloGo, err))
 					continue

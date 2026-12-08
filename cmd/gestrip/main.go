@@ -733,6 +733,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	ms.posta, ms.chiaveEmail = coda, chiavi.Email
 	dip := dipendenzeWeb(d, chiavi, conf, o, ms)
 	dip.Uscita = coda
+	dip.Recupero = recuperoDiServe(d, coda, conf.IndirizzoInterno, registro)
 	// La conferma del ripristino (slice 131) c'è sempre: su una macchina normale la pagina dice che non c'è niente da
 	// confermare. Il banner e il rifiuto di «Esegui adesso» valgono per tutto il processo partito isolato, anche dopo
 	// la conferma: solo un serve nuovo rilegge lo stato.
@@ -996,8 +997,8 @@ func resetLink(ctx context.Context, o opzioniReset, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	// Un link nuovo annulla quelli aperti, come nello standalone: anche quello chiesto dalla pagina,
-	// che senza canali non arriva a nessuno.
+	// Un link nuovo annulla quelli aperti, come nello standalone: anche quello chiesto dalla pagina
+	// e mandato su Telegram o per email (slice 174).
 	_, err = fmt.Fprintf(out, "Link per reimpostare la password di %s,\nvalido fino alle %s (%d minuti) e una sola volta:\n%s/reset/%s\n"+
 		"Attenzione: una nuova richiesta dalla pagina «Password dimenticata?» annulla questo link.\n",
 		email, clock.Timbro(scade), int(accounts.DurataReset.Minutes()), base, token)
@@ -1273,6 +1274,13 @@ func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazi
 		Caricamenti: m.caricamenti, Stampanti: printing.NuovoCUPS(o.ComandiStampa),
 		// La pagina dell'assistente (slice 107): la configurazione salvata è quella che il client del modello legge.
 		Assistente: assist.NuoveImpostazioni(d, clock.Sistema{})}
+}
+
+// recuperoDiServe è la password dimenticata di serve (slice 174): il link della pagina parte subito sui canali del
+// negozio della coda in uscita (mai in coda; nella copia isolata nessun provider, quindi nessun invio) ed è costruito
+// su indirizzo_interno (D-28; senza, nessun invio: D-167).
+func recuperoDiServe(d *db.DB, coda *uscita.Coda, interno string, registro *slog.Logger) *accounts.Recupero {
+	return accounts.NuovoRecupero(d, clock.Sistema{}).ConInvio(coda, interno, registro.With("lavoro", "recupero_password"))
 }
 
 // indirizzoDelLink è l'indirizzo su cui si costruisce un link della console: -url se c'è,

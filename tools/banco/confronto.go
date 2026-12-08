@@ -601,6 +601,10 @@ func controllaPassoTelegram(s scenario, p passo) error {
 		return errors.New("un passo bot va su /_prova/… e ha solo il segnaposto {start}")
 	case !p.Bot && strings.Contains(p.Corpo, "{start}"):
 		return errors.New("{start} solo nel corpo di un passo bot")
+	case strings.Contains(p.Corpo, segnapostoTokenReset) || strings.Contains(fmt.Sprint(p.Intestazioni), segnapostoTokenReset):
+		return errors.New(segnapostoTokenReset + " solo nel percorso")
+	case strings.Contains(p.Percorso, segnapostoTokenReset) && (s.Istanza != istanzaGoTelegram || p.Bot):
+		return errors.New(segnapostoTokenReset + " solo nel percorso di un passo del Go con Telegram")
 	case p.Attendi < 0 || p.Attendi > massimoAttendi:
 		return fmt.Errorf("attendi fra 0 e %d secondi", massimoAttendi)
 	case p.Attendi > 0 && (!p.Bot || p.Metodo != http.MethodGet):

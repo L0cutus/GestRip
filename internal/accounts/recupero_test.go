@@ -11,14 +11,15 @@ import (
 )
 
 // Il recupero della password del titolare (ACC-13, ACC-14, ACC-20), come PasswordRecovery dello
-// standalone; senza canali (Telegram ed email arrivano con la T4.6 e la T4.7).
+// standalone; l'invio sui canali è in recupero_invio_test.go (slice 174).
 
 func recuperoProva(t *testing.T) (*Recupero, *Utenti, *db.DB, *clock.Finto) {
 	t.Helper()
 	u, d := utentiProva(t)
 	o := orologio()
 	u.o = o
-	return NuovoRecupero(d, o), u, d, o
+	// Con l'indirizzo interno e senza invio: dalla pagina nessun canale (D-167 in recupero_invio_test.go).
+	return NuovoRecupero(d, o).ConInvio(nil, internoProva, nil), u, d, o
 }
 
 func ultimoEvento(t *testing.T, d *db.DB) string {
@@ -245,19 +246,6 @@ func TestReimpostaAccountNonPiuTitolare(t *testing.T) {
 	if _, ok, _ := u.Autentica(ctx, "titolare@esempio.it", vettoriStandalone[0].password); !ok {
 		t.Error("la password è cambiata")
 	}
-}
-
-// inventario: ACC-13
-// Manca l'invio del link via Telegram e poi email (deliver/3), con la riga «ok» e il canale:
-// arriva con i canali (T4.6, T4.7). Finché è saltato, la voce resta parziale.
-func TestInvioDelLinkSuiCanali(t *testing.T) {
-	t.Skip("canali Telegram ed email non ancora nel Go")
-}
-
-// inventario: ACC-14
-// Manca l'avviso «password cambiata» sul canale da cui è partito il link (notify_changed/2).
-func TestAvvisoPasswordCambiata(t *testing.T) {
-	t.Skip("canali Telegram ed email non ancora nel Go")
 }
 
 // inventario: ACC-13

@@ -1,0 +1,106 @@
+{
+  "nome": "reset-telegram",
+  "inventario": [
+    "ACC-13",
+    "ACC-14"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "istanza": "go-telegram",
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/reset-request",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "solo_go": "D-166",
+      "atteso": {
+        "codice": "200",
+        "testo:Hai dimenticato la password?": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/reset-request",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "corpo": "_csrf_token={csrf}",
+      "solo_go": "D-166",
+      "atteso": {
+        "codice": "200",
+        "testo:Richiesta inviata": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/_prova/mandati?metodo=sendMessage&chat=-4242000",
+      "bot": true,
+      "solo_go": "D-166",
+      "attendi": 30,
+      "atteso": {
+        "codice": "200",
+        "json:in_attesa": "0",
+        "json:ultimo.chat_id": "-4242000",
+        "json:ultimo.text": "🔐 Reset password del titolare\nNegozio: Negozio\n\nLink valido 30 min, monouso:\nhttps://go-telegram.invalid:8443/reset/{token_reset}\n\nSe non hai richiesto il reset, ignora questo messaggio.",
+        "json:ultimo.parse_mode": "(assente)"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/reset/{token_reset}",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "solo_go": "D-166",
+      "atteso": {
+        "codice": "200",
+        "testo:Nuova password per": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/reset/{token_reset}",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "corpo": "_csrf_token={csrf}&password%5Bpassword%5D={password}&password%5Bpassword_confirmation%5D={password}",
+      "solo_go": "D-166",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/login"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/reset/{token_reset}",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "solo_go": "D-166",
+      "atteso": {
+        "codice": "400",
+        "testo:Link non valido o scaduto.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/_prova/mandati?metodo=sendMessage&chat=-4242000",
+      "bot": true,
+      "solo_go": "D-166",
+      "attendi": 30,
+      "atteso": {
+        "codice": "200",
+        "json:ultimo.chat_id": "-4242000",
+        "testo:✅ Password del titolare cambiata\\nNegozio: Negozio\\nQuando: ": "presente",
+        "testo:\\nIP: ": "presente",
+        "testo:Se non sei stato tu, intervieni subito: chi l": "presente",
+        "testo:/reset/": "assente",
+        "testo:ha avuto accesso a questo canale.": "presente"
+      }
+    }
+  ]
+}

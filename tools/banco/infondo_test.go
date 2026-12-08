@@ -36,15 +36,16 @@ func TestScenariInFondo(t *testing.T) {
 	// 33/26 solo nel Go) sono in fondo. «Termina tutte le sessioni» (slice 173, scelta tecnica 5 del piano T4.15) è
 	// l'ultimo del livello HTTP: chiude le sessioni di tutti gli account delle due app. Gli scenari dopo (il browser e
 	// bench/dopo-browser) rifanno il loro login, ma uno scenario nuovo in fondo con un nome dopo «sessioni-tutte» va
-	// pensato: questo test lo ferma.
+	// pensato: questo test lo ferma. La richiesta del link del reset sul Go con Telegram (slice 174) è in fondo per non
+	// spostare i conteggi del bot finto di telegram-acceso.
 	veri, err := leggiScenari(filepath.Join("..", "..", "bench", "scenari"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := len(veri)
-	for i, nome := range []string{"firma", "lotto-pubblico", "qr-pannello", "sessioni-tutte"} {
-		if s := veri[n-4+i]; s.Nome != nome || !s.InFondo {
-			t.Errorf("scenario %d dal fondo: %s (in fondo %v), atteso %s", 4-i, s.Nome, s.InFondo, nome)
+	for i, nome := range []string{"firma", "lotto-pubblico", "qr-pannello", "reset-telegram", "sessioni-tutte"} {
+		if s := veri[n-5+i]; s.Nome != nome || !s.InFondo {
+			t.Errorf("scenario %d dal fondo: %s (in fondo %v), atteso %s", 5-i, s.Nome, s.InFondo, nome)
 		}
 	}
 }

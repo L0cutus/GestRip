@@ -137,7 +137,7 @@ func TestFormeSintetiche(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err := apparecchio.Leggi(p)
-	if err != nil || c.IndirizzoPubblico != indirizzoGoTelegram || c.IndirizzoInterno != "" {
+	if err != nil || c.IndirizzoPubblico != indirizzoGoTelegram || c.IndirizzoInterno != indirizzoGoTelegram {
 		t.Errorf("configurazione = %+v %v", c, err)
 	}
 	for _, s := range []string{aliasBotFinto, hostGoTelegram} {
