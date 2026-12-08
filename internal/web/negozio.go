@@ -6,13 +6,13 @@ import (
 	"net/http"
 	"regexp"
 
+	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/buste"
 )
 
 // La pagina «Impostazioni del negozio», sezione del profilo (slice 087, ADM-02), come ShopLive dello standalone
 // (go-baseline) per gli eventi save, save_operator, save_estimate e save_appearance, solo per il titolare (live_session
-// :owner). La sezione degli accessi della pagina dello standalone non c'è ancora; «Logo e icone» (ADM-05) dalla slice
-// 171, in logo.go. Senza LiveView:
+// :owner). «Logo e icone» (ADM-05) dalla slice 171, in logo.go. Senza LiveView:
 //   - GET /settings/shop disegna il modulo #shop-form con il profilo salvato (vuoto senza profilo);
 //   - POST /settings/shop è l'evento save (shop_profile[<campo>], gli stessi nomi dello standalone):
 //     riuscito, ritorno alla pagina (302) con «Impostazioni salvate. I documenti emessi restano invariati.»
@@ -39,6 +39,14 @@ import (
 //     database «Aspetto non salvato: riprova.»; un modulo senza la mappa appearance è lo stesso catch-all.
 //     L'anteprima (l'evento preview_appearance, che non salva niente) è uno script della pagina (app.js, scelta
 //     tecnica 7 del piano T4.15): senza JavaScript non c'è anteprima, ma il salvataggio funziona.
+//   - la sezione «Accessi all'installazione» (slice 173, ACC-12), l'ultima come in ShopLive, è già nello standalone un
+//     modulo normale con il CSRF e la conferma (data-confirm) verso POST /settings/sessions/terminate-all, lo stesso
+//     percorso (SessionController.terminate_all): riuscito, le sessioni di tutti gli account cadono, anche questa
+//     (accounts.TerminaSessioni), i cookie della faccia interna si rifanno vuoti (la sessione con il solo messaggio, il
+//     segreto CSRF nuovo, come clear_session e renew) e si va a /login con «Sessioni terminate. Ogni utente deve rifare
+//     il login.»; rifiutato (chi chiede non è più titolare attivo con la stessa sessione) si torna alla pagina con
+//     «Sessioni non terminate: riprova dopo un nuovo accesso.»; un guasto, anche della riga del registro, è un 500 come
+//     l'eccezione dello standalone, e non cambia niente.
 //
 // Le regole del changeset e la scrittura sono in buste.SalvaProfilo, buste.SalvaOperativita e buste.SalvaStima. Il
 // profilo non va mai nel registro, né i valori dell'operatività e della stima.
@@ -48,6 +56,9 @@ const (
 	rottaStimaNegozio       = "/settings/shop/stima"
 	rottaOperativitaNegozio = "/settings/shop/operativita"
 	rottaAspettoNegozio     = "/settings/shop/aspetto"
+	rottaTerminaTutte       = "/settings/sessions/terminate-all"
+	msgSessioniTerminate    = "Sessioni terminate. Ogni utente deve rifare il login."
+	msgSessioniNonTerminate = "Sessioni non terminate: riprova dopo un nuovo accesso."
 	msgAspettoSalvato       = "Aspetto della barra aggiornato."
 	msgColoriNonValidi      = "Colori non validi (formato #RRGGBB richiesto)."
 	msgAspettoNonSalvato    = "Aspetto non salvato: riprova."
@@ -385,4 +396,25 @@ func (f *facciaWeb) registraNegozio(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST "+rottaStimaNegozio, soloTitolare, f.salvaStima)
 	f.rottaConGuscio(mux, "POST "+rottaAspettoNegozio, soloTitolare, f.salvaAspetto)
 	f.rottaConFile(mux, "POST "+rottaLogo, soloTitolare, limiteLogo+margineTesteLogo, f.caricaLogo) // slice 171, logo.go
+	f.rotta(mux, "POST "+rottaTerminaTutte, soloTitolare, f.terminaTutte)                           // slice 173
+}
+
+// terminaTutte è SessionController.terminate_all: tutte le sessioni dell'installazione cadono, anche questa. Riuscito,
+// la sessione di questo browser si rifà con il solo messaggio e il segreto CSRF si rinnova (clear_session e renew: le
+// pagine aperte prima non mandano più niente), poi /login. Non c'è un messaggio ai browser aperti (il broadcast
+// «disconnect» dello standalone): senza LiveView ogni richiesta dopo ricontrolla la sessione (ACC-04).
+func (f *facciaWeb) terminaTutte(w http.ResponseWriter, r *http.Request) {
+	st := statoDi(r)
+	_, err := f.utenti.TerminaSessioni(r.Context(), *st.utente, contestoDi(r))
+	switch {
+	case err == nil:
+		st.dati, st.cambiata = datiSessione{Info: msgSessioniTerminate}, true
+		f.csrf.Rinnova(w)
+		f.vaiA(w, r, "/login")
+	case errors.Is(err, accounts.ErrSessioniNonTerminate):
+		f.vaiAConErrore(w, r, rottaPaginaNegozio, msgSessioniNonTerminate)
+	default:
+		f.registro.Error("sessioni non terminate", "errore", err.Error())
+		Errore(w, r)
+	}
 }

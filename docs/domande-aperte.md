@@ -498,6 +498,21 @@ dove cadono meglio (coordinatore, 07/11/2026).
    modo (decisione del coordinatore: il tetto è un requisito delle foto, non solo del test). Uscite in
    `to-be-deleted-after-use/slice-167/voce32/`.
 
+33. **Doppio clic su «Termina tutte le sessioni» fa perdere il messaggio (slice 173, 08/12/2026).** Il modulo è un
+   `.form` normale nello standalone e nel Go (senza `data-invio-unico`, come lo standalone). Con un doppio clic vero la
+   seconda richiesta arriva con la sessione già chiusa e il browser mostra il login con «Devi accedere per continuare.»
+   (con un doppio clic davvero concorrente anche «Sessioni non terminate: riprova dopo un nuovo accesso.») invece di
+   «Sessioni terminate. Ogni utente deve rifare il login.». Le sessioni si chiudono lo stesso (una sola riga di
+   registro). Difetto non grave che vale per tutte e due le app (coordinatore, 08/12): se un giorno si vuole togliere, si
+   toglie in tutte e due.
+
+34. **Un database vecchio ripristinato fa rivivere i cookie revocati (revisione 173, 08/12/2026).** «Termina tutte le
+   sessioni» alza la generazione di sessione degli account; se poi si ripristina un backup di prima, le generazioni
+   tornano indietro e un cookie revocato con meno di 30 giorni (stessa chiave dei cookie) torna valido. Lo standalone lo
+   scrive come avvertenza (`docs/packaging.md`, «Session-revocation downgrade boundary»); nel Go non è documentato.
+   **Raccomandazione:** una riga nel manuale del ripristino (cap. 11) e nella pagina di conferma di `gestrip restore`,
+   o un rinnovo della chiave dei cookie al ripristino; da decidere prima del cutover.
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il

@@ -85,6 +85,10 @@ func (u *utentiFinti) CambiaRuolo(context.Context, int64, string, audit.Contesto
 	return errors.New("non nei test finti")
 }
 
+func (u *utentiFinti) TerminaSessioni(context.Context, accounts.Utente, audit.Contesto) (int64, error) {
+	return 0, errors.New("non nei test finti")
+}
+
 // recuperoFinto: nessun link vale (le pagine del reset si provano su account veri).
 type recuperoFinto struct{}
 

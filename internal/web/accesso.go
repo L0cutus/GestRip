@@ -26,6 +26,7 @@ type Utenti interface {
 	ElencoUtenti(ctx context.Context) ([]accounts.VoceUtente, error)
 	Disattiva(ctx context.Context, id int64, c audit.Contesto) error
 	CambiaRuolo(ctx context.Context, id int64, ruolo string, c audit.Contesto) error
+	TerminaSessioni(ctx context.Context, chi accounts.Utente, c audit.Contesto) (int64, error) // ACC-12, slice 173
 }
 
 // Registro scrive una riga d'audit fuori da una transazione (internal/audit).

@@ -12,8 +12,10 @@ ShopLive: la frase, l'anteprima #logo-preview (con ?v= e la versione del logo, c
 il logo, dalla slice 172 (ADM-06), la sezione «Colori della barra» #shop-appearance come ShopLive: la frase, il modulo
 #appearance-form verso /settings/shop/aspetto (appearance[navbar_bg] e appearance[navbar_text] come colori,
 appearance[navbar_logo_size] come cursore 24-64) e l'anteprima #navbar-mockup, che app.js aggiorna mentre si sceglie
-(data-sfondo, data-testo, data-grandezza: le scelte salvate, per un valore che non si legge). La sezione degli accessi
-non c'è ancora.
+(data-sfondo, data-testo, data-grandezza: le scelte salvate, per un valore che non si legge). Per ultima, dalla slice
+173 (ACC-12), la sezione «Accessi all'installazione» #installation-sessions come ShopLive: la frase e il modulo normale
+#terminate-sessions-form verso /settings/sessions/terminate-all, con il pulsante #terminate-sessions e la sua domanda
+(data-confirm); senza data-invio-unico, come il modulo dello standalone (niente phx-submit).
 I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-submit. */}}
 {{define "negozio"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<div class="anagrafiche-testa">
@@ -146,6 +148,14 @@ I moduli hanno data-invio-unico: un doppio tocco manda un invio solo, come phx-s
 <button type="submit">Salva colori</button>
 </form>
 </section>
-{{end}}{{end}}</section>
+{{end}}<section id="installation-sessions" class="negozio-sezione">
+<h2>Accessi all'installazione</h2>
+<p class="blocco-piccolo">Disconnette tutti i dispositivi, compreso questo. Ogni utente deve rifare il login.</p>
+<form id="terminate-sessions-form" action="/settings/sessions/terminate-all" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button id="terminate-sessions" type="submit" data-confirm="Terminare tutte le sessioni, compresa questa? Ogni utente dovrà rifare il login.">Termina tutte le sessioni</button>
+</form>
+</section>
+{{end}}</section>
 </main>
 {{template "coda" .}}{{end}}
