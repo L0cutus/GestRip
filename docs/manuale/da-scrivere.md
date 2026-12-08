@@ -9,13 +9,17 @@ Si toglie una riga quando è passata in un capitolo; il file sparisce quando è 
 (T4.3)» e «Stampe (T4.4)» sono passate nei capitoli 03, 04 e 05 con la slice 049, «Ricerca e QR» nel
 capitolo 06 con la slice 055, la lista e la galleria (slice 056 e 057) nel capitolo 06 con la slice 059.
 Le oreficerie e i lotti (slice 086–093) sono passati nel capitolo 09 con la slice 099; quello che ne resta
-per altri capitoli è nelle sezioni «Oreficerie, per i capitoli 01, 02 e 07», «Profilo del negozio (slice
-087)» e «Promemoria automatici (slice 094–098)». Il backup e il ripristino (slice 119–131) sono nel capitolo 11 con
-la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
+per altri capitoli è nelle sezioni «Oreficerie, per i capitoli 01, 02 e 07» e «Promemoria automatici (slice
+094–098)» (il profilo del negozio, slice 087, è passato nel capitolo 14). Il backup e il ripristino (slice
+119–131) sono nel capitolo 11 con la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
 della sezione «Backup: figure mancanti». Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
 sono passati nel capitolo 12 con la slice 146; restano le figure della sezione «Cestino e conservazione: figure
 mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160, la pagina della garanzia
 (T4.13, slice 161–167b) con la slice 168; restano le figure della sezione «Vendite: figure mancanti».
+L'amministrazione (profilo e impostazioni del negozio, accesso, utenti e inviti, password dimenticata, «Termina tutte
+le sessioni», app sul telefono, informativa privacy, comandi da dare sul PC, import; slice 087, 117, 169–174 e la
+sezione «Accesso (T1)») è passata nel capitolo 14 con la slice 177; restano le figure della sezione «Amministrazione:
+figure mancanti».
 
 ## Numero della busta ed etichette *(da fare: messaggi; capitoli 01 e 02)*
 
@@ -97,7 +101,7 @@ mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la sli
 - Informativa privacy (065): il link «Informativa privacy» in fondo alla pagina del cliente apre
   l'informativa con i dati del negozio (ragione sociale, P.IVA, sede e contatti presi dalle impostazioni
   del negozio, solo quelli scritti). «🖨 Stampa per esporre in negozio» la stampa su un foglio A4 con il
-  QR che porta alla pagina *(il testo da riallineare a cosa fa il Go: vedi i Dubbi della 065)*.
+  QR che porta alla pagina *(passata nel capitolo 14 con la slice 177; resta il testo da riscrivere, D-168, slice 176)*.
 - (145) Le foto delle pagine pubbliche (cliente, vecchi link `/stato`, artigiano, lotto dell'oreficeria) hanno un
   limite largo: al più 600 foto al minuto dallo stesso indirizzo, molto più di quanto serve a chi sfoglia una pagina e
   la ricarica. Oltre, per quel minuto la foto non si vede («Foto non disponibile»); basta aspettare un minuto. Nel
@@ -314,58 +318,6 @@ dove nasce la cosa:
 - *(capitolo 07)* Il pulsante «📲 Avvisa oreficeria» della scheda e «Azzera l'avviso»: il capitolo 09 li cita
   per le buste che non entrano in un lotto perché già avvisate.
 
-## Profilo del negozio (slice 087 e D-97) *(per il capitolo 14 Amministrazione)*
-
-- Impostazioni › «Negozio» (la prima scheda, solo il titolare) ha i dati del negozio che finiscono su
-  ricevute, schede PDF, report, messaggi ai clienti, informativa privacy e piè della pagina del lotto delle
-  oreficerie. Il dipendente non vede la pagina (chi ci va torna alla lista con «Operazione riservata al
-  titolare.»).
-- I campi, nell'ordine: «Nome negozio» (obbligatorio), «Sottotitolo», «Ragione sociale», «Identificativo
-  fiscale», «Codice fiscale (vuoto = uguale alla P.IVA)», «Indirizzo», «CAP», «Città», «Provincia»,
-  «Telefono», «Email», «Email vendite», «Orari (nei messaggi al cliente)», «Instagram», «Facebook», «Blog o
-  sito» e, in fondo, «Condizioni di garanzia» (obbligatorie). Un campo facoltativo lasciato vuoto si toglie.
-- Limiti: nome, ragione sociale, indirizzo, email, email vendite, sottotitolo, Instagram, Facebook e sito
-  255 caratteri; CAP e provincia 20; città 120; telefono 80; identificativo fiscale 40; orari 500; garanzia e
-  codice fiscale nessun limite di lunghezza (il codice fiscale ha una forma). Oltre il limite: «Troppo lungo
-  (massimo N caratteri).» sotto il campo; campo obbligatorio vuoto: «Campo obbligatorio.».
-- Il codice fiscale è di 16 lettere e cifre (persona) o di 11 cifre (società): gli spazi si tolgono e le
-  lettere diventano maiuscole; altrimenti «codice fiscale non valido: 16 caratteri, o 11 cifre per una
-  società».
-- «Salva impostazioni» toglie gli spazi ai lati e dice «Impostazioni salvate. I documenti emessi restano
-  invariati.»: i documenti già emessi non cambiano. Se c'è un errore non si salva niente e gli avvisi sono
-  sotto i campi.
-- Il campo della città si chiama «Città» (D-97; il programma di prima aveva «Citta»).
-- *(Da rivedere quando c'è ADM-07)* Il nome sotto l'icona dell'app installata e nel manifest dice ancora
-  «Negozio», non il nome del profilo: lo porta la tappa T4.15. Nella scheda «Negozio» per ora c'è solo il
-  profilo; le altre impostazioni del negozio arrivano con le prossime slice.
-
-## Esportazione dei dettati (slice 117) *(per il capitolo 14 Amministrazione)*
-
-- Il comando `gestrip esporta-dettati [-db FILE] FILE.jsonl` si lancia a mano sul computer dove gira GestRip; lo
-  lancia chi gestisce l'installazione. Il database usato è `/var/lib/gestrip/gestrip.db`; con `-db FILE` se ne
-  indica un altro.
-- Il file deve essere nuovo: se esiste già il comando si ferma con «gestrip: Il file esiste già: l'esportazione
-  non sovrascrive.» e non tocca niente. Il file è creato leggibile solo da chi lo ha creato (permessi 0600).
-- Se il database non c'è: «gestrip: Esportazione non riuscita: database non trovato: lo crea «gestrip serve».»
-- A schermo escono solo numeri, una riga per volta: «totali=», «esportati=», «scartati=», «cancellati=» e, per
-  ogni motivo di scarto, una riga «scartati_<motivo>=» (per esempio «scartati_nome_non_trovato=»). Mai un
-  dettato, mai un nome, mai un esempio.
-- I motivi di scarto, che sono anche i nomi nelle righe «scartati_…»: `nome_non_trovato` (il nome non si trova
-  nel testo in nessuna forma), `nome_ambiguo` (due grafie vicine dello stesso nome), `nome_residuo` (dopo la
-  sostituzione resta un pezzo del nome vero), `telefono_dubbio` (un numero ha la forma di un telefono ma non è di
-  nessuno dei noti), `telefono_residuo` (dopo la sostituzione resta un numero vero), `valore_illeggibile` (un
-  valore non è né testo né un numero), `altro_nome` (nel dettato compare una parola del nome di un altro cliente o
-  di un nome proprio comune), `cliente_escluso` (il cliente si è opposto), `busta_nel_cestino` (la busta è nel
-  cestino) ed `errore` (un caso che non dovrebbe succedere).
-- Se qualcosa va storto non si cancella niente e il file scritto a metà viene tolto, con il messaggio «gestrip:
-  Esportazione non riuscita: …». Nel caso raro in cui la cancellazione ha dato errore ma le righe lette non sono
-  più tutte nel database, il file resta: «gestrip: Esportazione non completata: la cancellazione dei dettati ha
-  dato errore, ma N righe su M non ci sono più: il file resta.»; se la verifica di controllo non riesce:
-  «gestrip: Esportazione non completata: la cancellazione dei dettati ha dato errore e la verifica non è riuscita:
-  il file resta.» In nessuno dei messaggi compare un percorso di file, né del database né del file.
-- L'esportazione non controlla il blocco che sta dopo un import (D-112): è un comando lanciato a mano da chi
-  gestisce l'installazione, non una delle pagine.
-
 ## Promemoria automatici (slice 094–098) → capitolo 07 Messaggi
 
 I promemoria automatici (nel codice «job», nella pagina «Promemoria e job») mandano al **negozio**, non ai
@@ -397,7 +349,7 @@ clienti, un messaggio per email e per Telegram, secondo i canali accesi. Sono tr
 - *(Solo del Go)* Giorni di apertura (D-17, D-102): i promemoria partono da soli solo nei giorni di apertura,
   di fabbrica da martedì a sabato; i festivi in settimana contano come giorni aperti. In un giorno chiuso non
   partono e non lasciano righe; il primo giorno aperto trovano da soli quello che era rimasto.
-- **Quando partono:** una volta al giorno, dall'ora scelta dal titolare (ora d'Italia) in poi. Se l'apparecchio è
+- **Quando partono:** una volta al giorno, dall'ora scelta dal titolare (ora d'Italia) in poi. Se il PC è
   spento a quell'ora, partono appena si riaccende nello stesso giorno; un giorno intero spento non si recupera.
   Solo se è acceso almeno un canale (email o Telegram); senza canali non partono e non lasciano righe. Se un
   promemoria non riesce, ci riprova al minuto dopo, al massimo 3 volte al giorno; se un messaggio non si può
@@ -466,52 +418,9 @@ clienti, un messaggio per email e per Telegram, secondo i canali accesi. Sono tr
   dice che il riquadro «avvisami via email» della pagina del cliente non compare, che l'email di pronta non
   parte, e cosa scrivere nel file di configurazione.
 
-## Operatività e galleria (slice 057 e 169, D-164) *(per il capitolo 14 Amministrazione)*
-
-- Impostazioni › «Negozio», sezione «Operatività» (solo il titolare): «Giorni della finestra «in scadenza»», «Mostra in
-  home le buste pronte», «Mostra in home le buste consegnate» e «Dimensione delle foto nella galleria» (Piccole, Medie,
-  Grandi), poi «Salva operatività» e il messaggio «Impostazioni di operatività salvate.».
-- I due interruttori tolgono le righe dalla home solo quando non è attivo nessun filtro; i contatori restano sempre
-  completi, e toccare un riquadro le riporta in lista (capitolo 06).
-- I giorni vanno da 1 a 365: un numero più piccolo diventa 1, uno più grande 365, un testo che non è un numero 7. La
-  pagina, dopo il salvataggio, mostra il valore tenuto. Senza niente di salvato: 7 giorni, tutte e due accese, foto medie;
-  dopo l'import valgono quelle dello standalone.
-- La grandezza delle foto della galleria (capitolo 06) si sceglie qui.
-
-## Logo e app sul telefono (slice 170, D-165) *(per il capitolo 14 Amministrazione)*
-
-- Il logo del negozio si vede, tondo, in alto a sinistra nella barra di ogni pagina, accanto a «GestRip» (anche nella barra
-  scura della pagina iniziale), e sulla pagina del cliente accanto ai messaggi del negozio.
-- Finché non si carica un logo (la sezione «Logo e icone», qui sotto) al suo posto c'è l'icona di GestRip, la stessa
-  dell'app sul telefono. Dopo l'import c'è il logo dello standalone, se ne aveva uno.
-- Un logo nuovo può metterci fino a 5 minuti a comparire su un telefono che aveva già aperto le pagine (la cache del
-  browser).
-- L'app installata sul telefono porta sotto l'icona il nome del negozio del profilo («Negozio» se il nome non c'è);
-  installarla davvero si prova sull'apparecchio con l'indirizzo HTTPS (T5).
-
-## Caricare il logo (slice 171) *(per il capitolo 14 Amministrazione)*
-
-- In «Impostazioni del negozio», sotto «Stima tempi», la sezione «Logo e icone»: l'anteprima del logo attuale, la scelta
-  dell'immagine (JPG, PNG o WebP fino a 8 MB e 16 megapixel), «Come entra nell'icona» (centrato su sfondo, centrato con lo
-  sfondo trasparente, ritagliato al quadrato, stirato), il colore di sfondo e il margine (0-30 %), poi «Carica logo e
-  rigenera le icone». La foto del telefono viene raddrizzata da sola.
-- Dopo il caricamento: «Logo aggiornato. Le icone PWA sono state rigenerate.» e l'anteprima nuova subito; il modulo ricorda
-  le ultime scelte. Un file che non è un'immagine (o è vuoto, o troppo grande in pixel) dà «Il file deve essere
-  un'immagine JPG, PNG o WebP (fino a 16 megapixel).» e non cambia niente; senza file «Nessun file selezionato.».
-- Il logo si cambia caricandone un altro: non c'è un pulsante per toglierlo. Figure da fare: la sezione vuota e dopo un
-  caricamento.
-
-## Import dallo standalone (slice 057, per il capitolo dell'amministrazione)
-
-- Dopo l'import le buste con il numero scritto con gli zeri davanti («0046/26») hanno il numero senza
-  zeri («46/26»), e i codici QR scritti con spazi o con «rip-» minuscolo sono scritti nella forma
-  giusta («RIP-2026-0045»). Il report dell'import dice quante e quali buste (D-76, D-77).
-- Se il numero senza zeri era già di un'altra busta, quella busta tiene il numero con gli zeri e il
-  report lo segnala a parte: va guardata a mano.
-
 ## Backup: figure mancanti (slice 132) *(capitolo 11)*
 
-Tre figure del capitolo 11 non ci sono, perché l'apparecchio di prova delle schermate (il banco) non ha quello
+Tre figure del capitolo 11 non ci sono, perché il PC di prova delle schermate (il banco) non ha quello
 che servirebbe. Si aggiungono quando il banco lo avrà.
 
 - **I due passi della configurazione della copia remota** (impronta mostrata e conferma «Prova collegamento e
@@ -546,16 +455,14 @@ cortesia (è un PDF, non una pagina); la pagina aperta da un QR del vecchio prog
 stessa pagina della revisione più recente, senza «Versione sostituita»); le domande di conferma, che sono finestre del
 browser.
 
-## Accesso (T1, da recuperare)
+## Amministrazione: figure mancanti (slice 177) *(capitolo 14)*
 
-Dalla ricevuta della slice 048 (`docs/slices/048-cookie-30-giorni.md`), da mettere nel capitolo
-«Amministrazione» o in uno sull'accesso quando si recuperano le tappe T1-T4.1.
-
-- L'accesso dura 30 giorni dal login, anche se chiudi il browser, l'app o spegni il telefono.
-- Usare GestRip non allunga i 30 giorni: dopo si rifà il login.
-- «Esci» chiude subito l'accesso su quel telefono o computer.
-- Se una pagina era aperta prima di entrare (per esempio in un'altra scheda), dopo il login va
-  ricaricata prima di premere un pulsante (D-67).
+Figure del capitolo 14 che restano a parole: la pagina «Scegli una nuova password» aperta da un link della password
+dimenticata e l'avviso «✅ Password del titolare cambiata» (il link arriva solo sul bot finto del banco e il token non va
+in un'immagine); «Richiesta inviata» dopo «Invia link reset»; la tabella degli utenti con un account disattivato e
+«Mostra disattivati (N)»; l'app installata sul telefono (serve l'indirizzo HTTPS del PC vero, T5); la pagina
+dell'informativa privacy (il testo è da riscrivere, D-168); i comandi da dare sul PC, che non sono pagine; le domande
+di conferma, che sono finestre del browser.
 
 ## Non per il manuale
 

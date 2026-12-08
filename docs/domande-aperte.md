@@ -521,6 +521,16 @@ dove cadono meglio (coordinatore, 07/11/2026).
    dopo `Multi.insert`: «Formato non valido.», «Troppo lungo (massimo 120 caratteri).», in italiano dalla sua slice 220);
    il Go mostra solo «Email non valida.» in alto. Differenza ragionata, non misurata: va vista sulle due app prima di
    decidere se copiarla (coordinatore, 08/12: in lista).
+36. **Un dipendente che dimentica la password non ha una strada (slice 177, 08/12/2026).** La pagina «Hai dimenticato la
+   password?» vale solo per il titolare, e «Nuovo link» nella pagina Utenti compare solo per un account che non ha ancora
+   scelto la password. Il manuale (cap. 14) dice solo «lo dice al titolare». Forse il titolare può disattivare l'account e
+   invitare di nuovo la stessa email (il controllo dell'email già usata guarda solo gli account attivi), ma non è
+   verificato. Raccomandazione: misurare cosa fa lo standalone; se è uguale, lasciare così e scrivere nel manuale la
+   strada che funziona; una strada nuova sarebbe una D.
+37. **Nome sotto l'icona dell'app sul telefono (slice 177, 08/12/2026), da verificare nella T5.** Nel manifest il nome
+   lungo è quello del negozio, il nome breve è fisso «GestRip»: su Android sotto l'icona di solito compare il nome breve.
+   La ricevuta 170 dice che si vede il nome del negozio; il manuale usa una frase prudente. Da guardare con la prova HTTPS
+   di ADM-07.
 
 ## Note per lo standalone
 

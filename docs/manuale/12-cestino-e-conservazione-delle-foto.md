@@ -15,7 +15,7 @@ serve e cosa succede se non c'è.
 e dipendente. Eliminare per sempre, cambiare le due impostazioni (Impostazioni → «Cestino» e «Foto») e leggere il
 registro attività: **solo il titolare**.
 
-Le schermate sono prese con dati inventati, su un apparecchio di prova senza chiavetta dei backup.
+Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta dei backup.
 
 ## Buttare una busta nel cestino
 
@@ -125,7 +125,7 @@ La busta resta sempre nel cestino. La pagina dice perché:
 | «La finestra non è ancora scaduta.» | Mancano ancora dei giorni. | Aspetta che la riga dica «Finestra scaduta». |
 | «Serve un backup verificato dopo il cestinamento.» | Sulla chiavetta non c'è nessun backup verificato. | Controlla la pagina Impostazioni → «Backup» (capitolo 11) e riprova dopo il backup della notte. |
 | «Il backup verificato precede il cestinamento.» | L'ultimo backup è di prima che la busta andasse nel cestino. | Aspetta il backup della notte e riprova. |
-| «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato (chiavetta tolta o cambiata), oppure l'orologio dell'apparecchio non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
+| «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato (chiavetta tolta o cambiata), oppure l'orologio del PC non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
 | «È in corso un backup: riprova fra qualche minuto.» | Il backup sta leggendo le foto proprio in quel momento. | Riprova fra qualche minuto. |
 | «Questa busta ha un file con un nome non valido e non si può eliminare. Avvisa chi ti segue il programma.» | Un file della busta, arrivato con il programma di prima, ha un nome rovinato. | Avvisa chi ti segue il programma. |
 | «Eliminazione non riuscita: avvisa chi ti segue il programma.» | Un guasto del programma o dei dati (per esempio dati arrivati rovinati dal programma di prima). | Avvisa chi ti segue il programma. |

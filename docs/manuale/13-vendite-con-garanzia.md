@@ -164,7 +164,7 @@ La bozza resta com'era e **nessun numero si perde**.
 
 - «Configura prima il profilo negozio.»: mancano i dati del negozio (Impostazioni → «Negozio», solo il titolare). Si
   compilano e si riprova.
-- «Documento non emesso: …», con il nome di una riga e di un file: all'apparecchio manca l'**indirizzo pubblico**, cioè
+- «Documento non emesso: …», con il nome di una riga e di un file: al PC manca l'**indirizzo pubblico**, cioè
   l'indirizzo internet a cui l'acquirente apre la garanzia. Senza, il QR sarebbe sbagliato. Avvisa chi ti segue il
   programma.
 - «Operazione non consentita.»: la vendita era già stata emessa (per esempio da un'altra scheda aperta) o c'è stato un
@@ -345,7 +345,7 @@ La vendita resta sempre nel cestino, intera. La pagina dice perché, con gli ste
 | «La finestra non è ancora scaduta.» | Mancano ancora dei giorni. | Aspetta che la riga dica «Finestra scaduta». |
 | «Serve un backup verificato dopo il cestinamento.» | Sulla chiavetta non c'è nessun backup verificato. | Controlla Impostazioni → «Backup» (capitolo 11) e riprova dopo il backup della notte. |
 | «Il backup verificato precede il cestinamento.» | L'ultimo backup è di prima che la vendita andasse nel cestino. | Aspetta il backup della notte e riprova. |
-| «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato, oppure l'orologio dell'apparecchio non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
+| «Il backup non è verificabile.» | Il file dell'ultimo backup non c'è più o è cambiato, oppure l'orologio del PC non torna. | Rimetti la chiavetta e premi «Esegui adesso» nella pagina Backup; se continua, chiedi assistenza. |
 | «È in corso un backup: riprova fra qualche minuto.» | Il backup sta leggendo i file proprio in quel momento. | Riprova fra qualche minuto. |
 | «Eliminazione non riuscita: avvisa chi ti segue il programma.» | Un guasto: per esempio i dati di una vendita arrivata dal vecchio programma delle garanzie non tornano. | Avvisa chi ti segue il programma. |
 

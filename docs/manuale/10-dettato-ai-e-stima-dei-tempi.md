@@ -336,7 +336,7 @@ Mai un dettato.
 La **raccolta dei dettati** è spenta di default e resta spenta finché il titolare non l'accende. Dopo un
 import dal programma di prima è spenta, e le buste rimaste del lotto restano come erano.
 
-Con la raccolta accesa, ogni busta salvata dopo un «✦ Estrai con AI» conserva sull'apparecchio il testo
+Con la raccolta accesa, ogni busta salvata dopo un «✦ Estrai con AI» conserva sul PC il testo
 dettato e la proposta del modello, legati alla busta; le buste di un cliente escluso non si raccolgono (sotto).
 Le buste compilate a mano non vengono raccolte. Se
 prima di salvare si rifà l'estrazione, vale l'ultima.
@@ -419,7 +419,7 @@ cestino.
 A schermo escono solo numeri: quanti dettati c'erano, quanti esportati, quanti scartati e quanti cancellati, con
 i numeri di ogni motivo di scarto. Mai un dettato, mai un nome, mai un esempio.
 
-Dopo un'esportazione riuscita i dettati letti si cancellano dall'apparecchio, anche quelli scartati; i dettati
+Dopo un'esportazione riuscita i dettati letti si cancellano dal PC, anche quelli scartati; i dettati
 arrivati nel frattempo restano.
 
 Se qualcosa va storto non si cancella niente e il file scritto a metà viene tolto. Nel caso raro in cui la

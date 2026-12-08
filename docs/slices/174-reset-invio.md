@@ -14,7 +14,7 @@
 - **Decisioni del coordinatore (08/12, nessuna D):**
   - riga «failed» senza indirizzo interno (D-167): `{"address":"not_configured","channel":"none"}`;
   - **un link della console (`gestrip reset-link`) non manda l'avviso «password cambiata»** (la console non ha canale;
-    chi la usa ha l'apparecchio in mano): **decisione del coordinatore, da confermare con Stefano**; isolata in
+    chi la usa ha l'apparecchio in mano): **decisione del coordinatore, confermata da Stefano l'08/12/2026 come D-169** (slice 177); isolata in
     `canaleDellAvviso` (`internal/accounts/recupero.go`) e fissata da `TestAvvisoPasswordCambiata`;
   - nome del negozio illeggibile prima dell'invio: errore, link aperto e non mandato (scade in 30 minuti); nell'avviso il
     nome ripiega su «Negozio»; configurazione del canale illeggibile: «refused»;
@@ -76,4 +76,4 @@ Copertura con l'esito: 353, chiuse 283, rosse 0, parziali 16, aperte 43, fuori v
 - La pagina risponde sempre allo stesso modo e non dice mai se il messaggio è partito: lo dice il registro delle azioni.
 - Dopo il cambio arriva «✅ Password del titolare cambiata», con ora e IP, sullo stesso canale del link. Se non l'ha
   cambiata il titolare, va controllato subito chi ha accesso a quel canale. Un link creato con `gestrip reset-link` non
-  manda l'avviso (da confermare con Stefano).
+  manda l'avviso (D-169, confermata da Stefano l'08/12/2026).

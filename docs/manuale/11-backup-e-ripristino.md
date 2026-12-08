@@ -1,16 +1,16 @@
 # Backup e ripristino
 
 Il **backup** è una copia di tutti i dati del negozio: buste, clienti, foto, documenti e impostazioni. Serve
-quando l'apparecchio si rompe, si perde o viene rubato: con il backup e la chiave dei backup i dati tornano su
-un apparecchio nuovo. Questo capitolo spiega cosa fa il programma da solo ogni notte, cosa controlla il
+quando il PC si rompe, si perde o viene rubato: con il backup e la chiave dei backup i dati tornano su
+un PC nuovo. Questo capitolo spiega cosa fa il programma da solo ogni notte, cosa controlla il
 titolare, cosa fare quando qualcosa non va e come si ripristinano i dati, passo passo.
 
 **Solo il titolare** vede la pagina Impostazioni → «Backup», il riquadro rosso dei backup e la pagina della
 conferma del ripristino. I comandi scritti nei riquadri grigi (per esempio `gestrip backup`) si lanciano dalla
-**console** dell'apparecchio (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente del programma (gestrip), mai come
+**console** del PC (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente del programma (gestrip), mai come
 root. Il personale non deve fare niente: il backup gira mentre il negozio lavora.
 
-Le schermate sono prese con dati inventati, su un apparecchio di prova senza chiavetta e senza server per la
+Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta e senza server per la
 copia fuori sede.
 
 ## Cosa si salva e dove
@@ -22,13 +22,13 @@ internazionale: un'ora o due indietro rispetto all'ora italiana), per esempio `g
   Telegram, posta, assistente);
 - tutte le foto e i documenti;
 - il segreto che firma i link delle vecchie garanzie e quello del programma di prima;
-- la chiave con cui l'apparecchio entra nel server della copia fuori sede.
+- la chiave con cui il PC entra nel server della copia fuori sede.
 
-**Non** c'è dentro la chiave dei backup: quella sta sull'apparecchio e sul foglio di carta (vedi sotto).
+**Non** c'è dentro la chiave dei backup: quella sta sul PC e sul foglio di carta (vedi sotto).
 
 Il backup va in due posti:
 
-- sulla **chiavetta dei backup**, inserita nell'apparecchio, ogni notte;
+- sulla **chiavetta dei backup**, inserita nel PC, ogni notte;
 - sulla **copia remota** (fuori dal negozio), su un server SFTP (un server che riceve file
   attraverso un collegamento protetto) come la Storage Box di Hetzner, se è
   configurata: lo stesso file, già cifrato, subito dopo quello sulla chiavetta.
@@ -36,13 +36,13 @@ Il backup va in due posti:
 Chi trova la chiavetta o entra nel server senza la chiave dei backup non legge niente.
 
 **Il backup è una credenziale.** Chi ha un backup **e** la chiave può aprire tutto: i dati dei clienti, il bot
-Telegram, la posta del negozio, i link firmati. E siccome nel backup c'è anche la chiave con cui l'apparecchio
+Telegram, la posta del negozio, i link firmati. E siccome nel backup c'è anche la chiave con cui il PC
 entra nella Storage Box, può anche **entrare nella copia fuori sede e cancellarne i backup**. Tieni la chiavetta in
 un posto sicuro come le chiavi del negozio, e non dare a nessuno né i file del backup né la chiave.
 
-**Se vengono rubati l'apparecchio, oppure la chiavetta insieme al foglio della chiave, chiedi subito
-assistenza:** bisogna togliere la chiave dell'apparecchio dal pannello della Storage Box, così chi ha rubato non
-può più entrare nella copia fuori sede.
+**Se vengono rubati il PC, oppure la chiavetta insieme al foglio della chiave, chiedi subito
+assistenza:** bisogna togliere la chiave del PC (nella pagina Backup: «Chiave dell'apparecchio») dal pannello
+della Storage Box, così chi ha rubato non può più entrare nella copia fuori sede.
 
 ## La chiave dei backup e il foglio da conservare
 
@@ -59,8 +59,8 @@ fuori dal negozio, in un posto sicuro. Poi si chiude o si pulisce il terminale.
 - Senza la chiave i backup non si aprono più: nessuno, nemmeno l'assistenza, la può ricostruire.
 - Il comando funziona solo davanti a un terminale (non scrive la chiave in un file né nei registri). Se la
   chiave c'è già rifiuta e non la mostra di nuovo.
-- La chiave resta anche sull'apparecchio, perché serve per controllare ogni backup. Chi ruba solo la chiavetta
-  non apre niente; chi ruba l'apparecchio acceso ha già i dati, quindi la chiave lì non toglie protezione.
+- La chiave resta anche sul PC, perché serve per controllare ogni backup. Chi ruba solo la chiavetta
+  non apre niente; chi ruba il PC acceso ha già i dati, quindi la chiave lì non toglie protezione.
 
 ## Ogni notte: il backup sulla chiavetta
 
@@ -77,11 +77,11 @@ Ogni notte alle **02:30** (ora italiana) se non la cambi, **tutti i giorni**, an
 
 Cosa succede quando qualcosa non va per il verso giusto:
 
-- **Apparecchio spento all'ora del backup:** il backup parte 10 minuti dopo la riaccensione.
+- **PC spento all'ora del backup:** il backup parte 10 minuti dopo la riaccensione.
 - **Backup non riuscito** (per esempio la chiavetta non c'è): il programma riprova dopo mezz'ora, al massimo tre
   tentativi in tutto per notte, poi aspetta la notte dopo. Intanto il titolare vede il riquadro rosso.
 - **Poco spazio sulla chiavetta:** il backup non parte e non cancella niente per fare spazio.
-- **Poco spazio sul disco dei dati:** il backup non parte se sul disco dell'apparecchio restano meno di 10 GB
+- **Poco spazio sul disco dei dati:** il backup non parte se sul disco del PC restano meno di 10 GB
   liberi oltre al database.
 - **Blackout o chiavetta tolta a metà:** nessun file resta a metà; i pezzi rimasti si tolgono da soli al backup
   dopo (o alla partenza del programma).
@@ -91,7 +91,7 @@ Cosa succede quando qualcosa non va per il verso giusto:
 
 L'ora è alle 02:30 se non la cambi. Il titolare la cambia nella pagina Backup: nel campo **«Ora del backup notturno
 (ora italiana)»** scrive ore e minuti (per esempio 23:00) e preme **«Salva»**. Conviene un'ora in cui il negozio è
-chiuso e l'apparecchio resta acceso. La pagina conferma con «Ora del backup notturno salvata: 23:00, tutti i giorni.
+chiuso e il PC resta acceso. La pagina conferma con «Ora del backup notturno salvata: 23:00, tutti i giorni.
 Il primo a quest'ora: …» e il giorno e l'ora del primo backup all'ora nuova.
 
 - Cambiare l'ora **non salta il backup della notte**: il primo backup si fa alla prima ora nuova dopo il cambio
@@ -111,20 +111,20 @@ Il primo a quest'ora: …» e il giorno e l'ora del primo backup all'ora nuova.
 
 ### La chiavetta
 
-Il punto dove è montata la chiavetta lo scrive chi installa nel file dell'apparecchio: senza, il backup
+Il punto dove è montata la chiavetta lo scrive chi installa nel file di configurazione del PC: senza, il backup
 notturno non parte e la pagina Backup dice «non configurata». Consigli:
 
 - una chiavetta da **almeno 128 GB**: 11 backup da circa 3,6 GB fanno circa 40 GB, più il margine per le foto
   che crescono;
 - formattata in **exFAT** o **ext4** (due modi di preparare la chiavetta; chi installa sa quale usare): con NTFS il backup potrebbe rifiutare, con un messaggio che lo dice;
-- sempre inserita nell'apparecchio, anche la notte.
+- sempre inserita nel PC, anche la notte.
 
 Il programma controlla ogni volta che lì ci sia davvero una chiavetta montata, diversa dal disco dei dati e
 scrivibile.
 
 ## La copia fuori dal negozio (copia remota)
 
-Se l'apparecchio e la chiavetta si perdono insieme (incendio, furto), resta la **copia remota**: ogni notte,
+Se il PC e la chiavetta si perdono insieme (incendio, furto), resta la **copia remota**: ogni notte,
 dopo il backup sulla chiavetta, lo stesso backup, già cifrato, va sul server SFTP fuori dal negozio. Sul server
 il programma tiene la stessa scelta della chiavetta (7 giorni più una copia per ognuna delle 4 settimane prima) e
 non tocca mai i file che non sono backup suoi.
@@ -148,7 +148,7 @@ del negozio:
 - **Ogni mese**, la notte della prima domenica, dopo il backup e la prova della chiavetta: scarica l'ultima copia
   dal server fuori sede e la riapre allo stesso modo. Non tocca i file sul server.
 
-Se l'apparecchio era spento quella notte, la prova si fa appena si riaccende, dopo il backup. Se la prova
+Se il PC era spento quella notte, la prova si fa appena si riaccende, dopo il backup. Se la prova
 settimanale non riesce, il programma riprova dopo mezz'ora, al massimo tre tentativi in tutto, poi la rifà la
 domenica dopo. La prova mensile della copia remota che non riesce, invece, si riprova ogni notte, dopo il
 backup, finché non riesce. Se una prova non
@@ -171,9 +171,9 @@ In Impostazioni, la scheda «Backup» (solo il titolare) mostra:
 - **Media rovinati**, solo se l'ultimo backup ha trovato foto o file rovinati sul disco;
 - **Copia remota (fuori dal negozio):** la configurazione del server (sezione più avanti).
 
-![La pagina Impostazioni → Backup su un apparecchio senza chiavetta configurata](img/11-backup-pagina-desktop.png)
+![La pagina Impostazioni → Backup su un PC senza chiavetta configurata](img/11-backup-pagina-desktop.png)
 
-*Figura 11.1 — La pagina «Backup» di un apparecchio dove la chiavetta non è ancora configurata: lo stato con il
+*Figura 11.1 — La pagina «Backup» di un PC dove la chiavetta non è ancora configurata: lo stato con il
 problema, l'ora del backup notturno con il campo per cambiarla, «Esegui adesso», nessun backup e nessuna prova ancora.*
 
 **«Esegui adesso»** fa subito un backup sulla chiavetta, senza aspettare la notte: il programma resta usabile e
@@ -188,20 +188,20 @@ rosso si aggiorna subito; altrimenti si aggiorna da solo entro un minuto.
 ## Configurare la copia remota
 
 La copia remota si configura una volta, dalla sezione «Copia remota (fuori dal negozio)» della pagina Backup.
-Serve un **sottoaccount** della Storage Box solo per i backup di questo apparecchio, con la sua cartella.
+Serve un **sottoaccount** della Storage Box solo per i backup di questo PC, con la sua cartella.
 
 ![La sezione «Copia remota» prima della configurazione](img/11-copia-remota-desktop.png)
 
-*Figura 11.2 — La sezione «Copia remota (fuori dal negozio)» su un apparecchio che non ha ancora la sua chiave:
+*Figura 11.2 — La sezione «Copia remota (fuori dal negozio)» su un PC che non ha ancora la sua chiave:
 «Crea la chiave dell'apparecchio» e, sotto, i campi del primo passo.*
 
-1. **La chiave dell'apparecchio.** Se l'apparecchio non ha ancora la sua chiave per il server, premi «Crea la
-   chiave dell'apparecchio». La pagina mostra la **chiave pubblica dell'apparecchio**: una riga che comincia
-   con `ssh-ed25519`. Copiala (clic nella casella, Ctrl+A, Ctrl+C) e incollala nel pannello della Storage Box,
-   nelle chiavi SSH (le chiavi che il server accetta per entrare) del sottoaccount dei backup. Questa riga non è
-   segreta.
+1. **La chiave del PC** (nella pagina: «Chiave dell'apparecchio»). Se il PC non ha ancora la sua chiave per il
+   server, premi «Crea la chiave dell'apparecchio». La pagina mostra la **chiave pubblica del PC** (nella casella
+   «Chiave pubblica dell'apparecchio»): una riga che comincia con `ssh-ed25519`. Copiala (clic nella casella,
+   Ctrl+A, Ctrl+C) e incollala nel pannello della Storage Box, nelle chiavi SSH (le chiavi che il server accetta
+   per entrare) del sottoaccount dei backup. Questa riga non è segreta.
 
-   ![La chiave pubblica dell'apparecchio pronta da copiare](img/11-copia-remota-chiave-desktop.png)
+   ![La chiave pubblica del PC pronta da copiare](img/11-copia-remota-chiave-desktop.png)
 
    *Figura 11.3 — Dopo «Crea la chiave dell'apparecchio»: la casella con la chiave pubblica da copiare nel
    pannello (nella figura la riga è inventata) e i campi del primo passo.*
@@ -216,7 +216,7 @@ Serve un **sottoaccount** della Storage Box solo per i backup di questo apparecc
    `ssh-ed25519`; le altre impronte pubblicate, RSA ed ECDSA, qui non valgono). Se è uguale, scrivi o incolla
    nel campo «Impronta pubblicata dal fornitore» quella **del fornitore** (comincia con `SHA256:`) e premi
    «Prova collegamento e salva». La configurazione si salva solo se il server si presenta con quell'impronta,
-   accetta la chiave dell'apparecchio e ha la cartella. **Se l'impronta è diversa, non andare avanti e chiedi assistenza.**
+   accetta la chiave del PC e ha la cartella. **Se l'impronta è diversa, non andare avanti e chiedi assistenza.**
 
 Se qualcosa non va la pagina lo dice: impronta diversa, chiave non ancora nel pannello, cartella che non c'è,
 porta chiusa, nome del server sbagliato, server che non risponde. Se tutto va bene: «Copia remota configurata:
@@ -260,19 +260,19 @@ spenti c'è solo il riquadro rosso.
 
 | Il riquadro dice… | Cosa fare |
 |---|---|
-| Il backup automatico non è configurato | Chiedi a chi ha installato l'apparecchio di configurare la chiavetta dei backup. |
-| La chiavetta dei backup non c'è o non risponde | Controlla che sia inserita bene nell'apparecchio, poi premi «Esegui adesso». |
+| Il backup automatico non è configurato | Chiedi a chi ha installato il PC di configurare la chiavetta dei backup. |
+| La chiavetta dei backup non c'è o non risponde | Controlla che sia inserita bene nel PC, poi premi «Esegui adesso». |
 | La chiavetta è inserita ma non si può scrivere | Controllala (protezione, sola lettura) e reinseriscila. |
 | Al posto della chiavetta c'è qualcos'altro | Chiedi assistenza. |
 | L'ultimo backup non è riuscito | Leggi il motivo nella pagina Backup; sistemato, premi «Esegui adesso». |
-| Sulla chiavetta non c'è ancora nessun backup buono, o l'ultimo è di più di 26 ore fa | Controlla che l'apparecchio resti acceso la notte e che la chiavetta sia inserita, poi «Esegui adesso». |
-| Nel registro dei backup c'è un'ora nel futuro | Controlla data e ora dell'apparecchio; se manca molto, chiedi assistenza. |
+| Sulla chiavetta non c'è ancora nessun backup buono, o l'ultimo è di più di 26 ore fa | Controlla che il PC resti acceso la notte e che la chiavetta sia inserita, poi «Esegui adesso». |
+| Nel registro dei backup c'è un'ora nel futuro | Controlla data e ora del PC; se manca molto, chiedi assistenza. |
 | La prova di ripristino non è riuscita | Leggi il motivo nella pagina Backup e fai controllare la chiavetta. |
-| La prova settimanale non si fa da più di 8 giorni | Controlla che l'apparecchio resti acceso la notte fra sabato e domenica. |
+| La prova settimanale non si fa da più di 8 giorni | Controlla che il PC resti acceso la notte fra sabato e domenica. |
 | L'ultimo backup ha trovato foto o file rovinati | Il backup vale lo stesso: fai controllare il disco dall'assistenza. |
 | La copia remota non è riuscita | Il testo dice il motivo (connessione, chiave, spazio sul server…). Il backup sulla chiavetta non cambia. Se si ripete, controlla la connessione o chiedi assistenza. |
 | Nessuna copia fuori dal negozio da più di 26 ore | Controlla la connessione a internet e la pagina Backup. |
-| La prova mensile della copia remota non è riuscita, o non si fa da più di 36 giorni | Segui il testo; controlla la connessione e che l'apparecchio resti acceso la prima domenica del mese. |
+| La prova mensile della copia remota non è riuscita, o non si fa da più di 36 giorni | Segui il testo; controlla la connessione e che il PC resti acceso la prima domenica del mese. |
 | Lo stato dei backup non si riesce a leggere | Apri la pagina Backup; se il problema resta, chiedi assistenza. |
 
 Il backup e le prove si ripetono da soli (vedi «Ogni notte» e «Le prove di ripristino»). Dopo aver sistemato si possono anche rifare subito dalla console
@@ -314,20 +314,20 @@ gestrip prova-backup -remota
 ```
 
 La copia remota si può configurare anche dalla console: `gestrip chiave-sftp` stampa la chiave pubblica
-dell'apparecchio; `gestrip backup-remoto -host … -porta 23 -utente … -cartella …` mostra l'impronta del server,
+del PC; `gestrip backup-remoto -host … -porta 23 -utente … -cartella …` mostra l'impronta del server,
 e lo stesso comando con in più `-impronta SHA256:…` (quella del fornitore) la fissa e salva.
 
-## Se l'apparecchio si rompe: il ripristino passo passo
+## Se il PC si rompe: il ripristino passo passo
 
-Il ripristino rimette i dati di un backup su un apparecchio nuovo (o riparato). Di solito lo fa chi ha
-installato l'apparecchio, con il titolare accanto per la conferma finale.
+Il ripristino rimette i dati di un backup su un PC nuovo (o riparato). Di solito lo fa chi ha
+installato il PC, con il titolare accanto per la conferma finale.
 
 ### Cosa serve
 
 - il **file del backup**: dalla chiavetta, o scaricato dalla copia remota;
 - il **foglio della chiave dei backup**;
-- un apparecchio con GestRip installato. Sulla macchina nuova chi installa deve scrivere nel **file
-  dell'apparecchio** dov'è la chiavetta dei backup: altrimenti, dopo la conferma, la pagina Backup dice «non
+- un PC con GestRip installato. Sulla macchina nuova chi installa deve scrivere nel **file di
+  configurazione del PC** dov'è la chiavetta dei backup: altrimenti, dopo la conferma, la pagina Backup dice «non
   configurato» e il backup non parte.
 
 ### 1. Ripristinare i dati
@@ -399,7 +399,7 @@ Il comando ricorda di spegnere la macchina vecchia, poi per ogni messaggio in co
 
 ### 4. Riavvio e primo backup
 
-Dopo la conferma **bisogna riavviare GestRip** (o spegnere e riaccendere l'apparecchio): il riquadro giallo
+Dopo la conferma **bisogna riavviare GestRip** (o spegnere e riaccendere il PC): il riquadro giallo
 diventa «Ripristino confermato: bisogna riavviare GestRip». Solo dopo il riavvio ripartono email, Telegram,
 promemoria automatici e backup, e i messaggi lasciati con «Manda» partono.
 

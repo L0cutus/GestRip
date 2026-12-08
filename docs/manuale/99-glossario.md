@@ -2,8 +2,14 @@
 
 Le parole che il manuale usa sempre nello stesso senso, in ordine alfabetico.
 
-**Apparecchio.** Il computer del negozio su cui gira GestRip, con il database, le foto e la chiavetta dei
-backup (capitolo 11).
+**Account.** L'accesso personale di una persona a GestRip: un'email, un nome se c'è, un ruolo («Titolare» o «Staff») e
+la password che la persona ha scelto da sola. Il titolare li gestisce in Impostazioni → «Utenti» (capitolo 14).
+
+**App sul telefono.** GestRip aggiunto alla schermata Home del telefono dal menu del browser («Aggiungi a schermata
+Home» o «Installa app»): si apre con un'icona, a tutto schermo, come un'app. Non si scarica da un negozio di app; l'icona
+nasce dal logo del negozio. Nei testi tecnici si chiama anche PWA (capitolo 14).
+
+**Apparecchio.** Vedi *PC*.
 
 **Assistente.** Il modello che compila il dettato e il servizio di trascrizione che il negozio usa, scritti in
 Impostazioni → «Assistente» e preparati da chi installa il programma. Il «Dettato AI» compare solo con il modello
@@ -47,11 +53,13 @@ non apre la garanzia (l'acquirente vede solo «Documento non disponibile»); sol
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
 (capitolo 11).
 
-**Chiave dell'apparecchio.** La chiave con cui l'apparecchio entra nel server della copia remota. La sua parte
-pubblica (una riga che comincia con «ssh-ed25519») si copia nel pannello della Storage Box e non è segreta
-(capitolo 11).
+**Chiave del PC.** La chiave con cui il PC entra nel server della copia remota; nella pagina «Backup» si chiama
+«Chiave dell'apparecchio». La sua parte pubblica (una riga che comincia con «ssh-ed25519») si copia nel pannello
+della Storage Box e non è segreta (capitolo 11).
 
-**Chiavetta dei backup.** La chiavetta USB inserita nell'apparecchio dove va il backup di ogni notte: almeno
+**Chiave dell'apparecchio.** Vedi *Chiave del PC*.
+
+**Chiavetta dei backup.** La chiavetta USB inserita nel PC dove va il backup di ogni notte: almeno
 128 GB, in exFAT o ext4. Tiene gli ultimi 7 backup giornalieri e uno per ognuna delle 4 settimane prima
 (capitolo 11).
 
@@ -80,7 +88,7 @@ prevista» e sulla ricevuta «PREVISTA»; se manca, la ricevuta scrive «Da conc
 le comprime dopo 12 mesi e le cancella dopo 24 (i mesi si cambiano in Impostazioni → «Foto»), solo con un backup
 verificato. Toglie anche i file orfani. Firme, documenti e foto delle vendite non si toccano (capitolo 12).
 
-**Console.** La finestra dell'apparecchio dove si scrivono i comandi, per esempio `gestrip backup`. La usa chi
+**Console.** La finestra del PC dove si scrivono i comandi, per esempio `gestrip backup`. La usa chi
 gestisce l'installazione, non il personale (capitolo 11).
 
 **Contatore delle etichette.** L'ultimo numero di etichetta QR stampato. GestRip propone il foglio dopo
@@ -109,7 +117,7 @@ AI» deve essere almeno 10 caratteri e al massimo 5000 (capitolo 10).
 del modulo con «✦ Estrai con AI». Non salva niente: la busta si crea con «Genera busta» (capitolo 10).
 
 **Dipendente.** Chi lavora in negozio con un accesso di dipendente. Fa quasi tutto; alcune cose sono
-solo del titolare.
+solo del titolare. Nella pagina «Utenti» il suo ruolo si chiama «Staff».
 
 **Documento di cortesia.** Il foglio A4 da mettere nel pacco di una vendita: numero V-AAAA-NNNN, dati del negozio e
 dell'acquirente, articolo, foto, garanzia e il QR della garanzia. **Non è un documento fiscale.** Si scarica dalla
@@ -126,7 +134,9 @@ alla busta di carta.
 **Etichette QR.** Le etichette piccole (di solito 57×32 mm) prenumerate, con il codice QR e il numero
 nella forma «0045/26», stampate a fogli prima che servano.
 
-**File dell'apparecchio.** Il file di configurazione che chi installa scrive sull'apparecchio: dice, tra l'altro,
+**File dell'apparecchio.** Vedi *File di configurazione del PC*.
+
+**File di configurazione del PC.** Il file che chi installa scrive sul PC: dice, tra l'altro,
 dov'è la chiavetta dei backup. Non viaggia con il backup: su una macchina nuova si riscrive (capitolo 11).
 
 **File orfano.** Un file di una foto che nessuna busta, firma, vendita o documento usa più, per esempio dopo «Elimina
@@ -159,6 +169,10 @@ scrivono nella modifica della busta, da 0 a 90; nella scheda compaiono solo se m
 «SHA256:». Si confronta con quella pubblicata dal fornitore prima di salvare la configurazione; un server con
 un'impronta diversa non riceve niente (capitolo 11).
 
+**Invito.** Il link che il titolare crea per una persona nuova (pulsante «Aggiungi e genera il link» della pagina
+«Utenti», o comando `gestrip invito`): la persona lo apre e sceglie da sola la sua password. Vale 15 minuti e una volta
+sola, e si vede una volta sola: va consegnato subito (capitolo 14).
+
 **JPEG, PNG, WebP.** I formati di foto che GestRip accetta. JPG è un altro nome di JPEG.
 
 **Lettore a pistola.** Il lettore di codici con il grilletto collegato al computer o al telefono: legge il
@@ -175,8 +189,16 @@ l'acquirente: è quello del QR del documento di cortesia. Si vede **una volta so
 correzione, e va copiato subito. Vale fino a due anni dopo la fine della garanzia; un link revocato, scaduto o di una
 vendita nel cestino mostra solo «Documento non disponibile» (capitolo 13).
 
+**Link della password dimenticata.** Il link che il programma manda alla chat Telegram del negozio (o per email) dopo
+«Invia link reset», o che il comando `gestrip reset-link` stampa: apre «Scegli una nuova password» per il titolare. Vale
+30 minuti e una volta sola; uno nuovo annulla i vecchi (capitolo 14).
+
 **Lista («🏠 Lista»).** Il pulsante in basso a destra nelle pagine di GestRip che riporta alla pagina
 iniziale. La pagina di firma non ce l'ha.
+
+**Logo del negozio.** L'immagine del negozio che si vede, tonda, nella barra in alto di ogni pagina e sulla pagina del
+cliente, e da cui nascono le icone dell'app sul telefono. Si carica in Impostazioni → «Negozio», «Logo e icone»; finché
+non c'è, al suo posto c'è l'icona di GestRip (capitolo 14).
 
 **Lotto.** Un gruppo di buste pronte della stessa oreficeria, avvisate insieme con un solo messaggio
 WhatsApp. È **aperto** finché non si preme «📤 Chiudi e invia»: si aggiungono e si tolgono buste. Dopo è
@@ -196,6 +218,10 @@ l'anno è quello della data di vendita, il numero va in ordine e non si riusa ma
 sulle buste senza etichetta QR; le altre mostrano il numero dell'etichetta. Il cliente, nei messaggi e
 sulla sua pagina, lo legge senza «N.»: «45/26».
 
+**Operatività.** La sezione di Impostazioni → «Negozio» che decide la home: dopo quanti giorni una busta è «in
+scadenza», se la lista mostra le buste pronte e quelle consegnate quando non c'è nessun filtro, e la grandezza delle
+foto nella galleria (capitolo 14).
+
 **Opzioni della stampante.** Le impostazioni che una stampante accetta, scritte nella forma
 chiave=valore, per esempio «Darkness=8».
 
@@ -211,6 +237,9 @@ valida), gialla (garanzia finita) o rossa (vendita resa, rimborsata o annullata)
 fornitori, una per riga o separate da virgola, al massimo 2000 caratteri una volta unite. Le scrive il titolare
 in Impostazioni → «Assistente» (capitolo 10).
 
+**PC.** Il computer del negozio su cui gira GestRip, con il database, le foto e la chiavetta dei backup
+(capitolo 11).
+
 **PDF.** Il tipo di file dei documenti da stampare: si apre, si scarica e si stampa come ogni altro
 documento.
 
@@ -218,6 +247,10 @@ documento.
 
 **Pillola.** Un filtro attivo mostrato sopra la lista, per esempio «In lavorazione»: «× Azzera
 filtro» le toglie tutte.
+
+**Profilo del negozio.** I dati del negozio (nome, indirizzo, contatti, dati fiscali, condizioni di garanzia) scritti
+in Impostazioni → «Negozio», «Profilo negozio». Finiscono su ricevute, PDF, messaggi e informativa privacy; i documenti
+già emessi tengono i dati di quando sono stati fatti (capitolo 14).
 
 **Prova di ripristino.** Il controllo che il programma fa da solo, senza toccare i dati del negozio: ogni
 settimana riapre l'ultimo backup della chiavetta, ogni mese scarica e riapre l'ultima copia remota
@@ -229,7 +262,7 @@ del cliente. Ogni esportazione usa pseudonimi suoi, diversi da quelli di un'altr
 **QR di altro formato.** Un codice QR che non è un'etichetta di GestRip («RIP-2026-0045»): per
 esempio un codice vecchio scritto a mano o di un altro programma. La busta aperta che lo ha porta «⚠ senza QR».
 
-**Raccolta dei dettati.** Il registro, spento di default, che conserva sull'apparecchio il testo dettato e la
+**Raccolta dei dettati.** Il registro, spento di default, che conserva sul PC il testo dettato e la
 proposta del modello di ogni busta salvata dopo un «✦ Estrai con AI», salvo le buste di un cliente escluso. La
 accende il titolare in «Assistente e dettatura», si spegne da sola dopo 500 buste e i dettati scadono a 12 mesi
 (capitolo 10).
@@ -259,7 +292,7 @@ delle garanzie, finché non si emette una correzione. Non si annulla; per un lin
 
 **Ricevuta.** Il foglio di 80 mm di larghezza da dare al cliente quando lascia l'oggetto.
 
-**Ripristino.** Rimettere i dati di un backup su un apparecchio nuovo, con il comando `gestrip restore` (o
+**Ripristino.** Rimettere i dati di un backup su un PC nuovo, con il comando `gestrip restore` (o
 `gestrip ripristina`) e la chiave dei backup. I dati partono come copia isolata finché il titolare non conferma
 scrivendo CONFERMO (capitolo 11). Da non confondere con «↩ Ripristina» della pagina «🗑 Cestino», che riporta
 fra le buste attive una busta buttata nel cestino (capitolo 12).
@@ -277,8 +310,13 @@ firma.
 **Senza QR («⚠ senza QR»).** Il segno della busta aperta senza etichetta QR: senza nessun codice
 o con un QR di altro formato.
 
+**Sessione.** L'accesso aperto su un telefono o un computer dopo il login: dura 30 giorni, finché si preme «Esci» o
+finché il titolare non preme «Termina tutte le sessioni» (capitolo 14).
+
 **Sigillo.** L'impronta di tutti i dati di una revisione emessa, che il programma ricontrolla: dice che la revisione
 non è più stata toccata. Non si vede nelle pagine (capitolo 13).
+
+**Staff.** Il nome che la pagina «Utenti» dà al ruolo del dipendente.
 
 **Stampa diretta.** Mandare un documento alla stampante senza aprire il PDF. Si accende scegliendo una
 stampante in Impostazioni → «Stampanti».
@@ -290,7 +328,7 @@ materiali», «Pronta», «Consegnata», «Annullata».
 pronte degli ultimi 365 giorni: «Pronta di solito in N-M giorni dal ritiro». Il negozio la vede sempre, il
 cliente solo quando il titolare l'ha accesa (capitolo 10).
 
-**Storage Box.** Lo spazio su un server di Hetzner usato per la copia remota: ogni apparecchio ha il suo
+**Storage Box.** Lo spazio su un server di Hetzner usato per la copia remota: ogni PC ha il suo
 sottoaccount, con la sua cartella (capitolo 11).
 
 **Supplemento artigiano.** I giorni aggiunti alla stima dei tempi di una busta passata dall'artigiano, da 0 a

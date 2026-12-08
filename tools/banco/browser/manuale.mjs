@@ -17,6 +17,9 @@
 // Le ricette delle vendite (capitolo 13, slice 160, SUL_GO_CON_INDIRIZZO) girano sul Go con l'indirizzo pubblico del
 // banco ($GO_TELEGRAM_URL, il Go con Telegram della slice 074b): il Go del confronto non ha indirizzo_pubblico e per la
 // D-145 non emette. Il link mostrato dopo l'emissione si riscrive con indirizzo e token inventati prima della foto (un altro tocco alla pagina).
+// Lì gira anche l'invito del capitolo 14 (slice 177), perché è il solo Go del banco con indirizzo_interno; il link d'invito
+// si riscrive come quello della vendita. Il logo, i colori e «Termina tutte le sessioni» cambiano il Go del confronto e
+// stanno in fondo all'elenco.
 import {constants} from 'node:fs';
 import {open, readFile} from 'node:fs/promises';
 import {deflateSync, crc32} from 'node:zlib';
@@ -551,6 +554,37 @@ async function paginaGaranzia(page, base, token) {
   await immaginiCaricate(page, '#public-photos img');
 }
 
+// --- capitolo 14, l'amministrazione (slice 177) ---------------------------------------------
+// L'invito gira sul Go con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO): è l'unico del banco con indirizzo_interno, senza il
+// quale il Go non crea il link (D-32). Il link «mostrato una volta» si riscrive con un indirizzo e un token inventati
+// prima della foto, come quello della vendita; il token vero resta qui (tokenInvito) per la pagina «Scegli la tua
+// password». L'email del titolare sintetico ha il nome dell'istanza dentro: si riscrive fissa. Le ricette che cambiano i
+// dati (il logo, i colori, «Termina tutte le sessioni») stanno in fondo all'elenco e girano sul Go del confronto: dopo
+// di loro non c'è più nessuna figura di altri capitoli.
+const EMAIL_INVITO = 'giulia.esempio@example.com';
+const LINK_INVITO = 'https://negozio.esempio.test/invito/LinkInventatoDelManualeNonVero-0000000000000';
+const EMAIL_TITOLARE = 'titolare@example.com';
+let tokenInvito = null;
+let logoCaricato = false;
+let coloriSalvati = false;
+
+// fissaEmailTitolare scrive fissa l'email del titolare sintetico («titolare<istanza>@example.invalid») nei testi del selettore.
+async function fissaEmailTitolare(page, sel) {
+  await page.evaluate(([s, fissa]) => {
+    for (const el of document.querySelectorAll(s)) {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        n.textContent = n.textContent.replace(/titolare[A-Za-z0-9._-]*@example\.invalid/g, fissa);
+      }
+    }
+  }, [sel, EMAIL_TITOLARE]);
+}
+
+// fuori toglie l'accesso del contesto (i cookie), per le pagine che si vedono prima del login.
+async function fuori(page) {
+  await page.context().clearCookies();
+}
+
 // --- ricette --------------------------------------------------------------------------------
 // Ognuna riceve la pagina già entrata e prepara quello che la schermata mostra.
 
@@ -1016,7 +1050,8 @@ const RICETTE = {
     await page.setViewportSize({width: page.viewportSize().width, height: 100});
   },
   // «Assistente e dettatura» come la prepara chi installa: i due servizi sulla stessa macchina (127.0.0.1) con una chiave
-  // inventata, salvata (la casella resta vuota), e qualche parola del negozio. Per ultima: dopo, il dettato non risponde più.
+  // inventata, salvata (la casella resta vuota), e qualche parola del negozio. Dopo tutte le ricette del dettato: dopo, il
+  // dettato non risponde più.
   'assistente-configurato': async (page, {base}) => {
     await vai(page, base, '/settings/assistente');
     await page.locator('#ai_endpoint').fill('http://127.0.0.1:8081');
@@ -1032,6 +1067,90 @@ const RICETTE = {
     await vai(page, base, '/settings/assistente');
     await page.locator('#ai-state', {hasText: 'Configurato'}).waitFor();
   },
+  // --- capitolo 14, l'amministrazione (slice 177) ---
+  // Impostazioni → «Utenti» subito dopo «Aggiungi e genera il link» (un account Staff inventato, sul Go con l'indirizzo
+  // pubblico: cambia i dati, una volta per giro). Il link si legge (tokenInvito) e si riscrive con LINK_INVITO; le date
+  // dell'ultimo accesso e l'email del titolare si scrivono fisse.
+  'utenti-invito': async (page, {base}) => {
+    if (tokenInvito) throw new Error("l'invito del manuale è già fatto");
+    await vai(page, base, '/settings/utenti');
+    await page.locator('#user-invite-form [name="user[email]"]').fill(EMAIL_INVITO);
+    await page.locator('#user-invite-form [name="user[display_name]"]').fill('Giulia Esempio');
+    await page.locator('#user-invite-form [name="user[role]"]').selectOption('dipendente');
+    await page.locator('#user-invite-form button').click();
+    const riga = page.locator('#invitation-link p').nth(1);
+    await riga.waitFor();
+    const m = (await riga.textContent()).trim().match(/\/invito\/([A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error("link d'invito di forma diversa");
+    tokenInvito = m[1];
+    await riga.evaluate((p, link) => { p.textContent = link; }, LINK_INVITO);
+    await fissaEmailTitolare(page, '.flash-info, main');
+    await fissaOra(page, 'main');
+  },
+  // La pagina «Scegli la tua password» aperta dal link d'invito, senza accesso (come la vede la persona invitata).
+  'invito-pagina': async (page, {base}) => {
+    if (!tokenInvito) throw new Error("manca l'invito del manuale (ricetta utenti-invito)");
+    await fuori(page);
+    await vai(page, base, `/invito/${tokenInvito}`);
+    await page.locator('form[action^="/invito/"]').waitFor();
+  },
+  // «Hai dimenticato la password?» senza accesso; «Invia link reset» non si preme.
+  'password-dimenticata': async (page, {base}) => {
+    await fuori(page);
+    await vai(page, base, '/reset-request');
+    await page.locator('#reset-request-form').waitFor();
+  },
+  // Impostazioni → «Negozio», sezione «Profilo negozio» così com'è (i dati del negozio sintetico).
+  'negozio-profilo': async (page, {base}) => {
+    await vai(page, base, '/settings/shop');
+    await page.locator('#shop-form').waitFor();
+  },
+  // La sezione «Operatività» così com'è.
+  'negozio-operativita': async (page, {base}) => {
+    await vai(page, base, '/settings/shop');
+    await page.locator('#operator-form').waitFor();
+  },
+  // «Carica logo e rigenera le icone» con un logo inventato (l'anello dorato delle foto, quadrato), «Centrato su sfondo»:
+  // cambia i dati (il logo della barra e le icone), una volta per giro. Si fotografa la sezione con l'anteprima nuova.
+  'negozio-logo': async (page, {base}) => {
+    await vai(page, base, '/settings/shop');
+    if (!logoCaricato) {
+      await page.locator('#logo-file').setInputFiles({name: 'logo.png', mimeType: 'image/png', buffer: fotoOggetto(512, 512, 4)});
+      await page.locator('#logo-mode').selectOption({label: 'Centrato su sfondo'});
+      await page.locator('#logo-form button[type=submit]').click();
+      await page.locator('.flash-info', {hasText: 'Logo aggiornato.'}).waitFor();
+      logoCaricato = true;
+    }
+    await immaginiCaricate(page, '#logo-preview');
+  },
+  // «Salva colori» con uno sfondo blu petrolio, il testo color crema e il logo a 48 px: cambia i dati (la barra di tutte le
+  // pagine), una volta per giro. Si fotografa la sezione con l'anteprima.
+  'negozio-colori': async (page, {base}) => {
+    await vai(page, base, '/settings/shop');
+    if (!coloriSalvati) {
+      await page.locator('#appearance-bg').fill('#2f4858');
+      await page.locator('#appearance-text').fill('#fdf6e3');
+      await page.locator('#appearance-size').fill('48');
+      await page.locator('#appearance-form button[type=submit]').click();
+      await page.locator('.flash-info', {hasText: 'Aspetto della barra aggiornato.'}).waitFor();
+      coloriSalvati = true;
+    }
+    await immaginiCaricate(page, '#navbar-mockup img');
+  },
+  // La barra in cima alla lista, sul telefono, con il logo e i colori delle due ricette prima.
+  'barra-telefono': async (page, {base}) => {
+    if (!logoCaricato || !coloriSalvati) throw new Error('mancano il logo o i colori del manuale (ricette negozio-logo e negozio-colori)');
+    await vai(page, base, '/');
+    await immaginiCaricate(page, 'header.navbar img');
+  },
+  // «Termina tutte le sessioni» con la domanda accettata: la pagina di accesso con «Sessioni terminate…». Chiude tutte le
+  // sessioni del Go del confronto: per ultima.
+  'sessioni-terminate': async (page, {base}) => {
+    await vai(page, base, '/settings/shop');
+    page.once('dialog', d => d.accept());
+    await Promise.all([page.waitForURL(u => u.pathname === '/login'), page.locator('#terminate-sessions').click()]);
+    await page.locator('.flash-info', {hasText: 'Sessioni terminate.'}).waitFor();
+  },
 };
 
 // Le ricette che vogliono la fotocamera finta: girano in un Chromium a parte, con due fotocamere
@@ -1043,7 +1162,8 @@ const CON_FOTOCAMERE = new Set(['fotocamera']);
 // capitolo 13 (senza indirizzo_pubblico il Go non emette, D-145).
 const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-foto-modulo', 'vendita-emessa',
   'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino',
-  'garanzia-valida', 'garanzia-sostituita', 'garanzia-terminata', 'garanzia-chiusa', 'garanzia-rifiuto']);
+  'garanzia-valida', 'garanzia-sostituita', 'garanzia-terminata', 'garanzia-chiusa', 'garanzia-rifiuto',
+  'utenti-invito', 'invito-pagina']);
 
 // --- giro -----------------------------------------------------------------------------------
 
@@ -1078,7 +1198,7 @@ async function main() {
       } catch (e) {
         errori++;
         console.log('ERRORE', s.file, `(${s.ricetta})`, e && e.name, String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>')
-          .replace(/\/w\/[A-Za-z0-9_-]{43}/g, '/w/<token>'));
+          .replace(/\/w\/[A-Za-z0-9_-]{43}/g, '/w/<token>').replace(/\/(invito|reset)\/[A-Za-z0-9_-]+/g, '/$1/<token>'));
       } finally {
         await ctx.close().catch(() => {});
       }

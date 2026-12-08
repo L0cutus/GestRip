@@ -404,7 +404,7 @@ func (r *Recupero) Reimposta(ctx context.Context, token, password, conferma, ip 
 
 // canaleDellAvviso dice dove va l'avviso «password cambiata»: sullo stesso canale da cui è partito il link, come lo
 // standalone. Un link della console (`gestrip reset-link`, D-04) non ha canale e non manda l'avviso: decisione del
-// coordinatore dell'08/12/2026 (slice 174), DA CONFERMARE CON STEFANO; per cambiarla basta questa funzione e
+// coordinatore dell'08/12/2026 (slice 174), confermata da Stefano come D-169; per cambiarla basta questa funzione e
 // TestAvvisoPasswordCambiata.
 func canaleDellAvviso(origine string) (string, bool) {
 	if origine == "telegram" || origine == "email" {

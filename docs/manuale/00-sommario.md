@@ -20,7 +20,7 @@ sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegat
 11. [Backup e ripristino](11-backup-e-ripristino.md)
 12. [Cestino e conservazione delle foto](12-cestino-e-conservazione-delle-foto.md)
 13. [Vendite con garanzia](13-vendite-con-garanzia.md)
-14. Amministrazione (da scrivere)
+14. [Amministrazione](14-amministrazione.md)
 15. [Glossario](99-glossario.md)
 
 ## Video

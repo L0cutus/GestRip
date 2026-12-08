@@ -5163,6 +5163,13 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   Revisione 1, poi chiusa con «Reso» per la rossa), una del 10/01/2025 con 12 mesi per la gialla (il link scade il
   10/01/2028: da lì la data va spostata) e il rifiuto dal link della vendita del manuale nel cestino. I token si leggono
   dal link mostrato una volta e restano nello script; nei messaggi d'errore `/w/<token>`.
+- **Amministrazione (capitolo 14, slice 177):** `utenti-invito` e `invito-pagina` girano sul Go con l'indirizzo pubblico,
+  l'unico del banco con `indirizzo_interno` (senza, il Go non crea il link d'invito): il link «mostrato una volta» si
+  riscrive con un indirizzo e un token inventati, il token vero resta nello script per aprire «Scegli la tua password»;
+  l'email del titolare sintetico (con il nome dell'istanza) si scrive fissa. Le ricette che cambiano il Go del confronto
+  stanno in fondo all'elenco, dopo tutte le altre: `negozio-logo` (carica un logo inventato), `negozio-colori` (salva i
+  colori della barra), `barra-telefono` (li fotografa) e, per ultima, `sessioni-terminate` (chiude tutte le sessioni).
+  Nei messaggi d'errore `/invito/<token>` e `/reset/<token>`.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.
