@@ -25,10 +25,11 @@ func registroProva(t *testing.T) (*Registro, *db.DB) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Chiudi() })
-	if _, err := d.Migra(ctx, clock.NuovoFinto(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))); err != nil {
+	o := clock.NuovoFinto(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+	if _, err := d.Migra(ctx, o); err != nil {
 		t.Fatal(err)
 	}
-	return NuovoRegistro(d), d
+	return NuovoRegistro(d, o), d
 }
 
 func istante(t time.Time) string { return t.UTC().Format(db.FormatoIstante) }

@@ -562,6 +562,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    servono proprio a rimettere a posto i dati. C'è già il precedente del profilo del negozio e di
    `senzaAllarmeDelModello`. **Raccomandazione:** esentare dalla lettura le due pagine del backup (niente banner lì se
    il registro non si legge); in lista, da fare con la T5 o quando capita una slice che tocca il guscio.
+   **Coordinatore, 09/12/2026: raccomandazione accettata** (decisione tecnica): le due pagine del backup si esentano;
+   si fa nella 189 (chiusura tecnica della T4.14).
 
 ## Note per lo standalone
 

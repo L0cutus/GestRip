@@ -223,7 +223,7 @@ const massimoAttendi = 120
 // normalizzatori sono le deviazioni che si dichiarano con una regola invece che con le righe di
 // bench/deviazioni.json, perché toccano ogni busta di una pagina.
 var normalizzatori = map[string]func(string) string{"D-64": normalizzaD64, "D-71": normalizzaD71, "D-72": normalizzaD72,
-	"D-73": normalizzaD73, "D-80": normalizzaD80, "D-84": normalizzaD84}
+	"D-73": normalizzaD73, "D-80": normalizzaD80, "D-84": normalizzaD84, "D-175": normalizzaD175}
 
 // idNormalizzatori sono le D-xx di un "normalizza" («D-64+D-71»).
 func idNormalizzatori(nome string) []string {
@@ -359,6 +359,26 @@ var reD84 = regexp.MustCompile(`(<dt[^>]*>\s*(?:Accettata|Consegna prevista|Pron
 // anteprima) le date sono gg/mm/aaaa al posto di AAAA-MM-GG, come i PDF della D-80. Un testo scritto al
 // posto della data di consegna e le altre righe restano.
 func normalizzaD84(s string) string { return reD84.ReplaceAllString(s, "${1}$4/$3/$2$5") }
+
+// reD175 è il pagamento di una riga del registro di emergenza come lo scrive lo standalone: il valore del database dopo
+// «💶 » nello span emergency-entry-<id>-payment.
+var reD175 = regexp.MustCompile(`(<span id="emergency-entry-[0-9]+-payment"[^>]*>\s*💶\s+)(contanti|pos|bonifico|non_riscosso)(\s*</span>)`)
+
+// etichetteD175 sono le parole del modulo del pagamento (payment_options/0 dello standalone), scritte qui a mano e non
+// prese dal Go: il banco deve accorgersi se il Go le cambia.
+var etichetteD175 = map[string]string{"contanti": "Contanti", "pos": "POS", "bonifico": "Bonifico", "non_riscosso": "Non riscosso"}
+
+// normalizzaD175 è la D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180, normalizzatore dalla
+// 181): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («💶 Contanti») dove lo
+// standalone scrive il valore del database («💶 contanti»). Serve una regola e non le righe di deviazioni.json perché la
+// riga intera (visibile:emergency-entry-<id>) porta anche l'ora della catena, diversa a ogni giro. Un valore che non è
+// uno dei quattro resta com'è.
+func normalizzaD175(s string) string {
+	return reD175.ReplaceAllStringFunc(s, func(m string) string {
+		p := reD175.FindStringSubmatch(m)
+		return p[1] + etichetteD175[p[2]] + p[3]
+	})
+}
 
 // reSegnoPagina è il segno della scheda nei moduli della pagina del Go.
 var reSegnoPagina = regexp.MustCompile(`<input name="mostra" type="hidden" value="([A-Za-z0-9_-]+)">`)

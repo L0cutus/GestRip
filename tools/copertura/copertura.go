@@ -51,10 +51,11 @@ var vociDivise = map[string]string{
 	"EME-05": "regole dei campi della riga fatte (179, internal/emergenza); resto nelle slice 181–182 (modulo, scrittura, esiti)",
 	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine in lettura (180); resto nelle slice 181–182 e nei documenti (185–187)",
 	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano.
-	"EME-01": "pagina in lettura fatta (180); modulo di apertura e «🔒 Chiudi evento» nella 181",
 	"EME-03": "storico fatto (180); i link «Pacchetto» e «CSV» compaiono con le rotte delle slice 185 e 188",
 	"EME-04": "dettaglio in lettura fatto (180); moduli delle righe dalla 182, pulsanti della ricevuta e sezione dei documenti con le rotte delle slice 185–188",
-	"EME-21": "banner fatto e provato dai test Go (180); il banco lo prova con l'evento aperto della 181 (emergenza-evento)",
+	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
+	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
+	"EME-22": "emergency.event_open ed emergency.event_close fatte (181); le righe d'audit delle righe, dello storno, dell'eliminazione e della scansione nelle slice 182–184, il controllo di tutta la voce nella 189",
 }
 
 type voce struct {

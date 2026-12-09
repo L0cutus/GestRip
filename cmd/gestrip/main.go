@@ -1270,8 +1270,10 @@ func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazi
 		Recupero: accounts.NuovoRecupero(d, clock.Sistema{}), Inviti: accounts.NuoviInviti(d, clock.Sistema{}),
 		PrimoTitolare: accounts.NuovoPrimoTitolare(d, clock.Sistema{}), Buste: m.buste(d).ConIndirizzoPubblico(conf.IndirizzoPubblico).ConIndirizzoInterno(conf.IndirizzoInterno).
 				ConLinkArtigiano(chiavi.Artigiano, m.segretoStandalone),
-		Vendite:          m.vendite(d),
-		Emergenza:        emergenza.NuovoRegistro(d), // il registro di emergenza: pagine e banner (slice 180)
+		Vendite: m.vendite(d),
+		// Il registro di emergenza: pagine e banner (slice 180), apertura e chiusura con l'avviso al titolare nella coda in
+		// uscita di serve (slice 181; senza coda nessun avviso).
+		Emergenza:        emergenza.NuovoRegistro(d, clock.Sistema{}).ConPosta(m.posta),
 		IndirizzoInterno: conf.IndirizzoInterno, IndirizzoPubblico: conf.IndirizzoPubblico, Configurazione: o.Config,
 		Caricamenti: m.caricamenti, Stampanti: printing.NuovoCUPS(o.ComandiStampa),
 		// La pagina dell'assistente (slice 107): la configurazione salvata è quella che il client del modello legge.

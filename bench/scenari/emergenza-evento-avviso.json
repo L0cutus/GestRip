@@ -1,0 +1,194 @@
+{
+  "nome": "emergenza-evento-avviso",
+  "inventario": [
+    "EME-02",
+    "EME-14",
+    "ACC-05"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "istanza": "go-telegram",
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email_dipendente}&user%5Bpassword%5D={password_dipendente}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-open-form\"": "presente",
+        "testo:id=\"emergency-close-form\"": "assente",
+        "visibile:emergency-banner": "(assente)"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/apri",
+      "corpo": "_csrf_token={csrf}&event%5Breason%5D=Guasto+sintetico+banco+181&event%5Brecorder_serial%5D=",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza aperto.": "presente",
+        "visibile:emergency-event-state": "APERTO",
+        "visibile:emergency-banner": "🚨 Registro d'Emergenza ATTIVO — il registratore telematico non è disponibile. Tutti gli incassi vanno registrati in emergenza. Apri registro →",
+        "attributo:emergency-banner/a:href": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/_prova/mandati?metodo=sendMessage&chat=-4242000",
+      "bot": true,
+      "solo_go": "D-03",
+      "attendi": 90,
+      "atteso": {
+        "codice": "200",
+        "json:in_attesa": "0",
+        "json:ultimo.chat_id": "-4242000",
+        "json:ultimo.text": "🚨 Registro d'Emergenza aperto da staff.\nMotivo: Guasto sintetico banco 181\nEvento #2",
+        "json:ultimo.parse_mode": "(assente)"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-open\"": "presente",
+        "testo:id=\"emergency-open-form\"": "assente",
+        "testo:id=\"emergency-close-form\"": "assente",
+        "testo:Chiudi evento": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/chiudi",
+      "corpo": "_csrf_token={csrf}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:Solo il titolare può chiudere": "presente",
+        "testo:emergenza chiuso.": "assente",
+        "testo:id=\"emergency-open\"": "presente",
+        "attributo:emergency-banner/a:href": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/logout",
+      "corpo": "_method=delete&_csrf_token={csrf}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-close-form\"": "presente",
+        "testo:Solo il titolare può chiudere": "assente",
+        "attributo:emergency-banner/a:href": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/chiudi",
+      "corpo": "_csrf_token={csrf}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza chiuso.": "presente",
+        "visibile:emergency-banner": "(assente)",
+        "testo:id=\"emergency-open-form\"": "presente",
+        "visibile:emergency-event-2/p": "Guasto sintetico banco 181"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/chiudi",
+      "corpo": "_csrf_token={csrf}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:è già chiuso.": "presente",
+        "visibile:emergency-banner": "(assente)"
+      }
+    }
+  ]
+}

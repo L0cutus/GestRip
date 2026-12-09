@@ -5272,6 +5272,55 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
 - EME-01, EME-03, EME-04 ed EME-21 sono in `vociDivise` fino alle slice che le finiscono; la nota di EME-23 dice che le
   pagine usano i formati.
 
+## Registro di emergenza: apertura e chiusura (slice 181, EME-02, EME-14, EME-22 in parte)
+
+- **Scritture** (`internal/emergenza/scritture.go`, `Registro.Apri` e `Registro.Chiudi`; `NuovoRegistro(d, orologio)`):
+  la scrittura è la decisione, come lo standalone. L'apertura è un INSERT e il secondo evento aperto lo rifiuta l'indice
+  unico parziale (`ErrGiaAperto`, riconosciuto dalla colonna `eventi_emergenza.blocco_aperto` nel messaggio di SQLite:
+  `TestDoppioneDelBloccoDalMessaggio` cade se il messaggio cambia); nessun controllo prima. La chiusura è `UPDATE …
+  WHERE id = ? AND chiuso_il IS NULL`; se non scrive, il perché si legge dopo la transazione (`ErrGiaChiuso` se l'evento
+  c'è, `ErrEventoNonTrovato` se no). `emergency.event_open` (dati: solo `recorder_serial_present`) ed
+  `emergency.event_close` (senza dati), risorsa `emergency_event`, nella stessa transazione: se la riga d'audit non si
+  scrive non si apre né si chiude niente. `aperto_da` e `chiuso_da` sono l'attore dell'audit.
+- **Avviso al titolare** (`ConPosta`, in `serve` la coda in uscita): se apre chi non è il titolare (lo decide la pagina,
+  come `notify_owner`), dopo il commit, in coda per la chat del negozio, con il testo dello standalone («🚨 Registro
+  d'Emergenza aperto da staff.\nMotivo: …\nEvento #N»), come `buste.avvisaNegozio`: senza coda, Telegram non
+  configurato o una coda che rifiuta non tolgono l'evento (`Aperto.Avviso` dice il perché; la pagina scrive nel registro
+  solo il genere, e niente per «non configurato»). Come per ogni altro messaggio del Go, con l'invio Telegram spento
+  (D-03) `Accoda` non scrive la riga (`ErrNonConfigurato`).
+- **Pagine** (`internal/web/emergenza.go`): `POST /emergenza/apri` (tutto il personale) legge `event[reason]` ed
+  `event[recorder_serial]` con `LeggiEvento` (motivo vuoto → D-178; un modulo senza campi `event[…]` non fa niente);
+  un errore ridisegna l'indice (200) con i valori mandati e l'errore sotto il campo (`erroriCampo`); il doppione torna
+  all'indice con «Esiste già un evento aperto. Chiudilo prima di aprirne un altro.»; aperto, redirect a
+  `/emergenza/<id>` con «Evento d'emergenza aperto.» (il banner si ridisegna). `POST /emergenza/{id}/chiudi` è
+  `azioneDelTitolare`: il dipendente (o il titolare retrocesso: ruolo riletto) torna all'indice con «Solo il titolare può
+  chiudere l'evento d'emergenza.» senza scrivere; chiusa, l'indice con «Evento d'emergenza chiuso.»; i rifiuti sull'indice
+  (un id che non è un intero positivo è «non trovato»). Le due righe stanno nella tabella dei permessi.
+- **Indice:** il modulo «Apri nuovo evento» solo senza evento aperto, il motivo della D-178 già scritto; «🔒 Chiudi
+  evento» nel riquadro dell'evento aperto solo per il titolare. Le conferme sono `data-confirm` (apertura: il testo dello
+  standalone; chiusura: quello della D-177, senza la checklist dello standalone): senza JavaScript i pulsanti mandano il
+  modulo senza chiedere, come le altre conferme `data-confirm` del Go.
+- **Banco:** scenario browser `emergenza-evento` (IN_FONDO in `banco.mjs`; gli IN_FONDO che non sono ULTIMI girano
+  nell'ordine dei nomi, quindi anche prima di `messaggio-cliente` e `raccolta-esclusioni`, e prima degli ULTIMI
+  `domanda-foto` e `colori-barra`):
+  per vista il titolare vede il modulo, prova un motivo di 256 caratteri (rifiutato), apre con il motivo vuoto, vede
+  il banner sulla pagina dell'evento e sulla home, una seconda pagina aperta prima prova il secondo «Apri» (rifiutato),
+  il dipendente vede il riquadro e il banner ma non «🔒 Chiudi evento», il titolare chiude e il banner sparisce; due righe
+  d'audit per vista. **Ogni vista chiude l'evento che apre**, ma solo se lo scenario arriva in fondo: se cade a metà
+  l'evento resta aperto e il banner finisce sugli scenari dopo. La pulizia nel `finally` (chiudere comunque l'evento
+  aperto) arriva con la 182. Id e ore non si confrontano. D-178 (motivo) e D-177 (conferma) in `bench/deviazioni.json`. Scenario HTTP
+  `emergenza-evento-avviso` sul Go con Telegram (`istanza: go-telegram`, in fondo, solo Go): apre il dipendente, l'avviso
+  nel bot finto, la chiusura forgiata del dipendente rifiutata, la chiude il titolare, una seconda chiusura «già chiuso».
+  La D-175 ha ora un normalizzatore del banco (`normalizzaD175`) al posto delle righe di `deviazioni.json`: negli
+  scenari `emergenza-lettura` si confronta anche la riga intera dello storno (`visibile:emergency-entry-2`), che porta
+  l'ora della catena, diversa a ogni giro.
+- **Differenze accettate dallo standalone** (coordinatore, 09/12; il piano T4.14 si corregge): un errore SQL in apertura
+  o in chiusura dà la pagina d'errore (500), mentre lo standalone fa `rollback(:refused)` e mostra «già chiuso» o «non
+  trovato» (scelta del Go); senza JavaScript la chiusura non chiede conferma, come tutte le conferme del Go; con l'invio
+  Telegram spento (D-03) l'avviso al titolare non si accoda, come tutti i messaggi del Go.
+- EME-01, EME-02, EME-14 ed EME-21 finite; EME-22 in `vociDivise` fino alle righe d'audit delle righe (182–184) e al
+  controllo della 189.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

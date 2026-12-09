@@ -504,7 +504,8 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-bozza": {"VEN-04", "VEN-05", "VEN-06", "VEN-07"}, "vendite-foto-bozza": {"VEN-08", "VEN-09", "VEN-10"},
 		"vendite-emetti": {"VEN-11", "VEN-12", "VEN-13"}, "vendite-correggi": {"VEN-14"}, "vendite-chiudi": {"VEN-16", "VEN-17"},
 		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"},
-		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"}}
+		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"},
+		"emergenza-evento": {"ACC-05", "EME-01", "EME-02", "EME-14", "EME-21", "EME-22"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -1072,6 +1073,18 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			fmt.Sprintf("D-164 operativita-negozio[%d] pagina.frase=%s/%s", p, fmt.Sprintf(fraseOperativita, "e'"), fmt.Sprintf(fraseOperativita, "è")),
 			fmt.Sprintf("D-164 operativita-negozio[%d] pagina.pulsante=Salva operativita/Salva operatività", p),
 			fmt.Sprintf("D-164 operativita-negozio[%d] zero.messaggio=Impostazioni di operativita salvate./Impostazioni di operatività salvate.", p))
+	}
+	// D-178 e D-177 (slice 181, Stefano 08/12/2026, risposte H e G del piano T4.14): il motivo predefinito dell'evento
+	// d'emergenza e la conferma della chiusura.
+	const (
+		confermaChiusuraStandalone = "confirm: Chiudere l'evento d'emergenza? Checklist: ✓ Hai scaricato il pacchetto completo (PDF+CSV) da firmare? ✓ Sei pronto a trasmettere i corrispettivi su portale AdE? Dopo la chiusura non potrai aggiungere altre righe."
+		confermaChiusuraGo         = "confirm: Chiudere l'evento d'emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF+CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE."
+	)
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-178 emergenza-evento[%d] pagina.motivo=Billy non disponibile/Registratore telematico non disponibile", p),
+			fmt.Sprintf("D-178 emergenza-evento[%d] indice.motivo=Billy non disponibile/Registratore telematico non disponibile", p),
+			fmt.Sprintf("D-177 emergenza-evento[%d] chiusura.finestra=%s/%s", p, confermaChiusuraStandalone, confermaChiusuraGo))
 	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)

@@ -4567,75 +4567,63 @@
     "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 3,
-    "campo": "visibile:emergency-entry-1-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-178",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 0,
+    "campo": "pagina.motivo",
+    "standalone": "Billy non disponibile",
+    "go": "Registratore telematico non disponibile",
+    "motivo": "D-178 (Stefano, 08/12/2026, raccomandazione H del piano T4.14; slice 181): il motivo predefinito di un evento d'emergenza è «Registratore telematico non disponibile» al posto di «Billy non disponibile» (il nome di un programma di cassa): nel campo «Motivo» già scritto e nell'evento aperto con il motivo vuoto. Gli eventi già scritti restano come sono"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 3,
-    "campo": "visibile:emergency-entry-2-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-178",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 0,
+    "campo": "indice.motivo",
+    "standalone": "Billy non disponibile",
+    "go": "Registratore telematico non disponibile",
+    "motivo": "D-178 (Stefano, 08/12/2026, raccomandazione H del piano T4.14; slice 181): il motivo predefinito di un evento d'emergenza è «Registratore telematico non disponibile» al posto di «Billy non disponibile» (il nome di un programma di cassa): nel campo «Motivo» già scritto e nell'evento aperto con il motivo vuoto. Gli eventi già scritti restano come sono"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 17,
-    "campo": "visibile:emergency-entry-1-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-177",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 0,
+    "campo": "chiusura.finestra",
+    "standalone": "confirm: Chiudere l'evento d'emergenza? Checklist: ✓ Hai scaricato il pacchetto completo (PDF+CSV) da firmare? ✓ Sei pronto a trasmettere i corrispettivi su portale AdE? Dopo la chiusura non potrai aggiungere altre righe.",
+    "go": "confirm: Chiudere l'evento d'emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF+CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE.",
+    "motivo": "D-177 (Stefano, 08/12/2026, raccomandazione G del piano T4.14; slice 181): la conferma di «🔒 Chiudi evento» dice l'ordine giusto (prima chiudi, poi scarica dallo storico il pacchetto con la data di fine, firmalo e trasmetti) al posto della checklist dello standalone, che chiede il pacchetto prima della chiusura contro la guida della stessa pagina"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 17,
-    "campo": "visibile:emergency-entry-2-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-178",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 1,
+    "campo": "pagina.motivo",
+    "standalone": "Billy non disponibile",
+    "go": "Registratore telematico non disponibile",
+    "motivo": "D-178 (Stefano, 08/12/2026, raccomandazione H del piano T4.14; slice 181): il motivo predefinito di un evento d'emergenza è «Registratore telematico non disponibile» al posto di «Billy non disponibile» (il nome di un programma di cassa): nel campo «Motivo» già scritto e nell'evento aperto con il motivo vuoto. Gli eventi già scritti restano come sono"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 18,
-    "campo": "visibile:emergency-entry-1-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-178",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 1,
+    "campo": "indice.motivo",
+    "standalone": "Billy non disponibile",
+    "go": "Registratore telematico non disponibile",
+    "motivo": "D-178 (Stefano, 08/12/2026, raccomandazione H del piano T4.14; slice 181): il motivo predefinito di un evento d'emergenza è «Registratore telematico non disponibile» al posto di «Billy non disponibile» (il nome di un programma di cassa): nel campo «Motivo» già scritto e nell'evento aperto con il motivo vuoto. Gli eventi già scritti restano come sono"
   },
   {
-    "id": "D-175",
-    "scenario": "emergenza-lettura",
-    "passo": 18,
-    "campo": "visibile:emergency-entry-2-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
-  },
-  {
-    "id": "D-175",
-    "scenario": "emergenza-lettura-dipendente",
-    "passo": 3,
-    "campo": "visibile:emergency-entry-1-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
-  },
-  {
-    "id": "D-175",
-    "scenario": "emergenza-lettura-dipendente",
-    "passo": 3,
-    "campo": "visibile:emergency-entry-2-payment",
-    "standalone": "💶 contanti",
-    "go": "💶 Contanti",
-    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+    "id": "D-177",
+    "livello": "browser",
+    "scenario": "emergenza-evento",
+    "passo": 1,
+    "campo": "chiusura.finestra",
+    "standalone": "confirm: Chiudere l'evento d'emergenza? Checklist: ✓ Hai scaricato il pacchetto completo (PDF+CSV) da firmare? ✓ Sei pronto a trasmettere i corrispettivi su portale AdE? Dopo la chiusura non potrai aggiungere altre righe.",
+    "go": "confirm: Chiudere l'evento d'emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF+CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE.",
+    "motivo": "D-177 (Stefano, 08/12/2026, raccomandazione G del piano T4.14; slice 181): la conferma di «🔒 Chiudi evento» dice l'ordine giusto (prima chiudi, poi scarica dallo storico il pacchetto con la data di fine, firmalo e trasmetti) al posto della checklist dello standalone, che chiede il pacchetto prima della chiusura contro la guida della stessa pagina"
   }
 ]

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -273,7 +274,9 @@ var tabellaPermessi = []rigaPermesso{
 	// live_session :authenticated, per tutto il personale.
 	{"live /emergenza (EmergencyLive :index)", "GET /emergenza", personale, "EME-01", ""},
 	{"live /emergenza/:id (EmergencyLive :show)", "GET /emergenza/{id}", personale, "EME-04", ""},
-	{"evento close (EmergencyLive)", "", soloTitolare, "EME-14", "Solo il titolare può chiudere l'evento d'emergenza."},
+	// Apertura e chiusura (slice 181): gli eventi open (tutto il personale) e close (Accounts.owner?/1) dell'indice.
+	{"evento open (EmergencyLive)", "POST /emergenza/apri", personale, "EME-02", ""},
+	{"evento close (EmergencyLive)", "POST /emergenza/{id}/chiudi", soloTitolare, "EME-14", "Solo il titolare può chiudere l'evento d'emergenza."},
 	{"evento reverse (EmergencyLive)", "", soloTitolare, "EME-12", "Solo il titolare può stornare una riga."},
 	{"evento delete (EmergencyLive)", "", soloTitolare, "EME-13", "Solo il titolare può eliminare una riga."},
 	// Il registro delle vendite (slice 148): live /sales (SalesLive :index) nella live_session :authenticated, per tutto il
@@ -575,6 +578,13 @@ func TestDipendenteForzaLeRotteDelTitolare(t *testing.T) {
 		if rifiuti[pattern] != "" {
 			dove, msg = path.Dir(percorso), rifiuti[pattern]
 		}
+		// La chiusura dell'evento d'emergenza sta nell'indice (il riquadro dell'evento aperto), come lo standalone:
+		// il dipendente torna all'indice, non alla pagina dell'evento.
+		if pattern == "POST /emergenza/{id}/chiudi" {
+			dove = "/emergenza"
+		}
+		// Nella pagina il messaggio è escapato (l'apostrofo di «d'emergenza» è &#39;).
+		msg = html.EscapeString(msg)
 		fuori := nuovoBrowser(t, h)
 		fuori.vai("GET", "/login", nil, nil)
 		var form url.Values

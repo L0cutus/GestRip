@@ -3,10 +3,15 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/emergenza"
+	"github.com/L0cutus/gestrip/internal/uscita"
 )
 
 // Il registro di emergenza in sola lettura e il banner (slice 180, EME-01, EME-03, EME-04, EME-21), come EmergencyLive
@@ -14,7 +19,7 @@ import (
 // LiveView:
 //   - GET /emergenza (titolare e dipendente, live_session :authenticated): titolo, frase, «❓ Come funziona», l'evento
 //     aperto in sola lettura («⚠ Evento aperto», inizio, motivo, matricola, «📜 Vedi righe»), «Storico eventi chiusi»
-//     (50, dal più recente per inizio). Il modulo di apertura e «🔒 Chiudi evento» arrivano nella 181;
+//     (50, dal più recente per inizio). Il modulo di apertura e «🔒 Chiudi evento» dalla 181 (sotto);
 //   - GET /emergenza/{id}: intestazione, righe per numero con «STORNO», ora e importo, il pagamento con le parole del
 //     modulo (D-175), conteggio e totale (somma esatta, anche oltre int64: emergenza.TotaleEuro). I moduli delle righe
 //     arrivano dalla 182. Un id che non è un intero positivo (Id.positive/1: «+5» e «007» valgono), oltre i 64 bit (D-56)
@@ -27,6 +32,20 @@ import (
 //     pagina dell'indice passa la sua, così banner e riquadro dicono la stessa cosa); mai sulle pagine pubbliche, su
 //     login, reset e invito, né su PDF, CSV, foto e JSON, che non passano da mostraConInfo con il guscio interno;
 //   - niente righe d'audit, come lo standalone.
+//
+// Apertura e chiusura (slice 181, EME-02, EME-14, EME-22 in parte), come gli eventi open e close di EmergencyLive:
+//   - POST /emergenza/apri (titolare e dipendente): il modulo «Apri nuovo evento» dell'indice (event[reason],
+//     event[recorder_serial]) letto con emergenza.LeggiEvento (motivo vuoto → D-178); un errore ridisegna l'indice con i
+//     valori mandati e l'errore sotto il campo; il secondo evento aperto lo rifiuta l'indice unico («Esiste già un evento
+//     aperto…», di nuovo all'indice); aperto, la pagina dell'evento con «Evento d'emergenza aperto.» (un redirect: il
+//     banner si ridisegna). Se apre il dipendente, l'avviso Telegram al titolare dopo il commit (emergenza.Apri);
+//   - POST /emergenza/{id}/chiudi, solo del titolare dentro la pagina comune (azioneDelTitolare: il dipendente torna
+//     all'indice con «Solo il titolare può chiudere l'evento d'emergenza.», niente scritto, ruolo riletto): chiusa,
+//     l'indice con «Evento d'emergenza chiuso.»; già chiusa o inesistente (anche un id che non è un intero positivo),
+//     l'indice con il rifiuto;
+//   - le due conferme (data-confirm, come phoenix_html): l'apertura con il testo dello standalone, la chiusura con
+//     quello della D-177 (l'ordine giusto: prima chiudi, poi scarica il pacchetto). Senza JavaScript i pulsanti mandano
+//     il modulo senza chiedere, come le altre conferme data-confirm del Go.
 
 const (
 	rottaEmergenza         = "/emergenza"
@@ -40,6 +59,21 @@ const (
 	patternCSVEmergenza       = "GET /emergenza/{evento}/export.csv"
 
 	msgEventoEmergenzaNonTrovato = "Evento d'emergenza non trovato."
+
+	rottaApriEmergenza       = rottaEmergenza + "/apri"
+	patternApriEmergenza     = "POST " + rottaApriEmergenza
+	patternChiudiEmergenza   = "POST /emergenza/{id}/chiudi"
+	msgSoloTitolareChiusura  = "Solo il titolare può chiudere l'evento d'emergenza."
+	msgEventoEmergenzaAperto = "Evento d'emergenza aperto."
+	msgEventoEmergenzaChiuso = "Evento d'emergenza chiuso."
+	msgEmergenzaGiaAperta    = "Esiste già un evento aperto. Chiudilo prima di aprirne un altro."
+	msgEmergenzaGiaChiusa    = "L'evento d'emergenza è già chiuso."
+
+	// confermaAperturaEmergenza è il data-confirm di «🚨 Apri evento» dello standalone.
+	confermaAperturaEmergenza = "Aprire un nuovo evento d'emergenza? Usalo solo se il registratore telematico non è davvero disponibile."
+	// confermaChiusuraEmergenza è la conferma di «🔒 Chiudi evento» della D-177 (lo standalone: la checklist che chiede il
+	// pacchetto prima della chiusura).
+	confermaChiusuraEmergenza = "Chiudere l'evento d'emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF+CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE."
 )
 
 // Emergenza è quello che le pagine e il banner leggono del registro (internal/emergenza).
@@ -47,12 +81,18 @@ type Emergenza interface {
 	EventoCorrente(ctx context.Context) (*emergenza.EventoSalvato, error)
 	Storico(ctx context.Context) ([]emergenza.EventoSalvato, error)
 	Evento(ctx context.Context, id int64) (emergenza.EventoSalvato, []emergenza.RigaSalvata, error)
+	Apri(ctx context.Context, e emergenza.Evento, c audit.Contesto, avvisaTitolare bool) (emergenza.Aperto, error)
+	Chiudi(ctx context.Context, id int64, c audit.Contesto) error
 }
 
-// registraEmergenza registra le due pagine, per tutto il personale.
+// registraEmergenza registra le due pagine, per tutto il personale, l'apertura (tutto il personale) e la chiusura (solo
+// il titolare, dentro la pagina comune).
 func (f *facciaWeb) registraEmergenza(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, patternIndiceEmergenza, personale, f.indiceEmergenza)
 	f.rottaConGuscio(mux, patternEventoEmergenza, personale, f.eventoEmergenza)
+	f.rottaConGuscio(mux, patternApriEmergenza, personale, f.apriEmergenza) // ridisegna l'indice dopo un errore dei campi
+	f.azioneDelTitolare(mux, patternChiudiEmergenza, msgSoloTitolareChiusura, func(*http.Request) string { return rottaEmergenza },
+		f.chiudiEmergenza)
 }
 
 // bannerEmergenzaVista è il banner del guscio: l'evento aperto a cui porta «Apri registro →».
@@ -110,9 +150,22 @@ type voceStoricoEmergenza struct {
 	Pacchetto, CSV string
 }
 
+// moduloAperturaEmergenza è il modulo «Apri nuovo evento»: i valori (il motivo della D-178 la prima volta, quelli mandati
+// dopo un errore) e gli errori sotto i campi.
+type moduloAperturaEmergenza struct {
+	Motivo, Matricola             string
+	ErroriMotivo, ErroriMatricola []string
+	ConfermaApertura              string
+}
+
 // datiEmergenza è l'indice.
 type datiEmergenza struct {
-	Aperto   *eventoEmergenzaVista
+	Aperto *eventoEmergenzaVista
+	// Chiudi: «🔒 Chiudi evento» nel riquadro dell'evento aperto, solo per il titolare, con la conferma della D-177.
+	Chiudi           bool
+	ConfermaChiusura string
+	// Modulo: «Apri nuovo evento», solo senza un evento aperto.
+	Modulo   *moduloAperturaEmergenza
 	Storico  []voceStoricoEmergenza
 	corrente *emergenza.EventoSalvato
 }
@@ -127,6 +180,12 @@ func indirizzoEvento(id int64, coda string) string {
 
 // indiceEmergenza è GET /emergenza (handle_params :index).
 func (f *facciaWeb) indiceEmergenza(w http.ResponseWriter, r *http.Request) {
+	f.mostraIndiceEmergenza(w, r, nil)
+}
+
+// mostraIndiceEmergenza disegna l'indice; modulo è il modulo di apertura rifiutato (nil: quello nuovo, con il motivo
+// della D-178).
+func (f *facciaWeb) mostraIndiceEmergenza(w http.ResponseWriter, r *http.Request, modulo *moduloAperturaEmergenza) {
 	if f.emergenza == nil {
 		f.registro.Error("registro di emergenza senza il registro")
 		Errore(w, r)
@@ -148,6 +207,15 @@ func (f *facciaWeb) indiceEmergenza(w http.ResponseWriter, r *http.Request) {
 	if corrente != nil {
 		v := vistaEventoEmergenza(*corrente)
 		d.Aperto = &v
+		if u := statoDi(r).utente; u != nil && u.Ruolo == accounts.Titolare {
+			d.Chiudi, d.ConfermaChiusura = true, confermaChiusuraEmergenza
+		}
+	} else {
+		if modulo == nil {
+			modulo = &moduloAperturaEmergenza{Motivo: emergenza.MotivoPredefinito}
+		}
+		modulo.ConfermaApertura = confermaAperturaEmergenza
+		d.Modulo = modulo
 	}
 	pacchetto, csv := f.haRotta(patternPacchettoEmergenza), f.haRotta(patternCSVEmergenza)
 	for _, e := range storico {
@@ -243,4 +311,102 @@ func (f *facciaWeb) eventoEmergenza(w http.ResponseWriter, r *http.Request) {
 		d.Documenti = &doc
 	}
 	f.mostraCon(w, r, "emergenza_evento", http.StatusOK, "", d)
+}
+
+// campiAperturaEmergenza legge event[reason] ed event[recorder_serial] (l'ultimo valore, come Plug; nil se non c'è). Il
+// secondo valore dice se il modulo è la mappa event (almeno un campo event[…]): senza, l'evento open dello standalone non
+// fa niente (handle_event("open", _params, socket)).
+func campiAperturaEmergenza(r *http.Request) (motivo, matricola *string, mappa bool) {
+	ultimo := func(k string) *string {
+		if vs := r.PostForm[k]; len(vs) > 0 {
+			return &vs[len(vs)-1]
+		}
+		return nil
+	}
+	for k := range r.PostForm {
+		if strings.HasPrefix(k, "event[") {
+			mappa = true
+			break
+		}
+	}
+	return ultimo("event[" + emergenza.CampoMotivo + "]"), ultimo("event[" + emergenza.CampoMatricola + "]"), mappa
+}
+
+// apriEmergenza è POST /emergenza/apri (l'evento open): il modulo letto, l'evento scritto (l'indice unico decide il
+// doppione), la pagina dell'evento. Il titolare non avvisa nessuno; il dipendente avvisa il titolare (notify_owner).
+func (f *facciaWeb) apriEmergenza(w http.ResponseWriter, r *http.Request) {
+	if f.emergenza == nil {
+		f.registro.Error("apertura dell'evento d'emergenza senza il registro")
+		Errore(w, r)
+		return
+	}
+	// Il modulo l'ha già letto il CSRF (csrf.Modulo): qui solo r.PostForm.
+	motivo, matricola, mappa := campiAperturaEmergenza(r)
+	if !mappa {
+		f.vaiA(w, r, rottaEmergenza)
+		return
+	}
+	e, rifiuto := emergenza.LeggiEvento(motivo, matricola)
+	if rifiuto != nil {
+		m := &moduloAperturaEmergenza{}
+		if motivo != nil {
+			m.Motivo = *motivo
+		}
+		if matricola != nil {
+			m.Matricola = *matricola
+		}
+		if x, ok := rifiuto.Errori[emergenza.CampoMotivo]; ok {
+			m.ErroriMotivo = []string{x}
+		}
+		if x, ok := rifiuto.Errori[emergenza.CampoMatricola]; ok {
+			m.ErroriMatricola = []string{x}
+		}
+		f.mostraIndiceEmergenza(w, r, m)
+		return
+	}
+	st := statoDi(r)
+	titolare := st.utente != nil && st.utente.Ruolo == accounts.Titolare
+	a, err := f.emergenza.Apri(r.Context(), e, contestoDi(r), !titolare)
+	switch {
+	case errors.Is(err, emergenza.ErrGiaAperto):
+		f.vaiAConErrore(w, r, rottaEmergenza, msgEmergenzaGiaAperta)
+		return
+	case err != nil:
+		f.registro.Error("evento d'emergenza non aperto", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	if a.Avviso != nil && !errors.Is(a.Avviso, uscita.ErrNonConfigurato) {
+		// L'evento è aperto: l'avviso perso costa solo il messaggio. Nel registro solo il genere.
+		f.registro.Warn("avviso dell'evento d'emergenza al titolare non accodato", "tipo", fmt.Sprintf("%T", a.Avviso))
+	}
+	st.dati.Info, st.cambiata = msgEventoEmergenzaAperto, true
+	f.vaiA(w, r, indirizzoEvento(a.ID, ""))
+}
+
+// chiudiEmergenza è POST /emergenza/{id}/chiudi (l'evento close del titolare): sempre di nuovo all'indice, con l'esito.
+func (f *facciaWeb) chiudiEmergenza(w http.ResponseWriter, r *http.Request) {
+	if f.emergenza == nil {
+		f.registro.Error("chiusura dell'evento d'emergenza senza il registro")
+		Errore(w, r)
+		return
+	}
+	id, ok := idPositivo(r.PathValue("id"))
+	if !ok {
+		f.vaiAConErrore(w, r, rottaEmergenza, msgEventoEmergenzaNonTrovato)
+		return
+	}
+	switch err := f.emergenza.Chiudi(r.Context(), id, contestoDi(r)); {
+	case err == nil:
+		st := statoDi(r)
+		st.dati.Info, st.cambiata = msgEventoEmergenzaChiuso, true
+		f.vaiA(w, r, rottaEmergenza)
+	case errors.Is(err, emergenza.ErrGiaChiuso):
+		f.vaiAConErrore(w, r, rottaEmergenza, msgEmergenzaGiaChiusa)
+	case errors.Is(err, emergenza.ErrEventoNonTrovato):
+		f.vaiAConErrore(w, r, rottaEmergenza, msgEventoEmergenzaNonTrovato)
+	default:
+		f.registro.Error("evento d'emergenza non chiuso", "errore", err.Error())
+		Errore(w, r)
+	}
 }

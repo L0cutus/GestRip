@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 )
 
@@ -28,11 +30,16 @@ var ErrEventoNonTrovato = errors.New("emergenza: evento non trovato")
 
 // Registro legge il registro di emergenza del database.
 type Registro struct {
-	d *db.DB
+	d     *db.DB
+	o     clock.Orologio
+	reg   *audit.Registro
+	posta Posta // l'avviso al titolare (scritture.go), nil senza coda
 }
 
-// NuovoRegistro dà il registro del database d.
-func NuovoRegistro(d *db.DB) *Registro { return &Registro{d: d} }
+// NuovoRegistro dà il registro del database d, con l'orologio del negozio per le scritture e le loro righe d'audit.
+func NuovoRegistro(d *db.DB, o clock.Orologio) *Registro {
+	return &Registro{d: d, o: o, reg: audit.Nuovo(d, o)}
+}
 
 // EventoSalvato è un evento come la pagina lo mostra.
 type EventoSalvato struct {

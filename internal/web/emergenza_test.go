@@ -37,6 +37,12 @@ func (emergenzaFinta) Storico(context.Context) ([]emergenza.EventoSalvato, error
 func (emergenzaFinta) Evento(context.Context, int64) (emergenza.EventoSalvato, []emergenza.RigaSalvata, error) {
 	return emergenza.EventoSalvato{}, nil, emergenza.ErrEventoNonTrovato
 }
+func (emergenzaFinta) Apri(context.Context, emergenza.Evento, audit.Contesto, bool) (emergenza.Aperto, error) {
+	return emergenza.Aperto{}, errors.New("registro finto: niente aperture")
+}
+func (emergenzaFinta) Chiudi(context.Context, int64, audit.Contesto) error {
+	return emergenza.ErrEventoNonTrovato
+}
 
 // emergenzaContata è il registro vero che conta le letture dell'evento corrente (quelle del banner) e può guastarsi.
 type emergenzaContata struct {
@@ -91,7 +97,7 @@ func facciaConEmergenza(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) pr
 	archivio := media.Nuovo(media.CartellaDi(filepath.Join(dir, "gestrip.db")))
 	b := buste.Nuove(d, o).ConFoto(archivio, normalizzaQui{}).
 		ConMiniature(media.NuoveMiniature(archivio, media.MiniatureDi(filepath.Join(dir, "gestrip.db")), miniaturaQui{}))
-	reg := &emergenzaContata{Registro: emergenza.NuovoRegistro(d)}
+	reg := &emergenzaContata{Registro: emergenza.NuovoRegistro(d, o)}
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti, dd.Buste, dd.Audit, dd.Emergenza = o, ratelimit.Nuovo(o), b, audit.Nuovo(d, o), reg
 	h, _, err := costruisciInterna(dd, extra)
@@ -176,9 +182,34 @@ const guidaEmergenza = `<details id="emergency-howto" class="emergenza-guida">
 </ol>
 </details>`
 
-// inventario: EME-01, EME-03
-// L'indice senza eventi, per titolare e dipendente: titolo, frase, la guida, lo storico vuoto; niente riquadro
-// dell'evento aperto, niente moduli (apertura nella 181), niente banner; la voce «🚨 Registro Emergenza» nel menu.
+// moduloAperturaAtteso è il modulo «Apri nuovo evento» con i valori e gli errori (già scappati) dati.
+func moduloAperturaAtteso(token, motivo, matricola, erroreMotivo, erroreMatricola string) string {
+	errore := func(e string) string {
+		if e == "" {
+			return ""
+		}
+		return `<p class="field-error">` + e + "</p>\n"
+	}
+	return `<form id="emergency-open-form" action="/emergenza/apri" method="post" class="riquadro emergenza-apri" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="` + token + `">
+<h2>Apri nuovo evento</h2>
+<div class="fieldset">
+<label for="event_reason"><span class="label">Motivo</span>
+<input type="text" id="event_reason" name="event[reason]" value="` + motivo + `"></label>
+` + errore(erroreMotivo) + `</div>
+<div class="fieldset">
+<label for="event_recorder_serial"><span class="label">Matricola registratore (opzionale)</span>
+<input type="text" id="event_recorder_serial" name="event[recorder_serial]" value="` + matricola + `"></label>
+` + errore(erroreMatricola) + `</div>
+<button type="submit" data-confirm="Aprire un nuovo evento d&#39;emergenza? Usalo solo se il registratore telematico non è davvero disponibile." class="emergenza-pulsante emergenza-apri-pulsante">🚨 Apri evento</button>
+</form>
+`
+}
+
+// inventario: EME-01, EME-02, EME-03
+// L'indice senza eventi, per titolare e dipendente: titolo, frase, la guida, il modulo «Apri nuovo evento» (il motivo
+// della D-178 già scritto, la matricola vuota, la conferma dello standalone), lo storico vuoto; niente riquadro
+// dell'evento aperto, niente «🔒 Chiudi evento», niente banner; la voce «🚨 Registro Emergenza» nel menu.
 func TestEmergenzaIndiceVuoto(t *testing.T) {
 	p := facciaConEmergenza(t, nil)
 	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
@@ -189,16 +220,21 @@ func TestEmergenzaIndiceVuoto(t *testing.T) {
 		contiene(t, nome, r.corpo, "<title>Registro d&#39;Emergenza · Laboratorio</title>",
 			`<a href="/emergenza">🚨 Registro Emergenza</a>`,
 			`<main class="gs-page">`+"\n"+`<h1>🚨 Registro d'Emergenza</h1>`+"\n"+
-				`<p class="sotto">Da usare <strong>solo</strong> quando il registratore telematico non è disponibile. Registra qui i corrispettivi e ricordati di trasmetterli a fine evento.</p>`+"\n"+guidaEmergenza,
-			`<h2>Storico eventi chiusi</h2>`+"\n"+`<p id="emergency-history-empty" class="sotto">Nessun evento d'emergenza registrato.</p>`+"\n"+`</main>`)
-		nonContiene(t, nome, r.corpo, `id="emergency-open"`, `id="emergency-history"`, `id="emergency-banner"`, `action="/emergenza`,
-			"Chiudi evento", "Apri evento</button>")
+				`<p class="sotto">Da usare <strong>solo</strong> quando il registratore telematico non è disponibile. Registra qui i corrispettivi e ricordati di trasmetterli a fine evento.</p>`+"\n"+guidaEmergenza+"\n"+
+				moduloAperturaAtteso(b.token, "Registratore telematico non disponibile", "", "", "")+
+				`<h2>Storico eventi chiusi</h2>`+"\n"+`<p id="emergency-history-empty" class="sotto">Nessun evento d'emergenza registrato.</p>`+"\n"+`</main>`)
+		nonContiene(t, nome, r.corpo, `id="emergency-open"`, `id="emergency-history"`, `id="emergency-banner"`, "Chiudi evento",
+			"/chiudi")
 	}
 }
 
-// inventario: EME-01, EME-03, EME-21
-// L'indice con un evento aperto e tre chiusi: il riquadro «⚠ Evento aperto» in sola lettura (inizio a Roma, motivo e
-// matricola scappati, «📜 Vedi righe»), nessun «🔒 Chiudi evento» (181) nemmeno per il titolare; lo storico dal più
+// confermaChiusuraAttesa è la conferma della D-177 come la scrive l'attributo.
+const confermaChiusuraAttesa = "Chiudere l&#39;evento d&#39;emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF&#43;CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE."
+
+// inventario: EME-01, EME-03, EME-14, EME-21
+// L'indice con un evento aperto e tre chiusi: il riquadro «⚠ Evento aperto» (inizio a Roma, motivo e matricola
+// scappati, «📜 Vedi righe»), «🔒 Chiudi evento» con la conferma della D-177 solo per il titolare, niente modulo di
+// apertura; lo storico dal più
 // recente per inizio, con «inizio → fine» che porta al dettaglio e il motivo. «Pacchetto» e «CSV» compaiono solo con le
 // loro rotte (185 e 188). Il banner c'è e l'evento corrente si legge una volta sola per la pagina.
 func TestEmergenzaIndiceConEventi(t *testing.T) {
@@ -206,7 +242,15 @@ func TestEmergenzaIndiceConEventi(t *testing.T) {
 	vecchio := p.evento(t, "2026-10-01T08:00:00.000000Z", "2026-10-01T10:15:00.000000Z", "Guasto <inventato>", nil)
 	recente := p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Blackout di prova", "M-9")
 	aperto := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Registratore & stampante fermi", "MATR <1>")
-	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
+	titolare, dipendente := titolareDentro(t, p.h), dipendenteDentro(t, p.h)
+	chiudi := map[string]func() string{"dipendente": func() string { return "" }, "titolare": func() string {
+		return `<form id="emergency-close-form" action="/emergenza/` + sid(aperto) + `/chiudi" method="post" class="emergenza-chiudi" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="` + titolare.token + `"><button type="submit" data-confirm="` + confermaChiusuraAttesa +
+			`" class="emergenza-chiudi-pulsante">🔒 Chiudi evento</button>
+</form>
+`
+	}}
+	for nome, b := range map[string]*browser{"titolare": titolare, "dipendente": dipendente} {
 		p.reg.letture = 0
 		r := b.vai("GET", "/emergenza", nil, nil)
 		if r.codice != 200 || p.reg.letture != 1 {
@@ -217,7 +261,7 @@ func TestEmergenzaIndiceConEventi(t *testing.T) {
 <h2>⚠ Evento aperto</h2>
 <p><strong>Inizio:</strong> 02/12/2026 09:30<br><strong>Motivo:</strong> Registratore &amp; stampante fermi<span><br><strong>Matricola registratore:</strong> MATR &lt;1&gt;</span></p>
 <a href="/emergenza/`+sid(aperto)+`" class="pulsante emergenza-pulsante">📜 Vedi righe</a>
-</section>
+`+chiudi[nome]()+`</section>
 <h2>Storico eventi chiusi</h2>
 <ul id="emergency-history" class="emergenza-storico">
 <li id="emergency-event-`+sid(recente)+`" class="riquadro"><a href="/emergenza/`+sid(recente)+`" class="forte">20/11/2026 16:00 → 21/11/2026 08:30</a>
@@ -228,7 +272,10 @@ func TestEmergenzaIndiceConEventi(t *testing.T) {
 </li>
 </ul>
 </main>`)
-		nonContiene(t, nome, r.corpo, "Chiudi evento", "Pacchetto", "export.csv", `id="emergency-history-empty"`, "<form id=\"emergency")
+		nonContiene(t, nome, r.corpo, "Pacchetto", "export.csv", `id="emergency-history-empty"`, `id="emergency-open-form"`)
+		if nome == "dipendente" {
+			nonContiene(t, nome, r.corpo, "Chiudi evento", "/chiudi")
+		}
 	}
 	// Con le rotte dei documenti: «Pacchetto» (?download=1) e «CSV» sotto ogni evento chiuso.
 	p = facciaConEmergenza(t, rotteDocumentiEmergenza)

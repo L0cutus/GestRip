@@ -1,6 +1,7 @@
-{{/* Il registro di emergenza (slice 180, EME-01, EME-03), come EmergencyLive :index dello standalone, in sola lettura:
-il modulo «Apri nuovo evento» e «🔒 Chiudi evento» arrivano nella 181. «Pacchetto» e «CSV» dello storico solo con le loro
-rotte (185 e 188). Riceve datiEmergenza. */}}
+{{/* Il registro di emergenza (slice 180, EME-01, EME-03), come EmergencyLive :index dello standalone. Dalla 181 (EME-02,
+EME-14) il modulo «Apri nuovo evento» senza un evento aperto (il motivo della D-178 già scritto, gli errori sotto i campi)
+e «🔒 Chiudi evento» nel riquadro dell'evento aperto, solo per il titolare, con la conferma della D-177. «Pacchetto» e
+«CSV» dello storico solo con le loro rotte (185 e 188). Riceve datiEmergenza. */}}
 {{define "emergenza"}}{{template "testa" .}}<main class="gs-page">
 {{with .Dati}}<h1>🚨 Registro d'Emergenza</h1>
 <p class="sotto">Da usare <strong>solo</strong> quando il registratore telematico non è disponibile. Registra qui i corrispettivi e ricordati di trasmetterli a fine evento.</p>
@@ -17,7 +18,23 @@ rotte (185 e 188). Riceve datiEmergenza. */}}
 <h2>⚠ Evento aperto</h2>
 <p><strong>Inizio:</strong> {{.Inizio}}<br><strong>Motivo:</strong> {{.Motivo}}{{with .Matricola}}<span><br><strong>Matricola registratore:</strong> {{.}}</span>{{end}}</p>
 <a href="/emergenza/{{.ID}}" class="pulsante emergenza-pulsante">📜 Vedi righe</a>
-</section>
+{{if $.Dati.Chiudi}}<form id="emergency-close-form" action="/emergenza/{{.ID}}/chiudi" method="post" class="emergenza-chiudi" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}"><button type="submit" data-confirm="{{$.Dati.ConfermaChiusura}}" class="emergenza-chiudi-pulsante">🔒 Chiudi evento</button>
+</form>
+{{end}}</section>
+{{end}}{{with .Modulo}}<form id="emergency-open-form" action="/emergenza/apri" method="post" class="riquadro emergenza-apri" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<h2>Apri nuovo evento</h2>
+<div class="fieldset">
+<label for="event_reason"><span class="label">Motivo</span>
+<input type="text" id="event_reason" name="event[reason]" value="{{.Motivo}}"></label>
+{{template "erroriCampo" .ErroriMotivo}}</div>
+<div class="fieldset">
+<label for="event_recorder_serial"><span class="label">Matricola registratore (opzionale)</span>
+<input type="text" id="event_recorder_serial" name="event[recorder_serial]" value="{{.Matricola}}"></label>
+{{template "erroriCampo" .ErroriMatricola}}</div>
+<button type="submit" data-confirm="{{.ConfermaApertura}}" class="emergenza-pulsante emergenza-apri-pulsante">🚨 Apri evento</button>
+</form>
 {{end}}<h2>Storico eventi chiusi</h2>
 {{if not .Storico}}<p id="emergency-history-empty" class="sotto">Nessun evento d'emergenza registrato.</p>
 {{else}}<ul id="emergency-history" class="emergenza-storico">

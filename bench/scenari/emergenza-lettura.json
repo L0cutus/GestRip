@@ -78,6 +78,7 @@
         "visibile:emergency-entry-1-customer",
         "visibile:emergency-entry-1-payment",
         "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2",
         "visibile:emergency-entry-2-number",
         "visibile:emergency-entry-2-time",
         "visibile:emergency-entry-2-amount",
@@ -89,6 +90,7 @@
         "visibile:emergency-total",
         "testo:Nessuna riga registrata."
       ],
+      "normalizza": "D-175",
       "atteso": {
         "codice": "302",
         "intestazione:location": "/emergenza",
@@ -288,6 +290,7 @@
         "visibile:emergency-entry-1-customer",
         "visibile:emergency-entry-1-payment",
         "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2",
         "visibile:emergency-entry-2-number",
         "visibile:emergency-entry-2-time",
         "visibile:emergency-entry-2-amount",
@@ -299,6 +302,7 @@
         "visibile:emergency-total",
         "testo:Nessuna riga registrata."
       ],
+      "normalizza": "D-175",
       "atteso": {
         "codice": "302",
         "intestazione:location": "/emergenza",
@@ -342,6 +346,7 @@
         "visibile:emergency-entry-1-customer",
         "visibile:emergency-entry-1-payment",
         "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2",
         "visibile:emergency-entry-2-number",
         "visibile:emergency-entry-2-time",
         "visibile:emergency-entry-2-amount",
@@ -353,6 +358,7 @@
         "visibile:emergency-total",
         "testo:Nessuna riga registrata."
       ],
+      "normalizza": "D-175",
       "atteso": {
         "codice": "302",
         "intestazione:location": "/emergenza",

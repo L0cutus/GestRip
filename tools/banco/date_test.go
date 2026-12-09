@@ -197,3 +197,30 @@ func TestNormalizzaD84(t *testing.T) {
 		t.Error("D-84 senza normalizzatore")
 	}
 }
+
+// D-175 (normalizzatore dalla slice 181): sulla pagina del registro di emergenza il pagamento dello standalone («💶
+// contanti») diventa la parola del modulo («💶 Contanti»), solo nello span del pagamento di una riga; un valore
+// sconosciuto, un altro span o lo stesso testo altrove restano.
+func TestNormalizzaD175(t *testing.T) {
+	span := func(id, v string) string {
+		return `<span id="emergency-entry-` + id + `-payment">💶 ` + v + `</span>`
+	}
+	for in, out := range map[string]string{
+		span("1", "contanti"):     span("1", "Contanti"),
+		span("12", "pos"):         span("12", "POS"),
+		span("3", "bonifico"):     span("3", "Bonifico"),
+		span("4", "non_riscosso"): span("4", "Non riscosso"),
+		`<span id="emergency-entry-5-payment" class="x">` + "\n  💶 contanti\n</span>": `<span id="emergency-entry-5-payment" class="x">` + "\n  💶 Contanti\n</span>",
+		span("6", "carta"):     span("6", "carta"),
+		span("7", "contanti2"): span("7", "contanti2"),
+		`<span id="emergency-entry-8-vat">💶 contanti</span>`: `<span id="emergency-entry-8-vat">💶 contanti</span>`,
+		`<p>💶 contanti</p>`: `<p>💶 contanti</p>`,
+	} {
+		if g := normalizzaD175(in); g != out {
+			t.Errorf("%q: %q, voluto %q", in, g, out)
+		}
+	}
+	if normalizzatore("D-175") == nil {
+		t.Error("D-175 senza normalizzatore")
+	}
+}
