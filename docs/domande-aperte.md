@@ -545,6 +545,17 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `gestrip-apparecchio` (`internal/backup/remoto.go`): la D-170 non l'ha cambiato perché è un identificativo e le chiavi
    già nel pannello hanno quello. Si vede (figura 11.3). **Raccomandazione:** lasciarlo; se si vuole «gestrip-pc», vale
    solo per le chiavi nuove e non tocca quelle esistenti.
+   **Coordinatore, 09/12/2026: resta com'è** (il negozio non lo vede).
+40. **Mesi della garanzia svuotati nella bozza della vendita (revisione della 179, 09/12/2026).** Nello standalone
+   `warranty_months` ha `default: 24` nello struct ed è nei campi della bozza; con Ecto 3.14.2 un valore vuoto o di soli
+   spazi prende il predefinito dello struct (`changeset.ex:787-791`, `:921-923`), quindi «mesi vuoti» darebbe 24 senza
+   errore (e svuotare una bozza da 12 la riporterebbe a 24). Il Go risponde «Campo obbligatorio.»
+   (`internal/vendite/bozza_test.go:187`, `internal/web/vendita_bozza_test.go:248`). Dedotto dal sorgente di Ecto, non
+   misurato: il test dello standalone manda un nil esplicito e il banco scrive sempre «12». Altri campi con un
+   predefinito nello struct (porta 587, sicurezza «starttls», telefono "") non sono stati controllati. Nel registro di
+   emergenza (179) la regola è già quella di Ecto (aliquota e pagamento vuoti → 22 e «contanti»).
+   **Raccomandazione:** misurarlo sullo standalone con uno scenario del banco; se è così, decidere se copiarlo (24 in
+   silenzio) o tenere il rifiuto del Go come D (più chiaro per chi scrive). In lista.
 
 ## Note per lo standalone
 

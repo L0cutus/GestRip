@@ -47,6 +47,9 @@ var vociDivise = map[string]string{
 	// sono la stessa pagina /privacy, portata nella 065 con il testo dello standalone; la 176 non si è fatta.
 	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
+	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza.
+	"EME-05": "regole dei campi della riga fatte (179, internal/emergenza); resto nelle slice 180–182 (modulo, scrittura, esiti)",
+	"EME-23": "formati di importi e date fatti (179, internal/emergenza); resto nelle slice 180–182 e nei documenti (185–187)",
 }
 
 type voce struct {

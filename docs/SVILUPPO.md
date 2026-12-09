@@ -5204,6 +5204,35 @@ nomi interni (il pacchetto `internal/apparecchio`, `/etc/gestrip/apparecchio.con
 della chiave SFTP) e la prosa tecnica dei documenti. I test che guardano i testi cercano «PC» e, dove leggono un
 testo intero (pagina Backup, problemi dei backup, copia remota), controllano che «apparecchio» non ci sia.
 
+## Registro di emergenza: regole fiscali (slice 179, EME-05, EME-06, EME-23)
+
+Il pacchetto `internal/emergenza` (`regole.go`) ha le regole del registro come funzioni pure, senza database né
+pagine, copiate dallo standalone a `go-baseline` (`entry.ex`, `event.ex`, `emergency_register.ex`,
+`emergency_documents.ex`):
+
+- **Scorporo** (`Scorpora`): centesimi interi; aliquota 0 → tutto imponibile; altrimenti imponibile =
+  lordo×100/(100+aliquota) arrotondato con la metà **lontano da zero** (al 4% i lordi 13, 39, 65… sono metà esatte),
+  IVA = lordo − imponibile, così la somma torna sempre. **Overflow:** il prodotto si fa a 128 bit (`math/bits`) sul
+  valore assoluto, poi torna il segno: anche il massimo int64 e il suo negativo (lo storno) sono giusti. Il test
+  confronta ogni caso con la stessa regola scritta in `math/big`.
+- **Importo scritto** (`LeggiImporto`): al massimo 20 byte, forma `\A[0-9]+(?:[.,][0-9]{1,2})?\z` (niente spazi, segno,
+  migliaia), ×100 esatto, fino al massimo int64 («Importo non valido.»); vuoto o di spazi «Importo obbligatorio.»;
+  zero passa la forma e cade sul campo dei centesimi con «Deve essere maggiore di 0.», come Ecto. Il campo
+  `gross_cents` mandato a mano non si legge (scelta tecnica 11 del piano T4.14).
+- **Aliquote** 22, 10, 4, 0 e **pagamenti** `contanti`, `pos`, `bonifico`, `non_riscosso` con le etichette del modulo;
+  il campo che non arriva, vuoto o di soli spazi prende il predefinito dello struct (22, `contanti`: così fa il cast
+  di Ecto 3.14.2), ogni altro valore «Valore non ammesso.»; un'aliquota che non è un intero (`cast_integer`) «Valore
+  non valido.». Gli spazi ai bordi sono tutti quelli Unicode (anche U+00A0, U+3000, U+2028).
+- **Testi:** descrizione obbligatoria («Campo obbligatorio.»), cliente facoltativo, motivo e matricola dell'evento:
+  ripuliti ai bordi e al massimo **255 grafemi** (`uniseg`, «Troppo lungo (massimo 255 caratteri).»); motivo
+  predefinito dell'evento «Registratore telematico non disponibile» (D-178). Il motivo dello storno: ripulito,
+  obbligatorio, al massimo **255 byte** (non grafemi), come lo standalone.
+- **Formati:** `Euro` con la virgola (pagine), `Importo` con il punto (ricevuta, riepilogo, CSV): meno davanti, niente
+  migliaia, due decimali. Date e ore a Roma: `Timbro` «gg/mm/aaaa hh:mm», `Ora` «hh:mm», `DataCSV`, `OraCSV`,
+  `IstanteCSV`; `AnnoDocumento` è l'anno di Roma della numerazione.
+
+EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fanno pagine, scritture e documenti.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori
