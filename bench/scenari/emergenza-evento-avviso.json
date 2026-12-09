@@ -3,7 +3,9 @@
   "inventario": [
     "EME-02",
     "EME-14",
-    "ACC-05"
+    "ACC-05",
+    "EME-05",
+    "EME-11"
   ],
   "prova_con": [
     "sintetici-import"
@@ -78,6 +80,76 @@
     },
     {
       "metodo": "GET",
+      "percorso": "/emergenza/2",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-entry-form\"": "presente",
+        "testo:id=\"emergency-mode-libera\"": "presente",
+        "testo:id=\"emergency-mode-qr\"": "assente",
+        "testo:inputmode=\"decimal\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Forgiata+banco+182&entry%5Bgross_euros%5D=10%2C00&entry%5Bvat_rate_percent%5D=7&entry%5Bpayment_method%5D=carta",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:Valore non ammesso.": "presente",
+        "testo:Riga #": "assente",
+        "testo:id=\"emergency-entries-empty\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Forgiata+banco+182&entry%5Bgross_cents%5D=500",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:Importo obbligatorio.": "presente",
+        "testo:id=\"emergency-entries-empty\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Forgiata+banco+182&entry%5Bgross_euros%5D=0",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:class=\"field-error\"": "assente",
+        "testo:value=\"0\"": "presente",
+        "testo:id=\"emergency-entries-empty\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/righe",
+      "corpo": "_csrf_token={csrf}&busta_id=2&entry%5Brepair_id%5D=2&entry%5Bbusta_id%5D=2&entry%5Bnumber%5D=77&entry%5Bdocument_year%5D=1999&entry%5Bgross_cents%5D=1&entry%5Btaxable_cents%5D=1&entry%5Bvat_cents%5D=1&entry%5Bemergency_event_id%5D=1&entry%5Bdescription%5D=Forgiata+banco+182&entry%5Bgross_euros%5D=12.20",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:Riga #3 registrata.": "presente",
+        "visibile:emergency-entry-3-number": "#3",
+        "visibile:emergency-entry-3-vat": "IVA 22% · 2,20 €",
+        "visibile:emergency-count": "1 righe",
+        "visibile:emergency-total": "Totale: 12,20 €"
+      }
+    },
+    {
+      "metodo": "GET",
       "percorso": "/emergenza",
       "solo_go": "D-03",
       "atteso": {
@@ -100,7 +172,7 @@
     },
     {
       "metodo": "GET",
-      "percorso": "/emergenza",
+      "percorso": "{location}",
       "solo_go": "D-03",
       "atteso": {
         "codice": "200",
@@ -160,7 +232,7 @@
     },
     {
       "metodo": "GET",
-      "percorso": "/emergenza",
+      "percorso": "{location}",
       "solo_go": "D-03",
       "atteso": {
         "codice": "200",
@@ -182,12 +254,52 @@
     },
     {
       "metodo": "GET",
-      "percorso": "/emergenza",
+      "percorso": "{location}",
       "solo_go": "D-03",
       "atteso": {
         "codice": "200",
         "testo:è già chiuso.": "presente",
         "visibile:emergency-banner": "(assente)"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/2/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Tardiva+banco+182&entry%5Bgross_euros%5D=5",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/2"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:è chiuso: non accetta altre righe.": "presente",
+        "testo:id=\"emergency-entry-form\"": "assente",
+        "visibile:emergency-count": "1 righe"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/9999/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Persa+banco+182&entry%5Bgross_euros%5D=5",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
       }
     }
   ]

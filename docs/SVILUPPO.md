@@ -5306,9 +5306,8 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   per vista il titolare vede il modulo, prova un motivo di 256 caratteri (rifiutato), apre con il motivo vuoto, vede
   il banner sulla pagina dell'evento e sulla home, una seconda pagina aperta prima prova il secondo «Apri» (rifiutato),
   il dipendente vede il riquadro e il banner ma non «🔒 Chiudi evento», il titolare chiude e il banner sparisce; due righe
-  d'audit per vista. **Ogni vista chiude l'evento che apre**, ma solo se lo scenario arriva in fondo: se cade a metà
-  l'evento resta aperto e il banner finisce sugli scenari dopo. La pulizia nel `finally` (chiudere comunque l'evento
-  aperto) arriva con la 182. Id e ore non si confrontano. D-178 (motivo) e D-177 (conferma) in `bench/deviazioni.json`. Scenario HTTP
+  d'audit per vista. **Ogni vista chiude l'evento che apre**; se lo scenario cade a metà, la pulizia
+  (`conPuliziaEmergenza`, slice 182) lo chiude e lo scrive fra gli errori. Id e ore non si confrontano. D-178 (motivo) e D-177 (conferma) in `bench/deviazioni.json`. Scenario HTTP
   `emergenza-evento-avviso` sul Go con Telegram (`istanza: go-telegram`, in fondo, solo Go): apre il dipendente, l'avviso
   nel bot finto, la chiusura forgiata del dipendente rifiutata, la chiude il titolare, una seconda chiusura «già chiuso».
   La D-175 ha ora un normalizzatore del banco (`normalizzaD175`) al posto delle righe di `deviazioni.json`: negli
@@ -5320,6 +5319,81 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   Telegram spento (D-03) l'avviso al titolare non si accoda, come tutti i messaggi del Go.
 - EME-01, EME-02, EME-14 ed EME-21 finite; EME-22 in `vociDivise` fino alle righe d'audit delle righe (182–184) e al
   controllo della 189.
+
+## Registro di emergenza: riga libera e numerazione (slice 182, EME-05, EME-07, EME-11, EME-22 in parte)
+
+- **Scrittura** (`internal/emergenza/righe.go`, `Registro.Registra`): `create_entry/5` di una riga libera già letta con
+  `LeggiRiga`. **Una sola istruzione**, come `@insert_entry`:
+
+  ```sql
+  INSERT INTO righe_emergenza (evento_emergenza_id, anno_documento, numero, descrizione, lordo_centesimi, aliquota_iva,
+    imponibile_centesimi, iva_centesimi, pagamento, nome_cliente, busta_id, attore, creato_il, giro_addebito)
+  SELECT ?, ?, COALESCE(MAX(numero), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+         (SELECT COUNT(*) FROM righe_emergenza AS fatto JOIN righe_emergenza AS annullo ON annullo.storno_di_id = fatto.id
+          WHERE fatto.busta_id = ? AND fatto.storno_di_id IS NULL)
+  FROM righe_emergenza WHERE anno_documento = ?
+  HAVING EXISTS (SELECT 1 FROM eventi_emergenza WHERE id = ? AND chiuso_il IS NULL)
+  RETURNING id, numero
+  ```
+
+  Il numero è il massimo **dell'anno** più uno (continua da un evento all'altro, riparte da 1 ogni anno); l'anno è quello
+  **di Roma** al momento della scrittura (`AnnoDocumento` sull'orologio del negozio: alle 00:01 del 1° gennaio, ancora
+  31 dicembre in UTC, è già l'anno nuovo). Transazione `IMMEDIATE` (la connessione di scrittura): nessun altro scrittore
+  fra il `MAX` e l'`INSERT` (`TestRigheInGara`: 20 scritture, numeri 1–20). Il giro di addebito è contato nella stessa
+  istruzione come lo standalone; la riga libera non ha busta (`NULL`) e il conto è 0: la busta arriva con la 183. Se
+  l'istruzione non scrive, il perché si legge **dopo**: `ErrNonAperto` (evento chiuso) o `ErrEventoNonTrovato`; un
+  errore dell'istruzione è `ErrRigaNonRegistrata` (`write_refused`). Un rifiuto non consuma numeri.
+  `emergency.entry_create` (risorsa `emergency_entry`) nella stessa transazione con `emergency_event_id`,
+  `document_year`, `number`, `gross_cents`, `vat_rate_percent`, `payment_method`, `repair_id` (null): mai cliente né
+  descrizione; se la riga d'audit non si scrive non si scrive niente e la pagina dà 500 (lo standalone solleva).
+- **Pagina** (`internal/web/emergenza.go`, `pagine/emergenza.html`): con l'evento aperto la sezione «➕ Aggiungi riga»
+  dopo i documenti. Le modalità sono link `?modo=` (D-179) e **ognuna compare solo con la sua rotta**, come i link dei
+  documenti: oggi solo «✏ Libera» (attiva) con il pannello «Vendita generica, non legata a una riparazione.»; «📷 QR rip.»
+  e «🔎 Ricerca» compaiono, prima di «✏ Libera», quando la 183 registra **`patternQREmergenza`** (`POST
+  /emergenza/{id}/qr`) e **`patternScegliEmergenza`** (`POST /emergenza/{id}/scegli`): la 183 usa proprio queste
+  costanti o cambia la pagina. Il parametro `?modo=` per ora non cambia niente. Il modulo: Descrizione *, Importo lordo
+  € * (`inputmode="decimal"`), IVA %, Pagamento, Cliente (opz.), «➕ Registra riga», con gli id e i nomi dello standalone
+  (`entry_description`, `entry[description]`…).
+- **`POST /emergenza/{id}/righe`** (tutto il personale, nella tabella dei permessi): `entry[…]` letti con l'ultimo
+  valore (Plug); senza nessun campo `entry[…]` torna alla pagina senza fare niente (`save` senza `entry`). **Busta,
+  numero, anno, evento, autore, imponibile e IVA non si leggono mai dal modulo**: `busta_id`, `entry[repair_id]`,
+  `entry[gross_cents]` e gli altri si ignorano (scelte tecniche 2 e 11: i soli centesimi danno «Importo obbligatorio.»).
+  Esiti: errori dei campi → la pagina dell'evento (200) con i valori mandati e l'errore sotto il campo, le tendine con
+  l'opzione uguale al valore mandato (nessuna per un valore forgiato, come `options_for_select`); scritta → redirect alla
+  pagina dell'evento con «Riga #N registrata.» e il modulo vuoto; evento chiuso → la pagina dell'evento con «L'evento è
+  chiuso: non accetta altre righe.» (e senza modulo); evento che non c'è o id che non è un intero positivo → l'indice con
+  «Evento d'emergenza non trovato.» (come la pagina dello standalone); errore dell'istruzione → la pagina con «Riga non
+  registrata.» e il modulo pieno.
+- **Lo zero**: lo standalone mette «Deve essere maggiore di 0.» sul campo `gross_cents`, che il modulo non disegna
+  (`<.input>` mostra solo gli errori del suo campo): chi usa la pagina vede il modulo tornare con i valori e **nessun
+  errore**. Il Go copia questo (ragionato dal sorgente, misurato dal banco browser in `zero.errori`, uguale nelle due
+  app). Lo zero silenzioso è la **voce 42** di `docs/domande-aperte.md`.
+- **Importo forgiato in centesimi:** un modulo con il solo `entry[gross_cents]` dà «Importo obbligatorio.» (lo standalone
+  lo accetterebbe). Decisione del coordinatore (09/12): succede solo con una richiesta costruita a mano, nessuna D.
+- **Doppione della busta:** nell'istruzione il giro di addebito c'è già (provato in `TestGiroDiAddebito` con la scrittura
+  interna e una busta), ma il riconoscimento del doppione (codice 2067 sulla colonna `righe_emergenza.busta_id` →
+  «Riparazione già in registro emergenza.») arriva con la 183, insieme alla busta: oggi un secondo addebito vivo darebbe
+  «Riga non registrata.», e nessuna pagina può ancora mandare una busta.
+- **Differenze minime** (da confermare dal coordinatore): un modulo sbagliato mandato su un evento chiuso nel frattempo
+  mostra «L'evento è chiuso: non accetta altre righe.» (nello standalone, sulla pagina vecchia, prima gli errori dei
+  campi e poi lo stesso messaggio); dopo un errore dei campi l'indirizzo è `/emergenza/<id>/righe` (una POST, come
+  l'apertura della 181).
+- **Banco:** scenario browser `emergenza-riga` (IN_FONDO; ogni vista apre il suo evento con un motivo scritto e lo chiude):
+  la sezione e il modulo, un importo non valido («12,345») con i valori ripresentati, lo zero, una riga con la virgola
+  («12,20», 10%, POS, cliente) e una col punto («7.5», 4%), riga, conteggio, totale, modulo vuoto. Il numero si confronta
+  fra le app (`virgola.messaggio`, `punto.messaggio`); con i dati della catena (righe 1 e 2 dell'anno, scritte dallo
+  standalone e importate uguali) sono #3/#4 al telefono e #5/#6 al PC (`atteso_dati`): valgono solo se la catena e il
+  giro del browser cadono nello stesso anno di Roma (un banco a cavallo di Capodanno ripartirebbe da #1). Pagamento e ore non si guardano.
+  `conPuliziaEmergenza` avvolge `emergenza-evento` ed `emergenza-riga`: se l'indice del titolare ha ancora
+  `#emergency-close-form`, chiude l'evento e scrive in `uscita.errori` «… (pulizia): evento d'emergenza rimasto aperto,
+  chiuso dalla pulizia». Gli scenari IN_FONDO ricevono `uscita`. Scenario HTTP `emergenza-evento-avviso` (Go con
+  Telegram, D-03): con l'evento aperto dal dipendente, i POST forgiati (aliquota 7 e pagamento «carta» → «Valore non
+  ammesso.», i soli `gross_cents`, lo zero, `busta_id`/`entry[repair_id]`/numero/anno/centesimi forgiati ignorati: «Riga
+  #3 registrata.», IVA 2,20 €); dopo la chiusura una riga rifiutata («è chiuso») e un evento inesistente. `{location}`
+  dove si segue un redirect; i POST restano su `/emergenza/2` (l'evento che lo scenario apre: il banco non ha un
+  segnaposto per l'id dentro un percorso dopo una pagina 200), come i GET con le sole attese sull'id.
+- EME-05, EME-07, EME-11 in `vociDivise` fino alle slice della busta (183), dello storno e dell'eliminazione (184); EME-04,
+  EME-22 ed EME-23 con le note aggiornate.
 
 ## Configurazione della macchina
 

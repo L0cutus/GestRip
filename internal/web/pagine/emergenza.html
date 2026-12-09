@@ -45,8 +45,9 @@ e «🔒 Chiudi evento» nel riquadro dell'evento aperto, solo per il titolare, 
 {{end}}</ul>
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}
-{{/* Il dettaglio di un evento (slice 180, EME-04), come EmergencyLive :show dello standalone, in sola lettura: i moduli
-delle righe (storno, eliminazione, «➕ Aggiungi riga») arrivano dalla 182. Il pagamento con le parole del modulo (D-175).
+{{/* Il dettaglio di un evento (slice 180, EME-04), come EmergencyLive :show dello standalone. Dalla 182 (EME-05) la
+sezione «➕ Aggiungi riga» con l'evento aperto: le modalità come link ?modo= (D-179, ognuna solo con la sua rotta: oggi
+«✏ Libera»), il pannello e il modulo con gli errori sotto i campi; storno ed eliminazione dalla 184. Il pagamento con le parole del modulo (D-175).
 I pulsanti della ricevuta e la sezione dei documenti solo con le loro rotte (185–188); la ricevuta anche a evento chiuso
 (D-176). Riceve datiEventoEmergenza. */}}
 {{define "emergenza_evento"}}{{template "testa" .}}<main class="gs-page">
@@ -74,6 +75,35 @@ I pulsanti della ricevuta e la sezione dei documenti solo con le loro rotte (185
 <h2>📦 Documenti dell'evento</h2>
 <div class="emergenza-documenti">{{with .Pacchetto}}<a id="emergency-package" href="{{.}}?download=1" class="pulsante emergenza-pulsante">📦 Pacchetto completo (firma)</a> <a id="emergency-package-share" href="{{.}}?download=1" data-share-pdf="{{.}}" class="pulsante-contorno">📲 Pacchetto: Condividi / Stampa</a> {{end}}{{with .Riepilogo}}<a id="emergency-summary" href="{{.}}" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="{{.}}?download=1" data-share-pdf="{{.}}" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> {{end}}{{with .CSV}}<a id="emergency-csv" href="{{.}}" class="pulsante-contorno">⬇ Solo CSV</a>{{end}}</div>
 {{if .Pacchetto}}<p class="sotto">Il pacchetto è un PDF con il CSV allegato: scaricalo, firmalo (firma digitale + marca temporale) e trasmettilo. Il CSV da solo serve per caricare i corrispettivi sul portale AdE.</p>
+{{end}}</section>
+{{end}}{{with .Aggiungi}}<section id="emergency-add" class="emergenza-aggiungi">
+<h2>➕ Aggiungi riga</h2>
+<div class="emergenza-modi">{{range .Modi}}<a id="emergency-mode-{{.Modo}}" href="{{.Indirizzo}}" class="emergenza-modo{{if .Attivo}} emergenza-modo-attivo{{end}}">{{.Etichetta}}</a>{{end}}</div>
+<div id="emergency-panel-libera" class="riquadro"><p class="sotto">{{.Pannello}}</p></div>
+{{with .Modulo}}<form id="emergency-entry-form" action="{{$.Dati.Aggiungi.Azione}}" method="post" class="riquadro emergenza-modulo-riga" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<div class="fieldset">
+<label for="entry_description"><span class="label">Descrizione *</span>
+<input type="text" id="entry_description" name="entry[description]" value="{{.Descrizione}}"></label>
+{{template "erroriCampo" .ErroriDescrizione}}</div>
+<div class="fieldset">
+<label for="entry_gross_euros"><span class="label">Importo lordo € *</span>
+<input type="text" id="entry_gross_euros" name="entry[gross_euros]" inputmode="decimal" value="{{.Importo}}"></label>
+{{template "erroriCampo" .ErroriImporto}}</div>
+<div class="fieldset">
+<label for="entry_vat_rate_percent"><span class="label">IVA %</span>
+<select id="entry_vat_rate_percent" name="entry[vat_rate_percent]">{{range .Aliquote}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>{{end}}</select></label>
+{{template "erroriCampo" .ErroriAliquota}}</div>
+<div class="fieldset">
+<label for="entry_payment_method"><span class="label">Pagamento</span>
+<select id="entry_payment_method" name="entry[payment_method]">{{range .Pagamenti}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>{{end}}</select></label>
+{{template "erroriCampo" .ErroriPagamento}}</div>
+<div class="fieldset">
+<label for="entry_customer_name"><span class="label">Cliente (opz.)</span>
+<input type="text" id="entry_customer_name" name="entry[customer_name]" value="{{.Cliente}}"></label>
+{{template "erroriCampo" .ErroriCliente}}</div>
+<button type="submit" class="emergenza-pulsante emergenza-registra-pulsante">➕ Registra riga</button>
+</form>
 {{end}}</section>
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}

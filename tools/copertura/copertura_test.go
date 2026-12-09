@@ -309,7 +309,7 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 // Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. OPS-27 è
 // divisa fra la T4.13 (166) e la T5, ADM-07 fra la 170 e la T5, EME-05 ed EME-23 fra la 179 e le slice dopo della
 // T4.14, EME-03 ed EME-04 fra la 180 e le slice dopo, EME-22 fra la 181 e le slice dopo (EME-01 ed EME-21 finite nella
-// 181); VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
+// 181), EME-07 ed EME-11 fra la 182 e le slice 183–184; VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
 // 162-164, tolta nella 167) e ADM-05 (170 e 171, tolta nella 171) non lo sono più.
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
@@ -337,15 +337,22 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	_, a05 := vecchie["ADM-05"]
 	_, e01 := vecchie["EME-01"]
 	_, e21 := vecchie["EME-21"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || e01 || e21 || len(vecchie) != 9 {
-		t.Errorf("voci divise dopo la 181: %v (OPS-27, ADM-07, ADM-23, CLI-54, EME-03, EME-04, EME-05, EME-22, EME-23)", vecchie)
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || e01 || e21 || len(vecchie) != 11 {
+		t.Errorf("voci divise dopo la 182: %v (OPS-27, ADM-07, ADM-23, CLI-54, EME-03, EME-04, EME-05, EME-07, EME-11, EME-22, EME-23)", vecchie)
 	}
-	// EME-05 ed EME-23 (slice 179, piano T4.14): le regole pure fatte, pagine, scritture e documenti nelle slice dopo.
-	if n := vecchie["EME-05"]; !strings.Contains(n, "179") || !strings.Contains(n, "resto nelle slice 181") {
-		t.Errorf("EME-05 non è fra le voci divise della 179: %q", n)
+	// EME-05 ed EME-23 (slice 179, piano T4.14): le regole pure fatte; la riga libera nella 182; la busta (183) e i
+	// documenti dopo.
+	if n := vecchie["EME-05"]; !strings.Contains(n, "179") || !strings.Contains(n, "182") || !strings.Contains(n, "183") {
+		t.Errorf("EME-05 non è fra le voci divise della 179 e della 182: %q", n)
 	}
-	if n := vecchie["EME-23"]; !strings.Contains(n, "179") || !strings.Contains(n, "(180)") || !strings.Contains(n, "resto nelle slice 181") {
+	if n := vecchie["EME-23"]; !strings.Contains(n, "179") || !strings.Contains(n, "180, 182") || !strings.Contains(n, "185–187") {
 		t.Errorf("EME-23 non è fra le voci divise della 179 e della 180: %q", n)
+	}
+	// EME-07 ed EME-11 (slice 182): le righe fatte, storni, eliminazione e scansione nelle slice 183–184.
+	for _, id := range []string{"EME-07", "EME-11"} {
+		if n := vecchie[id]; !strings.Contains(n, "(182") || !strings.Contains(n, "184") {
+			t.Errorf("%s non è fra le voci divise della 182: %q", id, n)
+		}
 	}
 	// EME-03 ed EME-04 (slice 180): le pagine in lettura; il resto nelle slice dopo.
 	for id, dopo := range map[string]string{"EME-03": "185", "EME-04": "182"} {
@@ -353,8 +360,9 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 			t.Errorf("%s non è fra le voci divise della 180: %q", id, n)
 		}
 	}
-	// EME-22 (slice 181): le due righe dell'evento; quelle delle righe nelle slice 182–184, il controllo nella 189.
-	if n := vecchie["EME-22"]; !strings.Contains(n, "(181)") || !strings.Contains(n, "182") || !strings.Contains(n, "189") {
+	// EME-22 (slice 181 e 182): le due righe dell'evento e quella della riga; le altre nelle slice 183–184, il controllo
+	// nella 189.
+	if n := vecchie["EME-22"]; !strings.Contains(n, "(181)") || !strings.Contains(n, "(182)") || !strings.Contains(n, "189") {
 		t.Errorf("EME-22 non è fra le voci divise della 181: %q", n)
 	}
 	// ADM-23 e CLI-54 (slice 175, incongruenza 4 e domanda D del piano T4.15): la stessa pagina /privacy, fatta

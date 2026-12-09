@@ -564,6 +564,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    il registro non si legge); in lista, da fare con la T5 o quando capita una slice che tocca il guscio.
    **Coordinatore, 09/12/2026: raccomandazione accettata** (decisione tecnica): le due pagine del backup si esentano;
    si fa nella 189 (chiusura tecnica della T4.14).
+42. **Importo zero nel registro di emergenza: nessun errore visibile (slice 182, 09/12/2026).** Nello standalone «0» o
+   «0,00» passano la forma e cadono su «Deve essere maggiore di 0.» sul campo dei centesimi (`gross_cents`), che il
+   modulo non disegna: chi scrive 0 non vede nessun messaggio e la riga non si scrive. Il Go copia (coordinatore,
+   09/12). **Raccomandazione:** mostrare l'errore sotto l'importo (sarebbe una D di Stefano); la porta il coordinatore.
 
 ## Note per lo standalone
 

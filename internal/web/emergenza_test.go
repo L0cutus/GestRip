@@ -43,6 +43,9 @@ func (emergenzaFinta) Apri(context.Context, emergenza.Evento, audit.Contesto, bo
 func (emergenzaFinta) Chiudi(context.Context, int64, audit.Contesto) error {
 	return emergenza.ErrEventoNonTrovato
 }
+func (emergenzaFinta) Registra(context.Context, int64, emergenza.Riga, audit.Contesto) (emergenza.RigaScritta, error) {
+	return emergenza.RigaScritta{}, emergenza.ErrEventoNonTrovato
+}
 
 // emergenzaContata è il registro vero che conta le letture dell'evento corrente (quelle del banner) e può guastarsi.
 type emergenzaContata struct {
@@ -353,8 +356,8 @@ func TestEmergenzaDettaglio(t *testing.T) {
 }
 
 // inventario: EME-04
-// Un evento aperto senza righe: «APERTO», niente matricola, «📭 Nessuna riga registrata.» con le tre modalità; niente
-// conteggio né totale; il banner porta proprio a questo evento.
+// Un evento aperto senza righe: «APERTO», niente matricola, «📭 Nessuna riga registrata.» con le tre modalità e poi la
+// sezione «➕ Aggiungi riga» (slice 182); niente conteggio né totale; il banner porta proprio a questo evento.
 func TestEmergenzaDettaglioSenzaRighe(t *testing.T) {
 	p := facciaConEmergenza(t, nil)
 	ev := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Billy non disponibile", nil)
@@ -368,7 +371,7 @@ func TestEmergenzaDettaglioSenzaRighe(t *testing.T) {
 <p><strong>Nessuna riga registrata.</strong></p>
 <p class="sotto">Quando arriva un cliente, registra qui l'incasso scegliendo una delle tre modalità: <em>📷 QR busta</em> se è una riparazione già nel sistema · <em>🔎 Ricerca</em> se non hai il QR a portata · <em>✏ Vendita libera</em> per cinturini, batterie e altro.</p>
 </div>
-</main>`)
+`+sezioneRigaAttesa(sid(ev)))
 	nonContiene(t, "vuoto", r.corpo, "Matricola", `id="emergency-count"`, `id="emergency-total"`, `id="emergency-entries"`)
 }
 

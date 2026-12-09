@@ -7870,8 +7870,11 @@ async function garanziaPubblicaPassi(page, {base, app, vista, dati}, o, tokens) 
 // già un evento aperto…»); l'indice con il riquadro e «🔒 Chiudi evento»; il dipendente vede il riquadro e il banner ma non
 // «🔒 Chiudi evento»; la chiusura del titolare (la conferma: D-177), l'indice senza banner con il modulo di nuovo e
 // l'evento nello storico, la home senza banner. Gli id non si guardano (fra i dati e il database vuoto cambiano), né le ore.
-// Le righe emergency.event_open ed emergency.event_close si contano prima e dopo: una per vista.
-async function emergenzaEvento(page, {base, app, vista, credDipendente}, o) {
+// Le righe emergency.event_open ed emergency.event_close si contano prima e dopo: una per vista. Se lo scenario cade con
+// l'evento ancora aperto, la pulizia (conPuliziaEmergenza, slice 182) lo chiude e lo scrive fra gli errori.
+const emergenzaEvento = (page, a, o) => conPuliziaEmergenza('emergenza-evento', emergenzaEventoPassi, page, a, o);
+
+async function emergenzaEventoPassi(page, {base, app, vista, credDipendente}, o) {
   page.__app = app;
   const vai = async (p, indirizzo) => {
     await p.goto(`${base}${indirizzo}`);
@@ -7989,6 +7992,165 @@ async function emergenzaEvento(page, {base, app, vista, credDipendente}, o) {
   for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
 }
 
+// conPuliziaEmergenza fa girare uno scenario che apre un evento d'emergenza e poi, comunque sia andato, guarda l'indice del
+// titolare: se c'è ancora «🔒 Chiudi evento» (#emergency-close-form) l'evento è rimasto aperto, e il banner sporcherebbe
+// tutti gli scenari dopo. Allora lo chiude (la conferma accettata) e scrive in uscita.errori che ha fatto una pulizia
+// (slice 182): lo scenario è comunque rosso. Un guasto della pulizia stessa è un errore anche lui, mai un'eccezione che
+// copre quella dello scenario.
+async function conPuliziaEmergenza(nome, passi, page, a, o) {
+  try {
+    await passi(page, a, o);
+  } finally {
+    const {base, app, vista, uscita} = a;
+    try {
+      await page.goto(`${base}/emergenza`);
+      await pronta(page, app);
+      if (await page.locator('#emergency-close-form').count()) {
+        const accetta = d => d.accept();
+        page.on('dialog', accetta);
+        try {
+          await page.locator('#emergency-close-form button').click();
+          await page.waitForFunction(() => !!document.body && document.body.innerText.includes("Evento d'emergenza chiuso."));
+        } finally {
+          page.off('dialog', accetta);
+        }
+        uscita.errori.push(`${nome} ${vista} ${app} (pulizia): evento d'emergenza rimasto aperto, chiuso dalla pulizia`);
+      }
+    } catch (e) {
+      uscita.errori.push(`${nome} ${vista} ${app} (pulizia): ${e && e.name}: ${String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>')}`);
+    }
+  }
+}
+
+// emergenza-riga (slice 182): la riga libera del registro di emergenza (EME-05, EME-07, EME-11, EME-22), nelle due app.
+// Gira IN_FONDO dopo emergenza-evento, prima il telefono e poi il PC, e ogni vista apre il SUO evento (motivo scritto,
+// niente D-178) e lo CHIUDE alla fine; se cade a metà la pulizia lo chiude e lo dice. Per vista: la sezione «➕ Aggiungi
+// riga» (titolo, «✏ Libera» e il suo pannello, etichette, campi, tastiera decimale, opzioni, pulsante, valori vuoti); un
+// importo non valido («12,345») con i valori ripresentati e l'errore sotto il campo, nessuna riga; lo zero (l'errore dello
+// standalone è sul campo dei centesimi, che il modulo non mostra: si misura cosa si vede); una riga con la virgola
+// («12,20» al 10%, POS, con il cliente) e una col punto («7.5» al 4%), «Riga #N registrata.», riga, conteggio, totale e
+// modulo di nuovo vuoto. Il numero della riga è quello dell'anno (dopo le righe della catena, con i dati): si confronta fra
+// le due app, e numeri.consecutivi dice che il secondo è il primo più uno. Non si guardano id, ore e pagamento (D-175).
+const emergenzaRiga = (page, a, o) => conPuliziaEmergenza('emergenza-riga', emergenzaRigaPassi, page, a, o);
+
+async function emergenzaRigaPassi(page, {base, app}, o) {
+  page.__app = app;
+  const vai = async indirizzo => {
+    await page.goto(`${base}${indirizzo}`);
+    await pronta(page, app);
+  };
+  const conConferma = async (pulsante, testi) => {
+    const accetta = d => d.accept();
+    page.on('dialog', accetta);
+    try {
+      await pulsante.click();
+      await page.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+      await pronta(page, app);
+    } finally {
+      page.off('dialog', accetta);
+    }
+  };
+  const modulo = '#emergency-entry-form';
+  const erroriCampi = () => leggi(page, `${modulo} p.field-error, ${modulo} p.text-error`);
+  const valori = async () => JSON.stringify(await Promise.all(['#entry_description', '#entry_gross_euros', '#entry_vat_rate_percent',
+    '#entry_payment_method', '#entry_customer_name'].map(sel => page.locator(sel).inputValue())));
+  const quante = async () => String(await page.locator('#emergency-entries > li').count());
+  const compila = async (descrizione, importo, aliquota, pagamento, cliente) => {
+    await page.locator('#entry_description').fill(descrizione);
+    await page.locator('#entry_gross_euros').fill(importo);
+    await page.locator('#entry_vat_rate_percent').selectOption(aliquota);
+    await page.locator('#entry_payment_method').selectOption(pagamento);
+    await page.locator('#entry_customer_name').fill(cliente);
+  };
+  // Il modulo mandato: nel Go una pagina nuova, nello standalone un evento LiveView (finito quando il modulo non ha più
+  // phx-submit-loading). Poi, se dati, si aspetta uno dei testi.
+  const registra = async testi => {
+    const pulsante = page.locator(`${modulo} button[type="submit"]`);
+    if (app === 'go') await Promise.all([page.waitForNavigation(), pulsante.click()]);
+    else {
+      // Come premiNeutro di vendite-correggi: prima la classe di LiveView (il timeout breve non è un errore), poi la
+      // risposta, la classe che se ne va.
+      await pulsante.click();
+      await page.locator(`${modulo}.phx-submit-loading`).waitFor({state: 'attached', timeout: 2000}).catch(() => {});
+      await page.locator(`${modulo}.phx-submit-loading`).waitFor({state: 'detached'});
+    }
+    if (testi) await page.waitForFunction(tt => !!document.body && tt.some(t => document.body.innerText.includes(t)), testi);
+    await pronta(page, app);
+  };
+  // L'esito con il numero tolto, e il numero.
+  const esito = m => m.replace(/#\d+/, '#<n>');
+  const numero = m => Number((m.match(/#(\d+)/) || [null, NaN])[1]);
+  const ultima = async sel => testo(await page.locator(`#emergency-entries > li`).last().locator(sel).innerText());
+  const azioni = ['emergency.event_open', 'emergency.entry_create', 'emergency.event_close'];
+  const registro = {};
+  for (const a of azioni) registro[a] = await contaRegistro(page, base, a);
+  fa('apertura');
+  await vai('/emergenza');
+  await page.locator('#event_reason').fill('Guasto banco 182');
+  await conConferma(page.locator('#emergency-open-form button'), ["Evento d'emergenza aperto.", 'Esiste già un evento aperto']);
+  o['apertura.messaggio'] = await messaggio(page);
+  fa('pagina');
+  o['pagina.titolo'] = testo(await page.locator('#emergency-entry-form').locator('xpath=ancestor::section[1]').locator('h2').first().innerText());
+  o['pagina.libera'] = testo(await page.locator('#emergency-mode-libera').innerText());
+  o['pagina.pannello'] = testo(await page.locator('#emergency-panel-libera').innerText());
+  o['pagina.etichette'] = (await page.locator(`${modulo} label .label`).evaluateAll(l => l.map(x => x.innerText.trim()))).join(' | ');
+  o['pagina.campi'] = (await page.locator(`${modulo} input:not([type="hidden"]), ${modulo} select`).evaluateAll(l => l.map(x => `${x.id}=${x.name}:${x.type}`))).join(' | ');
+  o['pagina.tastiera'] = String(await page.locator('#entry_gross_euros').getAttribute('inputmode'));
+  const opzioni = sel => page.locator(`${sel} option`).evaluateAll(l => l.map(x => `${x.value}=${x.innerText.trim()}`).join(' | '));
+  o['pagina.aliquote'] = await opzioni('#entry_vat_rate_percent');
+  o['pagina.pagamenti'] = await opzioni('#entry_payment_method');
+  o['pagina.pulsante'] = testo(await page.locator(`${modulo} button[type="submit"]`).innerText());
+  o['pagina.valori'] = await valori();
+  o['pagina.righe'] = await quante();
+  fa('rifiuto');
+  await compila('Cinturino banco 182', '12,345', '10', 'pos', 'Cliente Banco');
+  await registra(['Importo non valido.']);
+  o['rifiuto.errori'] = await erroriCampi();
+  o['rifiuto.valori'] = await valori();
+  o['rifiuto.errore'] = await errore(page);
+  o['rifiuto.righe'] = await quante();
+  fa('zero');
+  await compila('Cinturino banco 182', '0', '22', 'bonifico', '');
+  await registra(null);
+  o['zero.errori'] = await erroriCampi();
+  o['zero.valori'] = await valori();
+  o['zero.errore'] = await errore(page);
+  o['zero.righe'] = await quante();
+  fa('virgola');
+  await compila('Cinturino banco 182', '12,20', '10', 'pos', 'Cliente Banco');
+  await registra(['registrata.', 'Riga non registrata.', "L'evento è chiuso"]);
+  const primo = await messaggio(page);
+  o['virgola.messaggio'] = primo;
+  o['virgola.esito'] = esito(primo);
+  o['virgola.importo'] = await ultima('[id$="-amount"]');
+  o['virgola.descrizione'] = await ultima('[id$="-description"]');
+  o['virgola.cliente'] = await ultima('[id$="-customer"]');
+  o['virgola.iva'] = await ultima('[id$="-vat"]');
+  o['virgola.conteggio'] = testo(await page.locator('#emergency-count').innerText());
+  o['virgola.totale'] = testo(await page.locator('#emergency-total').innerText());
+  o['virgola.valori'] = await valori();
+  fa('punto');
+  await compila('Batteria banco 182', '7.5', '4', 'contanti', '');
+  await registra(null);
+  await page.waitForFunction(([sel, prima]) => [...document.querySelectorAll(sel)].some(x => x.innerText.includes('registrata.') &&
+    !x.innerText.includes(prima)), [SEL_INFO, primo]);
+  const secondo = await messaggio(page);
+  o['punto.messaggio'] = secondo;
+  o['punto.esito'] = esito(secondo);
+  o['punto.importo'] = await ultima('[id$="-amount"]');
+  o['punto.iva'] = await ultima('[id$="-vat"]');
+  o['punto.conteggio'] = testo(await page.locator('#emergency-count').innerText());
+  o['punto.totale'] = testo(await page.locator('#emergency-total').innerText());
+  o['numeri.consecutivi'] = numero(secondo) === numero(primo) + 1 ? 'sì' : `no (${numero(primo)}, ${numero(secondo)})`;
+  fa('chiusura');
+  await vai('/emergenza');
+  await conConferma(page.locator('#emergency-close-form button'), ["Evento d'emergenza chiuso.", 'già chiuso', 'non trovato', 'Solo il titolare']);
+  o['chiusura.messaggio'] = await messaggio(page);
+  o['chiusura.aperto'] = String(await page.locator('#emergency-open').count());
+  fa('registro');
+  for (const a of azioni) o[`registro.${a.replace(/[._]/g, '-')}`] = String((await contaRegistro(page, base, a)) - registro[a]);
+}
+
 const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, tentativi, 'firma-riquadro': firma, 'pannello-qr': qrPannello,
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto, 'garanzia-pubblica': garanziaPubblica,
@@ -7997,7 +8159,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
-  'messaggio-cliente': null, 'raccolta-esclusioni': null, 'emergenza-evento': null, 'domanda-foto': null, 'colori-barra': null};
+  'messaggio-cliente': null, 'raccolta-esclusioni': null, 'emergenza-evento': null, 'emergenza-riga': null, 'domanda-foto': null, 'colori-barra': null};
 
 // SUL_GO_CON_INDIRIZZO sono gli scenari che, con i dati, sul Go girano sul Go con il canale Telegram acceso (slice 074b,
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
@@ -8010,11 +8172,11 @@ const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'ven
 // nell'ordine dei nomi: dettato-clip, dettato-lotto (slice 113), dettato-microfono (slice 110) e dettato-nuova (slice 108) dopo assistente-salva, che
 // lascia le due app sul modello finto e sul trascrittore finto; poi messaggio-cliente e raccolta-esclusioni (slice 114), che
 // cancella dettati e ricarica il lotto dopo dettato-lotto. emergenza-evento (slice 181) apre e chiude un evento d'emergenza per
-// vista: l'evento aperto mette il banner su tutte le pagine, e uno rimasto aperto per un errore toccherebbe solo gli scenari
-// IN_FONDO dopo di lui.
+// vista: l'evento aperto mette il banner su tutte le pagine, e uno rimasto aperto per un errore lo chiude la pulizia
+// (conPuliziaEmergenza, slice 182). emergenza-riga (slice 182) fa lo stesso, con le righe libere.
 const IN_FONDO = {'assistente-salva': assistente, 'dettato-clip': dettatoClip, 'dettato-lotto': dettatoLotto, 'dettato-microfono': dettatoMicrofono,
   'dettato-nuova': dettatoNuova, 'messaggio-cliente': messaggioCliente, 'raccolta-esclusioni': raccoltaEsclusioni,
-  'emergenza-evento': emergenzaEvento, 'domanda-foto': domandaFoto, 'colori-barra': coloriBarra};
+  'emergenza-evento': emergenzaEvento, 'emergenza-riga': emergenzaRiga, 'domanda-foto': domandaFoto, 'colori-barra': coloriBarra};
 // ULTIMI girano dopo tutti gli altri scenari IN_FONDO, in quest'ordine: domanda-foto lascia nel Go buste che lo standalone
 // non ha; colori-barra (slice 172) salva i colori della barra, che il banco toglie dopo il browser (aspetto.go).
 const ULTIMI = ['domanda-foto', 'colori-barra'];
@@ -8039,7 +8201,7 @@ async function inFondo(s, app, nomeApp, dati, cred, credDipendente, uscita) {
         const page = await ctx.newPage();
         fa('inizio');
         try {
-          await IN_FONDO[s](page, {base, app: nomeApp, vista, dati, cred, credDipendente}, o);
+          await IN_FONDO[s](page, {base, app: nomeApp, vista, dati, cred, credDipendente, uscita}, o);
         } catch (e) {
           const riga = String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>');
           uscita.errori.push(`${s} ${vista} ${nomeApp} (fase ${fase}): ${e && e.name}: ${riga}`);
