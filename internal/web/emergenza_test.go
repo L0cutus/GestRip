@@ -1,0 +1,563 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/buste"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/emergenza"
+	"github.com/L0cutus/gestrip/internal/media"
+	"github.com/L0cutus/gestrip/internal/ratelimit"
+)
+
+// Le pagine del registro di emergenza in sola lettura e il banner (slice 180, EME-01, EME-03, EME-04, EME-21), come
+// EmergencyLive :index e :show, Layouts.emergency_banner/1 e il pipeline :emergency_banner dello standalone a
+// go-baseline, senza LiveView e senza moduli (apertura e chiusura nella 181, righe nella 182). Tutti i dati sono
+// inventati.
+
+// emergenzaFinta è il registro vuoto delle prove che non guardano il registro.
+type emergenzaFinta struct{}
+
+func (emergenzaFinta) EventoCorrente(context.Context) (*emergenza.EventoSalvato, error) {
+	return nil, nil
+}
+func (emergenzaFinta) Storico(context.Context) ([]emergenza.EventoSalvato, error) { return nil, nil }
+func (emergenzaFinta) Evento(context.Context, int64) (emergenza.EventoSalvato, []emergenza.RigaSalvata, error) {
+	return emergenza.EventoSalvato{}, nil, emergenza.ErrEventoNonTrovato
+}
+
+// emergenzaContata è il registro vero che conta le letture dell'evento corrente (quelle del banner) e può guastarsi.
+type emergenzaContata struct {
+	*emergenza.Registro
+	letture int
+	guasto  bool
+}
+
+func (e *emergenzaContata) EventoCorrente(ctx context.Context) (*emergenza.EventoSalvato, error) {
+	e.letture++
+	if e.guasto {
+		return nil, errors.New("database guasto")
+	}
+	return e.Registro.EventoCorrente(ctx)
+}
+
+func (e *emergenzaContata) Storico(ctx context.Context) ([]emergenza.EventoSalvato, error) {
+	if e.guasto {
+		return nil, errors.New("database guasto")
+	}
+	return e.Registro.Storico(ctx)
+}
+
+type provaEmergenza struct {
+	h   http.Handler
+	pub http.Handler
+	d   *db.DB
+	o   *clock.Finto
+	b   *buste.Buste
+	dir string
+	reg *emergenzaContata
+}
+
+// facciaConEmergenza è la faccia interna (e quella pubblica) con un database vero, gli account di contiBase, il profilo
+// del negozio, le buste vere con l'archivio delle foto e il registro vero contato; extra aggiunge rotte alla faccia
+// interna.
+func facciaConEmergenza(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) provaEmergenza {
+	t.Helper()
+	dir := t.TempDir()
+	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Chiudi() })
+	o := clock.NuovoFinto(time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+	if _, err := d.Migra(context.Background(), o); err != nil {
+		t.Fatal(err)
+	}
+	inserisciConti(t, d, contiBase)
+	eseguiSQL(t, d, `INSERT INTO profilo_negozio (nome, condizioni_garanzia, creato_il, aggiornato_il) VALUES ('Bottega di Prova', '', ?, ?)`,
+		istanteHome, istanteHome)
+	archivio := media.Nuovo(media.CartellaDi(filepath.Join(dir, "gestrip.db")))
+	b := buste.Nuove(d, o).ConFoto(archivio, normalizzaQui{}).
+		ConMiniature(media.NuoveMiniature(archivio, media.MiniatureDi(filepath.Join(dir, "gestrip.db")), miniaturaQui{}))
+	reg := &emergenzaContata{Registro: emergenza.NuovoRegistro(d)}
+	dd := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, accounts.NuoviUtenti(d, o))
+	dd.Orologio, dd.Limiti, dd.Buste, dd.Audit, dd.Emergenza = o, ratelimit.Nuovo(o), b, audit.Nuovo(d, o), reg
+	h, _, err := costruisciInterna(dd, extra)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := Pubblica(dd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return provaEmergenza{h: h, pub: pub, d: d, o: o, b: b, dir: dir, reg: reg}
+}
+
+// bustaFirmata è una busta pronta con una foto e la firma di consegna: dà l'id della busta e quello della foto.
+func (p provaEmergenza) bustaFirmata(t *testing.T) (int64, int64) {
+	t.Helper()
+	id := bustaScheda(t, p.d, p.o, nil)
+	c := audit.Contesto{Attore: "titolare@esempio.it"}
+	if _, err := p.b.CambiaStato(context.Background(), id, "pronta", c); err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(p.dir, "in-foto.png")
+	if err := os.WriteFile(in, []byte(pngPixel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := p.b.AllegaFoto(context.Background(), id, []buste.Caricamento{{Percorso: in, NomeOriginale: "foto.png"}}, nil, c)
+	if err != nil || len(f) != 1 {
+		t.Fatalf("AllegaFoto: %v", err)
+	}
+	if err := p.b.CatturaFirma(context.Background(), strconv.FormatInt(id, 10), "data:image/png;base64,"+firmaPNG, "", c); err != nil {
+		t.Fatal(err)
+	}
+	return id, f[0].ID
+}
+
+func (p provaEmergenza) evento(t *testing.T, inizio string, fine any, motivo string, matricola any) int64 {
+	t.Helper()
+	r, err := p.d.Scrittura.Exec(`INSERT INTO eventi_emergenza (iniziato_il, chiuso_il, motivo, matricola_registratore, creato_il,
+		aggiornato_il) VALUES (?, ?, ?, ?, ?, ?)`, inizio, fine, motivo, matricola, inizio, inizio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := r.LastInsertId()
+	return id
+}
+
+func (p provaEmergenza) riga(t *testing.T, evento, numero int64, descrizione string, lordo int64, aliquota int, pagamento string,
+	cliente, stornoDi any, il string) int64 {
+	t.Helper()
+	imp, iva := emergenza.Scorpora(lordo, aliquota)
+	r, err := p.d.Scrittura.Exec(`INSERT INTO righe_emergenza (evento_emergenza_id, anno_documento, numero, descrizione,
+		lordo_centesimi, aliquota_iva, imponibile_centesimi, iva_centesimi, pagamento, nome_cliente, storno_di_id, creato_il)
+		VALUES (?, 2026, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, evento, numero, descrizione, lordo, aliquota, imp, iva, pagamento,
+		cliente, stornoDi, il)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := r.LastInsertId()
+	return id
+}
+
+// Le rotte dei documenti (185–188) come rotte di prova: le pagine mostrano i loro link solo quando ci sono.
+func rotteDocumentiEmergenza(f *facciaWeb, mux *http.ServeMux) {
+	for _, p := range []string{patternRicevutaEmergenza, patternRiepilogoEmergenza, patternPacchettoEmergenza, patternCSVEmergenza} {
+		f.rotta(mux, p, personale, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	}
+}
+
+const bannerAtteso = `<div id="emergency-banner" role="status" class="banner-emergenza">
+🚨 <strong>Registro d'Emergenza ATTIVO</strong>
+— il registratore telematico non è disponibile. Tutti gli incassi vanno registrati in
+emergenza.
+<a href="/emergenza/`
+
+const guidaEmergenza = `<details id="emergency-howto" class="emergenza-guida">
+<summary>❓ Come funziona</summary>
+<ol class="riquadro">
+<li><strong>Apri evento</strong> quando il registratore va in fermo (guasto, blackout, manutenzione…).</li>
+<li>Per ogni incasso scegli la modalità: <em>📷 QR busta</em>, <em>🔎 ricerca riparazione</em> oppure <em>✏ vendita libera</em>.</li>
+<li>Stampa la ricevuta A4 al cliente (📄 Ricevuta su ogni riga).</li>
+<li>A fine evento <strong>chiudi</strong>: scarica il <strong>pacchetto completo</strong> (PDF con il CSV allegato) da firmare e <strong>trasmetti i corrispettivi</strong> dal portale AdE → <em>Fatture e Corrispettivi → Corrispettivi → Procedure di emergenza</em>.</li>
+</ol>
+</details>`
+
+// inventario: EME-01, EME-03
+// L'indice senza eventi, per titolare e dipendente: titolo, frase, la guida, lo storico vuoto; niente riquadro
+// dell'evento aperto, niente moduli (apertura nella 181), niente banner; la voce «🚨 Registro Emergenza» nel menu.
+func TestEmergenzaIndiceVuoto(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
+		r := b.vai("GET", "/emergenza", nil, nil)
+		if r.codice != 200 {
+			t.Fatalf("%s: %d", nome, r.codice)
+		}
+		contiene(t, nome, r.corpo, "<title>Registro d&#39;Emergenza · Laboratorio</title>",
+			`<a href="/emergenza">🚨 Registro Emergenza</a>`,
+			`<main class="gs-page">`+"\n"+`<h1>🚨 Registro d'Emergenza</h1>`+"\n"+
+				`<p class="sotto">Da usare <strong>solo</strong> quando il registratore telematico non è disponibile. Registra qui i corrispettivi e ricordati di trasmetterli a fine evento.</p>`+"\n"+guidaEmergenza,
+			`<h2>Storico eventi chiusi</h2>`+"\n"+`<p id="emergency-history-empty" class="sotto">Nessun evento d'emergenza registrato.</p>`+"\n"+`</main>`)
+		nonContiene(t, nome, r.corpo, `id="emergency-open"`, `id="emergency-history"`, `id="emergency-banner"`, `action="/emergenza`,
+			"Chiudi evento", "Apri evento</button>")
+	}
+}
+
+// inventario: EME-01, EME-03, EME-21
+// L'indice con un evento aperto e tre chiusi: il riquadro «⚠ Evento aperto» in sola lettura (inizio a Roma, motivo e
+// matricola scappati, «📜 Vedi righe»), nessun «🔒 Chiudi evento» (181) nemmeno per il titolare; lo storico dal più
+// recente per inizio, con «inizio → fine» che porta al dettaglio e il motivo. «Pacchetto» e «CSV» compaiono solo con le
+// loro rotte (185 e 188). Il banner c'è e l'evento corrente si legge una volta sola per la pagina.
+func TestEmergenzaIndiceConEventi(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	vecchio := p.evento(t, "2026-10-01T08:00:00.000000Z", "2026-10-01T10:15:00.000000Z", "Guasto <inventato>", nil)
+	recente := p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Blackout di prova", "M-9")
+	aperto := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Registratore & stampante fermi", "MATR <1>")
+	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
+		p.reg.letture = 0
+		r := b.vai("GET", "/emergenza", nil, nil)
+		if r.codice != 200 || p.reg.letture != 1 {
+			t.Fatalf("%s: %d, %d letture dell'evento corrente", nome, r.codice, p.reg.letture)
+		}
+		contiene(t, nome, r.corpo, bannerAtteso+sid(aperto)+`" class="banner-emergenza-link">Apri registro →</a>`+"\n</div>",
+			guidaEmergenza+"\n"+`<section id="emergency-open" class="riquadro emergenza-aperto">
+<h2>⚠ Evento aperto</h2>
+<p><strong>Inizio:</strong> 02/12/2026 09:30<br><strong>Motivo:</strong> Registratore &amp; stampante fermi<span><br><strong>Matricola registratore:</strong> MATR &lt;1&gt;</span></p>
+<a href="/emergenza/`+sid(aperto)+`" class="pulsante emergenza-pulsante">📜 Vedi righe</a>
+</section>
+<h2>Storico eventi chiusi</h2>
+<ul id="emergency-history" class="emergenza-storico">
+<li id="emergency-event-`+sid(recente)+`" class="riquadro"><a href="/emergenza/`+sid(recente)+`" class="forte">20/11/2026 16:00 → 21/11/2026 08:30</a>
+<p class="sotto">Blackout di prova</p>
+</li>
+<li id="emergency-event-`+sid(vecchio)+`" class="riquadro"><a href="/emergenza/`+sid(vecchio)+`" class="forte">01/10/2026 10:00 → 01/10/2026 12:15</a>
+<p class="sotto">Guasto &lt;inventato&gt;</p>
+</li>
+</ul>
+</main>`)
+		nonContiene(t, nome, r.corpo, "Chiudi evento", "Pacchetto", "export.csv", `id="emergency-history-empty"`, "<form id=\"emergency")
+	}
+	// Con le rotte dei documenti: «Pacchetto» (?download=1) e «CSV» sotto ogni evento chiuso.
+	p = facciaConEmergenza(t, rotteDocumentiEmergenza)
+	chiuso := p.evento(t, "2026-10-01T08:00:00.000000Z", "2026-10-01T10:15:00.000000Z", "Guasto", nil)
+	r := dipendenteDentro(t, p.h).vai("GET", "/emergenza", nil, nil)
+	contiene(t, "con i documenti", r.corpo, `<p class="sotto">Guasto</p>
+<p class="emergenza-link"><a href="/emergenza/`+sid(chiuso)+`/pacchetto.pdf?download=1">Pacchetto</a> · <a href="/emergenza/`+sid(chiuso)+`/export.csv">CSV</a></p>
+</li>`)
+}
+
+// inventario: EME-04, EME-23
+// Il dettaglio di un evento chiuso: «🚨 Evento #N», inizio e «Fine: …» a Roma, motivo, matricola; le righe per numero
+// con «#N», «STORNO» sugli storni, l'ora HH:MM di Roma, l'importo con la virgola, la descrizione scappata, «👤 cliente»
+// solo se c'è, il pagamento con le parole del modulo (D-175), «IVA X% · importo»; il conteggio e il totale dei lordi
+// con gli storni. Senza le rotte dei documenti, niente «📦 Documenti dell'evento» e niente pulsanti di ricevuta; niente
+// moduli (storno ed eliminazione nella 182 e dopo). Uguale per titolare e dipendente.
+func TestEmergenzaDettaglio(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	ev := p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Blackout di prova", "M-9")
+	altro := p.evento(t, "2026-10-01T08:00:00.000000Z", "2026-10-01T10:15:00.000000Z", "Altro", nil)
+	p.riga(t, altro, 1, "Riga di un altro evento", 100, 22, "pos", nil, nil, "2026-10-01T08:10:00.000000Z")
+	seconda := p.riga(t, ev, 3, "Cinturino <pelle> & fibbia", 1220, 22, "pos", "Cliente Inventato", nil, "2026-11-20T16:05:00.000000Z")
+	prima := p.riga(t, ev, 2, "Batteria inventata", 3550, 10, "non_riscosso", nil, nil, "2026-11-20T15:10:00.000000Z")
+	storno := p.riga(t, ev, 4, "STORNO Batteria inventata", -3550, 10, "non_riscosso", nil, prima, "2026-11-20T17:00:00.000000Z")
+	righe := `<ul id="emergency-entries" class="emergenza-righe">
+<li id="emergency-entry-` + sid(prima) + `" class="riquadro emergenza-riga">
+<div class="emergenza-riga-testa"><span id="emergency-entry-` + sid(prima) + `-number" class="forte">#2</span> <span id="emergency-entry-` + sid(prima) + `-time" class="sotto-in-linea">16:10</span> <span id="emergency-entry-` + sid(prima) + `-amount" class="emergenza-importo">35,50 €</span></div>
+<p id="emergency-entry-` + sid(prima) + `-description">Batteria inventata</p>
+<div class="emergenza-riga-dati"><span id="emergency-entry-` + sid(prima) + `-payment">💶 Non riscosso</span> <span id="emergency-entry-` + sid(prima) + `-vat">IVA 10% · 3,23 €</span></div>
+</li>
+<li id="emergency-entry-` + sid(seconda) + `" class="riquadro emergenza-riga">
+<div class="emergenza-riga-testa"><span id="emergency-entry-` + sid(seconda) + `-number" class="forte">#3</span> <span id="emergency-entry-` + sid(seconda) + `-time" class="sotto-in-linea">17:05</span> <span id="emergency-entry-` + sid(seconda) + `-amount" class="emergenza-importo">12,20 €</span></div>
+<p id="emergency-entry-` + sid(seconda) + `-description">Cinturino &lt;pelle&gt; &amp; fibbia</p>
+<div class="emergenza-riga-dati"><span id="emergency-entry-` + sid(seconda) + `-customer">👤 Cliente Inventato</span> <span id="emergency-entry-` + sid(seconda) + `-payment">💶 POS</span> <span id="emergency-entry-` + sid(seconda) + `-vat">IVA 22% · 2,20 €</span></div>
+</li>
+<li id="emergency-entry-` + sid(storno) + `" class="riquadro emergenza-riga emergency-reversal">
+<div class="emergenza-riga-testa"><span id="emergency-entry-` + sid(storno) + `-number" class="forte">#4</span> <span class="emergency-reversal-tag">STORNO</span> <span id="emergency-entry-` + sid(storno) + `-time" class="sotto-in-linea">18:00</span> <span id="emergency-entry-` + sid(storno) + `-amount" class="emergenza-importo">-35,50 €</span></div>
+<p id="emergency-entry-` + sid(storno) + `-description">STORNO Batteria inventata</p>
+<div class="emergenza-riga-dati"><span id="emergency-entry-` + sid(storno) + `-payment">💶 Non riscosso</span> <span id="emergency-entry-` + sid(storno) + `-vat">IVA 10% · -3,23 €</span></div>
+</li>
+</ul>
+<div class="emergenza-totali"><strong id="emergency-count">3 righe</strong> <strong id="emergency-total">Totale: 12,20 €</strong></div>
+</main>`
+	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
+		r := b.vai("GET", "/emergenza/"+sid(ev), nil, nil)
+		if r.codice != 200 {
+			t.Fatalf("%s: %d", nome, r.codice)
+		}
+		contiene(t, nome, r.corpo, "<title>Registro d&#39;Emergenza · Laboratorio</title>",
+			`<main class="gs-page">
+<nav class="gs-back-bar" aria-label="Ritorno"><a id="emergency-back" href="/emergenza" class="gs-back-btn">← Indietro</a></nav>
+<header id="emergency-event-header">
+<h1>🚨 Evento #`+sid(ev)+`</h1>
+<p class="sotto"><strong>Inizio:</strong> 20/11/2026 16:00 · <span id="emergency-event-state">Fine: 21/11/2026 08:30</span><br><strong>Motivo:</strong> Blackout di prova<span> · <strong>Matricola:</strong> M-9</span></p>
+</header>
+<h2>Righe registrate</h2>
+`+righe)
+		nonContiene(t, nome, r.corpo, "Riga di un altro evento", `id="emergency-documents"`, "ricevuta.pdf", "<form id=\"emergency", "Storna",
+			`id="emergency-banner"`, "Aggiungi riga")
+	}
+	// Con le rotte dei documenti: i pulsanti della ricevuta su ogni riga (anche a evento chiuso, D-176) e la sezione.
+	p = facciaConEmergenza(t, rotteDocumentiEmergenza)
+	ev = p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Blackout di prova", nil)
+	x := p.riga(t, ev, 1, "Batteria", 500, 22, "contanti", nil, nil, "2026-11-20T15:10:00.000000Z")
+	e, rr := sid(ev), sid(x)
+	r := titolareDentro(t, p.h).vai("GET", "/emergenza/"+e, nil, nil)
+	contiene(t, "con i documenti", r.corpo, `<div class="emergenza-riga-azioni"><a id="emergency-entry-`+rr+`-receipt" href="/emergenza/`+e+`/riga/`+rr+`/ricevuta.pdf" target="_blank" class="pulsante-contorno">📄 Ricevuta</a> <a id="emergency-entry-`+rr+`-share" href="/emergenza/`+e+`/riga/`+rr+`/ricevuta.pdf?download=1" data-share-pdf="/emergenza/`+e+`/riga/`+rr+`/ricevuta.pdf" class="pulsante-contorno">📲 Condividi / Stampa</a></div>`,
+		`<div class="emergenza-totali"><strong id="emergency-count">1 righe</strong> <strong id="emergency-total">Totale: 5,00 €</strong></div>
+<section id="emergency-documents" class="riquadro">
+<h2>📦 Documenti dell'evento</h2>
+<div class="emergenza-documenti"><a id="emergency-package" href="/emergenza/`+e+`/pacchetto.pdf?download=1" class="pulsante emergenza-pulsante">📦 Pacchetto completo (firma)</a> <a id="emergency-package-share" href="/emergenza/`+e+`/pacchetto.pdf?download=1" data-share-pdf="/emergenza/`+e+`/pacchetto.pdf" class="pulsante-contorno">📲 Pacchetto: Condividi / Stampa</a> <a id="emergency-summary" href="/emergenza/`+e+`/cumulativo.pdf" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="/emergenza/`+e+`/cumulativo.pdf?download=1" data-share-pdf="/emergenza/`+e+`/cumulativo.pdf" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> <a id="emergency-csv" href="/emergenza/`+e+`/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>
+<p class="sotto">Il pacchetto è un PDF con il CSV allegato: scaricalo, firmalo (firma digitale + marca temporale) e trasmettilo. Il CSV da solo serve per caricare i corrispettivi sul portale AdE.</p>
+</section>
+</main>`)
+}
+
+// inventario: EME-04
+// Un evento aperto senza righe: «APERTO», niente matricola, «📭 Nessuna riga registrata.» con le tre modalità; niente
+// conteggio né totale; il banner porta proprio a questo evento.
+func TestEmergenzaDettaglioSenzaRighe(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	ev := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Billy non disponibile", nil)
+	r := dipendenteDentro(t, p.h).vai("GET", "/emergenza/"+sid(ev), nil, nil)
+	contiene(t, "vuoto", r.corpo, bannerAtteso+sid(ev)+`"`,
+		`<p class="sotto"><strong>Inizio:</strong> 02/12/2026 09:30 · <span id="emergency-event-state">APERTO</span><br><strong>Motivo:</strong> Billy non disponibile</p>
+</header>
+<h2>Righe registrate</h2>
+<div id="emergency-entries-empty" class="riquadro emergenza-vuoto">
+<p class="emergenza-vuoto-icona">📭</p>
+<p><strong>Nessuna riga registrata.</strong></p>
+<p class="sotto">Quando arriva un cliente, registra qui l'incasso scegliendo una delle tre modalità: <em>📷 QR busta</em> se è una riparazione già nel sistema · <em>🔎 Ricerca</em> se non hai il QR a portata · <em>✏ Vendita libera</em> per cinturini, batterie e altro.</p>
+</div>
+</main>`)
+	nonContiene(t, "vuoto", r.corpo, "Matricola", `id="emergency-count"`, `id="emergency-total"`, `id="emergency-entries"`)
+}
+
+// inventario: EME-04
+// Un id che non è un intero positivo (Id.positive/1: zero, negativi, decimali, testo) o oltre i 64 bit (D-56), o un
+// evento che non c'è: «Evento d'emergenza non trovato.» una volta sull'indice; «+N» e «007» sono id (scelta tecnica 12).
+func TestEmergenzaEventoNonTrovato(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	ev := p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Prova", nil)
+	if ev != 1 {
+		t.Fatalf("primo evento %d", ev)
+	}
+	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
+		for _, id := range []string{"999", "abc", "0", "-1", "1.5", "%201", "99999999999999999999", "9223372036854775808"} {
+			r := b.vai("GET", "/emergenza/"+id, nil, nil)
+			if !redirectA(r, "/emergenza") {
+				t.Errorf("%s %s: %d %q", nome, id, r.codice, r.location)
+				continue
+			}
+			r = b.vai("GET", "/emergenza", nil, nil)
+			contiene(t, nome+" "+id, r.corpo, `<div role="alert" class="flash flash-errore">Evento d&#39;emergenza non trovato.</div>`)
+			r = b.vai("GET", "/emergenza", nil, nil)
+			nonContiene(t, nome+" "+id+" dopo", r.corpo, "non trovato")
+		}
+		for _, id := range []string{"%2B1", "001"} {
+			r := b.vai("GET", "/emergenza/"+id, nil, nil)
+			contiene(t, nome+" "+id, r.corpo, "<h1>🚨 Evento #1</h1>")
+		}
+	}
+}
+
+// inventario: EME-21
+// Il banner su ogni pagina interna con un evento aperto, per titolare e dipendente, con il link all'evento corrente
+// (l'aperto con l'id più alto); una lettura dell'evento corrente per pagina; senza un evento aperto (anche con eventi
+// chiusi) nessun banner. Il banner sta sopra la barra, come nel layout radice dello standalone.
+func TestBannerEmergenzaSullePagineInterne(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	p.evento(t, "2026-10-01T08:00:00.000000Z", "2026-10-01T10:15:00.000000Z", "Chiuso", nil)
+	busta := bustaScheda(t, p.d, p.o, nil)
+	if _, err := p.b.CambiaStato(context.Background(), busta, "pronta", audit.Contesto{Attore: "titolare@esempio.it"}); err != nil {
+		t.Fatal(err)
+	}
+	titolare, dipendente := titolareDentro(t, p.h), dipendenteDentro(t, p.h)
+	// La pagina della firma ha il banner come nello standalone (è nel guscio interno), a differenza degli altri banner
+	// del Go (senzaAllarmeDelModello, senzaBannerIsolata).
+	pagine := map[*browser][]string{
+		titolare: {"/", "/nuova", "/sales", "/handovers", "/handovers/history", "/emergenza", "/emergenza/1", "/settings/utenti", "/audit",
+			"/labels", "/cestino", "/repairs/" + sid(busta), "/repairs/" + sid(busta) + "/firma"},
+		dipendente: {"/", "/sales", "/ready-lots", "/settings/anagrafiche", "/emergenza/1", "/repairs/" + sid(busta) + "/firma"},
+	}
+	controlla := func(conBanner bool, id int64) {
+		t.Helper()
+		for b, pp := range pagine {
+			for _, percorso := range pp {
+				p.reg.letture = 0
+				r := b.vai("GET", percorso, nil, nil)
+				if r.codice != 200 {
+					t.Errorf("%s: %d", percorso, r.codice)
+					continue
+				}
+				if p.reg.letture != 1 {
+					t.Errorf("%s: %d letture dell'evento corrente", percorso, p.reg.letture)
+				}
+				if !conBanner {
+					nonContiene(t, percorso, r.corpo, `id="emergency-banner"`, "Registro d'Emergenza ATTIVO")
+					continue
+				}
+				contiene(t, percorso, r.corpo, "<body>\n"+bannerAtteso+sid(id)+`" class="banner-emergenza-link">Apri registro →</a>`+"\n</div>\n<header class=\"navbar")
+				if n := strings.Count(r.corpo, `id="emergency-banner"`); n != 1 {
+					t.Errorf("%s: %d banner", percorso, n)
+				}
+			}
+		}
+	}
+	controlla(false, 0)
+	aperto := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Aperto", nil)
+	controlla(true, aperto)
+	eseguiSQL(t, p.d, `UPDATE eventi_emergenza SET chiuso_il = '2026-12-02T09:30:00.000000Z' WHERE id = ?`, aperto)
+	controlla(false, 0)
+}
+
+// inventario: EME-21
+// Mai il banner (e mai la lettura) fuori dalle pagine interne con il guscio: login, reset, invito, configurazione,
+// l'anteprima del cliente, PDF, CSV, foto, JSON, manifest, worker, asset, salute; e nessuna pagina della faccia
+// pubblica (/r/, /w/, /g/, /stato/, /lotto/, /artigiano/, /m/, /privacy), anche con un evento aperto.
+func TestBannerEmergenzaMaiFuoriDalleaPagineInterne(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Aperto", nil)
+	fuori := nuovoBrowser(t, p.h)
+	for _, percorso := range []string{"/login", "/reset-request", "/reset/token-inventato", "/invito/token-inventato",
+		"/configura/codice-inventato", "/healthz", "/manifest.webmanifest", "/sw.js", "/branding/icon-192.png"} {
+		p.reg.letture = 0
+		r := fuori.vai("GET", percorso, nil, nil)
+		if p.reg.letture != 0 || strings.Contains(r.corpo, "emergency-banner") {
+			t.Errorf("fuori %s: %d letture, banner %v", percorso, p.reg.letture, strings.Contains(r.corpo, "emergency-banner"))
+		}
+	}
+	// PDF, foto, firma e anteprima di una busta vera: rispondono 200, senza banner e senza lettura.
+	busta, foto := p.bustaFirmata(t)
+	id := sid(busta)
+	dentro := titolareDentro(t, p.h)
+	for _, percorso := range []string{"/repairs/" + id + "/anteprima-cliente", "/repairs/" + id + "/receipt.pdf", "/repairs/" + id + "/label.pdf",
+		"/repairs/" + id + "/scheda.pdf", "/repairs/report.pdf?ids=" + id, "/repairs/" + id + "/firma.png",
+		"/repairs/" + id + "/photos/" + sid(foto)} {
+		p.reg.letture = 0
+		r := dentro.vai("GET", percorso, nil, nil)
+		if r.codice != 200 || p.reg.letture != 0 || strings.Contains(r.corpo, "emergency-banner") {
+			t.Errorf("dentro %s (%d %s): %d letture, banner %v", percorso, r.codice, r.h.Get("Content-Type"), p.reg.letture,
+				strings.Contains(r.corpo, "emergency-banner"))
+		}
+	}
+	// Le altre risposte senza pagina (JSON, rifiuti, una vendita che non c'è, il CSV del registro che il Go non ha
+	// ancora): nessuna lettura.
+	for _, percorso := range []string{"/audit/export.csv", "/cerca?q=1", "/sales/1/photos/1", "/handovers/1/labels.pdf", "/export.zip", "/labels.pdf"} {
+		p.reg.letture = 0
+		r := dentro.vai("GET", percorso, nil, nil)
+		if strings.Contains(r.h.Get("Content-Type"), "text/html") && r.codice == 200 {
+			continue // una pagina ridisegnata con il guscio (/labels.pdf senza fogli): lì il banner è giusto
+		}
+		if p.reg.letture != 0 || strings.Contains(r.corpo, "emergency-banner") {
+			t.Errorf("dentro %s (%d): %d letture, banner %v", percorso, r.codice, p.reg.letture, strings.Contains(r.corpo, "emergency-banner"))
+		}
+	}
+	pubblico := nuovoBrowser(t, p.pub)
+	for _, percorso := range []string{"/r/token-inventato", "/w/token-inventato", "/g/1?t=x&exp=1", "/stato/1/26", "/lotto/token-inventato",
+		"/artigiano/1", "/m/codice", "/privacy", "/healthz"} {
+		p.reg.letture = 0
+		r := pubblico.vai("GET", percorso, nil, nil)
+		if p.reg.letture != 0 || strings.Contains(r.corpo, "emergency-banner") {
+			t.Errorf("pubblica %s (%d): %d letture, banner %v", percorso, r.codice, p.reg.letture, strings.Contains(r.corpo, "emergency-banner"))
+		}
+	}
+}
+
+// inventario: EME-21, EME-01
+// Un registro che non si legge: le pagine interne rispondono con l'errore (current_event/0 solleva nel pipeline dello
+// standalone), mai una pagina senza banner che direbbe «registro chiuso» per sbaglio.
+func TestEmergenzaRegistroGuasto(t *testing.T) {
+	p := facciaConEmergenza(t, nil)
+	p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Aperto", nil)
+	b := titolareDentro(t, p.h)
+	p.reg.guasto = true
+	for _, percorso := range []string{"/", "/sales", "/emergenza", "/emergenza/1"} {
+		if r := b.vai("GET", percorso, nil, nil); r.codice != 500 {
+			t.Errorf("%s: %d", percorso, r.codice)
+		}
+	}
+}
+
+// inventario: EME-03, EME-04
+// I link dei documenti uno per uno: con una sola rotta registrata compaiono solo i suoi link, all'indirizzo giusto
+// (Pacchetto, CSV, Riepilogo e Ricevuta non si scambiano); « · » nello storico solo con Pacchetto e CSV insieme; la
+// frase del pacchetto solo con il pacchetto; la sezione dei documenti non c'è con la sola ricevuta.
+func TestEmergenzaLinkDeiDocumentiUnoPerUno(t *testing.T) {
+	ids := map[string]string{
+		patternPacchettoEmergenza: "emergency-package", patternCSVEmergenza: "emergency-csv",
+		patternRiepilogoEmergenza: "emergency-summary", patternRicevutaEmergenza: "-receipt",
+	}
+	for pattern := range ids {
+		p := facciaConEmergenza(t, func(f *facciaWeb, mux *http.ServeMux) {
+			f.rotta(mux, pattern, personale, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+		})
+		ev := p.evento(t, "2026-11-20T15:00:00.000000Z", "2026-11-21T07:30:00.000000Z", "Prova", nil)
+		riga := p.riga(t, ev, 1, "Batteria", 500, 22, "contanti", nil, nil, "2026-11-20T15:10:00.000000Z")
+		e := "/emergenza/" + sid(ev)
+		b := dipendenteDentro(t, p.h)
+		indice := b.vai("GET", "/emergenza", nil, nil).corpo
+		dettaglio := b.vai("GET", e, nil, nil).corpo
+		for altro, id := range ids {
+			switch {
+			case altro == pattern:
+			case altro == patternRicevutaEmergenza:
+				nonContiene(t, pattern, dettaglio, `id="emergency-entry-`+sid(riga)+id+`"`)
+			default:
+				nonContiene(t, pattern, dettaglio, `id="`+id+`"`)
+			}
+		}
+		nonContiene(t, pattern, indice, " · <a")
+		switch pattern {
+		case patternPacchettoEmergenza:
+			contiene(t, pattern, indice, `<p class="emergenza-link"><a href="`+e+`/pacchetto.pdf?download=1">Pacchetto</a></p>`)
+			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti"><a id="emergency-package" href="`+e+`/pacchetto.pdf?download=1" class="pulsante emergenza-pulsante">📦 Pacchetto completo (firma)</a> <a id="emergency-package-share" href="`+e+`/pacchetto.pdf?download=1" data-share-pdf="`+e+`/pacchetto.pdf" class="pulsante-contorno">📲 Pacchetto: Condividi / Stampa</a> </div>`,
+				"Il pacchetto è un PDF con il CSV allegato")
+			nonContiene(t, pattern, dettaglio, "export.csv", "cumulativo.pdf", "ricevuta.pdf")
+		case patternCSVEmergenza:
+			contiene(t, pattern, indice, `<p class="emergenza-link"><a href="`+e+`/export.csv">CSV</a></p>`)
+			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti"><a id="emergency-csv" href="`+e+`/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>`+"\n</section>")
+			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "cumulativo.pdf", "ricevuta.pdf", "Il pacchetto è un PDF")
+		case patternRiepilogoEmergenza:
+			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti"><a id="emergency-summary" href="`+e+`/cumulativo.pdf" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="`+e+`/cumulativo.pdf?download=1" data-share-pdf="`+e+`/cumulativo.pdf" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> </div>`)
+			nonContiene(t, pattern, indice, `class="emergenza-link"`)
+			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "export.csv", "ricevuta.pdf", "Il pacchetto è un PDF")
+		case patternRicevutaEmergenza:
+			r := sid(riga)
+			contiene(t, pattern, dettaglio, `<a id="emergency-entry-`+r+`-receipt" href="`+e+`/riga/`+r+`/ricevuta.pdf" target="_blank"`,
+				`<a id="emergency-entry-`+r+`-share" href="`+e+`/riga/`+r+`/ricevuta.pdf?download=1" data-share-pdf="`+e+`/riga/`+r+`/ricevuta.pdf"`)
+			nonContiene(t, pattern, indice, `class="emergenza-link"`)
+			nonContiene(t, pattern, dettaglio, `id="emergency-documents"`, "pacchetto.pdf", "export.csv", "cumulativo.pdf")
+		}
+	}
+}
+
+// documentiEmergenzaFuoriPattern sono le rotte GET /emergenza/… di un PDF o di un CSV che non sono uno dei quattro
+// pattern dei documenti: le pagine non le vedrebbero (haRotta) e i link non comparirebbero.
+func documentiEmergenzaFuoriPattern(rotte []rottaDichiarata) []string {
+	noti := []string{patternRicevutaEmergenza, patternRiepilogoEmergenza, patternPacchettoEmergenza, patternCSVEmergenza}
+	var fuori []string
+	for _, r := range rotte {
+		if strings.HasPrefix(r.pattern, "GET /emergenza/") && (strings.HasSuffix(r.pattern, ".pdf") || strings.HasSuffix(r.pattern, ".csv")) &&
+			!slices.Contains(noti, r.pattern) {
+			fuori = append(fuori, r.pattern)
+		}
+	}
+	return fuori
+}
+
+// inventario: EME-03, EME-04
+// Guardia per le slice 185–188: ogni documento del registro si registra con il suo pattern di emergenza.go, altrimenti
+// le pagine non ne mostrano il link. Un pattern con un altro nome del segnaposto è un errore.
+func TestEmergenzaDocumentiConIPatternDellePagine(t *testing.T) {
+	_, f, err := costruisciInterna(dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, &utentiFinti{attivo: true}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fuori := documentiEmergenzaFuoriPattern(f.rotte); len(fuori) > 0 {
+		t.Errorf("documenti del registro registrati con un pattern che le pagine non conoscono: %v", fuori)
+	}
+	_, f, err = costruisciInterna(dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, &utentiFinti{attivo: true}),
+		func(f *facciaWeb, mux *http.ServeMux) {
+			f.rotta(mux, patternRicevutaEmergenza, personale, func(http.ResponseWriter, *http.Request) {})
+			f.rotta(mux, "GET /emergenza/{event_id}/export.csv", personale, func(http.ResponseWriter, *http.Request) {})
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fuori := documentiEmergenzaFuoriPattern(f.rotte); !slices.Equal(fuori, []string{"GET /emergenza/{event_id}/export.csv"}) {
+		t.Errorf("la guardia non vede un pattern diverso: %v", fuori)
+	}
+}

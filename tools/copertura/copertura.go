@@ -48,8 +48,13 @@ var vociDivise = map[string]string{
 	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza.
-	"EME-05": "regole dei campi della riga fatte (179, internal/emergenza); resto nelle slice 180–182 (modulo, scrittura, esiti)",
-	"EME-23": "formati di importi e date fatti (179, internal/emergenza); resto nelle slice 180–182 e nei documenti (185–187)",
+	"EME-05": "regole dei campi della riga fatte (179, internal/emergenza); resto nelle slice 181–182 (modulo, scrittura, esiti)",
+	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine in lettura (180); resto nelle slice 181–182 e nei documenti (185–187)",
+	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano.
+	"EME-01": "pagina in lettura fatta (180); modulo di apertura e «🔒 Chiudi evento» nella 181",
+	"EME-03": "storico fatto (180); i link «Pacchetto» e «CSV» compaiono con le rotte delle slice 185 e 188",
+	"EME-04": "dettaglio in lettura fatto (180); moduli delle righe dalla 182, pulsanti della ricevuta e sezione dei documenti con le rotte delle slice 185–188",
+	"EME-21": "banner fatto e provato dai test Go (180); il banco lo prova con l'evento aperto della 181 (emergenza-evento)",
 }
 
 type voce struct {

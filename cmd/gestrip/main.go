@@ -66,6 +66,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/emergenza"
 	"github.com/L0cutus/gestrip/internal/firmeflask"
 	"github.com/L0cutus/gestrip/internal/firmephoenix"
 	"github.com/L0cutus/gestrip/internal/imaging"
@@ -1270,6 +1271,7 @@ func dipendenzeWeb(d *db.DB, chiavi db.SottoChiavi, conf apparecchio.Configurazi
 		PrimoTitolare: accounts.NuovoPrimoTitolare(d, clock.Sistema{}), Buste: m.buste(d).ConIndirizzoPubblico(conf.IndirizzoPubblico).ConIndirizzoInterno(conf.IndirizzoInterno).
 				ConLinkArtigiano(chiavi.Artigiano, m.segretoStandalone),
 		Vendite:          m.vendite(d),
+		Emergenza:        emergenza.NuovoRegistro(d), // il registro di emergenza: pagine e banner (slice 180)
 		IndirizzoInterno: conf.IndirizzoInterno, IndirizzoPubblico: conf.IndirizzoPubblico, Configurazione: o.Config,
 		Caricamenti: m.caricamenti, Stampanti: printing.NuovoCUPS(o.ComandiStampa),
 		// La pagina dell'assistente (slice 107): la configurazione salvata è quella che il client del modello legge.

@@ -1,0 +1,62 @@
+{{/* Il registro di emergenza (slice 180, EME-01, EME-03), come EmergencyLive :index dello standalone, in sola lettura:
+il modulo «Apri nuovo evento» e «🔒 Chiudi evento» arrivano nella 181. «Pacchetto» e «CSV» dello storico solo con le loro
+rotte (185 e 188). Riceve datiEmergenza. */}}
+{{define "emergenza"}}{{template "testa" .}}<main class="gs-page">
+{{with .Dati}}<h1>🚨 Registro d'Emergenza</h1>
+<p class="sotto">Da usare <strong>solo</strong> quando il registratore telematico non è disponibile. Registra qui i corrispettivi e ricordati di trasmetterli a fine evento.</p>
+<details id="emergency-howto" class="emergenza-guida">
+<summary>❓ Come funziona</summary>
+<ol class="riquadro">
+<li><strong>Apri evento</strong> quando il registratore va in fermo (guasto, blackout, manutenzione…).</li>
+<li>Per ogni incasso scegli la modalità: <em>📷 QR busta</em>, <em>🔎 ricerca riparazione</em> oppure <em>✏ vendita libera</em>.</li>
+<li>Stampa la ricevuta A4 al cliente (📄 Ricevuta su ogni riga).</li>
+<li>A fine evento <strong>chiudi</strong>: scarica il <strong>pacchetto completo</strong> (PDF con il CSV allegato) da firmare e <strong>trasmetti i corrispettivi</strong> dal portale AdE → <em>Fatture e Corrispettivi → Corrispettivi → Procedure di emergenza</em>.</li>
+</ol>
+</details>
+{{with .Aperto}}<section id="emergency-open" class="riquadro emergenza-aperto">
+<h2>⚠ Evento aperto</h2>
+<p><strong>Inizio:</strong> {{.Inizio}}<br><strong>Motivo:</strong> {{.Motivo}}{{with .Matricola}}<span><br><strong>Matricola registratore:</strong> {{.}}</span>{{end}}</p>
+<a href="/emergenza/{{.ID}}" class="pulsante emergenza-pulsante">📜 Vedi righe</a>
+</section>
+{{end}}<h2>Storico eventi chiusi</h2>
+{{if not .Storico}}<p id="emergency-history-empty" class="sotto">Nessun evento d'emergenza registrato.</p>
+{{else}}<ul id="emergency-history" class="emergenza-storico">
+{{range .Storico}}<li id="emergency-event-{{.ID}}" class="riquadro"><a href="/emergenza/{{.ID}}" class="forte">{{.Inizio}} → {{.Fine}}</a>
+<p class="sotto">{{.Motivo}}</p>
+{{if or .Pacchetto .CSV}}<p class="emergenza-link">{{with .Pacchetto}}<a href="{{.}}">Pacchetto</a>{{end}}{{if and .Pacchetto .CSV}} · {{end}}{{with .CSV}}<a href="{{.}}">CSV</a>{{end}}</p>
+{{end}}</li>
+{{end}}</ul>
+{{end}}{{end}}</main>
+{{template "coda" .}}{{end}}
+{{/* Il dettaglio di un evento (slice 180, EME-04), come EmergencyLive :show dello standalone, in sola lettura: i moduli
+delle righe (storno, eliminazione, «➕ Aggiungi riga») arrivano dalla 182. Il pagamento con le parole del modulo (D-175).
+I pulsanti della ricevuta e la sezione dei documenti solo con le loro rotte (185–188); la ricevuta anche a evento chiuso
+(D-176). Riceve datiEventoEmergenza. */}}
+{{define "emergenza_evento"}}{{template "testa" .}}<main class="gs-page">
+{{with .Dati}}<nav class="gs-back-bar" aria-label="Ritorno"><a id="emergency-back" href="/emergenza" class="gs-back-btn">← Indietro</a></nav>
+{{with .Evento}}<header id="emergency-event-header">
+<h1>🚨 Evento #{{.ID}}</h1>
+<p class="sotto"><strong>Inizio:</strong> {{.Inizio}} · <span id="emergency-event-state">{{if .Fine}}Fine: {{.Fine}}{{else}}APERTO{{end}}</span><br><strong>Motivo:</strong> {{.Motivo}}{{with .Matricola}}<span> · <strong>Matricola:</strong> {{.}}</span>{{end}}</p>
+</header>
+{{end}}<h2>Righe registrate</h2>
+{{if not .Righe}}<div id="emergency-entries-empty" class="riquadro emergenza-vuoto">
+<p class="emergenza-vuoto-icona">📭</p>
+<p><strong>Nessuna riga registrata.</strong></p>
+<p class="sotto">Quando arriva un cliente, registra qui l'incasso scegliendo una delle tre modalità: <em>📷 QR busta</em> se è una riparazione già nel sistema · <em>🔎 Ricerca</em> se non hai il QR a portata · <em>✏ Vendita libera</em> per cinturini, batterie e altro.</p>
+</div>
+{{else}}<ul id="emergency-entries" class="emergenza-righe">
+{{range $r := .Righe}}<li id="emergency-entry-{{.ID}}" class="riquadro emergenza-riga{{if .Storno}} emergency-reversal{{end}}">
+<div class="emergenza-riga-testa"><span id="emergency-entry-{{.ID}}-number" class="forte">#{{.Numero}}</span> {{if .Storno}}<span class="emergency-reversal-tag">STORNO</span> {{end}}<span id="emergency-entry-{{.ID}}-time" class="sotto-in-linea">{{.Ora}}</span> <span id="emergency-entry-{{.ID}}-amount" class="emergenza-importo">{{.Importo}} €</span></div>
+<p id="emergency-entry-{{.ID}}-description">{{.Descrizione}}</p>
+<div class="emergenza-riga-dati">{{with .Cliente}}<span id="emergency-entry-{{$r.ID}}-customer">👤 {{.}}</span> {{end}}<span id="emergency-entry-{{.ID}}-payment">💶 {{.Pagamento}}</span> <span id="emergency-entry-{{.ID}}-vat">IVA {{.Aliquota}}% · {{.IVA}} €</span></div>
+{{with .Ricevuta}}<div class="emergenza-riga-azioni"><a id="emergency-entry-{{$r.ID}}-receipt" href="{{.}}" target="_blank" class="pulsante-contorno">📄 Ricevuta</a> <a id="emergency-entry-{{$r.ID}}-share" href="{{.}}?download=1" data-share-pdf="{{.}}" class="pulsante-contorno">📲 Condividi / Stampa</a></div>
+{{end}}</li>
+{{end}}</ul>
+<div class="emergenza-totali"><strong id="emergency-count">{{len .Righe}} righe</strong> <strong id="emergency-total">Totale: {{.Totale}} €</strong></div>
+{{end}}{{with .Documenti}}<section id="emergency-documents" class="riquadro">
+<h2>📦 Documenti dell'evento</h2>
+<div class="emergenza-documenti">{{with .Pacchetto}}<a id="emergency-package" href="{{.}}?download=1" class="pulsante emergenza-pulsante">📦 Pacchetto completo (firma)</a> <a id="emergency-package-share" href="{{.}}?download=1" data-share-pdf="{{.}}" class="pulsante-contorno">📲 Pacchetto: Condividi / Stampa</a> {{end}}{{with .Riepilogo}}<a id="emergency-summary" href="{{.}}" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="{{.}}?download=1" data-share-pdf="{{.}}" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> {{end}}{{with .CSV}}<a id="emergency-csv" href="{{.}}" class="pulsante-contorno">⬇ Solo CSV</a>{{end}}</div>
+{{if .Pacchetto}}<p class="sotto">Il pacchetto è un PDF con il CSV allegato: scaricalo, firmalo (firma digitale + marca temporale) e trasmettilo. Il CSV da solo serve per caricare i corrispettivi sul portale AdE.</p>
+{{end}}</section>
+{{end}}{{end}}</main>
+{{template "coda" .}}{{end}}

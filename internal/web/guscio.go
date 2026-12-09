@@ -249,6 +249,10 @@ type guscio struct {
 	// CopiaIsolata è il banner della copia ripristinata ancora isolata (slice 131, D-118 (d)): per tutto il
 	// personale, sulle pagine interne, finché serve non riparte; nil fuori da una copia isolata.
 	CopiaIsolata *copiaIsolataVista
+	// Emergenza è il banner del registro di emergenza aperto (slice 180, EME-21): per tutto il personale, su ogni pagina
+	// interna, nil senza un evento aperto. Lo mette mostraConInfo (bannerEmergenza, emergenza.go), non guscioPer: la
+	// pagina dell'indice gli passa l'evento che ha già letto.
+	Emergenza *bannerEmergenzaVista
 }
 
 // preparaGuscio sceglie, dopo la registrazione delle rotte, le voci del menu e le schede che hanno

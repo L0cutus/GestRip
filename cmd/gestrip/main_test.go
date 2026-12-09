@@ -21,6 +21,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/emergenza"
 	"github.com/L0cutus/gestrip/internal/uscita"
 	"github.com/L0cutus/gestrip/internal/web"
 	_ "modernc.org/sqlite"
@@ -890,4 +891,19 @@ func TestServeFacciaCadutaFermaIlLavoro(t *testing.T) {
 func sottoChiaviDi(k []byte) db.SottoChiavi {
 	return db.SottoChiavi{Sessione: db.SottoChiave(k, "sessione"), CSRF: db.SottoChiave(k, "csrf"), Galleria: db.SottoChiave(k, "galleria"),
 		Email: db.SottoChiave(k, "email"), Artigiano: db.SottoChiave(k, "artigiano")}
+}
+
+// inventario: EME-21
+// serve collega il registro di emergenza vero alla faccia interna (slice 180): senza, niente pagine del registro e
+// niente banner.
+func TestDipendenzeWebColleganoIlRegistroDiEmergenza(t *testing.T) {
+	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Chiudi() })
+	dip := dipendenzeWeb(d, sottoChiaviDi(make([]byte, 32)), apparecchio.Configurazione{}, opzioniServe{}, mediaServe{})
+	if _, ok := dip.Emergenza.(*emergenza.Registro); !ok {
+		t.Errorf("Emergenza = %T, atteso *emergenza.Registro", dip.Emergenza)
+	}
 }

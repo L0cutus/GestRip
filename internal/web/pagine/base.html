@@ -26,9 +26,20 @@ if ("serviceWorker" in navigator) {
 {{.Guscio.CSSTemi}}</style>
 {{template "scriptTema" .}}{{end}}</head>
 <body>
-{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
+{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
 {{end}}{{if .Errore}}<div role="alert" class="flash flash-errore">{{.Errore}}</div>
 {{end}}{{with .Telegram}}{{template "popupTelegram" .}}{{end}}{{end}}
+{{/* Il banner del registro di emergenza aperto (slice 180, EME-21), Layouts.emergency_banner/1 dello standalone: in
+cima al body, sopra la barra, con lo stesso id, role e testo; il link è un href semplice (una pagina intera). Le classi di
+Tailwind (border-l-4 border-amber-600 bg-amber-100 px-4 py-3 text-sm text-amber-950; font-semibold underline) sono
+riscritte in .banner-emergenza di app.css. Riceve bannerEmergenzaVista. */}}
+{{define "bannerEmergenza"}}<div id="emergency-banner" role="status" class="banner-emergenza">
+🚨 <strong>Registro d'Emergenza ATTIVO</strong>
+— il registratore telematico non è disponibile. Tutti gli incassi vanno registrati in
+emergenza.
+<a href="/emergenza/{{.ID}}" class="banner-emergenza-link">Apri registro →</a>
+</div>
+{{end}}
 {{/* Il banner rosso dei backup (slice 126, risposta H): solo il titolare, solo le pagine interne, finché un problema
 resta. Fuori dalle classi .flash, che app.js toglie e rimette quando rilegge una pagina (rileggiPagina). Una regione
 etichettata (aside), senza role="alert": non si annuncia a ogni pagina; il titolo è un paragrafo, non un h2 prima

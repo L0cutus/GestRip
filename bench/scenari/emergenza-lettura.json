@@ -1,0 +1,383 @@
+{
+  "nome": "emergenza-lettura",
+  "inventario": [
+    "EME-01",
+    "EME-03",
+    "EME-04",
+    "EME-23"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "visibile:emergency-banner",
+        "visibile:emergency-howto",
+        "visibile:emergency-open",
+        "testo:Storico eventi chiusi",
+        "testo:Nessun evento d",
+        "visibile:emergency-event-1/a",
+        "attributo:emergency-event-1/a:href",
+        "visibile:emergency-event-1/p",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-banner": "(assente)",
+        "visibile:emergency-open": "(assente)",
+        "testo:Storico eventi chiusi": "presente",
+        "testo:Nessun evento d": "presente",
+        "testo:emergenza non trovato.": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "testo:Nessun evento d": "assente",
+          "attributo:emergency-event-1/a:href": "/emergenza/1",
+          "visibile:emergency-event-1/p": "Registratore sintetico non disponibile"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "attributo:emergency-back:href",
+        "visibile:emergency-event-header",
+        "visibile:emergency-event-state",
+        "visibile:emergency-banner",
+        "visibile:emergency-entry-1-number",
+        "visibile:emergency-entry-1-time",
+        "visibile:emergency-entry-1-amount",
+        "visibile:emergency-entry-1-description",
+        "visibile:emergency-entry-1-customer",
+        "visibile:emergency-entry-1-payment",
+        "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2-number",
+        "visibile:emergency-entry-2-time",
+        "visibile:emergency-entry-2-amount",
+        "visibile:emergency-entry-2-description",
+        "visibile:emergency-entry-2-customer",
+        "visibile:emergency-entry-2-payment",
+        "visibile:emergency-entry-2-vat",
+        "visibile:emergency-count",
+        "visibile:emergency-total",
+        "testo:Nessuna riga registrata."
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza",
+        "visibile:emergency-banner": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "attributo:emergency-back:href": "/emergenza",
+          "visibile:emergency-entry-1-number": "#1",
+          "visibile:emergency-entry-1-amount": "35,50 €",
+          "visibile:emergency-entry-1-description": "Riparazione sintetica di prova",
+          "visibile:emergency-entry-1-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-1-vat": "IVA 22% · 6,40 €",
+          "visibile:emergency-entry-2-number": "#2",
+          "visibile:emergency-entry-2-amount": "-35,50 €",
+          "visibile:emergency-entry-2-description": "STORNO Riparazione sintetica di prova",
+          "visibile:emergency-entry-2-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-2-vat": "IVA 22% · -6,40 €",
+          "visibile:emergency-count": "2 righe",
+          "visibile:emergency-total": "Totale: 0,00 €",
+          "testo:Nessuna riga registrata.": "assente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/non-un-numero",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/0",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/-1",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1.5",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/99999999999999999999",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "testo:emergenza non trovato."
+      ],
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza non trovato.": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/%2B1",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "attributo:emergency-back:href",
+        "visibile:emergency-event-header",
+        "visibile:emergency-event-state",
+        "visibile:emergency-banner",
+        "visibile:emergency-entry-1-number",
+        "visibile:emergency-entry-1-time",
+        "visibile:emergency-entry-1-amount",
+        "visibile:emergency-entry-1-description",
+        "visibile:emergency-entry-1-customer",
+        "visibile:emergency-entry-1-payment",
+        "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2-number",
+        "visibile:emergency-entry-2-time",
+        "visibile:emergency-entry-2-amount",
+        "visibile:emergency-entry-2-description",
+        "visibile:emergency-entry-2-customer",
+        "visibile:emergency-entry-2-payment",
+        "visibile:emergency-entry-2-vat",
+        "visibile:emergency-count",
+        "visibile:emergency-total",
+        "testo:Nessuna riga registrata."
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza",
+        "visibile:emergency-banner": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "attributo:emergency-back:href": "/emergenza",
+          "visibile:emergency-entry-1-number": "#1",
+          "visibile:emergency-entry-1-amount": "35,50 €",
+          "visibile:emergency-entry-1-description": "Riparazione sintetica di prova",
+          "visibile:emergency-entry-1-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-1-vat": "IVA 22% · 6,40 €",
+          "visibile:emergency-entry-2-number": "#2",
+          "visibile:emergency-entry-2-amount": "-35,50 €",
+          "visibile:emergency-entry-2-description": "STORNO Riparazione sintetica di prova",
+          "visibile:emergency-entry-2-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-2-vat": "IVA 22% · -6,40 €",
+          "visibile:emergency-count": "2 righe",
+          "visibile:emergency-total": "Totale: 0,00 €",
+          "testo:Nessuna riga registrata.": "assente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/001",
+      "confronta": [
+        "codice",
+        "intestazione:location",
+        "attributo:emergency-back:href",
+        "visibile:emergency-event-header",
+        "visibile:emergency-event-state",
+        "visibile:emergency-banner",
+        "visibile:emergency-entry-1-number",
+        "visibile:emergency-entry-1-time",
+        "visibile:emergency-entry-1-amount",
+        "visibile:emergency-entry-1-description",
+        "visibile:emergency-entry-1-customer",
+        "visibile:emergency-entry-1-payment",
+        "visibile:emergency-entry-1-vat",
+        "visibile:emergency-entry-2-number",
+        "visibile:emergency-entry-2-time",
+        "visibile:emergency-entry-2-amount",
+        "visibile:emergency-entry-2-description",
+        "visibile:emergency-entry-2-customer",
+        "visibile:emergency-entry-2-payment",
+        "visibile:emergency-entry-2-vat",
+        "visibile:emergency-count",
+        "visibile:emergency-total",
+        "testo:Nessuna riga registrata."
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza",
+        "visibile:emergency-banner": "(assente)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:location": "",
+          "attributo:emergency-back:href": "/emergenza",
+          "visibile:emergency-entry-1-number": "#1",
+          "visibile:emergency-entry-1-amount": "35,50 €",
+          "visibile:emergency-entry-1-description": "Riparazione sintetica di prova",
+          "visibile:emergency-entry-1-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-1-vat": "IVA 22% · 6,40 €",
+          "visibile:emergency-entry-2-number": "#2",
+          "visibile:emergency-entry-2-amount": "-35,50 €",
+          "visibile:emergency-entry-2-description": "STORNO Riparazione sintetica di prova",
+          "visibile:emergency-entry-2-customer": "👤 Cliente Sintetico",
+          "visibile:emergency-entry-2-vat": "IVA 22% · -6,40 €",
+          "visibile:emergency-count": "2 righe",
+          "visibile:emergency-total": "Totale: 0,00 €",
+          "testo:Nessuna riga registrata.": "assente"
+        }
+      }
+    }
+  ]
+}

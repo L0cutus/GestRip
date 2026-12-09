@@ -5233,6 +5233,45 @@ pagine, copiate dallo standalone a `go-baseline` (`entry.ex`, `event.ex`, `emerg
 
 EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fanno pagine, scritture e documenti.
 
+## Registro di emergenza: pagine in lettura e banner (slice 180, EME-01, EME-03, EME-04, EME-21)
+
+- **Letture** (`internal/emergenza/letture.go`, `Registro`): `EventoCorrente` (l'evento senza chiusura con l'id più
+  alto, l'unica domanda «il registro è aperto?»), `Storico` (solo i chiusi, dal più recente per inizio, a parità l'id
+  più alto, al massimo `MassimoStorico` = 50), `Evento` (evento e righe per numero in una transazione di sola lettura;
+  `ErrEventoNonTrovato`). Nessuna riga d'audit. `TotaleEuro` somma i lordi in `math/big`: in Elixir la somma non ha
+  limite, quindi anche oltre int64 la pagina stampa il numero giusto, mai uno girato (scelta tecnica 6 del piano).
+- **Pagine** (`internal/web/emergenza.go`, `pagine/emergenza.html`): `GET /emergenza` e `GET /emergenza/{id}` per tutto
+  il personale, con il guscio. Niente moduli: apertura e chiusura nella 181, righe dalla 182. Il pagamento si scrive con
+  le parole del modulo (D-175, `EtichettaPagamento`). Id come `Id.positive/1` (`idPositivo`: «+5» e «007» valgono):
+  zero, negativi, testo e un id oltre il massimo int64 sono l'indice con «Evento d'emergenza non trovato.». Oltre i 64
+  bit non c'è deviazione: `Id.positive/1` rifiuta già un intero oltre il massimo, e il Go fa lo stesso.
+- **Link a rotte future:** come le voci del menu (`haRotta`), «Pacchetto» e «CSV» dello storico, «📄 Ricevuta» e «📲
+  Condividi / Stampa» delle righe e la sezione «📦 Documenti dell'evento» compaiono ognuno solo quando la sua rotta è
+  registrata. I pattern sono già scritti in `emergenza.go` (`patternRicevutaEmergenza`, `patternRiepilogoEmergenza`,
+  `patternPacchettoEmergenza`, `patternCSVEmergenza`): le slice 185–188 registrano proprio quelli e i link compaiono
+  da soli. La ricevuta, quando c'è, si mostra anche a evento chiuso (D-176). **Le slice 185–188 registrano i documenti
+  proprio con queste costanti** (stessi nomi dei segnaposto `{evento}` e `{id}`, anche se il piano ne scrive altri): un
+  pattern diverso non lo vedrebbe `haRotta` e il link non comparirebbe. Lo controlla
+  `TestEmergenzaDocumentiConIPatternDellePagine`.
+- **Banner** (`bannerEmergenza`, `{{template "bannerEmergenza"}}` in `base.html`): id, role e testo di
+  `Layouts.emergency_banner/1`, in cima al body sopra la barra; le classi di Tailwind riscritte in `.banner-emergenza`.
+  Lo mette `mostraConInfo` solo sulle pagine interne (superficie del guscio), una lettura dell'evento corrente per pagina;
+  l'indice gli passa l'evento che ha già letto (`conEventoCorrente`). Pagine pubbliche, login, reset, invito, PDF, CSV,
+  foto e JSON non passano di lì: nessun banner e nessuna lettura (`TestBannerEmergenzaMaiFuoriDalleaPagineInterne`). Un
+  registro che non si legge dà l'errore 500, come lo standalone (`current_event/0` solleva nel pipeline). Come lo
+  standalone il banner c'è anche sulla pagina della firma (è nel guscio interno). Differenza minima: `GET /labels.pdf` è
+  registrata con il guscio, quindi quando ridisegna una pagina HTML (il modulo con l'errore delle 100 etichette, la
+  domanda «Nuovo anno» della D-66) mostra il banner; lo standalone no, perché quella rotta è fuori dal pipeline
+  `:emergency_banner`. Segue la scelta del guscio su quella rotta (il PDF non ha mai il banner).
+- **Banco:** scenari HTTP `emergenza-lettura` e `emergenza-lettura-dipendente` (`prova_con: sintetici-import`): indice,
+  dettaglio dell'evento della catena (evento 1 chiuso, la riga 1 e il suo storno 2: la scansione della 2/26 non scrive
+  righe) e i rifiuti (id inesistente, non numerico, zero, negativo, decimale, oltre 64 bit) con il messaggio sull'indice.
+  Il pagamento è la D-175 in `bench/deviazioni.json`. Non si confrontano (arrivano dopo): il modulo di apertura (181), i
+  link dei documenti dello storico e la sezione dei documenti (185–188). Il banner con un evento aperto lo prova lo
+  scenario browser della 181.
+- EME-01, EME-03, EME-04 ed EME-21 sono in `vociDivise` fino alle slice che le finiscono; la nota di EME-23 dice che le
+  pagine usano i formati.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

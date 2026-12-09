@@ -106,6 +106,13 @@ func (f *facciaWeb) mostraConInfo(w http.ResponseWriter, r *http.Request, nome s
 		Errore(w, r)
 		return
 	}
+	// Il banner del registro di emergenza (slice 180, EME-21): solo le pagine interne, una lettura per pagina.
+	if g.Interna {
+		if g.Emergenza, ok = f.bannerEmergenza(r, dati); !ok {
+			Errore(w, r)
+			return
+		}
+	}
 	d := datiPagina{Token: f.csrf.Token(w, r), Errore: errore, Info: info, Dati: dati, Guscio: g}
 	// Il popup della notifica Telegram, una volta, su una pagina del personale.
 	if d.Guscio.Interna {

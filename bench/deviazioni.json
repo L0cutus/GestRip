@@ -4565,5 +4565,77 @@
     "standalone": "image/svg+xml; charset=utf-8",
     "go": "image/png; charset=utf-8",
     "motivo": "senza logo caricato lo standalone serve images/logo.svg (il marchio di Phoenix rimasto dal modello di partenza), il Go l'icona di GestRip da 192 (D-165, Stefano 07/12/2026, piano T4.15 risposta B); con il logo della catena nessuna differenza"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-1-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-2-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 17,
+    "campo": "visibile:emergency-entry-1-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 17,
+    "campo": "visibile:emergency-entry-2-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 18,
+    "campo": "visibile:emergency-entry-1-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura",
+    "passo": 18,
+    "campo": "visibile:emergency-entry-2-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura-dipendente",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-1-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
+  },
+  {
+    "id": "D-175",
+    "scenario": "emergenza-lettura-dipendente",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-2-payment",
+    "standalone": "💶 contanti",
+    "go": "💶 Contanti",
+    "motivo": "D-175 (Stefano, 08/12/2026, raccomandazione D del piano T4.14; slice 180): la pagina del registro di emergenza scrive il pagamento con le parole del modulo («Contanti», «POS», «Bonifico», «Non riscosso»); lo standalone scrive il valore del database («💶 contanti», «💶 non_riscosso»). Ricevuta, riepilogo e CSV restano identici"
   }
 ]

@@ -556,6 +556,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    emergenza (179) la regola è già quella di Ecto (aliquota e pagamento vuoti → 22 e «contanti»).
    **Raccomandazione:** misurarlo sullo standalone con uno scenario del banco; se è così, decidere se copiarlo (24 in
    silenzio) o tenere il rifiuto del Go come D (più chiaro per chi scrive). In lista.
+41. **Registro di emergenza illeggibile: 500 anche sulle pagine del backup (revisione della 180, 09/12/2026).** Il banner
+   legge l'evento aperto su ogni pagina interna; se la lettura fallisce (tabella guasta) la pagina risponde 500, come lo
+   standalone. Così vanno in 500 anche `/settings/backup` e `/settings/backup/ripristino`, che esistono solo nel Go e
+   servono proprio a rimettere a posto i dati. C'è già il precedente del profilo del negozio e di
+   `senzaAllarmeDelModello`. **Raccomandazione:** esentare dalla lettura le due pagine del backup (niente banner lì se
+   il registro non si legge); in lista, da fare con la T5 o quando capita una slice che tocca il guscio.
 
 ## Note per lo standalone
 

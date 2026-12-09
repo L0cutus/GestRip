@@ -181,8 +181,9 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 	// e la «Stima tempi» delle schede (scenario scheda-stima, slice 101: le buste 1, 5, 10, 24, 2 e 34 della catena) e la
 	// raccolta dei dettati della pagina dell'assistente (scenario assistente-raccolta, slice 114: accesa con una busta nel
 	// lotto dal comando banco con i dati, spenta e senza lotto sul database vuoto) e l'operatività della pagina del negozio
-	// (scenario negozio-operativita, slice 169: 12 giorni e le consegnate spente della semina della home): cambia solo ciò
-	// che serve.
+	// (scenario negozio-operativita, slice 169: 12 giorni e le consegnate spente della semina della home) e il registro di
+	// emergenza (scenari emergenza-lettura e emergenza-lettura-dipendente, slice 180: l'evento chiuso della catena, con la
+	// riga e il suo storno): cambia solo ciò che serve.
 	for _, s := range ss {
 		for i, q := range s.Passi {
 			if len(q.AttesoDati) > 0 && (s.Nome != "utenti" || i != 2) && (s.Nome != "promemoria" || i != 2) &&
@@ -220,6 +221,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" && s.Nome != "vendite-revoca" &&
 					s.Nome != "vendite-revoca-dipendente" && s.Nome != "vendite-documento" && s.Nome != "vendite-documento-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
+				(s.Nome != "emergenza-lettura" && s.Nome != "emergenza-lettura-dipendente" || !strings.HasPrefix(q.Percorso, "/emergenza")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
 				(s.Nome != "qr-pannello" || q.Percorso != "/cerca-qr" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/") {
