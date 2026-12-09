@@ -149,7 +149,7 @@ func TestServeAscoltoNonLocale(t *testing.T) {
 			riga = r
 		}
 	}
-	if !strings.Contains(riga, "ATTENZIONE") || !strings.Contains(riga, "mai sull'apparecchio") {
+	if !strings.Contains(riga, "ATTENZIONE") || !strings.Contains(riga, "mai sul PC del negozio") {
 		t.Errorf("avviso: %q", avvisi.String())
 	}
 }

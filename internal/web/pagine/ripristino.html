@@ -44,7 +44,7 @@ Riceve datiRipristino. */}}
 <input id="restore-word" name="parola" type="text" autocomplete="off" spellcheck="false" required>
 <button id="restore-confirm-button" type="submit">Conferma: questa è ora la macchina vera</button>
 </form>
-{{else if .Confermata}}<p id="restore-restart" class="ripristino-avviso" role="note"><strong>Riavvia GestRip</strong> (o spegni e riaccendi l'apparecchio): solo dopo il riavvio ripartono email, Telegram, promemoria automatici e backup.</p>
+{{else if .Confermata}}<p id="restore-restart" class="ripristino-avviso" role="note"><strong>Riavvia GestRip</strong> (o spegni e riaccendi il PC): solo dopo il riavvio ripartono email, Telegram, promemoria automatici e backup.</p>
 {{else}}<p id="restore-nothing" class="sotto">Questa non è una copia ripristinata: non c'è niente da confermare.</p>
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}

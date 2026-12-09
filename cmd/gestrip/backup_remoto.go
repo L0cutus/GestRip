@@ -106,9 +106,9 @@ func chiaveSFTP(o opzioniChiaveSFTP, out io.Writer) (err error) {
 	if err != nil {
 		return err
 	}
-	cosa := "Chiave dell'apparecchio per la copia remota già presente (non l'ho cambiata)."
+	cosa := "Chiave del PC per la copia remota già presente (non l'ho cambiata)."
 	if creata {
-		cosa = "Chiave dell'apparecchio per la copia remota creata in " + backup.FileChiaveSFTP(filepath.Dir(o.DB)) + " (permessi 0600)."
+		cosa = "Chiave del PC per la copia remota creata in " + backup.FileChiaveSFTP(filepath.Dir(o.DB)) + " (permessi 0600)."
 	}
 	_, err = fmt.Fprintf(out, "%s\n\nChiave pubblica (non è segreta): incollala nel pannello della Storage Box, nelle chiavi SSH del sottoaccount dei backup:\n  %s\n",
 		cosa, pub)
@@ -170,7 +170,7 @@ func backupRemoto(ctx context.Context, o opzioniBackupRemoto, out io.Writer, oro
 		return err
 	}
 	vera := fissata.Cartella
-	_, err = fmt.Fprintf(out, "Copia remota configurata: impronta del server %s fissata, chiave dell'apparecchio accettata, "+
+	_, err = fmt.Fprintf(out, "Copia remota configurata: impronta del server %s fissata, chiave del PC accettata, "+
 		"cartella %s trovata.\nDa stanotte, dopo il backup sulla chiavetta, l'archivio va anche sul server.\n", voluta, vera)
 	return err
 }

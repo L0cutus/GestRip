@@ -116,7 +116,7 @@ func main() {
 		fs := flag.NewFlagSet("reset-link", flag.ExitOnError)
 		o := opzioniReset{}
 		fs.StringVar(&o.DB, "db", "/var/lib/gestrip/gestrip.db", "file del database")
-		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione dell'apparecchio")
+		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 		fs.StringVar(&o.URL, "url", "", "solo per questo link, al posto di indirizzo_interno del file di configurazione")
 		_ = fs.Parse(os.Args[2:]) // ExitOnError: con un errore esce da sola
 		if err := argomentiFiniti(fs.Args()); err != nil {
@@ -135,7 +135,7 @@ func main() {
 		fs := flag.NewFlagSet("primo-titolare", flag.ExitOnError)
 		o := opzioniPrimo{}
 		fs.StringVar(&o.DB, "db", "/var/lib/gestrip/gestrip.db", "file del database")
-		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione dell'apparecchio")
+		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 		fs.StringVar(&o.URL, "url", "", "solo per questo link, al posto di indirizzo_interno del file di configurazione")
 		_ = fs.Parse(os.Args[2:]) // ExitOnError: con un errore esce da sola
 		if err := argomentiFiniti(fs.Args()); err != nil {
@@ -154,7 +154,7 @@ func main() {
 		fs := flag.NewFlagSet("invito", flag.ExitOnError)
 		o := opzioniInvito{}
 		fs.StringVar(&o.DB, "db", "/var/lib/gestrip/gestrip.db", "file del database")
-		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione dell'apparecchio")
+		fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 		fs.StringVar(&o.URL, "url", "", "solo per questo link, al posto di indirizzo_interno del file di configurazione")
 		fs.StringVar(&o.Email, "email", "", "email dell'account da invitare (o in attesa della password)")
 		fs.StringVar(&o.Nome, "nome", "", "nome, solo per un account nuovo (facoltativo)")
@@ -348,7 +348,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip esporta-dettati [-db FILE] FILE.jsonl")
 	fmt.Fprintln(os.Stderr, "     gestrip chiave-backup [-db FILE]   (crea la chiave dei backup e la mostra una volta sola)")
 	fmt.Fprintln(os.Stderr, "     gestrip backup -cartella CARTELLA|-chiavetta CARTELLA [-db FILE]   (scrive l'archivio e lo verifica; sulla chiavetta anche rotazione 7 + 4)")
-	fmt.Fprintln(os.Stderr, "     gestrip chiave-sftp [-db FILE]   (crea la chiave dell'apparecchio per la copia remota e ne mostra la parte pubblica)")
+	fmt.Fprintln(os.Stderr, "     gestrip chiave-sftp [-db FILE]   (crea la chiave del PC per la copia remota e ne mostra la parte pubblica)")
 	fmt.Fprintln(os.Stderr, "     gestrip backup-remoto -host HOST [-porta N] -utente UTENTE -cartella CARTELLA [-impronta SHA256:…] [-db FILE] | -togli   (copia remota SFTP)")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-backup [-db FILE] ARCHIVIO")
 	fmt.Fprintln(os.Stderr, "     gestrip prova-backup -chiavetta CARTELLA [-db FILE]   (prova di ripristino dell'ultimo backup della chiavetta)")
@@ -533,11 +533,11 @@ func opzioniDiServe(fs *flag.FlagSet) *opzioniServe {
 	fs.StringVar(&o.DB, "db", "/var/lib/gestrip/gestrip.db", "file del database")
 	fs.StringVar(&o.Interna, "interna", "127.0.0.1:47101", "indirizzo della faccia interna (dietro tailscale serve)")
 	fs.StringVar(&o.Pubblica, "pubblica", "127.0.0.1:47102", "indirizzo della faccia pubblica (dietro tailscale funnel)")
-	fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione dell'apparecchio")
+	fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 	fs.BoolVar(&o.SenzaVolumeCifrato, strings.TrimPrefix(apparecchio.OpzioneSenzaVolumeCifrato, "-"), false,
-		"salta il controllo che i dati stiano su un volume cifrato (LUKS): solo per lo sviluppo e il banco, mai sull'apparecchio")
+		"salta il controllo che i dati stiano su un volume cifrato (LUKS): solo per lo sviluppo e il banco, mai sul PC del negozio")
 	fs.BoolVar(&o.AscoltoNonLocale, strings.TrimPrefix(opzioneAscoltoNonLocale, "-"), false,
-		"lascia le facce ascoltare fuori da loopback: solo per lo sviluppo e il banco, mai sull'apparecchio")
+		"lascia le facce ascoltare fuori da loopback: solo per lo sviluppo e il banco, mai sul PC del negozio")
 	fs.BoolVar(&o.SenzaLavoriAutomatici, strings.TrimPrefix(opzioneSenzaLavoriAutomatici, "-"), false,
 		"non fa partire i lavori automatici (ritardi, solleciti, briefing, backup notturno, avvisi dei backup): solo per lo sviluppo e il banco")
 	fs.StringVar(&o.ComandiStampa, "comandi-stampa", "",
@@ -558,7 +558,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	var conf apparecchio.Configurazione
 	if o.Config != "" {
 		if conf, err = apparecchio.Leggi(o.Config); err != nil {
-			return fmt.Errorf("configurazione dell'apparecchio: %w", err)
+			return fmt.Errorf("configurazione del PC: %w", err)
 		}
 	}
 	if o.ComandiStampa != "" && !filepath.IsAbs(o.ComandiStampa) {
@@ -581,7 +581,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// banco (il container), lo dice forte. Il controllo viene prima del database.
 	if o.AscoltoNonLocale {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: ascolto fuori da loopback permesso (%s): le facce in chiaro "+
-			"si raggiungono dalla rete; solo per lo sviluppo e il banco, mai sull'apparecchio\n", opzioneAscoltoNonLocale)
+			"si raggiungono dalla rete; solo per lo sviluppo e il banco, mai sul PC del negozio\n", opzioneAscoltoNonLocale)
 	} else {
 		for _, f := range []struct{ nome, indirizzo string }{{"faccia interna", o.Interna}, {"faccia pubblica", o.Pubblica}} {
 			if err := controllaAscoltoLocale(f.indirizzo); err != nil {
@@ -592,7 +592,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if o.SenzaVolumeCifrato {
 		// Un avviso che non si scrive non ferma l'avvio (come le migrazioni qui sotto).
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: controllo del volume cifrato spento (%s): i dati stanno in chiaro; "+
-			"solo per lo sviluppo e il banco, mai sull'apparecchio\n", apparecchio.OpzioneSenzaVolumeCifrato)
+			"solo per lo sviluppo e il banco, mai sul PC del negozio\n", apparecchio.OpzioneSenzaVolumeCifrato)
 	} else {
 		radice := o.radiceSistema
 		if radice == "" {
@@ -896,7 +896,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	case o.SenzaLavoriAutomatici:
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: lavori automatici spenti (%s): ritardi, solleciti, briefing, "+
 			"backup notturno e avvisi dei backup al negozio non partono da soli e il banner dei backup non segnala backup "+
-			"mancanti o vecchi; solo per lo sviluppo e il banco, mai sull'apparecchio\n", opzioneSenzaLavoriAutomatici)
+			"mancanti o vecchi; solo per lo sviluppo e il banco, mai sul PC del negozio\n", opzioneSenzaLavoriAutomatici)
 	default:
 		aspettaLavori := o.aspettaLavori
 		if aspettaLavori == nil {
@@ -1144,7 +1144,7 @@ func opzioniDiImport(fs *flag.FlagSet) *opzioniImport {
 	fs.BoolVar(&o.SenzaMedia, "senza-media", false, "importa il database senza i file media (scelta esplicita, segnalata nel report)")
 	fs.StringVar(&o.Miniature, "miniature", "", "la cartella delle miniature dello standalone (facoltativa): si contano, non si importano")
 	fs.BoolVar(&o.SenzaVolumeCifrato, strings.TrimPrefix(apparecchio.OpzioneSenzaVolumeCifrato, "-"), false,
-		"salta il controllo che la destinazione stia su un volume cifrato (LUKS): solo per lo sviluppo e il banco, mai sull'apparecchio")
+		"salta il controllo che la destinazione stia su un volume cifrato (LUKS): solo per lo sviluppo e il banco, mai sul PC del negozio")
 	return o
 }
 
@@ -1157,7 +1157,7 @@ func importa(ctx context.Context, o opzioniImport, avvisi io.Writer) (importer.E
 	}
 	if o.SenzaVolumeCifrato {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: controllo del volume cifrato spento (%s): i dati stanno in chiaro; "+
-			"solo per lo sviluppo e il banco, mai sull'apparecchio\n", apparecchio.OpzioneSenzaVolumeCifrato)
+			"solo per lo sviluppo e il banco, mai sul PC del negozio\n", apparecchio.OpzioneSenzaVolumeCifrato)
 	} else {
 		radice := o.radiceSistema
 		if radice == "" {

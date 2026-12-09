@@ -52,12 +52,12 @@ const (
 	rottaImprontaRemoto  = rottaRemoto + "/impronta"
 	rottaProvaRemoto     = rottaRemoto + "/prova"
 	rottaTogliRemoto     = rottaRemoto + "/togli"
-	msgChiaveCreata      = "Chiave dell'apparecchio creata. Copia la chiave pubblica qui sotto nel pannello della Storage Box, nelle chiavi SSH del sottoaccount dei backup."
-	msgChiaveGiaPresente = "La chiave dell'apparecchio c'era già e non è cambiata."
+	msgChiaveCreata      = "Chiave del PC creata. Copia la chiave pubblica qui sotto nel pannello della Storage Box, nelle chiavi SSH del sottoaccount dei backup."
+	msgChiaveGiaPresente = "La chiave del PC c'era già e non è cambiata."
 	msgChiaveInBackup    = "Un backup è in corso: crea la chiave quando ha finito."
-	msgChiaveNonCreata   = "La chiave dell'apparecchio non si è potuta creare. Riprova; se si ripete, chiedi assistenza."
-	msgRemotoSalvato     = "Copia remota configurata: impronta del server fissata, chiave dell'apparecchio accettata, cartella trovata. Da stanotte, dopo il backup sulla chiavetta, il backup va anche sul server."
-	msgProvaRemotaOK     = "Prova riuscita: il server è quello configurato, ha accettato la chiave dell'apparecchio e la cartella c'è."
+	msgChiaveNonCreata   = "La chiave del PC non si è potuta creare. Riprova; se si ripete, chiedi assistenza."
+	msgRemotoSalvato     = "Copia remota configurata: impronta del server fissata, chiave del PC accettata, cartella trovata. Da stanotte, dopo il backup sulla chiavetta, il backup va anche sul server."
+	msgProvaRemotaOK     = "Prova riuscita: il server è quello configurato, ha accettato la chiave del PC e la cartella c'è."
 	msgRemotoSpento      = "Copia remota spenta. Gli archivi già sul server restano: toglili dal pannello della Storage Box se non servono più."
 	msgSpegniConferma    = "Per spegnere la copia remota spunta la conferma."
 	msgRemotoNonSpento   = "La copia remota non si è potuta spegnere. Riprova; se si ripete, chiedi assistenza."
@@ -87,23 +87,23 @@ func testoErroreRemoto(err error) (testo, campo string) {
 			"Niente è stato salvato. Se l'impronta pubblicata dal fornitore è quella che hai scritto, non andare avanti: " +
 			"potrebbe non essere il server giusto. Chiedi assistenza.", backup.CampoImpronta
 	case errors.Is(err, backup.ErrChiaveSFTPAssente):
-		return "Manca la chiave dell'apparecchio: creala con il pulsante «Crea la chiave dell'apparecchio» e copia la " +
+		return "Manca la chiave del PC: creala con il pulsante «Crea la chiave del PC» e copia la " +
 			"chiave pubblica nel pannello della Storage Box.", ""
 	case errors.Is(err, context.Canceled):
 		return "La prova si è interrotta prima di finire: riprova.", ""
 	}
 	switch backup.CodiceRemoto(err) {
 	case backup.CodiceRemotoImpronta:
-		return "Il server si è presentato con un'impronta diversa da quella salvata: l'apparecchio non gli ha mandato " +
+		return "Il server si è presentato con un'impronta diversa da quella salvata: il PC non gli ha mandato " +
 			"niente. Potrebbe non essere il server giusto: chiedi assistenza prima di cambiare la configurazione.", ""
 	case backup.CodiceRemotoAccesso:
-		return "Il server ha rifiutato la chiave dell'apparecchio: controlla di aver copiato la chiave pubblica qui " +
+		return "Il server ha rifiutato la chiave del PC: controlla di aver copiato la chiave pubblica qui " +
 			"sopra nel pannello della Storage Box, nel sottoaccount giusto, e che l'utente sia quello del sottoaccount.", backup.CampoUtente
 	case backup.CodiceRemotoCartella:
 		return "La cartella non c'è sul server (o non è una cartella): creala nel sottoaccount dal pannello, oppure " +
 			"correggi il nome.", backup.CampoCartella
 	case backup.CodiceRemotoChiave:
-		return "La chiave dell'apparecchio non si legge: chiedi assistenza.", ""
+		return "La chiave del PC non si legge: chiedi assistenza.", ""
 	case backup.CodiceRemotoConfigurazione:
 		return "La configurazione salvata non si legge: rifalla qui sotto.", ""
 	case backup.CodiceRemotoRete:
@@ -161,7 +161,7 @@ type datiRemoto struct {
 	Configurata       bool
 	ConfigIlleggibile bool
 	Salvata           backup.ConfigRemota
-	Pubblica          string // la riga pubblica della chiave dell'apparecchio ("" se non c'è)
+	Pubblica          string // la riga pubblica della chiave del PC ("" se non c'è)
 	ChiaveIlleggibile bool
 	Passo2            bool // il secondo passo: l'impronta vista e la conferma
 	Modulo            moduloRemoto

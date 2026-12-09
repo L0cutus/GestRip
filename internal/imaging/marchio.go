@@ -163,7 +163,7 @@ func icona(src *image.NRGBA, lato int, modalita string, sfondo color.NRGBA, marg
 	x, y := (lato-ab.Dx())/2, (lato-ab.Dy())/2
 	if modalita == ModalitaCentratoTrasparente {
 		tela := image.NewNRGBA(image.Rect(0, 0, lato, lato))
-		incollaConMaschera(tela, adattata, x, y)
+		componiAlfa(tela, adattata, x, y)
 		return tela
 	}
 	tela := pieno(lato, sfondo)
@@ -210,20 +210,32 @@ func incolla(tela, im *image.NRGBA, x, y int) {
 	}
 }
 
-// incollaConMaschera è canvas.paste(fitted, offset, fitted) di centrato_trasparente: con la maschera alfa ogni canale,
-// alfa compreso, si miscela con la tela trasparente, come fa Pillow (un bordo semitrasparente esce più scuro e più
-// trasparente dell'originale; i pixel pieni e quelli vuoti restano quelli).
-func incollaConMaschera(tela, im *image.NRGBA, x, y int) {
+// componiAlfa mette im sulla tela con l'alfa corretto, come Image.alpha_composite di Pillow (D-180, slice 178): lo
+// standalone fa canvas.paste(fitted, offset, fitted), che miscela anche l'alfa con la tela trasparente e scurisce i
+// bordi semitrasparenti; qui i bordi restano quelli dell'originale. In centrato_trasparente la tela è sempre vuota
+// (0, 0, 0, 0), e allora il risultato è il pixel di im se il suo alfa è > 0, (0, 0, 0, 0) se è 0; la formula è
+// comunque quella generale di Pillow (AlphaComposite.c, aritmetica intera con 7 bit di precisione), così vale anche su
+// una tela non vuota.
+func componiAlfa(tela, im *image.NRGBA, x, y int) {
+	const bit = 7
+	div255 := func(a uint32) uint32 { return ((a >> 8) + a) >> 8 } // SHIFTFORDIV255
 	b := im.Bounds()
 	for r := 0; r < b.Dy(); r++ {
 		s := im.Pix[im.PixOffset(b.Min.X, b.Min.Y+r):]
 		o := tela.Pix[tela.PixOffset(x, y+r):]
 		for c := 0; c < b.Dx(); c++ {
 			i := c * 4
-			m := s[i+3]
-			for k := 0; k < 4; k++ {
-				o[i+k] = miscela(s[i+k], o[i+k], m)
+			sa := uint32(s[i+3])
+			if sa == 0 {
+				continue // il pixel della tela resta com'è
 			}
+			fuori255 := sa*255 + uint32(o[i+3])*(255-sa)
+			c1 := sa * 255 * 255 << bit / fuori255
+			c2 := 255<<bit - c1
+			for k := 0; k < 3; k++ {
+				o[i+k] = uint8(div255(uint32(s[i+k])*c1+uint32(o[i+k])*c2+0x80<<bit) >> bit)
+			}
+			o[i+3] = uint8(div255(fuori255 + 0x80))
 		}
 	}
 }

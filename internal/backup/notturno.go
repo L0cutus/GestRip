@@ -83,7 +83,7 @@ const DettaglioPanico = "il backup si è interrotto per un errore interno: il de
 
 var (
 	// ErrNonConfigurato: il file dell'apparecchio non dice dov'è la chiavetta dei backup.
-	ErrNonConfigurato = errors.New("backup: la chiavetta dei backup non è configurata (backup_chiavetta nel file dell'apparecchio)")
+	ErrNonConfigurato = errors.New("backup: la chiavetta dei backup non è configurata (backup_chiavetta nel file di configurazione del PC)")
 	// ErrFermato: serve si sta fermando, il backup a mano non parte.
 	ErrFermato = errors.New("backup: il programma si sta fermando, il backup non parte")
 )
@@ -496,7 +496,7 @@ var inserisciEsecuzione = func(ctx context.Context, d *db.DB, q string, arg ...a
 // finito). Un giro che va in panico o non riesce non ferma il lavoro.
 func (n *Notturno) Lavoro(ctx context.Context, aspetta func(context.Context, time.Duration) bool) {
 	if !n.Configurato() {
-		n.log.Info("backup notturno non configurato: manca backup_chiavetta nel file dell'apparecchio")
+		n.log.Info("backup notturno non configurato: manca backup_chiavetta nel file di configurazione del PC")
 		return
 	}
 	if !aspetta(ctx, AttesaDopoAvvio) {

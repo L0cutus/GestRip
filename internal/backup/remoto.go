@@ -127,7 +127,7 @@ var (
 	// ErrConfigRemota: la configurazione della copia remota non è valida.
 	ErrConfigRemota = errors.New("backup: configurazione della copia remota non valida")
 	// ErrChiaveSFTPAssente: manca la chiave dell'apparecchio per la copia remota.
-	ErrChiaveSFTPAssente = errors.New("backup: chiave dell'apparecchio per la copia remota assente (si crea con «gestrip chiave-sftp»)")
+	ErrChiaveSFTPAssente = errors.New("backup: chiave del PC per la copia remota assente (si crea con «gestrip chiave-sftp»)")
 	// ErrImprontaServer: il server si è presentato con una chiave diversa da quella configurata.
 	ErrImprontaServer = errors.New("backup: il server remoto ha un'impronta diversa da quella configurata, non mi collego")
 	// ErrTempoRemoto: il server non risponde entro i tempi (connessione, handshake, risposte, durata).
@@ -645,7 +645,7 @@ func (r *Remoto) collega(ctx context.Context, firma ssh.Signer) (*sessione, erro
 			// Il server non ha più una chiave del tipo configurato: è una chiave diversa, come un'impronta diversa.
 			return fallito(errRemoto(CodiceRemotoImpronta, fmt.Errorf("%w (nessuna chiave del tipo configurato)", ErrImprontaServer)))
 		case strings.Contains(err.Error(), "unable to authenticate"):
-			return fallito(errRemoto(CodiceRemotoAccesso, errors.New("backup: il server remoto ha rifiutato la chiave dell'apparecchio")))
+			return fallito(errRemoto(CodiceRemotoAccesso, errors.New("backup: il server remoto ha rifiutato la chiave del PC")))
 		case errors.Is(err, os.ErrDeadlineExceeded):
 			return fallito(causa(errRemoto(CodiceRemotoRete, fmt.Errorf("%w (handshake)", ErrTempoRemoto))))
 		}

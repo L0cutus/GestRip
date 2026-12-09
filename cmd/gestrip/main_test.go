@@ -375,7 +375,7 @@ func TestServeConfigurazione(t *testing.T) {
 	}
 	nuovo := filepath.Join(t.TempDir(), "c.db")
 	err := avvia(nuovo, configurazione(t, "indirizzo_interno = http://negozio.esempio.ts.net\n"))
-	if err == nil || !strings.Contains(err.Error(), "configurazione dell'apparecchio") {
+	if err == nil || !strings.Contains(err.Error(), "configurazione del PC") {
 		t.Errorf("file rovinato: %v", err)
 	}
 	if _, e := os.Stat(nuovo); e == nil {

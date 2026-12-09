@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -104,7 +105,9 @@ func TestServePianificatore(t *testing.T) {
 			if n != 0 {
 				t.Errorf("con %s il pianificatore è partito", opzioneSenzaLavoriAutomatici)
 			}
-			if !strings.Contains(avvisi.String(), "ATTENZIONE: lavori automatici spenti ("+opzioneSenzaLavoriAutomatici+")") {
+			// La riga dell'avviso, non un'altra (anche il volume cifrato spento ne scrive una): D-170 (slice 178).
+			if !strings.Contains(avvisi.String(), "ATTENZIONE: lavori automatici spenti ("+opzioneSenzaLavoriAutomatici+")") ||
+				!regexp.MustCompile(`lavori automatici spenti [^\n]*mai sul PC del negozio\n`).MatchString(avvisi.String()) {
 				t.Errorf("avviso: %q", avvisi.String())
 			}
 			continue

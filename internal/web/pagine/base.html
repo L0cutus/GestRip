@@ -46,7 +46,7 @@ riparte. Al titolare il link alla conferma, agli altri «chiama il titolare». C
 classi .flash e senza role="alert". Riceve copiaIsolataVista. */}}
 {{define "copiaIsolata"}}<aside id="isolated-copy" class="copia-isolata" aria-labelledby="isolated-copy-title">
 {{if .Confermata}}<p id="isolated-copy-title" class="copia-isolata-titolo">Ripristino confermato: bisogna riavviare GestRip</p>
-<p>Email, Telegram, promemoria automatici e backup ripartono solo dopo aver riavviato GestRip (o spento e riacceso l'apparecchio).</p>
+<p>Email, Telegram, promemoria automatici e backup ripartono solo dopo aver riavviato GestRip (o spento e riacceso il PC).</p>
 {{else}}<p id="isolated-copy-title" class="copia-isolata-titolo">⚠ Questa è una copia isolata</p>
 <p>Email, Telegram, promemoria automatici e backup sono spenti e le pagine dei clienti rispondono «in manutenzione». Si può guardare, ma niente parte verso i clienti.</p>
 {{if .Titolare}}<p><a href="{{.Rotta}}">Conferma che questa è ora la macchina vera</a></p>

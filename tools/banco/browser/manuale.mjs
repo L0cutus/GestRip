@@ -877,13 +877,13 @@ const RICETTE = {
     await page.locator('#backup-hour-form').waitFor(); // il campo dell'ora con «Salva» (slice 133b), dentro #backup-status
     await page.locator('#backup-restore-test').waitFor();
   },
-  // La sezione «Copia remota» prima della chiave dell'apparecchio: «Crea la chiave dell'apparecchio» e il primo passo.
+  // La sezione «Copia remota» prima della chiave del PC: «Crea la chiave del PC» e il primo passo.
   'copia-remota': async (page, {base}) => {
     await vai(page, base, '/settings/backup');
     await page.locator('#backup-remote-key-button').waitFor();
     await page.locator('#backup-remote-form').waitFor();
   },
-  // «Crea la chiave dell'apparecchio» premuto (cambia i dati: dopo, l'apparecchio del banco ha la sua chiave SFTP). La
+  // «Crea la chiave del PC» premuto (cambia i dati: dopo, il Go del banco ha la sua chiave SFTP). La
   // chiave nasce nuova a ogni giro: nella casella si scrive fissa una riga inventata, come l'ora della firma.
   'copia-remota-chiave': async (page, {base}) => {
     await vai(page, base, '/settings/backup');

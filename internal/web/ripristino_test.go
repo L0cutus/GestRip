@@ -169,11 +169,12 @@ func TestConfermaRipristinoDallaPagina(t *testing.T) {
 	}
 	r = b.vai("GET", rottaRipristinoProva, nil, nil)
 	// D-119: martedì alle 10:00 in negozio ritardi e solleciti erano già dovuti; il briefing è spento.
-	contiene(t, "dopo la conferma", r.corpo, "Riavvia GestRip", html.EscapeString(msgRipristinoConfermato+
+	contiene(t, "dopo la conferma", r.corpo, "Riavvia GestRip", "(o spegni e riaccendi il PC)", html.EscapeString(msgRipristinoConfermato+
 		" Lavori di oggi segnati come già fatti: Buste in ritardo, Solleciti artigiano. Se la macchina vecchia non li aveva fatti, usa «Esegui adesso» in Promemoria e job dopo il riavvio."))
 	nonContiene(t, "dopo la conferma", r.corpo, `name="parola"`)
 	// Il serve che gira resta isolato fino al riavvio: il banner lo dice a tutti.
-	contiene(t, "banner dopo la conferma", dip.vai("GET", "/", nil, nil).corpo, `id="isolated-copy"`, "riavviare GestRip")
+	contiene(t, "banner dopo la conferma", dip.vai("GET", "/", nil, nil).corpo, `id="isolated-copy"`, "riavviare GestRip",
+		"(o spento e riacceso il PC)") // D-170 (slice 178)
 }
 
 // Una conferma già fatta (qui dalla console, cioè direttamente sul database) mentre la pagina era aperta: il POST

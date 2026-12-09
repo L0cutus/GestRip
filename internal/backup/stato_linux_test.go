@@ -112,7 +112,9 @@ func TestProblemi(t *testing.T) {
 			for _, p := range pp {
 				// Il testo dice cosa fare, senza percorsi (solo le date gg/mm/aaaa hanno la barra) né motivi tecnici.
 				senzaDate := reData.ReplaceAllString(p.Testo, "")
-				if p.Testo == "" || strings.Contains(senzaDate, "/") || strings.Contains(p.Testo, "backup_chiavetta") {
+				// D-170 (slice 178): il programma dice «PC», mai «apparecchio».
+				if p.Testo == "" || strings.Contains(senzaDate, "/") || strings.Contains(p.Testo, "backup_chiavetta") ||
+					strings.Contains(strings.ToLower(p.Testo), "apparecchi") {
 					t.Errorf("%s: testo %q", p.Codice, p.Testo)
 				}
 			}
@@ -141,11 +143,39 @@ func TestProblemi(t *testing.T) {
 	}
 	// Un errore della cartella dei dati o della tabella dei montaggi non dice che la chiavetta manca.
 	if got := testoChiavetta(errors.New("backup: cartella dei dati: inventato")); strings.Contains(got, "non c'è") ||
-		!strings.Contains(got, "problema dell'apparecchio") {
+		!strings.Contains(got, "problema del PC") {
 		t.Errorf("errore dei dati: %q", got)
 	}
-	// Le 26 ore della risposta H come numero, non solo come costante; senza backup il testo lo dice.
+	// D-170 (slice 178): i testi della copia remota e della prova mensile dicono «PC», mai «apparecchio».
+	for _, k := range append(slices.Clone(db.CodiciCopiaRemota), db.CodiciProvaRemota...) {
+		for _, testo := range []string{testoRemoto(k, adessoStato), testoProvaRemota(k, adessoStato)} {
+			if strings.Contains(strings.ToLower(testo), "apparecchi") {
+				t.Errorf("%s: %q", k, testo)
+			}
+		}
+	}
+	for codice, frase := range map[string]string{CodiceRemotoOrologio: "controlla data e ora del PC.",
+		CodiceRemotoChiave: "manca la chiave del PC per il server"} {
+		if got := testoProvaRemota(codice, adessoStato); !strings.Contains(got, frase) {
+			t.Errorf("%s: %q", codice, got)
+		}
+	}
+	if got := testoChiavetta(ErrNonMontata); !strings.Contains(got, "inserita bene nel PC.") {
+		t.Errorf("chiavetta assente: %q", got)
+	}
+	for err, frase := range map[error]string{ErrNonConfigurato: "(backup_chiavetta nel file di configurazione del PC)",
+		ErrChiaveSFTPAssente: "chiave del PC per la copia remota assente"} {
+		if !strings.Contains(err.Error(), frase) {
+			t.Errorf("%q: manca %q", err, frase)
+		}
+	}
 	s := statoBuono()
+	s.Configurato, s.CeBackup, s.CeProva, s.Chiavetta = false, false, false, ErrNonMontata
+	if p := s.Problemi(); len(p) != 1 || !strings.Contains(p[0].Testo, "Chiedi a chi ha installato GestRip di configurare la chiavetta") {
+		t.Errorf("non configurato: %v", p)
+	}
+	// Le 26 ore della risposta H come numero, non solo come costante; senza backup il testo lo dice.
+	s = statoBuono()
 	s.UltimoBackup.CatturatoIl = adessoStato.Add(-26*time.Hour - 30*time.Minute)
 	if got := codici(s.Problemi()); !slices.Equal(got, []string{ProblemaBackupVecchio}) {
 		t.Errorf("26 ore e mezza: %v", got)

@@ -112,7 +112,8 @@ func TestImportSoloSulVolumeCifrato(t *testing.T) {
 			if err != nil || es.Verdetto != importer.Riconciliato {
 				t.Fatalf("esito %+v, %v", es, err)
 			}
-			if got := strings.Contains(avvisi.String(), "ATTENZIONE: controllo del volume cifrato spento"); got != c.avviso {
+			if got := strings.Contains(avvisi.String(), "ATTENZIONE: controllo del volume cifrato spento") &&
+				strings.Contains(avvisi.String(), "mai sul PC del negozio"); got != c.avviso {
 				t.Errorf("avvisi: %q", avvisi.String())
 			}
 		})

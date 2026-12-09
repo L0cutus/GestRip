@@ -3972,8 +3972,8 @@
     "passo": 2,
     "campo": "visibile:training-privacy",
     "standalone": "(assente)",
-    "go": "I dettati raccolti restano solo su questo apparecchio: non vengono mandati a nessuno e si esportano solo a mano. La raccolta resta spenta finché il titolare non la accende. Il modello addestrato con questi testi, resi anonimi, potrà essere ceduto ad altri negozi.",
-    "motivo": "D-07 (Stefano, 29/10/2026): al testo della raccolta dei dettati il Go aggiunge tre frasi, in un paragrafo a parte (#training-privacy): dati solo sull'apparecchio ed esportazione solo a mano, raccolta spenta finché il titolare non la accende, modello addestrato su testi anonimi cedibile ad altri negozi. Il testo dello standalone resta uguale e si confronta"
+    "go": "I dettati raccolti restano solo su questo PC: non vengono mandati a nessuno e si esportano solo a mano. La raccolta resta spenta finché il titolare non la accende. Il modello addestrato con questi testi, resi anonimi, potrà essere ceduto ad altri negozi.",
+    "motivo": "D-07 (Stefano, 29/10/2026): al testo della raccolta dei dettati il Go aggiunge tre frasi, in un paragrafo a parte (#training-privacy): dati solo sul PC ed esportazione solo a mano, raccolta spenta finché il titolare non la accende, modello addestrato su testi anonimi cedibile ad altri negozi. Il testo dello standalone resta uguale e si confronta"
   },
   {
     "id": "D-109",

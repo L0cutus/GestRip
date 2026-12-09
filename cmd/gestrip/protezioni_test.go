@@ -126,7 +126,7 @@ func TestServeSenzaVolumeCifrato(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a := avvisi.String(); !strings.Contains(a, "ATTENZIONE") || !strings.Contains(a, "-senza-volume-cifrato") ||
-		!strings.Contains(a, "mai sull'apparecchio") {
+		!strings.Contains(a, "mai sul PC del negozio") {
 		t.Errorf("avviso: %q", a)
 	}
 }

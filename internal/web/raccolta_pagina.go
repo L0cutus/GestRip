@@ -38,7 +38,7 @@ const (
 		"legati alla busta. Il dettato sparisce quando la busta va nel cestino, quando l'esportazione lo ha usato e comunque dopo 12 mesi. " +
 		"Prima di qualunque addestramento nome, cognome e telefono del cliente vengono sostituiti con altri inventati, qui in negozio; " +
 		"un dettato con il nome di un altro cliente o un nome di persona comune viene scartato. La raccolta si spegne da sola dopo 500 buste."
-	testoRaccoltaD07 = "I dettati raccolti restano solo su questo apparecchio: non vengono mandati a nessuno e si esportano solo a mano. " +
+	testoRaccoltaD07 = "I dettati raccolti restano solo su questo PC: non vengono mandati a nessuno e si esportano solo a mano. " +
 		"La raccolta resta spenta finché il titolare non la accende. " +
 		"Il modello addestrato con questi testi, resi anonimi, potrà essere ceduto ad altri negozi."
 

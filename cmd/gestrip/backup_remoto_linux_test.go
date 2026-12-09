@@ -35,7 +35,7 @@ func TestComandiCopiaRemota(t *testing.T) {
 
 	var out bytes.Buffer
 	if err := chiaveSFTP(opzioniChiaveSFTP{DB: p}, &out); err != nil || !strings.Contains(out.String(), "ssh-ed25519 ") ||
-		!strings.Contains(out.String(), "creata") {
+		!strings.Contains(out.String(), "Chiave del PC per la copia remota creata in ") { // D-170 (slice 178)
 		t.Fatalf("chiave-sftp: %v %q", err, out.String())
 	}
 	pub, _, _, _, err := ssh.ParseAuthorizedKey([]byte(out.String()[strings.Index(out.String(), "ssh-ed25519"):]))
@@ -43,7 +43,8 @@ func TestComandiCopiaRemota(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := chiaveSFTP(opzioniChiaveSFTP{DB: p}, &out); err != nil || !strings.Contains(out.String(), "già presente") {
+	if err := chiaveSFTP(opzioniChiaveSFTP{DB: p}, &out); err != nil ||
+		!strings.Contains(out.String(), "Chiave del PC per la copia remota già presente") {
 		t.Fatalf("chiave-sftp di nuovo: %v %q", err, out.String())
 	}
 
@@ -79,7 +80,8 @@ func TestComandiCopiaRemota(t *testing.T) {
 	}
 	o.Cartella = "backup"
 	out.Reset()
-	if err := backupRemoto(ctx, o, &out, oraChiave); err != nil || !configurata() {
+	if err := backupRemoto(ctx, o, &out, oraChiave); err != nil || !configurata() ||
+		!strings.Contains(out.String(), "chiave del PC accettata") {
 		t.Fatalf("configurazione: %v %q", err, out.String())
 	}
 	d, err := db.Apri(p)

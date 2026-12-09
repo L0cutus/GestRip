@@ -53,11 +53,9 @@ non apre la garanzia (l'acquirente vede solo «Documento non disponibile»); sol
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
 (capitolo 11).
 
-**Chiave del PC.** La chiave con cui il PC entra nel server della copia remota; nella pagina «Backup» si chiama
-«Chiave dell'apparecchio». La sua parte pubblica (una riga che comincia con «ssh-ed25519») si copia nel pannello
+**Chiave del PC.** La chiave con cui il PC entra nel server della copia remota (nella pagina «Backup»,
+sezione «Copia remota»). La sua parte pubblica (una riga che comincia con «ssh-ed25519») si copia nel pannello
 della Storage Box e non è segreta (capitolo 11).
-
-**Chiave dell'apparecchio.** Vedi *Chiave del PC*.
 
 **Chiavetta dei backup.** La chiavetta USB inserita nel PC dove va il backup di ogni notte: almeno
 128 GB, in exFAT o ext4. Tiene gli ultimi 7 backup giornalieri e uno per ognuna delle 4 settimane prima
@@ -133,8 +131,6 @@ alla busta di carta.
 
 **Etichette QR.** Le etichette piccole (di solito 57×32 mm) prenumerate, con il codice QR e il numero
 nella forma «0045/26», stampate a fogli prima che servano.
-
-**File dell'apparecchio.** Vedi *File di configurazione del PC*.
 
 **File di configurazione del PC.** Il file che chi installa scrive sul PC: dice, tra l'altro,
 dov'è la chiavetta dei backup. Non viaggia con il backup: su una macchina nuova si riscrive (capitolo 11).

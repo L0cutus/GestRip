@@ -68,6 +68,7 @@ func rifiutoConfigura(t *testing.T, r risposta) string {
 	t.Helper()
 	if r.codice != 404 || !strings.Contains(r.corpo, `<h1 id="setup-refused">Link non valido</h1>`) ||
 		!strings.Contains(r.corpo, "Questo link non è utilizzabile: è scaduto, è già stato usato, oppure il titolare esiste già.") ||
+		!strings.Contains(r.corpo, "sul PC «gestrip primo-titolare» ne crea uno nuovo.") || // D-170 (slice 178)
 		strings.Contains(r.corpo, "@esempio.it") || strings.Contains(r.corpo, "<form") {
 		t.Errorf("rifiuto: %d %s", r.codice, r.corpo)
 	}

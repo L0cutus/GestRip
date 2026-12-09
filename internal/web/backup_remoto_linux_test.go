@@ -147,12 +147,17 @@ func TestPaginaCopiaRemota(t *testing.T) {
 		`<form id="backup-remote-form" action="/settings/backup/remoto/impronta" method="post"`, `id="backup-remote-none"`,
 		`<label for="backup-remote-host">`, `<label for="backup-remote-port">`, `value="23"`, "Per la Storage Box: 23")
 	nonContiene(t, "pagina nuova", r.corpo, `id="backup-remote-pubkey"`, `id="backup-remote-test"`, `id="backup-remote-off"`)
+	// D-170 (slice 178): la pagina dice «PC», mai «apparecchio».
+	contiene(t, "pagina nuova", r.corpo, "Crea la chiave del PC</button>", "Chiave del PC</h3>",
+		"Il PC non ha ancora la sua chiave per il server.", "il negozio è chiuso e il PC resta acceso.")
+	nonContiene(t, "pagina nuova", r.corpo, "apparecchi", "Apparecchi")
 
 	if r := b.vai("POST", rottaChiaveSFTP, url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, rottaPaginaBackup) {
 		t.Fatalf("crea chiave: %d %q", r.codice, r.location)
 	}
 	r = b.vai("GET", rottaPaginaBackup, nil, nil)
-	contiene(t, "chiave creata", r.corpo, html.EscapeString(msgChiaveCreata))
+	contiene(t, "chiave creata", r.corpo, html.EscapeString(msgChiaveCreata), "Chiave del PC creata.",
+		`<label for="backup-remote-pubkey">Chiave pubblica del PC</label>`)
 	m := reChiavePubblica.FindStringSubmatch(r.corpo)
 	if m == nil {
 		t.Fatalf("chiave pubblica non mostrata")
@@ -174,6 +179,7 @@ func TestPaginaCopiaRemota(t *testing.T) {
 	contiene(t, "primo passo", r.corpo, `<form id="backup-remote-confirm" action="/settings/backup/remoto" method="post"`,
 		inPagina(f.srv.Impronta()), `id="backup-remote-seen-type">ssh-ed25519<`, `name="remoto[impronta]" value="" required`,
 		"sulla porta 23: l'impronta ED25519 nella documentazione di Hetzner",
+		"accetta la chiave del PC e ha la cartella", // D-170 (slice 178)
 		`name="remoto[host]" type="hidden" value="u1.storage.invalid"`, html.EscapeString(msgVediImpronta))
 	nonContiene(t, "primo passo", r.corpo, `aria-invalid`)
 	if _, ok := f.configurata(t); ok || r.codice != 200 {
@@ -266,8 +272,8 @@ func TestPaginaCopiaRemotaErrori(t *testing.T) {
 			segnato: "backup-remote-port", nessunaCx: true},
 		{nome: "utente vuoto", campo: "remoto[utente]", valore: " ", chiave: true, frase: "utente del sottoaccount",
 			segnato: "backup-remote-user", nessunaCx: true},
-		{nome: "chiave non autorizzata", passo2: true, frase: "ha rifiutato la chiave dell&#39;apparecchio", segnato: "backup-remote-user"},
-		{nome: "chiave assente", passo2: true, frase: "Manca la chiave dell&#39;apparecchio"},
+		{nome: "chiave non autorizzata", passo2: true, frase: "ha rifiutato la chiave del PC", segnato: "backup-remote-user"},
+		{nome: "chiave assente", passo2: true, frase: "Manca la chiave del PC"},
 		{nome: "cartella che non c'è", campo: "remoto[cartella]", valore: "manca", chiave: true, passo2: true,
 			frase: "La cartella non c&#39;è sul server", segnato: "backup-remote-dir"},
 		{nome: "cartella home", campo: "remoto[cartella]", valore: "home", chiave: true, passo2: true, sulServer: "/home",
@@ -585,4 +591,41 @@ func TestTestoCampoRemotoMaiMuto(t *testing.T) {
 	if testo, _ := testoErroreRemoto(&backup.ErrCampoRemoto{Campo: "inventato"}); testo != msgCampoRemotoSbagliato {
 		t.Errorf("ripiego: %q", testo)
 	}
+}
+
+// D-170 (slice 178): i messaggi della copia remota, del backup e della raccolta dicono «PC», mai «apparecchio».
+func TestTestiDiconoPC(t *testing.T) {
+	manca, _ := testoErroreRemoto(backup.ErrChiaveSFTPAssente)
+	impronta, _ := testoErroreRemoto(&backup.ErrRemoto{Codice: backup.CodiceRemotoImpronta, Err: errors.New("inventato")})
+	illeggibile, _ := testoErroreRemoto(&backup.ErrRemoto{Codice: backup.CodiceRemotoChiave, Err: errors.New("inventato")})
+	for testo, frase := range map[string]string{
+		msgBackupNonConfigurato: "manca la chiavetta nel file di configurazione del PC.",
+		msgChiaveCreata:         "Chiave del PC creata.",
+		msgChiaveGiaPresente:    "La chiave del PC c'era già",
+		msgChiaveNonCreata:      "La chiave del PC non si è potuta creare.",
+		msgRemotoSalvato:        "chiave del PC accettata",
+		msgProvaRemotaOK:        "ha accettato la chiave del PC",
+		manca:                   "Manca la chiave del PC: creala con il pulsante «Crea la chiave del PC»",
+		testoRaccoltaD07:        "restano solo su questo PC:",
+		impronta:                "da quella salvata: il PC non gli ha mandato niente.",
+		illeggibile:             "La chiave del PC non si legge: chiedi assistenza.",
+	} {
+		if !strings.Contains(testo, frase) || strings.Contains(strings.ToLower(testo), "apparecchi") {
+			t.Errorf("%q: manca %q o c'è «apparecchio»", testo, frase)
+		}
+	}
+}
+
+// D-170 (slice 178): una chiave del PC che c'è ma non si legge; la pagina lo dice con «PC».
+func TestPaginaCopiaRemotaChiaveIlleggibile(t *testing.T) {
+	f := nuovaFacciaRemota(t)
+	file := backup.FileChiaveSFTP(filepath.Dir(f.d.Percorso()))
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("non è una chiave\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := f.titolare(t).vai("GET", rottaPaginaBackup, nil, nil)
+	contiene(t, "chiave illeggibile", r.corpo, `<p id="backup-remote-key-unreadable" role="alert">La chiave del PC c'è ma non si legge: chiedi assistenza.</p>`)
 }

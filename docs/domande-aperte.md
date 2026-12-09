@@ -515,6 +515,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    scrive come avvertenza (`docs/packaging.md`, «Session-revocation downgrade boundary»); nel Go non è documentato.
    **Raccomandazione:** una riga nel manuale del ripristino (cap. 11) e nella pagina di conferma di `gestrip restore`,
    o un rinnovo della chiave dei cookie al ripristino; da decidere prima del cutover.
+   **Stefano, 08/12/2026:** il ripristino annulla tutti i login (D-171); la slice è nella T5, prima del cutover, con il
+   modo tecnico a scelta della slice.
 
 35. **Errore sotto il campo email dell'invito (ACC-07, slice 175, 08/12/2026), da misurare dal vivo.** Lo standalone,
    con un'email non valida nell'invito, probabilmente mostra anche l'errore sotto il campo (`<.input>` con il changeset
@@ -532,6 +534,17 @@ dove cadono meglio (coordinatore, 07/11/2026).
    lungo è quello del negozio, il nome breve è fisso «GestRip»: su Android sotto l'icona di solito compare il nome breve.
    La ricevuta 170 dice che si vede il nome del negozio; il manuale usa una frase prudente. Da guardare con la prova HTTPS
    di ADM-07. **Stefano, 08/12/2026: raccomandazione accettata** (si verifica nella T5).
+38. **Bordi delle icone più scuri in `centrato_trasparente` (slice 171, 08/12/2026).** Lo standalone mette l'immagine
+   sulla tela trasparente con `canvas.paste(fitted, offset, fitted)` di Pillow: con la maschera alfa si miscela anche
+   l'alfa, e i bordi semitrasparenti escono più scuri e più trasparenti dell'originale (un pixel (200, 100, 50, 128)
+   esce (100, 50, 25, 64); uno con alfa 1 sparisce). La 171 l'ha copiato com'era. Difetto dello standalone, non grave.
+   **Stefano, 08/12/2026: "sistemali" → D-180, fatto nella 178** (il Go compone come `Image.alpha_composite`: bordi
+   uguali all'originale, pixel pieni e vuoti invariati, icone sempre RGBA).
+39. **Commento `gestrip-apparecchio` della chiave SFTP (revisione della 178, 09/12/2026).** La chiave pubblica mostrata
+   nella pagina della copia remota, e incollata nel pannello della Storage Box, finisce con il commento
+   `gestrip-apparecchio` (`internal/backup/remoto.go`): la D-170 non l'ha cambiato perché è un identificativo e le chiavi
+   già nel pannello hanno quello. Si vede (figura 11.3). **Raccomandazione:** lasciarlo; se si vuole «gestrip-pc», vale
+   solo per le chiavi nuove e non tocca quelle esistenti.
 
 ## Note per lo standalone
 

@@ -218,7 +218,7 @@ func TestServeProcessoErroreDAvvio(t *testing.T) {
 	if !errors.As(err, &uscita) || uscita.ExitCode() != 1 {
 		t.Errorf("configurazione rovinata: %v, attesa l'uscita 1", err)
 	}
-	if e := stderr.String(); !strings.Contains(e, "configurazione dell'apparecchio") || strings.Contains(e, "fermato durante l'avvio") {
+	if e := stderr.String(); !strings.Contains(e, "configurazione del PC") || strings.Contains(e, "fermato durante l'avvio") {
 		t.Errorf("stderr:\n%s", e)
 	}
 }

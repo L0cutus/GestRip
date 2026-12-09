@@ -50,7 +50,7 @@ const (
 	rottaPaginaBackup       = "/settings/backup"
 	msgBackupAvviato        = "Backup avviato: ci vuole qualche minuto. L'esito compare nello storico dei backup."
 	msgBackupInCorso        = "Un backup è già in corso: riprova quando ha finito."
-	msgBackupNonConfigurato = "Il backup non è configurato: manca la chiavetta nel file dell'apparecchio."
+	msgBackupNonConfigurato = "Il backup non è configurato: manca la chiavetta nel file di configurazione del PC."
 	msgBackupFermato        = "Il programma si sta fermando: il backup non è partito."
 	msgBackupNonAvviato     = "Non è stato possibile avviare il backup: riprova."
 	// msgStatoBackupIlleggibile è il banner quando lo stato non si legge: l'allarme non tace per un guasto.

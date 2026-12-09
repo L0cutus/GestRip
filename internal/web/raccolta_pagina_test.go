@@ -147,6 +147,7 @@ func TestAssistenteRaccoltaPagina(t *testing.T) {
 	contiene(t, "sezione", s,
 		`<h2>Dettati per l'addestramento</h2> <span id="training-state" class="badge">Spenta</span>`,
 		template.HTMLEscapeString(testoRaccolta), `<p id="training-privacy" class="sotto">`+template.HTMLEscapeString(testoRaccoltaD07)+`</p>`,
+		"I dettati raccolti restano solo su questo PC: non vengono mandati a nessuno", // D-170 (slice 178)
 		conteggio("500", "0", "0"),
 		`<button id="training-on" type="submit">Accendi la raccolta</button>`,
 		`<form id="training-exclude" action="/settings/assistente/raccolta/escludi" method="post"`,

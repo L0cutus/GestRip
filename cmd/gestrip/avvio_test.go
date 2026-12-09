@@ -59,7 +59,7 @@ func TestServeErroreVeroNonEUnoStop(t *testing.T) {
 	ferma()
 	err := serve(ctx, opzioniServe{SenzaVolumeCifrato: true, DB: filepath.Join(t.TempDir(), "g.db"), Config: conf,
 		Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", avvisi: io.Discard}, nil)
-	if err == nil || errors.Is(err, errFermatoInAvvio) || !strings.Contains(err.Error(), "configurazione dell'apparecchio") {
+	if err == nil || errors.Is(err, errFermatoInAvvio) || !strings.Contains(err.Error(), "configurazione del PC") {
 		t.Errorf("configurazione rovinata con lo stop già arrivato: %v", err)
 	}
 }

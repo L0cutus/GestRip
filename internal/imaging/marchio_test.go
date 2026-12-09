@@ -384,27 +384,69 @@ func TestMarchioTrasparenteSempreRGBA(t *testing.T) {
 }
 
 // inventario: ADM-05
-// centrato_trasparente incolla con la maschera alfa (paste(im, box, im) su una tela RGBA (0, 0, 0, 0)): ogni canale,
-// alfa compreso, si miscela con la tela. Un pixel (200, 100, 50, 128), che thumbnail non tocca (l'immagine è più piccola
-// dell'icona), esce (100, 50, 25, 64) come in Pillow.
-func TestMarchioIncollaConMaschera(t *testing.T) {
+// D-180 (slice 178): centrato_trasparente compone l'immagine sulla tela trasparente con l'alfa corretto, come
+// Image.alpha_composite di Pillow, non come paste(im, box, im) dello standalone: i bordi semitrasparenti restano
+// quelli dell'originale. Valori misurati con Pillow 10.2 su una tela (0, 0, 0, 0): (200, 100, 50, 128) resta tale
+// (lo standalone dava (100, 50, 25, 64)); (200, 100, 50, 255) resta; (200, 100, 50, 0) esce (0, 0, 0, 0);
+// (10, 20, 30, 1) resta (lo standalone dava (0, 0, 0, 0)); (255, 255, 255, 64) resta (lo standalone (64, 64, 64, 16)).
+// L'immagine è più piccola dell'icona: thumbnail non la tocca. Le icone restano RGBA (TestMarchioTrasparenteSempreRGBA).
+func TestMarchioComponiAlfa(t *testing.T) {
+	colonne := []color.NRGBA{{200, 100, 50, 128}, {200, 100, 50, 255}, {200, 100, 50, 0}, {10, 20, 30, 1}, {255, 255, 255, 64}}
+	attesi := []color.NRGBA{{200, 100, 50, 128}, {200, 100, 50, 255}, {}, {10, 20, 30, 1}, {255, 255, 255, 64}}
 	in := image.NewNRGBA(image.Rect(0, 0, 10, 10))
-	for i := 0; i < len(in.Pix); i += 4 {
-		in.Pix[i], in.Pix[i+1], in.Pix[i+2], in.Pix[i+3] = 200, 100, 50, 128
+	for y := 0; y < 10; y++ {
+		for x := 0; x < 10; x++ {
+			in.SetNRGBA(x, y, colonne[x%len(colonne)])
+		}
 	}
 	m, err := DisegnaMarchio(pngDi(in), SceltaMarchio{Modalita: ModalitaCentratoTrasparente, Sfondo: "#FFFFFF"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ic, _ := decodificaPNG(t, "192", m.Icona192, 192)
-	atteso := color.NRGBA{R: 100, G: 50, B: 25, A: 64}
-	for _, p := range []image.Point{{91, 91}, {100, 100}} {
-		if c := color.NRGBAModel.Convert(ic.At(p.X, p.Y)).(color.NRGBA); c != atteso {
-			t.Errorf("%v: %v, atteso %v", p, c, atteso)
+	for _, y := range []int{91, 100} {
+		for x := 0; x < 10; x++ {
+			if c := color.NRGBAModel.Convert(ic.At(91+x, y)).(color.NRGBA); c != attesi[x%len(attesi)] {
+				t.Errorf("(%d, %d): %v, atteso %v", 91+x, y, c, attesi[x%len(attesi)])
+			}
 		}
 	}
 	if c := color.NRGBAModel.Convert(ic.At(90, 90)).(color.NRGBA); c != (color.NRGBA{}) {
 		t.Errorf("fuori dall'immagine: %v", c)
+	}
+}
+
+// D-180 (slice 178): componiAlfa è Image.alpha_composite di Pillow anche su una tela non vuota (in centrato_trasparente
+// la tela è sempre vuota, ma la formula è quella generale). Coppie (tela, sorgente) → risultato misurate con Pillow 10.2
+// (Image.alpha_composite(Image.new("RGBA", (1, 1), tela), Image.new("RGBA", (1, 1), sorgente)).getpixel((0, 0))).
+func TestComponiAlfaComePillow(t *testing.T) {
+	casi := []struct{ tela, src, atteso color.NRGBA }{
+		{color.NRGBA{}, color.NRGBA{200, 100, 50, 128}, color.NRGBA{200, 100, 50, 128}},
+		{color.NRGBA{}, color.NRGBA{200, 100, 50, 255}, color.NRGBA{200, 100, 50, 255}},
+		{color.NRGBA{}, color.NRGBA{200, 100, 50, 0}, color.NRGBA{}},
+		{color.NRGBA{}, color.NRGBA{10, 20, 30, 1}, color.NRGBA{10, 20, 30, 1}},
+		{color.NRGBA{}, color.NRGBA{255, 255, 255, 64}, color.NRGBA{255, 255, 255, 64}},
+		{color.NRGBA{40, 80, 120, 200}, color.NRGBA{200, 100, 50, 128}, color.NRGBA{130, 91, 81, 228}},
+		{color.NRGBA{40, 80, 120, 200}, color.NRGBA{200, 100, 50, 255}, color.NRGBA{200, 100, 50, 255}},
+		{color.NRGBA{40, 80, 120, 200}, color.NRGBA{200, 100, 50, 0}, color.NRGBA{40, 80, 120, 200}},
+		{color.NRGBA{40, 80, 120, 200}, color.NRGBA{10, 20, 30, 1}, color.NRGBA{40, 80, 120, 200}},
+		{color.NRGBA{40, 80, 120, 200}, color.NRGBA{255, 255, 255, 64}, color.NRGBA{104, 132, 160, 214}},
+		{color.NRGBA{255, 0, 0, 100}, color.NRGBA{200, 100, 50, 128}, color.NRGBA{215, 72, 36, 178}},
+		{color.NRGBA{255, 0, 0, 100}, color.NRGBA{10, 20, 30, 1}, color.NRGBA{253, 0, 0, 101}},
+		{color.NRGBA{255, 0, 0, 100}, color.NRGBA{255, 255, 255, 64}, color.NRGBA{255, 117, 117, 139}},
+	}
+	for _, c := range casi {
+		tela := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+		tela.SetNRGBA(1, 0, c.tela)
+		src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+		src.SetNRGBA(0, 0, c.src)
+		componiAlfa(tela, src, 1, 0)
+		if got := tela.NRGBAAt(1, 0); got != c.atteso {
+			t.Errorf("tela %v, sorgente %v: %v, atteso %v", c.tela, c.src, got, c.atteso)
+		}
+		if got := tela.NRGBAAt(0, 0); got != (color.NRGBA{}) {
+			t.Errorf("fuori dall'immagine: %v", got)
+		}
 	}
 }
 

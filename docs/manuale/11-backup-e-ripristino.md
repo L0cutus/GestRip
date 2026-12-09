@@ -41,8 +41,8 @@ entra nella Storage Box, può anche **entrare nella copia fuori sede e cancellar
 un posto sicuro come le chiavi del negozio, e non dare a nessuno né i file del backup né la chiave.
 
 **Se vengono rubati il PC, oppure la chiavetta insieme al foglio della chiave, chiedi subito
-assistenza:** bisogna togliere la chiave del PC (nella pagina Backup: «Chiave dell'apparecchio») dal pannello
-della Storage Box, così chi ha rubato non può più entrare nella copia fuori sede.
+assistenza:** bisogna togliere la chiave del PC dal pannello della Storage Box, così chi ha rubato non può più
+entrare nella copia fuori sede.
 
 ## La chiave dei backup e il foglio da conservare
 
@@ -180,7 +180,7 @@ problema, l'ora del backup notturno con il campo per cambiarla, «Esegui adesso�
 ci vogliono alcuni minuti. La pagina risponde «Backup avviato: ci vuole qualche minuto. L'esito compare nello
 storico dei backup.»; ricarica la pagina dopo un po' per vedere l'esito. Se un backup è già in corso risponde
 «Un backup è già in corso: riprova quando ha finito.» e non ne fa partire un altro; senza chiavetta configurata
-risponde «Il backup non è configurato: manca la chiavetta nel file dell'apparecchio.»
+risponde «Il backup non è configurato: manca la chiavetta nel file di configurazione del PC.»
 
 Dopo aver sistemato un problema (per esempio rimessa la chiavetta) basta aprire la pagina Backup: il riquadro
 rosso si aggiorna subito; altrimenti si aggiorna da solo entro un minuto.
@@ -193,17 +193,17 @@ Serve un **sottoaccount** della Storage Box solo per i backup di questo PC, con 
 ![La sezione «Copia remota» prima della configurazione](img/11-copia-remota-desktop.png)
 
 *Figura 11.2 — La sezione «Copia remota (fuori dal negozio)» su un PC che non ha ancora la sua chiave:
-«Crea la chiave dell'apparecchio» e, sotto, i campi del primo passo.*
+«Crea la chiave del PC» e, sotto, i campi del primo passo.*
 
-1. **La chiave del PC** (nella pagina: «Chiave dell'apparecchio»). Se il PC non ha ancora la sua chiave per il
-   server, premi «Crea la chiave dell'apparecchio». La pagina mostra la **chiave pubblica del PC** (nella casella
-   «Chiave pubblica dell'apparecchio»): una riga che comincia con `ssh-ed25519`. Copiala (clic nella casella,
-   Ctrl+A, Ctrl+C) e incollala nel pannello della Storage Box, nelle chiavi SSH (le chiavi che il server accetta
-   per entrare) del sottoaccount dei backup. Questa riga non è segreta.
+1. **La chiave del PC.** Se il PC non ha ancora la sua chiave per il server, premi «Crea la chiave del PC».
+   La pagina mostra la **chiave pubblica del PC** (nella casella «Chiave pubblica del PC»): una riga che
+   comincia con `ssh-ed25519`. Copiala (clic nella casella, Ctrl+A, Ctrl+C) e incollala nel pannello della
+   Storage Box, nelle chiavi SSH (le chiavi che il server accetta per entrare) del sottoaccount dei backup.
+   Questa riga non è segreta.
 
    ![La chiave pubblica del PC pronta da copiare](img/11-copia-remota-chiave-desktop.png)
 
-   *Figura 11.3 — Dopo «Crea la chiave dell'apparecchio»: la casella con la chiave pubblica da copiare nel
+   *Figura 11.3 — Dopo «Crea la chiave del PC»: la casella con la chiave pubblica da copiare nel
    pannello (nella figura la riga è inventata) e i campi del primo passo.*
 
 2. **Primo passo: l'impronta del server.** Scrivi «Server (host)» (per la Storage Box è del tipo
@@ -220,7 +220,7 @@ Serve un **sottoaccount** della Storage Box solo per i backup di questo PC, con 
 
 Se qualcosa non va la pagina lo dice: impronta diversa, chiave non ancora nel pannello, cartella che non c'è,
 porta chiusa, nome del server sbagliato, server che non risponde. Se tutto va bene: «Copia remota configurata:
-impronta del server fissata, chiave dell'apparecchio accettata, cartella trovata. Da stanotte, dopo il backup
+impronta del server fissata, chiave del PC accettata, cartella trovata. Da stanotte, dopo il backup
 sulla chiavetta, il backup va anche sul server.»
 
 Dopo la configurazione la sezione mostra server, porta, utente, cartella e la chiave del server, più due
@@ -260,7 +260,7 @@ spenti c'è solo il riquadro rosso.
 
 | Il riquadro dice… | Cosa fare |
 |---|---|
-| Il backup automatico non è configurato | Chiedi a chi ha installato il PC di configurare la chiavetta dei backup. |
+| Il backup automatico non è configurato | Chiedi a chi ha installato GestRip di configurare la chiavetta dei backup. |
 | La chiavetta dei backup non c'è o non risponde | Controlla che sia inserita bene nel PC, poi premi «Esegui adesso». |
 | La chiavetta è inserita ma non si può scrivere | Controllala (protezione, sola lettura) e reinseriscila. |
 | Al posto della chiavetta c'è qualcos'altro | Chiedi assistenza. |

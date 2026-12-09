@@ -56,7 +56,7 @@ type Problema struct {
 // Stato è quello che serve alla pagina e al banner. Gli istanti sono UTC.
 type Stato struct {
 	Adesso       time.Time
-	Configurato  bool  // il file dell'apparecchio dice dov'è la chiavetta
+	Configurato  bool  // il file di configurazione del PC dice dov'è la chiavetta
 	LavoroSpento bool  // serve è partito con -senza-lavori-automatici: niente backup notturno né prova (Allarme)
 	Chiavetta    error // l'esito dei controlli della chiavetta (nil: risponde); solo se Configurato
 	Ora          time.Duration
@@ -179,7 +179,7 @@ func ProssimoGiro(adesso time.Time, ora time.Duration) time.Time {
 func (s Stato) Problemi() []Problema {
 	if !s.Configurato {
 		return []Problema{{ProblemaNonConfigurato, "Il backup automatico non è configurato: i dati del negozio non " +
-			"vengono copiati da nessuna parte. Chiedi a chi ha installato l'apparecchio di configurare la chiavetta dei backup."}}
+			"vengono copiati da nessuna parte. Chiedi a chi ha installato GestRip di configurare la chiavetta dei backup."}}
 	}
 	var v []Problema
 	if s.Chiavetta != nil {
@@ -195,13 +195,13 @@ func (s Stato) Problemi() []Problema {
 			"Controlla la chiavetta e premi «Esegui adesso» nella pagina Backup."})
 	case s.Adesso.Sub(s.UltimoBackup.CatturatoIl) > EtaMassimaBackup:
 		v = append(v, Problema{ProblemaBackupVecchio, "L'ultimo backup buono è del " + clock.Timbro(s.UltimoBackup.CatturatoIl) +
-			": più di 26 ore fa. Controlla che l'apparecchio resti acceso la notte e che la chiavetta sia inserita, " +
+			": più di 26 ore fa. Controlla che il PC resti acceso la notte e che la chiavetta sia inserita, " +
 			"poi premi «Esegui adesso» nella pagina Backup."})
 	}
 	if s.PiuAvanti.After(s.Adesso) {
 		v = append(v, Problema{ProblemaOrologio, "Nel registro dei backup c'è un'ora nel futuro (" + clock.Timbro(s.PiuAvanti) +
-			"): l'orologio dell'apparecchio è andato avanti e poi è stato corretto, o è sbagliato adesso. Controlla data e " +
-			"ora dell'apparecchio. Finché l'orologio non arriva a quell'ora, le cancellazioni che aspettano un backup " +
+			"): l'orologio del PC è andato avanti e poi è stato corretto, o è sbagliato adesso. Controlla data e " +
+			"ora del PC. Finché l'orologio non arriva a quell'ora, le cancellazioni che aspettano un backup " +
 			"verificato restano ferme: se manca molto, chiedi assistenza."})
 	}
 	switch {
@@ -212,14 +212,14 @@ func (s Stato) Problemi() []Problema {
 	case s.CeProva && s.Adesso.Sub(s.Prova.FinitoIl) > EtaMassimaProva,
 		!s.CeProva && s.CeBackup && !s.PrimoBackup.IsZero() && s.Adesso.Sub(s.PrimoBackup) > EtaMassimaProva:
 		v = append(v, Problema{ProblemaProvaMancante, "La prova di ripristino settimanale non si fa da più di 8 giorni. " +
-			"Controlla che l'apparecchio resti acceso la notte fra sabato e domenica."})
+			"Controlla che il PC resti acceso la notte fra sabato e domenica."})
 	}
 	if s.Rovinati > 0 {
 		cosa := strconv.Itoa(s.Rovinati) + " foto o file rovinati"
 		if s.Rovinati == 1 {
 			cosa = "1 foto o file rovinato"
 		}
-		v = append(v, Problema{ProblemaMediaRovinati, "L'ultimo backup ha trovato " + cosa + " sul disco dell'apparecchio: " +
+		v = append(v, Problema{ProblemaMediaRovinati, "L'ultimo backup ha trovato " + cosa + " sul disco del PC: " +
 			"il backup vale lo stesso, ma quei file non sono più quelli salvati. Fai controllare il disco dall'assistenza."})
 	}
 	return append(v, s.problemiRemoto(v)...)
@@ -262,7 +262,7 @@ func (s Stato) remotoVecchio(chiavetta []Problema) []Problema {
 			quando = "dal " + clock.Timbro(dal)
 		}
 		v = append(v, Problema{ProblemaRemotoVecchio, "Nessuna copia dei backup fuori dal negozio (copia remota) è riuscita " +
-			quando + ": più di 26 ore. Il backup sulla chiavetta c'è, ma se l'apparecchio e la chiavetta si perdono " +
+			quando + ": più di 26 ore. Il backup sulla chiavetta c'è, ma se il PC e la chiavetta si perdono " +
 			"insieme non resta niente. Controlla la connessione a internet e la pagina Backup."})
 	}
 	return v
@@ -279,7 +279,7 @@ func (s Stato) problemiProvaRemota() []Problema {
 	case s.CeProvaRemota && s.Adesso.Sub(s.ProvaRemota.FinitoIl) > EtaMassimaProvaRemota,
 		!s.CeProvaRemota && !s.RemotoDal.IsZero() && s.Adesso.Sub(s.RemotoDal) > EtaMassimaProvaRemota:
 		return []Problema{{ProblemaProvaRemotaMancante, "La prova mensile della copia fuori dal negozio (copia remota scaricata " +
-			"e riaperta) non si fa da più di 36 giorni. Controlla che l'apparecchio resti acceso la notte fra sabato e la " +
+			"e riaperta) non si fa da più di 36 giorni. Controlla che il PC resti acceso la notte fra sabato e la " +
 			"prima domenica del mese e la connessione a internet."}}
 	}
 	return nil
@@ -295,7 +295,7 @@ func testoProvaRemota(codice string, quando time.Time) string {
 			"la copia remota notturna deve riuscire.",
 		CodiceRemotoVecchia: "l'ultima copia fuori sede ha più di 8 giorni: le copie notturne non riescono da tempo. " +
 			"Controlla la connessione a internet e la pagina Backup.",
-		CodiceRemotoOrologio: "l'ultima copia fuori sede ha un'ora nel futuro: controlla data e ora dell'apparecchio.",
+		CodiceRemotoOrologio: "l'ultima copia fuori sede ha un'ora nel futuro: controlla data e ora del PC.",
 		CodiceRemotoAssente: "la copia fuori sede registrata non c'è più sul server: qualcuno l'ha tolta, o il server " +
 			"l'ha persa. Chiedi assistenza.",
 		CodiceRemotoControllo: "la copia sul server non è uguale al backup salvato: in caso di guasto non servirebbe. " +
@@ -304,13 +304,13 @@ func testoProvaRemota(codice string, quando time.Time) string {
 			"assistenza.",
 		CodiceRemotoScaricamento: "il download si è interrotto (connessione a internet o server).",
 		CodiceRemotoRete:         "il server non risponde (connessione a internet del negozio o server fermo).",
-		CodiceRemotoSpazio:       "sull'apparecchio non c'è abbastanza spazio libero per scaricare la copia. Chiedi assistenza.",
-		CodiceRemotoImpronta: "il server si è presentato con un'impronta diversa da quella configurata, e l'apparecchio " +
+		CodiceRemotoSpazio:       "sul PC non c'è abbastanza spazio libero per scaricare la copia. Chiedi assistenza.",
+		CodiceRemotoImpronta: "il server si è presentato con un'impronta diversa da quella configurata, e il PC " +
 			"non si è collegato. Chiedi assistenza prima di cambiare la configurazione.",
-		CodiceRemotoAccesso: "il server ha rifiutato la chiave dell'apparecchio: controlla che la chiave pubblica sia " +
+		CodiceRemotoAccesso: "il server ha rifiutato la chiave del PC: controlla che la chiave pubblica sia " +
 			"ancora nel pannello della Storage Box.",
 		CodiceRemotoCartella:       "la cartella dei backup non c'è più sul server. Chiedi assistenza.",
-		CodiceRemotoChiave:         "manca la chiave dell'apparecchio per il server, o non si legge. Chiedi assistenza.",
+		CodiceRemotoChiave:         "manca la chiave del PC per il server, o non si legge. Chiedi assistenza.",
 		CodiceRemotoConfigurazione: "la configurazione della copia remota non si legge: va rifatta. Chiedi assistenza.",
 	}[codice]
 	if perche == "" {
@@ -329,16 +329,16 @@ func testoRemoto(codice string, quando time.Time) string {
 	}
 	perche := map[string]string{
 		CodiceRemotoConfigurazione: "la sua configurazione non si legge: va rifatta. Chiedi assistenza.",
-		CodiceRemotoChiave:         "manca la chiave dell'apparecchio per il server, o non si legge. Chiedi assistenza.",
+		CodiceRemotoChiave:         "manca la chiave del PC per il server, o non si legge. Chiedi assistenza.",
 		CodiceRemotoRete: "il server non risponde (connessione a internet del negozio o server fermo). Se si ripete " +
 			"domani, controlla la connessione.",
 		CodiceRemotoImpronta: "il server si è presentato con un'impronta diversa da quella configurata, e per sicurezza " +
-			"l'apparecchio non gli ha mandato niente. Chiedi assistenza prima di cambiare la configurazione.",
-		CodiceRemotoAccesso: "il server ha rifiutato la chiave dell'apparecchio: controlla che la chiave pubblica sia " +
+			"il PC non gli ha mandato niente. Chiedi assistenza prima di cambiare la configurazione.",
+		CodiceRemotoAccesso: "il server ha rifiutato la chiave del PC: controlla che la chiave pubblica sia " +
 			"ancora nel pannello della Storage Box.",
 		CodiceRemotoCartella: "la cartella dei backup non c'è più sul server. Chiedi assistenza.",
 		CodiceRemotoSpazio:   "sul server non c'è spazio per il backup: aumenta lo spazio della Storage Box o chiedi assistenza.",
-		CodiceRemotoEsistente: "sul server c'è già un file con il nome del nuovo backup e l'apparecchio non l'ha " +
+		CodiceRemotoEsistente: "sul server c'è già un file con il nome del nuovo backup e il PC non l'ha " +
 			"sovrascritto. Chiedi assistenza.",
 		CodiceRemotoCaricamento: "il caricamento si è interrotto (connessione o spazio sul server). Si riprova con il " +
 			"backup della notte prossima.",
@@ -358,7 +358,7 @@ func testoRemoto(codice string, quando time.Time) string {
 func testoChiavetta(err error) string {
 	switch {
 	case errors.Is(err, ErrNonMontata), errors.Is(err, ErrDestinazione):
-		return "La chiavetta dei backup non c'è o non risponde: controlla che sia inserita bene nell'apparecchio. " +
+		return "La chiavetta dei backup non c'è o non risponde: controlla che sia inserita bene nel PC. " +
 			"Finché non c'è, il backup non si fa."
 	case errors.Is(err, ErrChiavettaSolaLettura):
 		return "La chiavetta dei backup è inserita ma non si può scrivere (protetta o montata in sola lettura): " +
@@ -366,7 +366,7 @@ func testoChiavetta(err error) string {
 	case errors.Is(err, ErrStessoDisco), errors.Is(err, ErrNonChiavetta):
 		return "Al posto della chiavetta dei backup c'è qualcos'altro: il backup non si fa. Chiedi assistenza."
 	}
-	return "Il controllo della chiavetta dei backup non riesce per un problema dell'apparecchio, non della chiavetta: " +
+	return "Il controllo della chiavetta dei backup non riesce per un problema del PC, non della chiavetta: " +
 		"il backup non si fa. Chiedi assistenza."
 }
 

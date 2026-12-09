@@ -3182,7 +3182,7 @@ Via del coordinatore del 17/11, tutto approvato:
   della 127 non lo riusano** (usano `Problema.Testo`).
 - **Testo della chiavetta** (`testoChiavetta`): «non c'è» solo per `ErrNonMontata`/`ErrDestinazione`; sola lettura e
   altro disco hanno il loro; un errore della cartella dei dati o della tabella dei montaggi dice «problema
-  dell'apparecchio, chiedi assistenza».
+  del PC, chiedi assistenza».
 
 ## Backup: avvisi dell'allarme al negozio (slice 127, OPS-28 parte, tema E, risposta H, D-16)
 
@@ -4578,8 +4578,10 @@ Via del coordinatore del 17/11, tutto approvato:
   65500 px di lato è un rifiuto, `JPEG_MAX_DIMENSION` di libjpeg: l'encoder di Go arriverebbe a 65535); icone PNG 192 e
   512 nelle quattro modalità (`stira`, `crop` con il margine,
   le due `centrato` nel riquadro interno senza ingrandire); CatmullRom a righe sui colori premoltiplicati
-  (`ridimensionaConAlfa`, la memoria non dipende dall'altezza). In `centrato_trasparente` l'incolla è quello di Pillow con
-  la maschera (anche l'alfa si miscela: i bordi semitrasparenti escono più scuri, come lo standalone) e le icone sono
+  (`ridimensionaConAlfa`, la memoria non dipende dall'altezza). In `centrato_trasparente` l'immagine va sulla tela
+  trasparente con l'alfa corretto, come `Image.alpha_composite` di Pillow (`componiAlfa`, **D-180**, slice 178): i bordi
+  semitrasparenti restano quelli dell'originale, i pixel pieni restano, quelli ad alfa 0 escono (0, 0, 0, 0); lo
+  standalone fa `paste` con la maschera e li scurisce (voce 38 di `domande-aperte.md`). Le icone sono
   **sempre PNG RGBA** (tipo di colore 6) anche se vengono tutte opache, come Pillow; nelle altre modalità RGB. Nel figlio: 512 MiB
   e 8 s di CPU; le immagini da 16 MP più pesanti (JPEG progressivo CMYK e 4:4:4, PNG RGBA a 16 bit) stanno sotto 1 s di CPU
   su pc-fisso (`TestMarchioNeiLimiti`).
@@ -4606,7 +4608,8 @@ Via del coordinatore del 17/11, tutto approvato:
   (`TestLogo*`: salvato, scelte riportate, chiavi vecchie in coda, rifiuti, figlio non partito, tutto o niente con la
   pulizia), `internal/web/logo_test.go` (`TestSezioneLogo`, `TestCaricaLogo*`: anche i parametri come Phoenix, il limite
   esatto di 8 000 000 di byte, il 500 del figlio non partito). In `marchio_test.go` anche `TestMarchioLatoMassimoJPEG`,
-  `TestMarchioTrasparenteSempreRGBA`, `TestMarchioIncollaConMaschera` (il valore di Pillow su un bordo semitrasparente),
+  `TestMarchioTrasparenteSempreRGBA`, `TestMarchioComponiAlfa` e `TestComponiAlfaComePillow` (D-180: i valori di `alpha_composite` misurati con Pillow
+  10.2, anche su una tela non vuota),
   `TestMarchioLogoQualita90` (le tabelle di quantizzazione di q90) e l'MPO fra i rifiuti.
 - **Banco:** i passi HTTP hanno `corpo_multipart` (`tools/banco/multipart.go`): parti testo o file generati dal banco
   (`logo-inventato` PNG 300×180, `logo-ruotato` JPEG 300×180 con EXIF 6, `testo`, `vuoto`, `grande` di 8 050 000 byte). Lo
@@ -5192,6 +5195,15 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   la finestra resta aperta) e il permesso già dato. Nella foto il video cambia a ogni giro (il disegno
   si muove e ha il contatore del tempo).
 
+## Parola «PC» nei testi (slice 178, D-170)
+
+Nelle pagine, nei messaggi della console, nelle email, su Telegram e nel manuale il Go dice «PC», mai «apparecchio»
+(«Crea la chiave del PC», «Chiave pubblica del PC», «controlla data e ora del PC»): «apparecchio» può far pensare
+a un telefono o a un tablet. Lo standalone non usa la parola: nessuna differenza nuova. Restano «apparecchio» solo
+nomi interni (il pacchetto `internal/apparecchio`, `/etc/gestrip/apparecchio.conf`, il commento `gestrip-apparecchio`
+della chiave SFTP) e la prosa tecnica dei documenti. I test che guardano i testi cercano «PC» e, dove leggono un
+testo intero (pagina Backup, problemi dei backup, copia remota), controllano che «apparecchio» non ci sia.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori
@@ -5216,7 +5228,7 @@ Il file si legge solo all'avvio. I link non si costruiscono mai sull'`Host` dell
 Sull'apparecchio `serve` rifiuta di partire se i dati non stanno su un volume cifrato LUKS (OPS-12)
 o se una faccia (`-interna`, `-pubblica`) non ascolta su loopback. I messaggi di rifiuto **non
 nominano** le opzioni che spengono i controlli (decisione di Stefano, 30/10/2026): sono scritte
-solo qui. Chi le usa riceve un avviso «ATTENZIONE … mai sull'apparecchio» a ogni avvio.
+solo qui. Chi le usa riceve un avviso «ATTENZIONE … mai sul PC del negozio» a ogni avvio.
 
 - `-senza-volume-cifrato`: salta il controllo del volume cifrato. Per lo sviluppo su un disco in
   chiaro, per il banco (`tools/banco/istanza.go`) e per gli import di prova in tmpfs.
@@ -5236,7 +5248,7 @@ solo qui. Chi le usa riceve un avviso «ATTENZIONE … mai sull'apparecchio» a 
   non parte nemmeno il backup notturno (nel banco comunque non configurato: nessun `backup_chiavetta`); la pulizia
   delle cartelle temporanee all'avvio e «Esegui adesso» del backup restano. Il banco la
   passa ai due Go (`tools/banco/istanza.go`, `gotelegram.go`). «Esegui adesso» (098) resta. Avviso «ATTENZIONE …
-  mai sull'apparecchio» a ogni avvio.
+  mai sul PC del negozio» a ogni avvio.
 
 Le due opzioni dei controlli compaiono in `gestrip serve -h` e negli errori delle opzioni (li scrive il pacchetto
 `flag`), non nella riga d'uso. È voluto: il repository è pubblico, quindi nasconderle non
