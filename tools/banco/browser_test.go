@@ -506,7 +506,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-revoca-link": {"VEN-26"}, "vendite-pdf": {"VEN-19", "VEN-20"}, "vendite-cestino": {"VEN-18"},
 		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"},
 		"emergenza-evento": {"ACC-05", "EME-01", "EME-02", "EME-14", "EME-21", "EME-22"},
-		"emergenza-riga":   {"EME-05", "EME-07", "EME-22"}}
+		"emergenza-riga":   {"EME-05", "EME-07", "EME-22"}, "emergenza-scansione": {"EME-08", "EME-09", "EME-10", "EME-22"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -1086,6 +1086,10 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			fmt.Sprintf("D-178 emergenza-evento[%d] pagina.motivo=Billy non disponibile/Registratore telematico non disponibile", p),
 			fmt.Sprintf("D-178 emergenza-evento[%d] indice.motivo=Billy non disponibile/Registratore telematico non disponibile", p),
 			fmt.Sprintf("D-177 emergenza-evento[%d] chiusura.finestra=%s/%s", p, confermaChiusuraStandalone, confermaChiusuraGo))
+	}
+	// D-181 (slice 183, coordinatore su delega di Stefano 09/12/2026): l'importo 0 della riga d'emergenza, l'errore sotto il campo.
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-181 emergenza-riga[%d] zero.errori=(nessuno)/Deve essere maggiore di 0.", p))
 	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)

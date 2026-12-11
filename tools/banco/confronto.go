@@ -383,8 +383,9 @@ func normalizzaD175(s string) string {
 // reSegnoPagina è il segno della scheda nei moduli della pagina del Go.
 var reSegnoPagina = regexp.MustCompile(`<input name="mostra" type="hidden" value="([A-Za-z0-9_-]+)">`)
 
-// reSegnaposto sono i segnaposto del percorso di un passo SoloGo.
-var reSegnaposto = regexp.MustCompile(`\{(location|href:[A-Za-z][A-Za-z0-9_-]*)\}`)
+// reSegnaposto sono i segnaposto del percorso di un passo SoloGo. {href:<id>/<tag>} (slice 183) è l'href del primo <tag>
+// dentro l'elemento con quell'id, come il localizzatore di attributo: (il link del banner dell'emergenza).
+var reSegnaposto = regexp.MustCompile(`\{(location|href:[A-Za-z][A-Za-z0-9_-]*(?:/[a-z][a-z0-9]*)?)\}`)
 
 // percorsoDopo dà il percorso del passo con i segnaposto presi dalla risposta prima: errore se uno
 // non risponde, o se non dà un percorso relativo sull'istanza (/…, non //…).

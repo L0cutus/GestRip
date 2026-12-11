@@ -1249,5 +1249,12 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 .emergenza-modi { display: flex; flex-wrap: wrap; gap: .5rem; }
 .emergenza-modo { flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--color-base-300); border-radius: .375rem; background: var(--color-base-200); color: inherit; font-weight: 600; text-decoration: none; }
 .emergenza-modo-attivo { border: 0; background: #f59e0b; color: #0c0a09; font-weight: 700; }
-#emergency-panel-libera, .emergenza-modulo-riga { margin-top: .75rem; padding: 1rem; }
+#emergency-panel-libera, #emergency-panel-qr, #emergency-panel-cerca, .emergenza-modulo-riga { margin-top: .75rem; padding: 1rem; }
+/* Slice 183: i pannelli «📷 QR rip.» (campo, 📷 Scansiona, Cerca) e «🔎 Ricerca» (tendina e Scegli, D-179). */
+.emergenza-qr, .emergenza-scegli { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.emergenza-qr-codice { flex: 1; min-width: 0; min-height: 2.75rem; font-family: ui-monospace, monospace; }
+.emergenza-qr button, .emergenza-scegli button { min-height: 2.75rem; padding: 0 1rem; border-radius: .375rem; font: inherit; font-weight: 600; cursor: pointer; }
+.emergenza-qr .emergenza-pulsante { border: 0; font-weight: 700; }
+.emergenza-scegli select { flex: 1; min-width: 0; min-height: 2.75rem; }
+.emergenza-qr-errore { margin: .75rem 0 0; color: #b91c1c; font-weight: 600; }
 .emergenza-registra-pulsante { width: 100%; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: .375rem; font: inherit; font-weight: 700; cursor: pointer; }

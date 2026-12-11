@@ -5340,7 +5340,7 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   **di Roma** al momento della scrittura (`AnnoDocumento` sull'orologio del negozio: alle 00:01 del 1° gennaio, ancora
   31 dicembre in UTC, è già l'anno nuovo). Transazione `IMMEDIATE` (la connessione di scrittura): nessun altro scrittore
   fra il `MAX` e l'`INSERT` (`TestRigheInGara`: 20 scritture, numeri 1–20). Il giro di addebito è contato nella stessa
-  istruzione come lo standalone; la riga libera non ha busta (`NULL`) e il conto è 0: la busta arriva con la 183. Se
+  istruzione come lo standalone; la riga libera non ha busta (`NULL`) e il conto è 0; la riga legata a una busta è della 183 (sezione dopo). Se
   l'istruzione non scrive, il perché si legge **dopo**: `ErrNonAperto` (evento chiuso) o `ErrEventoNonTrovato`; un
   errore dell'istruzione è `ErrRigaNonRegistrata` (`write_refused`). Un rifiuto non consuma numeri.
   `emergency.entry_create` (risorsa `emergency_entry`) nella stessa transazione con `emergency_event_id`,
@@ -5348,10 +5348,9 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   descrizione; se la riga d'audit non si scrive non si scrive niente e la pagina dà 500 (lo standalone solleva).
 - **Pagina** (`internal/web/emergenza.go`, `pagine/emergenza.html`): con l'evento aperto la sezione «➕ Aggiungi riga»
   dopo i documenti. Le modalità sono link `?modo=` (D-179) e **ognuna compare solo con la sua rotta**, come i link dei
-  documenti: oggi solo «✏ Libera» (attiva) con il pannello «Vendita generica, non legata a una riparazione.»; «📷 QR rip.»
-  e «🔎 Ricerca» compaiono, prima di «✏ Libera», quando la 183 registra **`patternQREmergenza`** (`POST
-  /emergenza/{id}/qr`) e **`patternScegliEmergenza`** (`POST /emergenza/{id}/scegli`): la 183 usa proprio queste
-  costanti o cambia la pagina. Il parametro `?modo=` per ora non cambia niente. Il modulo: Descrizione *, Importo lordo
+  documenti: nella 182 c'era solo «✏ Libera» (attiva) con il pannello «Vendita generica, non legata a una riparazione.»;
+  «📷 QR rip.» e «🔎 Ricerca» compaiono, prima di «✏ Libera», dalla 183, che registra **`patternQREmergenza`** (`POST
+  /emergenza/{id}/qr`) e **`patternScegliEmergenza`** (`POST /emergenza/{id}/scegli`); `?modo=` sceglie il pannello. Il modulo: Descrizione *, Importo lordo
   € * (`inputmode="decimal"`), IVA %, Pagamento, Cliente (opz.), «➕ Registra riga», con gli id e i nomi dello standalone
   (`entry_description`, `entry[description]`…).
 - **`POST /emergenza/{id}/righe`** (tutto il personale, nella tabella dei permessi): `entry[…]` letti con l'ultimo
@@ -5366,14 +5365,13 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   registrata.» e il modulo pieno.
 - **Lo zero**: lo standalone mette «Deve essere maggiore di 0.» sul campo `gross_cents`, che il modulo non disegna
   (`<.input>` mostra solo gli errori del suo campo): chi usa la pagina vede il modulo tornare con i valori e **nessun
-  errore**. Il Go copia questo (ragionato dal sorgente, misurato dal banco browser in `zero.errori`, uguale nelle due
-  app). Lo zero silenzioso è la **voce 42** di `docs/domande-aperte.md`.
+  errore**. La 182 lo copiava; dalla 183 il Go mostra l'errore sotto l'importo (**D-181**, voce 42 di
+  `docs/domande-aperte.md`; sul banco `zero.errori` di `emergenza-riga` è una differenza della D-181).
 - **Importo forgiato in centesimi:** un modulo con il solo `entry[gross_cents]` dà «Importo obbligatorio.» (lo standalone
   lo accetterebbe). Decisione del coordinatore (09/12): succede solo con una richiesta costruita a mano, nessuna D.
 - **Doppione della busta:** nell'istruzione il giro di addebito c'è già (provato in `TestGiroDiAddebito` con la scrittura
-  interna e una busta), ma il riconoscimento del doppione (codice 2067 sulla colonna `righe_emergenza.busta_id` →
-  «Riparazione già in registro emergenza.») arriva con la 183, insieme alla busta: oggi un secondo addebito vivo darebbe
-  «Riga non registrata.», e nessuna pagina può ancora mandare una busta.
+  interna e una busta); il riconoscimento del doppione (codice 2067 sulla colonna `righe_emergenza.busta_id` →
+  «Riparazione già in registro emergenza.») è della 183, insieme alla busta (sezione dopo).
 - **Differenze minime** (da confermare dal coordinatore): un modulo sbagliato mandato su un evento chiuso nel frattempo
   mostra «L'evento è chiuso: non accetta altre righe.» (nello standalone, sulla pagina vecchia, prima gli errori dei
   campi e poi lo stesso messaggio); dopo un errore dei campi l'indirizzo è `/emergenza/<id>/righe` (una POST, come
@@ -5393,7 +5391,65 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   dove si segue un redirect; i POST restano su `/emergenza/2` (l'evento che lo scenario apre: il banco non ha un
   segnaposto per l'id dentro un percorso dopo una pagina 200), come i GET con le sole attese sull'id.
 - EME-05, EME-07, EME-11 in `vociDivise` fino alle slice della busta (183), dello storno e dell'eliminazione (184); EME-04,
-  EME-22 ed EME-23 con le note aggiornate.
+  EME-22 ed EME-23 con le note aggiornate. Dalla 183 EME-05 è chiusa (sezione dopo).
+
+## Registro di emergenza: scansione della busta e Ricerca (slice 183, EME-08, EME-09, EME-10 in parte)
+
+- **Scansione** (`internal/emergenza/busta.go`, `Registro.Scansiona`; `POST /emergenza/{id}/qr`, tutto il personale):
+  `scan/4` con `@scan_repair`. Il codice si legge come la ricerca della home (`buste.NormalizzaCodice`); vuoto → «QR non
+  fornito». **Una sola istruzione** `UPDATE buste … RETURNING`: la busta è quella col codice esatto (la più recente se
+  più d'una), fuori dal cestino, **senza addebito vivo** (un addebito stornato non conta, slice 218 dello standalone) e
+  con l'evento **aperto** nella stessa `WHERE`. Scrive stato `consegnata` (`chiusa` per una scheda compro oro), la data
+  di consegna di oggi a Roma solo se vuota, l'inizio della conservazione se la busta non era già
+  consegnata/annullata/chiusa, `aggiornato_il`; nella stessa transazione `chiudiLottoCompleto` (close_after_delivery) e
+  `emergency.qr_scan` (risorsa `repair`, `bag_number` = numero interno). Se non scrive, il perché si legge **dopo** e
+  nell'ordine dello standalone: evento non aperto («L'evento è chiuso: non accetta altre righe.») o inesistente →
+  codice di nessuno o busta nel cestino («Nessuna riparazione trovata per questo QR») → già addebitata («Riparazione
+  già in registro emergenza.»). Un rifiuto non tocca la busta né scrive l'audit. La scansione non scrive la riga.
+- **Numero scritto (D-173):** se nessuna busta ha quel codice, il testo si legge come numero dell'etichetta con la regola
+  della D-89 (`buste.BustaDelNumeroScritto`): contano le buste fuori dal cestino, non compro oro e senza addebito vivo;
+  con più buste dello stesso numero senza anno vince l'**anno in corso** (a), altrimenti «Più buste corrispondono…».
+  Il **compro oro** non si trova mai dal numero scritto, nemmeno come ripiego della D-89: solo dal suo QR vero (b).
+- **Ricerca (D-179):** `Registro.Disponibili`, `available_repairs/0`: buste `pronta`/`consegnata` senza addebito vivo,
+  dalla più recente, al massimo 50 (il compro oro non ha questi stati). Voce «numero — cliente (prezzo €)» o «?» senza
+  prezzo; vuota «Nessuna riparazione disponibile.». La scelta è `POST /emergenza/{id}/scegli` col pulsante «Scegli»
+  (con JavaScript la tendina manda da sola, come phx-change): la busta si lega solo se è nell'elenco riletto adesso;
+  una scelta forgiata o fuori elenco ridisegna la Ricerca col modulo vuoto (restano aliquota e pagamento). La scelta
+  non cambia lo stato della busta. **D-184** (coordinatore, 11/12/2026): la Ricerca esclude il cestino; lo standalone
+  (`available_repairs`) no, ed è un difetto dello standalone.
+- **Precompilazione** (`prefill/1`): descrizione «Rip. <numero> — <descrizione>», importo = prezzo scritto dal negozio se
+  c'è, altrimenti i centesimi in euro **col punto** come `Repair.euros` (es. «35.5»), altrimenti vuoto; cliente della
+  busta; **aliquota e pagamento già scelti restano** (`@kept_on_bind`: campi nascosti nei moduli della scansione e della
+  scelta, che `app.js` aggiorna dalle tendine all'invio). Sopra il modulo «🏷️ Busta <numero>». Il numero è quello
+  dell'etichetta come nei testi (**D-172**, `buste.NumeroNeiTesti`: «0045/26»; una busta senza etichetta «45/26»).
+- **Legame firmato** (scelta tecnica 2, `internal/web/emergenza_busta.go`): la busta legata va nel modulo della riga come
+  campo nascosto `legame`, HMAC-SHA256 con la sottochiave `legame-busta-emergenza` su evento, busta, utente, scadenza
+  (1 ora) e numero. `POST /emergenza/{id}/righe` lo controlla **prima dei campi**: manomesso, inventato, di un altro
+  evento o utente, scaduto → «Riga non registrata.», niente scritto e modulo vuoto (restano aliquota e pagamento), senza
+  valutare i campi. Con un legame buono un errore di campo ridisegna il modulo col legame e «🏷️ Busta»; la riga
+  passa da `RegistraBusta` (la stessa istruzione della 182 con la busta). `busta_id`, `entry[repair_id]` e simili del
+  modulo si ignorano sempre. Il doppione è riconosciuto **per colonna** (2067 su `righe_emergenza.busta_id`, scelta
+  tecnica 5) → «Riparazione già in registro emergenza.», col legame tenuto; un altro indice unico rotto resta «Riga non
+  registrata.» (`TestDoppioneDiUnAltroIndice`).
+- **Modalità (D-179):** «📷 QR rip.», «🔎 Ricerca», «✏ Libera» sono link `?modo=`: il cambio di modalità ricarica la
+  pagina e **svuota** modulo e legame (lo standalone li tiene, tranne passando a «✏ Libera»). Il 📷 del pannello apre
+  il lettore della home (`#emergency-qr-scan`).
+- **D-181:** importo 0 → «Deve essere maggiore di 0.» sotto l'importo, campi ricompilati, riga non scritta.
+- **Differenze accettate** (coordinatore): una busta senza etichetta è «N/26» nella Ricerca e nei testi (D-172, non
+  «N. N/26»); la scelta forgiata svuota il modulo (lo standalone lo lascia com'era); la scansione su un evento chiuso
+  da una pagina vecchia porta alla pagina dell'evento con l'errore in alto (nello standalone sotto il QR); l'importo
+  precompilato dai centesimi col punto, come `Repair.euros` (il piano diceva la virgola).
+- **Banco:** scenario browser `emergenza-scansione` (IN_FONDO, solo con i dati): la busta 2/26 della catena, consegnata e
+  senza addebito vivo. Al telefono Ricerca col prezzo «?», scansione (busta, valori, aliquota 10% e POS tenuti), riga
+  legata, seconda scansione rifiutata, la 2/26 sparita dalla Ricerca; al PC la busta è già addebitata. Il numero delle
+  voci della Ricerca non si guarda: il Go ha la 29/26 pronta che `qr-pannello` fa avanzare solo nel Go (D-70).
+  Scenario HTTP `emergenza-scansione-forgiata` (Go con Telegram, D-03): scelte forgiate (999999, «abc», una busta vera
+  fuori elenco), legame manomesso, riga legata con un `busta_id` forgiato (una busta vera, poi ancora sceglibile),
+  seconda scansione rifiutata. Nessun id fisso: l'evento viene da `{location}` dell'apertura e dal segnaposto
+  `{href:emergency-banner/a}` (l'href del link nel banner; il banco accetta ora `{href:<id>/<tag>}`).
+  `conPuliziaEmergenza` scrive un errore anche quando la pagina non è l'indice del titolare (sessione scaduta, login).
+- EME-05 chiusa; EME-08 ed EME-09 senza nota; EME-10 in `vociDivise` fino alla 184 (lo storno dalla pagina); EME-11 ed
+  EME-22 con le note aggiornate.
 
 ## Configurazione della macchina
 

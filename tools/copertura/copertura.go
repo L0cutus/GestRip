@@ -47,19 +47,22 @@ var vociDivise = map[string]string{
 	// sono la stessa pagina /privacy, portata nella 065 con il testo dello standalone; la 176 non si è fatta.
 	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
-	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza.
-	"EME-05": "regole dei campi (179) e riga libera fatte (182: modulo, scrittura, esiti); il rifiuto «Riparazione già in registro emergenza.» della riga legata a una busta nella 183",
+	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza. EME-05 è
+	// finita nella 183 (il rifiuto della riga legata a una busta già addebitata).
 	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine (180, 182); resto nei documenti (185–187)",
 	// Slice 182: la riga libera. Numerazione e rifiuto dell'evento chiuso sono fatti per le righe; le stesse regole per
 	// storni, eliminazione e scansione arrivano con le loro scritture.
 	"EME-07": "numerazione delle righe fatta (182: MAX+1 dell'anno di Roma nell'istruzione); il numero degli storni e quello ridato dall'eliminazione dell'ultima riga nella 184",
-	"EME-11": "nessuna riga in un evento chiuso o inesistente fatta (182); lo stesso per scansione (183), storno ed eliminazione (184)",
+	// Slice 183 (revisione): EME-10 è fatta per gli addebiti (indice, rifiuto, scansione e ricerca dopo uno storno
+	// importato); lo storno scritto dalla pagina arriva nella 184, e con lui la prova del riaddebito dal vivo.
+	"EME-10": "un addebito vivo per busta fatto (183: indice, rifiuto «Riparazione già in registro emergenza.», scansione e ricerca che non contano un addebito stornato); lo storno dalla pagina e il riaddebito dopo di esso nella 184",
+	"EME-11": "nessuna riga né scansione in un evento chiuso o inesistente fatte (182, 183); lo stesso per storno ed eliminazione (184)",
 	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano.
 	"EME-03": "storico fatto (180); i link «Pacchetto» e «CSV» compaiono con le rotte delle slice 185 e 188",
 	"EME-04": "dettaglio in lettura (180) e modulo della riga libera (182) fatti; storno ed eliminazione dalla 184, pulsanti della ricevuta e sezione dei documenti con le rotte delle slice 185–188",
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
-	"EME-22": "emergency.event_open ed emergency.event_close (181) ed emergency.entry_create (182) fatte; le righe d'audit della scansione, dello storno e dell'eliminazione nelle slice 183–184, il controllo di tutta la voce nella 189",
+	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte; le righe d'audit dello storno e dell'eliminazione nella 184, il controllo di tutta la voce nella 189",
 }
 
 type voce struct {

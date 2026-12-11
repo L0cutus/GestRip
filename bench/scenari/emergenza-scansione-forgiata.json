@@ -1,0 +1,219 @@
+{
+  "nome": "emergenza-scansione-forgiata",
+  "inventario": [
+    "EME-08",
+    "EME-09",
+    "EME-10"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "istanza": "go-telegram",
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-open-form\"": "presente",
+        "visibile:emergency-banner": "(assente)"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/apri",
+      "corpo": "_csrf_token={csrf}&event%5Breason%5D=Guasto+sintetico+banco+183&event%5Brecorder_serial%5D=",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza aperto.": "presente",
+        "testo:id=\"emergency-mode-qr\"": "presente",
+        "testo:id=\"emergency-mode-cerca\"": "presente",
+        "testo:id=\"emergency-panel-libera\"": "presente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{href:emergency-mode-cerca}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-pick-form\"": "presente",
+        "testo:id=\"emergency-pick-submit\"": "presente",
+        "testo:🏷️ Busta": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/scegli",
+      "corpo": "_csrf_token={csrf}&pick%5Brepair_id%5D=999999&entry%5Bvat_rate_percent%5D=4&entry%5Bpayment_method%5D=bonifico",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-panel-cerca\"": "presente",
+        "testo:name=\"legame\"": "assente",
+        "testo:🏷️ Busta": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/scegli",
+      "corpo": "_csrf_token={csrf}&pick%5Brepair_id%5D=1",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-panel-cerca\"": "presente",
+        "testo:name=\"legame\"": "assente",
+        "testo:🏷️ Busta": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/scegli",
+      "corpo": "_csrf_token={csrf}&pick%5Brepair_id%5D=abc",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:name=\"legame\"": "assente",
+        "testo:🏷️ Busta": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=+SINT-QR-0002+&entry%5Bvat_rate_percent%5D=22&entry%5Bpayment_method%5D=contanti",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-entry-bag": "🏷️ Busta 2/26",
+        "testo:name=\"legame\"": "presente",
+        "attributo:entry_description:value": "Rip. 2/26 — Anello sintetico",
+        "testo:id=\"emergency-qr-message\"": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Rip.+2%2F26+banco+183&entry%5Bgross_euros%5D=10%2C00&entry%5Bvat_rate_percent%5D=22&entry%5Bpayment_method%5D=contanti&modo=qr&legame=X{campo:legame}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:Riga non registrata.": "presente",
+        "testo:name=\"legame\"": "assente",
+        "testo:Rip. 2/26": "assente",
+        "testo:id=\"emergency-entries-empty\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=SINT-QR-0002",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-entry-bag": "🏷️ Busta 2/26",
+        "testo:name=\"legame\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Rip.+2%2F26+banco+183&entry%5Bgross_euros%5D=10%2C00&entry%5Bvat_rate_percent%5D=22&entry%5Bpayment_method%5D=contanti&modo=qr&busta_id=3&entry%5Brepair_id%5D=3&entry%5Bbusta_id%5D=3&legame={campo:legame}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:registrata.": "presente",
+        "visibile:emergency-count": "1 righe",
+        "visibile:emergency-total": "Totale: 10,00 €",
+        "testo:name=\"legame\"": "assente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/scegli",
+      "corpo": "_csrf_token={csrf}&pick%5Brepair_id%5D=3",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-entry-bag": "🏷️ Busta 3/26",
+        "testo:name=\"legame\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=SINT-QR-0002",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-qr-message": "⚠️ Riparazione già in registro emergenza.",
+        "testo:name=\"legame\"": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-close-form\"": "presente"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/chiudi",
+      "corpo": "_csrf_token={csrf}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "solo_go": "D-03",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza chiuso.": "presente",
+        "visibile:emergency-banner": "(assente)"
+      }
+    }
+  ]
+}

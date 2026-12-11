@@ -91,10 +91,10 @@ func TestScriptDelLettoreQR(t *testing.T) {
 		"    const codice = jsQR(img.data, img.width, img.height, OPZIONI)\n    return codice ? codice.data : null",
 		// La consegna del codice.
 		"    campo.value = testo\n    campo.dispatchEvent(new Event(\"input\", {bubbles: true}))",
-		"      if (pulsante.form === modulo) modulo.requestSubmit(pulsante)",
+		"      if (pulsante.form === modulo && pulsante.type === \"submit\") modulo.requestSubmit(pulsante)",
 		"    } else if (!pulsante.hasAttribute(\"data-submit\")) {\n      suonoQR.suona(true)\n    }",
 		// Il tocco su 📷 sblocca l'audio, poi apre.
-		`event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, [data-scansione]")`,
+		`event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, #emergency-qr-scan, [data-scansione]")`,
 		"    pulsante.blur()\n    suonoQR.sblocca()\n    apri(pulsante)",
 	)
 	i, j := strings.Index(js, "if (!window.isSecureContext)"), strings.Index(js, "if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)")

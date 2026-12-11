@@ -210,7 +210,7 @@ func TestScansioneDelTitolare(t *testing.T) {
 func TestScriptDelloScannerContinuo(t *testing.T) {
 	js := string(leggiStatico("app.js"))
 	contiene(t, "app.js", js,
-		`event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, [data-scansione]")`,
+		`event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, #emergency-qr-scan, [data-scansione]")`,
 		"const RIPETIZIONE_MS = 2000", "const ATTESA_RISPOSTA_MS = 5000",
 		`const continuo = pulsante => !!(pulsante && pulsante.hasAttribute("data-scansione"))`,
 		"      if (testo !== null && continuo(s.pulsante)) {\n        scansionato(testo)\n      } else if (testo !== null) {",

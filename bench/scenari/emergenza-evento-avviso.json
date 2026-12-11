@@ -86,7 +86,7 @@
         "codice": "200",
         "testo:id=\"emergency-entry-form\"": "presente",
         "testo:id=\"emergency-mode-libera\"": "presente",
-        "testo:id=\"emergency-mode-qr\"": "assente",
+        "testo:id=\"emergency-mode-qr\"": "presente",
         "testo:inputmode=\"decimal\"": "presente"
       }
     },
@@ -120,7 +120,7 @@
       "solo_go": "D-03",
       "atteso": {
         "codice": "200",
-        "testo:class=\"field-error\"": "assente",
+        "testo:Deve essere maggiore di 0.": "presente",
         "testo:value=\"0\"": "presente",
         "testo:id=\"emergency-entries-empty\"": "presente"
       }

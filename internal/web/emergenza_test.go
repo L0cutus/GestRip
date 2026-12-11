@@ -46,6 +46,13 @@ func (emergenzaFinta) Chiudi(context.Context, int64, audit.Contesto) error {
 func (emergenzaFinta) Registra(context.Context, int64, emergenza.Riga, audit.Contesto) (emergenza.RigaScritta, error) {
 	return emergenza.RigaScritta{}, emergenza.ErrEventoNonTrovato
 }
+func (emergenzaFinta) Scansiona(context.Context, int64, string, audit.Contesto) (emergenza.Precompilata, error) {
+	return emergenza.Precompilata{}, emergenza.ErrEventoNonTrovato
+}
+func (emergenzaFinta) Disponibili(context.Context) ([]emergenza.Precompilata, error) { return nil, nil }
+func (emergenzaFinta) RegistraBusta(context.Context, int64, emergenza.Riga, int64, audit.Contesto) (emergenza.RigaScritta, error) {
+	return emergenza.RigaScritta{}, emergenza.ErrEventoNonTrovato
+}
 
 // emergenzaContata è il registro vero che conta le letture dell'evento corrente (quelle del banner) e può guastarsi.
 type emergenzaContata struct {

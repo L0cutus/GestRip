@@ -606,3 +606,16 @@ func (b *Buste) confermaNellaTransazione(ctx context.Context, tx *sql.Tx, conseg
 	}
 	return int(n), nil
 }
+
+// BustaDelNumeroScritto è la lettura del numero scritto della D-89 (bustaPerNumeroScelta, senza il cestino e con la
+// scelta dell'anno in corso) per chi sta fuori dalle buste: la scansione del registro di emergenza (D-173, slice 183),
+// dove buona dice quali buste contano fra le candidate (le non addebitate). Dà l'id (0: nessuna busta mostra quel
+// numero) o ErrPiuBuste; se nessuna candidata è buona, la più recente, che chi chiama rifiuta con il suo motivo.
+func BustaDelNumeroScritto(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+}, o clock.Orologio, scritto string, buona func(context.Context, int64) (bool, error)) (int64, error) {
+	b := &Buste{o: o}
+	return b.bustaPerNumeroScelta(ctx, q, scritto, func(ctx context.Context, _ interrogatore, id int64) (bool, error) {
+		return buona(ctx, id)
+	}, false, true)
+}

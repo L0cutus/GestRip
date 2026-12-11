@@ -279,6 +279,10 @@ var tabellaPermessi = []rigaPermesso{
 	{"evento close (EmergencyLive)", "POST /emergenza/{id}/chiudi", soloTitolare, "EME-14", "Solo il titolare può chiudere l'evento d'emergenza."},
 	// La riga libera (slice 182): l'evento save del modulo «➕ Aggiungi riga», per tutto il personale.
 	{"evento save (EmergencyLive)", "POST /emergenza/{id}/righe", personale, "EME-05", ""},
+	// La busta nel registro (slice 183): gli eventi scan e pick di EmergencyLive, per tutto il personale come il resto
+	// della riga.
+	{"evento scan (EmergencyLive)", "POST /emergenza/{id}/qr", personale, "EME-08", ""},
+	{"evento pick (EmergencyLive)", "POST /emergenza/{id}/scegli", personale, "EME-09", ""},
 	{"evento reverse (EmergencyLive)", "", soloTitolare, "EME-12", "Solo il titolare può stornare una riga."},
 	{"evento delete (EmergencyLive)", "", soloTitolare, "EME-13", "Solo il titolare può eliminare una riga."},
 	// Il registro delle vendite (slice 148): live /sales (SalesLive :index) nella live_session :authenticated, per tutto il

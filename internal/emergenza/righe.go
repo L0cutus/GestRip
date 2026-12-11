@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/db"
@@ -17,10 +16,11 @@ import (
 //     scrive solo se l'evento è ancora aperto (HAVING e non WHERE: l'aggregato dà sempre la sua riga). La transazione è
 //     IMMEDIATE (la connessione di scrittura), quindi nessun altro scrittore sta fra il MAX e l'INSERT;
 //   - il giro di addebito lo conta la stessa INSERT come lo standalone (gli addebiti stornati della busta, attraverso il
-//     collegamento storno → riga); una riga libera non ha busta e il conto è 0. La busta arriva con la 183;
+//     collegamento storno → riga); una riga libera non ha busta e il conto è 0. La busta arriva con la 183 (busta.go);
 //   - se non scrive niente, il perché si legge dopo la transazione: ErrNonAperto se l'evento c'è, ErrEventoNonTrovato se
 //     no (lo standalone dà :not_open per tutti e due; la sua pagina di un evento che non c'è dice «non trovato»). Un
-//     rifiuto non consuma numeri; un errore dell'istruzione è ErrRigaNonRegistrata (write_refused);
+//     rifiuto non consuma numeri; un errore dell'istruzione è ErrRigaNonRegistrata (write_refused), dalla 183
+//     ErrGiaInRegistro se è il doppione dell'addebito vivo della busta (insert_failure/1, busta.go);
 //   - emergency.entry_create nella stessa transazione, con evento, anno, numero, lordo, aliquota, pagamento e busta:
 //     mai il cliente né la descrizione. Se la riga d'audit non si scrive, niente (lo standalone solleva: un errore).
 
@@ -60,7 +60,12 @@ RETURNING id, numero`
 // Registra è create_entry/5 di una riga libera (nessuna busta) su una riga già letta dal modulo (LeggiRiga): busta,
 // numero, anno, evento, autore, imponibile e IVA non vengono mai dal modulo.
 func (r *Registro) Registra(ctx context.Context, evento int64, riga Riga, c audit.Contesto) (RigaScritta, error) {
-	s, scritta, err := r.registra(ctx, evento, riga, nil, c)
+	return r.registraCon(ctx, evento, riga, nil, c)
+}
+
+// registraCon è Registra con la busta legata (nil: riga libera); dalla 183 anche RegistraBusta (busta.go).
+func (r *Registro) registraCon(ctx context.Context, evento int64, riga Riga, busta *int64, c audit.Contesto) (RigaScritta, error) {
+	s, scritta, err := r.registra(ctx, evento, riga, busta, c)
 	if err != nil || scritta {
 		return s, err
 	}
@@ -91,7 +96,7 @@ func (r *Registro) registra(ctx context.Context, evento int64, riga Riga, busta 
 	case errors.Is(err, sql.ErrNoRows):
 		return RigaScritta{}, false, nil
 	case err != nil:
-		return RigaScritta{}, false, fmt.Errorf("%w: %w", ErrRigaNonRegistrata, err)
+		return RigaScritta{}, false, erroreRiga(err) // il doppione della busta (ErrGiaInRegistro) o write_refused
 	}
 	if err := r.reg.Scrivi(ctx, tx, c, AzioneRiga, risorsaRiga, s.ID, "ok", map[string]any{
 		"emergency_event_id": evento, "document_year": anno, "number": s.Numero, "gross_cents": riga.Lordo,

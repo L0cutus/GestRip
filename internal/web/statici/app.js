@@ -1204,7 +1204,8 @@ const lettoreQR = (() => {
     const modulo = pulsante.hasAttribute("data-submit") ? document.getElementById(pulsante.getAttribute("data-submit")) : null
     if (modulo) {
       // Il pulsante come mittente: sulla home manda via=qr, come senza JavaScript.
-      if (pulsante.form === modulo) modulo.requestSubmit(pulsante)
+      // Solo un pulsante d'invio può essere il mittente (il 📷 del registro di emergenza è type=button).
+      if (pulsante.form === modulo && pulsante.type === "submit") modulo.requestSubmit(pulsante)
       else modulo.requestSubmit()
     } else if (!pulsante.hasAttribute("data-submit")) {
       suonoQR.suona(true)
@@ -1249,11 +1250,12 @@ const lettoreQR = (() => {
 
   const aperto = () => !!(s.finestra && !s.finestra.hidden && document.body.contains(s.finestra))
 
-  // Il tocco su un 📷 (#qr-lookup-scan del campo unico, #repair-qr-code-scan dell'etichetta, uno
+  // Il tocco su un 📷 (#qr-lookup-scan del campo unico, #repair-qr-code-scan dell'etichetta, #emergency-qr-scan del
+  // registro di emergenza (slice 183), uno
   // scanner continuo con data-scansione) apre il lettore e sblocca l'audio. Il blur: l'Invio di
   // una tastiera o di un lettore a pistola lo toccherebbe di nuovo sotto la finestra.
   document.addEventListener("click", event => {
-    const pulsante = event.target.closest && event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, [data-scansione]")
+    const pulsante = event.target.closest && event.target.closest("#qr-lookup-scan, #repair-qr-code-scan, #emergency-qr-scan, [data-scansione]")
     if (!pulsante) return
     event.preventDefault()
     pulsante.blur()
@@ -3065,4 +3067,23 @@ document.addEventListener("input", (event) => {
   }
   const etichetta = document.getElementById("appearance-size-label")
   if (etichetta) etichetta.textContent = grandezza + "px"
+})
+
+// Il registro di emergenza (slice 183, EME-08, EME-09): la scansione e la scelta dall'elenco tengono l'aliquota e il
+// pagamento già scelti nel modulo della riga (@kept_on_bind dello standalone). I due moduli hanno i campi nascosti con le
+// scelte di quando la pagina è stata disegnata (data-tieni-scelte); qui, all'invio, prendono quelle delle tendine di adesso.
+// La tendina di «🔎 Ricerca» manda la scelta appena cambia, come phx-change (D-179); «Scegli» resta per chi non ha
+// JavaScript.
+document.addEventListener("submit", event => {
+  const form = event.target
+  if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-tieni-scelte")) return
+  for (const nome of ["entry[vat_rate_percent]", "entry[payment_method]"]) {
+    const tendina = document.querySelector(`#emergency-entry-form select[name="${nome}"]`)
+    const campo = form.querySelector(`input[type="hidden"][name="${nome}"]`)
+    if (tendina && campo) campo.value = tendina.value
+  }
+})
+document.addEventListener("change", event => {
+  const tendina = event.target
+  if (tendina instanceof HTMLSelectElement && tendina.id === "emergency-pick-repair" && tendina.form) tendina.form.requestSubmit()
 })

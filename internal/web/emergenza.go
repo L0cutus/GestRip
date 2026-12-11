@@ -47,18 +47,19 @@ import (
 //     quello della D-177 (l'ordine giusto: prima chiudi, poi scarica il pacchetto). Senza JavaScript i pulsanti mandano
 //     il modulo senza chiedere, come le altre conferme data-confirm del Go.
 //
-// La riga libera (slice 182, EME-05, EME-07, EME-11, EME-22 in parte), come gli eventi mode, entry e save di
+// La riga libera (slice 182, EME-05, EME-07, EME-11, EME-22 in parte; dalla 183 le altre due modalità e la riga legata a
+// una busta: emergenza_busta.go), come gli eventi mode, entry e save di
 // EmergencyLive:
 //   - la sezione «➕ Aggiungi riga» della pagina dell'evento, solo con l'evento aperto: le modalità sono link ?modo=
 //     (D-179) e ognuna compare solo quando c'è la sua rotta (come i link dei documenti): oggi solo «✏ Libera», il suo
 //     pannello e il modulo (Descrizione *, Importo lordo € * con la tastiera decimale, IVA %, Pagamento, Cliente
-//     (opz.), «➕ Registra riga»). «📷 QR rip.» e «🔎 Ricerca» compaiono quando la 183 registra patternQREmergenza e
-//     patternScegliEmergenza;
+//     (opz.), «➕ Registra riga»). «📷 QR rip.» e «🔎 Ricerca» compaiono con le loro rotte (patternQREmergenza e
+//     patternScegliEmergenza, registrate dalla 183);
 //   - POST /emergenza/{id}/righe (titolare e dipendente): entry[…] letti con emergenza.LeggiRiga (l'ultimo valore, come
 //     Plug; un modulo senza campi entry[…] non fa niente, come save senza entry); busta, numero, anno, evento, autore,
 //     imponibile e IVA non si leggono mai dal modulo (nemmeno busta_id o entry[gross_cents]). Un errore dei campi
-//     ridisegna la pagina dell'evento (200) con i valori mandati e l'errore sotto il campo (lo zero ha l'errore sul
-//     campo dei centesimi, che il modulo non mostra: come lo standalone non si vede nessun errore); scritta, la pagina
+//     ridisegna la pagina dell'evento (200) con i valori mandati e l'errore sotto il campo (lo zero, dalla 183, sotto
+//     l'importo: D-181); scritta, la pagina
 //     dell'evento con «Riga #N registrata.» e il modulo vuoto; evento chiuso: la pagina dell'evento con «L'evento è
 //     chiuso: non accetta altre righe.»; evento che non c'è (o un id che non è un intero positivo): l'indice con «Evento
 //     d'emergenza non trovato.»; un errore della scrittura: la pagina con «Riga non registrata.» e il modulo pieno.
@@ -110,6 +111,10 @@ type Emergenza interface {
 	Apri(ctx context.Context, e emergenza.Evento, c audit.Contesto, avvisaTitolare bool) (emergenza.Aperto, error)
 	Chiudi(ctx context.Context, id int64, c audit.Contesto) error
 	Registra(ctx context.Context, evento int64, riga emergenza.Riga, c audit.Contesto) (emergenza.RigaScritta, error)
+	// Dalla 183 (emergenza_busta.go): la scansione, l'elenco della ricerca e la riga legata a una busta.
+	Scansiona(ctx context.Context, evento int64, codice string, c audit.Contesto) (emergenza.Precompilata, error)
+	Disponibili(ctx context.Context) ([]emergenza.Precompilata, error)
+	RegistraBusta(ctx context.Context, evento int64, riga emergenza.Riga, busta int64, c audit.Contesto) (emergenza.RigaScritta, error)
 }
 
 // registraEmergenza registra le due pagine, per tutto il personale, l'apertura (tutto il personale) e la chiusura (solo
@@ -121,6 +126,8 @@ func (f *facciaWeb) registraEmergenza(mux *http.ServeMux) {
 	f.azioneDelTitolare(mux, patternChiudiEmergenza, msgSoloTitolareChiusura, func(*http.Request) string { return rottaEmergenza },
 		f.chiudiEmergenza)
 	f.rottaConGuscio(mux, patternRigheEmergenza, personale, f.righeEmergenza) // ridisegna l'evento dopo un errore dei campi
+	f.rottaConGuscio(mux, patternQREmergenza, personale, f.qrEmergenza)       // ridisegna l'evento con il modulo precompilato
+	f.rottaConGuscio(mux, patternScegliEmergenza, personale, f.scegliEmergenza)
 }
 
 // bannerEmergenzaVista è il banner del guscio: l'evento aperto a cui porta «Apri registro →».
@@ -291,19 +298,56 @@ type opzioneVista struct {
 }
 
 // moduloRigaEmergenza è il modulo «➕ Aggiungi riga»: i valori come sono stati mandati ("" la prima volta) e gli errori
-// sotto i campi.
+// sotto i campi. Dalla 183: Modo è la modalità del campo nascosto (solo fuori da «✏ Libera»), Legame e Busta il legame
+// firmato e il numero di «🏷️ Busta» di una busta legata ("" senza).
 type moduloRigaEmergenza struct {
 	Descrizione, Importo, Cliente                                                    string
 	Aliquote, Pagamenti                                                              []opzioneVista
 	ErroriDescrizione, ErroriImporto, ErroriAliquota, ErroriPagamento, ErroriCliente []string
+	Modo, Legame, Busta                                                              string
+}
+
+// pannelloQRVista è il pannello «📷 QR rip.»: il modulo della scansione, l'aliquota e il pagamento scelti (i campi
+// nascosti che la scansione tiene) e il rifiuto dell'ultima scansione.
+type pannelloQRVista struct {
+	Testo, Azione, Errore string
+	Aliquota, Pagamento   string
+}
+
+// pannelloCercaVista è il pannello «🔎 Ricerca»: la tendina delle buste disponibili e il pulsante «Scegli» (D-179).
+type pannelloCercaVista struct {
+	Testo, Azione       string
+	Voci                []opzioneVista
+	Aliquota, Pagamento string
 }
 
 // aggiungiRigaVista è la sezione «➕ Aggiungi riga» di un evento aperto.
 type aggiungiRigaVista struct {
 	Azione   string
 	Modi     []modoRigaVista
-	Pannello string
+	Pannello string // il pannello di «✏ Libera», "" nelle altre modalità
+	QR       *pannelloQRVista
+	Cerca    *pannelloCercaVista
 	Modulo   moduloRigaEmergenza
+}
+
+// sezioneRiga è lo stato della sezione «➕ Aggiungi riga» da disegnare: la modalità, il modulo (nil: vuoto), il rifiuto
+// della scansione e la busta legata.
+type sezioneRiga struct {
+	modo     string
+	modulo   *moduloRigaEmergenza
+	erroreQR string
+	legata   *bustaLegata
+}
+
+// scelta è il valore scelto di una tendina del modulo, "" se nessuno.
+func scelta(oo []opzioneVista) string {
+	for _, o := range oo {
+		if o.Scelta {
+			return o.Valore
+		}
+	}
+	return ""
 }
 
 // datiEventoEmergenza è il dettaglio.
@@ -317,7 +361,7 @@ type datiEventoEmergenza struct {
 
 func (datiEventoEmergenza) titoloPagina() string { return "Registro d'Emergenza" }
 
-// eventoEmergenza è GET /emergenza/{id} (show_event/2). Il parametro ?modo= non cambia ancora niente: c'è solo «✏ Libera».
+// eventoEmergenza è GET /emergenza/{id} (show_event/2), nella modalità di ?modo= (D-179; «✏ Libera» se manca o è un'altra).
 func (f *facciaWeb) eventoEmergenza(w http.ResponseWriter, r *http.Request) {
 	if f.emergenza == nil {
 		f.registro.Error("evento d'emergenza senza il registro")
@@ -329,13 +373,13 @@ func (f *facciaWeb) eventoEmergenza(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, rottaEmergenza, msgEventoEmergenzaNonTrovato)
 		return
 	}
-	f.mostraEventoEmergenza(w, r, id, nil, "")
+	f.mostraEventoEmergenza(w, r, id, sezioneRiga{modo: modoDi(r.URL.Query().Get("modo"))}, "")
 }
 
-// mostraEventoEmergenza disegna la pagina dell'evento id; modulo è il modulo della riga mandato e rifiutato (nil: quello
-// vuoto), errore il messaggio della risposta. Un modulo rifiutato su un evento ormai chiuso non ha più dove mostrarsi:
-// la pagina dice che l'evento è chiuso.
-func (f *facciaWeb) mostraEventoEmergenza(w http.ResponseWriter, r *http.Request, id int64, modulo *moduloRigaEmergenza, errore string) {
+// mostraEventoEmergenza disegna la pagina dell'evento id con la sezione della riga s (il modulo mandato e rifiutato o
+// precompilato, nil: quello vuoto), errore il messaggio della risposta. Un modulo (o una scansione, una busta legata) su
+// un evento ormai chiuso non ha più dove mostrarsi: la pagina dice che l'evento è chiuso.
+func (f *facciaWeb) mostraEventoEmergenza(w http.ResponseWriter, r *http.Request, id int64, s sezioneRiga, errore string) {
 	e, righe, err := f.emergenza.Evento(r.Context(), id)
 	switch {
 	case errors.Is(err, emergenza.ErrEventoNonTrovato):
@@ -375,34 +419,75 @@ func (f *facciaWeb) mostraEventoEmergenza(w http.ResponseWriter, r *http.Request
 	}
 	switch {
 	case e.Fine == nil:
-		if modulo == nil {
-			modulo = moduloRigaDa(emergenza.ModuloRiga{}, nil)
+		a, err := f.aggiungiRiga(r, e.ID, s)
+		if err != nil {
+			f.registro.Error("buste disponibili non lette", "errore", err.Error())
+			Errore(w, r)
+			return
 		}
-		d.Aggiungi = &aggiungiRigaVista{Azione: indirizzoEvento(e.ID, "/righe"), Modi: f.modiRiga(e.ID), Pannello: pannelloLibera,
-			Modulo: *modulo}
-	case modulo != nil && errore == "":
+		d.Aggiungi = a
+	case (s.modulo != nil || s.legata != nil || s.erroreQR != "") && errore == "":
 		errore = msgEventoNonAperto
 	}
 	f.mostraCon(w, r, "emergenza_evento", http.StatusOK, errore, d)
 }
 
+// aggiungiRiga è la sezione «➕ Aggiungi riga» di s: le modalità, il pannello della modalità (la ricerca rilegge le buste
+// disponibili, come mode "cerca") e il modulo con la busta legata.
+func (f *facciaWeb) aggiungiRiga(r *http.Request, id int64, s sezioneRiga) (*aggiungiRigaVista, error) {
+	modo := modoDi(s.modo)
+	modulo := s.modulo
+	if modulo == nil {
+		modulo = moduloRigaDa(emergenza.ModuloRiga{}, nil)
+	}
+	if modo != modoLibera {
+		modulo.Modo = modo
+	}
+	if l := s.legata; l != nil {
+		modulo.Legame, modulo.Busta = l.legame, l.numero
+	}
+	a := &aggiungiRigaVista{Azione: indirizzoEvento(id, "/righe"), Modi: f.modiRiga(id, modo), Modulo: *modulo}
+	aliquota, pagamento := scelta(modulo.Aliquote), scelta(modulo.Pagamenti)
+	switch modo {
+	case modoQR:
+		a.QR = &pannelloQRVista{Testo: pannelloQREmergenza, Azione: indirizzoEvento(id, "/qr"), Errore: s.erroreQR, Aliquota: aliquota,
+			Pagamento: pagamento}
+	case modoCerca:
+		dd, err := f.emergenza.Disponibili(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		c := &pannelloCercaVista{Testo: pannelloCercaEmergenza, Azione: indirizzoEvento(id, "/scegli"), Aliquota: aliquota, Pagamento: pagamento}
+		for _, p := range dd {
+			c.Voci = append(c.Voci, opzioneVista{Valore: strconv.FormatInt(p.Busta, 10), Etichetta: p.Voce(),
+				Scelta: s.legata != nil && s.legata.busta == p.Busta})
+		}
+		a.Cerca = c
+	default:
+		a.Pannello = pannelloLibera
+	}
+	return a, nil
+}
+
 // modiRiga sono i pulsanti delle modalità, nell'ordine dello standalone, ognuno solo con la sua rotta; «✏ Libera» c'è
-// sempre ed è quella attiva (le altre arrivano con la 183).
-func (f *facciaWeb) modiRiga(id int64) []modoRigaVista {
+// sempre; attivo è quella attiva (dalla 183 ci sono tutte e tre).
+func (f *facciaWeb) modiRiga(id int64, attivo string) []modoRigaVista {
 	var mm []modoRigaVista
 	for _, m := range []struct{ modo, etichetta, pattern string }{
 		{"qr", "📷 QR rip.", patternQREmergenza}, {"cerca", "🔎 Ricerca", patternScegliEmergenza}, {"libera", "✏ Libera", ""},
 	} {
 		if m.pattern == "" || f.haRotta(m.pattern) {
 			mm = append(mm, modoRigaVista{Modo: m.modo, Etichetta: m.etichetta, Indirizzo: indirizzoEvento(id, "?modo="+m.modo),
-				Attivo: m.modo == "libera"})
+				Attivo: m.modo == attivo})
 		}
 	}
 	return mm
 }
 
 // moduloRigaDa è il modulo da ridisegnare con i valori mandati (nil: il campo non c'era) e gli errori dei campi; le
-// tendine scelgono l'opzione con il valore mandato esatto, come options_for_select (nessuna, se non c'è).
+// tendine scelgono l'opzione con il valore mandato esatto, come options_for_select (nessuna, se non c'è). Lo zero
+// (D-181, slice 183): l'errore che lo standalone mette sul campo dei centesimi, che il modulo non disegna, va sotto
+// l'importo.
 func moduloRigaDa(m emergenza.ModuloRiga, errori map[string]string) *moduloRigaEmergenza {
 	val := func(p *string) string {
 		if p == nil {
@@ -417,7 +502,7 @@ func moduloRigaDa(m emergenza.ModuloRiga, errori map[string]string) *moduloRigaE
 		return nil
 	}
 	v := &moduloRigaEmergenza{Descrizione: val(m.Descrizione), Importo: val(m.Importo), Cliente: val(m.Cliente),
-		ErroriDescrizione: err(emergenza.CampoDescrizione), ErroriImporto: err(emergenza.CampoImporto),
+		ErroriDescrizione: err(emergenza.CampoDescrizione), ErroriImporto: append(err(emergenza.CampoImporto), err(emergenza.CampoCentesimi)...),
 		ErroriAliquota: err(emergenza.CampoAliquota), ErroriPagamento: err(emergenza.CampoPagamento),
 		ErroriCliente: err(emergenza.CampoCliente)}
 	aliquota, pagamento := val(m.Aliquota), val(m.Pagamento)
@@ -469,12 +554,33 @@ func (f *facciaWeb) righeEmergenza(w http.ResponseWriter, r *http.Request) {
 		f.vaiA(w, r, indirizzoEvento(id, ""))
 		return
 	}
+	// Dalla 183: la modalità da ridisegnare e la busta del legame firmato, se c'è ed è buono (emergenza_busta.go).
+	modo := modoDi(ultimoValore(r, "modo"))
+	tok, conLegame := legameMandato(r)
+	var legata *bustaLegata
+	if conLegame {
+		b, numero, ok := f.legame.leggi(tok, id, idUtente(r), f.orologio.Adesso())
+		if !ok {
+			// Manomesso, di un altro evento o utente, scaduto: prima dei campi (revisione della 183), niente scritto e il
+			// modulo svuotato come per la scelta forgiata, con l'aliquota e il pagamento tenuti.
+			f.registro.Warn("legame della busta d'emergenza non valido")
+			f.mostraEventoEmergenza(w, r, id, sezioneRiga{modo: modo, modulo: moduloRigaDa(scelteTenute(r), nil)}, msgRigaNonRegistrata)
+			return
+		}
+		legata = &bustaLegata{busta: b, numero: numero, legame: tok}
+	}
 	riga, rifiuto := emergenza.LeggiRiga(m)
 	if rifiuto != nil {
-		f.mostraEventoEmergenza(w, r, id, moduloRigaDa(m, rifiuto.Errori), "")
+		f.mostraEventoEmergenza(w, r, id, sezioneRiga{modo: modo, modulo: moduloRigaDa(m, rifiuto.Errori), legata: legata}, "")
 		return
 	}
-	s, err := f.emergenza.Registra(r.Context(), id, riga, contestoDi(r))
+	var s emergenza.RigaScritta
+	var err error
+	if legata != nil {
+		s, err = f.emergenza.RegistraBusta(r.Context(), id, riga, legata.busta, contestoDi(r))
+	} else {
+		s, err = f.emergenza.Registra(r.Context(), id, riga, contestoDi(r))
+	}
 	switch {
 	case err == nil:
 		st := statoDi(r)
@@ -484,9 +590,11 @@ func (f *facciaWeb) righeEmergenza(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, indirizzoEvento(id, ""), msgEventoNonAperto)
 	case errors.Is(err, emergenza.ErrEventoNonTrovato):
 		f.vaiAConErrore(w, r, rottaEmergenza, msgEventoEmergenzaNonTrovato)
+	case errors.Is(err, emergenza.ErrGiaInRegistro):
+		f.mostraEventoEmergenza(w, r, id, sezioneRiga{modo: modo, modulo: moduloRigaDa(m, nil), legata: legata}, msgGiaInRegistro)
 	case errors.Is(err, emergenza.ErrRigaNonRegistrata):
 		f.registro.Warn("riga d'emergenza non registrata", "errore", err.Error())
-		f.mostraEventoEmergenza(w, r, id, moduloRigaDa(m, nil), msgRigaNonRegistrata)
+		f.mostraEventoEmergenza(w, r, id, sezioneRiga{modo: modo, modulo: moduloRigaDa(m, nil), legata: legata}, msgRigaNonRegistrata)
 	default:
 		f.registro.Error("riga d'emergenza non scritta", "errore", err.Error())
 		Errore(w, r)

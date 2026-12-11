@@ -100,3 +100,17 @@ func TestPercorsoDopoAssoluto(t *testing.T) {
 		t.Error("http assoluto accettato")
 	}
 }
+
+// inventario: EME-08
+// {href:<id>/<tag>} (slice 183): l'href del primo <tag> dentro l'elemento con quell'id, come il localizzatore di
+// attributo:, con un seguito nel percorso. Il link del banner dell'emergenza dà l'evento aperto, e /qr la sua scansione.
+func TestPercorsoDopoDentroUnElemento(t *testing.T) {
+	prima := risposta{Corpo: `<div id="emergency-banner" role="status">🚨 <a href="/emergenza/7" class="x">Apri registro →</a></div>`}
+	p, err := percorsoDopo("{href:emergency-banner/a}/qr", prima)
+	if err != nil || p != "/emergenza/7/qr" {
+		t.Errorf("%q %v", p, err)
+	}
+	if _, err := percorsoDopo("{href:emergency-banner/a}/qr", risposta{Corpo: `<p>niente banner</p>`}); err == nil {
+		t.Error("banner assente accettato")
+	}
+}

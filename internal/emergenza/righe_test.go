@@ -393,7 +393,7 @@ func stornoAMano(t *testing.T, r *Registro, evento, di int64, busta any) int64 {
 // nuovo nel giro 1; uno storno importato senza busta conta lo stesso, attraverso il collegamento (giro 2); uno storno di
 // uno storno (scritto a mano: il codice non lo fa) non è un addebito stornato e non conta. Una riga libera stornata non
 // sposta il giro della riga libera dopo (0): il conto guarda solo le righe della busta. Un secondo addebito vivo della
-// stessa busta lo rifiuta l'indice (oggi «Riga non registrata.»; il doppione con il suo messaggio arriva con la 183).
+// stessa busta lo rifiuta l'indice: dalla 183 è ErrGiaInRegistro («Riparazione già in registro emergenza.»).
 func TestGiroDiAddebito(t *testing.T) {
 	r, _ := registroRighe(t)
 	ev := apriProva(t, r)
@@ -410,7 +410,7 @@ func TestGiroDiAddebito(t *testing.T) {
 	if err != nil || giro(a.ID) != 0 || *rigaDelDB(t, r, a.ID).busta != b {
 		t.Fatalf("primo addebito: %+v %v", a, err)
 	}
-	if _, err := addebita(); !errors.Is(err, ErrRigaNonRegistrata) {
+	if _, err := addebita(); !errors.Is(err, ErrGiaInRegistro) {
 		t.Errorf("secondo addebito vivo: %v", err)
 	}
 	s1 := stornoAMano(t, r, ev, a.ID, b)

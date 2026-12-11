@@ -1,0 +1,68 @@
+{
+  "nome": "emergenza-scansione",
+  "inventario": [
+    "EME-08",
+    "EME-09",
+    "EME-10",
+    "EME-22"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0"
+    },
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "telefono": {
+        "apertura.messaggio": "Evento d'emergenza aperto.",
+        "ricerca.pannello": "Seleziona una riparazione pronta o consegnata non ancora registrata.",
+        "ricerca.prezzo": "? €",
+        "qr.pannello": "Scansiona il QR sulla busta: la riparazione viene marcata consegnata e i dati precompilati nel modulo qui sotto.",
+        "qr.segnaposto": "Scansiona o inserisci manualmente",
+        "scansione.busta": "🏷️ Busta 2/26",
+        "scansione.avviso": "(nessuno)",
+        "scansione.descrizione": "Rip. 2/26 — Anello sintetico",
+        "scansione.tenuti": "10 pos",
+        "registra.esito": "Riga #<n> registrata.",
+        "registra.errore": "(nessuno)",
+        "registra.descrizione": "Rip. 2/26 — Anello sintetico",
+        "registra.importo": "15,00 €",
+        "registra.iva": "IVA 10% · 1,36 €",
+        "registra.busta": "(nessuno)",
+        "seconda.busta": "(nessuno)",
+        "seconda.avviso": "⚠️ Riparazione già in registro emergenza.",
+        "dopo.voce": "(nessuno)",
+        "dopo.prezzo": "(nessuno)",
+        "chiusura.messaggio": "Evento d'emergenza chiuso.",
+        "registro.emergency-qr-scan": "1",
+        "registro.emergency-entry-create": "1"
+      },
+      "desktop": {
+        "apertura.messaggio": "Evento d'emergenza aperto.",
+        "ricerca.pannello": "Seleziona una riparazione pronta o consegnata non ancora registrata.",
+        "ricerca.voce": "(nessuno)",
+        "ricerca.prezzo": "(nessuno)",
+        "qr.pannello": "Scansiona il QR sulla busta: la riparazione viene marcata consegnata e i dati precompilati nel modulo qui sotto.",
+        "qr.segnaposto": "Scansiona o inserisci manualmente",
+        "scansione.busta": "(nessuno)",
+        "scansione.avviso": "⚠️ Riparazione già in registro emergenza.",
+        "scansione.valori": "[\"\",\"\",\"22\",\"contanti\",\"\"]",
+        "scansione.descrizione": "",
+        "scansione.tenuti": "22 contanti",
+        "chiusura.messaggio": "Evento d'emergenza chiuso.",
+        "registro.emergency-qr-scan": "0",
+        "registro.emergency-entry-create": "0"
+      }
+    }
+  }
+}

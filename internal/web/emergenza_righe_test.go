@@ -109,11 +109,13 @@ func moduloRigaAtteso(token, evento, descrizione, importo, aliquota, pagamento, 
 `
 }
 
-// sezioneRigaAttesa è l'inizio della sezione «➕ Aggiungi riga» con la sola modalità «✏ Libera» e il suo pannello.
+// sezioneRigaAttesa è l'inizio della sezione «➕ Aggiungi riga» con le tre modalità (dalla 183), «✏ Libera» attiva, e il
+// suo pannello.
 func sezioneRigaAttesa(evento string) string {
 	return `<section id="emergency-add" class="emergenza-aggiungi">
 <h2>➕ Aggiungi riga</h2>
-<div class="emergenza-modi"><a id="emergency-mode-libera" href="/emergenza/` + evento + `?modo=libera" class="emergenza-modo emergenza-modo-attivo">✏ Libera</a></div>
+<div class="emergenza-modi"><a id="emergency-mode-qr" href="/emergenza/` + evento + `?modo=qr" class="emergenza-modo">📷 QR rip.</a><a id="emergency-mode-cerca" href="/emergenza/` + evento +
+		`?modo=cerca" class="emergenza-modo">🔎 Ricerca</a><a id="emergency-mode-libera" href="/emergenza/` + evento + `?modo=libera" class="emergenza-modo emergenza-modo-attivo">✏ Libera</a></div>
 <div id="emergency-panel-libera" class="riquadro"><p class="sotto">Vendita generica, non legata a una riparazione.</p></div>
 `
 }
@@ -140,7 +142,7 @@ func TestRigaEmergenzaLibera(t *testing.T) {
 	}
 	pagina := tit.vai("GET", "/emergenza/"+id, nil, nil).corpo
 	contiene(t, "pagina", pagina, sezioneRigaAttesa(id)+moduloRigaAtteso(tit.token, id, "", "", "", "", "", nil))
-	nonContiene(t, "pagina", pagina, `id="emergency-mode-qr"`, `id="emergency-mode-cerca"`)
+	nonContiene(t, "pagina", pagina, `id="emergency-panel-qr"`, `id="emergency-panel-cerca"`, `name="legame"`, `name="modo"`)
 	r := mandaRiga(tit, id, rigaLibera("  Cinturino <inventato>  ", "12,20", "22", "contanti", " Cliente Inventato "))
 	if r.codice != http.StatusFound || r.location != "/emergenza/"+id {
 		t.Fatalf("prima riga: %d %q", r.codice, r.location)
@@ -175,8 +177,9 @@ func TestRigaEmergenzaLibera(t *testing.T) {
 // inventario: EME-05
 // I rifiuti dei campi: la pagina dell'evento ridisegnata (200) con i valori mandati e l'errore sotto ogni campo, niente
 // scritto. Aliquota 7 e pagamento «carta» forgiati: «Valore non ammesso.» (la tendina senza nessuna scelta, come
-// options_for_select). Lo zero: l'errore dello standalone è sul campo dei centesimi, che il modulo non mostra: il modulo
-// torna con i valori e nessun errore visibile. I soli centesimi (gross_cents): «Importo obbligatorio.» (scelta tecnica 11).
+// options_for_select). Lo zero (D-181, slice 183): «Deve essere maggiore di 0.» sotto l'importo, con i valori mandati (lo
+// standalone lo mette sul campo dei centesimi, che il modulo non mostra). I soli centesimi (gross_cents): «Importo
+// obbligatorio.» (scelta tecnica 11).
 func TestRigaEmergenzaRifiuti(t *testing.T) {
 	p, _ := conPostaEmergenza(t)
 	b := dipendenteDentro(t, p.h)
@@ -194,7 +197,10 @@ func TestRigaEmergenzaRifiuti(t *testing.T) {
 			map[string]string{"gross_euros": "Importo non valido."}},
 		{"forgiati", rigaLibera("Anello", "5", "7", "carta", ""), "Anello", "5", "7", "carta", "",
 			map[string]string{"vat_rate_percent": "Valore non ammesso.", "payment_method": "Valore non ammesso."}},
-		{"zero", rigaLibera("Anello", "0", "22", "bonifico", ""), "Anello", "0", "22", "bonifico", "", nil},
+		{"zero", rigaLibera("Anello", "0", "22", "bonifico", ""), "Anello", "0", "22", "bonifico", "",
+			map[string]string{"gross_euros": "Deve essere maggiore di 0."}},
+		{"zero con i decimali", rigaLibera("Anello", "0,00", "22", "bonifico", ""), "Anello", "0,00", "22", "bonifico", "",
+			map[string]string{"gross_euros": "Deve essere maggiore di 0."}},
 		{"centesimi", url.Values{"entry[description]": {"Anello"}, "entry[gross_cents]": {"500"}}, "Anello", "", "", "", "",
 			map[string]string{"gross_euros": "Importo obbligatorio."}},
 	} {
@@ -326,21 +332,14 @@ func TestRigaEmergenzaNonRegistrata(t *testing.T) {
 }
 
 // inventario: EME-08, EME-09
-// «📷 QR rip.» e «🔎 Ricerca» compaiono, prima di «✏ Libera» e nell'ordine dello standalone, solo quando la slice 183
-// registra le loro rotte (patternQREmergenza, patternScegliEmergenza), come i link dei documenti.
+// «📷 QR rip.» e «🔎 Ricerca» compaiono, prima di «✏ Libera» e nell'ordine dello standalone, perché la slice 183 registra
+// le loro rotte (patternQREmergenza, patternScegliEmergenza): la guardia della 182 (le modalità solo con la rotta) resta.
 func TestRigaEmergenzaModalitaConLeRotte(t *testing.T) {
-	p := facciaConEmergenza(t, func(f *facciaWeb, mux *http.ServeMux) {
-		for _, x := range []string{patternQREmergenza, patternScegliEmergenza} {
-			f.rotta(mux, x, personale, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-		}
-	})
+	p := facciaConEmergenza(t, nil)
 	b := titolareDentro(t, p.h)
 	apriEmergenza(b, url.Values{"event[reason]": {"Guasto"}})
 	id := sid(eventiWeb(t, p)[0].id)
-	contiene(t, "modalità", b.vai("GET", "/emergenza/"+id, nil, nil).corpo, `<div class="emergenza-modi"><a id="emergency-mode-qr" href="/emergenza/`+id+
-		`?modo=qr" class="emergenza-modo">📷 QR rip.</a><a id="emergency-mode-cerca" href="/emergenza/`+id+
-		`?modo=cerca" class="emergenza-modo">🔎 Ricerca</a><a id="emergency-mode-libera" href="/emergenza/`+id+
-		`?modo=libera" class="emergenza-modo emergenza-modo-attivo">✏ Libera</a></div>`)
+	contiene(t, "modalità", b.vai("GET", "/emergenza/"+id, nil, nil).corpo, sezioneRigaAttesa(id))
 }
 
 // postaInPanicoWeb va in panico all'accodamento.

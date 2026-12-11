@@ -556,6 +556,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    emergenza (179) la regola è già quella di Ecto (aliquota e pagamento vuoti → 22 e «contanti»).
    **Raccomandazione:** misurarlo sullo standalone con uno scenario del banco; se è così, decidere se copiarlo (24 in
    silenzio) o tenere il rifiuto del Go come D (più chiaro per chi scrive). In lista.
+   **Coordinatore su delega di Stefano, 09/12/2026: D-182.** Resta il rifiuto «Campo obbligatorio.» del Go sotto il
+   campo dei mesi (chi li svuota lo vede e sceglie); nessuna misura sul banco. Il Go non cambia.
 41. **Registro di emergenza illeggibile: 500 anche sulle pagine del backup (revisione della 180, 09/12/2026).** Il banner
    legge l'evento aperto su ogni pagina interna; se la lettura fallisce (tabella guasta) la pagina risponde 500, come lo
    standalone. Così vanno in 500 anche `/settings/backup` e `/settings/backup/ripristino`, che esistono solo nel Go e
@@ -568,6 +570,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    «0,00» passano la forma e cadono su «Deve essere maggiore di 0.» sul campo dei centesimi (`gross_cents`), che il
    modulo non disegna: chi scrive 0 non vede nessun messaggio e la riga non si scrive. Il Go copia (coordinatore,
    09/12). **Raccomandazione:** mostrare l'errore sotto l'importo (sarebbe una D di Stefano); la porta il coordinatore.
+   **Coordinatore su delega di Stefano, 09/12/2026: D-181. Fatta nella slice 183:** «Deve essere maggiore di 0.» sotto
+   l'importo, con i campi ricompilati come per gli altri errori; la riga non si scrive, come nello standalone. Sul banco
+   `zero.errori` di `emergenza-riga` è una differenza della D-181.
 
 ## Note per lo standalone
 

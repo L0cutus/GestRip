@@ -4625,5 +4625,25 @@
     "standalone": "confirm: Chiudere l'evento d'emergenza? Checklist: ✓ Hai scaricato il pacchetto completo (PDF+CSV) da firmare? ✓ Sei pronto a trasmettere i corrispettivi su portale AdE? Dopo la chiusura non potrai aggiungere altre righe.",
     "go": "confirm: Chiudere l'evento d'emergenza? Dopo la chiusura non potrai aggiungere altre righe. Poi scarica il pacchetto completo (PDF+CSV) dallo storico, firmalo e trasmetti i corrispettivi sul portale AdE.",
     "motivo": "D-177 (Stefano, 08/12/2026, raccomandazione G del piano T4.14; slice 181): la conferma di «🔒 Chiudi evento» dice l'ordine giusto (prima chiudi, poi scarica dallo storico il pacchetto con la data di fine, firmalo e trasmetti) al posto della checklist dello standalone, che chiede il pacchetto prima della chiusura contro la guida della stessa pagina"
+  },
+  {
+    "id": "D-181",
+    "livello": "browser",
+    "scenario": "emergenza-riga",
+    "passo": 0,
+    "campo": "zero.errori",
+    "standalone": "(nessuno)",
+    "go": "Deve essere maggiore di 0.",
+    "motivo": "D-181 (coordinatore su delega di Stefano, 09/12/2026, fatta nella 183): con l'importo 0 il Go mostra «Deve essere maggiore di 0.» sotto l'importo; lo standalone mette l'errore sul campo dei centesimi, che il modulo non disegna, e non si vede niente. In tutte e due la riga non si scrive"
+  },
+  {
+    "id": "D-181",
+    "livello": "browser",
+    "scenario": "emergenza-riga",
+    "passo": 1,
+    "campo": "zero.errori",
+    "standalone": "(nessuno)",
+    "go": "Deve essere maggiore di 0.",
+    "motivo": "D-181 (coordinatore su delega di Stefano, 09/12/2026, fatta nella 183): con l'importo 0 il Go mostra «Deve essere maggiore di 0.» sotto l'importo; lo standalone mette l'errore sul campo dei centesimi, che il modulo non disegna, e non si vede niente. In tutte e due la riga non si scrive"
   }
 ]

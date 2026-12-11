@@ -46,8 +46,11 @@ e «🔒 Chiudi evento» nel riquadro dell'evento aperto, solo per il titolare, 
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}
 {{/* Il dettaglio di un evento (slice 180, EME-04), come EmergencyLive :show dello standalone. Dalla 182 (EME-05) la
-sezione «➕ Aggiungi riga» con l'evento aperto: le modalità come link ?modo= (D-179, ognuna solo con la sua rotta: oggi
-«✏ Libera»), il pannello e il modulo con gli errori sotto i campi; storno ed eliminazione dalla 184. Il pagamento con le parole del modulo (D-175).
+sezione «➕ Aggiungi riga» con l'evento aperto: le modalità come link ?modo= (D-179, ognuna solo con la sua rotta), il
+pannello e il modulo con gli errori sotto i campi. Dalla 183 (EME-08, EME-09) il pannello «📷 QR rip.» (campo, «📷
+Scansiona», «Cerca», il rifiuto), quello «🔎 Ricerca» (tendina e «Scegli», D-179; i due moduli portano l'aliquota e il
+pagamento scelti, che app.js tiene uguali alle tendine) e nel modulo la modalità, il legame firmato e «🏷️ Busta» di una
+busta legata. Storno ed eliminazione dalla 184. Il pagamento con le parole del modulo (D-175).
 I pulsanti della ricevuta e la sezione dei documenti solo con le loro rotte (185–188); la ricevuta anche a evento chiuso
 (D-176). Riceve datiEventoEmergenza. */}}
 {{define "emergenza_evento"}}{{template "testa" .}}<main class="gs-page">
@@ -79,10 +82,32 @@ I pulsanti della ricevuta e la sezione dei documenti solo con le loro rotte (185
 {{end}}{{with .Aggiungi}}<section id="emergency-add" class="emergenza-aggiungi">
 <h2>➕ Aggiungi riga</h2>
 <div class="emergenza-modi">{{range .Modi}}<a id="emergency-mode-{{.Modo}}" href="{{.Indirizzo}}" class="emergenza-modo{{if .Attivo}} emergenza-modo-attivo{{end}}">{{.Etichetta}}</a>{{end}}</div>
-<div id="emergency-panel-libera" class="riquadro"><p class="sotto">{{.Pannello}}</p></div>
-{{with .Modulo}}<form id="emergency-entry-form" action="{{$.Dati.Aggiungi.Azione}}" method="post" class="riquadro emergenza-modulo-riga" data-invio-unico>
+{{with .Pannello}}<div id="emergency-panel-libera" class="riquadro"><p class="sotto">{{.}}</p></div>
+{{end}}{{with .QR}}<div id="emergency-panel-qr" class="riquadro"><p class="sotto">{{.Testo}}</p>
+<form id="emergency-qr-form" action="{{.Azione}}" method="post" class="emergenza-qr" data-tieni-scelte>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
-<div class="fieldset">
+<input name="entry[vat_rate_percent]" type="hidden" value="{{.Aliquota}}"><input name="entry[payment_method]" type="hidden" value="{{.Pagamento}}">
+<input id="emergency-qr-code" name="qr" type="text" autocomplete="off" placeholder="Scansiona o inserisci manualmente" class="emergenza-qr-codice">
+<button id="emergency-qr-scan" type="button" data-target="emergency-qr-code" data-submit="emergency-qr-form" class="pulsante-contorno">📷 Scansiona</button>
+<button type="submit" class="emergenza-pulsante">Cerca</button>
+</form>
+{{with .Errore}}<p id="emergency-qr-message" class="emergenza-qr-errore">⚠️ {{.}}</p>
+{{end}}</div>
+{{end}}{{with .Cerca}}<div id="emergency-panel-cerca" class="riquadro"><p class="sotto">{{.Testo}}</p>
+<form id="emergency-pick-form" action="{{.Azione}}" method="post" class="emergenza-scegli" data-tieni-scelte>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<input name="entry[vat_rate_percent]" type="hidden" value="{{.Aliquota}}"><input name="entry[payment_method]" type="hidden" value="{{.Pagamento}}">
+<select id="emergency-pick-repair" name="pick[repair_id]"><option value="">— scegli riparazione —</option>{{range .Voci}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>{{end}}</select>
+<button id="emergency-pick-submit" type="submit" class="pulsante-contorno">Scegli</button>
+</form>
+{{if not .Voci}}<p id="emergency-pick-empty" class="sotto">Nessuna riparazione disponibile.</p>
+{{end}}</div>
+{{end}}{{with .Modulo}}<form id="emergency-entry-form" action="{{$.Dati.Aggiungi.Azione}}" method="post" class="riquadro emergenza-modulo-riga" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+{{with .Modo}}<input name="modo" type="hidden" value="{{.}}">
+{{end}}{{with .Legame}}<input name="legame" type="hidden" value="{{.}}">
+<p id="emergency-entry-bag" class="forte">🏷️ Busta {{$.Dati.Aggiungi.Modulo.Busta}}</p>
+{{end}}<div class="fieldset">
 <label for="entry_description"><span class="label">Descrizione *</span>
 <input type="text" id="entry_description" name="entry[description]" value="{{.Descrizione}}"></label>
 {{template "erroriCampo" .ErroriDescrizione}}</div>

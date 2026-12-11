@@ -323,3 +323,9 @@ func (b *Buste) CambiaStatoDallaLista(ctx context.Context, id int64, stato strin
 	}
 	return cambio, err
 }
+
+// ChiudiLottoCompleto è chiudiLottoCompleto per una consegna fatta fuori dalle buste, nella sua transazione e con il suo
+// istante: la scansione del registro di emergenza (ReadyLots.close_after_delivery/2 in scan/4, slice 183).
+func ChiudiLottoCompleto(ctx context.Context, tx *sql.Tx, lotto int64, ora string) error {
+	return chiudiLottoCompleto(ctx, tx, lotto, ora)
+}
