@@ -256,7 +256,7 @@ func TestIntestazioniDiSicurezzaSuOgniRotta(t *testing.T) {
 			pagina := !slices.Contains(rotteSenzaPagina, rd.pattern)
 			for k, v := range intestazioniPagina {
 				got := r.h.Values(k)
-				if k == "Referrer-Policy" && (rd.pattern == rottaFoto || rd.pattern == rottaFirmaPNG || rd.pattern == rottaAnteprima || rd.pattern == rottaFotoVendita || rd.pattern == rottaDocumentoVendita || rd.pattern == patternCSVEmergenza || rd.pattern == patternRicevutaEmergenza) && r.codice != http.StatusFound {
+				if k == "Referrer-Policy" && (rd.pattern == rottaFoto || rd.pattern == rottaFirmaPNG || rd.pattern == rottaAnteprima || rd.pattern == rottaFotoVendita || rd.pattern == rottaDocumentoVendita || rd.pattern == patternCSVEmergenza || rd.pattern == patternRicevutaEmergenza || rd.pattern == patternRiepilogoEmergenza) && r.codice != http.StatusFound {
 					v = "no-referrer" // RepairPhotoController.show/2, SalePhotoController.show/2, DeliverySignatureController.show/2, preview/2, SaleDocumentController.create/2 ed EmergencyDocumentController (headers/1) la riscrivono, anche sul rifiuto
 				}
 				switch {

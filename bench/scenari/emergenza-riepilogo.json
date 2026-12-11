@@ -1,0 +1,341 @@
+{
+  "nome": "emergenza-riepilogo",
+  "inventario": [
+    "EME-16",
+    "EME-19",
+    "EME-20"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/login"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/1/cumulativo.pdf"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1",
+      "confronta": [
+        "codice",
+        "visibile:emergency-summary",
+        "attributo:emergency-summary:href",
+        "attributo:emergency-summary:target",
+        "visibile:emergency-summary-share",
+        "attributo:emergency-summary-share:href",
+        "attributo:emergency-summary-share:data-share-pdf"
+      ],
+      "atteso": {
+        "codice": "302"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "attributo:emergency-summary:href": "/emergenza/1/cumulativo.pdf",
+          "attributo:emergency-summary-share:href": "/emergenza/1/cumulativo.pdf?download=1",
+          "attributo:emergency-summary-share:data-share-pdf": "/emergenza/1/cumulativo.pdf"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"riepilogo-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/cumulativo.pdf?download=1",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"riepilogo-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/%2B1/cumulativo.pdf?download=",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"riepilogo-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/001/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"riepilogo-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/cumulativo.pdf?download=1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/non-un-numero/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/0/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/-1/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1.5/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/99999999999999999999/cumulativo.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    }
+  ]
+}

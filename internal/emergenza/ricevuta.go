@@ -65,16 +65,23 @@ func (r *Registro) Ricevuta(ctx context.Context, evento, riga int64) (RicevutaLe
 		// La chiave esterna della riga lo vuole: un evento che manca qui è un database guasto, non un rifiuto.
 		return RicevutaLetta{}, fmt.Errorf("evento della riga: %w", err)
 	}
+	if out.Negozio, err = negozioDocumenti(ctx, tx); err != nil {
+		return RicevutaLetta{}, err
+	}
+	return out, nil
+}
+
+// negozioDocumenti è get_shop_profile/0 nella transazione dei documenti: nil se il negozio non ha un profilo.
+func negozioDocumenti(ctx context.Context, tx *sql.Tx) (*NegozioDocumenti, error) {
 	var n NegozioDocumenti
 	switch err := tx.QueryRowContext(ctx, `SELECT nome, indirizzo, citta, partita_iva, codice_fiscale FROM profilo_negozio
 		WHERE ambito = 'default'`).Scan(&n.Nome, &n.Indirizzo, &n.Citta, &n.PartitaIVA, &n.CodiceFiscale); {
 	case errors.Is(err, sql.ErrNoRows):
+		return nil, nil
 	case err != nil:
-		return RicevutaLetta{}, err
-	default:
-		out.Negozio = &n
+		return nil, err
 	}
-	return out, nil
+	return &n, nil
 }
 
 // NomeRicevuta è receipt_filename/1: «ricevuta-em-AAAA-NNNN.pdf», il numero con gli zeri fino a 4 cifre.

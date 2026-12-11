@@ -150,6 +150,11 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 		return EventoSalvato{}, nil, err
 	}
 	defer func() { _ = tx.Rollback() }() // sola lettura: niente da confermare
+	return eventoConRighe(ctx, tx, id)
+}
+
+// eventoConRighe legge nella transazione tx l'evento e le sue righe per numero (a parità l'id): Evento e Riepilogo.
+func eventoConRighe(ctx context.Context, tx *sql.Tx, id int64) (EventoSalvato, []RigaSalvata, error) {
 	e, err := leggiEvento(tx.QueryRowContext(ctx, `SELECT `+colonneEvento+` FROM eventi_emergenza WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return EventoSalvato{}, nil, ErrEventoNonTrovato
@@ -180,9 +185,12 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 // TotaleEuro è «Totale: X €» della pagina: Entry.euros/1 della somma dei lordi (storni compresi). In Elixir la somma non
 // ha limite; qui si fa in math/big, così anche oltre int64 il numero stampato è quello giusto, mai uno girato (scelta
 // tecnica 6 del piano T4.14).
-func TotaleEuro(lordi []int64) string {
+func TotaleEuro(lordi []int64) string { return totale(lordi, ",") }
+
+// totale è la somma dei centesimi in math/big, scritta con il separatore sep e due decimali, il meno se negativa.
+func totale(valori []int64, sep string) string {
 	var s big.Int
-	for _, l := range lordi {
+	for _, l := range valori {
 		s.Add(&s, big.NewInt(l))
 	}
 	segno := ""
@@ -193,5 +201,5 @@ func TotaleEuro(lordi []int64) string {
 	var euro, cent big.Int
 	euro.QuoRem(&s, big.NewInt(100), &cent)
 	c := cent.String()
-	return segno + euro.String() + "," + strings.Repeat("0", 2-len(c)) + c
+	return segno + euro.String() + sep + strings.Repeat("0", 2-len(c)) + c
 }

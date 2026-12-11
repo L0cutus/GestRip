@@ -29,6 +29,11 @@ import (
 // fallisce o che non dà un PDF (print/2: «%PDF-» in testa). 200 con application/pdf; charset=utf-8
 // (put_resp_content_type/2, come il documento di cortesia), «inline» salvo ?download= non vuoto,
 // filename="ricevuta-em-AAAA-NNNN.pdf" (receipt_filename/1).
+//
+// Il riepilogo dell'evento (slice 187, EME-16), summary/2: GET /emergenza/{evento}/cumulativo.pdf, per tutto il
+// personale, anche a evento aperto. Evento, righe e profilo da una lettura (Registro.Riepilogo, load/1); evento che non
+// c'è, id non valido, generatore guasto o che non dà «%PDF-» sono il 404 comune. 200 con application/pdf;
+// charset=utf-8, «inline» salvo ?download= non vuoto, filename="riepilogo-evento-<id>.pdf" (summary_filename/1).
 
 const (
 	// msgDocumentoEmergenza è @denial: il testo di ogni rifiuto dei documenti.
@@ -57,6 +62,7 @@ type documentoEmergenza struct {
 // haRotta), senza guscio: rispondono con dei byte, non con una pagina.
 func (f *facciaWeb) registraDocumentiEmergenza(mux *http.ServeMux) {
 	f.rotta(mux, patternRicevutaEmergenza, personale, f.ricevutaEmergenza)
+	f.rotta(mux, patternRiepilogoEmergenza, personale, f.riepilogoEmergenza)
 	f.rotta(mux, patternCSVEmergenza, personale, f.csvEmergenza)
 }
 
@@ -85,18 +91,44 @@ func (f *facciaWeb) ricevutaEmergenza(w http.ResponseWriter, r *http.Request) {
 		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
 		return
 	}
-	pdf, err := pdfRicevutaEmergenza(x)
+	pdf, err := f.stampaEmergenza("ricevuta", func() ([]byte, error) { return pdfRicevutaEmergenza(x) })
+	f.mandaDocumentoEmergenza(w, r, disposizione,
+		documentoEmergenza{nome: emergenza.NomeRicevuta(x.Riga.Anno, x.Riga.Numero), tipo: tipoPDFEmergenza, dati: pdf}, err)
+}
+
+// pdfRiepilogoEmergenza fa il PDF del riepilogo; i test lo sostituiscono per provare il generatore guasto.
+var pdfRiepilogoEmergenza = stampe.RiepilogoEmergenza
+
+// riepilogoEmergenza è GET /emergenza/{evento}/cumulativo.pdf (summary/2).
+func (f *facciaWeb) riepilogoEmergenza(w http.ResponseWriter, r *http.Request) {
+	disposizione := disposizioneEmergenza(r)
+	id, err := f.idDocumentoEmergenza(r)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	x, err := f.emergenza.Riepilogo(r.Context(), id)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	pdf, err := f.stampaEmergenza("riepilogo", func() ([]byte, error) { return pdfRiepilogoEmergenza(x) })
+	f.mandaDocumentoEmergenza(w, r, disposizione,
+		documentoEmergenza{nome: emergenza.NomeRiepilogo(id), tipo: tipoPDFEmergenza, dati: pdf}, err)
+}
+
+// stampaEmergenza è print/2 dello standalone: il generatore guasto o un'uscita che non inizia con «%PDF-» sono il 404
+// comune (errDocumentoEmergenza); la causa resta nel registro dell'applicazione.
+func (f *facciaWeb) stampaEmergenza(cosa string, genera func() ([]byte, error)) ([]byte, error) {
+	pdf, err := genera()
 	if err == nil && !bytes.HasPrefix(pdf, []byte("%PDF-")) {
 		err = errors.New("il generatore non ha dato un PDF")
 	}
 	if err != nil {
-		// Come print/2 dello standalone: il generatore guasto è il 404 comune; la causa resta nel registro.
-		f.registro.Error("ricevuta d'emergenza non generata", "errore", err.Error())
-		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, errDocumentoEmergenza)
-		return
+		f.registro.Error("documento d'emergenza non generato", "documento", cosa, "errore", err.Error())
+		return nil, errDocumentoEmergenza
 	}
-	f.mandaDocumentoEmergenza(w, r, disposizione,
-		documentoEmergenza{nome: emergenza.NomeRicevuta(x.Riga.Anno, x.Riga.Numero), tipo: tipoPDFEmergenza, dati: pdf}, nil)
+	return pdf, nil
 }
 
 // csvEmergenza è GET /emergenza/{evento}/export.csv (csv/2).

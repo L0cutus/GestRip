@@ -57,6 +57,9 @@ func (emergenzaFinta) RegistraBusta(context.Context, int64, emergenza.Riga, int6
 func (emergenzaFinta) Ricevuta(context.Context, int64, int64) (emergenza.RicevutaLetta, error) {
 	return emergenza.RicevutaLetta{}, emergenza.ErrRigaNonTrovata
 }
+func (emergenzaFinta) Riepilogo(context.Context, int64) (emergenza.RiepilogoLetto, error) {
+	return emergenza.RiepilogoLetto{}, emergenza.ErrEventoNonTrovato
+}
 
 // emergenzaContata è il registro vero che conta le letture dell'evento corrente (quelle del banner) e può guastarsi.
 type emergenzaContata struct {
@@ -173,13 +176,20 @@ func (p provaEmergenza) riga(t *testing.T, evento, numero int64, descrizione str
 	return id
 }
 
-// sezioneSoloCSV è «📦 Documenti dell'evento» con il solo CSV, l'unico documento registrato davvero dalla 185.
-func sezioneSoloCSV(e string) string {
+// sezioneDocumentiVeri è «📦 Documenti dell'evento» con i documenti registrati davvero: il riepilogo (dalla 187) e il CSV
+// (dalla 185).
+func sezioneDocumentiVeri(e string) string {
 	return `<section id="emergency-documents" class="riquadro">
 <h2>📦 Documenti dell'evento</h2>
-<div class="emergenza-documenti"><a id="emergency-csv" href="/emergenza/` + e + `/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>
+<div class="emergenza-documenti">` + linkRiepilogo("/emergenza/"+e) + `<a id="emergency-csv" href="/emergenza/` + e + `/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>
 </section>
 `
+}
+
+// linkRiepilogo sono «📋 Riepilogo» e «📲 Riepilogo: Condividi / Stampa» dell'evento e (slice 187), con lo spazio dopo.
+func linkRiepilogo(e string) string {
+	return `<a id="emergency-summary" href="` + e + `/cumulativo.pdf" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="` +
+		e + `/cumulativo.pdf?download=1" data-share-pdf="` + e + `/cumulativo.pdf" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> `
 }
 
 // azioniRicevuta sono «📄 Ricevuta» e «📲 Condividi / Stampa» di una riga (slice 186, rotta vera), con l'a capo dopo.
@@ -356,7 +366,7 @@ func TestEmergenzaDettaglio(t *testing.T) {
 ` + azioniRicevuta(ev, storno) + `</li>
 </ul>
 <div class="emergenza-totali"><strong id="emergency-count">3 righe</strong> <strong id="emergency-total">Totale: 12,20 €</strong></div>
-` + sezioneSoloCSV(sid(ev)) + `</main>`
+` + sezioneDocumentiVeri(sid(ev)) + `</main>`
 	for nome, b := range map[string]*browser{"titolare": titolareDentro(t, p.h), "dipendente": dipendenteDentro(t, p.h)} {
 		r := b.vai("GET", "/emergenza/"+sid(ev), nil, nil)
 		if r.codice != 200 {
@@ -371,7 +381,7 @@ func TestEmergenzaDettaglio(t *testing.T) {
 </header>
 <h2>Righe registrate</h2>
 `+righe)
-		nonContiene(t, nome, r.corpo, "Riga di un altro evento", "pacchetto.pdf", "cumulativo.pdf", "<form id=\"emergency",
+		nonContiene(t, nome, r.corpo, "Riga di un altro evento", "pacchetto.pdf", "<form id=\"emergency",
 			"Storna", `id="emergency-banner"`, "Aggiungi riga")
 	}
 	// Con le rotte dei documenti: i pulsanti della ricevuta su ogni riga (anche a evento chiuso, D-176) e la sezione.
@@ -406,7 +416,7 @@ func TestEmergenzaDettaglioSenzaRighe(t *testing.T) {
 <p><strong>Nessuna riga registrata.</strong></p>
 <p class="sotto">Quando arriva un cliente, registra qui l'incasso scegliendo una delle tre modalità: <em>📷 QR busta</em> se è una riparazione già nel sistema · <em>🔎 Ricerca</em> se non hai il QR a portata · <em>✏ Vendita libera</em> per cinturini, batterie e altro.</p>
 </div>
-`+sezioneSoloCSV(sid(ev))+sezioneRigaAttesa(sid(ev)))
+`+sezioneDocumentiVeri(sid(ev))+sezioneRigaAttesa(sid(ev)))
 	nonContiene(t, "vuoto", r.corpo, "Matricola", `id="emergency-count"`, `id="emergency-total"`, `id="emergency-entries"`)
 }
 
@@ -557,10 +567,10 @@ func TestEmergenzaRegistroGuasto(t *testing.T) {
 }
 
 // inventario: EME-03, EME-04
-// I link dei documenti uno per uno: il CSV (185) e la ricevuta (186) sono registrati davvero e i loro link ci sono
-// sempre; con una sola altra rotta registrata compaiono in più solo i suoi link, all'indirizzo giusto (Pacchetto, CSV,
+// I link dei documenti uno per uno: il CSV (185), la ricevuta (186) e il riepilogo (187) sono registrati davvero e i
+// loro link ci sono sempre; con una sola altra rotta registrata compaiono in più solo i suoi link, all'indirizzo giusto (Pacchetto, CSV,
 // Riepilogo e Ricevuta non si scambiano); « · » nello storico solo con Pacchetto e CSV insieme; la frase del pacchetto
-// solo con il pacchetto; con la sola ricevuta la sezione dei documenti ha il solo CSV.
+// solo con il pacchetto; con la sola ricevuta la sezione dei documenti ha riepilogo e CSV.
 func TestEmergenzaLinkDeiDocumentiUnoPerUno(t *testing.T) {
 	ids := map[string]string{
 		patternPacchettoEmergenza: "emergency-package", patternCSVEmergenza: "emergency-csv",
@@ -580,12 +590,12 @@ func TestEmergenzaLinkDeiDocumentiUnoPerUno(t *testing.T) {
 		dettaglio := b.vai("GET", e, nil, nil).corpo
 		for altro, id := range ids {
 			switch {
-			case altro == pattern || altro == patternCSVEmergenza || altro == patternRicevutaEmergenza:
+			case altro == pattern || altro == patternCSVEmergenza || altro == patternRicevutaEmergenza || altro == patternRiepilogoEmergenza:
 			default:
 				nonContiene(t, pattern, dettaglio, `id="`+id+`"`)
 			}
 		}
-		csv := `<a id="emergency-csv" href="` + e + `/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>`
+		csv := linkRiepilogo(e) + `<a id="emergency-csv" href="` + e + `/export.csv" class="pulsante-contorno">⬇ Solo CSV</a></div>`
 		if pattern != patternPacchettoEmergenza {
 			nonContiene(t, pattern, indice, " · <a")
 			contiene(t, pattern, indice, `<p class="emergenza-link"><a href="`+e+`/export.csv">CSV</a></p>`)
@@ -595,19 +605,18 @@ func TestEmergenzaLinkDeiDocumentiUnoPerUno(t *testing.T) {
 			contiene(t, pattern, indice, `<p class="emergenza-link"><a href="`+e+`/pacchetto.pdf?download=1">Pacchetto</a> · <a href="`+e+`/export.csv">CSV</a></p>`)
 			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti"><a id="emergency-package" href="`+e+`/pacchetto.pdf?download=1" class="pulsante emergenza-pulsante">📦 Pacchetto completo (firma)</a> <a id="emergency-package-share" href="`+e+`/pacchetto.pdf?download=1" data-share-pdf="`+e+`/pacchetto.pdf" class="pulsante-contorno">📲 Pacchetto: Condividi / Stampa</a> `+csv,
 				"Il pacchetto è un PDF con il CSV allegato")
-			nonContiene(t, pattern, dettaglio, "cumulativo.pdf")
 		case patternCSVEmergenza:
 			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti">`+csv+"\n</section>")
-			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "cumulativo.pdf", "Il pacchetto è un PDF")
+			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "Il pacchetto è un PDF")
 		case patternRiepilogoEmergenza:
-			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti"><a id="emergency-summary" href="`+e+`/cumulativo.pdf" target="_blank" class="pulsante-contorno">📋 Riepilogo</a> <a id="emergency-summary-share" href="`+e+`/cumulativo.pdf?download=1" data-share-pdf="`+e+`/cumulativo.pdf" class="pulsante-contorno">📲 Riepilogo: Condividi / Stampa</a> `+csv)
+			contiene(t, pattern, dettaglio, `<div class="emergenza-documenti">`+csv)
 			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "Il pacchetto è un PDF")
 		case patternRicevutaEmergenza:
 			r := sid(riga)
 			contiene(t, pattern, dettaglio, `<a id="emergency-entry-`+r+`-receipt" href="`+e+`/riga/`+r+`/ricevuta.pdf" target="_blank"`,
 				`<a id="emergency-entry-`+r+`-share" href="`+e+`/riga/`+r+`/ricevuta.pdf?download=1" data-share-pdf="`+e+`/riga/`+r+`/ricevuta.pdf"`,
-				sezioneSoloCSV(sid(ev)))
-			nonContiene(t, pattern, dettaglio, "pacchetto.pdf", "cumulativo.pdf")
+				sezioneDocumentiVeri(sid(ev)))
+			nonContiene(t, pattern, dettaglio, "pacchetto.pdf")
 		}
 	}
 }
@@ -639,12 +648,12 @@ func TestEmergenzaDocumentiConIPatternDellePagine(t *testing.T) {
 	}
 	_, f, err = costruisciInterna(dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, &utentiFinti{attivo: true}),
 		func(f *facciaWeb, mux *http.ServeMux) {
-			f.rotta(mux, "GET /emergenza/{event_id}/cumulativo.pdf", personale, func(http.ResponseWriter, *http.Request) {})
+			f.rotta(mux, "GET /emergenza/{event_id}/pacchetto.pdf", personale, func(http.ResponseWriter, *http.Request) {})
 		})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fuori := documentiEmergenzaFuoriPattern(f.rotte); !slices.Equal(fuori, []string{"GET /emergenza/{event_id}/cumulativo.pdf"}) {
+	if fuori := documentiEmergenzaFuoriPattern(f.rotte); !slices.Equal(fuori, []string{"GET /emergenza/{event_id}/pacchetto.pdf"}) {
 		t.Errorf("la guardia non vede un pattern diverso: %v", fuori)
 	}
 }

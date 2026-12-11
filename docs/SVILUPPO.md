@@ -5572,6 +5572,107 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   arrivano con le loro rotte); EME-19 resta in `vociDivise` (riepilogo e pacchetto, 187–188); note di EME-04 ed EME-23
   aggiornate.
 
+## Registro di emergenza: riepilogo PDF (slice 187, EME-16)
+
+- **Lettura** (`internal/emergenza/riepilogo.go`): `Registro.Riepilogo(id)` è `load/1`: in una transazione di sola
+  lettura evento, righe per numero (`eventoConRighe`, la stessa query di `Evento`) e profilo del negozio
+  (`negozioDocumenti`, comune con la ricevuta). Il pacchetto della 188 deve partire da questa lettura, per avere
+  riepilogo e CSV dagli stessi dati.
+- **Testi:** `TitoloRiepilogo` («<negozio> — Riepilogo evento emergenza»), `RigaPartitaIVARiepilogo` (solo «P.IVA …»,
+  mai il C.F.), `FineRiepilogo` («(aperto)»), `PiedeRiepilogo`, `NomeRiepilogo` (`riepilogo-evento-<id>.pdf`) e
+  `TotaleImporto` (somma in `math/big` con il punto: `TotaleEuro` e `TotaleImporto` condividono `totale`).
+- **PDF** (`internal/stampe/riepilogo_emergenza.go`): A4, margini 14, le misure del CSS di `summary_html/3` nel
+  commento; tabella a 9 colonne a 9 pt (colonne larghe quanto il testo, lo spazio in più diviso in proporzione; se non
+  ci stanno, Descrizione e Cliente vanno a capo), storni in #b91c1c con «↶» (U+21B6 è in DejaVu Sans: niente D come la
+  D-174), TOTALI di IVA e Lordo (il `padding-top: 4mm` di `.tot td` perde per specificità, come nella ricevuta). **Più pagine, misurato sulla fixture:** Chromium ripete su ogni pagina l'intestazione (thead) in cima
+  e i TOTALI di tutto l'evento (tfoot) subito dopo l'ultima riga della pagina; il Go fa lo stesso (una riga va alla pagina
+  dopo se con i TOTALI non ci sta; la testata non resta da sola in fondo). **Tarato sulla fixture:** una riga della
+  tabella su una riga di testo è alta 30 px (`altoRigaRiepilogo`), una riga dei dati con lo spazio 24,5 px in media
+  (`altoMetaRiepilogo`): con DejaVu e il padding del CSS il Go faceva righe più alte e cambiava pagina una riga prima. Con
+  120 righe le pagine sono 5 (23, 31, 31, 31, 4 righe) in tutti e due. Titolo del PDF «Riepilogo evento emergenza #<id>» (`pdf.Documento.Titolo`).
+- **Fixture di Chromium** `internal/pdf/lettura/testdata/chromium-riepilogo-emergenza-120.pdf` (evento chiuso con la
+  matricola, 120 righe con 12 storni, 5 pagine) e `-aperto.pdf` (evento aperto, senza profilo), dati inventati di
+  `riepilogoFixture`; si generano con il comando `docker run` della 186 (stesse protezioni, stessa richiesta al
+  coordinatore prima) e questo `gen.exs` (le righe sono calcolate come in `rigaRiepilogoFixture`: ogni decima è lo
+  storno della precedente):
+
+  ```elixir
+  alias GestripStandalone.EmergencyDocuments
+  alias GestripStandalone.EmergencyRegister.{Entry, Event}
+  for app <- [:tz, :tzdata], Application.spec(app) != nil, do: {:ok, _} = Application.ensure_all_started(app)
+  {:ok, _} = Application.ensure_all_started(:chromic_pdf)
+  {:ok, _} = ChromicPDF.start_link(Application.fetch_env!(:gestrip_standalone, ChromicPDF))
+
+  pagamenti = {"contanti", "pos", "bonifico", "non_riscosso"}
+  aliquote = {22, 10, 4, 5}
+
+  # La riga i (1..n) non stornata: id 100+i, numero i, 7 minuti dopo l'altra, importi in centesimi.
+  base = fn i ->
+    lordo = 100 + i * 13
+    aliquota = elem(aliquote, rem(i, 4))
+    iva = div(lordo * aliquota, 100 + aliquota)
+    %Entry{id: 100 + i, number: i, document_year: 2026,
+      inserted_at: DateTime.add(~U[2026-11-20 08:00:00Z], i * 7 * 60, :second),
+      customer_name: if(rem(i, 3) == 0, do: nil, else: "Cl. #{i}"),
+      description: if(i == 1, do: "Rip. & <1>", else: "Rip. #{i}"),
+      taxable_cents: lordo - iva, vat_cents: iva, gross_cents: lordo, vat_rate_percent: aliquota,
+      payment_method: elem(pagamenti, rem(i, 4)), reversal_of_id: nil}
+  end
+
+  # Ogni decima riga è lo storno della riga prima: importi col meno, stesso cliente, stesso pagamento e aliquota.
+  # Testi corti: le nove colonne ci stanno senza andare a capo, in Chromium e nel Go (le righe hanno tutte la stessa altezza).
+  riga = fn i ->
+    if rem(i, 10) == 0 do
+      p = base.(i - 1)
+      %Entry{p | id: 100 + i, number: i, inserted_at: DateTime.add(~U[2026-11-20 08:00:00Z], i * 7 * 60, :second),
+        description: "STORNO #{i - 1}", taxable_cents: -p.taxable_cents, vat_cents: -p.vat_cents,
+        gross_cents: -p.gross_cents, reversal_of_id: p.id}
+    else
+      base.(i)
+    end
+  end
+
+  casi = [
+    {"chromium-riepilogo-emergenza-120.pdf",
+     %Event{id: 5, started_at: ~U[2026-11-20 07:55:00Z], closed_at: ~U[2026-11-21 18:00:00Z],
+       reason: "Blackout sintetico & <prova>", recorder_serial: "RT-SINT-0001"},
+     Enum.map(1..120, riga),
+     %{shop_name: "Bottega Sintetica", address: "Via Inventata 1", city: "Cittàfinta", fiscal_id: "00000000000",
+       tax_code: "SNTBTG00A01H501X"}},
+    {"chromium-riepilogo-emergenza-aperto.pdf",
+     %Event{id: 6, started_at: ~U[2026-07-01 22:30:00Z], closed_at: nil, reason: "Guasto sintetico",
+       recorder_serial: nil},
+     [riga.(9), riga.(10)],
+     nil}
+  ]
+
+  for {nome, ev, righe, profilo} <- casi do
+    {:ok, pdf} = EmergencyDocuments.render_pdf(EmergencyDocuments.summary_html(ev, righe, profilo))
+    IO.puts("GR_PDF:" <> nome <> ":" <> Base.encode64(pdf))
+  end
+  ```
+- **Rotta** (`internal/web/emergenza_documenti.go`): `GET /emergenza/{evento}/cumulativo.pdf` con
+  `patternRiepilogoEmergenza`, tutto il personale, senza guscio né audit, risposta comune della 185; `stampaEmergenza` è
+  `print/2` per ricevuta e riepilogo (generatore guasto o uscita senza `%PDF-` → 404 comune, causa nel registro).
+  `pdfRiepilogoEmergenza` è il punto dove i test sostituiscono il generatore. I pulsanti «📋 Riepilogo» e «📲 Riepilogo:
+  Condividi / Stampa» della sezione «📦 Documenti dell'evento» c'erano già: compaiono ora che la rotta è registrata. La
+  guardia dei pattern usa ora `{event_id}/pacchetto.pdf` come esempio sbagliato (la 188 dovrà cambiarlo ancora).
+- **Banco:** scenario HTTP `emergenza-riepilogo` (solo con i dati): login che torna al riepilogo; i due pulsanti di
+  `/emergenza/1`; il riepilogo dell'evento 1 della catena (anche `?download=1`, `%2B1`, `001`) con `pdf:formato`
+  210x297 e `pdf:testo` confrontati fra le app (istanti importati: niente ora del giro); 404 per 999999, testo, 0, -1,
+  1.5, oltre 64 bit.
+- **D-185** (coordinatore, 11/12/2026): con descrizioni o clienti lunghi il Go tiene la sua impaginazione: vanno a capo
+  solo Descrizione e Cliente, le parole più lunghe della colonna si spezzano, niente esce dal margine. Cambio pagina,
+  intestazioni e TOTALI ripetuti possono essere diversi da Chromium (che divide le colonne in un altro modo); righe,
+  importi e totali no. Con testi corti, che non vanno a capo, resta la D-24 (fixture). Fissata da
+  `TestRiepilogoEmergenzaTestiLunghiD185` (descrizione e cliente di 255 caratteri con una parola senza spazi: ogni riga
+  una volta, importi e TOTALI giusti, tutto dentro i margini anche a destra).
+- **Altri test:** `TestRiepilogoEmergenzaRettangoliPerPagina` (per pagina uno sfondo #f4f4f4 e un filetto #ccc per riga
+  della tabella, il filetto nero solo sulla prima), `TestRiepilogoEmergenzaTestataNonDaSola` (la testata non resta da sola
+  in fondo alla pagina). Mutazioni provate e cadute: testata senza la prima riga, TOTALI non ripetuti, sfondo della
+  testata tolto, parole lunghe non spezzate, filetti mancanti.
+- EME-16 chiusa; EME-19 ed EME-20 in `vociDivise` fino alla 188 (pacchetto); nota di EME-04 aggiornata.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

@@ -184,7 +184,8 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 	// (scenario negozio-operativita, slice 169: 12 giorni e le consegnate spente della semina della home) e il registro di
 	// emergenza (scenari emergenza-lettura e emergenza-lettura-dipendente, slice 180: l'evento chiuso della catena, con la
 	// riga e il suo storno; scenario emergenza-csv, slice 185: il CSV di quell'evento; scenario emergenza-ricevuta, slice
-	// 186: le ricevute della riga e dello storno): cambia solo ciò che serve.
+	// 186: le ricevute della riga e dello storno; scenario emergenza-riepilogo, slice 187: il riepilogo di quell'evento):
+	// cambia solo ciò che serve.
 	for _, s := range ss {
 		for i, q := range s.Passi {
 			if len(q.AttesoDati) > 0 && (s.Nome != "utenti" || i != 2) && (s.Nome != "promemoria" || i != 2) &&
@@ -222,7 +223,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					s.Nome != "vendite-chiusura" && s.Nome != "vendite-chiusura-dipendente" && s.Nome != "vendite-revoca" &&
 					s.Nome != "vendite-revoca-dipendente" && s.Nome != "vendite-documento" && s.Nome != "vendite-documento-dipendente" ||
 					!strings.HasPrefix(q.Percorso, "/sales")) &&
-				(s.Nome != "emergenza-lettura" && s.Nome != "emergenza-lettura-dipendente" && s.Nome != "emergenza-csv" && s.Nome != "emergenza-ricevuta" || !strings.HasPrefix(q.Percorso, "/emergenza")) &&
+				(s.Nome != "emergenza-lettura" && s.Nome != "emergenza-lettura-dipendente" && s.Nome != "emergenza-csv" && s.Nome != "emergenza-ricevuta" && s.Nome != "emergenza-riepilogo" || !strings.HasPrefix(q.Percorso, "/emergenza")) &&
 				(s.Nome != "busta-etichetta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "/nuova") &&
 				(s.Nome != "avvisi-whatsapp" || !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?")) &&
 				(s.Nome != "qr-pannello" || q.Percorso != "/cerca-qr" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/") {
