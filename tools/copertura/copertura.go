@@ -57,16 +57,14 @@ var vociDivise = map[string]string{
 	// importato); lo storno scritto dalla pagina arriva nella 184, e con lui la prova del riaddebito dal vivo.
 	"EME-10": "un addebito vivo per busta fatto (183: indice, rifiuto «Riparazione già in registro emergenza.», scansione e ricerca che non contano un addebito stornato); lo storno dalla pagina e il riaddebito dopo di esso nella 184",
 	"EME-11": "nessuna riga né scansione in un evento chiuso o inesistente fatte (182, 183); lo stesso per storno ed eliminazione (184)",
-	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano.
-	"EME-03": "storico fatto (180) con il link «CSV» (185); il link «Pacchetto» compare con la rotta della slice 188",
-	"EME-04": "dettaglio in lettura (180), modulo della riga libera (182), pulsanti della ricevuta (186) e del riepilogo (187) fatti; storno ed eliminazione dalla 184, il pacchetto nella sezione dei documenti con la rotta della slice 188",
-	// Slice 185: il CSV (EME-18 finita) e la risposta comune dei documenti; le regole che riguardano i PDF (inline o
-	// attachment, «%PDF-», generatore guasto, riga di un altro evento, pacchetto impossibile) arrivano con i PDF. Slice
-	// 186: la ricevuta (EME-15 ed EME-20 finite) usa la risposta comune con le regole dei PDF.
-	// Slice 186 (coordinatore, 11/12): EME-20 resta divisa fino alla 188, perché i «Condividi» di riepilogo e pacchetto
-	// compaiono con le loro rotte. Slice 187: il riepilogo (EME-16 finita) con il suo «Condividi».
-	"EME-20": "«📲 Condividi / Stampa» della ricevuta (186) e del riepilogo (187) fatti; quello del pacchetto con la rotta della slice 188",
-	"EME-19": "risposta comune dei documenti fatta e usata dal CSV (185: 404 unico, no-store, no-referrer, solo personale, niente banner né audit) e dalla ricevuta (186: inline o attachment, riga di un altro evento, generatore guasto, «%PDF-») e dal riepilogo (187); il pacchetto impossibile (188)",
+	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano. EME-03 è
+	// finita nella 188 (il link «Pacchetto» dello storico).
+	"EME-04": "dettaglio in lettura (180), modulo della riga libera (182), pulsanti della ricevuta (186), del riepilogo (187) e del pacchetto (188) fatti; storno ed eliminazione dalla 184",
+	// Slice 185–188: il CSV (EME-18), la ricevuta (EME-15), il riepilogo (EME-16) e il pacchetto con la risposta comune
+	// dei documenti (EME-19) e i «Condividi» (EME-20), finite nella 188. EME-17 resta divisa fino alla prova di firma di
+	// Stefano (domanda J del piano T4.14): il pacchetto è fatto, ma che il programma di firma lo accetti e che dopo la
+	// firma il CSV si veda ancora come allegato lo prova solo lui.
+	"EME-17": "pacchetto fatto (188: aggiornamento incrementale sopra il riepilogo, CSV della stessa lettura, rifiuto chiuso); manca la prova di firma di Stefano (domanda J del piano T4.14)",
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
 	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte; le righe d'audit dello storno e dell'eliminazione nella 184, il controllo di tutta la voce nella 189",

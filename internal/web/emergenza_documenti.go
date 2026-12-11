@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/L0cutus/gestrip/internal/emergenza"
+	"github.com/L0cutus/gestrip/internal/pdf"
 	"github.com/L0cutus/gestrip/internal/stampe"
 )
 
@@ -34,6 +35,15 @@ import (
 // personale, anche a evento aperto. Evento, righe e profilo da una lettura (Registro.Riepilogo, load/1); evento che non
 // c'è, id non valido, generatore guasto o che non dà «%PDF-» sono il 404 comune. 200 con application/pdf;
 // charset=utf-8, «inline» salvo ?download= non vuoto, filename="riepilogo-evento-<id>.pdf" (summary_filename/1).
+//
+// Il pacchetto dell'evento (slice 188, EME-17), package/2: GET /emergenza/{evento}/pacchetto.pdf, per tutto il
+// personale, anche a evento aperto. Una lettura sola (Registro.Riepilogo, load/1) per la pagina e per il CSV: il
+// riepilogo stampato come per cumulativo.pdf (print/2, «%PDF-» in testa), poi pdf.AllegaCSV (PdfAttachment.embed/4)
+// aggiunge in coda i byte di emergenza.CSV delle **stesse** righe, come «evento-<id>.csv» con la descrizione
+// @csv_description, senza toccare i byte del riepilogo. Il pacchetto impossibile (xref a flusso, cifrato, /Names già
+// nel catalogo, allegato che non si rilegge) è il 404 comune, come il generatore guasto. 200 con application/pdf;
+// charset=utf-8, «inline» salvo ?download= non vuoto (la pagina manda sempre ?download=1),
+// filename="pacchetto-evento-<id>.pdf" (package_filename/1).
 
 const (
 	// msgDocumentoEmergenza è @denial: il testo di ogni rifiuto dei documenti.
@@ -63,6 +73,7 @@ type documentoEmergenza struct {
 func (f *facciaWeb) registraDocumentiEmergenza(mux *http.ServeMux) {
 	f.rotta(mux, patternRicevutaEmergenza, personale, f.ricevutaEmergenza)
 	f.rotta(mux, patternRiepilogoEmergenza, personale, f.riepilogoEmergenza)
+	f.rotta(mux, patternPacchettoEmergenza, personale, f.pacchettoEmergenza)
 	f.rotta(mux, patternCSVEmergenza, personale, f.csvEmergenza)
 }
 
@@ -115,6 +126,34 @@ func (f *facciaWeb) riepilogoEmergenza(w http.ResponseWriter, r *http.Request) {
 	pdf, err := f.stampaEmergenza("riepilogo", func() ([]byte, error) { return pdfRiepilogoEmergenza(x) })
 	f.mandaDocumentoEmergenza(w, r, disposizione,
 		documentoEmergenza{nome: emergenza.NomeRiepilogo(id), tipo: tipoPDFEmergenza, dati: pdf}, err)
+}
+
+// pacchettoEmergenza è GET /emergenza/{evento}/pacchetto.pdf (package/2).
+func (f *facciaWeb) pacchettoEmergenza(w http.ResponseWriter, r *http.Request) {
+	disposizione := disposizioneEmergenza(r)
+	id, err := f.idDocumentoEmergenza(r)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	x, err := f.emergenza.Riepilogo(r.Context(), id)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	riepilogo, err := f.stampaEmergenza("pacchetto", func() ([]byte, error) { return pdfRiepilogoEmergenza(x) })
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	// Le righe di x, le stesse del riepilogo appena stampato: mai una seconda lettura fra pagina e CSV.
+	pacchetto, err := pdf.AllegaCSV(riepilogo, emergenza.NomeCSV(id), emergenza.CSV(x.Righe), emergenza.DescrizioneCSV)
+	if err != nil {
+		f.registro.Error("pacchetto d'emergenza impossibile", "errore", err.Error())
+		err = errDocumentoEmergenza
+	}
+	f.mandaDocumentoEmergenza(w, r, disposizione,
+		documentoEmergenza{nome: emergenza.NomePacchetto(id), tipo: tipoPDFEmergenza, dati: pacchetto}, err)
 }
 
 // stampaEmergenza è print/2 dello standalone: il generatore guasto o un'uscita che non inizia con «%PDF-» sono il 404

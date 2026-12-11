@@ -17,6 +17,14 @@ var intestazioneCSV = []string{"numero", "anno", "data", "ora", "descrizione", "
 // NomeCSV è csv_filename/1: «evento-<id>.csv».
 func NomeCSV(evento int64) string { return "evento-" + strconv.FormatInt(evento, 10) + ".csv" }
 
+// NomePacchetto è package_filename/1: «pacchetto-evento-<id>.pdf», il riepilogo con dentro il CSV (slice 188).
+func NomePacchetto(evento int64) string {
+	return "pacchetto-evento-" + strconv.FormatInt(evento, 10) + ".pdf"
+}
+
+// DescrizioneCSV è @csv_description: la descrizione del CSV allegato al pacchetto (/Desc della specifica del file).
+const DescrizioneCSV = "Corrispettivi emergenza CSV (trasmissione AdE)"
+
 // CSV sono i byte del CSV di un evento con le sue righe (già per numero), come csv_bytes/1: l'intestazione e una riga
 // per riga, ognuna chiusa da \r\n, niente BOM. Data, ora e created_at vengono dallo stesso istante, a Roma.
 func CSV(righe []RigaSalvata) []byte {

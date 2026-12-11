@@ -56,11 +56,23 @@ func dimensioniImmagine(corpo string) string {
 //     **entro ±0,5 mm** fra le due app e con le attese (lettura.PosizioniVicine), non al centesimo:
 //     D-24 vuole le posizioni chiave dove la misura è una regola, e Chromium arrotonda il layout ai
 //     px (la pagina di 76 mm gli viene 75,86, il margine di 3 mm 2,91).
+//
+// Dalla 188 (EME-17, il pacchetto del registro di emergenza) gli allegati, letti con lettura.Allegati:
+//   - «pdf:allegati»: com'è scritto il PDF («scritto una volta», o «aggiornamento di un PDF valido con le stesse
+//     pagine» se è un aggiornamento incrementale sopra un documento che si legge con le stesse pagine e lo stesso testo
+//     del pacchetto, altrimenti «… con pagine diverse» o «… illeggibile»), poi un allegato per volta, « | » fra le
+//     parti: «<nome> (UF <nome unicode>) <tipo> «<descrizione>» /Size giusto|sbagliato|assente»; «(nessun allegato)»
+//     se non ce ne sono. Non dipende dai dati: si scrive nelle attese;
+//   - «pdf:allegato:<nome>»: i byte dell'allegato con quel nome (/F), «(allegato assente)» se non c'è. Dipende dai dati
+//     (il CSV ha gli istanti del giro): si confronta fra le due app, byte per byte.
 const (
 	campoPDFFormato   = "pdf:formato"
 	campoPDFTesto     = "pdf:testo"
 	campoPDFQR        = "pdf:qr"
 	campoPDFPosizioni = "pdf:posizioni"
+	campoPDFAllegati  = "pdf:allegati"
+	prefissoAllegato  = "pdf:allegato:"
+	allegatoAssente   = "(allegato assente)"
 	nonUnPDF          = "(non un PDF)"
 	nessunQR          = "(nessun QR)"
 	qrIllegibile      = "(QR illeggibile)"
@@ -84,6 +96,65 @@ func valorePDF(corpo, campo string) string {
 		return strings.Join(parti, " | ")
 	}
 	return lettura.TestoNormalizzato(d)
+}
+
+// reNomeAllegato è il nome di un allegato in «pdf:allegato:<nome>»: lettere, cifre, «.», «_» e «-», non in testa.
+var reNomeAllegato = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// valoreAllegati è «pdf:allegati» del corpo (il commento delle costanti dice il formato).
+func valoreAllegati(corpo string) string {
+	b := []byte(corpo)
+	d, err := lettura.Leggi(b)
+	if err != nil {
+		return nonUnPDF
+	}
+	aa, err := lettura.Allegati(b)
+	if err != nil {
+		return nonUnPDF
+	}
+	prima, err := lettura.Precedente(b)
+	if err != nil {
+		return nonUnPDF
+	}
+	parti := []string{"scritto una volta"}
+	if prima != nil {
+		switch p, err := lettura.Leggi(prima); {
+		case err != nil:
+			parti[0] = "aggiornamento di un PDF illeggibile"
+		case lettura.Formato(p) == lettura.Formato(d) && lettura.TestoNormalizzato(p) == lettura.TestoNormalizzato(d):
+			parti[0] = "aggiornamento di un PDF valido con le stesse pagine"
+		default:
+			parti[0] = "aggiornamento di un PDF con pagine diverse"
+		}
+	}
+	if len(aa) == 0 {
+		parti = append(parti, "(nessun allegato)")
+	}
+	for _, a := range aa {
+		size := "giusto"
+		switch {
+		case a.Dimensione < 0:
+			size = "assente"
+		case a.Dimensione != int64(len(a.Dati)):
+			size = "sbagliato"
+		}
+		parti = append(parti, a.Nome+" (UF "+a.NomeUnicode+") "+a.Tipo+" «"+a.Descrizione+"» /Size "+size)
+	}
+	return strings.Join(parti, " | ")
+}
+
+// valoreAllegato è «pdf:allegato:<nome>»: i byte del primo allegato con quel nome.
+func valoreAllegato(corpo, nome string) string {
+	aa, err := lettura.Allegati([]byte(corpo))
+	if err != nil {
+		return nonUnPDF
+	}
+	for _, a := range aa {
+		if a.Nome == nome {
+			return string(a.Dati)
+		}
+	}
+	return allegatoAssente
 }
 
 func valoreQRPagina(p lettura.Pagina, campo string) string {
@@ -437,8 +508,11 @@ var (
 
 func campoValido(c string) bool {
 	if c == "codice" || c == "corpo" || c == "impronta" || c == "lunghezza" || c == "dimensioni" || c == "forma-json" ||
-		c == campoPDFFormato || c == campoPDFTesto || c == campoPDFQR || c == campoPDFPosizioni {
+		c == campoPDFFormato || c == campoPDFTesto || c == campoPDFQR || c == campoPDFPosizioni || c == campoPDFAllegati {
 		return true
+	}
+	if n, ok := strings.CutPrefix(c, prefissoAllegato); ok {
+		return reNomeAllegato.MatchString(n)
 	}
 	if f, ok := strings.CutPrefix(c, "testo:"); ok {
 		return fraseValida(f)
@@ -673,6 +747,11 @@ func (r risposta) valore(campo string) string {
 		return formaJSON(r.Corpo)
 	case campoPDFFormato, campoPDFTesto, campoPDFQR, campoPDFPosizioni:
 		return valorePDF(r.Corpo, campo)
+	case campoPDFAllegati:
+		return valoreAllegati(r.Corpo)
+	}
+	if nome, ok := strings.CutPrefix(campo, prefissoAllegato); ok {
+		return valoreAllegato(r.Corpo, nome)
 	}
 	if frase, ok := strings.CutPrefix(campo, "testo:"); ok {
 		if strings.Contains(r.Corpo, frase) {

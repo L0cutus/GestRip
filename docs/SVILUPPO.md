@@ -5673,6 +5673,89 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   testata tolto, parole lunghe non spezzate, filetti mancanti.
 - EME-16 chiusa; EME-19 ed EME-20 in `vociDivise` fino alla 188 (pacchetto); nota di EME-04 aggiornata.
 
+## Registro di emergenza: pacchetto PDF con il CSV (slice 188, EME-17)
+
+- **Rotta** (`internal/web/emergenza_documenti.go`): `GET /emergenza/{evento}/pacchetto.pdf` con
+  `patternPacchettoEmergenza`, tutto il personale, senza guscio né audit, risposta comune della 185, anche a evento
+  aperto. È `package/2`: **una lettura sola** (`Registro.Riepilogo`, cioè `load/1`), il riepilogo stampato come per
+  `cumulativo.pdf` (`stampaEmergenza`, «%PDF-» in testa), poi `pdf.AllegaCSV` aggiunge i byte di `emergenza.CSV` delle
+  **stesse** righe (`x.Righe`): mai una seconda lettura fra pagina e CSV (`TestEmergenzaPacchettoUnaSolaLettura`: una
+  riga scritta mentre il riepilogo si stampa non entra né nella pagina né nell'allegato). 200 con `application/pdf;
+  charset=utf-8`, `inline` salvo `?download=` non vuoto, `filename="pacchetto-evento-<id>.pdf"`
+  (`emergenza.NomePacchetto`). Allegato `evento-<id>.csv` (`NomeCSV`), descrizione `emergenza.DescrizioneCSV`
+  («Corrispettivi emergenza CSV (trasmissione AdE)»), tipo `text/csv`.
+- **Aggiornamento incrementale** (`internal/pdf/allegato.go`, `PdfAttachment.embed/4`): i byte del riepilogo sono il
+  prefisso esatto; in coda lo stream `EmbeddedFile` (`/Subtype /text#2Fcsv`, `/Length`, `/Params /Size`), la
+  `Filespec` (`/F`, `/UF`, `/Desc`, `/EF`), il catalogo riscritto con `/Names << /EmbeddedFiles … >>`, una xref con una
+  sottosezione per oggetto e il trailer con `/Size`, `/Root`, `/Info` e `/ID` portati e `/Prev`. Byte per byte come lo
+  standalone sul documento di `PdfFixture.classic/1` (`TestAllegaCSVComeLoStandalone`, **ragionato sul codice
+  Elixir**, non misurato con un pacchetto vero dello standalone: lo misura il banco). **Rifiuto chiuso**
+  (`ErrNonEstendibile` → 404 comune): startxref che non porta a una xref classica (xref a flusso), `/Encrypt` nel
+  trailer, `/Names` già nel catalogo, numeri fuori misura.
+- **Verificato sul motore:** gopdf scrive una xref classica, catalogo `1 0 obj` senza `/Names`, niente `/ID` e `/Info`
+  come **dizionario diretto dentro il trailer** (`/Info << /Title <FEFF…> >>`). La regex di `carried/2` dello standalone
+  prende solo un riferimento o un array: copiata così, il titolo sparirebbe dall'ultimo trailer. Il Go porta anche il
+  dizionario diretto (`portato`). Differenza dallo standalone solo per un documento che lo standalone non produce
+  (Chromium scrive `/Info 1 0 R`, portato uguale); il pacchetto fatto sul riepilogo di Chromium è provato anche lui.
+- **In più dello standalone:** prima di consegnarlo il pacchetto si rilegge (`lettura.Allegati`): un allegato solo,
+  con nome, `/UF`, descrizione, tipo, `/Size` e byte uguali a quelli dati; altrimenti è il rifiuto. Cambia solo un caso
+  che lo standalone consegnerebbe rotto.
+- **D-187** (tecnica, coordinatore, 11/12/2026): il Go porta nel trailer nuovo anche `/Info` scritto come dizionario
+  diretto (gopdf), non solo come riferimento o array come `carried/2`, e rilegge il pacchetto prima di consegnarlo: se
+  l'allegato riletto non è quello scritto, il 404 comune. Le condizioni della rilettura sono mutanti equivalenti finché
+  lo scrittore è giusto (scritto nel commento di `AllegaCSV`), come alcuni controlli di `leggiPianoAllegato`
+  (sottosezione illeggibile, testa del catalogo, catalogo senza `endobj`, `/Size` oltre int64) che la rilettura o il
+  controllo successivo coprono comunque.
+- **`/Info` che non si chiude:** se il dizionario diretto di `/Info` nel trailer non si chiude (`fineDizionario` dà 0),
+  `portato` dà "" e il trailer nuovo non porta `/Info`: si perde solo il titolo nella scheda, mai i dati (pagina e
+  allegato restano). Fissato da `TestFineDizionario`.
+- **Lettore** (`internal/pdf/lettura/allegati.go`): `Allegati` (albero dei nomi `/EmbeddedFiles` con `/Names` e
+  `/Kids`, profondità e numero limitati, stream decompressi con FlateDecode, stringhe di testo UTF-16BE o a byte),
+  `Titolo` (`/Title` di `/Info` dell'ultimo trailer, diretto o come oggetto), `Precedente` (i byte prima dell'ultimo
+  aggiornamento incrementale, fino al `%%EOF` della sezione di `/Prev`).
+- **Pulsanti:** «📦 Pacchetto completo (firma)», «📲 Pacchetto: Condividi / Stampa», la frase del pacchetto e
+  «Pacchetto · CSV» nello storico c'erano già e compaiono ora che la rotta è registrata (`haRotta`). La guardia dei
+  pattern usa come esempio sbagliato `GET /emergenza/{event_id}/registro.pdf` (con le quattro rotte vere registrate, un
+  pattern con lo stesso percorso e un altro segnaposto farebbe andare in panico il mux). `TestEmergenzaLinkDeiDocumentiUnoPerUno`
+  è diventato `TestEmergenzaLinkDeiDocumenti` (non ci sono più rotte da togliere una per una).
+- **Banco:** campi nuovi (`tools/banco/confronto.go`, `TestValoriAllegati`): `pdf:allegati` (com'è scritto il PDF:
+  «scritto una volta» o «aggiornamento di un PDF valido con le stesse pagine», cioè `Precedente` si legge con formato e
+  testo uguali al pacchetto; poi per ogni allegato nome, `/UF`, tipo, descrizione e `/Size giusto|sbagliato|assente`;
+  non dipende dai dati, va nelle attese) e `pdf:allegato:<nome>` (i byte dell'allegato: dipendono dagli istanti del
+  giro, si confrontano solo fra le app). Scenario HTTP `emergenza-pacchetto` (solo con i dati): login che torna al
+  pacchetto; storico `/emergenza` («Pacchetto · CSV» e i due indirizzi); i pulsanti di `/emergenza/1`; il pacchetto
+  dell'evento 1 della catena (`?download=1`, senza, `%2B1`, `001`) con tipo, disposizione, no-store, no-referrer,
+  `pdf:formato` 210x297, `pdf:testo`, `pdf:allegati` atteso e `pdf:allegato:evento-1.csv` **identico** a quello dello
+  standalone (che per costruzione è il suo `export.csv`); 404 per 999999, testo, 0, -1, 1.5, oltre 64 bit.
+- **In lista dalla 185, non fatto:** `riparazione_id` pieno sul banco. La catena (`tools/banco/emergenza.go`) scrive
+  solo una riga libera e il suo storno; servirebbe una terza riga legata alla busta scansionata (`create_entry/5` con il
+  legame della scansione), che cambia `righeRegistro`, i conteggi della catena, i totali e le righe di
+  `emergenza-lettura*`, `-csv`, `-ricevuta`, `-riepilogo` e degli avvisi d'import: una slice a sé (o la 189), con un
+  giro del banco per rifare le attese. Il valore pieno resta provato dai test Go del CSV (185).
+- EME-19 ed EME-20 finite (escono da `vociDivise`), ed EME-03 con loro (mancava solo il link «Pacchetto»); EME-17 in
+  `vociDivise` fino alla prova di firma; nota di EME-04 aggiornata.
+
+### Prova di firma del pacchetto (domanda J del piano T4.14, la fa Stefano)
+
+Il banco prova che dentro il pacchetto ci sono i dati giusti, non che il programma di firma lo accetti. Prova con dati
+inventati, **senza trasmettere niente**:
+
+1. Il pacchetto con i dati sintetici è in `~/Condivisi/GestRip-Go/prova-firma-188/` (`pacchetto-sintetico.pdf` ed
+   `export-sintetico.csv`, con un README): l'ha generato l'11/12/2026 un test Go temporaneo, poi cancellato, che passa
+   dallo stesso gestore `GET /emergenza/{id}/pacchetto.pdf?download=1` con dati inventati (dall'istanza del banco non si
+   può scaricare: nessuna porta sull'host, nessuno strumento nel container del Go).
+2. Aprirlo con il lettore PDF di sempre: deve mostrare il riepilogo e, nel pannello degli allegati, `evento-1.csv` con
+   la descrizione «Corrispettivi emergenza CSV (trasmissione AdE)».
+3. Firmarlo con il programma di firma digitale del negozio, **con la marca temporale**, come si farebbe davvero (firma
+   PAdES dentro il PDF, oppure CAdES `.p7m`: quella che si usa per la trasmissione).
+4. Controllare sul file firmato: (a) il programma lo ha accettato senza errori né avvisi sul PDF; (b) la verifica della
+   firma dice «valida» con la marca temporale; (c) l'allegato `evento-1.csv` c'è ancora, si apre e ha gli stessi byte
+   di `export.csv` (per esempio confrontandoli con `cmp`); (d) il titolo nella scheda è «Riepilogo evento emergenza #1».
+5. Se c'è ancora un pacchetto firmato dello standalone, confrontare che il programma si comporti allo stesso modo.
+6. Dire l'esito al coordinatore: se tutto va, EME-17 esce da `vociDivise`; se il programma rifiuta il file o perde
+   l'allegato, si guarda prima il trailer (`/Info` scritto dentro il trailer, vedi sopra) e non si firma niente di vero
+   finché non è chiarito.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

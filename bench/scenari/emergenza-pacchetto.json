@@ -1,0 +1,381 @@
+{
+  "nome": "emergenza-pacchetto",
+  "inventario": [
+    "EME-03",
+    "EME-17",
+    "EME-19",
+    "EME-20"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/login"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/1/pacchetto.pdf"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "confronta": [
+        "codice",
+        "visibile:emergency-event-1/p@2",
+        "attributo:emergency-event-1/a@2:href",
+        "attributo:emergency-event-1/a@3:href"
+      ],
+      "atteso": {
+        "codice": "200"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "visibile:emergency-event-1/p@2": "Pacchetto · CSV",
+          "attributo:emergency-event-1/a@2:href": "/emergenza/1/pacchetto.pdf?download=1",
+          "attributo:emergency-event-1/a@3:href": "/emergenza/1/export.csv"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1",
+      "confronta": [
+        "codice",
+        "visibile:emergency-package",
+        "attributo:emergency-package:href",
+        "visibile:emergency-package-share",
+        "attributo:emergency-package-share:href",
+        "attributo:emergency-package-share:data-share-pdf",
+        "testo:Il pacchetto è un PDF con il CSV allegato"
+      ],
+      "atteso": {
+        "codice": "302"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "visibile:emergency-package": "📦 Pacchetto completo (firma)",
+          "attributo:emergency-package:href": "/emergenza/1/pacchetto.pdf?download=1",
+          "visibile:emergency-package-share": "📲 Pacchetto: Condividi / Stampa",
+          "attributo:emergency-package-share:href": "/emergenza/1/pacchetto.pdf?download=1",
+          "attributo:emergency-package-share:data-share-pdf": "/emergenza/1/pacchetto.pdf",
+          "testo:Il pacchetto è un PDF con il CSV allegato": "presente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/pacchetto.pdf?download=1",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo",
+        "pdf:allegati",
+        "pdf:allegato:evento-1.csv"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)",
+        "pdf:allegati": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"pacchetto-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297",
+          "pdf:allegati": "aggiornamento di un PDF valido con le stesse pagine | evento-1.csv (UF evento-1.csv) text/csv «Corrispettivi emergenza CSV (trasmissione AdE)» /Size giusto"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo",
+        "pdf:allegati",
+        "pdf:allegato:evento-1.csv"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)",
+        "pdf:allegati": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"pacchetto-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297",
+          "pdf:allegati": "aggiornamento di un PDF valido con le stesse pagine | evento-1.csv (UF evento-1.csv) text/csv «Corrispettivi emergenza CSV (trasmissione AdE)» /Size giusto"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/%2B1/pacchetto.pdf?download=",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo",
+        "pdf:allegati",
+        "pdf:allegato:evento-1.csv"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)",
+        "pdf:allegati": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"pacchetto-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297",
+          "pdf:allegati": "aggiornamento di un PDF valido con le stesse pagine | evento-1.csv (UF evento-1.csv) text/csv «Corrispettivi emergenza CSV (trasmissione AdE)» /Size giusto"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/001/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "testo:Documento non disponibile.",
+        "pdf:formato",
+        "pdf:testo",
+        "pdf:allegati",
+        "pdf:allegato:evento-1.csv"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "pdf:formato": "(non un PDF)",
+        "pdf:allegati": "(non un PDF)"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "application/pdf; charset=utf-8",
+          "intestazione:content-disposition": "inline; filename=\"pacchetto-evento-1.pdf\"",
+          "presenza:content-type": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "pdf:formato": "210x297",
+          "pdf:allegati": "aggiornamento di un PDF valido con le stesse pagine | evento-1.csv (UF evento-1.csv) text/csv «Corrispettivi emergenza CSV (trasmissione AdE)» /Size giusto"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/pacchetto.pdf?download=1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/non-un-numero/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/0/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/-1/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1.5/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/99999999999999999999/pacchetto.pdf",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    }
+  ]
+}

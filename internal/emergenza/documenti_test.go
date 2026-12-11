@@ -125,3 +125,18 @@ func TestEventoAParitaDiNumeroPerId(t *testing.T) {
 		t.Errorf("ordine a parità di numero: %+v", righe)
 	}
 }
+
+// inventario: EME-17
+// Il pacchetto (slice 188): package_filename/1 e la descrizione dell'allegato (@csv_description), con il nome del CSV
+// allegato che è quello del download.
+func TestNomeEDescrizionePacchetto(t *testing.T) {
+	if got := NomePacchetto(7); got != "pacchetto-evento-7.pdf" {
+		t.Errorf("NomePacchetto(7) = %q", got)
+	}
+	if got := NomePacchetto(1234567); got != "pacchetto-evento-1234567.pdf" {
+		t.Errorf("NomePacchetto(1234567) = %q", got)
+	}
+	if DescrizioneCSV != "Corrispettivi emergenza CSV (trasmissione AdE)" {
+		t.Errorf("DescrizioneCSV = %q", DescrizioneCSV)
+	}
+}
