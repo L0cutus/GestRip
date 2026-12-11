@@ -90,6 +90,24 @@ func leggiEvento(s scansione) (EventoSalvato, error) {
 	return e, nil
 }
 
+// colonneRiga sono le colonne di una riga dell'evento, nell'ordine di leggiRiga.
+const colonneRiga = `id, numero, anno_documento, descrizione, lordo_centesimi, aliquota_iva, imponibile_centesimi, iva_centesimi,
+		pagamento, nome_cliente, busta_id, storno_di_id, creato_il`
+
+func leggiRiga(s scansione) (RigaSalvata, error) {
+	var x RigaSalvata
+	var il string
+	if err := s.Scan(&x.ID, &x.Numero, &x.Anno, &x.Descrizione, &x.Lordo, &x.Aliquota, &x.Imponibile, &x.IVA,
+		&x.Pagamento, &x.Cliente, &x.Busta, &x.StornoDi, &il); err != nil {
+		return RigaSalvata{}, err
+	}
+	var err error
+	if x.Il, err = time.Parse(db.FormatoIstante, il); err != nil {
+		return RigaSalvata{}, err
+	}
+	return x, nil
+}
+
 // EventoCorrente è current_event/0: l'evento aperto, nil se non ce n'è.
 func (r *Registro) EventoCorrente(ctx context.Context) (*EventoSalvato, error) {
 	e, err := leggiEvento(r.d.Lettura.QueryRowContext(ctx, `SELECT `+colonneEvento+`
@@ -139,8 +157,7 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 	if err != nil {
 		return EventoSalvato{}, nil, err
 	}
-	righe, err := tx.QueryContext(ctx, `SELECT id, numero, anno_documento, descrizione, lordo_centesimi, aliquota_iva,
-		imponibile_centesimi, iva_centesimi, pagamento, nome_cliente, busta_id, storno_di_id, creato_il
+	righe, err := tx.QueryContext(ctx, `SELECT `+colonneRiga+`
 		FROM righe_emergenza WHERE evento_emergenza_id = ? ORDER BY numero, id`, id)
 	if err != nil {
 		return EventoSalvato{}, nil, err
@@ -148,13 +165,8 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 	defer func() { _ = righe.Close() }()
 	var out []RigaSalvata
 	for righe.Next() {
-		var x RigaSalvata
-		var il string
-		if err := righe.Scan(&x.ID, &x.Numero, &x.Anno, &x.Descrizione, &x.Lordo, &x.Aliquota, &x.Imponibile, &x.IVA,
-			&x.Pagamento, &x.Cliente, &x.Busta, &x.StornoDi, &il); err != nil {
-			return EventoSalvato{}, nil, err
-		}
-		if x.Il, err = time.Parse(db.FormatoIstante, il); err != nil {
+		x, err := leggiRiga(righe)
+		if err != nil {
 			return EventoSalvato{}, nil, err
 		}
 		out = append(out, x)

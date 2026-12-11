@@ -1,11 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"errors"
 	"net/http"
 	"strconv"
 
 	"github.com/L0cutus/gestrip/internal/emergenza"
+	"github.com/L0cutus/gestrip/internal/stampe"
 )
 
 // I documenti del registro di emergenza (slice 185, EME-18, EME-19), come EmergencyDocumentController dello standalone
@@ -20,11 +22,19 @@ import (
 //     (send_resp/3); i PDF «inline» salvo ?download= non vuoto (disposition/1, disposizioneEmergenza);
 //   - un guasto del database è il 500, come lo standalone, dove load/1 solleva (Repo.get/2) e non dà :error;
 //   - niente banner (nessuna lettura dell'evento corrente: la rotta non ha il guscio) e nessuna riga d'audit.
+//
+// La ricevuta della riga (slice 186, EME-15), receipt/2: GET /emergenza/{evento}/riga/{id}/ricevuta.pdf, per tutto il
+// personale, anche a evento chiuso (D-176) e per uno storno. Evento e riga come Id.positive/1; la riga si cerca con
+// l'evento (Registro.Ricevuta, load_entry/2), quindi la riga di un altro evento è il 404 comune, come il generatore che
+// fallisce o che non dà un PDF (print/2: «%PDF-» in testa). 200 con application/pdf; charset=utf-8
+// (put_resp_content_type/2, come il documento di cortesia), «inline» salvo ?download= non vuoto,
+// filename="ricevuta-em-AAAA-NNNN.pdf" (receipt_filename/1).
 
 const (
 	// msgDocumentoEmergenza è @denial: il testo di ogni rifiuto dei documenti.
 	msgDocumentoEmergenza = "Documento non disponibile."
 	tipoCSVEmergenza      = "text/csv; charset=utf-8"
+	tipoPDFEmergenza      = "application/pdf; charset=utf-8"
 	allegatoEmergenza     = "attachment"
 	inlineEmergenza       = "inline"
 	campoScaricaEmergenza = "download"
@@ -46,7 +56,47 @@ type documentoEmergenza struct {
 // registraDocumentiEmergenza registra i documenti con i pattern di emergenza.go (le pagine ne mostrano i link con
 // haRotta), senza guscio: rispondono con dei byte, non con una pagina.
 func (f *facciaWeb) registraDocumentiEmergenza(mux *http.ServeMux) {
+	f.rotta(mux, patternRicevutaEmergenza, personale, f.ricevutaEmergenza)
 	f.rotta(mux, patternCSVEmergenza, personale, f.csvEmergenza)
+}
+
+// pdfRicevutaEmergenza fa il PDF della ricevuta (il renderer dello standalone); i test lo sostituiscono per provare il
+// generatore guasto.
+var pdfRicevutaEmergenza = stampe.RicevutaEmergenza
+
+// ricevutaEmergenza è GET /emergenza/{evento}/riga/{id}/ricevuta.pdf (receipt/2).
+func (f *facciaWeb) ricevutaEmergenza(w http.ResponseWriter, r *http.Request) {
+	disposizione := disposizioneEmergenza(r)
+	evento, err := f.idDocumentoEmergenza(r)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	riga, ok := idPositivo(r.PathValue("id"))
+	if !ok {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, errDocumentoEmergenza)
+		return
+	}
+	x, err := f.emergenza.Ricevuta(r.Context(), evento, riga)
+	if errors.Is(err, emergenza.ErrRigaNonTrovata) {
+		err = errDocumentoEmergenza
+	}
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, err)
+		return
+	}
+	pdf, err := pdfRicevutaEmergenza(x)
+	if err == nil && !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+		err = errors.New("il generatore non ha dato un PDF")
+	}
+	if err != nil {
+		// Come print/2 dello standalone: il generatore guasto è il 404 comune; la causa resta nel registro.
+		f.registro.Error("ricevuta d'emergenza non generata", "errore", err.Error())
+		f.mandaDocumentoEmergenza(w, r, disposizione, documentoEmergenza{}, errDocumentoEmergenza)
+		return
+	}
+	f.mandaDocumentoEmergenza(w, r, disposizione,
+		documentoEmergenza{nome: emergenza.NomeRicevuta(x.Riga.Anno, x.Riga.Numero), tipo: tipoPDFEmergenza, dati: pdf}, nil)
 }
 
 // csvEmergenza è GET /emergenza/{evento}/export.csv (csv/2).

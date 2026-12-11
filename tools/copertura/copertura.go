@@ -49,7 +49,7 @@ var vociDivise = map[string]string{
 	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza. EME-05 è
 	// finita nella 183 (il rifiuto della riga legata a una busta già addebitata).
-	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine (180, 182) e dal CSV (185); resto in ricevuta e riepilogo (186–187)",
+	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine (180, 182), dal CSV (185) e dalla ricevuta (186); resto nel riepilogo (187)",
 	// Slice 182: la riga libera. Numerazione e rifiuto dell'evento chiuso sono fatti per le righe; le stesse regole per
 	// storni, eliminazione e scansione arrivano con le loro scritture.
 	"EME-07": "numerazione delle righe fatta (182: MAX+1 dell'anno di Roma nell'istruzione); il numero degli storni e quello ridato dall'eliminazione dell'ultima riga nella 184",
@@ -59,10 +59,14 @@ var vociDivise = map[string]string{
 	"EME-11": "nessuna riga né scansione in un evento chiuso o inesistente fatte (182, 183); lo stesso per storno ed eliminazione (184)",
 	// Slice 180: le pagine in lettura e il banner. Le parti che mancano sono di slice già scritte nel piano.
 	"EME-03": "storico fatto (180) con il link «CSV» (185); il link «Pacchetto» compare con la rotta della slice 188",
-	"EME-04": "dettaglio in lettura (180) e modulo della riga libera (182) fatti; storno ed eliminazione dalla 184, pulsanti della ricevuta e sezione dei documenti con le rotte delle slice 185–188",
+	"EME-04": "dettaglio in lettura (180), modulo della riga libera (182) e pulsanti della ricevuta (186) fatti; storno ed eliminazione dalla 184, la sezione dei documenti con le rotte delle slice 187–188",
 	// Slice 185: il CSV (EME-18 finita) e la risposta comune dei documenti; le regole che riguardano i PDF (inline o
-	// attachment, «%PDF-», generatore guasto, riga di un altro evento, pacchetto impossibile) arrivano con i PDF.
-	"EME-19": "risposta comune dei documenti fatta e usata dal CSV (185: 404 unico, no-store, no-referrer, solo personale, niente banner né audit); le regole dei PDF con ricevuta, riepilogo e pacchetto (186–188)",
+	// attachment, «%PDF-», generatore guasto, riga di un altro evento, pacchetto impossibile) arrivano con i PDF. Slice
+	// 186: la ricevuta (EME-15 ed EME-20 finite) usa la risposta comune con le regole dei PDF.
+	// Slice 186 (coordinatore, 11/12): EME-20 resta divisa fino alla 188, perché i «Condividi» di riepilogo e pacchetto
+	// compaiono con le loro rotte.
+	"EME-20": "«📲 Condividi / Stampa» della ricevuta fatto (186); quelli di riepilogo e pacchetto con le rotte delle slice 187–188",
+	"EME-19": "risposta comune dei documenti fatta e usata dal CSV (185: 404 unico, no-store, no-referrer, solo personale, niente banner né audit) e dalla ricevuta (186: inline o attachment, riga di un altro evento, generatore guasto, «%PDF-»); riepilogo e pacchetto (187–188)",
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
 	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte; le righe d'audit dello storno e dell'eliminazione nella 184, il controllo di tutta la voce nella 189",

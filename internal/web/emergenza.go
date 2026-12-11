@@ -115,6 +115,8 @@ type Emergenza interface {
 	Scansiona(ctx context.Context, evento int64, codice string, c audit.Contesto) (emergenza.Precompilata, error)
 	Disponibili(ctx context.Context) ([]emergenza.Precompilata, error)
 	RegistraBusta(ctx context.Context, evento int64, riga emergenza.Riga, busta int64, c audit.Contesto) (emergenza.RigaScritta, error)
+	// Dalla 186 (emergenza_documenti.go): la riga della ricevuta, cercata con il suo evento.
+	Ricevuta(ctx context.Context, evento, riga int64) (emergenza.RicevutaLetta, error)
 }
 
 // registraEmergenza registra le due pagine, per tutto il personale, l'apertura (tutto il personale) e la chiusura (solo

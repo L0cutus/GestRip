@@ -5484,6 +5484,94 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   riguarda il CSV: arriva con la ricevuta (186).
 - EME-18 chiusa; EME-19 in `vociDivise` fino ai PDF (186–188); note di EME-03 ed EME-23 aggiornate.
 
+## Registro di emergenza: ricevuta PDF e Condividi / Stampa (slice 186, EME-15, EME-20)
+
+- **Lettura** (`internal/emergenza/ricevuta.go`): `Registro.Ricevuta(evento, riga)` è `load_entry/2`, in una
+  transazione di sola lettura: la riga si cerca **con** l'evento (`WHERE id = ? AND evento_emergenza_id = ?`), quindi la
+  riga di un altro evento, una riga o un evento che non ci sono danno `ErrRigaNonTrovata`; poi l'evento e il profilo del
+  negozio (`NegozioDocumenti`, nil senza profilo). `leggiRiga`/`colonneRiga` sono comuni con `Evento`.
+- **Testi della testa:** `NomeNegozioDocumenti` («Negozio» senza profilo o con il nome vuoto), `RigaIndirizzoDocumenti`
+  («via - città», niente senza la via), `RigaFiscaleRicevuta` («P.IVA x · C.F. y», la P.IVA al posto del C.F. mancante o
+  vuoto, niente senza P.IVA). `NomeRicevuta` = `ricevuta-em-AAAA-NNNN.pdf` (zeri fino a 4 cifre, oltre com'è).
+- **Intestazione in un punto solo:** `emergenza.TitoloRicevuta` («Documento commerciale d'emergenza», senza l'emoji per
+  la D-174), `AvvisoRicevuta` e `PiedeRicevuta`, fissati da `TestTitoloRicevuta`. È oggetto di una domanda al
+  commercialista: un cambio è una riga lì più il test (e la fixture/D-24 se cambia anche lo standalone).
+- **PDF** (`internal/stampe/ricevuta_emergenza.go`): A4, margini 18×16, le misure del CSS di `receipt_html/3` nel
+  commento; DejaVu (D-53); testo disegnato nell'ordine del DOM; colonne degli importi larghe quanto il loro testo, la
+  descrizione il resto (Chromium distribuisce diversamente: cambia la posizione, non il testo).
+- **Fixture di Chromium** `internal/pdf/lettura/testdata/chromium-ricevuta-emergenza-riga.pdf` e `-storno.pdf`, fatte
+  l'11/12/2026 con il motore dello standalone (immagine `gestrip-standalone:fab-225` = `go-baseline`,
+  `EmergencyDocuments.receipt_html/3` + `render_pdf/1`) su dati inventati in memoria, senza database né rete: container
+  usa e getta con le protezioni del banco, segreti finti generati sul momento (`SQLCIPHER_KEY_FILE`,
+  `SECRET_KEY_BASE_FILE`), `bin/gestrip_standalone eval` che avvia `:tzdata` e `ChromicPDF.start_link` con la
+  configurazione dell'app. Per rigenerarle (chiedere prima al coordinatore: il container occupa la memoria del banco),
+  con `<segreti>` una cartella privata (0700) con `sqlcipher_key` (64 cifre esadecimali casuali, 0600) e `skb` (64 byte
+  casuali in base64, 0600) creati al momento e cancellati dopo, e `<seccomp>` il `deploy/chromium-seccomp.json` del tag:
+
+  ```
+  docker run --rm --network none --init --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges:true \
+    --read-only --security-opt seccomp=<seccomp> --shm-size 256m \
+    --tmpfs /tmp:uid=1000,gid=1000,mode=1777,size=256m --tmpfs /home/app:uid=1000,gid=1000,mode=0700,size=32m \
+    -v <segreti>:/run/secrets:ro -v <gen.exs>:/gen.exs:ro -e SECRET_KEY_BASE_FILE=/run/secrets/skb \
+    -e DATABASE_PATH=/tmp/x.db gestrip-standalone:fab-225 bin/gestrip_standalone eval 'Code.eval_file("/gen.exs")'
+  ```
+
+  con `gen.exs` (i dati sono quelli di `ricevutaFixture`; ogni PDF esce in base64 su una riga `GR_PDF:<nome>:`):
+
+  ```elixir
+  alias GestripStandalone.EmergencyDocuments
+  alias GestripStandalone.EmergencyRegister.{Entry, Event}
+  for app <- [:tz, :tzdata], Application.spec(app) != nil, do: {:ok, _} = Application.ensure_all_started(app)
+  {:ok, _} = Application.ensure_all_started(:chromic_pdf)
+  {:ok, _} = ChromicPDF.start_link(Application.fetch_env!(:gestrip_standalone, ChromicPDF))
+  ev = %Event{id: 3, started_at: ~U[2026-11-20 14:05:00Z]}
+  casi = [
+    {"chromium-ricevuta-emergenza-riga.pdf",
+     %Entry{id: 7, number: 12, document_year: 2026, inserted_at: ~U[2026-11-20 15:10:00Z],
+       customer_name: "Cliente <Sintetico> & 7", description: "Riparazione sintetica \"anello\" & <catenina>",
+       taxable_cents: 2910, vat_cents: 640, gross_cents: 3550, vat_rate_percent: 22, payment_method: "non_riscosso"},
+     %{shop_name: "Bottega Sintetica", address: "Via Inventata 1", city: "Cittàfinta", fiscal_id: "00000000000",
+       tax_code: "SNTBTG00A01H501X"}},
+    {"chromium-ricevuta-emergenza-storno.pdf",
+     %Entry{id: 8, number: 13, document_year: 2026, inserted_at: ~U[2026-11-20 15:20:00Z], customer_name: nil,
+       reversal_of_id: 7, description: "STORNO Batteria sintetica", taxable_cents: -455, vat_cents: -45,
+       gross_cents: -500, vat_rate_percent: 10, payment_method: "contanti"}, nil}
+  ]
+  for {nome, riga, profilo} <- casi do
+    {:ok, pdf} = EmergencyDocuments.render_pdf(EmergencyDocuments.receipt_html(ev, riga, profilo))
+    IO.puts("GR_PDF:" <> nome <> ":" <> Base.encode64(pdf))
+  end
+  ```
+  Chromium scrive l'emoji «📋» (NotoSansSymbols2); `TestRicevutaEmergenzaComeQuellaDiChromium` la toglie (D-174) e poi
+  pretende formato e testo normalizzato uguali.
+- **Rotta** (`internal/web/emergenza_documenti.go`): `GET /emergenza/{evento}/riga/{id}/ricevuta.pdf` con
+  `patternRicevutaEmergenza`, tutto il personale, senza guscio, senza audit, con la risposta comune della 185. 200 con
+  `application/pdf; charset=utf-8` (`put_resp_content_type/2`, come il documento di cortesia: ragionato sul codice e
+  confrontato dal banco), `inline` salvo `?download=` non vuoto. 404 comune per: id non validi, riga di un altro evento,
+  generatore guasto o che non dà `%PDF-` (la causa nel registro dell'applicazione). `pdfRicevutaEmergenza` è il punto
+  dove i test sostituiscono il generatore.
+- **Pulsanti** «📄 Ricevuta» e «📲 Condividi / Stampa» (`data-share-pdf`, ripiego `?download=1`) su ogni riga e storno,
+  anche a evento chiuso (D-176); i link compaiono solo perché la rotta è registrata (`haRotta`).
+- **Banco:** scenario HTTP `emergenza-ricevuta` (solo con i dati): login che torna alla ricevuta; `/emergenza/1` con i
+  pulsanti delle righe 1 e 2 (D-176 in `deviazioni.json`: lo standalone non li ha a evento chiuso); ricevuta della riga
+  1, dello storno 2 (anche con `?download=1`), `%2B1`/`001`, con `pdf:formato` 210x297 e `pdf:testo` confrontati (D-174
+  con `togli` «📋»); 404 per la riga 1 sotto l'evento 2 (stessa risposta che l'evento esista o no), evento 999999, riga
+  3 e 999999 sotto l'evento 1, id non validi. **La «riga di un altro evento» vera è provata solo dai test Go**
+  (`TestRicevutaLetta`, `TestEmergenzaRicevutaNonDisponibile`): la catena ha un solo evento, quindi sul banco la riga 1
+  sotto l'evento 2 è un evento che di solito non c'è. Anno e numero del nome del file non hanno attese (dipendono dal giorno del
+  giro): si confrontano fra le app.
+- **Titolo del PDF** «Ricevuta emergenza #N/AAAA» nei metadati (`/Title` di `/Info`), come il `<title>` che Chromium
+  copia: `pdf.Documento.Titolo` (gopdf `SetInfo`, UTF-16BE con il BOM; un carattere fuori dal piano base non sarebbe
+  scritto in coppie surrogate: qui il titolo è solo ASCII). Il pacchetto della 188 dovrà portare `/Info` nel trailer.
+- **Scenari della 180 cambiati (banco s186a):** in `emergenza-lettura[3,17,18]` ed `emergenza-lettura-dipendente[3]`
+  `visibile:emergency-entry-2` (la riga dello storno intera) è diventato `visibile:.emergency-reversal-tag@1` («STORNO»):
+  con la D-176 il Go aggiunge i pulsanti anche sulla riga dell'evento chiuso, e una riga di deviazione non si può
+  scrivere perché il testo intero contiene l'ora della riga, che cambia a ogni giro. Numero, ora, importo, descrizione,
+  cliente, pagamento e IVA della riga 2 restano confrontati dai loro sotto-campi.
+- EME-15 chiusa; EME-20 in `vociDivise` fino alla 188 (coordinatore, 11/12: i «Condividi» di riepilogo e pacchetto
+  arrivano con le loro rotte); EME-19 resta in `vociDivise` (riepilogo e pacchetto, 187–188); note di EME-04 ed EME-23
+  aggiornate.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

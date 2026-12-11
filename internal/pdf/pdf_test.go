@@ -572,3 +572,36 @@ func TestDaImmagine(t *testing.T) {
 		t.Fatalf("%v", c)
 	}
 }
+
+// titoloPDF è il /Title che Titolo scrive: UTF-16BE in esadecimale con il BOM, come i testi del dizionario /Info.
+func titoloPDF(t string) string {
+	var b strings.Builder
+	for _, r := range t {
+		fmt.Fprintf(&b, "%04X", r)
+	}
+	return "/Title <FEFF" + b.String() + ">"
+}
+
+// Titolo (slice 186) scrive il titolo nei metadati, che il visualizzatore mostra nella scheda; il PDF si rilegge
+// ancora. Senza Titolo nessun /Title.
+func TestTitolo(t *testing.T) {
+	for _, titolo := range []string{"Ricevuta emergenza #12/2026", ""} {
+		d, err := Nuovo(210, 297)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if titolo != "" {
+			d.Titolo(titolo)
+		}
+		b, err := d.Byte()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Contains(b, []byte(titoloPDF(titolo))); titolo != "" && !got {
+			t.Errorf("manca %q", titoloPDF(titolo))
+		}
+		if titolo == "" && bytes.Contains(b, []byte("/Title")) {
+			t.Error("un /Title senza Titolo")
+		}
+	}
+}

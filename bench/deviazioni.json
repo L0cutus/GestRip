@@ -4645,5 +4645,139 @@
     "standalone": "(nessuno)",
     "go": "Deve essere maggiore di 0.",
     "motivo": "D-181 (coordinatore su delega di Stefano, 09/12/2026, fatta nella 183): con l'importo 0 il Go mostra «Deve essere maggiore di 0.» sotto l'importo; lo standalone mette l'errore sul campo dei centesimi, che il modulo non disegna, e non si vede niente. In tutte e due la riga non si scrive"
+  },
+  {
+    "id": "D-174",
+    "scenario": "emergenza-ricevuta",
+    "passo": 4,
+    "campo": "pdf:testo",
+    "togli": "📋",
+    "copie": 1,
+    "standalone": "",
+    "go": "",
+    "motivo": "la ricevuta del Go non ha l'emoji «📋» davanti a «Documento commerciale d'emergenza» (D-174, Stefano 08/12/2026: un «�» su un documento del cliente sembra un errore)"
+  },
+  {
+    "id": "D-174",
+    "scenario": "emergenza-ricevuta",
+    "passo": 5,
+    "campo": "pdf:testo",
+    "togli": "📋",
+    "copie": 1,
+    "standalone": "",
+    "go": "",
+    "motivo": "la ricevuta del Go non ha l'emoji «📋» davanti a «Documento commerciale d'emergenza» (D-174, Stefano 08/12/2026: un «�» su un documento del cliente sembra un errore)"
+  },
+  {
+    "id": "D-174",
+    "scenario": "emergenza-ricevuta",
+    "passo": 6,
+    "campo": "pdf:testo",
+    "togli": "📋",
+    "copie": 1,
+    "standalone": "",
+    "go": "",
+    "motivo": "la ricevuta del Go non ha l'emoji «📋» davanti a «Documento commerciale d'emergenza» (D-174, Stefano 08/12/2026: un «�» su un documento del cliente sembra un errore)"
+  },
+  {
+    "id": "D-174",
+    "scenario": "emergenza-ricevuta",
+    "passo": 7,
+    "campo": "pdf:testo",
+    "togli": "📋",
+    "copie": 1,
+    "standalone": "",
+    "go": "",
+    "motivo": "la ricevuta del Go non ha l'emoji «📋» davanti a «Documento commerciale d'emergenza» (D-174, Stefano 08/12/2026: un «�» su un documento del cliente sembra un errore)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-1-receipt",
+    "standalone": "(assente)",
+    "go": "📄 Ricevuta",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-1-receipt:href",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/1/ricevuta.pdf",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-1-share",
+    "standalone": "(assente)",
+    "go": "📲 Condividi / Stampa",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-1-share:href",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/1/ricevuta.pdf?download=1",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-1-share:data-share-pdf",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/1/ricevuta.pdf",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-2-receipt",
+    "standalone": "(assente)",
+    "go": "📄 Ricevuta",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-2-receipt:href",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/2/ricevuta.pdf",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "visibile:emergency-entry-2-share",
+    "standalone": "(assente)",
+    "go": "📲 Condividi / Stampa",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-2-share:href",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/2/ricevuta.pdf?download=1",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-176",
+    "scenario": "emergenza-ricevuta",
+    "passo": 3,
+    "campo": "attributo:emergency-entry-2-share:data-share-pdf",
+    "standalone": "(assente)",
+    "go": "/emergenza/1/riga/2/ricevuta.pdf",
+    "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
   }
 ]

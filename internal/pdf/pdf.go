@@ -127,6 +127,10 @@ func Nuovo(larghezza, altezza float64) (*Documento, error) {
 // (Chromium userebbe un altro font del sistema: è una differenza voluta, vedi la ricevuta della 042).
 func sostituto(rune) rune { return unicode.ReplacementChar }
 
+// Titolo scrive il titolo del documento nei metadati (/Title del dizionario /Info, come il <title> che Chromium copia
+// nel PDF): il visualizzatore lo mostra nella scheda. Senza Titolo il PDF non ha /Info.
+func (d *Documento) Titolo(t string) { d.gp.SetInfo(gopdf.PdfInfo{Title: t}) }
+
 // Pagina aggiunge una pagina, che diventa quella su cui si disegna.
 func (d *Documento) Pagina() { d.gp.AddPage() }
 
