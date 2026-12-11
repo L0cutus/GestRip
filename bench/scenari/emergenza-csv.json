@@ -1,0 +1,363 @@
+{
+  "nome": "emergenza-csv",
+  "inventario": [
+    "EME-18",
+    "EME-19",
+    "EME-23"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/export.csv",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/login"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "confronta": [
+        "codice"
+      ]
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "confronta": [
+        "codice",
+        "intestazione:location"
+      ],
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza/1/export.csv"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/",
+      "confronta": [
+        "codice"
+      ],
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition",
+        "testo:Documento non disponibile.",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at",
+        "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;",
+        "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;",
+        "conteggio:\r\n"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "text/csv; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"evento-1.csv\"",
+          "presenza:content-type": "presente",
+          "presenza:content-disposition": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "presente",
+          "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;": "presente",
+          "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;": "presente",
+          "conteggio:\r\n": "3"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1/export.csv?download=",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition",
+        "testo:Documento non disponibile.",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at",
+        "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;",
+        "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;",
+        "conteggio:\r\n"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "text/csv; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"evento-1.csv\"",
+          "presenza:content-type": "presente",
+          "presenza:content-disposition": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "presente",
+          "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;": "presente",
+          "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;": "presente",
+          "conteggio:\r\n": "3"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/%2B1/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition",
+        "testo:Documento non disponibile.",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at",
+        "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;",
+        "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;",
+        "conteggio:\r\n"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "text/csv; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"evento-1.csv\"",
+          "presenza:content-type": "presente",
+          "presenza:content-disposition": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "presente",
+          "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;": "presente",
+          "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;": "presente",
+          "conteggio:\r\n": "3"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/001/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:content-type",
+        "intestazione:content-disposition",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition",
+        "testo:Documento non disponibile.",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at",
+        "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;",
+        "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;",
+        "conteggio:\r\n"
+      ],
+      "atteso": {
+        "codice": "404",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente",
+        "testo:Documento non disponibile.": "presente",
+        "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "assente"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200",
+          "intestazione:content-type": "text/csv; charset=utf-8",
+          "intestazione:content-disposition": "attachment; filename=\"evento-1.csv\"",
+          "presenza:content-type": "presente",
+          "presenza:content-disposition": "presente",
+          "testo:Documento non disponibile.": "assente",
+          "testo:numero;anno;data;ora;descrizione;importo_lordo;aliquota_iva;imponibile;iva;pagamento;cliente;riparazione_id;storno_di_id;created_at": "presente",
+          "testo:;Riparazione sintetica di prova;35.50;22;29.10;6.40;contanti;Cliente Sintetico;;;": "presente",
+          "testo:;STORNO Riparazione sintetica di prova;-35.50;22;-29.10;-6.40;contanti;Cliente Sintetico;;1;": "presente",
+          "conteggio:\r\n": "3"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/non-un-numero/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/0/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/-1/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/1.5/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/99999999999999999999/export.csv",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza/999999/export.csv?download=1",
+      "confronta": [
+        "codice",
+        "corpo",
+        "intestazione:cache-control",
+        "intestazione:referrer-policy",
+        "presenza:content-type",
+        "presenza:content-disposition"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Documento non disponibile.",
+        "intestazione:cache-control": "no-store",
+        "intestazione:referrer-policy": "no-referrer",
+        "presenza:content-type": "assente",
+        "presenza:content-disposition": "assente"
+      }
+    }
+  ]
+}

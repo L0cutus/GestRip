@@ -128,6 +128,7 @@ func (f *facciaWeb) registraEmergenza(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, patternRigheEmergenza, personale, f.righeEmergenza) // ridisegna l'evento dopo un errore dei campi
 	f.rottaConGuscio(mux, patternQREmergenza, personale, f.qrEmergenza)       // ridisegna l'evento con il modulo precompilato
 	f.rottaConGuscio(mux, patternScegliEmergenza, personale, f.scegliEmergenza)
+	f.registraDocumentiEmergenza(mux) // emergenza_documenti.go, senza guscio
 }
 
 // bannerEmergenzaVista è il banner del guscio: l'evento aperto a cui porta «Apri registro →».

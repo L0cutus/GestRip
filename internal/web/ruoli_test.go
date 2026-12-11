@@ -285,6 +285,9 @@ var tabellaPermessi = []rigaPermesso{
 	{"evento pick (EmergencyLive)", "POST /emergenza/{id}/scegli", personale, "EME-09", ""},
 	{"evento reverse (EmergencyLive)", "", soloTitolare, "EME-12", "Solo il titolare può stornare una riga."},
 	{"evento delete (EmergencyLive)", "", soloTitolare, "EME-13", "Solo il titolare può eliminare una riga."},
+	// I documenti del registro (slice 185–188): get "/emergenza/:event_id/…" (EmergencyDocumentController) nello scope con
+	// :browser e :require_authenticated_user, fuori da :emergency_banner, per tutto il personale. Il CSV dalla 185.
+	{"get /emergenza/:event_id/export.csv (EmergencyDocumentController :csv)", "GET /emergenza/{evento}/export.csv", personale, "EME-18", ""},
 	// Il registro delle vendite (slice 148): live /sales (SalesLive :index) nella live_session :authenticated, per tutto il
 	// personale; il modulo dei filtri (l'evento filter) è un GET che porta all'indirizzo del registro. La scheda (slice
 	// 149): live /sales/:id (SalesLive :show), nella stessa live_session.

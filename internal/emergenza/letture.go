@@ -50,14 +50,17 @@ type EventoSalvato struct {
 	Matricola *string
 }
 
-// RigaSalvata è una riga dell'evento come la pagina la mostra.
+// RigaSalvata è una riga dell'evento come la pagina e i documenti (CSV dalla 185) la leggono.
 type RigaSalvata struct {
 	ID, Numero  int64
+	Anno        int // anno_documento: l'anno della numerazione
 	Descrizione string
 	Lordo, IVA  int64
+	Imponibile  int64 // imponibile_centesimi, letto dalla colonna come lo standalone
 	Aliquota    int
 	Pagamento   string // il valore salvato («non_riscosso»): la pagina scrive l'etichetta (EtichettaPagamento, D-175)
 	Cliente     *string
+	Busta       *int64 // busta_id (repair_id dello standalone), nil: riga libera
 	StornoDi    *int64 // nil: non è uno storno
 	Il          time.Time
 }
@@ -120,7 +123,9 @@ func (r *Registro) Storico(ctx context.Context) ([]EventoSalvato, error) {
 }
 
 // Evento è get_event/1 ed entries/1 per un id già letto, in una transazione di sola lettura: una riga scritta in mezzo
-// non può comparire sotto un evento letto prima.
+// non può comparire sotto un evento letto prima. È anche load/1 dei documenti (EmergencyDocuments, dalla 185): la
+// stessa lettura dà la pagina e i byte del CSV. Per numero come order_by: [asc: entry.number]; a parità di numero (un
+// evento a cavallo di Capodanno) l'id, cioè l'ordine di scrittura.
 func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaSalvata, error) {
 	tx, err := r.d.Lettura.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -134,8 +139,9 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 	if err != nil {
 		return EventoSalvato{}, nil, err
 	}
-	righe, err := tx.QueryContext(ctx, `SELECT id, numero, descrizione, lordo_centesimi, aliquota_iva, iva_centesimi, pagamento,
-		nome_cliente, storno_di_id, creato_il FROM righe_emergenza WHERE evento_emergenza_id = ? ORDER BY numero, id`, id)
+	righe, err := tx.QueryContext(ctx, `SELECT id, numero, anno_documento, descrizione, lordo_centesimi, aliquota_iva,
+		imponibile_centesimi, iva_centesimi, pagamento, nome_cliente, busta_id, storno_di_id, creato_il
+		FROM righe_emergenza WHERE evento_emergenza_id = ? ORDER BY numero, id`, id)
 	if err != nil {
 		return EventoSalvato{}, nil, err
 	}
@@ -144,8 +150,8 @@ func (r *Registro) Evento(ctx context.Context, id int64) (EventoSalvato, []RigaS
 	for righe.Next() {
 		var x RigaSalvata
 		var il string
-		if err := righe.Scan(&x.ID, &x.Numero, &x.Descrizione, &x.Lordo, &x.Aliquota, &x.IVA, &x.Pagamento, &x.Cliente,
-			&x.StornoDi, &il); err != nil {
+		if err := righe.Scan(&x.ID, &x.Numero, &x.Anno, &x.Descrizione, &x.Lordo, &x.Aliquota, &x.Imponibile, &x.IVA,
+			&x.Pagamento, &x.Cliente, &x.Busta, &x.StornoDi, &il); err != nil {
 			return EventoSalvato{}, nil, err
 		}
 		if x.Il, err = time.Parse(db.FormatoIstante, il); err != nil {

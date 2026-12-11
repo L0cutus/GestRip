@@ -5451,6 +5451,39 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
 - EME-05 chiusa; EME-08 ed EME-09 senza nota; EME-10 in `vociDivise` fino alla 184 (lo storno dalla pagina); EME-11 ed
   EME-22 con le note aggiornate.
 
+## Registro di emergenza: CSV e regole comuni dei documenti (slice 185, EME-18, EME-19)
+
+- **CSV come dati** (`internal/emergenza/documenti.go`): `CSV(righe)` è `csv/1` con `csv_values/1` e `csv_row/1` dello
+  standalone: l'intestazione esatta a 14 colonne, `;`, **ogni** riga chiusa da `\r\n`, niente BOM; data `AAAA-MM-GG`,
+  ora `HH:MM:SS` e `created_at` dallo stesso istante a Roma; importi con `Importo` (punto, due decimali, `-`);
+  aliquota intera; pagamento grezzo; cliente, `riparazione_id` (la `busta_id`) e `storno_di_id` vuoti se mancano;
+  virgolette solo con `;`, `"`, `\r` o `\n`, quelle interne raddoppiate. `NomeCSV(id)` = `evento-<id>.csv`. Le righe
+  vengono da `Registro.Evento` (load/1), che ora legge anche `anno_documento`, `imponibile_centesimi` (dalla colonna)
+  e `busta_id`: una sola lettura per la pagina e per il CSV, per numero (a parità l'id: un evento a cavallo di
+  Capodanno; lo standalone ordina solo per numero). Il pacchetto della 188 deve mettere dentro proprio questi byte.
+- **Rotta** (`internal/web/emergenza_documenti.go`): `GET /emergenza/{evento}/export.csv` con `patternCSVEmergenza`,
+  tutto il personale, **senza guscio** (niente banner, nessuna lettura dell'evento corrente) e senza righe d'audit.
+  200 con `text/csv; charset=utf-8` (`put_resp_content_type/2`), sempre `attachment; filename="evento-<id>.csv"` (il
+  CSV non guarda `?download=`), `Content-Length`; anche a evento aperto.
+- **Risposta comune dei documenti** (per 186–188): `mandaDocumentoEmergenza(w, r, disposizione, documento, err)` mette
+  `Cache-Control: no-store` e `Referrer-Policy: no-referrer` su ogni risposta (`headers/1`); `ErrEventoNonTrovato` o
+  `errDocumentoEmergenza` (le slice dopo: riga di un altro evento, generatore guasto, pacchetto impossibile, PDF che
+  non inizia con `%PDF-`) danno **lo stesso** 404 «Documento non disponibile.» senza Content-Type (`rifiutaDocumento`,
+  come `send_resp/3`); ogni altro errore (database guasto) è il 500, perché nello standalone `load/1` solleva.
+  `idDocumentoEmergenza` legge l'evento come `Id.positive/1`. `disposizioneEmergenza` è `disposition/1` per i PDF:
+  `attachment` solo con `?download=` non vuoto (con la chiave ripetuta vale l'ultima, come Plug). Il nome del file va
+  nel `Content-Disposition` così com'è, come lo standalone (niente `filename*`).
+- **Test vecchi adattati:** il CSV ora c'è sempre, quindi il link «CSV» dello storico e la sezione «📦 Documenti
+  dell'evento» con «⬇ Solo CSV» compaiono anche senza le altre rotte (`sezioneSoloCSV`); `rotteDocumentiEmergenza`
+  non riregistra le rotte vere; la guardia dei pattern usa un riepilogo con `{event_id}` come esempio sbagliato;
+  `TestIntestazioniDiSicurezzaSuOgniRotta` sa che il CSV riscrive `Referrer-Policy`.
+- **Banco:** scenario HTTP `emergenza-csv` (solo con i dati): senza accesso a `/login`; da titolare il CSV dell'evento
+  1 della catena (la riga e il suo storno, istanti importati) **confrontato byte per byte** con lo standalone (`corpo`),
+  con tipo, disposizione, no-store e no-referrer attesi, anche con `?download=`, `%2B1` e `001`; poi i 404 (evento
+  999999, testo, 0, -1, 1.5, oltre 64 bit) con il testo esatto e senza Content-Type. La «riga di un altro evento» non
+  riguarda il CSV: arriva con la ricevuta (186).
+- EME-18 chiusa; EME-19 in `vociDivise` fino ai PDF (186–188); note di EME-03 ed EME-23 aggiornate.
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

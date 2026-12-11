@@ -1,0 +1,109 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/L0cutus/gestrip/internal/emergenza"
+)
+
+// I documenti del registro di emergenza (slice 185, EME-18, EME-19), come EmergencyDocumentController dello standalone
+// a go-baseline (le rotte nello scope con :browser e :require_authenticated_user, fuori da :emergency_banner):
+//   - GET /emergenza/{evento}/export.csv (csv/2), per tutto il personale: i byte di emergenza.CSV dalla lettura di
+//     Evento (load/1), 200 con text/csv; charset=utf-8 (put_resp_content_type/2), **sempre** «attachment» con
+//     filename="evento-<id>.csv" (il CSV non guarda ?download=), anche a evento aperto;
+//   - le regole comuni che useranno anche ricevuta, riepilogo e pacchetto (186–188): ogni risposta con Cache-Control:
+//     no-store e Referrer-Policy: no-referrer (headers/1); ogni rifiuto (evento che non c'è, id che non è un intero
+//     positivo come Id.positive/1, e dalle slice dopo riga di un altro evento, generatore guasto, pacchetto
+//     impossibile, PDF che non inizia con «%PDF-») è lo **stesso** 404 «Documento non disponibile.» senza Content-Type
+//     (send_resp/3); i PDF «inline» salvo ?download= non vuoto (disposition/1, disposizioneEmergenza);
+//   - un guasto del database è il 500, come lo standalone, dove load/1 solleva (Repo.get/2) e non dà :error;
+//   - niente banner (nessuna lettura dell'evento corrente: la rotta non ha il guscio) e nessuna riga d'audit.
+
+const (
+	// msgDocumentoEmergenza è @denial: il testo di ogni rifiuto dei documenti.
+	msgDocumentoEmergenza = "Documento non disponibile."
+	tipoCSVEmergenza      = "text/csv; charset=utf-8"
+	allegatoEmergenza     = "attachment"
+	inlineEmergenza       = "inline"
+	campoScaricaEmergenza = "download"
+)
+
+// errDocumentoEmergenza è un rifiuto dei documenti che non è l'evento mancante (dalle slice 186–188: la riga di un altro
+// evento, il generatore guasto, il pacchetto impossibile): lo stesso 404.
+var errDocumentoEmergenza = errors.New("documento d'emergenza non disponibile")
+
+// errSenzaRegistroEmergenza: la faccia è costruita senza il registro, un guasto (500) come per le pagine.
+var errSenzaRegistroEmergenza = errors.New("documento d'emergenza senza il registro")
+
+// documentoEmergenza è un documento pronto: il nome del file, il tipo con il charset e i byte.
+type documentoEmergenza struct {
+	nome, tipo string
+	dati       []byte
+}
+
+// registraDocumentiEmergenza registra i documenti con i pattern di emergenza.go (le pagine ne mostrano i link con
+// haRotta), senza guscio: rispondono con dei byte, non con una pagina.
+func (f *facciaWeb) registraDocumentiEmergenza(mux *http.ServeMux) {
+	f.rotta(mux, patternCSVEmergenza, personale, f.csvEmergenza)
+}
+
+// csvEmergenza è GET /emergenza/{evento}/export.csv (csv/2).
+func (f *facciaWeb) csvEmergenza(w http.ResponseWriter, r *http.Request) {
+	id, err := f.idDocumentoEmergenza(r)
+	if err != nil {
+		f.mandaDocumentoEmergenza(w, r, allegatoEmergenza, documentoEmergenza{}, err)
+		return
+	}
+	_, righe, err := f.emergenza.Evento(r.Context(), id)
+	f.mandaDocumentoEmergenza(w, r, allegatoEmergenza,
+		documentoEmergenza{nome: emergenza.NomeCSV(id), tipo: tipoCSVEmergenza, dati: emergenza.CSV(righe)}, err)
+}
+
+// idDocumentoEmergenza è l'evento del percorso come Id.positive/1: un id che non lo è è un rifiuto; senza il registro
+// un guasto.
+func (f *facciaWeb) idDocumentoEmergenza(r *http.Request) (int64, error) {
+	if f.emergenza == nil {
+		return 0, errSenzaRegistroEmergenza
+	}
+	id, ok := idPositivo(r.PathValue("evento"))
+	if !ok {
+		return 0, errDocumentoEmergenza
+	}
+	return id, nil
+}
+
+// disposizioneEmergenza è disposition/1: «attachment» se ?download= c'è e non è vuoto, altrimenti «inline». Con la
+// chiave ripetuta vale l'ultima, come i parametri di Plug.
+func disposizioneEmergenza(r *http.Request) string {
+	if v := r.URL.Query()[campoScaricaEmergenza]; len(v) > 0 && v[len(v)-1] != "" {
+		return allegatoEmergenza
+	}
+	return inlineEmergenza
+}
+
+// mandaDocumentoEmergenza è la risposta comune dei documenti (send_document/3 e csv/2 dopo headers/1): il documento con
+// la disposizione data, il 404 unico per un rifiuto (evento che non c'è o errDocumentoEmergenza), il 500 per un altro
+// errore, con la causa nel registro dell'applicazione.
+func (f *facciaWeb) mandaDocumentoEmergenza(w http.ResponseWriter, r *http.Request, disposizione string, doc documentoEmergenza, err error) {
+	switch {
+	case err == nil:
+	case errors.Is(err, emergenza.ErrEventoNonTrovato) || errors.Is(err, errDocumentoEmergenza):
+		rifiutaDocumento(w, msgDocumentoEmergenza)
+		return
+	default:
+		f.registro.Error("documento d'emergenza non letto", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Cache-Control", cacheDocumentoCortesia)
+	h.Set("Referrer-Policy", referrerDocumentoCortesia)
+	h.Set("Content-Type", doc.tipo)
+	// Come lo standalone, senza codifica del nome: i nomi dei documenti del registro sono lettere, cifre, «-» e «.».
+	h.Set("Content-Disposition", disposizione+`; filename="`+doc.nome+`"`)
+	h.Set("Content-Length", strconv.Itoa(len(doc.dati)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(doc.dati) // se il client se n'è andato non c'è niente da fare
+}
