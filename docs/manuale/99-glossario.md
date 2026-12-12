@@ -5,6 +5,9 @@ Le parole che il manuale usa sempre nello stesso senso, in ordine alfabetico.
 **Account.** L'accesso personale di una persona a GestRip: un'email, un nome se c'è, un ruolo («Titolare» o «Staff») e
 la password che la persona ha scelto da sola. Il titolare li gestisce in Impostazioni → «Utenti» (capitolo 14).
 
+**Anteprima cliente («👁 Anteprima cliente»).** L'ultimo pulsante delle azioni della scheda: apre la pagina del
+cliente come la vede chi ha il link, con i pulsanti spenti. Dall'anteprima non si manda niente (capitolo 7).
+
 **App sul telefono.** GestRip aggiunto alla schermata Home del telefono dal menu del browser («Aggiungi a schermata
 Home» o «Installa app»): si apre con un'icona, a tutto schermo, come un'app. Non si scarica da un negozio di app; l'icona
 nasce dal logo del negozio. Nei testi tecnici si chiama anche PWA (capitolo 14).
@@ -31,6 +34,10 @@ comprimere o cancellare le foto vecchie (capitoli 11 e 12).
 **Barretta della coda.** La striscia in basso nelle pagine di GestRip che mostra le foto di
 «Nuova riparazione» mentre salgono, una riga per busta (capitolo 3).
 
+**Bot del negozio.** L'account Telegram automatico del negozio, collegato in Impostazioni → «Provider» con il suo
+token. Manda le notifiche ai clienti iscritti e gli avvisi alla chat del negozio, e legge le risposte dei clienti
+(capitolo 7).
+
 **Busta.** Il lavoro che il negozio accetta da un cliente: un oggetto da riparare (busta di
 riparazione) o da valutare (scheda Compro Oro). In negozio è anche la busta di carta dove sta
 l'oggetto.
@@ -41,13 +48,25 @@ all'oreficeria. La scheda la chiama anche «busta conto terzi» (capitolo 9).
 
 **Busta diretta.** Una busta che il cliente ha portato di persona in negozio.
 
+**Campanella (🔔).** Il segno in alto su ogni pagina che conta i messaggi dei clienti e le risposte ai preventivi non
+letti; «Vedi tutte →» apre la lista di quelle buste. Senza niente da leggere non c'è (capitolo 7).
+
 **Canale.** Chi, fuori dal negozio, può vedere una foto: il cliente, l'orefice o l'artigiano. Si
 sceglie con i pulsanti sotto ogni foto.
+
+**Canale di invio.** Il mezzo con cui un messaggio arriva fuori dal negozio: WhatsApp (aperto a mano dal personale),
+l'email o Telegram (che partono da soli dalla coda uscente, se il titolare li ha accesi). Da non confondere con il
+*canale* delle foto (capitolo 7).
 
 **Cestino («🗑 Cestino»).** La pagina del menu ☰ dove vanno le buste e le vendite buttate con «🗑 Sposta nel cestino».
 Una busta nel cestino sparisce dalla lista, dalla ricerca e dai contatori, ma è intera: si ripristina con «↩ Ripristina»
 finché il titolare non la elimina per sempre (capitolo 12). Una vendita nel cestino sparisce dal registro e il suo QR
 non apre la garanzia (l'acquirente vede solo «Documento non disponibile»); solo il titolare la ripristina (capitolo 13).
+
+**Chat del negozio.** La chat o il gruppo Telegram scritto come «Chat di destinazione» in Impostazioni → «Provider»:
+ci arrivano le risposte ai preventivi, i messaggi dei clienti, i promemoria e il link della password dimenticata del
+titolare. I promemoria nominano i clienti. Va tenuta diversa dalla chat con cui si prova il bot da cliente (capitoli 7
+e 14).
 
 **Chiave dei backup.** La chiave che apre i backup: una riga che comincia con «AGE-SECRET-KEY-». Il programma la
 mostra una volta sola, quando si crea; va scritta sul foglio della chiave. Senza, i backup non si aprono più
@@ -70,6 +89,10 @@ Restano nel telefono finché non sono salite.
 **Coda di stampa.** Il nome con cui il computer conosce una stampante, per esempio «Etichette_QR». È
 il nome che compare nella scheda «Stampanti».
 
+**Coda uscente.** Le email e i messaggi Telegram che aspettano di partire, in Impostazioni → «Provider». Ogni
+messaggio è «In coda», «Accettato dal provider» (preso dal server di posta o da Telegram, non vuol dire letto) o
+«Fallito», dopo al massimo 5 tentativi. WhatsApp non passa dalla coda (capitolo 7).
+
 **Compressione delle foto.** Il lavoro di ogni giorno che riscrive più leggere le foto delle buste chiuse da
 «Comprimi dopo (mesi)» (12 se non lo cambi): stesso formato, lato lungo al massimo 1280 pixel, senza i dati nascosti
 del telefono (capitolo 12).
@@ -91,6 +114,10 @@ gestisce l'installazione, non il personale (capitolo 11).
 
 **Contatore delle etichette.** L'ultimo numero di etichetta QR stampato. GestRip propone il foglio dopo
 partendo da qui (capitolo 4).
+
+**Conversazione.** I messaggi scritti fra il negozio e il cliente (o l'oreficeria) su una busta: il cliente scrive
+dalla sua pagina o rispondendo a una notifica Telegram, il negozio con «Invia 🏪» nella scheda. Al massimo 1000
+caratteri per messaggio (capitolo 7).
 
 **Copia isolata.** I dati appena ripristinati da un backup, prima della conferma del titolare: niente email,
 Telegram, promemoria automatici né backup, e le pagine dei clienti dicono «in manutenzione». Si riconosce dal
@@ -165,6 +192,13 @@ scrivono nella modifica della busta, da 0 a 90; nella scheda compaiono solo se m
 «SHA256:». Si confronta con quella pubblicata dal fornitore prima di salvare la configurazione; un server con
 un'impronta diversa non riceve niente (capitolo 11).
 
+**Indirizzo pubblico.** L'indirizzo internet con cui i clienti raggiungono GestRip, scritto da chi installa nel file
+di configurazione del PC («indirizzo_pubblico»). Senza, GestRip non scrive i link per i clienti: niente «{link}» nei
+messaggi, niente avviso email e niente Telegram per i clienti (capitolo 7).
+
+**Invii registrati («📨 Invii registrati»).** Il riquadro della scheda con tutti i messaggi registrati per la busta:
+WhatsApp aperto, email e notifiche Telegram in coda o accettate. «Registrato» non vuol dire «ricevuto» (capitolo 7).
+
 **Invito.** Il link che il titolare crea per una persona nuova (pulsante «Aggiungi e genera il link» della pagina
 «Utenti», o comando `gestrip invito`): la persona lo apre e sceglie da sola la sua password. Vale 15 minuti e una volta
 sola, e si vede una volta sola: va consegnato subito (capitolo 14).
@@ -176,6 +210,10 @@ QR, scrive il codice nel campo dove sta il cursore e preme Invio da solo.
 
 **Linea di mira.** La riga rossa a metà del video nella finestra della fotocamera: aiuta a puntare il
 QR, il codice si legge anche fuori dalla riga.
+
+**Link del cliente.** L'indirizzo, nella forma «…/r/…», che apre la pagina del cliente di una busta, senza accesso.
+Nasce con la busta e vale 90 giorni; solo il titolare lo revoca o ne genera uno nuovo. Su una busta di un'oreficeria
+è il link dell'oreficeria (capitolo 7).
 
 **Link del lotto.** L'indirizzo, nella forma «…/lotto/…», che apre la pagina del lotto sul telefono
 dell'oreficeria, senza accesso. Funziona solo dopo «📤 Chiudi e invia» (capitolo 9).
@@ -206,6 +244,10 @@ sola. La prima accensione ne apre uno; spegnere e riaccendere non lo ricarica (c
 **MiB.** Unità di misura della grandezza di un file: 1 MiB è poco più di un milione di byte. Una foto
 può essere grande al massimo 25 MiB.
 
+**Notifiche Telegram.** I messaggi che il bot del negozio manda a un cliente che si è iscritto dalla pagina del
+cliente e ha detto «sì»: il cambio di stato (dopo «Invia» nel riquadro) e i messaggi del negozio. Si spengono con
+«Disattiva» sulla pagina o con /stop nel bot (capitolo 7).
+
 **Numero della vendita (V-AAAA-NNNN).** Il numero che una vendita prende quando si emette, per esempio V-2026-0002:
 l'anno è quello della data di vendita, il numero va in ordine e non si riusa mai, nemmeno dopo un'eliminazione
 (capitolo 13).
@@ -223,6 +265,10 @@ chiave=valore, per esempio «Darkness=8».
 
 **Oreficeria.** Un'altra oreficeria che porta oggetti da riparare al negozio: una voce dell'anagrafica
 con un nome e, se serve, un numero WhatsApp. Non si elimina, si può rinominare (capitolo 9).
+
+**Pagina del cliente («La tua riparazione»).** La pagina che il cliente apre con il link del cliente: stato, date,
+lavorazione, foto, preventivo da confermare, conversazione e i riquadri dell'avviso email e di Telegram. Non mostra mai
+il nome né il telefono del cliente (capitolo 7).
 
 **Pagina della garanzia («Certificato di garanzia»).** La pagina che l'acquirente apre con il QR del documento di
 cortesia, senza password: l'oggetto, le foto, le condizioni, i contatti del negozio e una striscia verde (garanzia
@@ -248,9 +294,16 @@ filtro» le toglie tutte.
 in Impostazioni → «Negozio», «Profilo negozio». Finiscono su ricevute, PDF, messaggi e informativa privacy; i documenti
 già emessi tengono i dati di quando sono stati fatti (capitolo 14).
 
+**Promemoria.** I messaggi che GestRip manda da solo al negozio, mai ai clienti, una volta al giorno nei giorni di
+apertura: «Buste in ritardo», «Solleciti artigiano» e «Briefing del mattino». Si regolano in Impostazioni →
+«Promemoria» (capitolo 7).
+
 **Prova di ripristino.** Il controllo che il programma fa da solo, senza toccare i dati del negozio: ogni
 settimana riapre l'ultimo backup della chiavetta, ogni mese scarica e riapre l'ultima copia remota
 (capitolo 11).
+
+**Provider di invio.** La pagina Impostazioni → «Provider», solo del titolare: la posta del negozio, il bot
+Telegram, gli interruttori dell'invio e la coda uscente (capitolo 7).
 
 **Pseudonimo.** Il nome o il telefono inventato che, nell'esportazione dei dettati, sostituisce quello vero
 del cliente. Ogni esportazione usa pseudonimi suoi, diversi da quelli di un'altra (capitolo 10).
@@ -303,6 +356,10 @@ firma.
 
 **Scheda PDF.** Il PDF di 100×230 mm con il riepilogo completo della busta, note interne comprese.
 
+**Segnaposto.** Una parola fra graffe in un testo dei messaggi, per esempio «{nome}» o «{link}», che GestRip
+sostituisce con i dati della busta. Ogni testo ha i suoi; un testo con un segnaposto che non può usare non si salva
+(capitolo 7).
+
 **Senza QR («⚠ senza QR»).** Il segno della busta aperta senza etichetta QR: senza nessun codice
 o con un QR di altro formato.
 
@@ -331,6 +388,10 @@ sottoaccount, con la sua cartella (capitolo 11).
 90 (7 e 8 all'inizio). Si misura dalle buste passate dall'artigiano solo quando ce ne sono almeno 10 e in bottega
 ci sono le 20 buste pronte che servono per l'intervallo; altrimenti è quello scritto nelle impostazioni
 (capitolo 10).
+
+**Testi dei messaggi.** La pagina Impostazioni → «Messaggi WhatsApp», solo del titolare, con i testi dei messaggi
+WhatsApp, delle notifiche Telegram e delle email al cliente. Una casella vuota o «Ripristina predefinito» rimette il
+testo di fabbrica (capitolo 7).
 
 **Titolare.** Chi ha l'accesso del titolare: fa tutto, comprese le impostazioni, l'azzeramento del
 contatore delle etichette, «↺ Rifai firma» e, nelle vendite, correzioni, rimborsi, annullamenti, revoche e cestino.

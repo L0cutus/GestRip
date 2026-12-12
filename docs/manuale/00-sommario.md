@@ -13,7 +13,7 @@ sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegat
 4. [Stampe ed etichette](04-stampe-ed-etichette.md)
 5. [Firma di consegna](05-firma-di-consegna.md)
 6. [La lista, la ricerca e il QR](06-ricerca-e-qr.md)
-7. Messaggi (da scrivere)
+7. [Messaggi](07-messaggi.md)
 8. Artigiani (da scrivere)
 9. [Oreficerie](09-oreficerie.md)
 10. [Dettato AI e stima dei tempi](10-dettato-ai-e-stima-dei-tempi.md)

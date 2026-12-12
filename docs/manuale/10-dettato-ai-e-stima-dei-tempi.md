@@ -65,7 +65,7 @@ l'intervallo.
 
 Se il testo «Invia link stato cliente» è stato personalizzato o è arrivato dal programma di prima, aggiungi
 «{stima}» nei Testi di Impostazioni → «Messaggi WhatsApp» (solo il titolare), altrimenti la stima non arriva
-nel primo messaggio WhatsApp (capitolo 7, da scrivere).
+nel primo messaggio WhatsApp (capitolo 7, [Messaggi](07-messaggi.md)).
 
 ### Come si calcola
 

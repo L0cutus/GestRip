@@ -378,8 +378,9 @@ alla conferma. Poi i **messaggi rimasti in coda**, cioè quelli che non erano an
 
 - per ognuno si sceglie **«Scarta»** (già scelto) o **«Manda»**. La macchina vecchia potrebbe averli già
   mandati: **nel dubbio lascia «Scarta»**;
-- un messaggio con «Manda» parte dopo il riavvio; se il suo canale è spento, resta in coda finché non lo
-  riaccendi.
+- un messaggio con «Manda» parte dopo il riavvio; se il suo canale è spento, resta in coda, e il canale non si
+  riaccende finché i messaggi fermi in coda non sono stati guardati uno per uno con «Manda adesso» o «Scarta» in
+  Impostazioni → «Provider» (capitolo 7, [Messaggi](07-messaggi.md)).
 
 Alla conferma email, Telegram e copia remota tornano come erano nel backup. Se però durante l'isolamento il
 titolare ha acceso o spento email o Telegram, resta la sua scelta.

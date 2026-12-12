@@ -224,7 +224,8 @@ Il riquadro propone il passo successivo della busta:
 - Una busta consegnata, annullata o chiusa ha solo «👁 Consultazione».
 - Se qualcun altro ha appena cambiato la stessa busta, il riquadro dice «Stato cambiato nel frattempo:
   ricontrolla.» e mostra i pulsanti giusti per lo stato di adesso.
-- Dopo «✅ Valutata» il messaggio WhatsApp al cliente non parte ancora: arriva con gli avvisi.
+- Dopo «✅ Valutata» GestRip registra l'avviso «pronta per la firma» e mostra «↗ Apri WhatsApp» con il messaggio
+  pronto (capitolo 7, [Messaggi](07-messaggi.md)).
 
 ### Il suono
 

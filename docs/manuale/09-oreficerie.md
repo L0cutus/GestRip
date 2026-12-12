@@ -76,7 +76,7 @@ ogni foto il pulsante del canale si chiama «Orefice» (capitolo 3).
 ## Avvisare l'oreficeria con un lotto
 
 Quando le buste di un'oreficeria sono pronte, si può avvisarla busta per busta, con «📲 Avvisa oreficeria»
-della scheda (capitolo 7, da scrivere), oppure tutte insieme con un **lotto**. Un lotto è un gruppo di buste pronte della
+della scheda (capitolo 7, [Messaggi](07-messaggi.md)), oppure tutte insieme con un **lotto**. Un lotto è un gruppo di buste pronte della
 stessa oreficeria. Quando lo invii, GestRip registra l'avviso di ritiro di ogni busta del lotto e prepara un
 solo messaggio WhatsApp per l'oreficeria, con il link della pagina del lotto.
 
@@ -154,7 +154,7 @@ Se una di queste non è vera, la busta non entra e GestRip dice perché. I messa
 - «Le schede compro oro non entrano in un lotto.»
 - «Busta già avvisata singolarmente: azzera l'avviso dal dettaglio, poi riprova.» Una busta già avvisata a
   mano resta nell'elenco, con la scritta «Già avvisata singolarmente» e il pulsante «Apri busta» al posto di
-  «Aggiungi». Per metterla nel lotto apri la sua scheda e tocca «Azzera l'avviso» (capitolo 7, da scrivere).
+  «Aggiungi». Per metterla nel lotto apri la sua scheda e tocca «Azzera l'avviso» (capitolo 7, [Messaggi](07-messaggi.md)).
 - «Busta già nel lotto #N: toglila da lì, poi riprova.» La busta è in un altro lotto ancora aperto, quello
   col numero N.
 - «Busta già uscita col lotto #N: resta sua. Per riavvisare il cliente usa l'avviso singolo dal dettaglio.»
@@ -229,7 +229,7 @@ L'invio è **tutto o niente**. Se parte, succede questo, tutto insieme:
 - GestRip prepara il messaggio per l'oreficeria, con il link del lotto.
 
 L'avviso di ogni busta usa il testo «Aggiornamento oreficeria», con il link del lotto al posto di «{link}»:
-si legge nella scheda della busta, in «📨 Invii registrati» (capitolo 7, da scrivere).
+si legge nella scheda della busta, in «📨 Invii registrati» (capitolo 7, [Messaggi](07-messaggi.md)).
 
 Se qualcosa non va, non parte niente: il lotto resta aperto, nessuna busta risulta avvisata, e la pagina dice
 perché.
@@ -249,7 +249,7 @@ Dopo l'invio la pagina dice «Lotto inviato: apri WhatsApp per mandarlo all'oref
 «Apri WhatsApp» o «👥 Scegli contatto», WhatsApp si apre in una scheda nuova e GestRip torna alla lista delle
 riparazioni.
 
-Il titolare cambia il testo del messaggio in Impostazioni → «Messaggi WhatsApp» (capitolo 7, da scrivere), nel testo «Avviso lotto
+Il titolare cambia il testo del messaggio in Impostazioni → «Messaggi WhatsApp» (capitolo 7, [Messaggi](07-messaggi.md)), nel testo «Avviso lotto
 pronte oreficeria». Quello di fabbrica è «Buongiorno {oref_nome}, ho {n_buste} riparazioni pronte da farvi
 ritirare. Dettagli e foto: {link}», seguito dal nome del negozio. «{oref_nome}» diventa il nome
 dell'oreficeria, «{n_buste}» il numero di buste e «{link}» il link del lotto.
