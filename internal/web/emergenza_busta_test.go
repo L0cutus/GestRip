@@ -176,7 +176,7 @@ func TestEmergenzaScansioneERigaLegata(t *testing.T) {
 
 // inventario: EME-08, EME-11
 // I rifiuti della scansione nel pannello (scan_error/1): codice vuoto, codice di nessuno, più buste con lo stesso numero
-// scritto (D-173, nessuna toccata); senza il campo qr non fa niente (di nuovo alla modalità); evento chiuso: la pagina
+// scritto (D-173 e D-186, nessuna toccata); senza il campo qr non fa niente (di nuovo alla modalità); evento chiuso: la pagina
 // dell'evento con «L'evento è chiuso…», niente toccato; evento che non c'è: l'indice.
 func TestEmergenzaScansioneRifiuti(t *testing.T) {
 	p, _ := conPostaEmergenza(t)
@@ -185,9 +185,13 @@ func TestEmergenzaScansioneRifiuti(t *testing.T) {
 	id := sid(eventiWeb(t, p)[0].id)
 	g1 := bustaRegistro(t, p, "RIP-2026-0088", "pronta", nil)
 	g2 := bustaRegistro(t, p, "RIP-2026-0088", "pronta", nil)
+	g3 := bustaRegistro(t, p, "RIP-2025-0089", "pronta", nil)
+	g4 := bustaRegistro(t, p, "RIP-2026-0089", "pronta", nil)
 	for _, c := range []struct{ codice, messaggio string }{
 		{"  ", "QR non fornito"}, {"QR-DI-NESSUNO", "Nessuna riparazione trovata per questo QR"},
 		{" 0088 ", "Più buste corrispondono a «0088»: scrivi il numero con l'anno o usa il QR."},
+		// D-186: una sola dell'anno in corso non basta senza l'anno scritto.
+		{"89", "Più buste corrispondono a «89»: scrivi il numero con l'anno o usa il QR."},
 	} {
 		r := scansiona(b, id, c.codice, "", "")
 		if r.codice != http.StatusOK {
@@ -197,7 +201,7 @@ func TestEmergenzaScansioneRifiuti(t *testing.T) {
 		contiene(t, c.codice, r.corpo, `<p id="emergency-qr-message" class="emergenza-qr-errore">⚠️ `+strings.ReplaceAll(c.messaggio, "'", "&#39;")+`</p>`)
 		nonContiene(t, c.codice, r.corpo, `name="legame"`)
 	}
-	for _, g := range []int64{g1, g2} {
+	for _, g := range []int64{g1, g2, g3, g4} {
 		if s := statoBustaEme(t, p, g); s != "pronta" {
 			t.Errorf("busta %d: %s", g, s)
 		}

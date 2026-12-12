@@ -1,0 +1,155 @@
+{
+  "nome": "emergenza-numero-scritto",
+  "inventario": [
+    "EME-08"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "istanza": "go-telegram",
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/login",
+      "solo_go": "D-186",
+      "atteso": {
+        "codice": "200"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/login",
+      "corpo": "_csrf_token={csrf}&user%5Bemail%5D={email}&user%5Bpassword%5D={password}",
+      "solo_go": "D-186",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "solo_go": "D-186",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-open-form\"": "presente",
+        "visibile:emergency-banner": "(assente)"
+      }
+    },
+    {
+      "metodo": "POST",
+      "percorso": "/emergenza/apri",
+      "corpo": "_csrf_token={csrf}&event%5Breason%5D=Guasto+sintetico+banco+189&event%5Brecorder_serial%5D=",
+      "atteso": {
+        "codice": "302"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza aperto.": "presente",
+        "testo:id=\"emergency-mode-qr\"": "presente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=RIP-2026-0045",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-entry-bag": "🏷️ Busta 0045/26",
+        "testo:name=\"legame\"": "presente",
+        "testo:id=\"emergency-qr-message\"": "assente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/righe",
+      "corpo": "_csrf_token={csrf}&entry%5Bdescription%5D=Rip.+0045%2F26+banco+189&entry%5Bgross_euros%5D=12%2C00&entry%5Bvat_rate_percent%5D=22&entry%5Bpayment_method%5D=contanti&modo=qr&legame={campo:legame}",
+      "atteso": {
+        "codice": "302"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "atteso": {
+        "codice": "200",
+        "testo:registrata.": "presente",
+        "visibile:emergency-count": "1 righe"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=0045",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-qr-message": "⚠️ Più buste corrispondono a «0045»: scrivi il numero con l'anno o usa il QR.",
+        "testo:name=\"legame\"": "assente",
+        "testo:🏷️ Busta": "assente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=45",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-qr-message": "⚠️ Più buste corrispondono a «45»: scrivi il numero con l'anno o usa il QR.",
+        "testo:name=\"legame\"": "assente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/qr",
+      "corpo": "_csrf_token={csrf}&qr=0045%2F25",
+      "atteso": {
+        "codice": "200",
+        "visibile:emergency-entry-bag": "🏷️ Busta 0045/25",
+        "testo:name=\"legame\"": "presente",
+        "testo:id=\"emergency-qr-message\"": "assente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/emergenza",
+      "atteso": {
+        "codice": "200",
+        "testo:id=\"emergency-close-form\"": "presente"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "POST",
+      "percorso": "{href:emergency-banner/a}/chiudi",
+      "corpo": "_csrf_token={csrf}",
+      "atteso": {
+        "codice": "302",
+        "intestazione:location": "/emergenza"
+      },
+      "solo_go": "D-186"
+    },
+    {
+      "metodo": "GET",
+      "percorso": "{location}",
+      "atteso": {
+        "codice": "200",
+        "testo:emergenza chiuso.": "presente",
+        "visibile:emergency-banner": "(assente)"
+      },
+      "solo_go": "D-186"
+    }
+  ]
+}

@@ -113,9 +113,15 @@ func leggiPianoAllegato(doc []byte) (pianoAllegato, error) {
 	if e1 != nil || e2 != nil || e3 != nil || p.size > 1<<31 {
 		return p, errors.New("/Size o /Root fuori misura")
 	}
-	offsets, err := offsetXref(sezione)
+	offsets, fine, err := offsetXref(sezione)
 	if err != nil {
 		return p, err
+	}
+	// B1 della revisione della 188 (slice 189): una voce della xref con un numero >= /Size si scontrerebbe con gli oggetti
+	// nuovi, che partono da /Size. Lo standalone non lo controlla (stesso buco); gopdf scrive giusto, quindi è un rifiuto
+	// che non scatta mai sui nostri riepiloghi.
+	if fine > p.size {
+		return p, errors.New("la xref ha oggetti oltre /Size")
 	}
 	oc, ok := offsets[p.root]
 	if !ok || oc <= 0 || oc >= int64(len(doc)) {
@@ -141,13 +147,14 @@ func leggiPianoAllegato(doc []byte) (pianoAllegato, error) {
 	return p, nil
 }
 
-// offsetXref è xref_offsets/2: le voci «n» della tabella classica in cima alla sezione, numero → offset.
-func offsetXref(sezione []byte) (map[int64]int64, error) {
+// offsetXref è xref_offsets/2: le voci «n» della tabella classica in cima alla sezione, numero → offset. fine è il primo
+// numero dopo l'ultima voce scritta (di qualunque tipo), da confrontare con /Size.
+func offsetXref(sezione []byte) (offsets map[int64]int64, fine int64, err error) {
 	m := reXref.FindSubmatch(sezione)
 	if m == nil {
-		return nil, errors.New("tabella xref illeggibile")
+		return nil, 0, errors.New("tabella xref illeggibile")
 	}
-	offsets := map[int64]int64{}
+	offsets = map[int64]int64{}
 	righe := strings.Split(string(m[1]), "\n")
 	for len(righe) > 0 {
 		riga := righe[0]
@@ -157,14 +164,17 @@ func offsetXref(sezione []byte) (map[int64]int64, error) {
 			if strings.TrimSpace(riga) == "" {
 				continue
 			}
-			return nil, errors.New("sottosezione xref illeggibile")
+			return nil, 0, errors.New("sottosezione xref illeggibile")
 		}
 		primo, e1 := strconv.ParseInt(s[1], 10, 64)
 		quanti, e2 := strconv.ParseInt(s[2], 10, 64)
-		if e1 != nil || e2 != nil {
-			return nil, errors.New("sottosezione xref fuori misura")
+		if e1 != nil || e2 != nil || primo > 1<<31 {
+			return nil, 0, errors.New("sottosezione xref fuori misura")
 		}
 		n := int(min(quanti, int64(len(righe))))
+		if n > 0 {
+			fine = max(fine, primo+int64(n))
+		}
 		for i, v := range righe[:n] {
 			if x := reVoceXref.FindStringSubmatch(strings.TrimLeft(v, " \t\r\n\f\x00")); x != nil && x[3] == "n" {
 				o, _ := strconv.ParseInt(x[1], 10, 64) // dieci cifre: sempre un int64
@@ -173,7 +183,7 @@ func offsetXref(sezione []byte) (map[int64]int64, error) {
 		}
 		righe = righe[n:]
 	}
-	return offsets, nil
+	return offsets, fine, nil
 }
 
 // scriviAllegato è append/2: lo stream, la specifica, il catalogo riscritto, la xref con una sottosezione per oggetto e

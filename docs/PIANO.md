@@ -77,7 +77,7 @@ le regole si provano senza browser.
 | `internal/ratelimit`, `internal/clientip` | limite ai tentativi falliti e indirizzo vero del cliente |
 | `internal/artisans`, `internal/lots` | artigiani, consegne, solleciti, oreficerie, lotti |
 | `internal/sales` | vendite, garanzie, numerazione `V-AAAA-NNNN`, revisioni sigillate, revoche |
-| `internal/emergency` | registro dei corrispettivi di emergenza, CSV, pacchetto PDF |
+| `internal/emergenza` | registro dei corrispettivi di emergenza: regole, scritture, letture, CSV (i PDF in `internal/stampe`, l'allegato del pacchetto in `internal/pdf`; nome corretto nella slice 189, incongruenza 1 del piano T4.14) |
 | `internal/outgoing` | coda in uscita, email SMTP, Telegram, i 9 testi WhatsApp |
 | `internal/jobs` | pianificatore interno: orario di negozio, recupero, D-16 e D-17 |
 | `internal/assist` | estrazione dei campi, date relative (nuovo, da `consegna.py`), trascrizione |

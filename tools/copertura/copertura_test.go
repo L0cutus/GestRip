@@ -307,10 +307,9 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 }
 
 // Una voce di vociDivise resta parziale con test e banco verdi, con la sua nota; la voce rossa resta rossa. OPS-27 è
-// divisa fra la T4.13 (166) e la T5, ADM-07 fra la 170 e la T5, EME-23 fra la 179 e le slice dopo della T4.14, EME-03
-// fra la 180 e le slice dopo (EME-03 finita nella 188), EME-22 fra la 181 e le slice dopo (EME-01 ed EME-21 finite nella
-// 181), EME-07 ed EME-11 fra la 182 e la 184 (EME-05 finita nella 183), EME-17 fra la 188 e la prova di firma di Stefano
-// (EME-15 finita nella 186, EME-16 nella 187, EME-19 ed EME-20 nella 188); VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
+// divisa fra la T4.13 (166) e la T5, ADM-07 fra la 170 e la T5, EME-22 fra la 181 e la 184 (EME-01 ed EME-21 finite
+// nella 181, EME-03 nella 188), EME-07 ed EME-11 fra la 182 e la 184 (EME-05 finita nella 183); EME-15 finita nella 186,
+// EME-16 nella 187, EME-19 ed EME-20 nella 188, EME-17 (prova di firma di Stefano) ed EME-23 nella 189; VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
 // 162-164, tolta nella 167) e ADM-05 (170 e 171, tolta nella 171) non lo sono più.
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
@@ -345,21 +344,15 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	_, e19 := vecchie["EME-19"]
 	_, e20 := vecchie["EME-20"]
 	_, e03 := vecchie["EME-03"]
-	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || e01 || e21 || e05 || e18 || e15 || e16 || e19 || e20 || e03 || len(vecchie) != 11 {
-		t.Errorf("voci divise dopo la 188: %v (OPS-27, ADM-07, ADM-23, CLI-54, EME-04, EME-07, EME-10, EME-11, EME-17, EME-22, EME-23)", vecchie)
-	}
-	// EME-17 (slice 188, domanda J del piano T4.14): il pacchetto fatto, la prova di firma di Stefano dopo.
-	if n := vecchie["EME-17"]; !strings.Contains(n, "(188") || !strings.Contains(n, "prova di firma di Stefano") {
-		t.Errorf("EME-17 non è fra le voci divise della 188: %q", n)
+	_, e17 := vecchie["EME-17"]
+	_, e23 := vecchie["EME-23"]
+	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || e01 || e21 || e05 || e18 || e15 || e16 || e19 || e20 || e03 || e17 || e23 ||
+		len(vecchie) != 9 {
+		t.Errorf("voci divise dopo la 189: %v (OPS-27, ADM-07, ADM-23, CLI-54, EME-04, EME-07, EME-10, EME-11, EME-22)", vecchie)
 	}
 	// EME-10 (slice 183, revisione): gli addebiti fatti, lo storno dalla pagina nella 184.
 	if n := vecchie["EME-10"]; !strings.Contains(n, "(183") || !strings.Contains(n, "184") {
 		t.Errorf("EME-10 non è fra le voci divise della 183: %q", n)
-	}
-	// EME-23 (slice 179, piano T4.14): le regole pure fatte, i documenti dopo.
-	if n := vecchie["EME-23"]; !strings.Contains(n, "179") || !strings.Contains(n, "180, 182") || !strings.Contains(n, "185") || !strings.Contains(n, "186") ||
-		!strings.Contains(n, "187") {
-		t.Errorf("EME-23 non è fra le voci divise della 179 e della 180: %q", n)
 	}
 	// EME-07 ed EME-11 (slice 182 e 183): le righe e la scansione fatte, storni ed eliminazione nella 184.
 	for _, id := range []string{"EME-07", "EME-11"} {
@@ -371,10 +364,10 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	if n := vecchie["EME-04"]; !strings.Contains(n, "(180)") || !strings.Contains(n, "(188)") || !strings.Contains(n, "184") {
 		t.Errorf("EME-04 non è fra le voci divise della 180: %q", n)
 	}
-	// EME-22 (slice 181, 182 e 183): le due righe dell'evento, quella della riga e quella della scansione; le altre nella
-	// 184, il controllo nella 189.
+	// EME-22 (slice 181, 182 e 183, controllo della 189): le due righe dell'evento, quella della riga e quella della
+	// scansione; le altre nella 184.
 	if n := vecchie["EME-22"]; !strings.Contains(n, "(181)") || !strings.Contains(n, "(182)") || !strings.Contains(n, "(183)") ||
-		!strings.Contains(n, "189") {
+		!strings.Contains(n, "(189") || !strings.Contains(n, "184") {
 		t.Errorf("EME-22 non è fra le voci divise della 181: %q", n)
 	}
 	// ADM-23 e CLI-54 (slice 175, incongruenza 4 e domanda D del piano T4.15): la stessa pagina /privacy, fatta

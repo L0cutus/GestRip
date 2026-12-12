@@ -30,7 +30,8 @@ import (
 //     arriva, si mostra anche a evento chiuso (D-176);
 //   - il banner (bannerEmergenza) su ogni pagina interna con il guscio, una lettura dell'evento corrente per pagina (la
 //     pagina dell'indice passa la sua, così banner e riquadro dicono la stessa cosa); mai sulle pagine pubbliche, su
-//     login, reset e invito, né su PDF, CSV, foto e JSON, che non passano da mostraConInfo con il guscio interno;
+//     login, reset e invito, né su PDF, CSV, foto e JSON, che non passano da mostraConInfo con il guscio interno; mai
+//     sulla firma (D-183, slice 189); un registro illeggibile non dà l'errore sulle pagine del backup (voce 41, 189);
 //   - niente righe d'audit, come lo standalone.
 //
 // Apertura e chiusura (slice 181, EME-02, EME-14, EME-22 in parte), come gli eventi open e close di EmergencyLive:
@@ -139,6 +140,15 @@ func (f *facciaWeb) registraEmergenza(mux *http.ServeMux) {
 type bannerEmergenzaVista struct {
 	ID int64
 }
+
+// senzaBannerEmergenza sono le pagine interne senza il banner del registro (e senza la sua lettura): la firma, che il
+// titolare passa al cliente sul tablet (D-183, Stefano 09/12/2026, fatta nella 189; lo standalone lo mostra).
+var senzaBannerEmergenza = map[string]bool{"firma": true}
+
+// emergenzaIlleggibileTollerata sono le pagine interne che un registro illeggibile non manda in errore: le due pagine
+// del backup, che esistono solo nel Go e servono a rimettere a posto i dati (voce 41 di domande-aperte, coordinatore
+// 09/12/2026, fatta nella 189). Lì, se la lettura fallisce, niente banner; se riesce, il banner c'è come altrove.
+var emergenzaIlleggibileTollerata = map[string]bool{"backup": true, "ripristino": true}
 
 // conEventoCorrente è una pagina che ha già letto l'evento corrente (l'indice): il banner usa quello.
 type conEventoCorrente interface {

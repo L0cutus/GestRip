@@ -10,7 +10,7 @@
 - **D:** D-181 fatta qui (importo 0 → «Deve essere maggiore di 0.» sotto l'importo, campi ricompilati, riga non
   scritta). D-184 nuova (coordinatore, 11/12): la Ricerca del Go esclude le buste nel cestino (`available_repairs` dello
   standalone non le filtra: difetto dello standalone). Testi allargati dal coordinatore: D-172 (vale anche per la tendina
-  della Ricerca), D-173 (numero senza anno con più buste: vince l'anno in corso; compro oro escluso quando si scrive il
+  della Ricerca), D-173 (numero senza anno con più buste: vince l'anno in corso — **superata dalla D-186 nella 189**: ora è un rifiuto; compro oro escluso quando si scrive il
   numero, raggiungibile solo dal QR vero), D-179 (il cambio di modalità svuota modulo e legame).
 - **Modelli:** implementatore Opus (~254k token / ~52 min in due giri: lavoro e correzioni); revisione Opus in due fasi
   (sola lettura ~177k token / 5 min durante il primo giro del banco, poi mutazioni). LSP: implementatore no (grep e
@@ -63,7 +63,7 @@ data e conservazione, `qr_scan` senza cliente, Ricerca, D-172, D-181.
 - MEDIA 1 (legame cattivo + errore di campo perdeva la busta senza avviso): **corretto** nell'app,
   `TestEmergenzaLegameCattivoPrimaDeiCampi`.
 - MEDIA 2 (legame che resta dopo un errore di campo, non provato): `TestEmergenzaLegameBuonoConErroreDiCampo`.
-- MEDIA 3 (D-173): (a) resta l'anno in corso, domanda «rifiuto con più buste» portata a Stefano dal coordinatore;
+- MEDIA 3 (D-173): (a) resta l'anno in corso (superata dalla D-186, slice 189), domanda «rifiuto con più buste» portata a Stefano dal coordinatore;
   (b) compro oro escluso col numero scritto, `TestScansioneNumeroScritto`.
 - BASSA corrette: scenario forgiato robusto (niente id fissi), EME-10 in `vociDivise`, commento di
   `TestScansioneChiudeIlLotto`.

@@ -251,16 +251,33 @@ func TestScansioneDopoLoStornoEGemelle(t *testing.T) {
 
 // inventario: EME-08
 // D-173: se nessuna busta fuori dal cestino ha quel codice QR, il numero dell'etichetta scritto a mano con la regola
-// della D-89: fra le buste non addebitate, l'anno in corso se l'anno non è scritto; più buste → «Più buste corrispondono
-// a «X»: scrivi il numero con l'anno o usa il QR.» senza toccare niente; il numero interno vale per una busta senza
-// etichetta. Se tutte le candidate sono addebitate, «già in registro».
+// della D-89: fra le buste non addebitate; più buste → «Più buste corrispondono a «X»: scrivi il numero con l'anno o usa
+// il QR.» senza toccare niente, anche se una sola è dell'anno in corso (D-186, Stefano 11/12/2026, come la D-109); il
+// numero con l'anno sceglie; il numero interno vale per una busta senza etichetta. Se tutte le candidate sono
+// addebitate, «già in registro».
 func TestScansioneNumeroScritto(t *testing.T) {
 	r, _ := registroRighe(t)
 	ev := apriProva(t, r)
 	vecchia := bustaCon(t, r, 20, map[string]any{"codice_qr": "RIP-2025-0045", "stato": "pronta"})
 	nuova := bustaCon(t, r, 21, map[string]any{"codice_qr": "RIP-2026-0045", "stato": "pronta"})
-	if p, err := r.Scansiona(ctx, ev, "45", ctxTitolare); err != nil || p.Busta != nuova || p.Numero != "0045/26" {
-		t.Fatalf("«45»: %+v %v", p, err)
+	for _, scritto := range []string{"45", "0045", " 0045 "} {
+		audit := len(righeAudit(t, r.d))
+		_, err := r.Scansiona(ctx, ev, scritto, ctxTitolare)
+		var piu *buste.RifiutoPiuBuste
+		if !errors.As(err, &piu) || err.Error() != "Più buste corrispondono a «"+strings.TrimSpace(scritto)+"»: scrivi il numero con l'anno o usa il QR." {
+			t.Fatalf("D-186, «%s» con 0045/25 e 0045/26: %v", scritto, err)
+		}
+		for _, id := range []int64{vecchia, nuova} {
+			if x := bustaDelDB(t, r, id); x.stato != "pronta" {
+				t.Errorf("D-186: busta %d toccata da «%s»: %+v", id, scritto, x)
+			}
+		}
+		if n := len(righeAudit(t, r.d)); n != audit {
+			t.Errorf("D-186: audit con «%s»: %d, prima %d", scritto, n, audit)
+		}
+	}
+	if p, err := r.Scansiona(ctx, ev, "0045/26", ctxTitolare); err != nil || p.Busta != nuova || p.Numero != "0045/26" {
+		t.Fatalf("«0045/26»: %+v %v", p, err)
 	}
 	if p, err := r.Scansiona(ctx, ev, "0045/25", ctxTitolare); err != nil || p.Busta != vecchia {
 		t.Fatalf("«0045/25»: %+v %v", p, err)

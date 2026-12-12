@@ -126,11 +126,14 @@ func TestServeMigraPrimaDiAscoltare(t *testing.T) {
 // server, net/http risponderebbe da solo 200 vuoto.
 func TestServeOptionsAsterisco(t *testing.T) {
 	ctx, ferma := context.WithCancel(context.Background())
-	defer ferma()
 	pronto := make(chan string, 1)
 	finito := make(chan error, 1)
+	// La cartella si chiede qui, non dentro la goroutine: la sua pulizia (alla fine del test) viene dopo l'attesa qui
+	// sotto. Prima il test finiva senza aspettare serve, e la pulizia della TempDir correva mentre i lavori di serve
+	// (miniature, database) scrivevano ancora: «directory not empty» in CI (slice 189, CI su cb444b6).
+	db := filepath.Join(t.TempDir(), "g.db")
 	go func() {
-		finito <- serve(ctx, opzioniServe{SenzaVolumeCifrato: true, DB: filepath.Join(t.TempDir(), "g.db"), Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0"},
+		finito <- serve(ctx, opzioniServe{SenzaVolumeCifrato: true, DB: db, Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0"},
 			func(i, _ net.Addr) { pronto <- i.String() })
 	}()
 	var a string
@@ -139,6 +142,17 @@ func TestServeOptionsAsterisco(t *testing.T) {
 	case err := <-finito:
 		t.Fatal(err)
 	}
+	defer func() {
+		ferma()
+		select {
+		case err := <-finito:
+			if err != nil {
+				t.Errorf("serve: %v", err)
+			}
+		case <-time.After(30 * time.Second):
+			t.Error("serve non si ferma")
+		}
+	}()
 	c, err := net.Dial("tcp", a)
 	if err != nil {
 		t.Fatal(err)

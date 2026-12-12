@@ -29,9 +29,9 @@
   id e role dello standalone, in cima al body sopra la barra, su ogni pagina interna con un evento aperto, una lettura per
   pagina (l'indice riusa la sua). Mai su login, reset, invito, configura, faccia pubblica (`/r/`, `/w/`, `/g/`,
   `/stato/`, `/lotto/`, `/artigiano/`, `/m/`, `/privacy`), PDF, CSV, foto, JSON, manifest, worker, salute. Sulla pagina
-  della firma compare come nello standalone (coordinatore, 09/12: nessuna D; la domanda va a Stefano, la pagina la vede
-  il cliente sul tablet). `/labels.pdf` ha il guscio: quando ridisegna una pagina HTML mostra il banner, lo standalone
-  no (scritto in SVILUPPO). Registro illeggibile → 500 come lo standalone (voce 41 per le pagine del backup).
+  della firma compariva come nello standalone; **corretto nella 189: D-183** (Stefano via coordinatore, 09/12: sulla
+  firma, che vede il cliente sul tablet, il banner non compare; sulle altre pagine interne resta). `/labels.pdf` ha il guscio: quando ridisegna una pagina HTML mostra il banner, lo standalone
+  no (scritto in SVILUPPO). Registro illeggibile → 500 come lo standalone (voce 41 per le pagine del backup: esentate nella 189).
 - Menu: la voce «🚨 Registro Emergenza» compare. Tabella dei permessi con le due rotte (titolare e dipendente).
   `cmd/gestrip/main.go` collega il registro (`TestDipendenzeWebColleganoIlRegistroDiEmergenza`).
 - Banco: scenari HTTP `emergenza-lettura` (19 passi) ed `emergenza-lettura-dipendente` (11 passi) sull'evento chiuso

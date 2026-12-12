@@ -14,7 +14,7 @@ import (
 	"modernc.org/sqlite"
 )
 
-// La scansione, la ricerca e la riga legata a una busta (slice 183, EME-08, EME-09, EME-10; D-172, D-173), come scan/4,
+// La scansione, la ricerca e la riga legata a una busta (slice 183, EME-08, EME-09, EME-10; D-172, D-173, D-186), come scan/4,
 // prefill/1, available_repairs/0, insert_failure/1 e create_entry/5 con la busta dello standalone a go-baseline:
 //   - Scansiona: il codice letto come la ricerca della home (buste.NormalizzaCodice: spazi ai bordi, «rip-» minuscolo;
 //     scelta tecnica 4 del piano), poi una sola UPDATE come @scan_repair: la busta più recente con quel codice_qr esatto,
@@ -26,7 +26,7 @@ import (
 //     riga: dà la precompilazione;
 //   - D-173: se nessuna busta fuori dal cestino ha esattamente quel codice, il testo è il numero dell'etichetta scritto a
 //     mano, con la regola della D-89 (buste.BustaDelNumeroScritto) fra le buste non addebitate; più buste → il rifiuto
-//     della D-89 senza toccare niente;
+//     della D-89 senza toccare niente, anche se una sola è dell'anno in corso (D-186, come la D-109);
 //   - i rifiuti si leggono dopo il rollback, nell'ordine dello standalone: evento non aperto (ErrNonAperto; un evento che
 //     non c'è è ErrEventoNonTrovato, come la 182), più buste (D-173), nessuna busta, altrimenti già in registro. Un errore
 //     della UPDATE è un rifiuto letto dopo, come lo standalone (rollback(:refused)); un errore dell'audit no (lo

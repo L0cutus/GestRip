@@ -106,9 +106,10 @@ func (f *facciaWeb) mostraConInfo(w http.ResponseWriter, r *http.Request, nome s
 		Errore(w, r)
 		return
 	}
-	// Il banner del registro di emergenza (slice 180, EME-21): solo le pagine interne, una lettura per pagina.
-	if g.Interna {
-		if g.Emergenza, ok = f.bannerEmergenza(r, dati); !ok {
+	// Il banner del registro di emergenza (slice 180, EME-21): solo le pagine interne, una lettura per pagina; mai sulla
+	// firma (D-183). Un registro che non si legge è l'errore, tranne sulle pagine del backup (voce 41, slice 189).
+	if g.Interna && !senzaBannerEmergenza[nome] {
+		if g.Emergenza, ok = f.bannerEmergenza(r, dati); !ok && !emergenzaIlleggibileTollerata[nome] {
 			Errore(w, r)
 			return
 		}

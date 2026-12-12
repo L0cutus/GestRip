@@ -212,7 +212,8 @@ func TestAllegaCSVPortaID(t *testing.T) {
 
 // inventario: EME-17
 // Rifiuto chiuso, come lo standalone: xref a flusso, nessuna xref, startxref che non porta a «xref», documento cifrato,
-// catalogo con /Names già presente. Mai un pacchetto senza i dati.
+// catalogo con /Names già presente; in più del Go (B1, slice 189) una xref con numeri di oggetto >= /Size, che gli
+// oggetti nuovi (da /Size in su) sovrascriverebbero. Mai un pacchetto senza i dati.
 func TestAllegaCSVRifiuti(t *testing.T) {
 	doc, x := pdfClassico("")
 	conNames, _ := pdfClassico(" /Names << /Dests 4 0 R >>")
@@ -239,11 +240,29 @@ func TestAllegaCSVRifiuti(t *testing.T) {
 		"cifrato":                    bytes.Replace(doc, []byte("/Root 1 0 R"), []byte("/Encrypt 8 0 R /Root 1 0 R"), 1),
 		"catalogo con /Names":        conNames,
 		"vuoto":                      nil,
+		// B1 della revisione della 188 (slice 189): voci della xref con numeri >= /Size.
+		"xref oltre /Size": bytes.Replace(doc, []byte("/Size 4"), []byte("/Size 3"), 1),
+		"sottosezione oltre /Size": bytes.Replace(doc, []byte("\ntrailer"),
+			[]byte(fmt.Sprintf("\n7 1\n%010d 00000 n \ntrailer", off2)), 1),
+		"voce libera oltre /Size": bytes.Replace(doc, []byte("\ntrailer"), []byte("\n4 1\n0000000000 00001 f \ntrailer"), 1),
+		// Una sottosezione (di voci libere, che la rilettura non rifiuta da sé) oltre /Size prima di quella buona: conta
+		// la più alta, non l'ultima.
+		"sottosezione oltre /Size in testa": bytes.Replace(doc, []byte("xref\n0 4\n"), []byte("xref\n7 1\n0000000000 00001 f \n0 4\n"), 1),
+		// Un primo numero vicino al massimo di int64: primo+n traboccherebbe sotto zero e passerebbe il confronto.
+		"sottosezione oltre int64": bytes.Replace(doc, []byte("\ntrailer"), []byte("\n9223372036854775807 1\n0000000000 00001 f \ntrailer"), 1),
 	}
 	for nome, b := range casi {
 		if out, err := AllegaCSV(b, "a.csv", []byte("x"), "d"); err == nil || !errors.Is(err, ErrNonEstendibile) || out != nil {
 			t.Errorf("%s: %v (%d byte)", nome, err, len(out))
 		}
+	}
+	// Un /Size più grande delle voci scritte resta buono (oggetti liberi in fondo non scritti).
+	if _, err := AllegaCSV(bytes.Replace(doc, []byte("/Size 4"), []byte("/Size 6"), 1), "a.csv", []byte("x"), "d"); err != nil {
+		t.Errorf("/Size oltre le voci: %v", err)
+	}
+	// Una sottosezione vuota oltre /Size non scrive nessuna voce: niente da sovrascrivere, resta buona.
+	if _, err := AllegaCSV(bytes.Replace(doc, []byte("\ntrailer"), []byte("\n9 0\ntrailer"), 1), "a.csv", []byte("x"), "d"); err != nil {
+		t.Errorf("sottosezione vuota oltre /Size: %v", err)
 	}
 }
 

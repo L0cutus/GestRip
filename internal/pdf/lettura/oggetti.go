@@ -390,6 +390,11 @@ func apri(b []byte) (*file, error) {
 		}
 		off = 0
 		if p, ok := t["Prev"].(int64); ok {
+			// B6 (slice 189): un /Prev negativo faceva partire il lessico da una posizione negativa (panico); zero non
+			// è mai una xref (il file comincia con %PDF-), oltre la fine non c'è niente.
+			if p <= 0 || p >= int64(len(b)) {
+				return nil, guasto("/Prev fuori dal file")
+			}
 			off = p
 		}
 	}
@@ -404,6 +409,9 @@ func apri(b []byte) (*file, error) {
 // leggiXref legge una sezione xref classica e il suo trailer; le voci già viste (di un aggiornamento
 // più recente) restano.
 func (f *file) leggiXref(off int64) (dizionario, error) {
+	if off <= 0 || off >= int64(len(f.b)) {
+		return nil, guasto("xref fuori dal file")
+	}
 	l := &lessico{b: f.b, pos: int(off)}
 	if v, err := l.valore(); err != nil || v != operatore("xref") {
 		return nil, guasto("a startxref non c'è una tabella xref (uno stream xref non è supportato)")

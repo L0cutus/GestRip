@@ -48,8 +48,8 @@ var vociDivise = map[string]string{
 	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
 	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza. EME-05 è
-	// finita nella 183 (il rifiuto della riga legata a una busta già addebitata).
-	"EME-23": "formati di importi e date fatti (179, internal/emergenza) e usati dalle pagine (180, 182), dal CSV (185) e dalla ricevuta (186); resto nel riepilogo (187)",
+	// finita nella 183 (il rifiuto della riga legata a una busta già addebitata); EME-23 nella 189 (i formati usati da
+	// pagine, CSV, ricevuta, riepilogo e pacchetto: l'ultimo pezzo era il riepilogo della 187).
 	// Slice 182: la riga libera. Numerazione e rifiuto dell'evento chiuso sono fatti per le righe; le stesse regole per
 	// storni, eliminazione e scansione arrivano con le loro scritture.
 	"EME-07": "numerazione delle righe fatta (182: MAX+1 dell'anno di Roma nell'istruzione); il numero degli storni e quello ridato dall'eliminazione dell'ultima riga nella 184",
@@ -61,13 +61,12 @@ var vociDivise = map[string]string{
 	// finita nella 188 (il link «Pacchetto» dello storico).
 	"EME-04": "dettaglio in lettura (180), modulo della riga libera (182), pulsanti della ricevuta (186), del riepilogo (187) e del pacchetto (188) fatti; storno ed eliminazione dalla 184",
 	// Slice 185–188: il CSV (EME-18), la ricevuta (EME-15), il riepilogo (EME-16) e il pacchetto con la risposta comune
-	// dei documenti (EME-19) e i «Condividi» (EME-20), finite nella 188. EME-17 resta divisa fino alla prova di firma di
-	// Stefano (domanda J del piano T4.14): il pacchetto è fatto, ma che il programma di firma lo accetti e che dopo la
-	// firma il CSV si veda ancora come allegato lo prova solo lui.
-	"EME-17": "pacchetto fatto (188: aggiornamento incrementale sopra il riepilogo, CSV della stessa lettura, rifiuto chiuso); manca la prova di firma di Stefano (domanda J del piano T4.14)",
+	// dei documenti (EME-19) e i «Condividi» (EME-20), finite nella 188. EME-17 è uscita nella 189: la prova di firma di
+	// Stefano (domanda J del piano T4.14, 11/12/2026: «prova di firma è tutta ok»; firma CAdES valida e allegato uguale
+	// all'export, verificati dal coordinatore).
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
-	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte; le righe d'audit dello storno e dell'eliminazione nella 184, il controllo di tutta la voce nella 189",
+	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte e controllate tutte (189: azioni, dati, mai il cliente, niente scritto se la riga d'audit non si scrive); le righe d'audit dello storno e dell'eliminazione nella 184",
 }
 
 type voce struct {

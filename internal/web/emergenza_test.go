@@ -14,6 +14,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/audit"
+	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
@@ -98,6 +99,13 @@ type provaEmergenza struct {
 // interna.
 func facciaConEmergenza(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) provaEmergenza {
 	t.Helper()
+	return facciaConEmergenzaE(t, extra, false)
+}
+
+// facciaConEmergenzaE è facciaConEmergenza; conBackup accende anche le due pagine del backup (Backup finto e conferma
+// del ripristino), per la voce 41.
+func facciaConEmergenzaE(t *testing.T, extra func(*facciaWeb, *http.ServeMux), conBackup bool) provaEmergenza {
+	t.Helper()
 	dir := t.TempDir()
 	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
 	if err != nil {
@@ -117,6 +125,9 @@ func facciaConEmergenza(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) pr
 	reg := &emergenzaContata{Registro: emergenza.NuovoRegistro(d, o)}
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti, dd.Buste, dd.Audit, dd.Emergenza = o, ratelimit.Nuovo(o), b, audit.Nuovo(d, o), reg
+	if conBackup {
+		dd.Backup, dd.Ripristino = &backupFinto{stato: statoSano()}, backup.NuovaConferma(d, o)
+	}
 	h, _, err := costruisciInterna(dd, extra)
 	if err != nil {
 		t.Fatal(err)
@@ -460,12 +471,25 @@ func TestBannerEmergenzaSullePagineInterne(t *testing.T) {
 		t.Fatal(err)
 	}
 	titolare, dipendente := titolareDentro(t, p.h), dipendenteDentro(t, p.h)
-	// La pagina della firma ha il banner come nello standalone (è nel guscio interno), a differenza degli altri banner
-	// del Go (senzaAllarmeDelModello, senzaBannerIsolata).
+	// La pagina della firma non ha il banner (D-183, slice 189; lo standalone sì): la prova è sotto, con le stesse
+	// condizioni.
 	pagine := map[*browser][]string{
 		titolare: {"/", "/nuova", "/sales", "/handovers", "/handovers/history", "/emergenza", "/emergenza/1", "/settings/utenti", "/audit",
-			"/labels", "/cestino", "/repairs/" + sid(busta), "/repairs/" + sid(busta) + "/firma"},
-		dipendente: {"/", "/sales", "/ready-lots", "/settings/anagrafiche", "/emergenza/1", "/repairs/" + sid(busta) + "/firma"},
+			"/labels", "/cestino", "/repairs/" + sid(busta)},
+		dipendente: {"/", "/sales", "/ready-lots", "/settings/anagrafiche", "/emergenza/1"},
+	}
+	firma := "/repairs/" + sid(busta) + "/firma"
+	senzaBanner := func() {
+		t.Helper()
+		for _, b := range []*browser{titolare, dipendente} {
+			p.reg.letture = 0
+			r := b.vai("GET", firma, nil, nil)
+			if r.codice != 200 || p.reg.letture != 0 {
+				t.Errorf("firma: %d, %d letture dell'evento corrente", r.codice, p.reg.letture)
+			}
+			nonContiene(t, "firma (D-183)", r.corpo, `id="emergency-banner"`, "Registro d'Emergenza ATTIVO")
+			contiene(t, "firma (D-183)", r.corpo, `id="signature-pad"`)
+		}
 	}
 	controlla := func(conBanner bool, id int64) {
 		t.Helper()
@@ -492,8 +516,10 @@ func TestBannerEmergenzaSullePagineInterne(t *testing.T) {
 		}
 	}
 	controlla(false, 0)
+	senzaBanner()
 	aperto := p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Aperto", nil)
 	controlla(true, aperto)
+	senzaBanner()
 	eseguiSQL(t, p.d, `UPDATE eventi_emergenza SET chiuso_il = '2026-12-02T09:30:00.000000Z' WHERE id = ?`, aperto)
 	controlla(false, 0)
 }
@@ -553,15 +579,31 @@ func TestBannerEmergenzaMaiFuoriDalleaPagineInterne(t *testing.T) {
 
 // inventario: EME-21, EME-01
 // Un registro che non si legge: le pagine interne rispondono con l'errore (current_event/0 solleva nel pipeline dello
-// standalone), mai una pagina senza banner che direbbe «registro chiuso» per sbaglio.
+// standalone), mai una pagina senza banner che direbbe «registro chiuso» per sbaglio. Le due pagine del backup no
+// (voce 41 di domande-aperte, slice 189): servono proprio a rimettere a posto i dati.
 func TestEmergenzaRegistroGuasto(t *testing.T) {
-	p := facciaConEmergenza(t, nil)
+	p := facciaConEmergenzaE(t, nil, true)
 	p.evento(t, "2026-12-02T08:30:00.000000Z", nil, "Aperto", nil)
 	b := titolareDentro(t, p.h)
 	p.reg.guasto = true
 	for _, percorso := range []string{"/", "/sales", "/emergenza", "/emergenza/1"} {
 		if r := b.vai("GET", percorso, nil, nil); r.codice != 500 {
 			t.Errorf("%s: %d", percorso, r.codice)
+		}
+	}
+	// Voce 41 (slice 189): le pagine del backup restano aperte, senza il banner, per rimettere a posto i dati.
+	for _, percorso := range []string{"/settings/backup", "/settings/backup/ripristino"} {
+		r := b.vai("GET", percorso, nil, nil)
+		if r.codice != 200 {
+			t.Errorf("%s con il registro guasto: %d", percorso, r.codice)
+		}
+		nonContiene(t, percorso, r.corpo, `id="emergency-banner"`)
+	}
+	// Con il registro leggibile il banner c'è anche lì.
+	p.reg.guasto = false
+	for _, percorso := range []string{"/settings/backup", "/settings/backup/ripristino"} {
+		if r := b.vai("GET", percorso, nil, nil); r.codice != 200 || !strings.Contains(r.corpo, `id="emergency-banner"`) {
+			t.Errorf("%s con il registro leggibile: %d, banner %v", percorso, r.codice, strings.Contains(r.corpo, `id="emergency-banner"`))
 		}
 	}
 }
@@ -618,5 +660,21 @@ func TestEmergenzaDocumentiConIPatternDellePagine(t *testing.T) {
 	}
 	if fuori := documentiEmergenzaFuoriPattern(f.rotte); !slices.Equal(fuori, []string{"GET /emergenza/{event_id}/registro.pdf"}) {
 		t.Errorf("la guardia non vede un pattern diverso: %v", fuori)
+	}
+}
+
+// inventario: EME-04
+// Il controllo della 189 (piano T4.14): ogni riga EME- della tabella dei permessi ha la sua rotta, tranne storno ed
+// eliminazione, che arrivano con la slice 184 (rinviata dal coordinatore l'11/12/2026). Chi porta la 184 toglie le due
+// voci da qui; chi aggiunge una riga EME- senza rotta fa cadere il test.
+func TestEmergenzaPermessiConLaRotta(t *testing.T) {
+	var senza []string
+	for _, r := range tabellaPermessi {
+		if strings.HasPrefix(r.voce, "EME-") && r.goRotta == "" {
+			senza = append(senza, r.voce)
+		}
+	}
+	if !slices.Equal(senza, []string{"EME-12", "EME-13"}) {
+		t.Errorf("righe EME- senza rotta: %v (attese solo EME-12 ed EME-13 della 184)", senza)
 	}
 }

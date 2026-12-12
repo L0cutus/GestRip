@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -547,9 +548,9 @@ func TestMotivoStampa(t *testing.T) {
 // «📲 Condividi / Stampa» (pdf_share.js dello standalone, slice 199) in app.js: il controllo segnato
 // data-share-pdf scarica il PDF e lo passa come file al menu di condivisione, con il nome del server;
 // dove non si può si scarica (download=1); una condivisione annullata non fa niente. Come i test dello
-// standalone (pdf_share_asset_test.exs), il contratto si fissa sul sorgente. Nessuna pagina portata lo
-// usa ancora: lo standalone lo mette nel riquadro «fuori bottega» della scheda, nello storico e nella
-// sessione delle consegne e nel registro d'emergenza, che arrivano con le loro slice.
+// standalone (pdf_share_asset_test.exs), il contratto si fissa sul sorgente. Le pagine che lo usano
+// sono quelle dello standalone: la scheda (riquadro «fuori bottega»), lo storico e la sessione delle
+// consegne e il registro d'emergenza (TestCondividiPDFSullePagine).
 func TestCondividiPDFNelloScript(t *testing.T) {
 	js := string(leggiStatico("app.js"))
 	contiene(t, "app.js", js, `closest("[data-share-pdf]")`, "event.preventDefault()",
@@ -562,17 +563,17 @@ func TestCondividiPDFNelloScript(t *testing.T) {
 }
 
 // inventario: RIP-S-44
-// «Condividi / Stampa» è davvero sulle pagine solo quando una pagina portata ha un controllo
-// data-share-pdf: fino ad allora questo test si salta e la voce resta parziale (oggi lo standalone lo
-// usa nel riquadro «fuori bottega», nelle consegne e nell'emergenza, non ancora portati). Quando una
-// pagina lo usa, il controllo deve essere un link al download (download=1) con l'indirizzo del PDF.
+// «Condividi / Stampa» è sulle pagine dello standalone che lo usano: la scheda (riquadro «fuori
+// bottega»), lo storico e la sessione delle consegne, il registro d'emergenza (slice 186–188; commento
+// aggiornato nella 189). Ogni controllo data-share-pdf è un link al download (download=1) con
+// l'indirizzo del PDF.
 func TestCondividiPDFSullePagine(t *testing.T) {
 	voci, err := filePagine.ReadDir("pagine")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reControllo := regexp.MustCompile(`<a [^>]*data-share-pdf="([^"]+)"[^>]*>`)
-	trovati := 0
+	var trovati []string
 	for _, v := range voci {
 		b, err := filePagine.ReadFile("pagine/" + v.Name())
 		if err != nil {
@@ -581,15 +582,15 @@ func TestCondividiPDFSullePagine(t *testing.T) {
 		if !strings.Contains(string(b), "data-share-pdf") {
 			continue
 		}
-		trovati++
+		trovati = append(trovati, v.Name())
 		for _, m := range reControllo.FindAllStringSubmatch(string(b), -1) {
 			if !strings.Contains(m[0], "download=1") {
 				t.Errorf("%s: controllo senza il download: %s", v.Name(), m[0])
 			}
 		}
 	}
-	if trovati == 0 {
-		t.Skip("nessuna pagina portata usa ancora data-share-pdf (RIP-S-44 parziale)")
+	if attese := []string{"consegne.html", "emergenza.html", "scheda.html", "storico.html"}; !slices.Equal(trovati, attese) {
+		t.Errorf("pagine con data-share-pdf: %v, attese %v", trovati, attese)
 	}
 }
 

@@ -240,3 +240,50 @@ func TestRigheSullaLineaDiBase(t *testing.T) {
 		t.Errorf("righe %q", got)
 	}
 }
+
+// B6 della revisione della 188 (slice 189): un /Prev negativo, zero (mai una xref: il file comincia con %PDF-; errore
+// voluto, approvato dal coordinatore) o oltre la fine del file è un errore, mai un panico (il lessico partiva da una
+// posizione negativa). Vale per Leggi, Allegati, Titolo e Precedente.
+func TestPrevFuoriDalFile(t *testing.T) {
+	buono := unaPagina(streamDi("0 0 1 1 re f"))
+	for _, prev := range []string{"0", "-1", "-999999", "-9223372036854775808", fmt.Sprint(len(buono) + 10), "9223372036854775807"} {
+		b := bytes.Replace(buono, []byte("/Root 1 0 R >>"), []byte("/Root 1 0 R /Prev "+prev+" >>"), 1)
+		if bytes.Equal(b, buono) {
+			t.Fatal("trailer non trovato")
+		}
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("/Prev %s: panico %v", prev, r)
+				}
+			}()
+			rifiutato(t, "/Prev "+prev, b)
+			if _, err := Allegati(b); err == nil {
+				t.Errorf("/Prev %s: Allegati senza errore", prev)
+			}
+			if _, err := Titolo(b); err == nil {
+				t.Errorf("/Prev %s: Titolo senza errore", prev)
+			}
+			_, _ = Precedente(b) // non deve andare in panico
+		}()
+	}
+}
+
+// B6 (slice 189): leggiXref controlla da sé l'offset, anche se apri lo controlla già prima (startxref e /Prev): un
+// offset negativo, zero o oltre la fine è un errore, mai un panico.
+func TestLeggiXrefFuoriDalFile(t *testing.T) {
+	buono := unaPagina(streamDi("0 0 1 1 re f"))
+	for _, off := range []int64{-1, -9223372036854775808, 0, int64(len(buono)), 9223372036854775807} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("leggiXref(%d): panico %v", off, r)
+				}
+			}()
+			f := &file{b: buono, xref: map[int64]int64{}, letti: map[int64]any{}}
+			if _, err := f.leggiXref(off); err == nil {
+				t.Errorf("leggiXref(%d) senza errore", off)
+			}
+		}()
+	}
+}

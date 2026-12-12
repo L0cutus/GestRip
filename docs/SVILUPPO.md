@@ -5258,8 +5258,9 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   Lo mette `mostraConInfo` solo sulle pagine interne (superficie del guscio), una lettura dell'evento corrente per pagina;
   l'indice gli passa l'evento che ha già letto (`conEventoCorrente`). Pagine pubbliche, login, reset, invito, PDF, CSV,
   foto e JSON non passano di lì: nessun banner e nessuna lettura (`TestBannerEmergenzaMaiFuoriDalleaPagineInterne`). Un
-  registro che non si legge dà l'errore 500, come lo standalone (`current_event/0` solleva nel pipeline). Come lo
-  standalone il banner c'è anche sulla pagina della firma (è nel guscio interno). Differenza minima: `GET /labels.pdf` è
+  registro che non si legge dà l'errore 500, come lo standalone (`current_event/0` solleva nel pipeline), tranne sulle due
+  pagine del backup (voce 41, slice 189). **Sulla
+  pagina della firma il banner non c'è (D-183, fatta nella 189;** lo standalone lo mostra, è nel guscio interno). Differenza minima: `GET /labels.pdf` è
   registrata con il guscio, quindi quando ridisegna una pagina HTML (il modulo con l'errore delle 100 etichette, la
   domanda «Nuovo anno» della D-66) mostra il banner; lo standalone no, perché quella rotta è fuori dal pipeline
   `:emergency_banner`. Segue la scelta del guscio su quella rotta (il PDF non ha mai il banner).
@@ -5408,7 +5409,9 @@ EME-05 e EME-23 sono in `vociDivise` di `tools/copertura` fino alle slice che fa
   già in registro emergenza.»). Un rifiuto non tocca la busta né scrive l'audit. La scansione non scrive la riga.
 - **Numero scritto (D-173):** se nessuna busta ha quel codice, il testo si legge come numero dell'etichetta con la regola
   della D-89 (`buste.BustaDelNumeroScritto`): contano le buste fuori dal cestino, non compro oro e senza addebito vivo;
-  con più buste dello stesso numero senza anno vince l'**anno in corso** (a), altrimenti «Più buste corrispondono…».
+  con più buste valide dello stesso numero scritto senza anno il rifiuto «Più buste corrispondono a «X»: scrivi il
+  numero con l'anno o usa il QR.» e niente scritto, anche se una sola è dell'anno in corso (**D-186**, Stefano 11/12/2026,
+  come la D-109; fatta nella 189: prima vinceva l'anno in corso).
   Il **compro oro** non si trova mai dal numero scritto, nemmeno come ripiego della D-89: solo dal suo QR vero (b).
 - **Ricerca (D-179):** `Registro.Disponibili`, `available_repairs/0`: buste `pronta`/`consegnata` senza addebito vivo,
   dalla più recente, al massimo 50 (il compro oro non ha questi stati). Voce «numero — cliente (prezzo €)» o «?» senza
@@ -5755,6 +5758,73 @@ inventati, **senza trasmettere niente**:
 6. Dire l'esito al coordinatore: se tutto va, EME-17 esce da `vociDivise`; se il programma rifiuta il file o perde
    l'allegato, si guarda prima il trailer (`/Info` scritto dentro il trailer, vedi sopra) e non si firma niente di vero
    finché non è chiarito.
+
+## Registro di emergenza: chiusura del lato tecnico (slice 189, EME-22, EME-17, EME-23; D-182, D-183, D-186)
+
+Riga 189 del piano T4.14, senza la 184 (storno ed eliminazione, rinviata dal coordinatore l'11/12/2026): le parti che
+dipendono dalla 184 restano in `vociDivise` (EME-04, EME-07, EME-10, EME-11, EME-22).
+
+- **D-186** (Stefano, 11/12/2026, C-10 dell'Orchestratore, «b»; aggiorna la D-173): nella scansione del registro il
+  numero dell'etichetta scritto **senza anno** con più buste valide (non addebitate, fuori dal cestino, non compro oro)
+  è il rifiuto «Più buste corrispondono a «X»: scrivi il numero con l'anno o usa il QR.» e non si scrive niente (né la
+  busta né l'audit), **anche se una sola è dell'anno in corso**, come la D-109. `buste.BustaDelNumeroScritto` chiama
+  `bustaPerNumeroScelta` senza la scelta dell'anno. Col numero con l'anno («0045/26») si sceglie come prima. **Vale solo
+  per il registro:** consegne, lotti e ritiri (`consegne.go`, `sceltaAnno` vero) continuano a scegliere l'anno in corso
+  (D-89); la raccolta rifiutava già. Test:
+  `TestScansioneNumeroScritto` (0045/25 e 0045/26), `TestEmergenzaScansioneRifiuti` (pagina). È una deviazione da una
+  cosa che lo standalone non ha (lì la scansione trova solo il codice QR esatto): sul banco gira solo sul Go.
+- **D-183** (Stefano via coordinatore, 09/12/2026): sulla pagina della firma (`/repairs/{id}/firma`, quella che il
+  cliente vede sul tablet) il banner del registro **non** compare e l'evento corrente non si legge
+  (`senzaBannerEmergenza` in `internal/web/emergenza.go`); sulle altre pagine interne resta. Lo standalone lo mostra
+  (è nel guscio interno). Corrette la sezione 180 qui sopra e la ricevuta 180. Test: `TestBannerEmergenzaSullePagineInterne`
+  (la firma senza banner e senza lettura, con e senza evento aperto, per titolare e dipendente). Il banco non la vede
+  (nessuno scenario con un evento aperto apre la firma): nessuna riga in `bench/deviazioni.json`.
+- **D-182** (coordinatore su delega di Stefano, 09/12/2026, voce 40 di `domande-aperte.md`): nella bozza della vendita i
+  mesi della garanzia vuoti o di soli spazi restano il rifiuto «Campo obbligatorio.» sotto il campo
+  (`internal/vendite/bozza_test.go`, `internal/web/vendita_bozza_test.go`); lo standalone, dedotto dal sorgente di Ecto
+  3.14.2 e non misurato, prenderebbe in silenzio il predefinito 24. Il Go non cambia; il banco scrive sempre «12», quindi
+  non la vede: nessuna riga in `bench/deviazioni.json`.
+- **Voce 41** (coordinatore, 09/12/2026, raccomandazione accettata): un registro illeggibile non manda in errore le due
+  pagine del backup (`/settings/backup`, `/settings/backup/ripristino`, `emergenzaIlleggibileTollerata`): lì, se la
+  lettura fallisce, niente banner (l'errore va nel log); se riesce, il banner c'è come altrove. Tutte le altre pagine
+  interne restano al 500 come lo standalone. Test: `TestEmergenzaRegistroGuasto`.
+- **EME-22 controllata tutta** (per le azioni che il Go ha oggi): `TestAuditDelRegistroTutto` fa un giro intero (apertura
+  con matricola, riga libera col cliente, scansione, riga legata alla busta, chiusura) e controlla le cinque righe
+  d'audit: azione, risorsa, id, attore, esito «ok» ed **esattamente** le chiavi dei dati di `Audit.insert` dello
+  standalone; mai cliente (della riga o della busta), descrizione, motivo o matricola. `TestRigaLegataSenzaAuditNonScrive`:
+  se la riga d'audit non si scrive, la riga legata alla busta non si scrive e la busta resta addebitabile (le altre
+  scritture lo avevano già: `TestRigaSenzaAuditNonScrive`, `TestApriEChiudiSenzaAuditNonScrivono`,
+  `TestScansioneSenzaAuditOGuasta`). `emergency.entry_reversal` ed `emergency.entry_delete` arrivano con la 184.
+- **Tabella dei permessi:** `TestEmergenzaPermessiConLaRotta`: le sole righe EME- senza rotta sono EME-12 ed EME-13
+  (184); la 184 le toglie dal test.
+- **Ricontrollo EME-01…23** contro il codice: testi, nomi dei file, intestazione del CSV e regole dell'inventario
+  ritrovati; differenze tutte già scritte come D (D-172…D-187) o qui sopra. Note «Go (slice …)» proposte al
+  coordinatore (le scrive lui nell'inventario).
+- **EME-17 chiusa** (esce da `vociDivise`): la prova di firma J l'ha fatta Stefano l'11/12/2026 («prova di firma è tutta
+  ok»); il coordinatore ha verificato la firma CAdES valida e l'allegato uguale all'export. `/Info` diretto (D-187) non
+  ha dato problemi. **EME-23 chiusa**: i formati sono usati da pagine, CSV, ricevuta, riepilogo (187) e pacchetto; la
+  nota di `vociDivise` diceva ancora «resto nel riepilogo (187)».
+- **`stampanti_test.go`:** commenti aggiornati; `TestCondividiPDFSullePagine` non si salta più e vuole proprio le quattro
+  pagine con `data-share-pdf` (scheda, storico, consegne, registro).
+- **`docs/PIANO.md`:** `internal/emergenza` al posto di `internal/emergency` (incongruenza 1 del piano T4.14).
+- **B1** (revisione della 188): `pdf.AllegaCSV` rifiuta (`ErrNonEstendibile`, quindi il 404 comune) una xref con voci
+  (anche libere) di numero `>= /Size`: gli oggetti nuovi partono da `/Size` e le avrebbero sovrascritte. gopdf scrive
+  giusto, lo standalone ha lo stesso buco. Test in `TestAllegaCSVRifiuti` (tre casi; due cadono togliendo il controllo).
+- **B6** (revisione della 188): in `internal/pdf/lettura` (`apri`, `leggiXref`) un `/Prev` negativo mandava il lessico a
+  una posizione negativa: **panico** (`index out of range [-1]`), provato prima della correzione da `TestPrevFuoriDalFile`.
+  Ora `/Prev` `<= 0` o oltre la fine del file è un errore («/Prev fuori dal file»), e `leggiXref` controlla l'offset.
+- **`TestServeOptionsAsterisco`** (instabile in CI su `cb444b6`): difetto **del test**, non del server: finiva senza
+  fermare e aspettare `serve`, e la pulizia della TempDir correva mentre i lavori di `serve` (miniature, database)
+  scrivevano ancora. `serve` aspetta già i suoi lavori (`lavori.Wait()`); il test ora annulla il contesto e aspetta la
+  fine di `serve` prima della pulizia (provato 20 volte di fila).
+- **Banco:** scenario HTTP nuovo `emergenza-numero-scritto` (solo Go, `istanza: go-telegram`, in fondo, `solo_go:
+  "D-186"`, `prova_con: sintetici-import`): apre un evento, scansiona `RIP-2026-0045` (la 22/26, la più recente) e la
+  addebita con una riga; poi «0045» e «45» danno il rifiuto della D-186 (restano valide la 21/26, «0045/26», e la 25/26,
+  «0045/25»: col codice di prima vinceva la 21/26), «0045/25» lega la 25/26; chiude l'evento. Le buste 21, 22 e 25 sono
+  quelle del passo della home (`tools/banco/home.go`). Nessuna riga nuova in `bench/deviazioni.json`.
+- **Rimandati alla 189b** (indicazione del coordinatore): `riparazione_id` pieno confrontato sul banco (una riga legata a
+  una busta nell'evento della catena: cambia il passo `emergenza` della catena e le attese di `emergenza-lettura`,
+  `emergenza-riga`, riepilogo, pacchetto e ricevute; serve un giro del banco).
 
 ## Configurazione della macchina
 
