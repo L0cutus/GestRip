@@ -122,7 +122,7 @@ Scegliere lo stato che la busta ha già non cambia niente e non dà messaggi.
 Lo stato si cambia anche dalla lista, con «✓ Pronta», «✓ Consegnata» e il menu di ogni busta, e dal riquadro che si apre
 leggendo l'etichetta (capitolo 6, [La lista, la ricerca e il QR](06-ricerca-e-qr.md)). Cambia da solo anche quando il
 cliente conferma il preventivo dalla sua pagina (capitolo 7) e con il rientro dall'artigiano con «Fatto» (capitolo 8,
-Artigiani, da scrivere).
+[Artigiani](08-artigiani.md)).
 
 ### Cosa succede da solo con il cambio di stato
 
@@ -315,7 +315,7 @@ La scheda ha altre parti, ognuna spiegata nel suo capitolo.
   tempi](10-dettato-ai-e-stima-dei-tempi.md)).
 - **L'artigiano**: il riquadro «🔧 Fuori bottega presso …» con «✓ Segna rientrata», le «📝 Note ultimo rientro da
   artigiano», i «🔁 Cicli dall'artigiano», i «⏰ Solleciti all'artigiano», «🔧 Sollecita artigiano» e il «🔧 Link per
-  l'artigiano» (capitolo 8, Artigiani, da scrivere).
+  l'artigiano» (capitolo 8, [Artigiani](08-artigiani.md)).
 - **Il cestino**: «🗑 Sposta nel cestino», in fondo alla scheda (capitolo 12, [Cestino e conservazione delle
   foto](12-cestino-e-conservazione-delle-foto.md)).
 

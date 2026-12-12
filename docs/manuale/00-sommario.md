@@ -14,7 +14,7 @@ sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegat
 5. [Firma di consegna](05-firma-di-consegna.md)
 6. [La lista, la ricerca e il QR](06-ricerca-e-qr.md)
 7. [Messaggi](07-messaggi.md)
-8. Artigiani (da scrivere)
+8. [Artigiani](08-artigiani.md)
 9. [Oreficerie](09-oreficerie.md)
 10. [Dettato AI e stima dei tempi](10-dettato-ai-e-stima-dei-tempi.md)
 11. [Backup e ripristino](11-backup-e-ripristino.md)

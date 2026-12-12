@@ -14,6 +14,9 @@ nasce dal logo del negozio. Nei testi tecnici si chiama anche PWA (capitolo 14).
 
 **Apparecchio.** Vedi *PC*.
 
+**Artigiano.** Chi riceve dal negozio dei lavori da fare fuori bottega e li riporta: una voce dell'anagrafica con un
+nome e, se serve, un numero WhatsApp. Da non confondere con l'*oreficeria*, che porta lavori al negozio (capitolo 8).
+
 **Assistente.** Il modello che compila il dettato e il servizio di trascrizione che il negozio usa, scritti in
 Impostazioni → «Assistente» e preparati da chi installa il programma. Il «Dettato AI» compare solo con il modello
 dell'estrazione configurato: la sola trascrizione non basta. Finché il modello non c'è, la busta nuova si compila
@@ -109,6 +112,11 @@ del telefono (capitolo 12).
 **Compro Oro.** Il tipo di busta per gli oggetti da valutare per l'acquisto, con i suoi stati
 («In valutazione», «Valutata», «Perfezionata», «Chiusa», «Annullata»).
 
+**Consegna all'artigiano.** Il gruppo di buste che parte insieme verso un artigiano, chiamato anche «sessione»: prima
+la raccolta delle buste, poi la conferma, che le rende fuori bottega. Si chiude da sola quando rientra l'ultima busta.
+Un artigiano ha una sola consegna in raccolta al giorno. Da non confondere con lo stato «Consegnata» né con il
+*lotto* delle oreficerie (capitolo 8).
+
 **Consegna entro.** Il giorno in cui la busta deve essere pronta per il cliente. Nella scheda si chiama
 «Consegna entro», in «Nuova riparazione» «Consegna prevista», sulla scheda PDF «Data consegna
 prevista» e sulla ricevuta «PREVISTA»; se manca, la ricevuta scrive «Da concordare». Si toglie con
@@ -191,11 +199,17 @@ al massimo 100.
 **Foto della busta.** La prima foto caricata su una busta senza foto. All'inizio l'artigiano non la
 vede.
 
+**Fuori bottega.** Una busta che è dall'artigiano: la sua consegna è confermata e il rientro non è ancora registrato.
+La scheda lo dice con il riquadro «🔧 Fuori bottega presso …», la lista con il riquadro «📤 Fuori bottega» (capitolo 8).
+
 **Galleria.** La vista della lista con la prima foto di ogni busta che ne ha. Si sceglie con «🖼
 Galleria» sopra la lista.
 
 **Giorni in più.** I giorni che il negozio aggiunge a entrambi i capi della stima dei tempi di una busta. Si
 scrivono nella modifica della busta, da 0 a 90; nella scheda compaiono solo se maggiori di zero (capitolo 10).
+
+**Giro dall'artigiano.** Un viaggio della busta dall'artigiano, dalla conferma della consegna al rientro. Quando una
+busta già rientrata entra in una consegna nuova, la scheda elenca i giri in «🔁 Cicli dall'artigiano» (capitolo 8).
 
 **Impronta del server.** Il «documento d'identità» del server della copia remota, una riga che comincia con
 «SHA256:». Si confronta con quella pubblicata dal fornitore prima di salvare la configurazione; un server con
@@ -226,6 +240,10 @@ Nasce con la busta e vale 90 giorni; solo il titolare lo revoca o ne genera uno 
 
 **Link del lotto.** L'indirizzo, nella forma «…/lotto/…», che apre la pagina del lotto sul telefono
 dell'oreficeria, senza accesso. Funziona solo dopo «📤 Chiudi e invia» (capitolo 9).
+
+**Link dell'artigiano.** L'indirizzo, nella forma «…/artigiano/…», che apre senza accesso la pagina «Lavorazione in
+corso» di una busta: numero, stato, lavorazione e le foto visibili all'artigiano, niente del cliente. Vale 90 giorni e
+non si revoca; la scheda ne mostra uno nuovo a ogni apertura (capitolo 8).
 
 **Link della garanzia.** L'indirizzo, nella forma «…/w/…», che apre la pagina della garanzia di una revisione per
 l'acquirente: è quello del QR del documento di cortesia. Si vede **una volta sola**, subito dopo l'emissione o la
@@ -359,6 +377,9 @@ resta nel registro attività. Le date già registrate non cambiano (capitolo 2).
 
 **Ricevuta.** Il foglio di 80 mm di larghezza da dare al cliente quando lascia l'oggetto.
 
+**Rientro («✓ Segna rientrata»).** La registrazione della busta tornata dall'artigiano, con l'esito («Fatto», «Da
+rifare» o «Nessun cambio di stato») e la nota scritta dall'artigiano. «Fatto» porta la busta a «Pronta» (capitolo 8).
+
 **Ripristino.** Rimettere i dati di un backup su un PC nuovo, con il comando `gestrip restore` (o
 `gestrip ripristina`) e la chiave dei backup. I dati partono come copia isolata finché il titolare non conferma
 scrivendo CONFERMO (capitolo 11). Da non confondere con «↩ Ripristina» della pagina «🗑 Cestino», che riporta
@@ -386,6 +407,10 @@ finché il titolare non preme «Termina tutte le sessioni» (capitolo 14).
 
 **Sigillo.** L'impronta di tutti i dati di una revisione emessa, che il programma ricontrolla: dice che la revisione
 non è più stata toccata. Non si vede nelle pagine (capitolo 13).
+
+**Sollecito all'artigiano.** Il richiamo all'artigiano per le buste fuori bottega da troppi giorni (di fabbrica
+14), registrato dalla pagina «⏰ Solleciti pendenti» e mostrato sulla scheda in «⏰ Solleciti all'artigiano». Il
+messaggio di «🔧 Sollecita artigiano» e il promemoria «Solleciti artigiano» non lo registrano (capitolo 8).
 
 **Staff.** Il nome che la pagina «Utenti» dà al ruolo del dipendente.
 

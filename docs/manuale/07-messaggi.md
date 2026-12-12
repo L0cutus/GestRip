@@ -773,8 +773,9 @@ Un solo messaggio per canale di invio con le buste fuori bottega da troppo tempo
 Ogni busta compare una volta per ogni giro dall'artigiano: se resta fuori, non si ripete ogni giorno. Le buste nel
 cestino non si nominano.
 
-Il messaggio **non sollecita l'artigiano** e non conta come sollecito: per sollecitarlo si usa sempre la pagina
-«Solleciti pendenti».
+Il messaggio **non sollecita l'artigiano** e non conta come sollecito: per sollecitare l'artigiano e registrare il
+sollecito si usa la pagina «⏰ Solleciti pendenti»; «🔧 Sollecita artigiano» della scheda manda un messaggio
+all'artigiano ma non registra il sollecito ([Artigiani](08-artigiani.md)).
 
 Di fabbrica è **acceso** e parte alle **10:00**.
 

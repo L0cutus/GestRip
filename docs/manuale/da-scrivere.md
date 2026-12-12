@@ -23,7 +23,9 @@ i promemoria automatici (slice 061–075 e 094–098, e le righe per il capitolo
 ed etichette» e «Oreficerie») sono passati nel capitolo 07 con la slice 191; resta la riga dell'informativa privacy
 (testo da riscrivere). Le sezioni «Numero della busta ed etichette» e «Oreficerie, per i capitoli 01 e 02», con
 la nuova busta e la scheda delle tappe T1–T4.1 (slice 030–035, 053, 055a, 133), sono passate nei capitoli 01 e 02 con
-la slice 192.
+la slice 192. Gli artigiani (anagrafica, consegne, etichette della consegna, rientro, giri, storico, solleciti e link
+dell'artigiano; slice 076–085, 096 e 097b) sono nel capitolo 08 con la slice 193, scritto dalle ricevute e dal codice:
+qui non avevano righe.
 
 ## Informativa privacy (slice 065) *(testo da riscrivere, D-168, slice 176)*
 
@@ -33,6 +35,10 @@ la slice 192.
   QR che porta alla pagina *(passata nel capitolo 14 con la slice 177; resta il testo da riscrivere, D-168, slice 176)*.
 
 ## Backup: figure mancanti (slice 132) *(capitolo 11)*
+
+*Decisione del coordinatore (12/12/2026, slice 193–194): le figure di questa sezione e delle tre seguenti (capitoli 11–14)
+restano a parole, perché il banco non sa prepararle senza trucchi sui dati; le schermate della 194 sono solo quelle dei
+capitoli 01, 02, 07 e 08.*
 
 Tre figure del capitolo 11 non ci sono, perché il PC di prova delle schermate (il banco) non ha quello
 che servirebbe. Si aggiungono quando il banco lo avrà.
