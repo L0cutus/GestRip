@@ -19,6 +19,10 @@ Impostazioni → «Assistente» e preparati da chi installa il programma. Il «D
 dell'estrazione configurato: la sola trascrizione non basta. Finché il modello non c'è, la busta nuova si compila
 a mano (capitolo 10).
 
+**Attesa della risposta del cliente («⏳ In attesa risposta cliente»).** Il segno che il lavoro di una busta è
+fermo finché il cliente non risponde, con un motivo facoltativo. Non è uno stato: la busta resta nel suo stato. Si mette
+e si toglie dalla scheda (capitolo 2).
+
 **Avviso di ritiro.** Il messaggio che dice che la busta è pronta. Nella scheda di una busta pronta lo mostra
 il riquadro «🔔 Avviso di ritiro»: si manda una volta sola, e «Azzera l'avviso» lo rimette da mandare. Una
 busta di un'oreficeria che è in un lotto aperto lo riceve con il lotto (capitolo 9).
@@ -41,6 +45,11 @@ token. Manda le notifiche ai clienti iscritti e gli avvisi alla chat del negozio
 **Busta.** Il lavoro che il negozio accetta da un cliente: un oggetto da riparare (busta di
 riparazione) o da valutare (scheda Compro Oro). In negozio è anche la busta di carta dove sta
 l'oggetto.
+
+**Busta aperta, busta chiusa.** Una busta è chiusa quando è nello stato «Consegnata», «Annullata» o «Chiusa»; in
+ogni altro stato è aperta. Una busta chiusa non cambia più stato: torna al lavoro solo con la riapertura. Fa
+eccezione una busta annullata dopo il rifiuto del preventivo: con «Revoca» nel riquadro «🤝 Preventivo» torna in
+«Preventivo» (capitoli 2 e 7).
 
 **Busta di un'oreficeria.** Una busta che arriva da un'altra oreficeria e non direttamente dal
 cliente. Per le foto conta chi le vede: l'oreficeria, non il cliente finale. I messaggi vanno
@@ -290,6 +299,12 @@ documento.
 **Pillola.** Un filtro attivo mostrato sopra la lista, per esempio «In lavorazione»: «× Azzera
 filtro» le toglie tutte.
 
+**Preventivo.** Il prezzo proposto al cliente prima del lavoro, scritto come si vuole («120», «400/500»). È anche
+lo stato «Preventivo» di una riparazione, in cui il cliente può confermare dalla sua pagina (capitoli 2 e 7).
+
+**Prezzo finale.** Il prezzo del lavoro fatto, scritto nella modifica della busta, di solito quando è pronta
+(capitolo 2).
+
 **Profilo del negozio.** I dati del negozio (nome, indirizzo, contatti, dati fiscali, condizioni di garanzia) scritti
 in Impostazioni → «Negozio», «Profilo negozio». Finiscono su ricevute, PDF, messaggi e informativa privacy; i documenti
 già emessi tengono i dati di quando sono stati fatti (capitolo 14).
@@ -339,6 +354,9 @@ smettono di funzionare anche «Consulta la versione corrente» sugli altri QR de
 delle garanzie, finché non si emette una correzione. Non si annulla; per un link nuovo si emette una correzione (capitolo
 13).
 
+**Riapertura («Riapri la busta»).** Riportare una busta chiusa a uno stato di lavoro, con un motivo obbligatorio che
+resta nel registro attività. Le date già registrate non cambiano (capitolo 2).
+
 **Ricevuta.** Il foglio di 80 mm di larghezza da dare al cliente quando lascia l'oggetto.
 
 **Ripristino.** Rimettere i dati di un backup su un PC nuovo, con il comando `gestrip restore` (o
@@ -352,7 +370,7 @@ vede finché un problema dei backup resta (capitolo 11).
 **Ritirato da.** Il nome di chi ritira l'oggetto al posto dell'intestatario della busta.
 
 **Scheda della busta.** La pagina di GestRip con tutti i dati di una busta, le foto, le stampe e la
-firma.
+firma (capitolo 2).
 
 **Scheda PDF.** Il PDF di 100×230 mm con il riepilogo completo della busta, note interne comprese.
 
@@ -375,7 +393,8 @@ non è più stata toccata. Non si vede nelle pagine (capitolo 13).
 stampante in Impostazioni → «Stampanti».
 
 **Stato.** A che punto è la busta: per una riparazione «In lavorazione», «Preventivo», «In attesa
-materiali», «Pronta», «Consegnata», «Annullata».
+materiali», «Pronta», «Consegnata», «Annullata»; per una scheda Compro Oro quelli della voce *Compro Oro*. Gli
+stati e i passaggi consentiti sono nel capitolo 2.
 
 **Stima dei tempi.** L'intervallo di giorni dal ritiro dell'oggetto alla busta pronta, calcolato sulle buste
 pronte degli ultimi 365 giorni: «Pronta di solito in N-M giorni dal ritiro». Il negozio la vede sempre, il

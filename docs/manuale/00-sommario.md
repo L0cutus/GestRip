@@ -7,8 +7,8 @@ dal programma con dati inventati: nomi, numeri e telefoni non sono di clienti ve
 I capitoli segnati «(da scrivere)» non ci sono ancora: arrivano man mano che le parti del programma
 sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegate nel glossario.
 
-1. Nuova busta (da scrivere)
-2. Scheda della busta (da scrivere)
+1. [Nuova busta](01-nuova-busta.md)
+2. [Scheda della busta](02-scheda-della-busta.md)
 3. [Foto](03-foto.md)
 4. [Stampe ed etichette](04-stampe-ed-etichette.md)
 5. [Firma di consegna](05-firma-di-consegna.md)
@@ -25,7 +25,7 @@ sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegat
 
 ## Video
 
-Brevi video del programma, girati con dati inventati. Quelli dei capitoli non ancora scritti sono qui.
+Brevi video del programma, girati con dati inventati. Ogni video è anche nel suo capitolo.
 
 - Guarda il video: [nuova busta](video/video-1-nuova-busta.mp4) (capitolo 1).
 - Guarda il video: [la lista, la ricerca, il QR e i filtri](video/video-2-home-ricerca-qr-filtri.mp4) (capitolo 6).
