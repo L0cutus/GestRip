@@ -4,6 +4,8 @@
 > funzioni mancano ancora e non c'è nessuna versione da installare. Il negozio per cui nasce usa
 > ancora l'altra versione del programma.
 
+📖 **Manuale d'uso online** (ancora parziale, con i video): **https://l0cutus.github.io/GestRip/**
+
 Così funziona oggi la versione in uso in negozio; questa versione Go farà lo stesso.
 
 https://github.com/user-attachments/assets/e4c18c23-e67b-4cfd-8fc4-ca87e9e6c453
@@ -29,8 +31,9 @@ Come sarà:
 
 ### Il manuale e i video
 
-Il manuale d'uso, ancora in scrittura, è in [`docs/manuale/`](docs/manuale/00-sommario.md). Alcuni brevi video
-mostrano il programma con dati inventati:
+Il manuale d'uso, ancora in scrittura, si legge online su **https://l0cutus.github.io/GestRip/**, dove i video
+si guardano direttamente nel browser; i file stanno in [`docs/manuale/`](docs/manuale/00-sommario.md). Alcuni
+brevi video mostrano il programma con dati inventati (qui sotto i file nel repo, che GitHub fa solo scaricare):
 
 - [Nuova busta](docs/manuale/video/video-1-nuova-busta.mp4)
 - [La lista, la ricerca, il QR e i filtri](docs/manuale/video/video-2-home-ricerca-qr-filtri.mp4)

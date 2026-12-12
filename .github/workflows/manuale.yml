@@ -1,0 +1,65 @@
+# Pubblica il manuale d'uso (solo docs/manuale) su GitHub Pages:
+# https://l0cutus.github.io/GestRip/
+name: manuale
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/manuale/**"
+      - ".github/workflows/manuale.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Prepara la cartella del sito
+        run: |
+          mkdir -p _sito
+          cp -r docs/manuale/. _sito/
+          # nota di lavoro, non è un capitolo
+          rm -f _sito/da-scrivere.md
+          cat > _sito/_config.yml <<'EOF'
+          title: GestRip — manuale d'uso
+          description: Manuale d'uso di GestRip, ancora in scrittura.
+          lang: it
+          EOF
+          cat > _sito/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="it">
+          <head>
+          <meta charset="utf-8">
+          <title>GestRip — manuale d'uso</title>
+          <meta http-equiv="refresh" content="0; url=00-sommario.html">
+          <link rel="canonical" href="00-sommario.html">
+          </head>
+          <body><p><a href="00-sommario.html">Vai al sommario del manuale</a></p></body>
+          </html>
+          EOF
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./_sito
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
