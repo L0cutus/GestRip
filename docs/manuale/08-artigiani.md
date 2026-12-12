@@ -37,6 +37,11 @@ frase «Modificare il nome aggiorna anche le riparazioni passate associate (sono
 Ogni artigiano ha una riga con il suo «Nome», il suo «Telefono» e i pulsanti «Salva» ed «Elimina». Le righe sono in
 ordine di nome. Se non c'è nessun artigiano, il riquadro dice «Nessun artigiano registrato.».
 
+![Il riquadro «Artigiani» dell'anagrafica](img/08-anagrafica-artigiani-desktop.png)
+
+*Figura 8.1 — Il riquadro «Artigiani» di «Anagrafiche»: una riga per artigiano con «Nome», «Telefono», «Salva» ed
+«Elimina», e sotto il modulo per aggiungerne uno.*
+
 ### Aggiungere un artigiano
 
 Scrivi il nome in «Nuovo artigiano *» e, se vuoi, il numero in «Telefono WhatsApp», poi tocca «+ Aggiungi». In alto
@@ -141,6 +146,11 @@ Quando la busta entra, in alto compare «✓ Aggiunta busta #0045/26» (per una 
 N. 45/26»), il campo si svuota e il cursore torna nel campo, pronto per la busta dopo. «Buste in consegna» elenca le
 buste con il numero e l'inizio della lavorazione, e accanto al titolo dice quante sono. Se non ce n'è nessuna, dice
 «Nessuna busta. Aggiungi il numero busta.».
+
+![La pagina di una consegna in raccolta sul telefono](img/08-consegna-telefono.png)
+
+*Figura 8.2 — Una consegna in raccolta sul telefono: il campo «Numero busta» con «Aggiungi» e «📷 Scansiona», le buste
+con ✕, «👁 Anteprima», «📤 Condividi» e i due pulsanti di conferma.*
 
 Se la busta è già in questa consegna, compare «↻ Busta #0045/26 già in lista» e non succede altro.
 
@@ -312,6 +322,11 @@ Gli esiti di «Stato lavoro» sono tre:
 - **«Da rifare → torna "in lavorazione"»**: la busta torna «In lavorazione»;
 - **«Nessun cambio di stato»**: la busta resta nello stato che ha.
 
+![Il riquadro «Fuori bottega presso» con il rientro aperto](img/08-rientro-desktop.png)
+
+*Figura 8.3 — Una busta fuori bottega con «✓ Segna rientrata» aperto: «Stato lavoro» su «Fatto», la nota copiata
+dall'etichetta e «Conferma rientro»; sotto «🖨 Ristampa» e «📤 Condividi».*
+
 Il passaggio a «Pronta» con «Fatto» fa quello che fa ogni passaggio a «Pronta» (capitolo 2, [Scheda della
 busta](02-scheda-della-busta.md)): la prima volta scrive «Pronta dal», e manda l'email di pronta al cliente che l'ha
 chiesta dalla sua pagina, una volta sola per busta (capitolo 7, [Messaggi](07-messaggi.md), «L'email «pronta per il
@@ -365,6 +380,10 @@ il» con il giorno. Gli stati sono:
 In alto si filtra per «Artigiano», per «Stato» («Aperte» sono quelle non chiuse, «Chiuse» quelle chiuse) e per giorno
 di apertura con «Dal» e «Al» (i due giorni compresi). «Filtra» applica i filtri, «× Azzera» li toglie. Se nessuna
 consegna corrisponde, la pagina dice «Nessuna consegna trovata.».
+
+![La pagina «Storico consegne» con i filtri e due consegne](img/08-storico-consegne-desktop.png)
+
+*Figura 8.4 — «📋 Storico consegne»: i filtri in alto, una consegna «in raccolta» e una «in corso» con «1 ancora fuori».*
 
 Le buste nel cestino non si contano.
 
@@ -440,6 +459,11 @@ Se nessuna busta è in ritardo, la pagina dice «Nessun sollecito pendente. Tutt
 Ogni gruppo ha in testa «🔧» con il nome dell'artigiano, quante buste («2 buste fuori bottega») e il telefono, e
 «Ultimo sollecito:» con la data e l'ora, se ce n'è stato uno. Per ogni busta: il numero (un tocco apre la scheda),
 l'inizio della lavorazione, «Sollecitata il» se è già stata sollecitata, e i giorni fuori («18gg»).
+
+![La pagina «Solleciti pendenti» con il gruppo di un artigiano](img/08-solleciti-desktop.png)
+
+*Figura 8.5 — «⏰ Solleciti pendenti»: la soglia in giorni con «Aggiorna» e il gruppo di un artigiano, con i tre
+pulsanti e la busta fuori da troppi giorni.*
 
 ### Registrare un sollecito
 
@@ -518,6 +542,11 @@ La pagina si chiama «Lavorazione in corso» e mostra:
 - «Foto (N)», solo le foto che il personale ha reso visibili all'artigiano con il pulsante «Artigiano» sotto ogni foto
   (capitolo 3, [Foto](03-foto.md)); se non ce ne sono, «Nessuna foto disponibile.»;
 - in fondo, «Pagina di sola consultazione riservata all'artigiano. Per ogni variazione contatti il negozio.».
+
+![La pagina «Lavorazione in corso» che vede l'artigiano sul telefono](img/08-pagina-artigiano-telefono.png)
+
+*Figura 8.6 — La pagina del link dell'artigiano sul telefono: il numero della busta, «Stato attuale», «Lavorazione»,
+la parte delle foto e la frase in fondo.*
 
 L'artigiano non vede mai il nome, il telefono o l'email del cliente, né i prezzi, né le note interne, né la firma. Dalla
 pagina non può fare niente: solo guardare.

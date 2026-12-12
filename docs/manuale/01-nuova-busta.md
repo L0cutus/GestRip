@@ -48,6 +48,11 @@ Il modulo si chiama «Accetta riparazione». I campi, nell'ordine:
 
 In fondo c'è il pulsante **«Genera busta»**, che salva.
 
+![Il modulo «Accetta riparazione» compilato, prima di «Genera busta»](img/01-nuova-modulo-desktop.png)
+
+*Figura 1.1 — Il modulo «Accetta riparazione» compilato con una busta inventata, prima di premere «Genera busta». Con
+il Dettato AI configurato il modulo si chiama «Inserimento manuale senza AI» e va aperto; in fondo ci sono le foto.*
+
 ### Il cliente
 
 Scrivi il nome del cliente in «Nome cliente» e il suo numero in «Telefono». Il programma non suggerisce i nomi mentre
@@ -161,6 +166,11 @@ senza QR»**.
 Questo avviso arriva prima di tutti i controlli dei campi: per esempio, un nome vuoto si segnala solo alla pressione
 successiva.
 
+![L'avviso «Manca il codice QR della busta» e il pulsante «Genera busta senza QR»](img/01-nuova-senza-etichetta-desktop.png)
+
+*Figura 1.2 — «Genera busta» con l'etichetta vuota: l'avviso sotto il campo e, in fondo, il pulsante diventato «Genera
+busta senza QR». La busta non è ancora salvata.*
+
 Una busta salvata senza etichetta ha solo il suo numero interno, per esempio «N. 45/26», e porta il segno **«⚠ senza
 QR»** finché è aperta. L'etichetta si aggiunge dopo, dalla modifica della busta (capitolo 2).
 
@@ -187,6 +197,11 @@ stesso.». Con più buste aperte dice «dalle buste aperte di …» con tutti i 
 
 Nella scheda delle due buste compare poi l'avviso dell'etichetta in comune (capitolo 2, «Il titolo e il numero»).
 
+![L'avviso «Etichetta già usata dalla busta aperta di …»](img/01-nuova-etichetta-usata-desktop.png)
+
+*Figura 1.3 — L'etichetta scritta è già su una busta ancora aperta: l'avviso con il nome del cliente e il numero.
+Premendo di nuovo «Genera busta» la busta si salva lo stesso.*
+
 ### Una busta senza foto
 
 Se non hai scelto nessuna foto, la pagina chiede, in cima al riquadro «Accetta riparazione»: «Questa riparazione non ha
@@ -194,6 +209,11 @@ foto. Vuoi salvarla lo stesso?». La domanda arriva per ultima, dopo gli altri a
 
 - **«Salva senza foto»** salva la busta.
 - **«Aggiungi foto»** chiude la domanda e porta alla parte delle foto: scegli le foto e premi di nuovo «Genera busta».
+
+![La domanda «Questa riparazione non ha foto. Vuoi salvarla lo stesso?»](img/01-nuova-senza-foto-desktop.png)
+
+*Figura 1.4 — La domanda della busta senza foto, in cima al riquadro «Accetta riparazione», con «Aggiungi foto» e
+«Salva senza foto».*
 
 Le foto si possono aggiungere anche dopo, dalla scheda della busta (capitolo 3, [Foto](03-foto.md)).
 
@@ -209,6 +229,11 @@ dell'oreficeria, mostrato una volta» per una busta di un'oreficeria). È il lin
 seguire la riparazione: GestRip lo mostra **una volta sola**, subito dopo il salvataggio. Non serve copiarlo: GestRip lo
 mette da solo nei messaggi al cliente. Il link vale 90 giorni; tutto il resto sul link è nel capitolo 7,
 [Messaggi](07-messaggi.md).
+
+![Il messaggio «Busta 0145/26 salvata» e il riquadro «Link cliente, mostrato una volta»](img/01-nuova-salvata-desktop.png)
+
+*Figura 1.5 — Subito dopo «Genera busta»: in cima «Busta 0145/26 salvata» e, sopra la lista, il link del cliente
+mostrato una volta (l'indirizzo e il link della figura sono inventati).*
 
 Se GestRip non ha l'indirizzo pubblico, il riquadro dice «Link cliente non mostrato:» con quello che manca e «Il link
 della busta resta valido: dalla scheda se ne potrà generare uno nuovo.» (capitolo 7, «Senza indirizzo pubblico»).

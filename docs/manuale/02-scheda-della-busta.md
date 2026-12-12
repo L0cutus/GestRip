@@ -46,6 +46,11 @@ etichetta:» con il link all'altra busta, scritto con il nome del cliente, la da
 per ognuna. Succede quando una busta di carta è stata riusata prima di chiudere quella di prima (capitolo 1, [Nuova
 busta](01-nuova-busta.md), «Un'etichetta già usata»).
 
+![Il titolo della scheda con l'avviso «Un'altra busta ha la stessa etichetta»](img/02-scheda-gemelle-desktop.png)
+
+*Figura 2.1 — Il titolo «Busta #0046/26» con il numero interno piccolo accanto e, sotto, l'avviso dell'altra busta
+aperta con la stessa etichetta: nome del cliente, data ricezione e stato.*
+
 Se l'etichetta è stata usata anche da buste ormai chiuse, sotto il titolo c'è il link **«storico di questa
 etichetta»**: apre la lista con tutte le buste che hanno avuto quell'etichetta, anche consegnate.
 
@@ -70,6 +75,11 @@ Il riquadro «Dati riparazione» mostra, nell'ordine:
 - **«Registrata il»**: il giorno e l'ora in cui la busta è stata salvata in GestRip, solo se è un giorno diverso dalla
   data ricezione.
 - **«Codice QR busta»**: il codice dell'etichetta, per esempio «RIP-2026-0045», o «—» senza etichetta.
+
+![La scheda di una busta appena salvata: titolo, «Dati riparazione», pulsanti e «Cambia stato»](img/02-scheda-dati-desktop.png)
+
+*Figura 2.2 — La scheda di una busta inventata appena salvata: il titolo, il riquadro «Dati riparazione», «⏳ Metti in
+attesa risposta cliente», i pulsanti delle azioni e, in fondo, «Cambia stato» con «Aggiorna stato».*
 
 Le date sono scritte come giorno/mese/anno, per esempio «05/11/2026». Una consegna scritta a parole nel programma di
 prima, per esempio «fine mese», resta scritta così.
@@ -156,6 +166,11 @@ Su una busta chiusa, al posto di «Cambia stato» c'è il riquadro **«Riapri la
 
 Il motivo non va sulla busta: resta nel registro attività, con chi ha riaperto.
 
+![Il riquadro «Riapri la busta» di una busta consegnata](img/02-scheda-riapri-desktop.png)
+
+*Figura 2.3 — Su una busta consegnata, al posto di «Cambia stato», il riquadro «Riapri la busta» con «Riapri in
+stato», «Motivo» e «Riapri busta».*
+
 Riaprire non tocca le date già registrate: «Pronta dal» e «Consegnata il» restano come sono, anche dopo una seconda
 consegna.
 
@@ -176,6 +191,11 @@ L'attesa non è uno stato: la busta resta nel suo stato, per esempio «In lavora
 Una busta in attesa ha nella scheda il riquadro **«⏳ In attesa risposta cliente»**, con il giorno in cui è cominciata
 l'attesa scritto come anno-mese-giorno (per esempio «dal 2026-11-05») e il motivo, se c'è. Nella lista le buste in
 attesa si contano nel riquadro «In attesa» (capitolo 6).
+
+![Il riquadro «In attesa risposta cliente» con il motivo e «Risposta arrivata»](img/02-scheda-attesa-desktop.png)
+
+*Figura 2.4 — Il riquadro «⏳ In attesa risposta cliente» con il giorno di inizio, il motivo scritto e «✓ Risposta
+arrivata».*
 
 Quando il cliente ha risposto, tocca **«✓ Risposta arrivata»**: l'attesa si toglie e la scheda dice «Attesa
 rimossa.».
@@ -203,6 +223,11 @@ I campi del modulo, nell'ordine:
 
 Sotto ci sono **«Salva modifiche»**, che salva, e **«Annulla»**, che torna alla scheda senza salvare. Su una busta
 pronta con un numero di telefono c'è anche «📲 Salva e avverti cliente» (capitolo 7, [Messaggi](07-messaggi.md)).
+
+![Il modulo «Modifica riparazione» con i campi della busta](img/02-scheda-modifica-desktop.png)
+
+*Figura 2.5 — Il modulo «Modifica riparazione» aperto al posto dei dati, con i campi già compilati, «Salva modifiche»
+e «Annulla».*
 
 Quando il salvataggio riesce, la scheda dice «Riparazione aggiornata.».
 
@@ -296,6 +321,11 @@ Nella scheda la risposta si vede in due punti:
 - accanto al «Preventivo» dei dati, «✅ ACCETTATO dal cliente il …» o «❌ RIFIUTATO dal cliente il …», con il giorno e
   l'ora;
 - nel riquadro «🤝 Preventivo», con la storia delle risposte e il pulsante «Revoca».
+
+![Il riquadro «Preventivo» con la conferma del cliente, «Revoca» e la storia](img/02-scheda-preventivo-desktop.png)
+
+*Figura 2.6 — Il riquadro «🤝 Preventivo» di una busta con il preventivo confermato dal cliente: il giorno e l'ora,
+«Revoca» e la storia delle risposte.*
 
 Come risponde il cliente, il riquadro «🤝 Preventivo» e la revoca sono spiegati nel capitolo 7, [Messaggi](07-messaggi.md),
 «Il preventivo».

@@ -19,7 +19,9 @@
 // D-145 non emette. Il link mostrato dopo l'emissione si riscrive con indirizzo e token inventati prima della foto (un altro tocco alla pagina).
 // Lì gira anche l'invito del capitolo 14 (slice 177), perché è il solo Go del banco con indirizzo_interno; il link d'invito
 // si riscrive come quello della vendita. Il logo, i colori e «Termina tutte le sessioni» cambiano il Go del confronto e
-// stanno in fondo all'elenco.
+// stanno in fondo all'elenco; fra barra-telefono e sessioni-terminate (l'ultima) stanno le ricette dei capitoli 01, 02,
+// 07 e 08 (slice 194), che cambiano dati che le figure prima non guardano più. Lì il link del cliente si riscrive come
+// gli altri, e le date del giorno del giro si spostano sul giorno fisso (fissaGiorni).
 import {constants} from 'node:fs';
 import {open, readFile} from 'node:fs/promises';
 import {deflateSync, crc32} from 'node:zlib';
@@ -314,17 +316,22 @@ async function modelloFinto(percorso, risposte) {
 // giornoRoma è la data (aaaa-mm-gg) di giorni fa, nel fuso del negozio.
 const giornoRoma = giorni => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Rome'}).format(new Date(Date.now() - giorni * 86400000));
 
-// bustaNuova salva una busta da «Nuova riparazione» (dati inventati, un'etichetta sua) e dà l'id della scheda.
-async function bustaNuova(page, base, {cliente, descrizione, ricevuta}) {
-  const codice = `RIP-2026-${String(etichettaManuale++).padStart(4, '0')}`;
+// compilaNuova apre «Nuova riparazione» con il modulo aperto e scrive i campi che la voce ha (dati inventati), senza
+// premere «Genera busta». Senza codice il campo dell'etichetta resta vuoto.
+async function compilaNuova(page, base, v) {
   await vai(page, base, '/nuova');
   await page.locator('#manual-intake').evaluate(d => { d.open = true; });
-  await page.locator('[name="repair[customer_name]"]').fill(cliente);
-  await page.locator('[name="repair[description]"]').fill(descrizione);
-  if (ricevuta) await page.locator('#repair_accepted_on').fill(ricevuta);
-  await page.locator('[name="repair[qr_code]"]').fill(codice);
-  await page.locator('#new-repair-form button[type=submit]').click();
-  await page.locator('.flash-info', {hasText: 'salvata'}).first().waitFor();
+  await page.locator('[name="repair[customer_name]"]').fill(v.cliente);
+  await page.locator('[name="repair[description]"]').fill(v.descrizione);
+  for (const [campo, sel] of [['telefono', '#customer-phone'], ['ricevuta', '#repair_accepted_on'],
+    ['consegna', '#repair_expected_on'], ['note', '#repair_public_notes'], ['noteInterne', '#repair_internal_notes'],
+    ['preventivo', '#repair_estimate_euros'], ['codice', '[name="repair[qr_code]"]']]) {
+    if (v[campo]) await page.locator(sel).fill(v[campo]);
+  }
+}
+
+// apriDaCodice apre la scheda dal codice dell'etichetta (il riquadro della lista, «👁 Consultazione») e ne dà l'id.
+async function apriDaCodice(page, base, codice) {
   await vai(page, base, '/');
   await page.locator('#repair-search-code').fill(codice);
   await page.locator('#repair-search-code').press('Enter');
@@ -332,6 +339,16 @@ async function bustaNuova(page, base, {cliente, descrizione, ricevuta}) {
   await Promise.all([page.waitForURL(/\/repairs\/\d+$/), page.locator('#qr-btn-consulta').click()]);
   await page.waitForLoadState('load');
   return Number(new URL(page.url()).pathname.split('/').pop());
+}
+
+// bustaNuova salva una busta da «Nuova riparazione» (dati inventati, un'etichetta sua se la voce non ne dà una) e dà l'id
+// della scheda.
+async function bustaNuova(page, base, v) {
+  const codice = v.codice || `RIP-2026-${String(etichettaManuale++).padStart(4, '0')}`;
+  await compilaNuova(page, base, {...v, codice});
+  await page.locator('#new-repair-form button[type=submit]').click();
+  await page.locator('.flash-info', {hasText: 'salvata'}).first().waitFor();
+  return apriDaCodice(page, base, codice);
 }
 
 // preparaCestino crea una busta del manuale e la butta nel cestino dalla scheda («🗑 Sposta nel cestino», la domanda si
@@ -560,7 +577,8 @@ async function paginaGaranzia(page, base, token) {
 // prima della foto, come quello della vendita; il token vero resta qui (tokenInvito) per la pagina «Scegli la tua
 // password». L'email del titolare sintetico ha il nome dell'istanza dentro: si riscrive fissa. Le ricette che cambiano i
 // dati (il logo, i colori, «Termina tutte le sessioni») stanno in fondo all'elenco e girano sul Go del confronto: dopo
-// di loro non c'è più nessuna figura di altri capitoli.
+// di loro ci sono solo le figure dei capitoli 01, 02, 07 e 08 (slice 194), tutte ritagliate senza la barra, e per
+// ultima sessioni-terminate.
 const EMAIL_INVITO = 'giulia.esempio@example.com';
 const LINK_INVITO = 'https://negozio.esempio.test/invito/LinkInventatoDelManualeNonVero-0000000000000';
 const EMAIL_TITOLARE = 'titolare@example.com';
@@ -583,6 +601,118 @@ async function fissaEmailTitolare(page, sel) {
 // fuori toglie l'accesso del contesto (i cookie), per le pagine che si vedono prima del login.
 async function fuori(page) {
   await page.context().clearCookies();
+}
+
+// --- capitoli 01, 02, 07 e 08: la busta, la scheda, i messaggi e gli artigiani (slice 194) ----------------
+// Tutto con dati inventati. La «busta del manuale» (BUSTA_MANUALE, Anna Esempio, etichetta 0145/26) si compila in
+// «Nuova riparazione» per le figure del capitolo 01 (i tre avvisi di «Genera busta» non salvano niente), si salva sul Go
+// del confronto per la scheda del capitolo 02 (poi messa in attesa) e sul Go con l'indirizzo pubblico per il link del
+// cliente (01) e i messaggi (07: portata in «Preventivo», avviso WhatsApp, pagina del cliente). Il link «mostrato una
+// volta» si riscrive con un indirizzo e un token inventati (LINK_CLIENTE) prima della foto; il token vero resta qui
+// (tokenCliente) per aprire la pagina del cliente. Il capitolo 08 usa gli artigiani dei dati sintetici («Laboratorio
+// Sintetico» con la 4/26 fuori bottega dal 06/01/2026, «Incastonatore Sintetico») e apre una consegna nuova con due
+// buste del manuale. Le date del giorno del giro (e quelle vicine) si spostano sul giorno fisso con fissaGiorni.
+// Queste ricette stanno in fondo all'elenco, dopo barra-telefono (aprire la 9/26 o la 23/26 segna lette le loro notifiche
+// e cambierebbe la campanella della figura 14.7) e prima di sessioni-terminate, l'ultima.
+const GIORNO_FISSO_ISO = GIORNO_FISSO.split('/').reverse().join('-');
+const BUSTA_MANUALE = {cliente: 'Anna Esempio', telefono: '333 000 0003',
+  descrizione: 'Anello in oro giallo con zaffiro: ridimensionare alla misura 14 e lucidare',
+  note: 'Lucidatura compresa nel prezzo.', noteInterne: 'Zaffiro con una piccola scheggiatura sul bordo, già fatta vedere alla cliente.',
+  preventivo: '45', codice: 'RIP-2026-0145'};
+// LINK_CLIENTE è il link del cliente mostrato una volta nella figura 1.5: indirizzo e token inventati.
+const LINK_CLIENTE = 'https://negozio.esempio.test/r/LinkInventatoDelManualeNonVero-0000000000';
+// LINK_ARTIGIANO_SINTETICO è il vecchio link firmato della pagina dell'artigiano della 4/26 dei dati sintetici (lo stesso
+// dello scenario pagina-artigiano, segreto Flask del banco, scadenza nel 2100): niente di vero.
+const LINK_ARTIGIANO_SINTETICO = '/artigiano/4/26?t=4102444800.94c6242484cf3e7d';
+let tokenCliente = null;
+let preventivoCliente = false;
+let bustaScheda = null;
+let attesaScheda = false;
+let consegnaManuale = null;
+
+// scartoGiorni è quanti giorni il giorno del giro viene dopo il giorno fisso (negativo se prima).
+const scartoGiorni = () => Math.round((Date.parse(giornoRoma(0)) - Date.parse(GIORNO_FISSO_ISO)) / 86400000);
+
+// fissaGiorni sposta sul giorno fisso le date vicine al giorno del giro (al più 60 giorni prima o dopo), nei testi e nei
+// campi data degli elementi del selettore: la data di oggi diventa GIORNO_FISSO, le altre tengono la loro distanza (una
+// consegna fra dieci giorni resta dieci giorni dopo), l'ora attaccata a una data spostata diventa ORA_FISSA. Le date
+// lontane, come quelle fisse dei dati sintetici (06/01/2026), restano come sono. Riconosce gg/mm/aaaa (con « hh:mm» o
+// « hh:mm:ss») e aaaa-mm-gg.
+async function fissaGiorni(page, sel) {
+  await page.evaluate(([s, scarto, ora]) => {
+    const giorno = 86400000;
+    const due = n => String(n).padStart(2, '0');
+    const sposta = (a, m, g) => {
+      const t = Date.UTC(a, m - 1, g);
+      const oggi = Date.now() - (Date.now() % giorno); // basta il giorno: il confronto è a ±60
+      if (Math.abs(t - oggi) > 61 * giorno) return null;
+      const d = new Date(t - scarto * giorno);
+      return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()];
+    };
+    const testo = v => v
+      .replace(/\b(\d{2})\/(\d{2})\/(\d{4})( \d{2}:\d{2}(:\d{2})?)?/g, (tutto, g, m, a, o, sec) => {
+        const n = sposta(+a, +m, +g);
+        return n ? `${due(n[2])}/${due(n[1])}/${n[0]}${o ? ' ' + ora + (sec ? ':00' : '') : ''}` : tutto;
+      })
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (tutto, a, m, g) => {
+        const n = sposta(+a, +m, +g);
+        return n ? `${n[0]}-${due(n[1])}-${due(n[2])}` : tutto;
+      });
+    for (const el of document.querySelectorAll(s)) {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const t = testo(n.textContent);
+        if (t !== n.textContent) n.textContent = t;
+      }
+      for (const i of el.querySelectorAll('input[type=date]')) if (i.value) i.value = testo(i.value);
+    }
+  }, [sel, scartoGiorni(), ORA_FISSA]);
+}
+
+// preparaBustaScheda salva la busta del manuale sul Go del confronto (consegna fra dieci giorni) e ne dà l'id. Una volta.
+async function preparaBustaScheda(page, base) {
+  if (bustaScheda) return bustaScheda;
+  bustaScheda = await bustaNuova(page, base, {...BUSTA_MANUALE, consegna: giornoRoma(-10)});
+  return bustaScheda;
+}
+
+// preparaPreventivoCliente porta in «Preventivo» la busta del manuale del Go con l'indirizzo pubblico (salvata da
+// nuova-salvata, che deve girare prima) e ne dà l'id. Una volta.
+async function preparaPreventivoCliente(page, base) {
+  if (!tokenCliente) throw new Error('manca la busta del manuale con il link (ricetta nuova-salvata)');
+  const id = await apriDaCodice(page, base, BUSTA_MANUALE.codice);
+  if (!preventivoCliente) {
+    await page.locator('#transition_status').selectOption('preventivo');
+    await page.locator('#repair-status-form button').click();
+    await page.locator('.flash-info', {hasText: 'Stato aggiornato.'}).waitFor();
+    preventivoCliente = true;
+  }
+  return id;
+}
+
+// preparaConsegna crea due buste del manuale sul Go del confronto, apre una consegna per «Incastonatore Sintetico» e ce
+// le mette (scrivendo il codice, come la pistola), senza confermarla: dà il percorso della consegna. Una volta.
+async function preparaConsegna(page, base) {
+  if (consegnaManuale) return consegnaManuale;
+  const codici = [];
+  for (const descrizione of ['Anello con zaffiro da incastonare di nuovo', 'Orecchini con due pietre da fissare']) {
+    const codice = `RIP-2026-${String(etichettaManuale++).padStart(4, '0')}`;
+    await bustaNuova(page, base, {cliente: 'Cliente del manuale', descrizione, codice});
+    codici.push(codice);
+  }
+  await vai(page, base, '/handovers');
+  const scelta = await page.locator('#handover-artisan-id option', {hasText: 'Incastonatore Sintetico'}).first().getAttribute('value');
+  await page.locator('#handover-artisan-id').selectOption(scelta);
+  await Promise.all([page.waitForURL(u => /^\/handovers\/\d+$/.test(u.pathname)), page.locator('#new-handover-form button[type=submit]').click()]);
+  await page.waitForLoadState('load');
+  const percorso = new URL(page.url()).pathname;
+  for (const [i, codice] of codici.entries()) {
+    await page.locator('#handover-bag-number').fill(codice);
+    await page.locator('#handover-add-form button[type=submit]').click();
+    await page.waitForFunction(x => (document.getElementById('handover-bag-count') || {}).textContent === x, String(i + 1));
+  }
+  consegnaManuale = percorso;
+  return percorso;
 }
 
 // --- ricette --------------------------------------------------------------------------------
@@ -1143,6 +1273,184 @@ const RICETTE = {
     await vai(page, base, '/');
     await immaginiCaricate(page, 'header.navbar img');
   },
+  // --- capitolo 01, la nuova busta (slice 194) ---
+  // Il modulo aperto e compilato con la busta del manuale, prima di «Genera busta» (le date scritte fisse): non salva.
+  'nuova-modulo': async (page, {base}) => {
+    await compilaNuova(page, base, {...BUSTA_MANUALE, codice: '0145/26', ricevuta: GIORNO_FISSO_ISO, consegna: '2026-03-25'});
+  },
+  // «Genera busta» con l'etichetta vuota: l'avviso «⚠ Manca il codice QR…» e «Genera busta senza QR». Non salva.
+  'nuova-senza-etichetta': async (page, {base}) => {
+    await compilaNuova(page, base, {...BUSTA_MANUALE, codice: ''});
+    await page.locator('#new-repair-form button[type=submit]').click();
+    await page.locator('#intake-qr-warning').waitFor();
+    await page.locator('#manual-intake').evaluate(d => { d.open = true; });
+  },
+  // «Genera busta» con l'etichetta 0047/26 della 26/26 dei dati sintetici, ancora aperta: l'avviso delle gemelle. Non salva.
+  'nuova-etichetta-usata': async (page, {base}) => {
+    await compilaNuova(page, base, {...BUSTA_MANUALE, codice: '0047/26'});
+    await page.locator('#new-repair-form button[type=submit]').click();
+    await page.locator('#intake-qr-twins').waitFor();
+    await page.locator('#manual-intake').evaluate(d => { d.open = true; });
+  },
+  // «Genera busta» senza foto: la domanda «Questa riparazione non ha foto…». Qui il POST parte com'è, senza il
+  // «Salva senza foto» che il contesto aggiunge a ogni busta nuova (senzaFotoGiaDetto): la rotta della pagina viene prima
+  // di quella del contesto. Non salva.
+  'nuova-senza-foto': async (page, {base}) => {
+    await page.route(u => u.origin === base && u.pathname === '/nuova', route => route.continue());
+    await compilaNuova(page, base, BUSTA_MANUALE);
+    await page.locator('#new-repair-form button[type=submit]').click();
+    await page.locator('#intake-no-photos').waitFor();
+    await page.locator('#manual-intake').evaluate(d => { d.open = true; });
+  },
+  // Sul Go con l'indirizzo pubblico: la busta del manuale salvata, la lista con «Busta 0145/26 salvata» e il link del
+  // cliente mostrato una volta, riscritto con LINK_CLIENTE (il token vero resta in tokenCliente). Cambia i dati: una volta.
+  'nuova-salvata': async (page, {base}) => {
+    if (tokenCliente) throw new Error('la busta del manuale con il link è già salvata');
+    await compilaNuova(page, base, {...BUSTA_MANUALE, consegna: giornoRoma(-10)});
+    await page.locator('#new-repair-form button[type=submit]').click();
+    await page.locator('.flash-info', {hasText: 'salvata'}).first().waitFor();
+    const riga = page.locator('#public-link');
+    await riga.waitFor();
+    const m = (await riga.textContent()).trim().match(/\/r\/([A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error('link del cliente di forma diversa');
+    tokenCliente = m[1];
+    await riga.evaluate((p, link) => { p.textContent = link; }, LINK_CLIENTE);
+  },
+  // --- capitolo 02, la scheda della busta (slice 194) ---
+  // Il titolo della 23/26 con l'avviso della stessa etichetta sulla 24/26, ancora aperta (date spostate sul giorno fisso).
+  'scheda-gemelle': async (page, {base, busta}) => {
+    await vai(page, base, `/repairs/${busta}`);
+    await page.locator('#repair-label-twins-open').waitFor();
+    await fissaGiorni(page, '#repair-label-twins');
+  },
+  // Il riquadro «🤝 Preventivo» della 9/26 dei dati sintetici, confermato dal cliente (date spostate sul giorno fisso).
+  'scheda-preventivo': async (page, {base, busta}) => {
+    await vai(page, base, `/repairs/${busta}`);
+    await page.locator('#repair-quote-approved').waitFor();
+    await fissaGiorni(page, '#repair-quote');
+  },
+  // «Riapri la busta» della 37/26 dei dati sintetici, consegnata (solo la vista: non si preme).
+  'scheda-riapri': async (page, {base, busta}) => {
+    await vai(page, base, `/repairs/${busta}`);
+    await page.locator('#repair-reopen-form').waitFor();
+  },
+  // La scheda della busta del manuale appena salvata sul Go del confronto: titolo, «Dati riparazione», azioni e «Cambia
+  // stato». Salva la busta (una volta); ricezione oggi e consegna fra dieci giorni diventano 15/03 e 25/03/2026.
+  'scheda-dati': async (page, {base}) => {
+    const id = await preparaBustaScheda(page, base);
+    await vai(page, base, `/repairs/${id}`);
+    await page.locator('#repair-status-form').waitFor();
+    await fissaGiorni(page, '#repair-detail');
+  },
+  // «Modifica riparazione» della busta del manuale, aperta e non salvata (date spostate sul giorno fisso).
+  'scheda-modifica': async (page, {base}) => {
+    const id = await preparaBustaScheda(page, base);
+    await vai(page, base, `/repairs/${id}?modifica=1`);
+    await page.locator('#save-repair').waitFor();
+    await fissaGiorni(page, '#repair-form');
+  },
+  // «⏳ Metti in attesa» con un motivo sulla busta del manuale: il riquadro «⏳ In attesa risposta cliente». Cambia i dati:
+  // una volta, dopo scheda-dati e scheda-modifica.
+  'scheda-attesa': async (page, {base}) => {
+    const id = await preparaBustaScheda(page, base);
+    await vai(page, base, `/repairs/${id}`);
+    if (!attesaScheda) {
+      await page.locator('#repair-waiting-control summary').click();
+      await page.locator('#waiting_motivo').fill('Quale zaffiro preferisce: più chiaro o più scuro?');
+      await page.locator('#repair-waiting-form button[type=submit]').click();
+      await page.locator('.flash-info', {hasText: 'attesa'}).first().waitFor();
+      attesaScheda = true;
+    }
+    await page.locator('#repair-waiting').waitFor();
+    await fissaGiorni(page, '#repair-waiting');
+  },
+  // --- capitolo 08, gli artigiani (slice 194) ---
+  // «Anagrafiche», riquadro «Artigiani» con i due artigiani dei dati sintetici.
+  'artigiani-anagrafica': async (page, {base}) => {
+    await vai(page, base, '/settings/anagrafiche');
+    await page.locator('#new-artisan-form').waitFor();
+  },
+  // La 4/26 dei dati sintetici, fuori bottega da «Laboratorio Sintetico»: «✓ Segna rientrata» aperto, esito «Fatto» e
+  // una nota scritta, prima di «Conferma rientro» (non si preme).
+  'rientro-modulo': async (page, {base, busta}) => {
+    await vai(page, base, `/repairs/${busta}`);
+    await page.locator('#return-from-artisan').click();
+    await page.locator('#repair-return-form').waitFor({state: 'visible'});
+    await page.locator('#return_note_artigiano').fill('Pietra fissata di nuovo, griffe ripassate.');
+  },
+  // «⏰ Solleciti pendenti» così com'è: i giorni fuori si contano dal giorno fisso, come le date delle altre figure.
+  'solleciti-pendenti': async (page, {base}) => {
+    await vai(page, base, '/handovers/reminders');
+    await page.locator('.solleciti-buste li').first().waitFor();
+    await page.locator('.solleciti-buste .sotto-in-linea').evaluateAll((righe, scarto) => {
+      for (const r of righe) r.textContent = r.textContent.replace(/^(\d+)gg$/, (_, n) => `${Number(n) - scarto}gg`);
+    }, scartoGiorni());
+    await fissaGiorni(page, 'main');
+  },
+  // La pagina dell'artigiano della 4/26, dal vecchio link firmato dei dati sintetici (sul telefono, come la apre
+  // l'artigiano); le miniature caricate subito.
+  'pagina-artigiano': async (page, {base}) => {
+    await vai(page, base, LINK_ARTIGIANO_SINTETICO);
+    await page.locator('#artisan-status').waitFor();
+    if (await page.locator('#artisan-photos ul img').count()) {
+      await page.evaluate(() => document.querySelectorAll('#artisan-photos ul img').forEach(i => { i.loading = 'eager'; }));
+      await immaginiCaricate(page, '#artisan-photos ul img');
+    }
+  },
+  // La consegna del manuale in raccolta, sul telefono: due buste, «👁 Anteprima», «📤 Condividi» e le due conferme (non si
+  // premono). La prepara qui (cambia i dati: due buste e una consegna, una volta); apertura spostata sul giorno fisso.
+  'consegna-raccolta': async (page, {base}) => {
+    const percorso = await preparaConsegna(page, base);
+    await vai(page, base, percorso);
+    await page.locator('#handover-confirm').waitFor();
+    await fissaGiorni(page, 'main');
+  },
+  // «📋 Storico consegne» con la consegna del manuale in raccolta e quella dei dati sintetici del 06/01/2026, in corso.
+  'storico-consegne': async (page, {base}) => {
+    await preparaConsegna(page, base);
+    await vai(page, base, '/handovers/history');
+    await page.locator('#handover-history-list li').first().waitFor();
+    await fissaGiorni(page, '#handover-history-list');
+  },
+  // --- capitolo 07, i messaggi (slice 194) ---
+  // Impostazioni → «Messaggi WhatsApp», il riquadro «Pronta — con link» così com'è.
+  'testi-pronta': async (page, {base}) => {
+    await vai(page, base, '/settings/templates');
+    await page.locator('#template-section-wa_pronta').waitFor();
+  },
+  // Sul Go con l'indirizzo pubblico: la busta del manuale portata in «Preventivo» (una volta) e il riquadro dell'avviso
+  // WhatsApp aperto come pagina (/repairs/<id>/avviso), con il testo del preventivo. Non si preme «Invia».
+  'avviso-preventivo': async (page, {base}) => {
+    const id = await preparaPreventivoCliente(page, base);
+    await vai(page, base, `/repairs/${id}/avviso`);
+    await page.locator('#notice-body').waitFor();
+  },
+  // La pagina del cliente della busta del manuale (dal token vero, mai nella foto): testata, stato e «📲 Vuoi essere
+  // avvisato in tempo reale?» (Telegram acceso su questo Go).
+  'pagina-cliente': async (page, {base}) => {
+    await preparaPreventivoCliente(page, base);
+    await vai(page, base, `/r/${tokenCliente}`);
+    await page.locator('#public-telegram').waitFor();
+  },
+  // La stessa pagina, il riquadro «Approva il preventivo» con i due pulsanti (non si premono).
+  'pagina-cliente-preventivo': async (page, {base}) => {
+    await preparaPreventivoCliente(page, base);
+    await vai(page, base, `/r/${tokenCliente}`);
+    await page.locator('#public-quote-approve').waitFor();
+  },
+  // Impostazioni → «Provider», riquadro «Telegram» del Go con Telegram acceso (bot e chat del banco, token mai mostrato).
+  'provider-telegram': async (page, {base}) => {
+    await vai(page, base, '/settings/providers');
+    await page.locator('#telegram-bot-username').waitFor();
+    await fissaGiorni(page, '#telegram-card');
+  },
+  // Impostazioni → «Promemoria», il modulo (senza lo storico, che dipende dal giorno del giro), sul Go con Telegram dove
+  // ritardi e solleciti sono accesi.
+  'promemoria-pagina': async (page, {base}) => {
+    await vai(page, base, '/settings/promemoria');
+    await page.locator('#jobs-form').waitFor();
+    await fissaGiorni(page, '#jobs-form');
+  },
   // «Termina tutte le sessioni» con la domanda accettata: la pagina di accesso con «Sessioni terminate…». Chiude tutte le
   // sessioni del Go del confronto: per ultima.
   'sessioni-terminate': async (page, {base}) => {
@@ -1159,11 +1467,13 @@ const RICETTE = {
 const CON_FOTOCAMERE = new Set(['fotocamera']);
 
 // Le ricette che girano sul Go con l'indirizzo pubblico ($GO_TELEGRAM_URL), con il loro accesso: le vendite del
-// capitolo 13 (senza indirizzo_pubblico il Go non emette, D-145).
+// capitolo 13 (senza indirizzo_pubblico il Go non emette, D-145), l'invito del capitolo 14, il link del cliente del
+// capitolo 01 e i messaggi del capitolo 07 (link del cliente e Telegram acceso, slice 194).
 const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-foto-modulo', 'vendita-emessa',
   'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino',
   'garanzia-valida', 'garanzia-sostituita', 'garanzia-terminata', 'garanzia-chiusa', 'garanzia-rifiuto',
-  'utenti-invito', 'invito-pagina']);
+  'utenti-invito', 'invito-pagina',
+  'nuova-salvata', 'avviso-preventivo', 'pagina-cliente', 'pagina-cliente-preventivo', 'provider-telegram', 'promemoria-pagina']);
 
 // --- giro -----------------------------------------------------------------------------------
 
@@ -1198,7 +1508,7 @@ async function main() {
       } catch (e) {
         errori++;
         console.log('ERRORE', s.file, `(${s.ricetta})`, e && e.name, String(e && e.message || e).split('\n')[0].replace(/https:\/\/[^\s/]+/g, '<app>')
-          .replace(/\/w\/[A-Za-z0-9_-]{43}/g, '/w/<token>').replace(/\/(invito|reset)\/[A-Za-z0-9_-]+/g, '/$1/<token>'));
+          .replace(/\/w\/[A-Za-z0-9_-]{43}/g, '/w/<token>').replace(/\/r\/[A-Za-z0-9_-]+/g, '/r/<token>').replace(/\/(invito|reset)\/[A-Za-z0-9_-]+/g, '/$1/<token>'));
       } finally {
         await ctx.close().catch(() => {});
       }

@@ -80,6 +80,11 @@ Sotto ci sono, nell'ordine:
 
 La pagina non mostra mai il nome né il telefono del cliente.
 
+![La pagina del cliente sul telefono: testata, stato e riquadro Telegram](img/07-pagina-cliente-telefono.png)
+
+*Figura 7.1 — La pagina del cliente sul telefono: il nome del negozio, «La tua riparazione» con il numero della busta,
+«Stato attuale» e il riquadro «📲 Vuoi essere avvisato in tempo reale?» (c'è con Telegram acceso).*
+
 Le date sono scritte come sulla ricevuta, per esempio «05/11/2026». Una consegna scritta a parole nella busta, per
 esempio «fine mese», resta scritta così.
 
@@ -114,6 +119,11 @@ l'importo e due scelte:
 - **«✗ Non procedo»**: la pagina chiede «Confermi di NON voler procedere con la riparazione?», con un motivo
   facoltativo (al massimo 300 caratteri), e «✗ Confermo: non procedo» o «Annulla». Il rifiuto **non cambia lo
   stato** della busta: decide il negozio.
+
+![Il riquadro «Approva il preventivo» con i due pulsanti](img/07-preventivo-cliente-telefono.png)
+
+*Figura 7.2 — Sulla pagina del cliente, «Approva il preventivo» con l'importo, «✓ Confermo il preventivo» e «✗ Non
+procedo».*
 
 Se la busta è in «Preventivo» ma l'importo non c'è ancora, la pagina dice «ℹ️ Preventivo in corso di definizione»
 e non ci sono pulsanti.
@@ -226,6 +236,11 @@ Il riquadro dell'avviso si apre da tre punti:
 Il riquadro ha un titolo («📲 Avvisa il cliente», «📲 Avvisa l'oreficeria» o, per una busta pronta da avvisare, «📲
 Avviso di ritiro»), il numero «Busta 0045/26», la riga «WhatsApp» con il numero di telefono, il messaggio già scritto
 in «Messaggio (puoi correggerlo)» e i pulsanti «Invia» e «Annulla».
+
+![Il riquadro «Avvisa il cliente» con il messaggio del preventivo](img/07-avviso-whatsapp-telefono.png)
+
+*Figura 7.3 — Il riquadro dell'avviso su WhatsApp di una busta in «Preventivo», sul telefono: il titolo, la busta, il
+numero di telefono, il messaggio da correggere, «Invia» e «Annulla».*
 
 Aprire il riquadro e chiuderlo con «Annulla», con Esc o con un tocco fuori non registra niente.
 
@@ -343,6 +358,11 @@ tre parti: i messaggi WhatsApp, le notifiche Telegram al cliente e gli avvisi em
 Ogni riquadro è un tipo di messaggio, con il suo nome, i **segnaposto** che il testo può usare, la casella del testo,
 «Salva il testo», «Ripristina predefinito» e un'anteprima con dati inventati. I segnaposto sono le parole fra
 graffe, per esempio «{nome}» o «{numero}»: GestRip le sostituisce con i dati della busta.
+
+![Il riquadro del testo «Pronta — con link» nella pagina «Testi dei messaggi»](img/07-testi-desktop.png)
+
+*Figura 7.4 — Il riquadro del testo «Pronta — con link»: i segnaposto, la casella del testo, «Salva il testo»,
+«Ripristina predefinito» e l'anteprima con dati inventati.*
 
 I testi WhatsApp sono:
 
@@ -724,6 +744,11 @@ acceso.
 
 Dopo l'import l'invio Telegram è spento.
 
+![Il riquadro «Telegram» della pagina «Provider di invio»](img/07-provider-telegram-desktop.png)
+
+*Figura 7.5 — Il riquadro «Telegram» configurato: il token che non si rivede, la chat del negozio, «✈ Invia messaggio
+di prova», il nome del bot, le notifiche ai clienti accese e l'invio acceso (bot e chat di prova).*
+
 ### La coda uscente
 
 Il riquadro **«Coda uscente»**, con «↻ Aggiorna», mostra le email e i messaggi Telegram con il loro stato:
@@ -835,6 +860,11 @@ dice «Scegli almeno un giorno di apertura.».
 
 **«Salva cadenze e soglie»** salva tutto e la pagina dice «Impostazioni salvate.». Se un campo non è valido, l'avviso è
 sotto il campo e non si salva niente.
+
+![La pagina «Promemoria e job»: i tre promemoria e i giorni di apertura](img/07-promemoria-desktop.png)
+
+*Figura 7.6 — I tre promemoria, ognuno con la frase, «Ultima esecuzione», «Attivo», l'ora e la soglia, poi i giorni di
+apertura e «Salva cadenze e soglie». Lo storico delle esecuzioni sta più sotto.*
 
 **«▶ Esegui adesso»** fa partire subito un promemoria, anche in un giorno chiuso. La pagina dice «Job eseguito.» e
 l'esito si legge nello storico. Il briefing ha il pulsante solo con Telegram attivo. Un promemoria spento, eseguito a

@@ -5173,6 +5173,19 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   stanno in fondo all'elenco, dopo tutte le altre: `negozio-logo` (carica un logo inventato), `negozio-colori` (salva i
   colori della barra), `barra-telefono` (li fotografa) e, per ultima, `sessioni-terminate` (chiude tutte le sessioni).
   Nei messaggi d'errore `/invito/<token>` e `/reset/<token>`.
+- **Busta, scheda, messaggi e artigiani (capitoli 01, 02, 07, 08, slice 194):** 23 voci fra `barra-telefono` e
+  `sessioni-terminate`, che resta l'ultima: aprire la 9/26 o la 23/26 segna lette le loro notifiche e cambierebbe la
+  campanella della figura 14.7, e tutte le figure nuove sono ritagli senza la barra (dopo `negozio-colori`). Aiuti nuovi:
+  `compilaNuova` (scrive «Nuova riparazione» senza salvare; `bustaNuova` ora la usa e accetta telefono, note, preventivo,
+  consegna e un codice scelto), `apriDaCodice` (la scheda dal codice dell'etichetta) e `fissaGiorni`, che sposta sul
+  giorno fisso le date a ±60 giorni dal giro (gg/mm/aaaa, aaaa-mm-gg, anche nei campi data) tenendo le distanze e lascia
+  com'erano quelle fisse dei dati sintetici (06/01/2026); i giorni dei solleciti si contano dallo stesso giorno fisso.
+  Gli avvisi di «Genera busta» non salvano; `nuova-senza-foto` manda il POST senza il `senza_foto` del contesto (rotta
+  della pagina, che viene prima). Sul Go con l'indirizzo pubblico (`SUL_GO_CON_INDIRIZZO`) la busta del manuale
+  0145/26 si salva una volta (`nuova-salvata`, il link si riscrive con `LINK_CLIENTE`, il token resta nello script) e
+  le ricette 07 la portano in «Preventivo» per l'avviso WhatsApp e la pagina del cliente; provider e promemoria si
+  fotografano lì perché Telegram è acceso. La pagina dell'artigiano usa il vecchio link firmato della 4/26 dei dati
+  sintetici. Nei messaggi d'errore anche `/r/<token>`.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.

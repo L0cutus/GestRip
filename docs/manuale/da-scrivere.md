@@ -109,5 +109,3 @@ Dalla slice 192 (capitoli 01 e 02), righe e note non passate nei capitoli:
 - Slice 055a, il contatore dei numeri interni rimasto indietro (dati vecchi): «Genera busta» passa da solo al primo
   numero libero, e «Numero busta già esistente.» resta solo se anche quel numero è occupato, un caso che con un solo
   programma che scrive non succede. Il capitolo 01 dice solo che il numero interno lo dà GestRip.
-- Slice 133, la schermata della domanda «Questa riparazione non ha foto…»: è una figura, arriva con le figure dei
-  capitoli 01 e 02 (slice 194).
