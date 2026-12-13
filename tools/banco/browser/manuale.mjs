@@ -22,6 +22,9 @@
 // stanno in fondo all'elenco; fra barra-telefono e sessioni-terminate (l'ultima) stanno le ricette dei capitoli 01, 02,
 // 07 e 08 (slice 194), che cambiano dati che le figure prima non guardano più. Lì il link del cliente si riscrive come
 // gli altri, e le date del giorno del giro si spostano sul giorno fisso (fissaGiorni).
+// Dalla slice 196 le figure dei capitoli 11 e 12 che i due Go del banco non sanno mostrare girano su due Go in più che
+// banco manuale accende solo per questo giro (SUL_GO_BACKUP e SUL_GO_ISOLATO, tools/banco/gomanuale.go), e i due passi
+// della copia remota sul Go del confronto parlano con il server SFTP finto (SFTP_FINTO).
 import {constants} from 'node:fs';
 import {open, readFile} from 'node:fs/promises';
 import {deflateSync, crc32} from 'node:zlib';
@@ -121,7 +124,12 @@ async function contesto(browser, base, vista, cred) {
     ? route.fallback(senzaFotoGiaDetto(route.request())) : route.abort()));
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
-  await page.goto(`${base}/login`);
+  // I Go delle schermate dei capitoli 11 e 12 (slice 196) partono con banco manuale: finché non rispondono, Caddy dà 502.
+  for (let i = 0; ; i++) {
+    const r = await page.goto(`${base}/login`);
+    if (!r || r.status() < 500 || i >= 30) break;
+    await attendi(1000);
+  }
   await page.locator('[name="user[email]"]').fill(cred.email);
   await page.locator('[name="user[password]"]').fill(cred.password);
   await page.locator('form[action="/login"] button').click();
@@ -718,6 +726,28 @@ async function preparaConsegna(page, base) {
 // --- ricette --------------------------------------------------------------------------------
 // Ognuna riceve la pagina già entrata e prepara quello che la schermata mostra.
 
+// Il server SFTP finto dei due passi della copia remota (slice 196, tools/banco/sftpfinto.go): nome sulla rete interna
+// del banco, porta della Storage Box, sottoaccount e cartella inventati.
+const SFTP_FINTO = {host: 'sftp.esempio.invalid', porta: '23', utente: 'u000000-sub1', cartella: 'backup'};
+// CHIAVE_PC_INVENTATA è la riga scritta al posto della chiave pubblica del PC, che nasce nuova a ogni giro.
+const CHIAVE_PC_INVENTATA = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChiaveInventataDelManualeNonVera0000000000 gestrip-apparecchio';
+
+// improntaSFTPFinto fa il primo passo della copia remota verso il server finto e aspetta l'impronta mostrata.
+async function improntaSFTPFinto(page, base) {
+  await vai(page, base, '/settings/backup');
+  if (await page.locator('#backup-remote-key-button').count()) {
+    await page.locator('#backup-remote-key-button').click();
+    await page.locator('#backup-remote-pubkey').waitFor();
+  }
+  await page.locator('#backup-remote-form').waitFor();
+  await page.locator('#backup-remote-host').fill(SFTP_FINTO.host);
+  await page.locator('#backup-remote-port').fill(SFTP_FINTO.porta);
+  await page.locator('#backup-remote-user').fill(SFTP_FINTO.utente);
+  await page.locator('#backup-remote-dir').fill(SFTP_FINTO.cartella);
+  await page.locator('#backup-remote-form-button').click();
+  await page.locator('#backup-remote-seen-fingerprint').waitFor({timeout: 90000});
+}
+
 const RICETTE = {
   // La scheda della busta così com'è.
   scheda: async (page, {base, busta}) => {
@@ -997,9 +1027,10 @@ const RICETTE = {
     await page.locator('#repair-training-exclude').waitFor();
   },
   // --- capitolo 11, il backup (slice 132) ---
-  // Il Go del banco non ha il file dell'apparecchio (niente chiavetta) e gira senza lavori automatici: la pagina
-  // dice «non configurata» e il riquadro rosso tace. Niente server SFTP: si fotografa solo il primo passo della copia
-  // remota. La copia isolata e la conferma vorrebbero un ripristino vero: restano a parole nel capitolo.
+  // Il Go del confronto non ha il file dell'apparecchio (niente chiavetta) e gira senza lavori automatici: la pagina
+  // dice «non configurata» e il riquadro rosso tace. Dalla slice 196 i due passi della copia remota si fanno lì con il
+  // server SFTP finto (sftp.esempio.invalid, acceso da banco manuale), il riquadro rosso sul Go dei backup (la chiavetta
+  // configurata che manca, SUL_GO_BACKUP) e la copia isolata su un ripristino vero (SUL_GO_ISOLATO): gomanuale.go.
   // La pagina Impostazioni → Backup così com'è (il ritaglio salta la nota dei lavori spenti, solo del banco).
   'backup-pagina': async (page, {base}) => {
     await vai(page, base, '/settings/backup');
@@ -1021,20 +1052,83 @@ const RICETTE = {
       await page.locator('#backup-remote-key-button').click();
     }
     await page.locator('#backup-remote-pubkey').waitFor();
-    await page.locator('#backup-remote-pubkey').evaluate(el => {
-      el.value = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChiaveInventataDelManualeNonVera0000000000 gestrip-apparecchio';
-    });
+    await page.locator('#backup-remote-pubkey').evaluate((el, k) => {
+      el.value = k;
+    }, CHIAVE_PC_INVENTATA);
+  },
+  // Il primo passo della copia remota sul server SFTP finto (slice 196): l'impronta mostrata, il modulo della conferma.
+  // L'impronta è sempre la stessa (la chiave del server finto è fissa).
+  'copia-remota-impronta': async (page, {base}) => {
+    await improntaSFTPFinto(page, base);
+  },
+  // Il secondo passo: l'impronta riscritta e «Prova collegamento e salva»; la sezione mostra la configurazione salvata
+  // (cambia i dati del Go del confronto: dopo, la copia remota è configurata). La chiave del PC si scrive inventata
+  // come nella figura 11.3.
+  'copia-remota-salvata': async (page, {base}) => {
+    await improntaSFTPFinto(page, base);
+    const impronta = (await page.locator('#backup-remote-seen-fingerprint').innerText()).trim();
+    await page.locator('#backup-remote-fingerprint').fill(impronta);
+    await page.locator('#backup-remote-confirm-button').click();
+    await page.locator('#backup-remote-saved').waitFor({timeout: 90000});
+    await page.locator('#backup-remote-pubkey').evaluate((el, k) => { el.value = k; }, CHIAVE_PC_INVENTATA);
+  },
+  // Il riquadro rosso del titolare sul Go dei backup (SUL_GO_BACKUP): la chiavetta configurata non c'è.
+  'backup-riquadro': async (page, {base}) => {
+    await vai(page, base, '/');
+    await page.locator('#backup-alarm li').first().waitFor();
+  },
+  // Il riquadro giallo della copia isolata (SUL_GO_ISOLATO), sulla lista.
+  'copia-isolata': async (page, {base}) => {
+    await vai(page, base, '/');
+    await page.locator('#isolated-copy').waitFor();
+  },
+  // La pagina «Conferma del ripristino» della copia isolata: avviso, archivio e ore (scritti fissi: cambiano a ogni giro),
+  // cosa si riaccende. I messaggi in coda e la parola restano fuori dal ritaglio.
+  'ripristino-conferma': async (page, {base}) => {
+    await vai(page, base, '/settings/backup/ripristino');
+    await page.locator('#restore-status').waitFor();
+    await page.evaluate(([giorno, ora]) => {
+      const a = document.querySelector('#restore-archive');
+      a.textContent = a.textContent.replace(/\d{8}T\d{6}Z/, '20260315T013000Z');
+      document.querySelector('#restore-captured').textContent = `${giorno} 02:30`;
+      document.querySelector('#restore-restored').textContent = `${giorno} ${ora}`;
+    }, [GIORNO_FISSO, ORA_FISSA]);
   },
   // --- capitolo 12, il cestino e la conservazione delle foto (slice 146) ---
-  // Il banco non ha la chiavetta né i lavori automatici: niente riga a finestra scaduta con «Elimina definitivamente» e
-  // niente avvisi della conservazione nel registro (restano a parole nel capitolo). Le domande di conferma sono finestre
-  // del browser: non si fotografano.
+  // Sul Go del confronto la busta buttata ha tutti i giorni della finestra e la conservazione non scrive avvisi: dalla
+  // slice 196 la riga a finestra scaduta e l'avviso della conservazione stanno sul Go dei backup (SUL_GO_BACKUP), dove
+  // banco manuale li ha preparati con le funzioni del programma (gomanuale.go). Le domande di conferma sono finestre del
+  // browser: non si fotografano.
   // La pagina «🗑 Cestino» con la busta del manuale appena buttata; «cestinato il» con l'ora scritta fissa.
   'cestino-pagina': async (page, {base}) => {
     const id = await preparaCestino(page, base);
     await vai(page, base, '/cestino');
     await page.locator(`#trash-repair-${id}`).waitFor();
     await fissaOra(page, 'main');
+  },
+  // Sul Go dei backup: la busta nel cestino da 45 giorni, «Finestra scaduta» ed «Elimina definitivamente»; il clic (la
+  // domanda si accetta) è rifiutato perché non c'è un backup verificato. «cestinato il» spostato sul giorno fisso.
+  'cestino-scaduta': async (page, {base}) => {
+    await vai(page, base, '/cestino');
+    const riga = page.locator('li.cestino-voce', {has: page.locator('.cestino-scaduta')}).first();
+    await riga.locator('[id^="purge-repair-"]').waitFor();
+    page.once('dialog', d => d.accept());
+    await riga.locator('[id^="purge-repair-"]').click();
+    await page.locator('.flash-errore', {hasText: 'Serve un backup verificato dopo il cestinamento.'}).waitFor();
+    await page.locator('li.cestino-voce .cestino-scaduta').first().waitFor();
+    await fissaGiorni(page, 'main');
+  },
+  // Sul Go dei backup: il registro attività con l'attore della conservazione («retention»), con l'avviso della D-130.
+  // L'ora (con i secondi) si scrive fissa.
+  'registro-conservazione': async (page, {base}) => {
+    await vai(page, base, '/audit?actor=retention');
+    await page.locator('#audit-table tbody tr').first().waitFor();
+    await page.locator('#audit-table').evaluate((el, fisso) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        n.textContent = n.textContent.replace(/\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}/g, fisso);
+      }
+    }, `${GIORNO_FISSO} 03:10:00`);
   },
   // Impostazioni → «Cestino» così com'è (30 giorni se nessuno li ha cambiati).
   'cestino-durata': async (page, {base}) => {
@@ -1475,11 +1569,19 @@ const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-
   'utenti-invito', 'invito-pagina',
   'nuova-salvata', 'avviso-preventivo', 'pagina-cliente', 'pagina-cliente-preventivo', 'provider-telegram', 'promemoria-pagina']);
 
+// Le ricette dei due Go delle schermate dei capitoli 11 e 12 (slice 196, tools/banco/gomanuale.go), accesi da banco
+// manuale solo per questo giro: il Go dei backup ($GO_BACKUP_URL: la chiavetta configurata che manca, la busta nel cestino
+// da 45 giorni, l'avviso della conservazione) e la copia isolata ($GO_ISOLATA_URL: un ripristino vero).
+const SUL_GO_BACKUP = new Set(['backup-riquadro', 'cestino-scaduta', 'registro-conservazione']);
+const SUL_GO_ISOLATO = new Set(['copia-isolata', 'ripristino-conferma']);
+
 // --- giro -----------------------------------------------------------------------------------
 
 async function main() {
   const goConfronto = origine(process.env.GO_URL);
   const goConIndirizzo = origine(process.env.GO_TELEGRAM_URL);
+  const goBackup = origine(process.env.GO_BACKUP_URL);
+  const goIsolato = origine(process.env.GO_ISOLATA_URL);
   const elenco = JSON.parse(await readFile(process.env.SCHERMATE, 'utf8')).schermate;
   for (const s of elenco) if (!RICETTE[s.ricetta]) throw new Error(`ricetta sconosciuta: ${s.ricetta}`);
   const cred = {email: await filePrivato('/banco/cred/email'), password: await filePrivato('/banco/cred/password')};
@@ -1494,7 +1596,8 @@ async function main() {
         browserCamere = await chromium.launch({headless: true, chromiumSandbox: true, args: ['--lang=it-IT',
           '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream']});
       }
-      const base = SUL_GO_CON_INDIRIZZO.has(s.ricetta) ? goConIndirizzo : goConfronto;
+      const base = SUL_GO_CON_INDIRIZZO.has(s.ricetta) ? goConIndirizzo : SUL_GO_BACKUP.has(s.ricetta) ? goBackup
+        : SUL_GO_ISOLATO.has(s.ricetta) ? goIsolato : goConfronto;
       const {ctx, page} = await contesto(camere ? browserCamere : browser, base, s.vista, cred);
       if (camere) await ctx.grantPermissions(['camera'], {origin: base});
       try {

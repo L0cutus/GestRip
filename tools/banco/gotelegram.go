@@ -165,11 +165,14 @@ func comandoGoTelegram(n nomi, gestrip string) []string {
 		"-comandi-stampa", cartellaStampaFinta, opzioneSenzaLavori)
 }
 
-// caddyfileCon è caddyfile più, con conTelegram, il sito del Go con Telegram (le stesse due facce).
+// caddyfileCon è caddyfile più, con conTelegram, il sito del Go con Telegram (le stesse due facce) e quelli dei due Go
+// delle schermate del manuale (slice 196).
 func caddyfileCon(n nomi, conTelegram bool) string {
 	c := caddyfile(n)
 	if conTelegram {
-		c += "\n" + sitoGo(indirizzoGoTelegram, n.base+"-gotg")
+		// Con i dati sintetici anche i due Go delle schermate dei capitoli 11 e 12 (slice 196, gomanuale.go), accesi solo
+		// da banco manuale.
+		c += "\n" + sitoGo(indirizzoGoTelegram, n.base+"-gotg") + sitiGoManuale(n)
 	}
 	return c
 }

@@ -15,7 +15,9 @@ serve e cosa succede se non c'è.
 e dipendente. Eliminare per sempre, cambiare le due impostazioni (Impostazioni → «Cestino» e «Foto») e leggere il
 registro attività: **solo il titolare**.
 
-Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta dei backup.
+Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta dei backup. La busta con la finestra
+scaduta (figura 12.4) e l'avviso della conservazione (figura 12.7) vengono da una copia dei dati di prova preparata
+apposta: una busta buttata nel cestino 45 giorni prima e una riga d'avviso nel registro.
 
 ## Buttare una busta nel cestino
 
@@ -91,6 +93,12 @@ il pulsante rosso **«Elimina definitivamente»**. Il dipendente non lo vede mai
 Il programma chiede: «Eliminare definitivamente questo elemento? Un backup verificato è obbligatorio e l'operazione non
 può essere annullata.» Se rispondi sì e tutto è in regola, la riga sparisce e la pagina dice «Eliminato
 definitivamente.».
+
+![Una busta con la finestra scaduta, «Elimina definitivamente» e il rifiuto](img/12-cestino-scaduta-telefono.png)
+
+*Figura 12.4 — Sul telefono del titolare, una busta nel cestino da 45 giorni: «Finestra scaduta» ed «Elimina
+definitivamente». Qui il clic è stato rifiutato con «Serve un backup verificato dopo il cestinamento.», perché sul PC di
+prova non c'è un backup verificato (vedi «Se l'eliminazione non riesce»); la busta resta nel cestino.*
 
 Il programma **non elimina mai niente da solo** quando la finestra scade: è sempre un gesto del titolare.
 
@@ -273,7 +281,7 @@ salvata.» e il registro attività annota ogni salvataggio, con i valori di prim
 
 ![La scheda «Foto» delle Impostazioni](img/12-impostazioni-foto-desktop.png)
 
-*Figura 12.4 — Impostazioni → «Foto», pagina «Ritenzione foto»: «Comprimi dopo (mesi)» 12 ed «Elimina dopo (mesi)» 24.*
+*Figura 12.5 — Impostazioni → «Foto», pagina «Ritenzione foto»: «Comprimi dopo (mesi)» 12 ed «Elimina dopo (mesi)» 24.*
 
 - **Cambiare i mesi non fa niente subito**: le foto si comprimono o si cancellano al giro successivo della
   conservazione, di solito il giorno dopo, sempre con il backup.
@@ -291,13 +299,18 @@ persone: quando, chi, quale azione, su cosa e con quale esito. Si filtra per **A
 
 ![Il registro attività filtrato sulle buste buttate nel cestino](img/12-registro-cestino-desktop.png)
 
-*Figura 12.5 — Il registro attività con il filtro «Azione» su `repair.trashed`: la busta buttata nel cestino, chi l'ha
+*Figura 12.6 — Il registro attività con il filtro «Azione» su `repair.trashed`: la busta buttata nel cestino, chi l'ha
 buttata e quando.*
 
 Il lavoro di ogni giorno della conservazione ha come attore **`retention`**: scegliendolo in «Attore» si vede tutto
 quello che la conservazione ha fatto. Gli **avvisi** della conservazione (le righe con l'esito `skipped`) nella colonna
 «Azione» mostrano direttamente il loro testo, che comincia con «Conservazione delle foto:». Gli avvisi stanno solo qui:
 non accendono il riquadro rosso e non mandano email né messaggi.
+
+![Il registro attività con l'avviso della conservazione](img/12-registro-conservazione-desktop.png)
+
+*Figura 12.7 — Il registro attività con «Attore» su `retention`: un avviso della conservazione delle foto (qui quello
+del valore di «Elimina dopo (mesi)» non valido), con il suo testo nella colonna «Azione».*
 
 Nell'elenco «Azione» le azioni hanno il loro nome tecnico. Quelle di questo capitolo:
 

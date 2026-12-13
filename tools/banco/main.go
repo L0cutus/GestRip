@@ -26,6 +26,10 @@
 //
 //	banco modello-finto [-ascolta :8082]
 //
+// Il server SFTP finto delle schermate del manuale (slice 196, sftpfinto.go), acceso solo da banco manuale:
+//
+//	banco sftp-finto [-ascolta :23]
+//
 // Il livello browser (browser.go) gira alla fine di esegui, nel container grgo-<nome>-browser;
 // sull'host si può rifare il solo confronto da un file di osservazioni:
 //
@@ -56,7 +60,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "uso: banco su|esegui|giu|controlla|confronta|attendi|confronta-browser|immagine-browser|manuale|bot-finto|modello-finto …")
+		fmt.Fprintln(os.Stderr, "uso: banco su|esegui|giu|controlla|confronta|attendi|confronta-browser|immagine-browser|manuale|bot-finto|modello-finto|sftp-finto …")
 		os.Exit(2)
 	}
 	var err error
@@ -84,6 +88,8 @@ func main() {
 		err = cmdBotFinto(args)
 	case "modello-finto":
 		err = cmdModelloFinto(args)
+	case "sftp-finto":
+		err = cmdSFTPFinto(args)
 	default:
 		err = fmt.Errorf("comando sconosciuto %q", os.Args[1])
 	}

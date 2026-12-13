@@ -10,10 +10,11 @@ Si toglie una riga quando è passata in un capitolo; il file sparisce quando è 
 capitolo 06 con la slice 055, la lista e la galleria (slice 056 e 057) nel capitolo 06 con la slice 059.
 Le oreficerie e i lotti (slice 086–093) sono passati nel capitolo 09 con la slice 099 (il profilo del negozio, slice 087,
 è passato nel capitolo 14). Il backup e il ripristino (slice
-119–131) sono nel capitolo 11 con la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; restano solo le figure
-della sezione «Backup: figure mancanti». Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
-sono passati nel capitolo 12 con la slice 146; restano le figure della sezione «Cestino e conservazione: figure
-mancanti». Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160, la pagina della garanzia
+119–131) sono nel capitolo 11 con la slice 132, scritto dalle note di fine lavoro delle slice: qui non avevano righe; le
+sue figure mancanti (i due passi della copia remota, il riquadro rosso, la copia isolata e la conferma del ripristino)
+sono passate con la slice 196. Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
+sono passati nel capitolo 12 con la slice 146, e le loro figure mancanti (la riga a finestra scaduta con il rifiuto,
+l'avviso della conservazione nel registro) con la slice 196; resta la nota sulle domande di conferma. Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160, la pagina della garanzia
 (T4.13, slice 161–167b) con la slice 168; restano le figure della sezione «Vendite: figure mancanti».
 L'amministrazione (profilo e impostazioni del negozio, accesso, utenti e inviti, password dimenticata, «Termina tutte
 le sessioni», app sul telefono, informativa privacy, comandi da dare sul PC, import; slice 087, 117, 169–174 e la
@@ -34,33 +35,14 @@ qui non avevano righe.
   del negozio, solo quelli scritti). «🖨 Stampa per esporre in negozio» la stampa su un foglio A4 con il
   QR che porta alla pagina *(passata nel capitolo 14 con la slice 177; resta il testo da riscrivere, D-168, slice 176)*.
 
-## Backup: figure mancanti (slice 132) *(capitolo 11)*
-
-*Decisione del coordinatore (12/12/2026, slice 193–194): le figure di questa sezione e delle tre seguenti (capitoli 11–14)
-restano a parole, perché il banco non sa prepararle senza trucchi sui dati; le schermate della 194 sono solo quelle dei
-capitoli 01, 02, 07 e 08.*
-
-Tre figure del capitolo 11 non ci sono, perché il PC di prova delle schermate (il banco) non ha quello
-che servirebbe. Si aggiungono quando il banco lo avrà.
-
-- **I due passi della configurazione della copia remota** (impronta mostrata e conferma «Prova collegamento e
-  salva»): sul banco non c'è un server SFTP.
-- **Il riquadro rosso «⚠ Backup: c'è un problema»:** sul banco il backup automatico è spento e non c'è una
-  chiavetta configurata, quindi il riquadro non compare.
-- **Il riquadro giallo «⚠ Questa è una copia isolata» e la pagina «Conferma del ripristino»:** servirebbe un
-  ripristino vero sul banco.
-
 ## Cestino e conservazione: figure mancanti (slice 146) *(capitolo 12)*
 
-Due figure del capitolo 12 non ci sono, perché il banco non ha quello che servirebbe. Si aggiungono quando il banco lo
-avrà; intanto il capitolo le descrive a parole.
-
-- **Una riga del cestino con «Finestra scaduta» e «Elimina definitivamente»**, ed eventualmente il rifiuto «Serve un
-  backup verificato dopo il cestinamento.» dopo il clic: sul banco una busta buttata durante il giro ha ancora tutti i
-  giorni della finestra (al minimo 1), e niente dice che i dati sintetici abbiano buste importate già scadute.
-- **Una riga d'avviso della conservazione nel registro attività** (per esempio quella della D-130): sul banco i dati
-  vengono da un import e non c'è la chiavetta dei backup, quindi la conservazione si ferma prima di guardare le foto e
-  non scrive avvisi.
+*Decisione del coordinatore (12/12/2026, slice 193–194; aggiornata il 13/12/2026 con la slice 196, via C-42): le figure
+che il banco non sa preparare restano a parole. Dalla 196 il banco prepara quelle dei capitoli 11 e 12, con il programma
+vero, su due Go in più accesi solo da `banco manuale` (una copia dei dati con la chiavetta configurata che manca, una
+busta buttata 45 giorni prima con le funzioni del programma e la riga d'avviso della D-130 scritta con il registro del
+programma; una copia ripristinata da un backup vero) e un server SFTP finto: docs/SVILUPPO.md, «Schermate del manuale».
+Le figure dei capitoli 13 e 14 elencate sotto restano a parole.*
 
 Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
 del browser e non si fotografano: il capitolo le cita.
@@ -68,8 +50,8 @@ del browser e non si fotografano: il capitolo le cita.
 ## Vendite: figure mancanti (slice 160 e 168) *(capitolo 13)*
 
 Figure del capitolo 13 che restano a parole (il banco non le prepara, o non servono): la riga del cestino con
-«Finestra scaduta» e «Elimina definitivamente» per una vendita (come per le buste del capitolo 12: sul banco la
-vendita buttata ha ancora tutti i giorni); il modulo della correzione (gli stessi campi della bozza, senza le note
+«Finestra scaduta» e «Elimina definitivamente» per una vendita (sul banco la vendita buttata ha ancora tutti i giorni;
+la busta del capitolo 12 la prepara la slice 196, la vendita no); il modulo della correzione (gli stessi campi della bozza, senza le note
 interne); una revisione revocata e l'avviso sopra «Revoca link» della revisione più recente; il foglio del documento di
 cortesia (è un PDF, non una pagina); la pagina aperta da un QR del vecchio programma delle garanzie («…/g/…»: è la
 stessa pagina della revisione più recente, senza «Versione sostituita»); le domande di conferma, che sono finestre del

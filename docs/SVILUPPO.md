@@ -5196,6 +5196,19 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   le ricette 07 la portano in «Preventivo» per l'avviso WhatsApp e la pagina del cliente; provider e promemoria si
   fotografano lì perché Telegram è acceso. La pagina dell'artigiano usa il vecchio link firmato della 4/26 dei dati
   sintetici. Nei messaggi d'errore anche `/r/<token>`.
+- **Backup, cestino e conservazione (capitoli 11 e 12, slice 196):** prima del container delle schermate `banco manuale`
+  accende tre container in più, e li toglie alla fine (anche dopo un errore; `banco giu` li conosce): il server SFTP
+  finto `grgo-<nome>-sftp` (`banco sftp-finto`, alias `sftp.esempio.invalid`, porta 23, chiave del server fissa,
+  utente `u000000-sub1`, cartella in memoria `/home/backup`), dove le ricette `copia-remota-impronta` e
+  `copia-remota-salvata` configurano la copia remota del Go del confronto (dopo `copia-remota-chiave`); il Go dei
+  backup `grgo-<nome>-gobk` (`https://go-backup.invalid:8443`, ricette in `SUL_GO_BACKUP`), su una copia di `go-data`
+  fatta con il Go in pausa, con `backup_chiavetta = /media/gestrip-backup` (che nel container non c'è: riquadro
+  rosso), una busta buttata 45 giorni prima con `buste.SpostaNelCestino` e l'orologio indietro e la riga
+  `photo_retention.deletion_skipped` (D-130) scritta con il registro del programma; la copia isolata
+  `grgo-<nome>-goiso` (`https://go-isolata.invalid:8443`, `SUL_GO_ISOLATO`), da un ripristino vero: sulla copia di
+  `go-telegram-data` `backup.CreaChiave`, poi `gestrip backup -cartella` e `gestrip restore -chiave` nei container
+  senza rete `-bkman` e `-ripman`. Caddy ha i due indirizzi da `banco su` (502 finché i Go non ci sono: `contesto`
+  di `manuale.mjs` riprova il login). Codice in `tools/banco/gomanuale.go` e `sftpfinto.go`.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.

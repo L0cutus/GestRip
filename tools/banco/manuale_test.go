@@ -91,7 +91,9 @@ func TestComandoManuale(t *testing.T) {
 		"src=" + script + ",dst=/gate/banco.mjs,readonly", "src=" + elenco + ",dst=/banco/schermate.json,readonly",
 		",dst=/banco/ca.crt,readonly", ",dst=/banco/cred/email,readonly", ",dst=/banco/cred/password,readonly",
 		"src=" + filepath.Join(n.dir, "esito", "manuale") + ",dst=/banco/esito",
-		"--env GO_URL=https://synthetic-t0-go:8443", "--env GO_TELEGRAM_URL=" + indirizzoGoTelegram, "--env SCHERMATE=/banco/schermate.json", "--env USCITA=/banco/esito"} {
+		"--env GO_URL=https://synthetic-t0-go:8443", "--env GO_TELEGRAM_URL=" + indirizzoGoTelegram,
+		"--env GO_BACKUP_URL=https://go-backup.invalid:8443", "--env GO_ISOLATA_URL=https://go-isolata.invalid:8443",
+		"--env SCHERMATE=/banco/schermate.json", "--env USCITA=/banco/esito"} {
 		if !strings.Contains(s, v) {
 			t.Errorf("manca %q in %s", v, s)
 		}
@@ -133,6 +135,9 @@ type dockerManuale struct {
 	giri     int
 	impronta string
 	t        *testing.T
+	// I Go delle schermate (preparaManualeGo finto): quante volte accesi e spenti, e gli errori.
+	preparati, spenti     int
+	errPrepara, errSpegni error
 }
 
 func (d *dockerManuale) fa(args ...string) error {
@@ -173,6 +178,7 @@ func istanzaManuale(t *testing.T, dati string) (*dockerManuale, opzioniManuale) 
 		filepath.Join(dir, "uscita", "vecchia.png"):   "x",
 		filepath.Join(dir, "uscita", "nota.md"):       "x",
 		filepath.Join(n.dir, "esito", "manuale", "x"): "vecchio",
+		filepath.Join(n.dir, "Caddyfile"):             caddyfileCon(n, true),
 	}
 	for _, f := range fileImmagineBrowser {
 		file[filepath.Join(dir, "img", f)] = f
@@ -190,8 +196,13 @@ func istanzaManuale(t *testing.T, dati string) (*dockerManuale, opzioniManuale) 
 		t.Fatal(err)
 	}
 	d := &dockerManuale{n: n, impronta: imp, t: t}
-	fa, prova, legge := dockerFa, dockerProva, dockerLegge
-	t.Cleanup(func() { dockerFa, dockerProva, dockerLegge = fa, prova, legge })
+	fa, prova, legge, prepara := dockerFa, dockerProva, dockerLegge, preparaManualeGo
+	t.Cleanup(func() { dockerFa, dockerProva, dockerLegge, preparaManualeGo = fa, prova, legge, prepara })
+	// I Go delle schermate dei capitoli 11 e 12 hanno i loro test (gomanuale_test.go): qui si contano solo.
+	preparaManualeGo = func(nomi) (func() error, error) {
+		d.preparati++
+		return func() error { d.spenti++; return d.errSpegni }, d.errPrepara
+	}
 	dockerFa = d.fa
 	dockerProva = func(...string) error { return nil }
 	dockerLegge = func(args ...string) (string, error) { return d.impronta, nil }
@@ -219,6 +230,42 @@ func TestManualeOrchestrazione(t *testing.T) {
 		}
 		if err := manuale(o); err == nil || !strings.Contains(err.Error(), "manuale_girato") || d.giri != 1 {
 			t.Errorf("secondo giro: %v, giri %d", err, d.giri)
+		}
+		if d.preparati != 1 || d.spenti != 1 {
+			t.Errorf("Go delle schermate accesi %d, spenti %d", d.preparati, d.spenti)
+		}
+	})
+	t.Run("istanza di un banco vecchio", func(t *testing.T) {
+		d, o := istanzaManuale(t, datiSinteticiImport)
+		if err := os.WriteFile(filepath.Join(d.n.dir, "Caddyfile"), []byte(caddyfile(d.n)+"\n"+sitoGo(indirizzoGoTelegram, "grgo-t0-gotg")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := manuale(o); err == nil || !strings.Contains(err.Error(), "banco vecchio") || d.giri != 0 || d.preparati != 0 {
+			t.Errorf("errore %v, giri %d, preparati %d", err, d.giri, d.preparati)
+		}
+		if segno, err := segnoManuale(d.n); err != nil || segno != "" {
+			t.Errorf("giro segnato: %q %v", segno, err)
+		}
+	})
+	t.Run("Go delle schermate non preparati", func(t *testing.T) {
+		d, o := istanzaManuale(t, datiSinteticiImport)
+		d.errPrepara = errors.New("restore fallito")
+		if err := manuale(o); err == nil || !strings.Contains(err.Error(), "restore fallito") || d.giri != 0 || d.spenti != 1 {
+			t.Errorf("errore %v, giri %d, spenti %d", err, d.giri, d.spenti)
+		}
+	})
+	t.Run("Go delle schermate spenti anche col container fallito", func(t *testing.T) {
+		d, o := istanzaManuale(t, datiSinteticiImport)
+		d.fallisce = true
+		if err := manuale(o); err == nil || d.spenti != 1 {
+			t.Errorf("errore %v, spenti %d", err, d.spenti)
+		}
+	})
+	t.Run("Go delle schermate non spenti", func(t *testing.T) {
+		d, o := istanzaManuale(t, datiSinteticiImport)
+		d.errSpegni = errors.New("rm fallito")
+		if err := manuale(o); err == nil || !strings.Contains(err.Error(), "rm fallito") {
+			t.Errorf("errore %v", err)
 		}
 	})
 	t.Run("dopo il livello browser", func(t *testing.T) {

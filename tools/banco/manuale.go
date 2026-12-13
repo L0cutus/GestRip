@@ -105,6 +105,7 @@ func cartellaManuale(n nomi) string { return filepath.Join(n.dir, "esito", "manu
 // l'indirizzo pubblico (il Go con Telegram della slice 074b, che `banco su` crea sempre con i dati, e le
 // schermate li vogliono): le ricette delle vendite del capitolo 13 (slice 160) girano lì, perché senza
 // indirizzo_pubblico il Go non emette (D-145), come gli scenari SUL_GO_CON_INDIRIZZO di banco.mjs.
+// Dalla slice 196 anche gli indirizzi dei due Go delle schermate dei capitoli 11 e 12 (gomanuale.go).
 func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	for _, p := range []string{script, elenco} {
 		if !filepath.IsAbs(p) {
@@ -125,7 +126,8 @@ func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	c = append(c, monta(filepath.Join(n.dir, "secrets", "admin_password"), "/banco/cred/password", true)...)
 	c = append(c, monta(cartellaManuale(n), "/banco/esito", false)...)
 	c = append(c, "--env", "TEST_CA_FILE=/banco/ca.crt", "--env", "GO_URL=https://"+n.host+"-go:8443",
-		"--env", "GO_TELEGRAM_URL="+indirizzoGoTelegram, "--env", "SCHERMATE=/banco/schermate.json", "--env", "USCITA=/banco/esito", immagineBrowser)
+		"--env", "GO_TELEGRAM_URL="+indirizzoGoTelegram, "--env", "GO_BACKUP_URL="+indirizzoGoBackup, "--env", "GO_ISOLATA_URL="+indirizzoGoIsolata,
+		"--env", "SCHERMATE=/banco/schermate.json", "--env", "USCITA=/banco/esito", immagineBrowser)
 	return c, nil
 }
 
@@ -222,6 +224,26 @@ func estranee(e elencoSchermate, uscita string) []string {
 	return out
 }
 
+// siti196 controlla che il Caddyfile dell'istanza abbia i siti dei due Go delle schermate (slice 196, gomanuale.go):
+// un'istanza creata con un banco di prima non li ha, e le figure dei capitoli 11 e 12 darebbero 502. Si guarda prima di
+// segnare il giro, così l'istanza resta buona per un altro banco.
+func siti196(n nomi) error {
+	b, err := leggiPiccolo(filepath.Join(n.dir, "Caddyfile"), 1<<20)
+	if err != nil {
+		return fmt.Errorf("il Caddyfile dell'istanza: %w", err)
+	}
+	for _, ind := range []string{indirizzoGoBackup, indirizzoGoIsolata} {
+		if !bytes.Contains(b, []byte(ind+" {")) {
+			return fmt.Errorf("istanza %s creata con un banco vecchio (il Caddyfile non ha %s): banco giu -nome %s, poi banco su con questo banco",
+				n.base, ind, strings.TrimPrefix(n.base, prefisso))
+		}
+	}
+	return nil
+}
+
+// preparaManualeGo accende i Go in più delle schermate (gomanuale.go); un gancio per i test.
+var preparaManualeGo = preparaGoManuale
+
 // opzioniManuale sono i flag di manuale.
 type opzioniManuale struct {
 	nome, elenco, script, uscita string
@@ -303,11 +325,22 @@ func manuale(o opzioniManuale) error {
 	if err != nil {
 		return err
 	}
+	if err := siti196(n); err != nil {
+		return err
+	}
 	if err := segnaManualeGirato(n); err != nil {
 		return err
 	}
+	// I due Go in più e il server SFTP finto dei capitoli 11 e 12 (slice 196, gomanuale.go), spenti alla fine.
+	spegni, err := preparaManualeGo(n)
+	if err != nil {
+		return errors.Join(fmt.Errorf("preparazione dei Go delle schermate: %w", err), spegni())
+	}
 	if err := dockerFa(c...); err != nil {
-		return fmt.Errorf("container delle schermate: %w", err)
+		return errors.Join(fmt.Errorf("container delle schermate: %w", err), spegni())
+	}
+	if err := spegni(); err != nil {
+		return fmt.Errorf("spegnimento dei Go delle schermate: %w", err)
 	}
 	mm, err := raccogliSchermate(e, cartellaManuale(n), uscita)
 	if err != nil {

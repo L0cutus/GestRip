@@ -322,7 +322,7 @@ func cmdSu(args []string) error {
 	}
 	alias := []string{"--network-alias", n.host, "--network-alias", n.host + "-go"}
 	if conCatena {
-		alias = append(alias, "--network-alias", hostGoTelegram)
+		alias = append(alias, "--network-alias", hostGoTelegram, "--network-alias", hostGoBackup, "--network-alias", hostGoIsolata)
 	}
 	a = append(append([]string{"-d", "--name", n.caddy, "--network", n.rete, "--label", "grgo=1"}, alias...),
 		"--user", "1000:1000", "--cap-drop", "ALL",

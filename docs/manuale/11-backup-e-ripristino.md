@@ -10,8 +10,10 @@ conferma del ripristino. I comandi scritti nei riquadri grigi (per esempio `gest
 **console** del PC (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente del programma (gestrip), mai come
 root. Il personale non deve fare niente: il backup gira mentre il negozio lavora.
 
-Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta e senza server per la
-copia fuori sede.
+Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta. Il server della copia fuori sede
+delle figure 11.4 e 11.5 è un server di prova; il riquadro rosso (figura 11.6) viene da una copia dei dati di prova
+con la chiavetta configurata ma non inserita, la copia isolata e la sua conferma (figure 11.7 e 11.8) da un ripristino
+vero di un backup dei dati di prova.
 
 ## Cosa si salva e dove
 
@@ -218,6 +220,12 @@ Serve un **sottoaccount** della Storage Box solo per i backup di questo PC, con 
    «Prova collegamento e salva». La configurazione si salva solo se il server si presenta con quell'impronta,
    accetta la chiave del PC e ha la cartella. **Se l'impronta è diversa, non andare avanti e chiedi assistenza.**
 
+   ![Il secondo passo: l'impronta del server e il campo per quella del fornitore](img/11-copia-remota-impronta-desktop.png)
+
+   *Figura 11.4 — Dopo «Mostra l'impronta del server»: il tipo e l'impronta della chiave del server, il campo
+   «Impronta pubblicata dal fornitore» e «Prova collegamento e salva» (nella figura server, utente e cartella sono
+   inventati).*
+
 Se qualcosa non va la pagina lo dice: impronta diversa, chiave non ancora nel pannello, cartella che non c'è,
 porta chiusa, nome del server sbagliato, server che non risponde. Se tutto va bene: «Copia remota configurata:
 impronta del server fissata, chiave del PC accettata, cartella trovata. Da stanotte, dopo il backup
@@ -230,6 +238,12 @@ pulsanti:
   senza caricare niente;
 - **«Spegni la copia remota»**, con la spunta «Sì, spegni la copia remota», la ferma. I backup già sul server
   restano: se non servono più si tolgono dal pannello della Storage Box.
+
+![La copia remota configurata](img/11-copia-remota-salvata-desktop.png)
+
+*Figura 11.5 — La sezione dopo «Prova collegamento e salva»: la configurazione salvata (la cartella «backup» è
+diventata `/home/backup`, come dalla porta 23 della Storage Box), «Prova collegamento», «Spegni la copia remota» e
+sotto «Cambia la configurazione», con i campi già compilati.*
 
 Se un giorno rifai la configurazione con l'altra porta della Storage Box (la 22 invece della 23, o il contrario),
 la stessa cartella si chiama in un altro modo (`/backup` o `/home/backup`): il programma riconosce lo stesso gli
@@ -244,6 +258,11 @@ lo vede. Il riquadro non compare nella pagina Backup stessa (lì i problemi sono
 pagina della firma, che si passa al cliente. Resta finché il problema non è sistemato.
 
 Il testo del riquadro è quello dei problemi della pagina Backup (Figura 11.1).
+
+![Il riquadro rosso «⚠ Backup: c'è un problema»](img/11-riquadro-rosso-desktop.png)
+
+*Figura 11.6 — Il riquadro rosso in cima a una pagina del titolare, su un PC dove la chiavetta è configurata ma non è
+inserita.*
 
 Se **email o Telegram del negozio** sono accesi, arriva anche un messaggio:
 
@@ -362,6 +381,11 @@ parte (o potrebbe essere solo una prova):
   deve diventare la macchina vera, chiama il titolare.»;
 - l'isolamento resta anche se si riavvia il programma, finché il titolare non conferma.
 
+![Il riquadro giallo «⚠ Questa è una copia isolata»](img/11-copia-isolata-desktop.png)
+
+*Figura 11.7 — Il riquadro giallo della copia isolata come lo vede il titolare, con il link «Conferma che questa è ora
+la macchina vera».*
+
 Mentre la copia è isolata, la pagina Backup dice che il backup non è configurato e non mostra la sezione della
 copia remota: è normale. «Esegui adesso» dei promemoria non parte e l'assistente usa solo un modello di questa
 macchina.
@@ -381,6 +405,12 @@ alla conferma. Poi i **messaggi rimasti in coda**, cioè quelli che non erano an
 - un messaggio con «Manda» parte dopo il riavvio; se il suo canale è spento, resta in coda, e il canale non si
   riaccende finché i messaggi fermi in coda non sono stati guardati uno per uno con «Manda adesso» o «Scarta» in
   Impostazioni → «Provider» (capitolo 7, [Messaggi](07-messaggi.md)).
+
+![La parte alta della pagina «Conferma del ripristino»](img/11-conferma-ripristino-desktop.png)
+
+*Figura 11.8 — La parte alta della pagina «Conferma del ripristino»: l'avviso di spegnere la macchina vecchia, da quale
+backup vengono i dati, le ore e cosa si riaccende alla conferma. Sotto (fuori dalla figura) ci sono i messaggi in coda e
+la casella per CONFERMO.*
 
 Alla conferma email, Telegram e copia remota tornano come erano nel backup. Se però durante l'isolamento il
 titolare ha acceso o spento email o Telegram, resta la sua scelta.
