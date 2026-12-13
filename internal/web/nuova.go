@@ -250,6 +250,10 @@ type Buste interface {
 	AggiungiAllaConsegna(ctx context.Context, consegna int64, codice string, l buste.Lettura) (buste.Aggiunta, error)
 	TogliDallaConsegna(ctx context.Context, consegna, busta int64) error
 	ConfermaConsegna(ctx context.Context, consegna int64, c audit.Contesto) (int, error)
+	// Le consegne rimaste aperte dai giorni scorsi (D-188, slice 195, consegne.go).
+	ConsegneRimasteAperte(ctx context.Context) ([]buste.ConsegnaInRaccolta, error)
+	RiprendiConsegna(ctx context.Context, id int64) error
+	SvuotaConsegna(ctx context.Context, id int64) (int, error)
 	// Lo storico delle consegne e i giri sulla scheda (slice 082, storico.go).
 	RegistraStorico(ctx context.Context, chiavi []string, c audit.Contesto) error
 	StoricoConsegne(ctx context.Context, f buste.FiltriStorico) (buste.Storico, error)

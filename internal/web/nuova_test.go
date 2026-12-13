@@ -149,6 +149,15 @@ func (busteFinte) AggiungiAllaConsegna(context.Context, int64, string, buste.Let
 	return buste.Aggiunta{}, buste.ErrConsegnaNonDisponibile
 }
 func (busteFinte) TogliDallaConsegna(context.Context, int64, int64) error { return nil }
+func (busteFinte) ConsegneRimasteAperte(context.Context) ([]buste.ConsegnaInRaccolta, error) {
+	return nil, nil
+}
+func (busteFinte) RiprendiConsegna(context.Context, int64) error {
+	return buste.ErrConsegnaNonDisponibile
+}
+func (busteFinte) SvuotaConsegna(context.Context, int64) (int, error) {
+	return 0, buste.ErrConsegnaNonDisponibile
+}
 func (busteFinte) ConfermaConsegna(context.Context, int64, audit.Contesto) (int, error) {
 	return 0, buste.ErrConsegnaNonDisponibile
 }

@@ -3,7 +3,8 @@ standalone. I moduli hanno data-invio-unico: un doppio tocco manda un invio solo
 della 078. «📷 Scansiona» (079, solo a sessione aperta) apre lo scanner continuo di app.js: ogni codice letto va a
 /handovers/{id}/scansione e alla chiusura la pagina si rilegge da data-ricarica; senza JavaScript non fa niente. Il
 link allo storico c'è dalla 082, quello ai solleciti dalla 083, con il contatore delle buste in ritardo (solo sopra
-zero, con la soglia dell'impostazione). */}}
+zero, con la soglia dell'impostazione). «Rimaste aperte dai giorni scorsi» è solo Go (D-188, slice 195): le consegne
+in raccolta dei giorni prima, con «Riprendi» e «Svuota» (questo con la domanda di data-confirm). */}}
 {{define "consegne"}}{{template "testa" .}}<main class="gs-page">
 {{with .Dati}}<div>
 <h1>📤 Consegna ad artigiano</h1>
@@ -14,6 +15,15 @@ zero, con la soglia dell'impostazione). */}}
 <h2>Sessioni aperte oggi</h2>
 <ul class="consegne-elenco">
 {{range .InRaccolta}}<li id="handover-row-{{.ID}}"><a href="/handovers/{{.ID}}" class="consegne-riga"><span><strong>{{.Artigiano}}</strong> — {{.Buste}}</span> <span class="sotto-in-linea">{{.Ora}}</span></a></li>
+{{end}}</ul>
+</section>
+{{end}}{{if .RimasteAperte}}<section id="handovers-open-past" class="riquadro">
+<h2>Rimaste aperte dai giorni scorsi</h2>
+<p class="sotto">Consegne non confermate di giorni passati: riprendile o svuotale per liberare le buste.</p>
+<ul class="consegne-elenco">
+{{range .RimasteAperte}}<li id="handover-past-row-{{.ID}}" class="consegne-passata"><span><strong>{{.Artigiano}}</strong> — {{.Buste}} <span class="sotto-in-linea">aperta il {{.Aperta}}</span></span>
+<span class="consegne-passata-azioni"><form action="/handovers/{{.ID}}/riprendi" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><button id="handover-resume-{{.ID}}" type="submit">Riprendi</button></form>
+<form action="/handovers/{{.ID}}/svuota" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><button id="handover-empty-{{.ID}}" type="submit" class="pulsante-contorno" data-confirm="{{.Domanda}}">Svuota</button></form></span></li>
 {{end}}</ul>
 </section>
 {{end}}<section id="handover-new" class="riquadro">

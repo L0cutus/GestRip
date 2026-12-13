@@ -17,7 +17,8 @@ import (
 // Le consegne all'artigiano (slice 077, ART-05…08, 10, 11), come la parte «Handover» di Workshop dello
 // standalone (workshop.ex:204-420, 621-680, 920-940, 1085-1270): pulizia delle consegne vuote dei giorni
 // prima, apertura o ripresa della consegna di oggi, menu degli artigiani e consegne in raccolta, aggiunta di
-// una busta per numero o QR, «togli» e conferma. Nessun controllo di ruolo (titolare e dipendente).
+// una busta per numero o QR, «togli» e conferma. Nessun controllo di ruolo (titolare e dipendente). Solo Go (D-188,
+// slice 195): le consegne in raccolta rimaste aperte dai giorni prima, con «Riprendi» e «Svuota».
 //
 // «Oggi» è il giorno del negozio (clock.Oggi, Europe/Rome): dalla sua mezzanotte (Data.Inizio), come
 // start_of_local_day/1. Come Repo.prepare_query/3 dello standalone, ogni lettura o scrittura delle buste
@@ -147,10 +148,22 @@ func (b *Buste) PulisciConsegneVuote(ctx context.Context) (int64, error) {
 	return res.RowsAffected()
 }
 
+// condSenzaUscite dice che la consegna c non ha buste uscite, anche nel cestino (confirmed_handover_ids/0).
+const condSenzaUscite = `NOT EXISTS (SELECT 1 FROM buste u WHERE u.consegna_artigiano_id = c.id AND u.consegnata_artigiano_il IS NOT NULL)`
+
 // condInRaccolta è handover_in_collection/2 senza l'artigiano: di oggi, aperta, senza buste uscite (anche
 // nel cestino: confirmed_handover_ids/0).
 const condInRaccolta = `c.chiusa_il IS NULL AND c.creato_il >= ?
-	AND NOT EXISTS (SELECT 1 FROM buste u WHERE u.consegna_artigiano_id = c.id AND u.consegnata_artigiano_il IS NOT NULL)`
+	AND ` + condSenzaUscite
+
+// condRimastaAperta è una consegna in raccolta dei giorni prima (D-188, slice 195, solo Go): aperta, di prima di
+// oggi, senza buste uscite (anche nel cestino, come condInRaccolta) e con almeno una busta fuori dal cestino. Lo
+// standalone la mostra solo il giorno in cui è aperta: dal giorno dopo nessuna pagina la trova e le sue buste
+// restano bloccate («Busta già in raccolta in altra consegna»). Quella con le sole buste nel cestino non si mostra:
+// non blocca niente e deve restare legata alle sue buste, che si possono ripristinare.
+const condRimastaAperta = `c.chiusa_il IS NULL AND c.creato_il < ?
+	AND ` + condSenzaUscite + `
+	AND EXISTS (SELECT 1 FROM buste x WHERE x.consegna_artigiano_id = c.id AND x.cancellata_il IS NULL)`
 
 // ApriConsegna è open_handover/2: riprende la consegna di oggi dell'artigiano ancora in raccolta (la più
 // recente) o ne apre una nuova. L'artigiano che non c'è è ErrArtigianoNonTrovato. Nessuna riga d'audit.
@@ -211,10 +224,22 @@ func (b *Buste) ArtigianiDelMenu(ctx context.Context) ([]ArtigianoDelMenu, error
 // ConsegneInRaccolta è list_handovers_in_collection/1: le consegne di oggi ancora in raccolta, dalla più
 // recente, con il nome dell'artigiano e le buste fuori dal cestino.
 func (b *Buste) ConsegneInRaccolta(ctx context.Context) ([]ConsegnaInRaccolta, error) {
+	return b.righeInRaccolta(ctx, condInRaccolta)
+}
+
+// ConsegneRimasteAperte sono le righe di «Rimaste aperte dai giorni scorsi» (D-188, slice 195, solo Go): le
+// consegne di condRimastaAperta, dalla più recente, con il nome dell'artigiano e le buste fuori dal cestino.
+func (b *Buste) ConsegneRimasteAperte(ctx context.Context) ([]ConsegnaInRaccolta, error) {
+	return b.righeInRaccolta(ctx, condRimastaAperta)
+}
+
+// righeInRaccolta legge le consegne della condizione cond (con la mezzanotte di oggi come solo argomento), dalla
+// più recente: id, artigiano, buste fuori dal cestino, apertura.
+func (b *Buste) righeInRaccolta(ctx context.Context, cond string) ([]ConsegnaInRaccolta, error) {
 	rr, err := b.d.Lettura.QueryContext(ctx, `SELECT c.id, a.nome,
 		(SELECT count(*) FROM buste x WHERE x.consegna_artigiano_id = c.id AND x.cancellata_il IS NULL), c.creato_il
 		FROM consegne_artigiani c JOIN artigiani a ON a.id = c.artigiano_id
-		WHERE `+condInRaccolta+` ORDER BY c.id DESC`, b.inizioDiOggi())
+		WHERE `+cond+` ORDER BY c.id DESC`, b.inizioDiOggi())
 	if err != nil {
 		return nil, err
 	}
@@ -538,6 +563,81 @@ func (b *Buste) TogliDallaConsegna(ctx context.Context, consegna, busta int64) e
 	_, err := b.d.Scrittura.ExecContext(ctx, `UPDATE buste SET consegna_artigiano_id = NULL, aggiornato_il = ?
 		WHERE id = ? AND consegna_artigiano_id = ? AND consegnata_artigiano_il IS NULL AND cancellata_il IS NULL`, ora, busta, consegna)
 	return err
+}
+
+// consegnaSenzaUscite controlla nella transazione tx che la consegna sia aperta e senza buste uscite (anche nel
+// cestino, come condInRaccolta), di qualunque giorno; altrimenti, o se non c'è, ErrConsegnaNonDisponibile.
+func consegnaSenzaUscite(ctx context.Context, tx *sql.Tx, id int64) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM consegne_artigiani c WHERE c.id = ? AND c.chiusa_il IS NULL
+		AND `+condSenzaUscite, id).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrConsegnaNonDisponibile
+	}
+	return nil
+}
+
+// RiprendiConsegna è «Riprendi» di «Rimaste aperte dai giorni scorsi» (D-188, slice 195, solo Go): la consegna
+// aperta e senza buste uscite di un giorno passato torna in raccolta oggi, portando l'apertura (creato_il) a
+// adesso; così la ritrovano «Sessioni aperte oggi», la conferma e lo storico (sotto oggi). Una consegna già di oggi
+// resta com'è, senza errore. Chiusa, che non c'è o con buste uscite: ErrConsegnaNonDisponibile. Nessuna riga
+// d'audit, come l'apertura.
+func (b *Buste) RiprendiConsegna(ctx context.Context, id int64) error {
+	tx, err := b.d.Scrittura.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
+	if err := consegnaSenzaUscite(ctx, tx, id); err != nil {
+		return err
+	}
+	_, ora := b.adesso()
+	if _, err := tx.ExecContext(ctx, `UPDATE consegne_artigiani SET creato_il = ?1, aggiornato_il = ?1
+		WHERE id = ?2 AND creato_il < ?3`, ora, id, b.inizioDiOggi()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SvuotaConsegna è «Svuota» di «Rimaste aperte dai giorni scorsi» (D-188, slice 195, solo Go): scollega dalla
+// consegna aperta e senza buste uscite tutte le sue buste fuori dal cestino, come TogliDallaConsegna (l'artigiano
+// resta, come in remove_bag_from_handover/2), e dice quante. Le buste nel cestino restano legate, per ritrovare la
+// consegna se ripristinate. La consegna non si cancella qui: rimasta vuota, la cancella PulisciConsegneVuote alla
+// prossima apertura della lista. Vale solo per una consegna dei giorni prima (review della 195): una di oggi, anche
+// appena ripresa da un collega mentre la lista era già aperta, è ErrConsegnaNonDisponibile, come una chiusa, una che
+// non c'è o una con buste uscite. Il controllo sta nella stessa transazione dello scollegamento. Nessuna riga d'audit.
+func (b *Buste) SvuotaConsegna(ctx context.Context, id int64) (int, error) {
+	tx, err := b.d.Scrittura.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
+	if err := consegnaSenzaUscite(ctx, tx, id); err != nil {
+		return 0, err
+	}
+	var diOggi int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM consegne_artigiani WHERE id = ? AND creato_il >= ?`, id, b.inizioDiOggi()).Scan(&diOggi); err != nil {
+		return 0, err
+	}
+	if diOggi > 0 {
+		return 0, ErrConsegnaNonDisponibile
+	}
+	_, ora := b.adesso()
+	res, err := tx.ExecContext(ctx, `UPDATE buste SET consegna_artigiano_id = NULL, aggiornato_il = ?
+		WHERE consegna_artigiano_id = ? AND consegnata_artigiano_il IS NULL AND cancellata_il IS NULL`, ora, id)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return int(n), nil
 }
 
 // ConfermaConsegna è confirm_handover/2: timbra l'uscita di ogni busta della consegna non ancora uscita

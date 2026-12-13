@@ -382,3 +382,123 @@ func TestScriptDelFuocoDellaConsegna(t *testing.T) {
 		}
 	}
 }
+
+// inventario: ART-07
+// «Rimaste aperte dai giorni scorsi» (D-188, slice 195, solo Go): solo con righe, dopo «Sessioni aperte oggi» e prima di
+// «Nuova consegna»; ogni riga ha artigiano, buste, giorno e ora d'apertura del negozio, «Riprendi» e «Svuota» con la
+// domanda giusta (al singolare con una busta). Il dipendente riprende (→ la pagina della consegna, ora di oggi) e
+// svuota (→ la lista con il messaggio, la consegna vuota sparisce); una consegna confermata nel frattempo torna alla
+// lista con l'errore, una che non c'è con «Consegna non trovata.». Senza token il 403. «Svuota» su una consegna ripresa
+// oggi o senza più buste da liberare (doppio invio) dà l'errore e non «svuotata: 0 buste» (review della 195).
+func TestConsegneRimasteAperteDallaPagina(t *testing.T) {
+	h, d, o := facciaConBusteE(t, nil, indirizzoPubblicoProva)
+	b := dipendenteDentro(t, h)
+	r := b.vai("GET", rottaConsegne, nil, nil)
+	nonContiene(t, "vuota", r.corpo, "handovers-open-past", "Rimaste aperte dai giorni scorsi")
+	eseguiSQL(t, d, `INSERT INTO artigiani (id, nome) VALUES (1, 'Alfa <Orafi>'), (2, 'Beta')`)
+	una := consegnaProva(t, d, 1, "2026-10-30T14:04:00.000000Z", "")
+	due := consegnaProva(t, d, 2, "2026-10-28T08:30:00.000000Z", "")
+	oggi := consegnaProva(t, d, 2, "2026-10-31T07:05:00.000000Z", "")
+	x, _ := bustaConsegna(t, d, o, "", "Anello")
+	eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 1 WHERE id = ?`, una, x)
+	var diDue []int64
+	for range 2 {
+		id, _ := bustaConsegna(t, d, o, "", "Collana")
+		eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 2 WHERE id = ?`, due, id)
+		diDue = append(diDue, id)
+	}
+	y, _ := bustaConsegna(t, d, o, "", "Spilla")
+	eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 2 WHERE id = ?`, oggi, y)
+	r = b.vai("GET", rottaConsegne, nil, nil)
+	riga := func(id int64, testo, domanda string) string {
+		s := itoa(id)
+		return `<li id="handover-past-row-` + s + `" class="consegne-passata"><span>` + testo + `</span>` + "\n" +
+			`<span class="consegne-passata-azioni"><form action="/handovers/` + s + `/riprendi" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token + `"><button id="handover-resume-` + s + `" type="submit">Riprendi</button></form>` + "\n" +
+			`<form action="/handovers/` + s + `/svuota" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="` + b.token + `"><button id="handover-empty-` + s + `" type="submit" class="pulsante-contorno" data-confirm="` + domanda + `">Svuota</button></form></span></li>`
+	}
+	contiene(t, "piena", r.corpo, `</section>`+"\n"+`<section id="handovers-open-past" class="riquadro">`+"\n"+`<h2>Rimaste aperte dai giorni scorsi</h2>`+"\n"+
+		`<p class="sotto">Consegne non confermate di giorni passati: riprendile o svuotale per liberare le buste.</p>`+"\n"+`<ul class="consegne-elenco">`+"\n"+
+		riga(due, `<strong>Beta</strong> — 2 buste <span class="sotto-in-linea">aperta il 28/10 alle 09:30</span>`, "Le 2 buste tornano libere. Continuare?"),
+		riga(una, `<strong>Alfa &lt;Orafi&gt;</strong> — 1 busta <span class="sotto-in-linea">aperta il 30/10 alle 15:04</span>`, "La busta torna libera. Continuare?"),
+		`</ul>`+"\n"+`</section>`+"\n"+`<section id="handover-new" class="riquadro">`)
+	if strings.Index(r.corpo, `id="handovers-open-today"`) > strings.Index(r.corpo, `id="handovers-open-past"`) ||
+		strings.Index(r.corpo, `id="handover-past-row-`+itoa(due)+`"`) > strings.Index(r.corpo, `id="handover-past-row-`+itoa(una)+`"`) {
+		t.Fatal("ordine dei riquadri o delle righe")
+	}
+	nonContiene(t, "piena", r.corpo, `id="handover-past-row-`+itoa(oggi)+`"`)
+
+	// Svuota: messaggio, buste libere, la consegna vuota sparisce alla GET.
+	if r := b.vai("POST", percorsoConsegna(due)+"/svuota", url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, rottaConsegne) {
+		t.Fatalf("svuota: %d %q", r.codice, r.location)
+	}
+	r = b.vai("GET", rottaConsegne, nil, nil)
+	contiene(t, "svuotata", r.corpo, `<div role="status" class="flash flash-info">Consegna di Beta del 28/10 svuotata: 2 buste di nuovo libere</div>`)
+	nonContiene(t, "svuotata", r.corpo, `id="handover-past-row-`+itoa(due)+`"`)
+	for _, id := range diDue {
+		if giroBusta(t, d, id) != "-|-|2" {
+			t.Fatalf("busta %d: %s", id, giroBusta(t, d, id))
+		}
+	}
+	if contaRighe(t, d, `SELECT count(*) FROM consegne_artigiani WHERE id = `+itoa(due)) != 0 {
+		t.Fatal("la consegna svuotata non è stata pulita")
+	}
+
+	// Riprendi: la pagina della consegna, aperta adesso; ora è fra quelle di oggi.
+	if r := b.vai("POST", percorsoConsegna(una)+"/riprendi", url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, percorsoConsegna(una)) {
+		t.Fatalf("riprendi: %d %q", r.codice, r.location)
+	}
+	contiene(t, "ripresa", b.vai("GET", percorsoConsegna(una), nil, nil).corpo, `aperta il 31/10/2026 10:00`)
+	r = b.vai("GET", rottaConsegne, nil, nil)
+	contiene(t, "ripresa", r.corpo, `<li id="handover-row-`+itoa(una)+`">`)
+	nonContiene(t, "ripresa", r.corpo, "handovers-open-past")
+
+	// Una con una busta sola: il messaggio al singolare.
+	tre := consegnaProva(t, d, 1, "2026-10-29T08:00:00.000000Z", "")
+	z, _ := bustaConsegna(t, d, o, "", "Orecchini")
+	eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 1 WHERE id = ?`, tre, z)
+	b.vai("POST", percorsoConsegna(tre)+"/svuota", url.Values{"_csrf_token": {b.token}}, nil)
+	contiene(t, "singolare", b.vai("GET", rottaConsegne, nil, nil).corpo, "Consegna di Alfa &lt;Orafi&gt; del 29/10 svuotata: 1 busta di nuovo libera</div>")
+
+	// Confermata nel frattempo, o che non c'è; senza token.
+	quattro := consegnaProva(t, d, 1, "2026-10-29T08:00:00.000000Z", "")
+	w, _ := bustaConsegna(t, d, o, "", "Catenina")
+	eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 1, consegnata_artigiano_il = '2026-10-29T09:00:00.000000Z' WHERE id = ?`, quattro, w)
+	for _, azione := range []string{"/riprendi", "/svuota"} {
+		if r := b.vai("POST", percorsoConsegna(quattro)+azione, url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, rottaConsegne) {
+			t.Fatalf("%s confermata: %d %q", azione, r.codice, r.location)
+		}
+		contiene(t, azione+" confermata", b.vai("GET", rottaConsegne, nil, nil).corpo, `<div role="alert" class="flash flash-errore">Consegna non più disponibile: è stata confermata, chiusa o ripresa.</div>`)
+		if r := b.vai("POST", "/handovers/999"+azione, url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, rottaConsegne) {
+			t.Fatalf("%s che non c'è: %d %q", azione, r.codice, r.location)
+		}
+		contiene(t, azione+" che non c'è", b.vai("GET", rottaConsegne, nil, nil).corpo, `<div role="alert" class="flash flash-errore">Consegna non trovata.</div>`)
+		if r := b.vai("POST", percorsoConsegna(una)+azione, nil, nil); r.codice != 403 {
+			t.Fatalf("%s senza token: %d", azione, r.codice)
+		}
+	}
+	if giroBusta(t, d, w) != itoa(quattro)+"|si|1" || giroBusta(t, d, x) != itoa(una)+"|-|1" {
+		t.Fatalf("giri %s %s", giroBusta(t, d, w), giroBusta(t, d, x))
+	}
+	// «Svuota» dalla lista vecchia su una consegna ripresa oggi da un collega: l'errore, la busta resta (review della 195).
+	if r := b.vai("POST", percorsoConsegna(una)+"/svuota", url.Values{"_csrf_token": {b.token}}, nil); !redirectA(r, rottaConsegne) {
+		t.Fatalf("svuota una ripresa: %d %q", r.codice, r.location)
+	}
+	contiene(t, "ripresa", b.vai("GET", rottaConsegne, nil, nil).corpo, `<div role="alert" class="flash flash-errore">Consegna non più disponibile: è stata confermata, chiusa o ripresa.</div>`)
+	if giroBusta(t, d, x) != itoa(una)+"|-|1" {
+		t.Fatalf("svuotata una ripresa: %s", giroBusta(t, d, x))
+	}
+	// Nessuna busta da liberare (doppio invio): l'errore, non «svuotata: 0 buste».
+	cinque := consegnaProva(t, d, 1, "2026-10-29T08:00:00.000000Z", "")
+	v, _ := bustaConsegna(t, d, o, "", "Ciondolo")
+	eseguiSQL(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 1 WHERE id = ?`, cinque, v)
+	svuota := func() risposta {
+		return b.vai("POST", percorsoConsegna(cinque)+"/svuota", url.Values{"_csrf_token": {b.token}}, nil)
+	}
+	svuota()
+	if r := svuota(); !redirectA(r, rottaConsegne) {
+		t.Fatalf("doppio invio: %d %q", r.codice, r.location)
+	}
+	r = b.vai("GET", rottaConsegne, nil, nil)
+	contiene(t, "doppio invio", r.corpo, `<div role="alert" class="flash flash-errore">Consegna non più disponibile: è stata confermata, chiusa o ripresa.</div>`)
+	nonContiene(t, "doppio invio", r.corpo, "svuotata: 0")
+}

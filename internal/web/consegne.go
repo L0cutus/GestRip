@@ -24,6 +24,9 @@ import (
 // Le stampe della consegna (👁 Anteprima, 🖨 Stampa e conferma, Ristampa, Condividi) sono della 078
 // (consegne_stampe.go), lo scanner continuo con la fotocamera della 079 (consegne_scansione.go); lo storico è della
 // 082 (storico.go), il link ai solleciti arriva con la sua pagina (083).
+// Solo Go (D-188, slice 195): il riquadro «Rimaste aperte dai giorni scorsi», con «Riprendi» (POST
+// /handovers/{id}/riprendi → la pagina della consegna, aperta da adesso) e «Svuota» (POST /handovers/{id}/svuota →
+// la lista con il messaggio); nello standalone una consegna in raccolta di ieri non la mostra nessuna pagina.
 
 const (
 	msgSelezionaArtigiano  = "Seleziona un artigiano."
@@ -39,6 +42,11 @@ const (
 	rottaSollecitiConsegne = "GET /handovers/reminders"
 )
 
+// msgConsegnaNonPiuLibera è l'errore di «Riprendi» e «Svuota» (D-188, slice 195) su una consegna che nel frattempo
+// è uscita (confermata) o chiusa, e di «Svuota» su una già ripresa oggi o senza più buste da liberare (un doppio
+// invio, o una lista vecchia).
+const msgConsegnaNonPiuLibera = "Consegna non più disponibile: è stata confermata, chiusa o ripresa."
+
 // voceArtigiano è un'opzione del menu della nuova consegna.
 type voceArtigiano struct {
 	ID        int64
@@ -53,8 +61,16 @@ type rigaInRaccolta struct {
 	Buste          string
 }
 
+// rigaRimastaAperta è una riga di «Rimaste aperte dai giorni scorsi» (D-188, slice 195): Aperta è «10/12 alle
+// 15:04», Domanda il data-confirm di «Svuota».
+type rigaRimastaAperta struct {
+	ID                                int64
+	Artigiano, Buste, Aperta, Domanda string
+}
+
 type datiConsegne struct {
 	InRaccolta         []rigaInRaccolta
+	RimasteAperte      []rigaRimastaAperta
 	Artigiani          []voceArtigiano
 	Storico, Solleciti bool
 	Pendenti           int64 // il contatore dei solleciti (083), 0: nessun contatore
@@ -111,6 +127,12 @@ func (f *facciaWeb) mostraConsegne(w http.ResponseWriter, r *http.Request, error
 		Errore(w, r)
 		return
 	}
+	vecchie, err := f.buste.ConsegneRimasteAperte(r.Context())
+	if err != nil {
+		f.registro.Error("consegne rimaste aperte non lette", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
 	d := datiConsegne{Storico: f.haRotta(rottaStoricoConsegne), Solleciti: f.haRotta(rottaSollecitiConsegne)}
 	if d.Solleciti {
 		if d.Pendenti, err = f.buste.ContaSollecitiPendenti(r.Context()); err != nil {
@@ -121,6 +143,10 @@ func (f *facciaWeb) mostraConsegne(w http.ResponseWriter, r *http.Request, error
 	}
 	for _, c := range cc {
 		d.InRaccolta = append(d.InRaccolta, rigaInRaccolta{ID: c.ID, Artigiano: c.Artigiano, Buste: busteFrase(c.Buste), Ora: clock.Formatta(c.Aperta, "15:04")})
+	}
+	for _, c := range vecchie {
+		d.RimasteAperte = append(d.RimasteAperte, rigaRimastaAperta{ID: c.ID, Artigiano: c.Artigiano, Buste: busteFrase(c.Buste),
+			Aperta: clock.Formatta(c.Aperta, "02/01") + " alle " + clock.Formatta(c.Aperta, "15:04"), Domanda: domandaSvuota(c.Buste)})
 	}
 	for _, a := range aa {
 		v := voceArtigiano{ID: a.ID, Etichetta: a.Nome, Scelto: scelto == strconv.FormatInt(a.ID, 10)}
@@ -305,6 +331,65 @@ func (f *facciaWeb) confermaConsegna(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// domandaSvuota è il data-confirm di «Svuota» (D-188, slice 195).
+func domandaSvuota(n int) string {
+	if n == 1 {
+		return "La busta torna libera. Continuare?"
+	}
+	return "Le " + strconv.Itoa(n) + " buste tornano libere. Continuare?"
+}
+
+// esitoSvuota è il messaggio dopo «Svuota» (D-188, slice 195): artigiano, giorno di apertura e buste liberate.
+func esitoSvuota(c buste.ConsegnaArtigiano, n int) string {
+	libere := " buste di nuovo libere"
+	if n == 1 {
+		libere = " busta di nuovo libera"
+	}
+	return "Consegna di " + c.Artigiano + " del " + clock.Formatta(c.Aperta, "02/01") + " svuotata: " + strconv.Itoa(n) + libere
+}
+
+// riprendiConsegna è «Riprendi» (D-188, slice 195): la consegna torna in raccolta oggi e si apre la sua pagina. Una
+// consegna che nel frattempo è uscita o chiusa torna alla lista con l'errore, come una che non c'è.
+func (f *facciaWeb) riprendiConsegna(w http.ResponseWriter, r *http.Request) {
+	c, ok := f.consegnaDellaRotta(w, r)
+	if !ok {
+		return
+	}
+	switch err := f.buste.RiprendiConsegna(r.Context(), c.ID); {
+	case err == nil:
+		f.vaiA(w, r, percorsoDellaConsegna(c.ID))
+	case errors.Is(err, buste.ErrConsegnaNonDisponibile):
+		f.vaiAConErrore(w, r, rottaPaginaConsegne, msgConsegnaNonPiuLibera)
+	default:
+		f.registro.Error("consegna non ripresa", "errore", err.Error())
+		Errore(w, r)
+	}
+}
+
+// svuotaConsegna è «Svuota» (D-188, slice 195): le buste tornano libere e si torna alla lista con il messaggio; la
+// consegna rimasta vuota la cancella la pulizia della GET che segue (PulisciConsegneVuote). Nessuna busta liberata
+// (un doppio invio partito prima della GET, o una consegna con le sole buste nel cestino) è l'errore di una consegna
+// non più disponibile, non «svuotata: 0 buste» (review della 195). Da una lista vecchia, dopo la pulizia, la consegna
+// non c'è più: lì risponde consegnaDellaRotta con «Consegna non trovata.».
+func (f *facciaWeb) svuotaConsegna(w http.ResponseWriter, r *http.Request) {
+	c, ok := f.consegnaDellaRotta(w, r)
+	if !ok {
+		return
+	}
+	n, err := f.buste.SvuotaConsegna(r.Context(), c.ID)
+	switch {
+	case err == nil && n > 0:
+		st := statoDi(r)
+		st.dati.Info, st.cambiata = esitoSvuota(c, n), true
+		f.vaiA(w, r, rottaPaginaConsegne)
+	case err == nil || errors.Is(err, buste.ErrConsegnaNonDisponibile):
+		f.vaiAConErrore(w, r, rottaPaginaConsegne, msgConsegnaNonPiuLibera)
+	default:
+		f.registro.Error("consegna non svuotata", "errore", err.Error())
+		Errore(w, r)
+	}
+}
+
 // registraConsegne registra le rotte delle consegne (tutte del personale, come le due live dello
 // standalone).
 func (f *facciaWeb) registraConsegne(mux *http.ServeMux) {
@@ -314,7 +399,9 @@ func (f *facciaWeb) registraConsegne(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST /handovers/{id}/aggiungi", personale, f.aggiungiBusta) // ridisegna dopo un rifiuto
 	f.rotta(mux, "POST /handovers/{id}/buste/{busta}/togli", personale, f.togliBusta)
 	f.rotta(mux, "POST /handovers/{id}/conferma", personale, f.confermaConsegna)
-	f.rotta(mux, "POST /handovers/{id}/scansione", personale, f.scansionaBusta) // lo scanner continuo (079)
+	f.rotta(mux, "POST /handovers/{id}/scansione", personale, f.scansionaBusta)  // lo scanner continuo (079)
+	f.rotta(mux, "POST /handovers/{id}/riprendi", personale, f.riprendiConsegna) // D-188, slice 195
+	f.rotta(mux, "POST /handovers/{id}/svuota", personale, f.svuotaConsegna)     // D-188, slice 195
 	f.registraStampeConsegne(mux)
 	f.registraStorico(mux)   // lo storico (082)
 	f.registraSolleciti(mux) // i solleciti (083)

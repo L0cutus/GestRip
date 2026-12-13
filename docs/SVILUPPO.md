@@ -371,6 +371,16 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   solo del Go «Più buste corrispondono a «X»: …» (`ErrPiuBuste`; Dubbio 1 della ricevuta 077). Le stampe della consegna (078), lo scanner (079) e i link a
   storico e solleciti (082, 083, compaiono quando le loro rotte ci sono) arrivano dopo. Banco: HTTP `consegne`,
   browser `sessioni-consegna` (gira dopo `pannello-qr`: la busta confermata resta fuori bottega).
+- **Consegne rimaste aperte dai giorni scorsi (slice 195, D-188, solo Go):** nello standalone una consegna in raccolta
+  (aperta, nessuna busta uscita) si vede solo il giorno in cui è aperta e dal giorno dopo blocca le sue buste («Busta già
+  in raccolta in altra consegna»). `GET /handovers` ha il riquadro `#handovers-open-past` dopo «Sessioni aperte oggi»
+  (`ConsegneRimasteAperte`: di prima di oggi, senza buste uscite anche nel cestino, con almeno una busta fuori dal
+  cestino) con «Riprendi» (`POST /handovers/{id}/riprendi`, `RiprendiConsegna`: `creato_il` ad adesso, poi la pagina
+  della consegna) e «Svuota» (`POST /handovers/{id}/svuota`, `SvuotaConsegna`: solo per una consegna di prima di oggi,
+  così una lista vecchia non svuota quella appena ripresa da un collega; scollega le buste fuori dal cestino come ✕; la
+  consegna vuota la cancella `PulisciConsegneVuote` alla GET dopo; nessuna busta liberata è un errore, non «0 buste»).
+  `f.rotta`, `personale`, nessuna riga d'audit.
+  Nessun confronto sul banco: lo provano i test di `internal/buste` e `internal/web`.
 - **Scanner continuo della consegna (slice 079, ART-09):** «📷 Scansiona» (`#handover-scan-button`, solo a sessione
   aperta) usa il lettore QR di `app.js` della home e di «Nuova riparazione» nel **modo continuo** (`data-scansione`):
   nessuna seconda finestra, nessun secondo caricamento di jsQR. Ogni codice letto va a `POST /handovers/{id}/scansione`

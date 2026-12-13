@@ -115,6 +115,9 @@ aggiungi le buste da portare all'artigiano.».
 Un artigiano ha **una sola consegna in raccolta al giorno**. Se per oggi c'è già una consegna in raccolta per
 quell'artigiano (aperta e non ancora confermata), «Apri sessione» riapre quella e non ne crea un'altra. Dopo la
 conferma, «Apri sessione» per lo stesso artigiano ne apre una nuova. «Oggi» è il giorno del negozio, da mezzanotte.
+Unica eccezione: se riprendi una consegna rimasta aperta da un giorno passato (vedi «Una consegna rimasta in
+raccolta», più avanti) e quell'artigiano ne ha già una di oggi, restano due consegne separate; «Apri sessione» riapre
+quella nata oggi, non quella ripresa. Quella ripresa la apri da «Sessioni aperte oggi».
 
 Se non scegli nessun artigiano, la pagina dice «Seleziona un artigiano.» e non apre niente. Se l'artigiano scelto non
 c'è più, dice «Artigiano non trovato.». Se in anagrafica non c'è nessun artigiano, la pagina dice «Nessun artigiano in
@@ -123,6 +126,10 @@ anagrafica. Aggiungine uno», e «Aggiungine uno» porta ad «Anagrafiche».
 Sopra «Nuova consegna», il riquadro «Sessioni aperte oggi» elenca le consegne di oggi ancora in raccolta: l'artigiano,
 quante buste ha («1 busta», «3 buste») e l'ora di apertura. Un tocco sulla riga apre la consegna. Il riquadro non c'è
 se non ce ne sono.
+
+Sotto, il riquadro «Rimaste aperte dai giorni scorsi» elenca le consegne dei giorni prima con delle buste ma mai
+confermate, con il giorno e l'ora di apertura e i pulsanti «Riprendi» e «Svuota» (più sotto, «Una consegna rimasta in
+raccolta»). Anche questo riquadro non c'è se non ce ne sono.
 
 In alto ci sono i link «📋 Storico consegne» e «⏰ Solleciti pendenti» (più sotto). Accanto a «⏰ Solleciti pendenti»
 un numero dice quante buste sono dall'artigiano da troppi giorni; se non ce ne sono, il numero non c'è.
@@ -246,10 +253,27 @@ fuori bottega» le mostra (capitolo 6).
 Una consegna con delle buste ma non confermata si riprende, lo stesso giorno, da «Sessioni aperte oggi» o con «Apri
 sessione» per lo stesso artigiano: da lì si conferma, o si tolgono le buste con ✕.
 
-Dal giorno dopo nessuna pagina la mostra più per lavorarci: non compare in «Sessioni aperte oggi», e «Apri sessione»
-per lo stesso artigiano ne apre una nuova. Lo storico delle consegne la mostra «in raccolta», ma senza pulsanti. Le
-sue buste restano legate a lei: in una consegna nuova danno «Busta già in raccolta in altra consegna» e non entrano.
-Per questo **conferma o svuota la consegna lo stesso giorno in cui la apri**.
+Dal giorno dopo la consegna non è più in «Sessioni aperte oggi», e «Apri sessione» per lo stesso artigiano ne apre una
+nuova. Finché resta lì, le sue buste sono legate a lei: in una consegna nuova danno «Busta già in raccolta in altra
+consegna» e non entrano. La trovi nel riquadro **«Rimaste aperte dai giorni scorsi»** della pagina «📤 Consegna ad
+artigiano», con il giorno e l'ora in cui è stata aperta (per esempio «aperta il 10/12 alle 15:04»). Hai due scelte:
+
+- **«Riprendi»**: la consegna si riapre e la data di apertura diventa quella di adesso. Si apre la sua pagina, dove
+  puoi aggiungere o togliere buste e confermare come al solito. Da quel momento è una consegna di oggi: compare in
+  «Sessioni aperte oggi» e nello storico finisce sotto la data di oggi.
+- **«Svuota»**: chiede «Le N buste tornano libere. Continuare?» («La busta torna libera. Continuare?» se è una sola).
+  Con OK tutte le buste escono dalla consegna e tornano libere, pronte per una consegna nuova, anche di un altro
+  artigiano; in alto compare per esempio «Consegna di Rossi del 10/12 svuotata: 3 buste di nuovo libere». La consegna,
+  rimasta vuota, sparisce da sola la prossima volta che apri la pagina «📤 Consegna ad artigiano».
+
+Se nel frattempo un collega ha confermato quella consegna, i due pulsanti non fanno niente e la pagina dice «Consegna
+non più disponibile: è stata confermata, chiusa o ripresa.». Lo stesso dice «Svuota» se un collega l'ha appena ripresa
+(ora è una consegna di oggi, con le sue buste). Se invece l'hai già svuotata da un'altra scheda o da un altro
+telefono, la consegna vuota è già sparita e la pagina dice «Consegna non trovata.». In tutti e due i casi aggiorna la
+pagina e guarda di nuovo.
+
+Le buste nel cestino non si toccano: restano legate alla consegna, così se le ripristini la ritrovano. Una consegna che
+ha solo buste nel cestino non compare in «Rimaste aperte dai giorni scorsi» e non sparisce da sola.
 
 ## Le etichette della consegna
 

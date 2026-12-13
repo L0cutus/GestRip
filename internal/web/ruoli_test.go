@@ -149,6 +149,10 @@ var tabellaPermessi = []rigaPermesso{
 	{"evento confirm (HandoverSessionLive)", "POST /handovers/{id}/conferma", personale, "ART-11", ""},
 	// Lo scanner continuo (slice 079): l'evento add_scanned di HandoverSessionLive, con la risposta in JSON.
 	{"evento add_scanned (HandoverSessionLive)", "POST /handovers/{id}/scansione", personale, "ART-09", ""},
+	// Solo Go (D-188, slice 195): «Riprendi» e «Svuota» delle consegne rimaste aperte dai giorni scorsi, per tutto il
+	// personale come le altre azioni delle consegne.
+	{"nessuna rotta (D-188: «Riprendi» di una consegna dei giorni scorsi)", "POST /handovers/{id}/riprendi", personale, "D-188", ""},
+	{"nessuna rotta (D-188: «Svuota» di una consegna dei giorni scorsi)", "POST /handovers/{id}/svuota", personale, "D-188", ""},
 	// Le stampe della consegna (slice 078): il PDF delle etichette (HandoverLabelController, senza controllo di
 	// ruolo) e «🖨 Stampa e conferma», che senza stampante è l'evento confirm e con la stampante la D-09.
 	{"GET /handovers/:id/labels.pdf", "GET /handovers/{id}/labels.pdf", personale, "ART-12", ""},

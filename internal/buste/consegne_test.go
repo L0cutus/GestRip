@@ -603,3 +603,268 @@ func TestNumeroConPiuBuste(t *testing.T) {
 		t.Fatal("il rifiuto ha scritto")
 	}
 }
+
+// Le consegne rimaste aperte dai giorni scorsi (D-188, slice 195, solo Go): ieri è il 30/10/2026 alle 15:00 in negozio.
+const ieriProva = "2026-10-30T14:00:00.000000Z"
+
+// collega mette la busta nella consegna, con l'artigiano 1.
+func collega(t *testing.T, d *db.DB, consegna, busta int64) {
+	t.Helper()
+	esegui(t, d, `UPDATE buste SET consegna_artigiano_id = ?, artigiano_id = 1 WHERE id = ?`, consegna, busta)
+}
+
+// idDelle sono gli id delle righe, nell'ordine.
+func idDelle(cc []ConsegnaInRaccolta) []int64 {
+	var out []int64
+	for _, c := range cc {
+		out = append(out, c.ID)
+	}
+	return out
+}
+
+// inventario: ART-07
+// «Rimaste aperte dai giorni scorsi» elenca, dalla più recente, le consegne aperte di prima di oggi senza buste uscite
+// (anche nel cestino) e con almeno una busta fuori dal cestino, con artigiano, apertura e buste fuori dal cestino; non
+// sono in «Sessioni aperte oggi». Né l'elenco né «Riprendi» né «Svuota» toccano una consegna con una busta uscita, una
+// chiusa o una che non c'è (ErrConsegnaNonDisponibile, niente cambia); una vecchia vuota o con le sole buste nel
+// cestino non si elenca. Nessuna riga d'audit.
+func TestConsegneRimasteAperte(t *testing.T) {
+	b, d, _ := prova(t)
+	vecchia := consegnaIl(t, d, 1, "2026-10-28T09:00:00.000000Z", "")
+	for range 2 {
+		x, _ := bustaCon(t, b, d, "")
+		collega(t, d, vecchia, x)
+	}
+	nelCestino, _ := bustaCon(t, b, d, "") // contata da nessuna parte, ma legata
+	esegui(t, d, `UPDATE buste SET consegna_artigiano_id = ?, cancellata_il = ? WHERE id = ?`, vecchia, istanteProva, nelCestino)
+	ieri := consegnaIl(t, d, 1, ieriProva, "")
+	x, _ := bustaCon(t, b, d, "")
+	collega(t, d, ieri, x)
+	uscita := consegnaIl(t, d, 1, ieriProva, "")
+	u1, _ := bustaCon(t, b, d, "")
+	u2, _ := bustaCon(t, b, d, "")
+	collega(t, d, uscita, u1)
+	collega(t, d, uscita, u2)
+	esegui(t, d, `UPDATE buste SET consegnata_artigiano_il = ? WHERE id = ?`, ieriProva, u1)
+	uscitaNelCestino := consegnaIl(t, d, 1, ieriProva, "")
+	c1, _ := bustaCon(t, b, d, "")
+	c2, _ := bustaCon(t, b, d, "")
+	collega(t, d, uscitaNelCestino, c1)
+	collega(t, d, uscitaNelCestino, c2)
+	esegui(t, d, `UPDATE buste SET consegnata_artigiano_il = ?, cancellata_il = ? WHERE id = ?`, ieriProva, istanteProva, c1)
+	chiusa := consegnaIl(t, d, 1, ieriProva, "2026-10-30T16:00:00.000000Z")
+	ch, _ := bustaCon(t, b, d, "")
+	collega(t, d, chiusa, ch)
+	consegnaIl(t, d, 1, ieriProva, "") // vuota
+	soloCestino := consegnaIl(t, d, 1, ieriProva, "")
+	sc, _ := bustaCon(t, b, d, "")
+	esegui(t, d, `UPDATE buste SET consegna_artigiano_id = ?, cancellata_il = ? WHERE id = ?`, soloCestino, istanteProva, sc)
+	oggi := consegnaIl(t, d, 1, mezzanotteProva, "")
+	o1, _ := bustaCon(t, b, d, "")
+	collega(t, d, oggi, o1)
+	audit := conta(t, d, `SELECT count(*) FROM eventi_audit`)
+
+	cc, err := b.ConsegneRimasteAperte(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cc) != 2 || cc[0].ID != ieri || cc[1].ID != vecchia || cc[1].Artigiano != "Artigiano Esempio" || cc[1].Buste != 2 || cc[0].Buste != 1 ||
+		!cc[1].Aperta.Equal(time.Date(2026, 10, 28, 9, 0, 0, 0, time.UTC)) {
+		t.Fatalf("rimaste aperte %+v", cc)
+	}
+	if cc, err := b.ConsegneInRaccolta(ctx); err != nil || len(cc) != 1 || cc[0].ID != oggi {
+		t.Fatalf("in raccolta oggi %+v, %v", cc, err)
+	}
+	prima := consegneScritte(t, d) + giroDi(t, d, u2) + giroDi(t, d, c2) + giroDi(t, d, ch)
+	for _, id := range []int64{uscita, uscitaNelCestino, chiusa, 999} {
+		if err := b.RiprendiConsegna(ctx, id); !errors.Is(err, ErrConsegnaNonDisponibile) {
+			t.Errorf("riprendi %d: %v", id, err)
+		}
+		if n, err := b.SvuotaConsegna(ctx, id); !errors.Is(err, ErrConsegnaNonDisponibile) || n != 0 {
+			t.Errorf("svuota %d: %d, %v", id, n, err)
+		}
+	}
+	if dopo := consegneScritte(t, d) + giroDi(t, d, u2) + giroDi(t, d, c2) + giroDi(t, d, ch); dopo != prima {
+		t.Fatalf("un rifiuto ha scritto: %s → %s", prima, dopo)
+	}
+	if conta(t, d, `SELECT count(*) FROM consegne_artigiani WHERE creato_il = ?`, istanteProva) != 0 {
+		t.Fatal("un rifiuto ha ripreso una consegna")
+	}
+	if conta(t, d, `SELECT count(*) FROM eventi_audit`) != audit {
+		t.Fatal("l'elenco o un rifiuto hanno scritto nel registro")
+	}
+}
+
+// inventario: ART-06, ART-07
+// «Riprendi» porta l'apertura (e l'aggiornamento) della consegna di un giorno passato ad adesso: esce da «Rimaste
+// aperte dai giorni scorsi», entra in «Sessioni aperte oggi», prende un'altra busta e si conferma. Una consegna già di
+// oggi resta com'è, senza errore. Nessuna riga d'audit.
+func TestRiprendiConsegna(t *testing.T) {
+	b, d, o := prova(t)
+	vecchia := consegnaIl(t, d, 1, ieriProva, "")
+	x, _ := bustaCon(t, b, d, "")
+	collega(t, d, vecchia, x)
+	audit := conta(t, d, `SELECT count(*) FROM eventi_audit`)
+	if err := b.RiprendiConsegna(ctx, vecchia); err != nil {
+		t.Fatal(err)
+	}
+	if got := valore(t, d, `SELECT creato_il || '|' || aggiornato_il || '|' || coalesce(chiusa_il, '-') FROM consegne_artigiani WHERE id = ?`, vecchia); got != istanteProva+"|"+istanteProva+"|-" {
+		t.Fatalf("ripresa %v", got)
+	}
+	if conta(t, d, `SELECT count(*) FROM eventi_audit`) != audit {
+		t.Fatal("la ripresa ha scritto nel registro")
+	}
+	if cc, err := b.ConsegneRimasteAperte(ctx); err != nil || len(cc) != 0 {
+		t.Fatalf("ancora fra le vecchie: %+v, %v", cc, err)
+	}
+	if cc, err := b.ConsegneInRaccolta(ctx); err != nil || len(cc) != 1 || cc[0].ID != vecchia || cc[0].Buste != 1 {
+		t.Fatalf("in raccolta oggi %+v, %v", cc, err)
+	}
+	altra, numero := bustaCon(t, b, d, "")
+	if a, err := aggiungi(b, vecchia, numero); err != nil || a.Busta.ID != altra {
+		t.Fatalf("aggiunta dopo la ripresa: %+v, %v", a, err)
+	}
+	if n, err := b.ConfermaConsegna(ctx, vecchia, chi); err != nil || n != 2 {
+		t.Fatalf("conferma dopo la ripresa: %d, %v", n, err)
+	}
+	// Già di oggi: niente cambia, nemmeno un'ora dopo.
+	oggi := consegnaIl(t, d, 1, "2026-10-31T07:05:00.000000Z", "")
+	o.Sposta(time.Hour)
+	if err := b.RiprendiConsegna(ctx, oggi); err != nil {
+		t.Fatal(err)
+	}
+	if got := valore(t, d, `SELECT creato_il || '|' || aggiornato_il FROM consegne_artigiani WHERE id = ?`, oggi); got != "2026-10-31T07:05:00.000000Z|2026-10-31T07:05:00.000000Z" {
+		t.Fatalf("consegna di oggi cambiata: %v", got)
+	}
+	// Uscita dopo la conferma: non si riprende più.
+	if err := b.RiprendiConsegna(ctx, vecchia); !errors.Is(err, ErrConsegnaNonDisponibile) {
+		t.Fatalf("riprendi una confermata: %v", err)
+	}
+}
+
+// inventario: ART-05, ART-07, ART-10
+// «Svuota» scollega le buste fuori dal cestino della consegna (l'artigiano resta) e dice quante: tornano libere e
+// entrano in una consegna nuova di un altro artigiano senza «già in raccolta»; la consegna rimasta vuota la cancella la
+// pulizia della lista. Una busta nel cestino resta legata: la consegna non si cancella e non si elenca più. Nessuna
+// riga d'audit.
+func TestSvuotaConsegna(t *testing.T) {
+	b, d, _ := prova(t)
+	esegui(t, d, `INSERT INTO artigiani (id, nome) VALUES (2, 'Bottega Zeta')`)
+	vecchia := consegnaIl(t, d, 1, ieriProva, "")
+	var bb []int64
+	var numeri []string
+	for range 2 {
+		x, n := bustaCon(t, b, d, "")
+		collega(t, d, vecchia, x)
+		bb, numeri = append(bb, x), append(numeri, n)
+	}
+	audit := conta(t, d, `SELECT count(*) FROM eventi_audit`)
+	nuova, err := b.ApriConsegna(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := aggiungi(b, nuova, numeri[0]); !errors.Is(err, ErrGiaInRaccolta) {
+		t.Fatalf("prima di svuotare: %v", err)
+	}
+	if n, err := b.SvuotaConsegna(ctx, vecchia); err != nil || n != 2 {
+		t.Fatalf("svuota: %d, %v", n, err)
+	}
+	for _, x := range bb {
+		if giroDi(t, d, x) != "-|-|-|-|1" {
+			t.Fatalf("busta %d: %s", x, giroDi(t, d, x))
+		}
+	}
+	if conta(t, d, `SELECT count(*) FROM eventi_audit`) != audit {
+		t.Fatal("lo svuotamento ha scritto nel registro")
+	}
+	if cc, err := b.ConsegneRimasteAperte(ctx); err != nil || len(cc) != 0 {
+		t.Fatalf("vuota ancora elencata: %+v, %v", cc, err)
+	}
+	for i, n := range numeri {
+		if a, err := aggiungi(b, nuova, n); err != nil || a.Busta.ID != bb[i] {
+			t.Fatalf("busta liberata %s: %+v, %v", n, a, err)
+		}
+	}
+	if n, err := b.PulisciConsegneVuote(ctx); err != nil || n != 1 || conta(t, d, `SELECT count(*) FROM consegne_artigiani WHERE id = ?`, vecchia) != 0 {
+		t.Fatalf("pulizia della svuotata: %d, %v", n, err)
+	}
+
+	// Con una busta nel cestino: resta legata, la consegna resta e non si elenca più.
+	conCestino := consegnaIl(t, d, 1, ieriProva, "")
+	viva, _ := bustaCon(t, b, d, "")
+	morta, _ := bustaCon(t, b, d, "")
+	collega(t, d, conCestino, viva)
+	collega(t, d, conCestino, morta)
+	esegui(t, d, `UPDATE buste SET cancellata_il = ? WHERE id = ?`, istanteProva, morta)
+	if cc, _ := b.ConsegneRimasteAperte(ctx); len(cc) != 1 || cc[0].ID != conCestino || cc[0].Buste != 1 {
+		t.Fatalf("con il cestino %+v", cc)
+	}
+	if n, err := b.SvuotaConsegna(ctx, conCestino); err != nil || n != 1 {
+		t.Fatalf("svuota con il cestino: %d, %v", n, err)
+	}
+	if giroDi(t, d, viva) != "-|-|-|-|1" || giroDi(t, d, morta) != itoa(conCestino)+"|-|-|-|1" {
+		t.Fatalf("giri %s %s", giroDi(t, d, viva), giroDi(t, d, morta))
+	}
+	if n, err := b.PulisciConsegneVuote(ctx); err != nil || n != 0 {
+		t.Fatalf("pulita una consegna con una busta nel cestino: %d, %v", n, err)
+	}
+	if cc, err := b.ConsegneRimasteAperte(ctx); err != nil || len(cc) != 0 {
+		t.Fatalf("elencata con le sole buste nel cestino: %+v, %v", idDelle(cc), err)
+	}
+	// Una consegna di oggi (anche appena ripresa da un collega, con la lista vecchia ancora aperta) non si svuota:
+	// ErrConsegnaNonDisponibile e niente cambia (review della 195).
+	ripresa := consegnaIl(t, d, 1, ieriProva, "")
+	x, _ := bustaCon(t, b, d, "")
+	collega(t, d, ripresa, x)
+	if err := b.RiprendiConsegna(ctx, ripresa); err != nil {
+		t.Fatal(err)
+	}
+	prima := consegneScritte(t, d) + giroDi(t, d, x) + valore(t, d, `SELECT aggiornato_il FROM buste WHERE id = ?`, x).(string)
+	if n, err := b.SvuotaConsegna(ctx, ripresa); !errors.Is(err, ErrConsegnaNonDisponibile) || n != 0 {
+		t.Fatalf("svuota di oggi: %d, %v", n, err)
+	}
+	if dopo := consegneScritte(t, d) + giroDi(t, d, x) + valore(t, d, `SELECT aggiornato_il FROM buste WHERE id = ?`, x).(string); dopo != prima || giroDi(t, d, x) != itoa(ripresa)+"|-|-|-|1" {
+		t.Fatalf("lo svuotamento rifiutato ha scritto: %s → %s", prima, dopo)
+	}
+	// Aperta proprio alla mezzanotte del negozio: è già di oggi, non si svuota (il confine è compreso).
+	mezzanotte := consegnaIl(t, d, 1, mezzanotteProva, "")
+	m, _ := bustaCon(t, b, d, "")
+	collega(t, d, mezzanotte, m)
+	if n, err := b.SvuotaConsegna(ctx, mezzanotte); !errors.Is(err, ErrConsegnaNonDisponibile) || n != 0 || giroDi(t, d, m) != itoa(mezzanotte)+"|-|-|-|1" {
+		t.Fatalf("svuota di mezzanotte: %d, %v, %s", n, err, giroDi(t, d, m))
+	}
+}
+
+// inventario: ART-07
+// Il confine del giorno è la mezzanotte del negozio (Europe/Rome, il 31/10/2026 UTC+1): una consegna aperta ieri alle
+// 23:30 (22:30Z) è dei giorni scorsi, non di oggi, e «Riprendi» la porta a oggi; una aperta oggi alle 00:30 (23:30Z
+// del giorno prima) è di oggi.
+func TestConsegneRimasteAperteConfineDelGiorno(t *testing.T) {
+	b, d, _ := prova(t)
+	tardi := consegnaIl(t, d, 1, "2026-10-30T22:30:00.000000Z", "")
+	presto := consegnaIl(t, d, 1, "2026-10-30T23:30:00.000000Z", "")
+	for _, c := range []int64{tardi, presto} {
+		x, _ := bustaCon(t, b, d, "")
+		collega(t, d, c, x)
+	}
+	vecchie, err := b.ConsegneRimasteAperte(ctx)
+	if err != nil || len(vecchie) != 1 || vecchie[0].ID != tardi {
+		t.Fatalf("rimaste aperte %v, %v", idDelle(vecchie), err)
+	}
+	oggi, err := b.ConsegneInRaccolta(ctx)
+	if err != nil || len(oggi) != 1 || oggi[0].ID != presto {
+		t.Fatalf("di oggi %v, %v", idDelle(oggi), err)
+	}
+	if err := b.RiprendiConsegna(ctx, tardi); err != nil {
+		t.Fatal(err)
+	}
+	if vecchie, _ := b.ConsegneRimasteAperte(ctx); len(vecchie) != 0 {
+		t.Fatalf("ancora fra le vecchie: %v", idDelle(vecchie))
+	}
+	if oggi, _ := b.ConsegneInRaccolta(ctx); len(oggi) != 2 || oggi[0].ID != presto || oggi[1].ID != tardi {
+		t.Fatalf("di oggi dopo la ripresa: %v", idDelle(oggi))
+	}
+	if got := valore(t, d, `SELECT creato_il FROM consegne_artigiani WHERE id = ?`, tardi); got != istanteProva {
+		t.Fatalf("ripresa %v", got)
+	}
+}
