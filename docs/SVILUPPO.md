@@ -5171,7 +5171,7 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   conta. Il link «mostrato una volta» si riscrive con indirizzo e token inventati prima della foto: il token vero
   cambia a ogni giro e non va in un'immagine.
 - **Cosa vede l'acquirente (capitolo 13, slice 168):** le ricette `garanzia-*` fotografano la pagina pubblica `/w/…` sul
-  Go con l'indirizzo pubblico, dopo `vendite-cestino` (registro e cestino delle figure 13.1 e 13.8 non vedono le loro
+  Go con l'indirizzo pubblico, dopo `vendite-cestino` (registro e cestino delle figure 13.1 e 13.10 non vedono le loro
   vendite): una vendita del 15/03/2026 emessa e corretta (verde fino al 15/03/2028, «Versione sostituita» sulla
   Revisione 1, poi chiusa con «Reso» per la rossa), una del 10/01/2025 con 12 mesi per la gialla (il link scade il
   10/01/2028: da lì la data va spostata) e il rifiuto dal link della vendita del manuale nel cestino. I token si leggono
@@ -5185,7 +5185,7 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   Nei messaggi d'errore `/invito/<token>` e `/reset/<token>`.
 - **Busta, scheda, messaggi e artigiani (capitoli 01, 02, 07, 08, slice 194):** 23 voci fra `barra-telefono` e
   `sessioni-terminate`, che resta l'ultima: aprire la 9/26 o la 23/26 segna lette le loro notifiche e cambierebbe la
-  campanella della figura 14.7, e tutte le figure nuove sono ritagli senza la barra (dopo `negozio-colori`). Aiuti nuovi:
+  campanella della figura 14.12, e tutte le figure nuove sono ritagli senza la barra (dopo `negozio-colori`). Aiuti nuovi:
   `compilaNuova` (scrive «Nuova riparazione» senza salvare; `bustaNuova` ora la usa e accetta telefono, note, preventivo,
   consegna e un codice scelto), `apriDaCodice` (la scheda dal codice dell'etichetta) e `fissaGiorni`, che sposta sul
   giorno fisso le date a ±60 giorni dal giro (gg/mm/aaaa, aaaa-mm-gg, anche nei campi data) tenendo le distanze e lascia
@@ -5209,6 +5209,18 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   `go-telegram-data` `backup.CreaChiave`, poi `gestrip backup -cartella` e `gestrip restore -chiave` nei container
   senza rete `-bkman` e `-ripman`. Caddy ha i due indirizzi da `banco su` (502 finché i Go non ci sono: `contesto`
   di `manuale.mjs` riprova il login). Codice in `tools/banco/gomanuale.go` e `sftpfinto.go`.
+- **Capitoli 08, 13 e 14 sui Go delle schermate (slice 197):** sempre prima dell'avvio e con le funzioni del programma,
+  il Go dei backup riceve una consegna aperta il 12/03/2026 alle 15:04 con due buste e mai confermata
+  (`ApriConsegna`/`AggiungiAllaConsegna` con l'orologio di quel giorno: «Rimaste aperte dai giorni scorsi»), un account
+  Staff invitato e disattivato (`Invita`, `Disattiva`) e un link della password dimenticata (`LinkDallaConsole`, come
+  `gestrip reset-link`), il cui token va solo nel file privato `go-backup-reset` dell'istanza, montato in
+  `/banco/cred/reset` del container delle schermate e tolto alla fine (vale 30 minuti; `reset-nuova` gira prima di
+  `reset-inviata`, che lo annulla). La copia sorgente della copia isolata riceve, prima del backup, una vendita emessa
+  e buttata nel cestino 45 giorni prima (sul Go dei backup cambierebbe la figura 12.4, che fotografa tutto il
+  cestino). Sul Go con l'indirizzo pubblico `vendita-correzione` e `vendita-revoca` (revoca la Revisione 1 della vendita
+  della garanzia) stanno fra `garanzia-terminata` e `garanzia-chiusa`; `garanzia-vecchio-qr` apre sul Go del confronto
+  il percorso `/g/` dello scenario `garanzia-flask`. Il Chromium delle schermate parte con `LANGUAGE`, `LC_ALL` e
+  `LANG` italiani: su Linux i campi data, ora e file non guardano `--lang` né il locale del contesto.
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.

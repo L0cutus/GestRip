@@ -90,6 +90,7 @@ func TestComandoManuale(t *testing.T) {
 		"--security-opt seccomp=" + filepath.Join(n.dir, "chromium-seccomp.json"),
 		"src=" + script + ",dst=/gate/banco.mjs,readonly", "src=" + elenco + ",dst=/banco/schermate.json,readonly",
 		",dst=/banco/ca.crt,readonly", ",dst=/banco/cred/email,readonly", ",dst=/banco/cred/password,readonly",
+		"src=" + filepath.Join(n.dir, "go-backup-reset") + ",dst=/banco/cred/reset,readonly",
 		"src=" + filepath.Join(n.dir, "esito", "manuale") + ",dst=/banco/esito",
 		"--env GO_URL=https://synthetic-t0-go:8443", "--env GO_TELEGRAM_URL=" + indirizzoGoTelegram,
 		"--env GO_BACKUP_URL=https://go-backup.invalid:8443", "--env GO_ISOLATA_URL=https://go-isolata.invalid:8443",

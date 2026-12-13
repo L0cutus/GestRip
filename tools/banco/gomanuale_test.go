@@ -11,14 +11,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/media"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
-// dbConBuste crea in dir un database del Go migrato con due buste inventate e lo chiude.
+// dbConBuste crea in dir un database del Go migrato con tre buste inventate (con un'etichetta ciascuna), un artigiano, il
+// titolare con la password e il profilo del negozio, e lo chiude.
 func dbConBuste(t *testing.T, dir string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -35,11 +38,24 @@ func dbConBuste(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	b := buste.Nuove(d, clock.Sistema{})
-	for i, desc := range []string{"Anello da stringere", "Collana da accorciare"} {
+	for i, desc := range []string{"Anello da stringere", "Collana da accorciare", "Bracciale da saldare"} {
 		if _, err := b.Crea(ctx, buste.Accettazione{NomeCliente: "Cliente Prova", TelefonoCliente: "333 000 0001",
-			DataAccettazione: "2026-10-31", Descrizione: desc, CodiceQR: []string{"QR-PROVA-1", "QR-PROVA-2"}[i]}, auditBanco); err != nil {
+			DataAccettazione: "2026-10-31", Descrizione: desc, CodiceQR: []string{"QR-PROVA-1", "QR-PROVA-2", "QR-PROVA-3"}[i]}, auditBanco); err != nil {
 			t.Fatal(err)
 		}
+	}
+	nome := "Laboratorio Prova"
+	if _, err := b.CreaArtigiano(ctx, buste.DatiArtigiano{Nome: &nome}, auditBanco); err != nil {
+		t.Fatal(err)
+	}
+	adesso := clock.Sistema{}.Adesso().Format(db.FormatoIstante)
+	if _, err := d.Scrittura.ExecContext(ctx, `INSERT INTO utenti (email, hash_password, ruolo, creato_il, aggiornato_il) VALUES (?, ?, ?, ?, ?)`,
+		"titolare@example.invalid", accounts.Hash("password-inventata-di-prova"), accounts.Titolare, adesso, adesso); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Scrittura.ExecContext(ctx, `INSERT INTO profilo_negozio (nome, condizioni_garanzia, creato_il, aggiornato_il)
+		VALUES ('Negozio Prova', 'Condizioni di garanzia inventate.', ?, ?)`, adesso, adesso); err != nil {
+		t.Fatal(err)
 	}
 	return p
 }
@@ -52,10 +68,11 @@ func TestSeminaGoBackup(t *testing.T) {
 	}
 	p := dbConBuste(t, t.TempDir())
 	adesso := time.Now().UTC()
-	id, err := seminaGoBackup(p, adesso)
+	semi, err := seminaGoBackup(p, adesso)
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := semi.Busta
 	d, err := db.Apri(p)
 	if err != nil {
 		t.Fatal(err)
@@ -93,6 +110,101 @@ func TestSeminaGoBackup(t *testing.T) {
 	}
 	if attore != "retention" || risorsa != "photo_retention" || esito != "skipped" || m["message"] != buste.MsgCancellazioneFotoSospesa {
 		t.Errorf("avviso %s %s %s %v", attore, risorsa, esito, m)
+	}
+	// La consegna rimasta aperta (slice 197): del 12/03/2026 alle 15:04, con le due buste fuori dal cestino.
+	rimaste, err := b.ConsegneRimasteAperte(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rimaste) != 1 || rimaste[0].ID != semi.Consegna || rimaste[0].Buste != 2 || rimaste[0].Artigiano != "Laboratorio Prova" ||
+		!rimaste[0].Aperta.Equal(aperturaConsegnaRimasta) || clock.Timbro(rimaste[0].Aperta) != "12/03/2026 15:04" {
+		t.Errorf("rimaste aperte %+v", rimaste)
+	}
+	// L'account disattivato e il link della password dimenticata, che apre la pagina per il titolare.
+	var email string
+	var attivo int
+	if err := d.Lettura.QueryRow(`SELECT email, attivo FROM utenti WHERE id = ?`, semi.Utente).Scan(&email, &attivo); err != nil ||
+		email != emailDisattivato || attivo != 0 {
+		t.Errorf("account disattivato %q %d %v", email, attivo, err)
+	}
+	if semi.Reset == "" {
+		t.Fatal("nessun link della password dimenticata")
+	}
+	if email, ok, err := accounts.NuovoRecupero(d, clock.Sistema{}).AccountDel(ctx, semi.Reset); err != nil || !ok || email != "titolare@example.invalid" {
+		t.Errorf("link della password dimenticata: %q %v %v", email, ok, err)
+	}
+}
+
+// Senza artigiani, o senza due buste libere con un'etichetta sola, la consegna rimasta aperta non si prepara.
+func TestSeminaGoBackupSenzaConsegna(t *testing.T) {
+	for _, tc := range []struct{ nome, sql string }{
+		{"senza artigiani", `DELETE FROM artigiani`},
+		{"etichette doppie", `UPDATE buste SET codice_qr = 'QR-PROVA-2' WHERE codice_qr = 'QR-PROVA-3'`},
+	} {
+		t.Run(tc.nome, func(t *testing.T) {
+			p := dbConBuste(t, t.TempDir())
+			d, err := db.Apri(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Scrittura.Exec(tc.sql); err != nil {
+				t.Fatal(err)
+			}
+			_ = d.Chiudi()
+			if _, err := seminaGoBackup(p, time.Now()); err == nil || !strings.Contains(err.Error(), "consegna rimasta aperta") {
+				t.Errorf("errore %v", err)
+			}
+		})
+	}
+}
+
+// La copia sorgente della copia isolata: una vendita emessa nel cestino da 45 giorni, «Finestra scaduta», che non si
+// elimina senza un backup verificato.
+func TestSeminaCopiaIsolata(t *testing.T) {
+	if _, err := seminaCopiaIsolata(filepath.Join(t.TempDir(), "gestrip.db"), time.Now()); err == nil {
+		t.Fatal("database assente accettato")
+	}
+	p := dbConBuste(t, t.TempDir())
+	adesso := time.Now().UTC()
+	id, err := seminaCopiaIsolata(p, adesso)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Apri(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Chiudi() }()
+	ctx := context.Background()
+	b := buste.Nuove(d, clock.Sistema{})
+	c, err := b.Cestino(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Voci) != 1 || c.Voci[0].Famiglia != buste.FamigliaVendite || c.Voci[0].ID != id || c.Voci[0].GiorniRimasti != 0 ||
+		c.Voci[0].Etichetta != articoloVenditaIso || c.Voci[0].Dettaglio != acquirenteVenditaIso || c.Voci[0].Stato != vendite.StatoEmessa ||
+		c.Voci[0].NumeroDocumento == nil {
+		t.Fatalf("cestino %+v", c)
+	}
+	if giorni := clock.DataDi(adesso).Sub(clock.DataDi(c.Voci[0].CancellataIl)); giorni != giorniCestinoScaduto {
+		t.Errorf("nel cestino da %d giorni", giorni)
+	}
+	b.ConPulizia(media.NuovaPulizia(d, media.Nuovo(media.CartellaDi(p)), nil))
+	if _, err := b.EliminaDalCestino(ctx, buste.FamigliaVendite, id, auditBanco, true); !errors.Is(err, buste.ErrSenzaBackupVerificato) {
+		t.Errorf("eliminazione: %v", err)
+	}
+	// Senza profilo del negozio la vendita non si emette.
+	p = dbConBuste(t, t.TempDir())
+	d2, err := db.Apri(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d2.Scrittura.Exec(`DELETE FROM profilo_negozio`); err != nil {
+		t.Fatal(err)
+	}
+	_ = d2.Chiudi()
+	if _, err := seminaCopiaIsolata(p, adesso); err == nil || !strings.Contains(err.Error(), "emissione") {
+		t.Errorf("senza profilo: %v", err)
 	}
 }
 
@@ -278,12 +390,29 @@ func TestPreparaGoManuale(t *testing.T) {
 	if nel != 0 {
 		t.Errorf("il Go del confronto ha %d buste nel cestino", nel)
 	}
+	// Il token del link della password dimenticata (slice 197) solo nel file privato dell'istanza, e la vendita nel
+	// cestino nella copia sorgente della copia isolata (quella che va nel backup), non nei Go di partenza.
+	reset := filepath.Join(n.dir, fileResetGoBackup)
+	if fi, err := os.Stat(reset); err != nil || fi.Mode().Perm() != 0o600 || fi.Size() < 10 {
+		t.Errorf("file del token: %v %v", fi, err)
+	}
+	for dir, attese := range map[string]int{cartellaSorgenteIso: 1, cartellaGoTelegram: 0, cartellaGoBackup: 0} {
+		d, _ = db.Apri(filepath.Join(n.dir, dir, "gestrip.db"))
+		_ = d.Lettura.QueryRow(`SELECT count(*) FROM vendite WHERE cancellata_il IS NOT NULL`).Scan(&nel)
+		_ = d.Chiudi()
+		if nel != attese {
+			t.Errorf("%s: %d vendite nel cestino, attese %d", dir, nel, attese)
+		}
+	}
 	*comandi = nil
 	if err := spegni(); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(*comandi, "|") != "rm -f grgo-t9-sftp|rm -f grgo-t9-gobk|rm -f grgo-t9-goiso" {
 		t.Errorf("spegnimento: %v", *comandi)
+	}
+	if _, err := os.Stat(reset); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("il file del token resta dopo lo spegnimento: %v", err)
 	}
 }
 

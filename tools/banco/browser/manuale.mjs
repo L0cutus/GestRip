@@ -520,7 +520,7 @@ async function preparaVenditaChiusa(page, base) {
 // vendita del 10/01/2025 con 12 mesi per la striscia gialla (garanzia finita il 10/01/2026; il link vale fino al
 // 10/01/2028, poi la pagina è il rifiuto e la data va spostata). La striscia verde vale fino al 15/03/2028. I token si
 // leggono dal link mostrato una volta e restano qui: non vanno mai in una foto né in un messaggio d'errore. Le ricette
-// girano dopo vendite-cestino: il registro e il cestino delle figure 13.1 e 13.8 non vedono queste vendite.
+// girano dopo vendite-cestino: il registro e il cestino delle figure 13.1 e 13.10 non vedono queste vendite.
 const VENDITA_GARANZIA = {data: '2026-03-15', canale: 'eBay', articolo: 'Bracciale in oro bianco a maglia veneziana',
   matricola: 'MAN-0002', prezzo: '220', acquirente: 'Terzo acquirente del manuale'};
 const ARTICOLO_CORRETTO = 'Bracciale in oro bianco a maglia veneziana, 19 cm';
@@ -528,6 +528,12 @@ const VENDITA_SCADUTA = {data: '2025-01-10', canale: 'Subito', articolo: 'Orecch
   acquirente: 'Quarto acquirente del manuale', mesi: '12'};
 let garanzia = null; // {id, vecchio, nuovo}: i token della Revisione 1 e della 2
 let garanziaChiusa = false;
+// La revoca della Revisione 1 della vendita della garanzia (slice 197), una volta per giro.
+const MOTIVO_REVOCA = 'Il foglio con il QR è finito nel pacco sbagliato: stampato di nuovo con la Revisione 2.';
+let revocaFatta = false;
+// QR_VECCHIO_SINTETICO è il percorso di un QR del vecchio programma delle garanzie sulla vendita sintetica del banco
+// (idFlaskBanco 4711, firma del segreto Flask sintetico, scadenza nel 2100): lo stesso dello scenario garanzia-flask.
+const QR_VECCHIO_SINTETICO = '/g/4711?t=22a134877d4da2e12a19f63727b81fab&exp=4102444800';
 let tokenScaduta = null;
 
 // tokenDelLink dà il token (l'ultimo pezzo dopo /w/) di un link mostrato una volta.
@@ -571,9 +577,10 @@ async function preparaGaranzia(page, base) {
   return garanzia;
 }
 
-// paginaGaranzia apre la pagina pubblica del token e aspetta le foto (caricate subito: sulla pagina sono «lazy»).
-async function paginaGaranzia(page, base, token) {
-  await vai(page, base, `/w/${token}`);
+// paginaGaranzia apre la pagina pubblica del token (o il percorso dato) e aspetta le foto (caricate subito: sulla pagina
+// sono «lazy»).
+async function paginaGaranzia(page, base, token, percorso) {
+  await vai(page, base, percorso || `/w/${token}`);
   await page.locator('#public-warranty').waitFor();
   await page.evaluate(() => document.querySelectorAll('#public-photos img').forEach(i => { i.loading = 'eager'; }));
   await immaginiCaricate(page, '#public-photos img');
@@ -621,7 +628,7 @@ async function fuori(page) {
 // Sintetico» con la 4/26 fuori bottega dal 06/01/2026, «Incastonatore Sintetico») e apre una consegna nuova con due
 // buste del manuale. Le date del giorno del giro (e quelle vicine) si spostano sul giorno fisso con fissaGiorni.
 // Queste ricette stanno in fondo all'elenco, dopo barra-telefono (aprire la 9/26 o la 23/26 segna lette le loro notifiche
-// e cambierebbe la campanella della figura 14.7) e prima di sessioni-terminate, l'ultima.
+// e cambierebbe la campanella della figura 14.12) e prima di sessioni-terminate, l'ultima.
 const GIORNO_FISSO_ISO = GIORNO_FISSO.split('/').reverse().join('-');
 const BUSTA_MANUALE = {cliente: 'Anna Esempio', telefono: '333 000 0003',
   descrizione: 'Anello in oro giallo con zaffiro: ridimensionare alla misura 14 e lucidare',
@@ -855,6 +862,7 @@ const RICETTE = {
   // La home così com'è: contatori, campo unico, cassetto dei filtri chiuso, le prime buste.
   lista: async (page, {base}) => {
     await vai(page, base, '/');
+    await fissaGiorni(page, 'main'); // le date del giorno del giro (slice 197)
   },
   // I filtri attivi (le pillole) e il cassetto aperto.
   filtri: async (page, {base}) => {
@@ -916,6 +924,7 @@ const RICETTE = {
     await vai(page, base, '/nuova');
     await page.locator('#repair-qr-code-scan').click();
     await page.locator('#qr-scanner-status', {hasText: '⚠'}).waitFor();
+    await fissaGiorni(page, 'body'); // il campo data di oggi sul giorno fisso (slice 197)
   },
   // --- capitolo 09, le oreficerie e i lotti (slice 099) ---
   // «Anagrafiche» con l'oreficeria del manuale appena aggiunta e il suo messaggio. Prima delle altre del capitolo.
@@ -1154,8 +1163,8 @@ const RICETTE = {
   },
   // --- capitolo 13, le vendite con garanzia (slice 160) ---
   // Sul Go con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO). Una vendita del manuale fa tutto il giro, una ricetta dopo
-  // l'altra: bozza con due foto, emissione, chiusura con «Reso», cestino. Le domande di conferma, la correzione, la revoca,
-  // il PDF e l'eliminazione definitiva restano a parole nel capitolo.
+  // l'altra: bozza con due foto, emissione, chiusura con «Reso», cestino. Le domande di conferma, il PDF e l'eliminazione
+  // definitiva restano a parole nel capitolo; la correzione e la revoca sono sulla vendita della garanzia (slice 197).
   // «Nuova vendita» compilata e non salvata: non cambia i dati.
   'vendita-bozza': async (page, {base}) => {
     await vai(page, base, '/sales/nuova');
@@ -1263,6 +1272,51 @@ const RICETTE = {
     await paginaGaranzia(page, base, g.nuovo);
     await page.locator('#sale-public-banner.garanzia-non-attiva').waitFor();
   },
+  // La scheda della vendita della garanzia (emessa e corretta, Revisione 2), del titolare: il modulo della correzione con
+  // i dati della vendita, senza le note interne, e «Emetti correzione» (non si preme). Prima di garanzia-chiusa: una
+  // vendita chiusa non ha il modulo (slice 197).
+  'vendita-correzione': async (page, {base}) => {
+    const g = await preparaGaranzia(page, base);
+    await vai(page, base, `/sales/${g.id}`);
+    await page.locator('#sale-form button', {hasText: 'Emetti correzione'}).waitFor();
+  },
+  // Le revisioni della vendita della garanzia dopo la revoca del link della Revisione 1 (motivo inventato, la domanda si
+  // accetta; una volta per giro): la riga «Link revocato il …» (data spostata sul giorno fisso) e, sotto la Revisione 2,
+  // l'avviso della versione più recente sopra «Motivo della revoca» e «Revoca link» (non premuto). Dopo
+  // garanzia-sostituita, che fotografa la Revisione 1 ancora valida; la Revisione 2 delle altre figure non cambia (slice 197).
+  'vendita-revoca': async (page, {base}) => {
+    const g = await preparaGaranzia(page, base);
+    await vai(page, base, `/sales/${g.id}`);
+    if (!revocaFatta) {
+      const rev1 = page.locator('#sale-revisions li', {hasText: 'Revisione 1 ·'});
+      await rev1.locator('textarea').fill(MOTIVO_REVOCA);
+      page.once('dialog', d => d.accept());
+      await rev1.locator('button', {hasText: 'Revoca link'}).click();
+      await page.locator('#flash-info, .flash-info', {hasText: 'Link revocato.'}).first().waitFor();
+      revocaFatta = true;
+      await vai(page, base, `/sales/${g.id}`);
+    }
+    await page.locator('#sale-revisions .vendita-revoca').waitFor();
+    await page.locator('#sale-revisions .vendita-revoca-avviso').waitFor();
+    await fissaGiorni(page, '#sale-revisions');
+  },
+  // Sulla copia isolata (SUL_GO_ISOLATO, slice 197): la vendita inventata emessa e buttata nel cestino 45 giorni fa da
+  // banco manuale con le funzioni del programma (gomanuale.go), con «Finestra scaduta» ed «Elimina definitivamente» (non
+  // premuto: il rifiuto è quello delle buste, figura 12.4). «cestinato il» spostato sul giorno fisso.
+  'vendita-cestino-scaduta': async (page, {base}) => {
+    await vai(page, base, '/cestino');
+    await page.locator('li[id^="trash-sale-"] .cestino-scaduta').first().waitFor();
+    await page.locator('li[id^="trash-sale-"] [id^="purge-sale-"]').first().waitFor();
+    await fissaGiorni(page, 'main');
+  },
+  // Sul Go del confronto (slice 197): la pagina di un QR del vecchio programma delle garanzie, /g/<id>?t=&exp=, con la
+  // firma del segreto Flask sintetico del banco (la stessa dello scenario garanzia-flask, scadenza nel 2100) sulla vendita
+  // sintetica (15/10/2026, 12 mesi: striscia verde fino al 15/10/2027, poi gialla). È la revisione più recente, senza
+  // «Versione sostituita». La pagina scrive la sua riga nel registro (una per vendita): nessuna figura la guarda.
+  'garanzia-vecchio-qr': async (page, {base}) => {
+    await paginaGaranzia(page, base, null, QR_VECCHIO_SINTETICO);
+    if (await page.locator('#replaced-notice').count() !== 0) throw new Error('la pagina del vecchio QR dice «Versione sostituita»');
+  },
   // Il rifiuto «Documento non disponibile»: il link della vendita del manuale, nel cestino da vendite-cestino. La pagina
   // è il solo testo (un 404 senza tipo): si fotografa solo la cima della finestra, alta 100 px CSS (200 px nel PNG), perché il
   // resto è bianco (coordinatore, 07/12/2026, dopo il controllo a occhio di Stefano).
@@ -1323,6 +1377,34 @@ const RICETTE = {
     await fuori(page);
     await vai(page, base, '/reset-request');
     await page.locator('#reset-request-form').waitFor();
+  },
+  // Sul Go dei backup (SUL_GO_BACKUP, slice 197): «Scegli una nuova password» aperta, senza accesso, dal link della
+  // password dimenticata che banco manuale ha creato con la funzione di `gestrip reset-link` (gomanuale.go). Il token si
+  // legge dal file privato montato in /banco/cred/reset e non va mai in una foto né in un messaggio; l'email del titolare
+  // si scrive fissa. «Salva nuova password» non si preme. Prima di reset-inviata, che annulla il link.
+  'reset-nuova': async (page, {base}) => {
+    const token = await filePrivato('/banco/cred/reset');
+    await fuori(page);
+    await vai(page, base, `/reset/${token}`);
+    await page.locator('form[action^="/reset/"]').waitFor();
+    await fissaEmailTitolare(page, 'main');
+  },
+  // Sul Go dei backup: «Invia link reset» premuto, senza accesso: «Richiesta inviata». Il Go dei backup non ha canali, il
+  // messaggio non parte (la pagina lo dice lo stesso, apposta) e il link nuovo annulla quello di reset-nuova.
+  'reset-inviata': async (page, {base}) => {
+    await fuori(page);
+    await vai(page, base, '/reset-request');
+    await Promise.all([page.waitForLoadState('load'), page.locator('#reset-request-form button').click()]);
+    await page.locator('#reset-sent').waitFor();
+  },
+  // Sul Go dei backup: Impostazioni → «Utenti» con «Mostra disattivati» aperto: l'account Staff inventato che banco manuale
+  // ha invitato e disattivato con le funzioni del programma, sotto «Nascondi disattivati (1)». Email del titolare e date
+  // dell'ultimo accesso scritte fisse.
+  'utenti-disattivati': async (page, {base}) => {
+    await vai(page, base, '/settings/utenti?disattivati=1');
+    await page.locator('#users-deactivated table tbody tr').first().waitFor();
+    await fissaEmailTitolare(page, 'main');
+    await fissaOra(page, 'main');
   },
   // Impostazioni → «Negozio», sezione «Profilo negozio» così com'è (i dati del negozio sintetico).
   'negozio-profilo': async (page, {base}) => {
@@ -1506,6 +1588,13 @@ const RICETTE = {
     await page.locator('#handover-history-list li').first().waitFor();
     await fissaGiorni(page, '#handover-history-list');
   },
+  // Sul Go dei backup (SUL_GO_BACKUP, slice 197): il riquadro «Rimaste aperte dai giorni scorsi» di «📤 Consegna ad
+  // artigiano», con la consegna aperta il 12/03/2026 alle 15:04 e due buste che banco manuale ha preparato con le funzioni
+  // del programma (gomanuale.go). «Riprendi» e «Svuota» non si premono. La data è fissa: niente da spostare.
+  'consegne-rimaste-aperte': async (page, {base}) => {
+    await vai(page, base, '/handovers');
+    await page.locator('#handovers-open-past li').first().waitFor();
+  },
   // --- capitolo 07, i messaggi (slice 194) ---
   // Impostazioni → «Messaggi WhatsApp», il riquadro «Pronta — con link» così com'è.
   'testi-pronta': async (page, {base}) => {
@@ -1566,16 +1655,23 @@ const CON_FOTOCAMERE = new Set(['fotocamera']);
 const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-foto-modulo', 'vendita-emessa',
   'vendita-scheda-emessa', 'vendita-chiusa', 'vendite-registro', 'vendite-cestino',
   'garanzia-valida', 'garanzia-sostituita', 'garanzia-terminata', 'garanzia-chiusa', 'garanzia-rifiuto',
+  'vendita-correzione', 'vendita-revoca',
   'utenti-invito', 'invito-pagina',
   'nuova-salvata', 'avviso-preventivo', 'pagina-cliente', 'pagina-cliente-preventivo', 'provider-telegram', 'promemoria-pagina']);
 
 // Le ricette dei due Go delle schermate dei capitoli 11 e 12 (slice 196, tools/banco/gomanuale.go), accesi da banco
 // manuale solo per questo giro: il Go dei backup ($GO_BACKUP_URL: la chiavetta configurata che manca, la busta nel cestino
 // da 45 giorni, l'avviso della conservazione) e la copia isolata ($GO_ISOLATA_URL: un ripristino vero).
-const SUL_GO_BACKUP = new Set(['backup-riquadro', 'cestino-scaduta', 'registro-conservazione']);
-const SUL_GO_ISOLATO = new Set(['copia-isolata', 'ripristino-conferma']);
+// Dalla slice 197 anche: sul Go dei backup la consegna rimasta aperta (capitolo 08), la password dimenticata e l'account
+// disattivato (capitolo 14); sulla copia isolata la vendita nel cestino da 45 giorni (capitolo 13).
+const SUL_GO_BACKUP = new Set(['backup-riquadro', 'cestino-scaduta', 'registro-conservazione',
+  'consegne-rimaste-aperte', 'reset-nuova', 'reset-inviata', 'utenti-disattivati']);
+const SUL_GO_ISOLATO = new Set(['copia-isolata', 'ripristino-conferma', 'vendita-cestino-scaduta']);
 
 // --- giro -----------------------------------------------------------------------------------
+
+// AMBIENTE_ITALIANO è l'ambiente del Chromium delle schermate: quello del container con la lingua italiana.
+const AMBIENTE_ITALIANO = {...process.env, LANGUAGE: 'it_IT:it', LC_ALL: 'it_IT.UTF-8', LANG: 'it_IT.UTF-8'};
 
 async function main() {
   const goConfronto = origine(process.env.GO_URL);
@@ -1585,15 +1681,17 @@ async function main() {
   const elenco = JSON.parse(await readFile(process.env.SCHERMATE, 'utf8')).schermate;
   for (const s of elenco) if (!RICETTE[s.ricetta]) throw new Error(`ricetta sconosciuta: ${s.ricetta}`);
   const cred = {email: await filePrivato('/banco/cred/email'), password: await filePrivato('/banco/cred/password')};
-  // --lang: i controlli del browser (il campo file, le date) in italiano, come sul telefono del negozio.
-  const browser = await chromium.launch({headless: true, chromiumSandbox: true, args: ['--lang=it-IT']});
+  // I controlli del browser (il campo file, le date) in italiano, come sul telefono del negozio. Su Linux Chromium non
+  // guarda --lang né il locale del contesto per i campi data, ora e file: prende la lingua dall'ambiente (LANGUAGE,
+  // LC_ALL, LANG), e senza esce in americano (12/13/2026). Slice 197.
+  const browser = await chromium.launch({headless: true, chromiumSandbox: true, args: ['--lang=it-IT'], env: AMBIENTE_ITALIANO});
   let browserCamere = null;
   let errori = 0;
   try {
     for (const s of elenco) {
       const camere = CON_FOTOCAMERE.has(s.ricetta);
       if (camere && !browserCamere) {
-        browserCamere = await chromium.launch({headless: true, chromiumSandbox: true, args: ['--lang=it-IT',
+        browserCamere = await chromium.launch({headless: true, chromiumSandbox: true, env: AMBIENTE_ITALIANO, args: ['--lang=it-IT',
           '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream']});
       }
       const base = SUL_GO_CON_INDIRIZZO.has(s.ricetta) ? goConIndirizzo : SUL_GO_BACKUP.has(s.ricetta) ? goBackup

@@ -21,6 +21,19 @@ package main
 //   - il server SFTP finto (grgo-<nome>-sftp, alias sftp.esempio.invalid, porta 23): le figure 11.4 e 11.5 si fanno sul
 //     Go del confronto, dopo la figura 11.3 che gli crea la chiave del PC.
 //
+// Dalla slice 197 gli stessi due Go servono anche ai capitoli 08, 13 e 14, sempre con le funzioni del programma prima
+// dell'avvio (seminaGoBackup e seminaCopiaIsolata):
+//
+//   - sul Go dei backup: una consegna all'artigiano aperta il 12/03/2026 alle 15:04 con due buste e mai confermata
+//     (buste.ApriConsegna e AggiungiAllaConsegna con l'orologio di quel giorno: il riquadro «Rimaste aperte dai giorni
+//     scorsi»), un account Staff invitato e poi disattivato (accounts.Invita e Disattiva: «Mostra disattivati (1)») e un
+//     link della password dimenticata del titolare (accounts.LinkDallaConsole, il comando `gestrip reset-link`): il
+//     token va solo nel file privato go-backup-reset dell'istanza, che banco manuale monta nel container delle schermate
+//     (mai in una foto, in un messaggio o nell'uscita), e vale 30 minuti;
+//   - sulla copia sorgente della copia isolata, prima del backup: una vendita emessa e buttata nel cestino 45 giorni fa
+//     (vendite.CreaBozza ed Emetti, buste.SpostaVenditaNelCestino con l'orologio indietro). Sta lì e non sul Go dei
+//     backup perché la figura 12.4 fotografa tutto il cestino del Go dei backup, che deve restare con la sola busta.
+//
 // Le copie si fanno con il Go di partenza in pausa (docker pause): in quel momento non lavora nessuno (i lavori
 // automatici sono spenti e il browser non è ancora partito), e la pausa toglie anche il dubbio. Caddy conosce i due
 // indirizzi da `banco su` (caddyfileCon); senza i container risponde 502, ma nessuno li chiama.
@@ -34,11 +47,13 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
 const (
@@ -62,7 +77,26 @@ const (
 	giorniCestinoScaduto = 45
 	// attoreConservazione è l'attore dei lavori di conservazione (buste.attoreScadenza, «retention»).
 	attoreConservazione = "retention"
+	// fileResetGoBackup è il file privato dell'istanza con il token del link della password dimenticata del Go dei backup
+	// (slice 197); banco manuale lo monta in sola lettura in /banco/cred/reset del container delle schermate.
+	fileResetGoBackup = "go-backup-reset"
+	// Le persone e la vendita inventate della slice 197.
+	emailDisattivato     = "marco.esempio@example.com"
+	nomeDisattivato      = "Marco Esempio"
+	articoloVenditaIso   = "Collana in oro rosa con pendente a goccia"
+	acquirenteVenditaIso = "Quinto acquirente del manuale"
 )
+
+// aperturaConsegnaRimasta è quando si apre la consegna rimasta in raccolta del Go dei backup: tre giorni prima del giorno
+// fisso delle figure (15/03/2026), sempre la stessa, così la riga dice «aperta il 12/03 alle 15:04» a ogni giro.
+var aperturaConsegnaRimasta = time.Date(2026, 3, 12, 15, 4, 0, 0, clock.Roma)
+
+// semiGoBackup è quello che seminaGoBackup ha preparato: la busta nel cestino, la consegna rimasta aperta, l'account
+// disattivato e il token del link della password dimenticata (solo per il file privato: mai stamparlo).
+type semiGoBackup struct {
+	Busta, Consegna, Utente int64
+	Reset                   string
+}
 
 // confGoBackup è il file dell'apparecchio del Go dei backup: solo la chiavetta.
 func confGoBackup() string {
@@ -137,10 +171,118 @@ func comandoRipristinoManuale(n nomi, gestrip, archivio string) []string {
 
 // seminaGoBackup prepara i dati del Go dei backup (fermo) con le funzioni del programma: la prima busta consegnata (o la
 // prima busta) buttata nel cestino giorniCestinoScaduto giorni prima di adesso e l'avviso della D-130 della
-// conservazione delle foto, adesso. Dà l'id della busta.
-func seminaGoBackup(percorso string, adesso time.Time) (int64, error) {
+// conservazione delle foto, adesso (slice 196); la consegna rimasta in raccolta, l'account disattivato e il link della
+// password dimenticata (slice 197).
+func seminaGoBackup(percorso string, adesso time.Time) (semiGoBackup, error) {
+	var s semiGoBackup
 	if _, err := os.Lstat(percorso); err != nil {
-		return 0, fmt.Errorf("database del Go dei backup: %w", err)
+		return s, fmt.Errorf("database del Go dei backup: %w", err)
+	}
+	d, err := db.Apri(percorso)
+	if err != nil {
+		return s, err
+	}
+	defer func() { _ = d.Chiudi() }()
+	ctx := context.Background()
+	err = d.Lettura.QueryRowContext(ctx, `SELECT id FROM buste WHERE cancellata_il IS NULL
+		ORDER BY stato <> 'consegnata', id LIMIT 1`).Scan(&s.Busta)
+	if err != nil {
+		return s, fmt.Errorf("busta da buttare nel cestino: %w", err)
+	}
+	prima := clock.NuovoFinto(adesso.AddDate(0, 0, -giorniCestinoScaduto))
+	if _, err := buste.Nuove(d, prima).SpostaNelCestino(ctx, s.Busta, auditBanco); err != nil {
+		return s, fmt.Errorf("busta nel cestino: %w", err)
+	}
+	ora := clock.NuovoFinto(adesso)
+	err = audit.Nuovo(d, ora).Registra(ctx, audit.Contesto{Attore: attoreConservazione},
+		buste.AzioneCancellazioneFotoSospesa, "photo_retention", "config", "skipped",
+		map[string]any{"reason": "invalid_delete_after_months", "message": buste.MsgCancellazioneFotoSospesa})
+	if err != nil {
+		return s, fmt.Errorf("avviso della conservazione: %w", err)
+	}
+	if s.Consegna, err = seminaConsegnaRimasta(ctx, d); err != nil {
+		return s, err
+	}
+	inv, err := accounts.NuoviInviti(d, ora).Invita(ctx, emailDisattivato, nomeDisattivato, accounts.Dipendente, auditBanco)
+	if err != nil {
+		return s, fmt.Errorf("account da disattivare: %w", err)
+	}
+	if err := accounts.NuoviUtenti(d, ora).Disattiva(ctx, inv.UtenteID, auditBanco); err != nil {
+		return s, fmt.Errorf("account disattivato: %w", err)
+	}
+	s.Utente = inv.UtenteID
+	if s.Reset, _, _, err = accounts.NuovoRecupero(d, ora).LinkDallaConsole(ctx); err != nil {
+		return s, fmt.Errorf("link della password dimenticata: %w", err)
+	}
+	return s, nil
+}
+
+// seminaConsegnaRimasta apre il giorno di aperturaConsegnaRimasta una consegna al primo artigiano per nome e ci mette due
+// buste libere con un'etichetta che nessun'altra busta ha, lette come dallo scanner; non la conferma. Dà la consegna.
+func seminaConsegnaRimasta(ctx context.Context, d *db.DB) (int64, error) {
+	var artigiano int64
+	if err := d.Lettura.QueryRowContext(ctx, `SELECT id FROM artigiani ORDER BY nome, id LIMIT 1`).Scan(&artigiano); err != nil {
+		return 0, fmt.Errorf("artigiano della consegna rimasta aperta: %w", err)
+	}
+	// Tutte le etichette fuori dal cestino, lette come le legge la consegna (buste.NormalizzaCodice): va bene solo
+	// un'etichetta che nessun'altra busta ha, così lo scanner trova proprio quella busta.
+	rr, err := d.Lettura.QueryContext(ctx, `SELECT id, codice_qr, compro_oro = 0 AND stato NOT IN ('consegnata', 'annullata')
+		AND consegna_artigiano_id IS NULL FROM buste WHERE cancellata_il IS NULL AND codice_qr IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return 0, err
+	}
+	type libera struct {
+		id     int64
+		codice string
+	}
+	var candidate []libera
+	quante := map[string]int{}
+	for rr.Next() {
+		var l libera
+		var buona bool
+		if err := rr.Scan(&l.id, &l.codice, &buona); err != nil {
+			_ = rr.Close() // l'errore della lettura è quello che conta
+			return 0, err
+		}
+		quante[buste.NormalizzaCodice(l.codice)]++
+		if buona {
+			candidate = append(candidate, l)
+		}
+	}
+	if err := errors.Join(rr.Err(), rr.Close()); err != nil {
+		return 0, err
+	}
+	var ll []libera
+	for _, l := range candidate {
+		if quante[buste.NormalizzaCodice(l.codice)] == 1 && len(ll) < 2 {
+			ll = append(ll, l)
+		}
+	}
+	if len(ll) != 2 {
+		return 0, fmt.Errorf("buste libere con un'etichetta sola per la consegna rimasta aperta: %d, ne servono 2", len(ll))
+	}
+	b := buste.Nuove(d, clock.NuovoFinto(aperturaConsegnaRimasta))
+	id, err := b.ApriConsegna(ctx, artigiano)
+	if err != nil {
+		return 0, fmt.Errorf("consegna rimasta aperta: %w", err)
+	}
+	for _, l := range ll {
+		a, err := b.AggiungiAllaConsegna(ctx, id, l.codice, buste.LetturaScansione)
+		if err != nil {
+			return 0, fmt.Errorf("busta %d nella consegna rimasta aperta: %w", l.id, err)
+		}
+		if a.Busta.ID != l.id {
+			return 0, fmt.Errorf("la consegna rimasta aperta ha preso la busta %d al posto della %d", a.Busta.ID, l.id)
+		}
+	}
+	return id, nil
+}
+
+// seminaCopiaIsolata prepara la copia sorgente della copia isolata (prima del backup) con le funzioni del programma: una
+// vendita inventata emessa e buttata nel cestino giorniCestinoScaduto giorni prima di adesso. Dà l'id della vendita.
+func seminaCopiaIsolata(percorso string, adesso time.Time) (int64, error) {
+	if _, err := os.Lstat(percorso); err != nil {
+		return 0, fmt.Errorf("database della copia isolata: %w", err)
 	}
 	d, err := db.Apri(percorso)
 	if err != nil {
@@ -148,21 +290,19 @@ func seminaGoBackup(percorso string, adesso time.Time) (int64, error) {
 	}
 	defer func() { _ = d.Chiudi() }()
 	ctx := context.Background()
-	var id int64
-	err = d.Lettura.QueryRowContext(ctx, `SELECT id FROM buste WHERE cancellata_il IS NULL
-		ORDER BY stato <> 'consegnata', id LIMIT 1`).Scan(&id)
-	if err != nil {
-		return 0, fmt.Errorf("busta da buttare nel cestino: %w", err)
-	}
 	prima := clock.NuovoFinto(adesso.AddDate(0, 0, -giorniCestinoScaduto))
-	if _, err := buste.Nuove(d, prima).SpostaNelCestino(ctx, id, auditBanco); err != nil {
-		return 0, fmt.Errorf("busta nel cestino: %w", err)
-	}
-	err = audit.Nuovo(d, clock.NuovoFinto(adesso)).Registra(ctx, audit.Contesto{Attore: attoreConservazione},
-		buste.AzioneCancellazioneFotoSospesa, "photo_retention", "config", "skipped",
-		map[string]any{"reason": "invalid_delete_after_months", "message": buste.MsgCancellazioneFotoSospesa})
+	v := vendite.Nuove(d, prima)
+	campo := func(s string) *string { return &s }
+	id, err := v.CreaBozza(ctx, vendite.ModuloBozza{"sale_on": campo("2026-01-10"), "channel": campo("eBay"),
+		"item_description": campo(articoloVenditaIso), "buyer_display_name": campo(acquirenteVenditaIso)}, auditBanco)
 	if err != nil {
-		return 0, fmt.Errorf("avviso della conservazione: %w", err)
+		return 0, fmt.Errorf("bozza della vendita nel cestino: %w", err)
+	}
+	if _, err := v.Emetti(ctx, id, auditBanco); err != nil {
+		return 0, fmt.Errorf("emissione della vendita nel cestino: %w", err)
+	}
+	if err := buste.Nuove(d, prima).SpostaVenditaNelCestino(ctx, id, auditBanco); err != nil {
+		return 0, fmt.Errorf("vendita nel cestino: %w", err)
 	}
 	return id, nil
 }
@@ -236,6 +376,9 @@ func preparaGoManuale(n nomi) (func() error, error) {
 				errs = append(errs, dockerFa("rm", "-f", n.base+s))
 			}
 		}
+		if err := os.Remove(filepath.Join(n.dir, fileResetGoBackup)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
 		return errors.Join(errs...)
 	}
 	gestrip, err := gestripDiRuntime(n)
@@ -258,7 +401,11 @@ func preparaGoManuale(n nomi) (func() error, error) {
 	if err := copiaInPausa(n, n.gox, filepath.Join(n.dir, "go-data"), backupDati); err != nil {
 		return spegni, err
 	}
-	if _, err := seminaGoBackup(filepath.Join(backupDati, "gestrip.db"), adesso); err != nil {
+	semi, err := seminaGoBackup(filepath.Join(backupDati, "gestrip.db"), adesso)
+	if err != nil {
+		return spegni, err
+	}
+	if err := scriviPrivato(filepath.Join(n.dir, fileResetGoBackup), semi.Reset+"\n"); err != nil {
 		return spegni, err
 	}
 	conf := filepath.Join(n.dir, fileConfGoBackup)
@@ -268,6 +415,9 @@ func preparaGoManuale(n nomi) (func() error, error) {
 	fmt.Println("manuale: backup e ripristino per la copia isolata…")
 	sorgente := filepath.Join(n.dir, cartellaSorgenteIso)
 	if err := copiaInPausa(n, n.base+"-gotg", filepath.Join(n.dir, cartellaGoTelegram), sorgente); err != nil {
+		return spegni, err
+	}
+	if _, err := seminaCopiaIsolata(filepath.Join(sorgente, "gestrip.db"), adesso); err != nil {
 		return spegni, err
 	}
 	if _, err := backup.CreaChiave(sorgente, adesso); err != nil {

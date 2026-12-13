@@ -214,6 +214,11 @@ La pagina della garanzia che l'acquirente apre con il QR è spiegata più avanti
 Sotto una vendita emessa il titolare vede il modulo con i dati della vendita (senza le note interne) e il pulsante
 **«Emetti correzione»**, che chiede «Emettere una nuova revisione immutabile?». Il dipendente non lo vede.
 
+![Il modulo della correzione sotto una vendita emessa, con «Emetti correzione»](img/13-correzione-desktop.png)
+
+*Figura 13.7 — Il modulo della correzione di una vendita emessa: gli stessi campi della bozza, senza le note interne,
+e «Emetti correzione».*
+
 La correzione **non cambia il documento già spedito**: crea una **revisione nuova** (Revisione 2, 3…) con lo stesso
 numero V-AAAA-NNNN, le stesse foto e un **link nuovo**. Il link nuovo si vede una volta sola, come all'emissione, e va
 copiato subito; anche qui il token è già scritto nel riquadro del PDF per stampare subito il foglio nuovo. Il QR già nel
@@ -242,6 +247,11 @@ recente del documento. Se revochi il suo link, smettono di funzionare anche il c
 l'acquirente vede aprendo i QR delle versioni precedenti, e il QR del vecchio programma delle garanzie, se la vendita
 viene da lì. Tornano a funzionare quando emetti una correzione.».
 
+![Le revisioni di una vendita: la Revisione 1 revocata e la Revisione 2 con l'avviso e «Revoca link»](img/13-revoca-desktop.png)
+
+*Figura 13.8 — Le revisioni di una vendita corretta: la Revisione 1 con «Link revocato il …» e il motivo, la Revisione
+2 (la più recente) con l'avviso, «Motivo della revoca» e «Revoca link».*
+
 - Dopo: «Link revocato.» e, sotto la revisione, «Link revocato il GG/MM/AAAA hh:mm · motivo». Il QR di quella revisione
   mostra solo «Documento non disponibile»; le altre revisioni restano valide.
 - La revoca **non si annulla**. Se serve un link nuovo, si emette una correzione.
@@ -261,7 +271,7 @@ Sotto una vendita emessa c'è il riquadro **«Chiudi vendita e disattiva garanzi
 
 ![Una vendita chiusa con «Reso»](img/13-chiusa-desktop.png)
 
-*Figura 13.7 — Una vendita chiusa con «Reso»: lo stato, la riga della chiusura e, per il titolare, «Riapri la
+*Figura 13.9 — Una vendita chiusa con «Reso»: lo stato, la riga della chiusura e, per il titolare, «Riapri la
 vendita».*
 
 Chiudere una vendita **disattiva la garanzia** e la vendita non si corregge più. Il documento di cortesia si può
@@ -294,7 +304,7 @@ Impostazioni → «Cestino» (30 se non li cambi).
 
 ![La pagina «🗑 Cestino» con una vendita appena buttata](img/13-cestino-telefono.png)
 
-*Figura 13.8 — La pagina «🗑 Cestino» sul telefono con una vendita appena buttata: «Vendita», il numero, lo stato, i
+*Figura 13.10 — La pagina «🗑 Cestino» sul telefono con una vendita appena buttata: «Vendita», il numero, lo stato, i
 giorni che restano e «↩ Ripristina».*
 
 **Ripristinare.** Solo il titolare vede **«↩ Ripristina»** accanto a una vendita (il dipendente vede la riga, ma non il
@@ -311,6 +321,11 @@ Funziona come per le buste (capitolo 12, «Eliminare una busta per sempre»): qu
 definitivamente questo elemento? Un backup verificato è obbligatorio e l'operazione non può essere annullata. Il QR del
 pacco non funzionerà mai più.». Se rispondi sì e tutto è in regola, la riga sparisce e la pagina dice «Eliminato
 definitivamente.».
+
+![Una vendita nel cestino con «Finestra scaduta» ed «Elimina definitivamente»](img/13-cestino-scaduta-telefono.png)
+
+*Figura 13.11 — Una vendita nel cestino da più dei giorni della finestra: zero giorni, «Finestra scaduta», «↩ Ripristina»
+ed «Elimina definitivamente».*
 
 - Il programma **non elimina mai niente da solo**: è sempre un gesto del titolare.
 - Serve un **backup verificato sulla chiavetta, fatto dopo** che la vendita è andata nel cestino (il backup della notte
@@ -357,7 +372,7 @@ all'indirizzo pubblico del negozio.
 
 ![La pagina della garanzia valida, sul telefono](img/13-garanzia-valida-telefono.png)
 
-*Figura 13.9 — La pagina della garanzia che si apre con il QR: la striscia verde, l'oggetto, le foto, le condizioni e i
+*Figura 13.12 — La pagina della garanzia che si apre con il QR: la striscia verde, l'oggetto, le foto, le condizioni e i
 contatti del negozio. Negozio, acquirente e oggetto sono inventati.*
 
 Dall'alto in basso:
@@ -391,11 +406,11 @@ Se il titolare **riapre** una vendita chiusa, la striscia torna verde (o gialla,
 
 ![La striscia gialla di una garanzia finita](img/13-garanzia-terminata-telefono.png)
 
-*Figura 13.10 — Una garanzia finita: la striscia gialla «⏳ Garanzia terminata il …».*
+*Figura 13.13 — Una garanzia finita: la striscia gialla «⏳ Garanzia terminata il …».*
 
 ![La striscia rossa di una vendita resa](img/13-garanzia-chiusa-telefono.png)
 
-*Figura 13.11 — Una vendita chiusa con «Reso»: la striscia rossa «❌ Vendita resa — garanzia non attiva».*
+*Figura 13.14 — Una vendita chiusa con «Reso»: la striscia rossa «❌ Vendita resa — garanzia non attiva».*
 
 ### Dopo una correzione: «Versione sostituita»
 
@@ -406,7 +421,7 @@ revisione più recente non ha il riquadro.
 
 ![Una revisione sostituita, con il collegamento alla versione corrente](img/13-garanzia-sostituita-telefono.png)
 
-*Figura 13.12 — Il QR della Revisione 1 dopo una correzione: «Versione sostituita» e «Consulta la versione corrente».*
+*Figura 13.15 — Il QR della Revisione 1 dopo una correzione: «Versione sostituita» e «Consulta la versione corrente».*
 
 Se il titolare **revoca il link della revisione più recente**, il collegamento «Consulta la versione corrente» sparisce
 da tutti gli altri QR della vendita (che continuano ad aprire la loro revisione) e chi l'aveva salvato riceve «Documento
@@ -432,7 +447,7 @@ uno nuovo è una correzione.
 
 ![La risposta «Documento non disponibile»](img/13-garanzia-rifiuto-telefono.png)
 
-*Figura 13.13 — Quello che vede l'acquirente con un link revocato, scaduto o di una vendita nel cestino.*
+*Figura 13.16 — Quello che vede l'acquirente con un link revocato, scaduto o di una vendita nel cestino.*
 
 ### I QR stampati prima di GestRip
 
@@ -445,6 +460,11 @@ uno nuovo è una correzione.
 - Un vecchio QR «…/g/…» dà «Documento non disponibile» se la vendita è nel cestino o eliminata, se il link della
   revisione più recente è revocato (torna con una correzione), se è passata la scadenza scritta nel QR stesso dal
   vecchio programma, o se l'accesso era stato spento nel programma di prima.
+
+![La pagina aperta da un QR del vecchio programma delle garanzie](img/13-garanzia-vecchio-qr-telefono.png)
+
+*Figura 13.17 — Un QR del vecchio programma delle garanzie: la stessa pagina «Certificato di garanzia», con la revisione
+più recente e senza «Versione sostituita».*
 
 ### Nel registro attività
 

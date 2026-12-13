@@ -105,7 +105,9 @@ func cartellaManuale(n nomi) string { return filepath.Join(n.dir, "esito", "manu
 // l'indirizzo pubblico (il Go con Telegram della slice 074b, che `banco su` crea sempre con i dati, e le
 // schermate li vogliono): le ricette delle vendite del capitolo 13 (slice 160) girano lì, perché senza
 // indirizzo_pubblico il Go non emette (D-145), come gli scenari SUL_GO_CON_INDIRIZZO di banco.mjs.
-// Dalla slice 196 anche gli indirizzi dei due Go delle schermate dei capitoli 11 e 12 (gomanuale.go).
+// Dalla slice 196 anche gli indirizzi dei due Go delle schermate dei capitoli 11 e 12 (gomanuale.go); dalla 197 il file
+// privato con il token del link della password dimenticata del Go dei backup, scritto da preparaGoManuale prima del
+// container (figura «Scegli una nuova password» del capitolo 14).
 func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	for _, p := range []string{script, elenco} {
 		if !filepath.IsAbs(p) {
@@ -124,6 +126,7 @@ func comandoManuale(n nomi, script, elenco string) ([]string, error) {
 	c = append(c, monta(ca, "/banco/ca.crt", true)...)
 	c = append(c, monta(filepath.Join(n.dir, "secrets", "admin_email"), "/banco/cred/email", true)...)
 	c = append(c, monta(filepath.Join(n.dir, "secrets", "admin_password"), "/banco/cred/password", true)...)
+	c = append(c, monta(filepath.Join(n.dir, fileResetGoBackup), "/banco/cred/reset", true)...)
 	c = append(c, monta(cartellaManuale(n), "/banco/esito", false)...)
 	c = append(c, "--env", "TEST_CA_FILE=/banco/ca.crt", "--env", "GO_URL=https://"+n.host+"-go:8443",
 		"--env", "GO_TELEGRAM_URL="+indirizzoGoTelegram, "--env", "GO_BACKUP_URL="+indirizzoGoBackup, "--env", "GO_ISOLATA_URL="+indirizzoGoIsolata,

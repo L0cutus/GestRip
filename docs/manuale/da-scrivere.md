@@ -15,11 +15,12 @@ sue figure mancanti (i due passi della copia remota, il riquadro rosso, la copia
 sono passate con la slice 196. Il cestino e la conservazione delle foto (righe 135–144b-bis, slice 134–144b)
 sono passati nel capitolo 12 con la slice 146, e le loro figure mancanti (la riga a finestra scaduta con il rifiuto,
 l'avviso della conservazione nel registro) con la slice 196; resta la nota sulle domande di conferma. Le vendite (slice 148–159) sono passate nel capitolo 13 con la slice 160, la pagina della garanzia
-(T4.13, slice 161–167b) con la slice 168; restano le figure della sezione «Vendite: figure mancanti».
+(T4.13, slice 161–167b) con la slice 168; le loro figure mancanti (la correzione, la revoca, la vendita a finestra
+scaduta, il vecchio QR «…/g/…») con la slice 197, e restano le due della sezione «Vendite: figure mancanti».
 L'amministrazione (profilo e impostazioni del negozio, accesso, utenti e inviti, password dimenticata, «Termina tutte
 le sessioni», app sul telefono, informativa privacy, comandi da dare sul PC, import; slice 087, 117, 169–174 e la
-sezione «Accesso (T1)») è passata nel capitolo 14 con la slice 177; restano le figure della sezione «Amministrazione:
-figure mancanti». La pagina del cliente, gli avvisi su WhatsApp, email e Telegram, i testi dei messaggi, i provider di invio e
+sezione «Accesso (T1)») è passata nel capitolo 14 con la slice 177; dalla slice 197 ha anche le figure degli account
+disattivati e della password dimenticata, e restano quelle della sezione «Amministrazione: figure mancanti». La pagina del cliente, gli avvisi su WhatsApp, email e Telegram, i testi dei messaggi, i provider di invio e
 i promemoria automatici (slice 061–075 e 094–098, e le righe per il capitolo 07 delle sezioni «Numero della busta
 ed etichette» e «Oreficerie») sono passati nel capitolo 07 con la slice 191; resta la riga dell'informativa privacy
 (testo da riscrivere). Le sezioni «Numero della busta ed etichette» e «Oreficerie, per i capitoli 01 e 02», con
@@ -42,29 +43,25 @@ che il banco non sa preparare restano a parole. Dalla 196 il banco prepara quell
 vero, su due Go in più accesi solo da `banco manuale` (una copia dei dati con la chiavetta configurata che manca, una
 busta buttata 45 giorni prima con le funzioni del programma e la riga d'avviso della D-130 scritta con il registro del
 programma; una copia ripristinata da un backup vero) e un server SFTP finto: docs/SVILUPPO.md, «Schermate del manuale».
-Le figure dei capitoli 13 e 14 elencate sotto restano a parole.*
+Dalla 197 (13/12/2026, via C-42) gli stessi due Go preparano anche figure dei capitoli 08, 13 e 14 (una consegna rimasta
+aperta, una vendita a finestra scaduta, un account disattivato, un link della password dimenticata); restano a parole
+solo le figure elencate sotto, ognuna con il motivo.*
 
 Le domande di conferma («Spostare la busta…», «Riportare questo elemento…», «Eliminare definitivamente…») sono finestre
 del browser e non si fotografano: il capitolo le cita.
 
 ## Vendite: figure mancanti (slice 160 e 168) *(capitolo 13)*
 
-Figure del capitolo 13 che restano a parole (il banco non le prepara, o non servono): la riga del cestino con
-«Finestra scaduta» e «Elimina definitivamente» per una vendita (sul banco la vendita buttata ha ancora tutti i giorni;
-la busta del capitolo 12 la prepara la slice 196, la vendita no); il modulo della correzione (gli stessi campi della bozza, senza le note
-interne); una revisione revocata e l'avviso sopra «Revoca link» della revisione più recente; il foglio del documento di
-cortesia (è un PDF, non una pagina); la pagina aperta da un QR del vecchio programma delle garanzie («…/g/…»: è la
-stessa pagina della revisione più recente, senza «Versione sostituita»); le domande di conferma, che sono finestre del
-browser.
+Figure del capitolo 13 che restano a parole: il foglio del documento di cortesia (è un PDF scaricato, non una pagina:
+il browser delle schermate fotografa solo pagine); le domande di conferma, che sono finestre del browser.
 
 ## Amministrazione: figure mancanti (slice 177) *(capitolo 14)*
 
-Figure del capitolo 14 che restano a parole: la pagina «Scegli una nuova password» aperta da un link della password
-dimenticata e l'avviso «✅ Password del titolare cambiata» (il link arriva solo sul bot finto del banco e il token non va
-in un'immagine); «Richiesta inviata» dopo «Invia link reset»; la tabella degli utenti con un account disattivato e
-«Mostra disattivati (N)»; l'app installata sul telefono (serve l'indirizzo HTTPS del PC vero, T5); la pagina
-dell'informativa privacy (il testo è da riscrivere, D-168); i comandi da dare sul PC, che non sono pagine; le domande
-di conferma, che sono finestre del browser.
+Figure del capitolo 14 che restano a parole: l'avviso «✅ Password del titolare cambiata» (è un messaggio Telegram o
+email, non una pagina di GestRip: sul banco arriva solo al bot finto, che non ha uno schermo da fotografare);
+l'app installata sul telefono (serve l'indirizzo HTTPS del PC vero, T5); la pagina dell'informativa privacy (il testo è
+da riscrivere, D-168); i comandi da dare sul PC, che non sono pagine; le domande di conferma, che sono finestre del
+browser.
 
 ## Non per il manuale
 

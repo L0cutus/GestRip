@@ -266,6 +266,11 @@ artigiano», con il giorno e l'ora in cui è stata aperta (per esempio «aperta 
   artigiano; in alto compare per esempio «Consegna di Rossi del 10/12 svuotata: 3 buste di nuovo libere». La consegna,
   rimasta vuota, sparisce da sola la prossima volta che apri la pagina «📤 Consegna ad artigiano».
 
+![Il riquadro «Rimaste aperte dai giorni scorsi» con una consegna e i pulsanti «Riprendi» e «Svuota»](img/08-rimaste-aperte-desktop.png)
+
+*Figura 8.3 — «Rimaste aperte dai giorni scorsi»: una consegna di un giorno passato, con l'artigiano, le buste, «aperta
+il 12/03 alle 15:04», «Riprendi» e «Svuota».*
+
 Se nel frattempo un collega ha confermato quella consegna, i due pulsanti non fanno niente e la pagina dice «Consegna
 non più disponibile: è stata confermata, chiusa o ripresa.». Lo stesso dice «Svuota» se un collega l'ha appena ripresa
 (ora è una consegna di oggi, con le sue buste). Se invece l'hai già svuotata da un'altra scheda o da un altro
@@ -348,7 +353,7 @@ Gli esiti di «Stato lavoro» sono tre:
 
 ![Il riquadro «Fuori bottega presso» con il rientro aperto](img/08-rientro-desktop.png)
 
-*Figura 8.3 — Una busta fuori bottega con «✓ Segna rientrata» aperto: «Stato lavoro» su «Fatto», la nota copiata
+*Figura 8.4 — Una busta fuori bottega con «✓ Segna rientrata» aperto: «Stato lavoro» su «Fatto», la nota copiata
 dall'etichetta e «Conferma rientro»; sotto «🖨 Ristampa» e «📤 Condividi».*
 
 Il passaggio a «Pronta» con «Fatto» fa quello che fa ogni passaggio a «Pronta» (capitolo 2, [Scheda della
@@ -407,7 +412,7 @@ consegna corrisponde, la pagina dice «Nessuna consegna trovata.».
 
 ![La pagina «Storico consegne» con i filtri e due consegne](img/08-storico-consegne-desktop.png)
 
-*Figura 8.4 — «📋 Storico consegne»: i filtri in alto, una consegna «in raccolta» e una «in corso» con «1 ancora fuori».*
+*Figura 8.5 — «📋 Storico consegne»: i filtri in alto, una consegna «in raccolta» e una «in corso» con «1 ancora fuori».*
 
 Le buste nel cestino non si contano.
 
@@ -486,7 +491,7 @@ l'inizio della lavorazione, «Sollecitata il» se è già stata sollecitata, e i
 
 ![La pagina «Solleciti pendenti» con il gruppo di un artigiano](img/08-solleciti-desktop.png)
 
-*Figura 8.5 — «⏰ Solleciti pendenti»: la soglia in giorni con «Aggiorna» e il gruppo di un artigiano, con i tre
+*Figura 8.6 — «⏰ Solleciti pendenti»: la soglia in giorni con «Aggiorna» e il gruppo di un artigiano, con i tre
 pulsanti e la busta fuori da troppi giorni.*
 
 ### Registrare un sollecito
@@ -569,7 +574,7 @@ La pagina si chiama «Lavorazione in corso» e mostra:
 
 ![La pagina «Lavorazione in corso» che vede l'artigiano sul telefono](img/08-pagina-artigiano-telefono.png)
 
-*Figura 8.6 — La pagina del link dell'artigiano sul telefono: il numero della busta, «Stato attuale», «Lavorazione»,
+*Figura 8.7 — La pagina del link dell'artigiano sul telefono: il numero della busta, «Stato attuale», «Lavorazione»,
 la parte delle foto e la frase in fondo.*
 
 L'artigiano non vede mai il nome, il telefono o l'email del cliente, né i prezzi, né le note interne, né la firma. Dalla

@@ -84,6 +84,11 @@ disattivato. Le sessioni aperte cadono al primo gesto.», cioè chi era dentro c
 appena tocca qualcosa. Gli account disattivati non stanno nella tabella principale: si vedono con «Mostra disattivati
 (N)» e si nascondono con «Nascondi disattivati (N)». Nella pagina non c'è un pulsante per riattivarli.
 
+![La pagina «Utenti» con gli account disattivati mostrati sotto la tabella principale](img/14-utenti-disattivati-desktop.png)
+
+*Figura 14.3 — «Utenti» dopo «Mostra disattivati (1)»: la tabella degli account attivi, «Nascondi disattivati (1)» e,
+sotto, l'account disattivato, senza pulsanti.*
+
 **Se il link non si può creare.** I link d'invito sono costruiti sull'indirizzo di GestRip scritto nel file
 di configurazione del PC da chi l'ha installato. Se quella riga manca, la pagina risponde con un messaggio che comincia
 con «Account non aggiunto:» (o «Nessun nuovo link:») e dice quale riga scrivere e come riavviare il programma: è un
@@ -102,7 +107,7 @@ mai dove dice chi lo chiede, ma sempre al canale del negozio.
 
 ![La pagina «Hai dimenticato la password?» con «Invia link reset»](img/14-password-dimenticata-telefono.png)
 
-*Figura 14.3 — La pagina della password dimenticata, sul telefono: la spiegazione, «Invia link reset» e «← Torna al
+*Figura 14.4 — La pagina della password dimenticata, sul telefono: la spiegazione, «Invia link reset» e «← Torna al
 login».*
 
 **Dove arriva il link.** Il programma lo manda subito:
@@ -125,12 +130,21 @@ messaggio non è partito: chi è davanti alla pagina non deve poter sapere se il
 link non arriva, il registro attività dice cosa è successo. Le richieste dalla pagina sono al massimo 3 l'ora dallo
 stesso indirizzo e 5 al giorno in tutto.
 
+![La pagina «Richiesta inviata» dopo «Invia link reset»](img/14-reset-inviata-telefono.png)
+
+*Figura 14.5 — Dopo «Invia link reset»: «Richiesta inviata», con quanto vale il link.*
+
 Se ci sono più titolari, il link è per il primo titolare attivo che ha già scelto una password.
 
 **Scegliere la password nuova.** Il link apre **«Scegli una nuova password»**: la password nuova due volte, almeno 12
 caratteri, e **«Salva nuova password»**. Si torna alla pagina di accesso con «Password aggiornata. Accedi con la nuova
 password.». Tutti gli accessi aperti con la vecchia password si chiudono. Un link scaduto o già usato apre **«Link non
 valido»**, con «Richiedi nuovo link».
+
+![La pagina «Scegli una nuova password» aperta dal link del messaggio](img/14-reset-nuova-telefono.png)
+
+*Figura 14.6 — Il link della password dimenticata aperto sul telefono: «Scegli una nuova password» con l'email del
+titolare, i due campi e «Salva nuova password».*
 
 **L'avviso «password cambiata».** Dopo il cambio, sullo stesso canale da cui è arrivato il link (Telegram o email)
 arriva **«✅ Password del titolare cambiata»**, con il negozio, il giorno e l'ora e l'indirizzo IP. Se non l'hai
@@ -163,7 +177,7 @@ login.».
 
 ![La pagina di accesso dopo «Termina tutte le sessioni», con il messaggio in alto](img/14-sessioni-terminate-telefono.png)
 
-*Figura 14.4 — Dopo «Termina tutte le sessioni»: la pagina «Accesso laboratorio» con «Sessioni terminate. Ogni utente
+*Figura 14.7 — Dopo «Termina tutte le sessioni»: la pagina «Accesso laboratorio» con «Sessioni terminate. Ogni utente
 deve rifare il login.» e, sotto «Accedi», «Password dimenticata?».*
 
 ## Le impostazioni del negozio
@@ -182,7 +196,7 @@ porta a casa.».
 
 ![La sezione «Profilo negozio» del negozio di prova, con il solo nome compilato](img/14-negozio-profilo-desktop.png)
 
-*Figura 14.5 — «Profilo negozio»: i campi del negozio di prova (qui è scritto solo il nome) e, in fondo, «Condizioni di garanzia» e «Salva
+*Figura 14.8 — «Profilo negozio»: i campi del negozio di prova (qui è scritto solo il nome) e, in fondo, «Condizioni di garanzia» e «Salva
 impostazioni».*
 
 I campi, nell'ordine: **«Nome negozio»** (obbligatorio), «Sottotitolo», «Ragione sociale», «Identificativo fiscale»,
@@ -205,7 +219,7 @@ La sezione **«Operatività»** decide cosa mostra la lista delle buste (la home
 
 ![La sezione «Operatività» con i giorni, i due interruttori e la grandezza delle foto](img/14-negozio-operativita-desktop.png)
 
-*Figura 14.6 — «Operatività»: i giorni della finestra «in scadenza», i due interruttori della home, la grandezza delle
+*Figura 14.9 — «Operatività»: i giorni della finestra «in scadenza», i due interruttori della home, la grandezza delle
 foto della galleria e «Salva operatività».*
 
 - **«Giorni della finestra «in scadenza»»:** quanti giorni prima della consegna una busta conta come «in scadenza». Da
@@ -229,7 +243,7 @@ ne aveva uno.
 
 ![La sezione «Logo e icone» dopo il caricamento di un logo inventato](img/14-negozio-logo-desktop.png)
 
-*Figura 14.7 — «Logo e icone» dopo «Carica logo e rigenera le icone»: l'anteprima del logo nuovo, la scelta
+*Figura 14.10 — «Logo e icone» dopo «Carica logo e rigenera le icone»: l'anteprima del logo nuovo, la scelta
 dell'immagine, «Come entra nell'icona», il colore di sfondo e il margine.*
 
 1. In **«Immagine»** scegli il file: una foto o un disegno **JPG, PNG o WebP**, fino a 8 MB e 16 megapixel (un file più grande non viene accettato). Una foto
@@ -254,7 +268,7 @@ mostra subito la barra, senza salvare.
 
 ![La sezione «Colori della barra» con i colori scelti e l'anteprima](img/14-negozio-colori-desktop.png)
 
-*Figura 14.8 — «Colori della barra» dopo «Salva colori»: i due colori, la dimensione del logo e l'anteprima della
+*Figura 14.11 — «Colori della barra» dopo «Salva colori»: i due colori, la dimensione del logo e l'anteprima della
 barra.*
 
 - **«Salva colori»** applica i colori a tutte le pagine e conferma con «Aspetto della barra aggiornato.».
@@ -264,7 +278,7 @@ barra.*
 
 ![La barra in cima alla lista, sul telefono, con il logo e i colori scelti](img/14-barra-telefono.png)
 
-*Figura 14.9 — La barra in cima alla lista, sul telefono, con il logo inventato, i colori della Figura 14.8 e il nome
+*Figura 14.12 — La barra in cima alla lista, sul telefono, con il logo inventato, i colori della Figura 14.11 e il nome
 del negozio.*
 
 ## L'app sul telefono
