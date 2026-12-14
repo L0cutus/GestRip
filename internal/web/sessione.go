@@ -157,7 +157,7 @@ func (f *facciaWeb) conSessione(h http.Handler) http.Handler {
 			var u accounts.Utente
 			if ok {
 				var err error
-				u, ok, err = f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione)
+				u, ok, err = f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione, st.dati.Nonce)
 				if err != nil {
 					Errore(w, r)
 					return

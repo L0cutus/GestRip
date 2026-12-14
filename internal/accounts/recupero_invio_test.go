@@ -10,7 +10,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 )
 
@@ -226,6 +228,7 @@ func TestLinkNonMandatoSenzaTitolareOOltreIlLimite(t *testing.T) {
 		if _, err := r.RichiestaDallaPagina(ctx, "203.0.113.5"); err != nil {
 			t.Fatal(err)
 		}
+		r.o.(*clock.Finto).Sposta(resetRecente) // il link mandato non è più recente (D-192): la richiesta dopo conta
 	}
 	if esito, _ := r.RichiestaDallaPagina(ctx, "203.0.113.5"); esito != "rate_limited" || len(f.tutti()) != 3 {
 		t.Errorf("oltre il limite: %q, mandati %d", esito, len(f.tutti()))
@@ -439,5 +442,78 @@ func TestLinkNonMandatoSenzaNomeNegozio(t *testing.T) {
 	}
 	if _, err := r.RichiestaDallaPagina(ctx, "203.0.113.5"); err == nil || len(f.tutti()) != 0 {
 		t.Errorf("err %v, mandati %d", err, len(f.tutti()))
+	}
+}
+
+// inventario: ACC-13
+// Una richiesta dalla pagina non annulla un link aperto di meno di 15 minuti fa (slice 199): niente link nuovo, niente
+// invio, il link arrivato vale ancora; nel registro una riga «skipped» l'ora per indirizzo. Dai 15 minuti in poi la
+// richiesta fa come prima: annulla e manda un link nuovo. Il comando locale annulla sempre.
+func TestRichiestaNonAnnullaUnLinkRecente(t *testing.T) {
+	r, _, d, f, _ := recuperoConInvio(t, map[string]string{"telegram": ""})
+	o := r.o.(*clock.Finto)
+	if e, err := r.RichiestaDallaPagina(ctx, "203.0.113.20"); err != nil || e != "telegram" {
+		t.Fatalf("prima richiesta: %q %v", e, err)
+	}
+	primo := tokenDel(t, f.tutti()[0].Testo)
+	o.Sposta(resetRecente - time.Microsecond)
+	for range 3 {
+		if e, err := r.RichiestaDallaPagina(ctx, "203.0.113.21"); err != nil || e != "recent_link" {
+			t.Fatalf("richiesta dopo meno di 15 minuti: %q %v", e, err)
+		}
+	}
+	if n := len(f.tutti()); n != 1 {
+		t.Errorf("mandati %d link, atteso 1", n)
+	}
+	if _, ok, err := r.AccountDel(ctx, primo); !ok || err != nil {
+		t.Errorf("il link arrivato non vale più: %v %v", ok, err)
+	}
+	if n := contaEventi(t, d, "skipped"); n != 1 {
+		t.Errorf("righe «skipped»: %d, attesa 1", n)
+	}
+	if got := ultimoEvento(t, d); got != `public|203.0.113.21|password_reset.requested|installation|password|skipped|{"reason":"recent_link"}` {
+		t.Errorf("riga %q", got)
+	}
+	var righe int
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM reset_password`).Scan(&righe); err != nil || righe != 1 {
+		t.Errorf("righe di reset_password: %d %v", righe, err)
+	}
+	o.Sposta(time.Microsecond)
+	if e, err := r.RichiestaDallaPagina(ctx, "203.0.113.21"); err != nil || e != "telegram" {
+		t.Fatalf("richiesta dopo 15 minuti: %q %v", e, err)
+	}
+	if _, ok, _ := r.AccountDel(ctx, primo); ok {
+		t.Error("dopo 15 minuti il link vecchio non è annullato")
+	}
+	secondo := tokenDel(t, f.tutti()[1].Testo)
+	// Il comando locale non aspetta: annulla anche un link appena mandato.
+	if _, _, _, err := r.LinkDallaConsole(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := r.AccountDel(ctx, secondo); ok {
+		t.Error("il comando locale non ha annullato il link recente")
+	}
+}
+
+// inventario: ACC-13
+// Un link che non parte per un errore (qui il profilo del negozio che non si legge) si annulla: la richiesta dopo non lo
+// trova «recente» e manda un link nuovo (review della 199).
+func TestLinkNonPartitoNonERecente(t *testing.T) {
+	r, _, d, f, _ := recuperoConInvio(t, map[string]string{"telegram": ""})
+	if _, err := d.Scrittura.Exec(`ALTER TABLE profilo_negozio RENAME TO profilo_nascosto`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RichiestaDallaPagina(ctx, "203.0.113.30"); err == nil {
+		t.Fatal("con il profilo che non si legge la richiesta non dà errore")
+	}
+	var aperti int
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM reset_password WHERE revocato_il IS NULL`).Scan(&aperti); err != nil || aperti != 0 {
+		t.Errorf("link non partito ancora aperto: %d %v", aperti, err)
+	}
+	if _, err := d.Scrittura.Exec(`ALTER TABLE profilo_nascosto RENAME TO profilo_negozio`); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := r.RichiestaDallaPagina(ctx, "203.0.113.30"); err != nil || e != "telegram" || len(f.tutti()) != 1 {
+		t.Errorf("richiesta dopo il guasto: %q %v, mandati %d", e, err, len(f.tutti()))
 	}
 }

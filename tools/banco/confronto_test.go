@@ -545,3 +545,21 @@ func TestDeviazioneConTogli(t *testing.T) {
 		}
 	}
 }
+
+// La D-192 copre solo «no-store» del Go al posto del Cache-Control di Plug dello standalone, e solo su quell'intestazione.
+func TestCoperturaD192(t *testing.T) {
+	var ds deviazioni
+	if id, ok := ds.copre(differenza{Campo: "intestazione:cache-control", Standalone: cachePlug, Go: "no-store"}); !ok || id != "D-192" {
+		t.Errorf("no-store non coperto: %q %v", id, ok)
+	}
+	for _, x := range []differenza{
+		{Campo: "intestazione:cache-control", Standalone: "no-store", Go: cachePlug},
+		{Campo: "intestazione:cache-control", Standalone: cachePlug, Go: "private, no-store"},
+		{Campo: "intestazione:cache-control", Standalone: "private, max-age=86400", Go: "no-store"},
+		{Campo: "intestazione:pragma", Standalone: cachePlug, Go: "no-store"},
+	} {
+		if _, ok := ds.copre(x); ok {
+			t.Errorf("coperta per sbaglio: %+v", x)
+		}
+	}
+}

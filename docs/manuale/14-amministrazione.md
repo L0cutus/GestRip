@@ -28,7 +28,10 @@ aspettare, per esempio «Troppi tentativi, riprova fra 5 minuti.».
 
 - L'accesso dura **30 giorni** dal login, anche se chiudi il browser o l'app o spegni il telefono.
 - Usare GestRip non allunga i 30 giorni: passati quelli si rifà il login.
-- **«Esci»**, in fondo al menu ☰, chiude subito l'accesso su quel telefono o computer.
+- **«Esci»**, in fondo al menu ☰, chiude subito l'accesso su quel telefono o computer. L'accesso si chiude anche nel
+  programma, non solo nel browser: chi avesse copiato i dati del browser prima dell'uscita non entra.
+- Dopo «Esci» il tasto **«indietro»** del browser non rimostra le pagine di prima (schede, clienti): il browser non le
+  tiene in memoria, e per rivederle bisogna rientrare.
 - Se una pagina era aperta prima di entrare (per esempio in un'altra scheda del browser), dopo il login va ricaricata
   prima di premere un pulsante.
 
@@ -117,7 +120,9 @@ login».*
 
 Il link parte solo da un canale **acceso** nella pagina «Provider»: con i canali spenti non arriva niente. Il messaggio
 dice «🔐 Reset password del titolare», il nome del negozio e il link. Il link **vale 30 minuti e una volta sola**; un
-link nuovo annulla quelli vecchi.
+link nuovo annulla quelli vecchi. Per **15 minuti** dopo l'invio, però, un'altra richiesta dalla pagina non fa niente:
+il link appena arrivato resta buono e non ne parte un altro. Così nessuno può toglierti il link mentre lo stai aprendo
+premendo di continuo «Invia link reset». Il comando `gestrip reset-link` sul PC invece fa sempre un link nuovo.
 
 **La chat del negozio deve essere solo del titolare.** Il link per cambiare la password del titolare va a chi legge
 quella chat Telegram (o quella casella di posta). Se la chat è un gruppo con dentro anche i dipendenti, il link lo

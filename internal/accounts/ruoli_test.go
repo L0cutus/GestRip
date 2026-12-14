@@ -53,6 +53,7 @@ func TestDisattivaUnDipendente(t *testing.T) {
 	o := orologio()
 	o.Sposta(90)
 	u.o = o
+	apriSessione(t, u, id, "sessione-del-dipendente")
 	if err := u.Disattiva(ctx, id, chi); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestDisattivaUnDipendente(t *testing.T) {
 	if s.attivo != 0 || s.disattivatoIl != adesso || s.aggiornatoIl != adesso {
 		t.Errorf("dopo Disattiva: %+v", s)
 	}
-	if _, ok, _ := u.DiSessione(ctx, id, 0); ok {
+	if _, ok, _ := u.DiSessione(ctx, id, 0, "sessione-del-dipendente"); ok {
 		t.Error("la sessione di un account disattivato vale ancora")
 	}
 }

@@ -1,0 +1,115 @@
+{
+  "nome": "esci-indietro",
+  "inventario": [
+    "ACC-03",
+    "ACC-04"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "titolare.prima.percorso": "/",
+      "titolare.prima.scheda": "1",
+      "titolare.indietro.percorso": "/login",
+      "titolare.indietro.memoria": "chiesta al server",
+      "titolare.indietro.scheda": "0",
+      "titolare.copia.percorso": "/login",
+      "dipendente.prima.percorso": "/",
+      "dipendente.prima.scheda": "1",
+      "dipendente.indietro.percorso": "/login",
+      "dipendente.indietro.memoria": "chiesta al server",
+      "dipendente.indietro.scheda": "0",
+      "dipendente.copia.percorso": "/login"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "titolare.prima.percorso": "/",
+      "titolare.prima.scheda": "1",
+      "titolare.indietro.percorso": "/login",
+      "titolare.indietro.memoria": "chiesta al server",
+      "titolare.indietro.scheda": "0",
+      "titolare.copia.percorso": "/login",
+      "dipendente.prima.percorso": "/",
+      "dipendente.prima.scheda": "1",
+      "dipendente.indietro.percorso": "/login",
+      "dipendente.indietro.memoria": "chiesta al server",
+      "dipendente.indietro.scheda": "0",
+      "dipendente.copia.percorso": "/login"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "titolare.prima.percorso": "/repairs/1",
+        "titolare.prima.scheda": "1",
+        "titolare.indietro.percorso": "/login",
+        "titolare.indietro.memoria": "chiesta al server",
+        "titolare.indietro.scheda": "0",
+        "titolare.copia.percorso": "/login",
+        "dipendente.prima.percorso": "/repairs/1",
+        "dipendente.prima.scheda": "1",
+        "dipendente.indietro.percorso": "/login",
+        "dipendente.indietro.memoria": "chiesta al server",
+        "dipendente.indietro.scheda": "0",
+        "dipendente.copia.percorso": "/login"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "titolare.prima.percorso": "/repairs/1",
+        "titolare.prima.scheda": "1",
+        "titolare.indietro.percorso": "/login",
+        "titolare.indietro.memoria": "chiesta al server",
+        "titolare.indietro.scheda": "0",
+        "titolare.copia.percorso": "/login",
+        "dipendente.prima.percorso": "/repairs/1",
+        "dipendente.prima.scheda": "1",
+        "dipendente.indietro.percorso": "/login",
+        "dipendente.indietro.memoria": "chiesta al server",
+        "dipendente.indietro.scheda": "0",
+        "dipendente.copia.percorso": "/login"
+      }
+    }
+  },
+  "solo_go": [
+    {
+      "campo": "titolare.copia.percorso",
+      "motivo": "D-192: nel Go «Esci» chiude la sessione sul server e i cookie copiati prima dell'uscita non valgono più; nello standalone la sessione è solo nel cookie e la copia entra ancora"
+    },
+    {
+      "campo": "titolare.indietro.percorso",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    },
+    {
+      "campo": "titolare.indietro.memoria",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    },
+    {
+      "campo": "titolare.indietro.scheda",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    },
+    {
+      "campo": "dipendente.copia.percorso",
+      "motivo": "D-192: nel Go «Esci» chiude la sessione sul server e i cookie copiati prima dell'uscita non valgono più; nello standalone la sessione è solo nel cookie e la copia entra ancora"
+    },
+    {
+      "campo": "dipendente.indietro.percorso",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    },
+    {
+      "campo": "dipendente.indietro.memoria",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    },
+    {
+      "campo": "dipendente.indietro.scheda",
+      "motivo": "D-192: nel Go le pagine con l'accesso sono no-store e dopo «Esci» il tasto «indietro» richiede la pagina al server, che porta a /login; lo standalone lascia il Cache-Control di Plug e il browser può rimostrare la pagina dalla sua memoria"
+    }
+  ]
+}

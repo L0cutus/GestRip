@@ -70,6 +70,7 @@ func TestLimitiDelReset(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	o.Sposta(resetRecente) // il link della console non è più recente: la pagina lo annulla (D-192)
 	for i := 1; i <= 3; i++ {
 		if e, _ := r.RichiestaDallaPagina(ctx, "203.0.113.6"); e != "no_channel" {
 			t.Fatalf("richiesta %d: %q", i, e)
@@ -168,9 +169,16 @@ func TestLinkDallaConsole(t *testing.T) {
 	if _, ok, _ := r.AccountDel(ctx, tok); ok {
 		t.Error("a 30 minuti vale ancora")
 	}
-	// Anche una richiesta dalla pagina annulla il link aperto della console.
+	// Anche una richiesta dalla pagina annulla il link aperto della console, ma solo dai 15 minuti (D-192).
 	o.Sposta(-30 * time.Minute)
 	tok, _, _, _ = r.LinkDallaConsole(ctx)
+	if e, _ := r.RichiestaDallaPagina(ctx, "203.0.113.11"); e != "recent_link" {
+		t.Errorf("richiesta subito dopo il link della console: %q", e)
+	}
+	if _, ok, _ := r.AccountDel(ctx, tok); !ok {
+		t.Error("la richiesta della pagina ha annullato il link recente della console")
+	}
+	o.Sposta(resetRecente)
 	_, _ = r.RichiestaDallaPagina(ctx, "203.0.113.11")
 	if _, ok, _ := r.AccountDel(ctx, tok); ok {
 		t.Error("la richiesta della pagina non ha annullato il link della console")
@@ -206,13 +214,14 @@ func TestReimposta(t *testing.T) {
 			t.Errorf("%q %q: %v, atteso %v", c.pw, c.conferma, err, c.err)
 		}
 	}
+	apriSessione(t, u, 1, "sessione-di-prima")
 	if err := r.Reimposta(ctx, tok, nuova, nuova, "203.0.113.12"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok, _ := u.Autentica(ctx, "titolare@esempio.it", nuova); !ok {
 		t.Error("la password nuova non vale")
 	}
-	if _, ok, _ := u.DiSessione(ctx, 1, 0); ok {
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "sessione-di-prima"); ok {
 		t.Error("le sessioni di prima valgono ancora")
 	}
 	if err := r.Reimposta(ctx, tok, nuova, nuova, "203.0.113.12"); !errors.Is(err, ErrLinkNonValido) {

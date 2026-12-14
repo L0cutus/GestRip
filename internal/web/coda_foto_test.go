@@ -100,7 +100,8 @@ func rispostaJSON(t *testing.T, cosa string, r risposta, codice int, corpo strin
 		t.Errorf("%s: %d %q, attesi %d %q", cosa, r.codice, r.corpo, codice, corpo)
 	}
 	for k, v := range map[string]string{
-		"Content-Type": "application/json; charset=utf-8", "Cache-Control": cacheBase, "Location": "",
+		// no-store: le risposte con l'accesso (D-192, slice 199).
+		"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Location": "",
 		"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
 		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';",
 	} {

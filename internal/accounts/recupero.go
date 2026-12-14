@@ -24,7 +24,10 @@ import (
 // dipendente che dimentica la password si fa aiutare dal titolare. Il link non va mai dove dice
 // chi lo chiede: alla pagina non si scrive niente. Limiti della pagina: 3 richieste l'ora per
 // indirizzo e 5 al giorno in tutto, contate sulle righe (anche quelle che non hanno raggiunto
-// nessuno). Il link vale 30 minuti, una volta; uno nuovo annulla quelli aperti.
+// nessuno). Il link vale 30 minuti, una volta; uno nuovo annulla quelli aperti, tranne che dalla
+// pagina quando il link aperto è di meno di 15 minuti fa (D-192, slice 199): allora la richiesta
+// non fa niente, così chi è nella rete non toglie al titolare il link appena arrivato a forza di
+// richieste. Il comando locale annulla sempre.
 //
 // Canali (slice 174): dalla pagina il link va al negozio su Telegram e, se non va, per email
 // (deliver/3), subito e mai in coda, con ConsegnaSubito; un canale spento (D-03) è come non
@@ -38,8 +41,10 @@ const (
 	DurataReset       = 30 * time.Minute
 	resetPerIndirizzo = 3 // l'ora
 	resetAlGiorno     = 5
-	byteToken         = 32
-	tokenMassimo      = 64 // un token è di 43 caratteri: uno molto più lungo non si calcola nemmeno
+	// resetRecente: un link aperto più giovane di così non lo annulla una richiesta dalla pagina (D-192).
+	resetRecente = 15 * time.Minute
+	byteToken    = 32
+	tokenMassimo = 64 // un token è di 43 caratteri: uno molto più lungo non si calcola nemmeno
 )
 
 var (
@@ -97,13 +102,16 @@ func (r *Recupero) adesso() (time.Time, string) {
 
 // RichiestaDallaPagina è perform_request/2: crea un link per il titolare se i limiti lo permettono
 // e lo consegna (deliver/3). Dà quello che è successo, per il registro e i test: il canale
-// («telegram» o «email»), «no_channel», «no_address» (D-167), «rate_limited» o «no_account». Chi
-// chiede non lo vede mai: la pagina risponde uguale e prima.
+// («telegram» o «email»), «no_channel», «no_address» (D-167), «rate_limited», «no_account» o
+// «recent_link» (D-192: c'è già un link aperto di meno di 15 minuti fa, che resta). Chi chiede non
+// lo vede mai: la pagina risponde uguale e prima.
 func (r *Recupero) RichiestaDallaPagina(ctx context.Context, ip string) (string, error) {
 	token, limite, utente, riga, _, err := r.crea(ctx, "pagina", ip)
 	switch {
 	case err != nil:
 		return "", err
+	case limite == limiteRecente:
+		return "recent_link", r.unaVoltaLOra(ctx, ip, "skipped", map[string]any{"reason": "recent_link"})
 	case limite != "":
 		return "rate_limited", r.limitato(ctx, ip, limite)
 	case utente == 0:
@@ -112,6 +120,11 @@ func (r *Recupero) RichiestaDallaPagina(ctx context.Context, ip string) (string,
 	}
 	canale, esiti, err := r.consegna(ctx, token)
 	if err != nil {
+		// Il link non è partito: si annulla, altrimenti per 15 minuti sembrerebbe «recente» (D-192) e ogni nuova
+		// richiesta del titolare non farebbe niente (review della 199). Se anche questo fallisce, l'errore utile resta
+		// quello della consegna.
+		_, ora := r.adesso()
+		_, _ = r.d.Scrittura.ExecContext(ctx, `UPDATE reset_password SET revocato_il = ?, aggiornato_il = ? WHERE id = ?`, ora, ora, riga)
 		return "", err
 	}
 	_, ora := r.adesso()
@@ -209,8 +222,13 @@ func (r *Recupero) LinkDallaConsole(ctx context.Context) (token, email string, s
 	return token, email, t.Add(DurataReset), nil
 }
 
+// limiteRecente è il «limite» che crea dà quando dalla pagina c'è già un link aperto di meno di
+// resetRecente fa (D-192): non si annulla e non se ne crea un altro.
+const limiteRecente = "recent"
+
 // crea è mint/2: in una transazione di scrittura (immediata) conta i limiti della pagina, trova il
-// titolare, annulla i link aperti e scrive il nuovo. Dà il limite superato («ip» o «global»), o
+// titolare, annulla i link aperti e scrive il nuovo. Dà il limite superato («ip», «global» o
+// limiteRecente), o
 // l'utente 0 se non c'è un titolare; riga è l'id del link nuovo, email quella del titolare.
 // Prima del lucchetto di scrittura i limiti si contano con letture semplici (precheck/1): un'ondata
 // di richieste già oltre il limite non si mette in coda dietro le scritture; nella transazione si
@@ -238,6 +256,16 @@ func (r *Recupero) crea(ctx context.Context, origine, ip string) (token, limite 
 	}
 	if err != nil {
 		return "", "", 0, 0, "", err
+	}
+	if origine == "pagina" {
+		var recente bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM reset_password WHERE usato_il IS NULL AND revocato_il IS NULL
+			AND scade_il > ? AND creato_il > ?)`, ora, t.Add(-resetRecente).Format(db.FormatoIstante)).Scan(&recente); err != nil {
+			return "", "", 0, 0, "", err
+		}
+		if recente {
+			return "", limiteRecente, 0, 0, "", nil
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE reset_password SET revocato_il = ?, aggiornato_il = ? WHERE usato_il IS NULL AND revocato_il IS NULL`, ora, ora); err != nil {
 		return "", "", 0, 0, "", err
@@ -298,17 +326,23 @@ func (r *Recupero) limiteSuperato(ctx context.Context, q interrogabile, ip strin
 
 // limitato scrive il rifiuto per limite una volta l'ora per indirizzo (limited/2).
 func (r *Recupero) limitato(ctx context.Context, ip, quale string) error {
+	return r.unaVoltaLOra(ctx, ip, "rate_limited", map[string]any{"limit": quale})
+}
+
+// unaVoltaLOra scrive la riga «password_reset.requested» con l'esito dato, ma solo se per l'indirizzo non ce n'è già
+// una con lo stesso esito nell'ultima ora: una raffica di richieste non riempie il registro.
+func (r *Recupero) unaVoltaLOra(ctx context.Context, ip, esito string, dati map[string]any) error {
 	t, _ := r.adesso()
 	var gia bool
 	if err := r.d.Lettura.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM eventi_audit WHERE azione = 'password_reset.requested'
-		AND esito = 'rate_limited' AND ip = ? AND creato_il > ?)`, ip, t.Add(-time.Hour).Format(db.FormatoIstante)).Scan(&gia); err != nil {
+		AND esito = ? AND ip = ? AND creato_il > ?)`, esito, ip, t.Add(-time.Hour).Format(db.FormatoIstante)).Scan(&gia); err != nil {
 		return err
 	}
 	if gia {
 		return nil
 	}
 	return r.reg.Registra(ctx, audit.Contesto{Attore: "public", IP: ip}, "password_reset.requested", "installation", "password",
-		"rate_limited", map[string]any{"limit": quale})
+		esito, dati)
 }
 
 func hashToken(token string) ([]byte, bool) {

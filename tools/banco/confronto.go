@@ -1190,6 +1190,9 @@ func (ds deviazioni) delLivello(l string) deviazioni {
 // campo e gli stessi due valori, o il testo dello standalone con Copie copie della frase di Togli e,
 // senza, uguale al Go).
 func (ds deviazioni) copre(x differenza) (string, bool) {
+	if coperturaD192(x) {
+		return "D-192", true
+	}
 	for _, d := range ds {
 		if d.Scenario != x.Scenario || d.Passo != x.Passo || d.Campo != x.Campo {
 			continue
@@ -1205,6 +1208,18 @@ func (ds deviazioni) copre(x differenza) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Cache-Control delle pagine con l'accesso (slice 199, D-192): il Go risponde «no-store» dove lo standalone lascia
+// quello di Plug, perché il browser non tenga le pagine interne. Tocca quasi ogni passo con l'accesso, quindi è una
+// regola e non una riga di bench/deviazioni.json; copre solo esattamente quella coppia di valori.
+const (
+	cachePlug    = "max-age=0, private, must-revalidate"
+	cacheNoStore = "no-store"
+)
+
+func coperturaD192(x differenza) bool {
+	return x.Campo == "intestazione:cache-control" && x.Standalone == cachePlug && x.Go == cacheNoStore
 }
 
 // deviazioniApprovate legge gli ID della tabella «Deviazioni volute» dell'inventario.

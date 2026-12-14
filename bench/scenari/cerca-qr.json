@@ -286,7 +286,7 @@
         "sintetici-import": {
           "codice": "302",
           "intestazione:location": "/repairs/25",
-          "intestazione:cache-control": "max-age=0, private, must-revalidate",
+          "intestazione:cache-control": "no-store",
           "visibile:repairs-empty": "(assente)",
           "attributo:repair-report-pdf:href": "(assente)",
           "visibile:active-repair-filters": "(assente)"

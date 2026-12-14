@@ -271,7 +271,7 @@ type utentiCheCadono struct {
 	cadi     int
 }
 
-func (u *utentiCheCadono) DiSessione(ctx context.Context, id, versione int64) (accounts.Utente, bool, error) {
+func (u *utentiCheCadono) DiSessione(ctx context.Context, id, versione int64, sessione string) (accounts.Utente, bool, error) {
 	u.mu.Lock()
 	u.chiamate++
 	cade := u.cadi > 0 && u.chiamate >= u.cadi
@@ -279,7 +279,7 @@ func (u *utentiCheCadono) DiSessione(ctx context.Context, id, versione int64) (a
 	if cade {
 		return accounts.Utente{}, false, errors.New("database guasto")
 	}
-	return u.Utenti.DiSessione(ctx, id, versione)
+	return u.Utenti.DiSessione(ctx, id, versione, sessione)
 }
 
 // clipSuServer è la faccia di p (stesso database e trascrittore finto, trascrizione configurata) su un server TLS

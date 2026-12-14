@@ -61,6 +61,7 @@ var titolareUno = Utente{ID: 1, Email: "titolare@esempio.it", Ruolo: Titolare, V
 // login di nuovo dà la versione nuova; il resto degli account non cambia.
 func TestTerminaSessioni(t *testing.T) {
 	u, d := utentiProva(t)
+	apriSessione(t, u, 1, "sessione-vecchia")
 	u.o = clock.NuovoFinto(time.Date(2026, 11, 2, 8, 0, 0, 0, time.UTC)) // un'ora diversa da quella degli account
 	aggiungi(t, d, "socia@esempio.it", Titolare, vettoriStandalone[0].hash, 1)
 	prima := restoDegliAccount(t, d)
@@ -81,14 +82,15 @@ func TestTerminaSessioni(t *testing.T) {
 	if len(righe) != 1 || righe[0] != `titolare@esempio.it|sessions.terminated_all|installation|sessions|ok|{"accounts":5}` {
 		t.Errorf("registro %q", righe)
 	}
-	if _, ok, _ := u.DiSessione(ctx, 1, 0); ok {
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "sessione-vecchia"); ok {
 		t.Error("la sessione vecchia del titolare vale ancora")
 	}
 	ut, ok, err := u.Autentica(ctx, "titolare@esempio.it", vettoriStandalone[0].password)
 	if err != nil || !ok || ut.Versione != 1 {
 		t.Fatalf("login dopo: %+v %v %v", ut, ok, err)
 	}
-	if _, ok, _ := u.DiSessione(ctx, 1, 1); !ok {
+	apriSessione(t, u, 1, "sessione-nuova")
+	if _, ok, _ := u.DiSessione(ctx, 1, 1, "sessione-nuova"); !ok {
 		t.Error("la sessione nuova non vale")
 	}
 }

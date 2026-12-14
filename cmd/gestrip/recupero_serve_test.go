@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -69,6 +70,10 @@ func TestRecuperoDiServe(t *testing.T) {
 	_ = d.Lettura.QueryRow(`SELECT count(*) FROM messaggi_in_uscita`).Scan(&coda0)
 	if coda0 != 0 || reg.Len() != 0 {
 		t.Errorf("righe in coda %d, registro %q", coda0, reg.String())
+	}
+	// Il link appena mandato ha più di 15 minuti (D-192, slice 199): una richiesta più vicina non farebbe niente.
+	if _, err := d.Scrittura.Exec(`UPDATE reset_password SET creato_il = ?`, time.Now().Add(-16*time.Minute).UTC().Format(db.FormatoIstante)); err != nil {
+		t.Fatal(err)
 	}
 	isolata := recuperoDiServe(d, uscita.Nuova(d, clock.Sistema{}, map[string]uscita.Provider{}), "https://negozio.esempio.ts.net:8443", registro)
 	if e, err := isolata.RichiestaDallaPagina(ctx, "203.0.113.6"); err != nil || e != "no_channel" || len(p.visti) != 1 {

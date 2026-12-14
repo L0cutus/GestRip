@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -21,7 +22,9 @@ import (
 // Utenti è quello che le facce chiedono agli account (internal/accounts).
 type Utenti interface {
 	Autentica(ctx context.Context, email, password string) (accounts.Utente, bool, error)
-	DiSessione(ctx context.Context, id, versione int64) (accounts.Utente, bool, error)
+	DiSessione(ctx context.Context, id, versione int64, sessione string) (accounts.Utente, bool, error)
+	ApriSessione(ctx context.Context, id int64, sessione string, scade time.Time) error // D-192, slice 199
+	ChiudiSessione(ctx context.Context, sessione string) error                          // «Esci», D-192
 	RegistraAccesso(ctx context.Context, id int64) error
 	ElencoUtenti(ctx context.Context) ([]accounts.VoceUtente, error)
 	Disattiva(ctx context.Context, id int64, c audit.Contesto) error
@@ -154,11 +157,15 @@ func escapePlug(s string) string { return sostituzioniPlug.Replace(s) }
 
 // richiedeAccesso: senza un account valido si va a /login con «Devi accedere per continuare.»,
 // ricordando la pagina se è una lettura (GET) navigata (Sec-Fetch-Dest assente o document)
-// e sicura; una pagina non valida cancella quella ricordata prima (ACC-02).
+// e sicura; una pagina non valida cancella quella ricordata prima (ACC-02). Con l'accesso la
+// risposta è «Cache-Control: no-store» (D-192), salvo un gestore che ne sceglie un altro (le
+// miniature delle foto): il browser non tiene le pagine interne, e dopo «Esci» il tasto
+// «indietro» non rimostra le schede dei clienti.
 func (f *facciaWeb) richiedeAccesso(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		st := statoDi(r)
 		if st.utente != nil {
+			w.Header().Set("Cache-Control", "no-store")
 			h.ServeHTTP(w, r)
 			return
 		}
@@ -258,19 +265,35 @@ func (f *facciaWeb) entra(w http.ResponseWriter, r *http.Request) {
 	if ritornoSicuro(st.dati.Ritorno) {
 		dove = st.dati.Ritorno
 	}
-	nonce := make([]byte, 16)
+	// Il codice casuale del cookie è anche la chiave della sessione sul server (D-192): 32 byte, e il server ne tiene
+	// solo l'impronta.
+	nonce := make([]byte, 32)
 	_, _ = rand.Read(nonce) // crypto/rand.Read non fallisce (in caso estremo il processo si ferma)
-	st.dati, st.cambiata = datiSessione{Utente: u.ID, Versione: u.Versione, Nonce: base64.RawURLEncoding.EncodeToString(nonce),
-		Accesso: f.orologio.Adesso().Unix()}, true
+	codice, adesso := base64.RawURLEncoding.EncodeToString(nonce), f.orologio.Adesso()
+	if err := f.utenti.ApriSessione(r.Context(), u.ID, codice, adesso.Add(durataSessione)); err != nil {
+		Errore(w, r)
+		return
+	}
+	st.dati, st.cambiata = datiSessione{Utente: u.ID, Versione: u.Versione, Nonce: codice, Accesso: adesso.Unix()}, true
 	f.csrf.Rinnova(w)
 	f.vaiA(w, r, dove)
 }
 
-// esci è l'uscita (ACC-03): cancella la sessione di questo browser, rinnova il segreto CSRF e
-// porta a /login. Le altre sessioni restano (per quelle c'è «chiudi tutte»).
+// esci è l'uscita (ACC-03): chiude la sessione di questo browser anche sul server (D-192: una
+// copia del cookie presa prima non vale più), cancella il cookie, rinnova il segreto CSRF e porta
+// a /login. Le altre sessioni restano (per quelle c'è «chiudi tutte»). Prima si chiude la riga:
+// se non si può, la risposta è il 500 e il cookie **resta**, così un nuovo «Esci» porta ancora il
+// codice della sessione e la chiude (review della 199: cancellato il cookie, il secondo «Esci» non
+// avrebbe più saputo quale riga chiudere e la copia sarebbe rimasta valida).
 func (f *facciaWeb) esci(w http.ResponseWriter, r *http.Request) {
+	st := statoDi(r)
+	st.cambiata = false
+	if err := f.utenti.ChiudiSessione(r.Context(), st.dati.Nonce); err != nil {
+		f.registro.Error("sessione non chiusa sul server all'uscita")
+		Errore(w, r)
+		return
+	}
 	f.sessioni.cancella(w)
-	statoDi(r).cambiata = false
 	f.csrf.Rinnova(w)
 	f.vaiA(w, r, "/login")
 }

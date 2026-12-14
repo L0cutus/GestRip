@@ -553,6 +553,9 @@ var ColonneMedia = []ColonnaMedia{
 
 // TabelleSoloGo sono le tabelle del Go che non vengono dallo standalone, con il perché.
 var TabelleSoloGo = map[string]string{
+	"sessioni": "le sessioni tenute sul server (slice 199, D-192, migrazione 0030): l'impronta del codice del cookie di " +
+		"ogni accesso, perché «Esci» chiuda davvero; lo standalone tiene la sessione solo nel cookie e i suoi cookie non si " +
+		"portano (D-31), quindi l'import la lascia vuota e al passaggio si rifà l'accesso",
 	"segreti": "la chiave del server del Go (slice 008a), creata al primo avvio; lo standalone tiene la sua " +
 		"secret_key_base fuori dal database, e i cookie e i Phoenix.Token non si portano (D-02, D-31)",
 	"codici_primo_titolare": "i codici del link /configura del primo titolare (slice 020, ACC-16 sostituita): lo standalone " +
@@ -660,6 +663,10 @@ var ValoriSoloGo = map[string]map[string]any{
 // IndiciSoloGo sono gli indici del Go che lo standalone non ha, nella forma «tabella(colonne)»
 // con « unico» e « parziale» dove vale, e il perché.
 var IndiciSoloGo = map[string]string{
+	"sessioni(utente_id)": "la chiave esterna delle sessioni sul server (slice 199, tabella solo Go): l'account che se ne " +
+		"va non legge tutta la tabella",
+	"sessioni(scade_il)": "a ogni accesso si tolgono le sessioni scadute (slice 199, tabella solo Go) senza leggere tutta " +
+		"la tabella",
 	"invii_foto(foto_id)": "la traccia di un invio della coda (slice 044b) perde la foto quando la foto si toglie (ON DELETE " +
 		"SET NULL): l'indice evita di leggere tutta la tabella a ogni foto tolta (tabella solo Go)",
 	"messaggi_in_uscita(busta_id)": "la lista «📨 Invii registrati» della scheda (slice 067) e l'avviso di ritiro leggono le " +
@@ -682,6 +689,8 @@ var IndiciSoloGo = map[string]string{
 // EsterneSoloGo sono le chiavi esterne del Go che lo standalone non ha, nella forma
 // «tabella.colonna -> padre(colonna) AZIONE», con il perché: solo di tabelle in TabelleSoloGo.
 var EsterneSoloGo = map[string]string{
+	"sessioni.utente_id -> utenti(id) CASCADE": "una sessione sul server (slice 199) è dell'account e se ne va con lui " +
+		"(tabella solo Go)",
 	"giri_artigiani.busta_id -> buste(id) CASCADE": "i giri dall'artigiano (slice 081) sono della busta e se ne vanno con lei " +
 		"(tabella solo Go); la consegna resta un numero senza chiave, come nell'audit",
 	"invii_foto.busta_id -> buste(id) CASCADE": "la traccia di un invio della coda (slice 044b) è della busta e se ne va " +

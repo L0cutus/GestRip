@@ -275,11 +275,12 @@ func TestPaginaNuovoLinkMostratoUnaVolta(t *testing.T) {
 	if r.h.Get("Cache-Control") != "no-store" {
 		t.Errorf("cache: %q", r.h.Get("Cache-Control"))
 	}
+	// Dalla slice 199 (D-192) anche la scheda normale è no-store, come ogni pagina con l'accesso.
 	for _, p := range []string{esito, percorsoScheda(id)} {
 		if r := b.vai("GET", p, nil, nil); strings.Contains(r.corpo, nuovo) || strings.Contains(r.corpo, "mostrato una volta") {
 			t.Errorf("%s: il link si vede ancora", p)
-		} else if r.h.Get("Cache-Control") == "no-store" && p == percorsoScheda(id) {
-			t.Error("la scheda normale è no-store")
+		} else if r.h.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: cache %q", p, r.h.Get("Cache-Control"))
 		}
 	}
 	if n := contaRighe(t, d, `SELECT count(*) FROM eventi_audit WHERE azione = 'repair.public_link_issued' AND attore = 'titolare@esempio.it' AND dati = '{"reason":"manual"}'`); n != 1 {

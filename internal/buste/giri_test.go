@@ -551,10 +551,12 @@ func TestMigrazioneGiriSuUnDatabaseInUso(t *testing.T) {
 	esegui(t, d, `DROP TABLE permessi_eliminazione_definitiva`)
 	// La 0029 (slice 166, D-161): il trigger dell'accesso storico dei vecchi QR.
 	esegui(t, d, `DROP TRIGGER vendite_accesso_flask_richiede_sigillo`)
+	// La 0030 (slice 199, D-192): le sessioni tenute sul server.
+	esegui(t, d, `DROP TABLE sessioni`)
 	esegui(t, d, `DELETE FROM schema_migrations WHERE versione >= 19`)
 	fatte, err := d.Migra(ctx, o)
 	// La 0020 (slice 086, la riga 1 di oreficerie) segue la 0019 e su un database in uso non cambia niente.
-	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}) {
+	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}) {
 		t.Fatalf("migra: %v %v", fatte, err)
 	}
 	r, _ := ricostruite(t, d)

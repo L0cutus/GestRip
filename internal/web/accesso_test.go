@@ -28,6 +28,12 @@ type utentiFinti struct {
 	versione int64
 	ruolo    string
 	accessi  int
+	// aperte sono le sessioni aperte sul server (D-192): il codice del cookie.
+	aperte map[string]bool
+	// chiusuraGuasta fa fallire ChiudiSessione, come un database che non scrive; aperturaGuasta ApriSessione.
+	chiusuraGuasta, aperturaGuasta bool
+	// scadenze è la scadenza data a ogni sessione aperta.
+	scadenze map[string]time.Time
 	// autentiche conta le verifiche della password: un login bloccato non deve arrivarci.
 	autentiche int
 	// ritardo rallenta la verifica come PBKDF2, per i tentativi simultanei.
@@ -66,13 +72,37 @@ func (u *utentiFinti) Autentica(_ context.Context, email, password string) (acco
 	return accounts.Utente{}, false, nil
 }
 
-func (u *utentiFinti) DiSessione(_ context.Context, id, versione int64) (accounts.Utente, bool, error) {
+func (u *utentiFinti) DiSessione(_ context.Context, id, versione int64, sessione string) (accounts.Utente, bool, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if id == 1 && u.attivo && versione == u.versione {
+	if id == 1 && u.attivo && versione == u.versione && u.aperte[sessione] {
 		return accounts.Utente{ID: 1, Ruolo: u.ruoloAttuale(), Versione: versione}, true, nil
 	}
 	return accounts.Utente{}, false, nil
+}
+
+// ApriSessione e ChiudiSessione tengono le sessioni aperte come il server (D-192).
+func (u *utentiFinti) ApriSessione(_ context.Context, _ int64, sessione string, scade time.Time) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.aperturaGuasta {
+		return errors.New("database guasto")
+	}
+	if u.aperte == nil {
+		u.aperte, u.scadenze = map[string]bool{}, map[string]time.Time{}
+	}
+	u.aperte[sessione], u.scadenze[sessione] = true, scade
+	return nil
+}
+
+func (u *utentiFinti) ChiudiSessione(_ context.Context, sessione string) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.chiusuraGuasta {
+		return errors.New("database guasto")
+	}
+	delete(u.aperte, sessione)
+	return nil
 }
 
 func (u *utentiFinti) ElencoUtenti(context.Context) ([]accounts.VoceUtente, error) { return nil, nil }
@@ -442,6 +472,108 @@ func TestLogout(t *testing.T) {
 	}
 	if r := b.vai("GET", "/", nil, nil); !redirectA(r, "/login") {
 		t.Errorf("home dopo l'uscita: %d", r.codice)
+	}
+}
+
+// inventario: ACC-03
+// «Esci» chiude la sessione anche sul server: il cookie copiato prima dell'uscita, messo in un altro browser, non vale
+// più, mentre un'altra sessione dello stesso account resta. Se la chiusura sul server non riesce,
+// la risposta è il 500 e il cookie resta, così il secondo «Esci» la chiude.
+func TestEsciChiudeLaSessioneSulServer(t *testing.T) {
+	u := &utentiFinti{attivo: true}
+	h, _ := Interna(dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, u))
+	a, altro, ladro := nuovoBrowser(t, h), nuovoBrowser(t, h), nuovoBrowser(t, h)
+	a.entra(emailProva, passwordProva)
+	altro.entra(emailProva, passwordProva)
+	copia := cookie(a, "__Host-gestrip_sessione_interna")
+	imposta(ladro, "__Host-gestrip_sessione_interna", copia)
+	if r := ladro.vai("GET", "/", nil, nil); r.codice != 200 {
+		t.Fatalf("la copia del cookie prima dell'uscita: %d", r.codice)
+	}
+	a.vai("GET", "/", nil, nil)
+	if r := a.vai("POST", "/logout", url.Values{"_csrf_token": {a.token}}, nil); !redirectA(r, "/login") {
+		t.Fatalf("logout: %d %q", r.codice, r.location)
+	}
+	if r := ladro.vai("GET", "/", nil, nil); !redirectA(r, "/login") {
+		t.Errorf("la copia del cookie vale dopo «Esci»: %d", r.codice)
+	}
+	if r := altro.vai("GET", "/", nil, nil); r.codice != 200 {
+		t.Errorf("«Esci» ha chiuso anche l'altra sessione: %d", r.codice)
+	}
+	a.entra(emailProva, passwordProva)
+	a.vai("GET", "/", nil, nil)
+	u.mu.Lock()
+	u.chiusuraGuasta = true
+	u.mu.Unlock()
+	copia = cookie(a, "__Host-gestrip_sessione_interna")
+	r := a.vai("POST", "/logout", url.Values{"_csrf_token": {a.token}}, nil)
+	if r.codice != 500 {
+		t.Errorf("chiusura sul server fallita: %d, atteso 500", r.codice)
+	}
+	if sc := setCookie(r.h, "__Host-gestrip_sessione_interna"); sc != nil {
+		t.Errorf("con la chiusura fallita il cookie è stato toccato: %+v", sc)
+	}
+	// Il secondo «Esci», con il database di nuovo a posto, chiude la sessione: la copia non vale più.
+	u.mu.Lock()
+	u.chiusuraGuasta = false
+	u.mu.Unlock()
+	a.vai("GET", "/", nil, nil)
+	if r := a.vai("POST", "/logout", url.Values{"_csrf_token": {a.token}}, nil); !redirectA(r, "/login") {
+		t.Fatalf("secondo logout: %d %q", r.codice, r.location)
+	}
+	imposta(ladro, "__Host-gestrip_sessione_interna", copia)
+	if r := ladro.vai("GET", "/", nil, nil); !redirectA(r, "/login") {
+		t.Errorf("dopo il secondo «Esci» la copia vale ancora: %d", r.codice)
+	}
+}
+
+// inventario: ACC-01
+// Il login apre la sessione sul server con la scadenza dei 30 giorni dall'accesso (D-31), e il codice del cookie è
+// quello della riga. Se la riga non si scrive il login è il 500 e il browser non riceve nessuna sessione.
+func TestAccessoApreLaSessioneSulServer(t *testing.T) {
+	u := &utentiFinti{attivo: true}
+	d := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, u)
+	h, _ := Interna(d)
+	b := nuovoBrowser(t, h)
+	b.entra(emailProva, passwordProva)
+	u.mu.Lock()
+	if len(u.scadenze) != 1 {
+		t.Fatalf("sessioni aperte: %d", len(u.scadenze))
+	}
+	for _, scade := range u.scadenze {
+		if want := d.Orologio.Adesso().Add(30 * 24 * time.Hour); !scade.Equal(want) {
+			t.Errorf("scadenza %v, attesa %v", scade, want)
+		}
+	}
+	u.aperturaGuasta = true
+	u.mu.Unlock()
+	g := nuovoBrowser(t, h)
+	g.vai("GET", "/login", nil, nil)
+	r := g.vai("POST", "/login", url.Values{"_csrf_token": {g.token}, "user[email]": {emailProva}, "user[password]": {passwordProva}}, nil)
+	if r.codice != 500 {
+		t.Errorf("login con la riga che non si scrive: %d", r.codice)
+	}
+	if sc := setCookie(r.h, "__Host-gestrip_sessione_interna"); sc != nil && sc.Value != "" {
+		t.Errorf("sessione data lo stesso: %+v", sc)
+	}
+	if r := g.vai("GET", "/", nil, nil); !redirectA(r, "/login") {
+		t.Errorf("home dopo il login fallito: %d", r.codice)
+	}
+}
+
+// inventario: ACC-03
+// Le pagine con l'accesso hanno «Cache-Control: no-store» (il tasto «indietro» dopo «Esci» non le rimostra); senza
+// accesso restano quelle di Plug.
+func TestPagineInterneNoStore(t *testing.T) {
+	b := nuovoBrowser(t, internaProva(&sondaFinta{pronto: true}, nessunRegistro))
+	if r := b.vai("GET", "/login", nil, nil); r.h.Get("Cache-Control") != cacheBase {
+		t.Errorf("/login senza accesso: %q", r.h.Get("Cache-Control"))
+	}
+	b.entra(emailProva, passwordProva)
+	for _, p := range []string{"/", "/nuova", "/settings/utenti"} {
+		if r := b.vai("GET", p, nil, nil); r.h.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s con l'accesso: %d %q", p, r.codice, r.h.Get("Cache-Control"))
+		}
 	}
 }
 

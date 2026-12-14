@@ -5653,6 +5653,65 @@ async function sessioniConsegna(page, {base, app, vista, dati}, o) {
   o['registro.handover-confirmed'] = String((await contaRegistro(page, base, 'handover.confirmed')) - prima);
 }
 
+// esci-indietro (slice 199, D-192): «Esci» e il tasto «indietro», per il titolare e per il dipendente, nelle due app. Per
+// ognuno, in un contesto nuovo **senza** l'intercettazione delle richieste del banco (con page.route Playwright spegne la
+// memoria del browser, e «indietro» chiederebbe sempre al server): entra, apre una pagina con dati di clienti (con i
+// dati la scheda della busta 1, senza la home), copia i cookie, preme «Esci» dal menu ☰, poi «indietro». Si legge dove
+// finisce la pagina («indietro.percorso»), se la scheda si rivede («indietro.scheda») e se la pagina è tornata dalla
+// memoria del browser o è stata chiesta al server («indietro.memoria», con un segno messo nella pagina prima
+// dell'uscita). Poi i cookie copiati prima dell'uscita, in un altro contesto nuovo, aprono la home («copia.percorso»).
+// Nel Go «Esci» chiude la sessione anche sul server e le pagine con l'accesso sono no-store: la copia torna a /login e
+// «indietro» non rimostra la scheda; nello standalone le differenze sono le deviazioni D-192. Il contesto dello scenario
+// non si tocca.
+async function esciIndietro(page, {base, app, vista, dati, cred, credDipendente}, o) {
+  page.__app = app;
+  const browser = page.context().browser();
+  const nuovoContesto = () => browser.newContext({...VISTE[vista], serviceWorkers: 'block', locale: 'it-IT', timezoneId: 'Europe/Rome'});
+  const pagina = dati ? '/repairs/1' : '/';
+  const scheda = dati ? '#repair-photos' : '#new-repair-link';
+  for (const [chi, c] of [['titolare', cred], ['dipendente', credDipendente]]) {
+    const ctx = await nuovoContesto();
+    try {
+      fa(`${chi}-entra`);
+      await accedi(ctx, base, app, c);
+      const p = await ctx.newPage();
+      await p.goto(`${base}${pagina}`);
+      await pronta(p, app);
+      o[`${chi}.prima.percorso`] = new URL(p.url()).pathname;
+      o[`${chi}.prima.scheda`] = String(await p.locator(scheda).count() > 0 ? 1 : 0);
+      const copia = await ctx.cookies();
+      await p.evaluate(() => { window.__banco199 = 'segno'; });
+      fa(`${chi}-esci`);
+      await p.locator('[id$="-mobile-menu-button"]').first().click();
+      await p.locator('[id$="-mobile-menu"]').first().getByText('Esci', {exact: true}).dispatchEvent('click');
+      // La pagina di accesso dello standalone non è LiveView: niente pronta (come sfondo).
+      await p.waitForURL(`${base}/login`);
+      await p.waitForLoadState('load');
+      fa(`${chi}-indietro`);
+      await p.goBack({waitUntil: 'commit'});
+      await p.waitForFunction(() => document.readyState === 'complete', null, {timeout: 10000}).catch(() => {});
+      await attendi(1500);
+      const dove = new URL(p.url()).pathname;
+      o[`${chi}.indietro.percorso`] = dove;
+      o[`${chi}.indietro.memoria`] = await p.evaluate(() => (window.__banco199 === 'segno' ? 'dalla memoria' : 'chiesta al server'));
+      o[`${chi}.indietro.scheda`] = String(dove === pagina && await p.locator(scheda).count() > 0 ? 1 : 0);
+      fa(`${chi}-copia`);
+      const altro = await nuovoContesto();
+      try {
+        await altro.addCookies(copia);
+        const q = await altro.newPage();
+        await q.goto(`${base}/`);
+        await q.waitForLoadState('load');
+        o[`${chi}.copia.percorso`] = new URL(q.url()).pathname;
+      } finally {
+        await altro.close().catch(() => {});
+      }
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+  }
+}
+
 // sessioni-rientro (slice 080): il rientro dall'artigiano dalla scheda, nelle due app (ART-13, RIP-S-16), su **dati
 // suoi** (regola degli scenari che cambiano i dati, SVILUPPO.md): ogni vista crea la sua busta da «Nuova riparazione»
 // (cliente «Cliente rientro 080 <vista>», QR «SINT-RIENTRO-080-<vista>», accettata il 02/06/2025: il numero è del
@@ -8279,7 +8338,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'riquadro-azioni': riquadroAzioni, 'galleria-home': galleriaHome, whatsapp, 'testi-invii': testiInvii, 'salva-avverti': salvaAvverti,
   'provider-posta': providerPosta, 'provider-telegram': providerTelegram, 'anagrafica-artigiani': anagraficaArtigiani, 'anagrafica-oreficerie': anagraficaOreficerie, 'profilo-negozio': profiloNegozio, 'vendite-bozza': venditeBozza, 'vendite-emetti': venditeEmissione, 'vendite-correggi': venditeCorrezione, 'vendite-chiudi': venditeChiusura, 'vendite-revoca-link': venditeRevoca, 'vendite-pdf': venditePDF, 'vendite-cestino': venditeCestino, 'vendite-elimina': venditeElimina, 'vendite-foto-bozza': venditeFoto, 'garanzia-pubblica': garanziaPubblica,
   'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'barra-logo': barraLogo, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
-  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
+  'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'esci-indietro': esciIndietro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,

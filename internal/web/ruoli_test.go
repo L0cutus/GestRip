@@ -750,7 +750,8 @@ func TestSessioneDuraTrentaGiorni(t *testing.T) {
 // (D-31); nemmeno se l'account è attivo e la versione giusta.
 func TestSessioneSenzaAccessoValido(t *testing.T) {
 	o := clock.NuovoFinto(time.Date(2026, 10, 30, 9, 0, 0, 0, time.UTC))
-	d := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, &utentiFinti{attivo: true})
+	// La sessione «n» c'è sul server (D-192): i rifiuti vengono solo dall'istante dell'accesso.
+	d := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, &utentiFinti{attivo: true, aperte: map[string]bool{"n": true}})
 	d.Orologio = o
 	b := nuovoBrowser(t, mustInterna(t, d))
 	s := sessioniPer(d.ChiaveSessione, "interna")
@@ -763,20 +764,20 @@ func TestSessioneSenzaAccessoValido(t *testing.T) {
 		"accesso nel futuro": o.Adesso().Add(5*time.Minute + time.Second).Unix(),
 	} {
 		rec := httptest.NewRecorder()
-		s.scrivi(rec, datiSessione{Utente: 1, Accesso: accesso}, o.Adesso())
+		s.scrivi(rec, datiSessione{Utente: 1, Nonce: "n", Accesso: accesso}, o.Adesso())
 		imposta(b, "__Host-gestrip_sessione_interna", rec.Result().Cookies()[0].Value)
 		if r := b.vai("GET", "/", nil, nil); !redirectA(r, "/login") {
 			t.Errorf("%s: %d", nome, r.codice)
 		}
 	}
 	rec := httptest.NewRecorder()
-	s.scrivi(rec, datiSessione{Utente: 1, Accesso: o.Adesso().Add(-time.Hour).Unix()}, o.Adesso())
+	s.scrivi(rec, datiSessione{Utente: 1, Nonce: "n", Accesso: o.Adesso().Add(-time.Hour).Unix()}, o.Adesso())
 	imposta(b, "__Host-gestrip_sessione_interna", rec.Result().Cookies()[0].Value)
 	if r := b.vai("GET", "/", nil, nil); r.codice != 200 {
 		t.Errorf("accesso di un'ora fa: %d", r.codice)
 	}
 	rec = httptest.NewRecorder()
-	s.scrivi(rec, datiSessione{Utente: 1, Accesso: o.Adesso().Add(5 * time.Minute).Unix()}, o.Adesso())
+	s.scrivi(rec, datiSessione{Utente: 1, Nonce: "n", Accesso: o.Adesso().Add(5 * time.Minute).Unix()}, o.Adesso())
 	imposta(b, "__Host-gestrip_sessione_interna", rec.Result().Cookies()[0].Value)
 	if r := b.vai("GET", "/", nil, nil); r.codice != 200 {
 		t.Errorf("accesso 5 minuti avanti (orologio ritoccato da NTP): %d", r.codice)

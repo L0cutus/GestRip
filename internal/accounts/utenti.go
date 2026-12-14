@@ -66,12 +66,15 @@ func (u *Utenti) Autentica(ctx context.Context, email, password string) (Utente,
 	return ut, true, nil
 }
 
-// DiSessione dà l'account di una sessione solo se è ancora attivo e ha la stessa versione di
-// sessione del cookie (ACC-04: disattivazione e «chiudi tutte» valgono al primo clic).
-func (u *Utenti) DiSessione(ctx context.Context, id, versione int64) (Utente, bool, error) {
+// DiSessione dà l'account di una sessione solo se è ancora attivo, ha la stessa versione di
+// sessione del cookie (ACC-04: disattivazione e «chiudi tutte» valgono al primo clic) e la riga
+// della sessione c'è ancora sul server, non scaduta (D-192: «Esci» la cancella).
+func (u *Utenti) DiSessione(ctx context.Context, id, versione int64, sessione string) (Utente, bool, error) {
 	ut := Utente{ID: id, Versione: versione}
 	err := u.d.Lettura.QueryRowContext(ctx,
-		`SELECT email, ruolo FROM utenti WHERE id = ? AND attivo = 1 AND versione_sessione = ?`, id, versione).Scan(&ut.Email, &ut.Ruolo)
+		`SELECT u.email, u.ruolo FROM utenti AS u JOIN sessioni AS s ON s.utente_id = u.id
+		WHERE u.id = ? AND u.attivo = 1 AND u.versione_sessione = ? AND s.impronta = ? AND s.scade_il > ?`,
+		id, versione, improntaSessione(sessione), u.o.Adesso().UTC().Format(db.FormatoIstante)).Scan(&ut.Email, &ut.Ruolo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Utente{}, false, nil
 	}

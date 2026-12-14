@@ -96,29 +96,90 @@ func TestAutenticaACostoPieno(t *testing.T) {
 	}
 }
 
+// apriSessione apre sul server la sessione codice dell'account id, per un'ora dall'ora dell'orologio dei test.
+func apriSessione(t *testing.T, u *Utenti, id int64, codice string) {
+	t.Helper()
+	if err := u.ApriSessione(ctx, id, codice, u.o.Adesso().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // inventario: ACC-04
-// La sessione vale solo per un account ancora attivo con la stessa versione di sessione.
+// La sessione vale solo per un account ancora attivo con la stessa versione di sessione e con la
+// sua riga sul server, non scaduta (D-192).
 func TestDiSessione(t *testing.T) {
 	u, d := utentiProva(t)
-	if ut, ok, err := u.DiSessione(ctx, 1, 0); !ok || err != nil || ut.Ruolo != "titolare" {
+	apriSessione(t, u, 1, "s1")
+	apriSessione(t, u, 3, "s3")
+	if ut, ok, err := u.DiSessione(ctx, 1, 0, "s1"); !ok || err != nil || ut.Ruolo != "titolare" {
 		t.Errorf("sessione valida rifiutata: %v %v", ok, err)
 	}
-	for nome, c := range map[string][2]int64{"versione vecchia": {1, 1}, "disattivato": {3, 0}, "inesistente": {99, 0}, "id zero": {0, 0}} {
-		if _, ok, err := u.DiSessione(ctx, c[0], c[1]); ok || err != nil {
+	for nome, c := range map[string]struct {
+		id, versione int64
+		codice       string
+	}{"versione vecchia": {1, 1, "s1"}, "disattivato": {3, 0, "s3"}, "inesistente": {99, 0, "s1"}, "id zero": {0, 0, "s1"},
+		"codice di un altro account": {1, 0, "s3"}, "codice mai aperto": {1, 0, "s2"}, "senza codice": {1, 0, ""}} {
+		if _, ok, err := u.DiSessione(ctx, c.id, c.versione, c.codice); ok || err != nil {
 			t.Errorf("%s: accettata (%v)", nome, err)
 		}
+	}
+	// «Esci» (D-192): la riga se ne va e lo stesso cookie non vale più; chiuderla di nuovo non è un errore.
+	apriSessione(t, u, 1, "s-esci")
+	for range 2 {
+		if err := u.ChiudiSessione(ctx, "s-esci"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "s-esci"); ok {
+		t.Error("dopo «Esci» il cookie vale ancora")
+	}
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "s1"); !ok {
+		t.Error("«Esci» ha chiuso anche un'altra sessione")
 	}
 	if _, err := d.Scrittura.Exec(`UPDATE utenti SET versione_sessione = 1 WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := u.DiSessione(ctx, 1, 0); ok {
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "s1"); ok {
 		t.Error("dopo «chiudi tutte» la sessione vecchia vale ancora")
 	}
+	apriSessione(t, u, 1, "s1-nuova")
 	if _, err := d.Scrittura.Exec(`UPDATE utenti SET attivo = 0, disattivato_il = ? WHERE id = 1`, istante); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := u.DiSessione(ctx, 1, 1); ok {
+	if _, ok, _ := u.DiSessione(ctx, 1, 1, "s1-nuova"); ok {
 		t.Error("account disattivato: la sessione vale ancora (ACC-10, ACC-04)")
+	}
+}
+
+// inventario: ACC-04
+// La riga vale fino alla sua scadenza (esclusa); un accesso nuovo toglie le righe scadute di tutti gli account e
+// nel database c'è solo l'impronta del codice, mai il codice.
+func TestSessioniScadute(t *testing.T) {
+	u, d := utentiProva(t)
+	o := orologio()
+	u.o = o
+	if err := u.ApriSessione(ctx, 1, "breve", o.Adesso().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	apriSessione(t, u, 1, "lunga")
+	o.Sposta(time.Minute - time.Microsecond)
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "breve"); !ok {
+		t.Error("un istante prima della scadenza la sessione non vale")
+	}
+	o.Sposta(time.Microsecond)
+	if _, ok, _ := u.DiSessione(ctx, 1, 0, "breve"); ok {
+		t.Error("alla scadenza la sessione vale ancora")
+	}
+	var n int
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM sessioni`).Scan(&n); err != nil || n != 2 {
+		t.Fatalf("righe prima del nuovo accesso: %d %v", n, err)
+	}
+	apriSessione(t, u, 1, "dopo")
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM sessioni`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("la riga scaduta non si è tolta: %d righe %v", n, err)
+	}
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM sessioni WHERE impronta IN (CAST('lunga' AS BLOB), 'lunga', CAST('dopo' AS BLOB), 'dopo')`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("il codice è nel database in chiaro: %d %v", n, err)
 	}
 }
 

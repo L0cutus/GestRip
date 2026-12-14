@@ -226,7 +226,7 @@ func (f *facciaWeb) caricaFoto(w http.ResponseWriter, r *http.Request) {
 	}
 	// Le foto sono arrivate: la sessione si ricontrolla prima di salvare (get_session_user).
 	st := statoDi(r)
-	u, ok, err := f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione)
+	u, ok, err := f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione, st.dati.Nonce)
 	if err != nil {
 		f.registro.Error("sessione non riletta")
 		Errore(w, r)

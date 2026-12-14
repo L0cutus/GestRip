@@ -48,6 +48,7 @@ var nonOggetti = map[media.Riferimento]string{
 	{Tabella: "codici_primo_titolare", Colonna: "hash_codice"}:     "impronta del codice del primo titolare",
 	{Tabella: "inviti_utenti", Colonna: "hash_token"}:              "impronta del token dell'invito",
 	{Tabella: "reset_password", Colonna: "hash_token"}:             "impronta del token del reset",
+	{Tabella: "sessioni", Colonna: "impronta"}:                     "impronta del codice della sessione sul server",
 	{Tabella: "token_telegram", Colonna: "hash_token"}:             "impronta del gettone Telegram",
 	{Tabella: "utenti", Colonna: "hash_password"}:                  "impronta della password",
 	// Import e migrazioni: impronte di file fuori dall'archivio.
