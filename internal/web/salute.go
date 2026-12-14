@@ -271,6 +271,7 @@ func costruisciInterna(d Dipendenze, extra func(*facciaWeb, *http.ServeMux)) (ht
 	f.rotta(mux, "POST /repairs/{id}/firma/reset", soloTitolare, f.azzeraFirma)
 	f.azioneDelTitolare(mux, "POST /repairs/{id}/revoca-link", msgSoloTitolareRevo, f.tornaAllaScheda, f.revocaLink)
 	f.azioneDelTitolare(mux, "POST /repairs/{id}/nuovo-link", msgSoloTitolareNuov, f.tornaAllaScheda, f.nuovoLink)
+	f.azioneDelTitolare(mux, "POST /repairs/{id}/revoca-link-artigiano", msgSoloTitolareRevoArtigiano, f.tornaAllaScheda, f.revocaLinkArtigiano) // D-190
 	f.rotta(mux, "POST /repairs/{id}/cestino", personale, f.spostaNelCestino)
 	f.azioneDelTitolare(mux, "POST /repairs/{id}/escludi-raccolta", msgSoloTitolareRaccolta, f.tornaAllaScheda, f.escludiClienteDallaScheda)
 	f.rotta(mux, "GET /reset-request", aperta, f.paginaRichiestaReset)
@@ -337,5 +338,5 @@ func costruisciPubblica(d Dipendenze, extra func(*facciaWeb, *http.ServeMux)) (h
 	} else {
 		f.registraCliente(mux)
 	}
-	return facciaConFiltro(mux, d.Registro, limitePubblico(d.Limiti, f.registraBlocco)), f, nil
+	return facciaConFiltro(mux, d.Registro, conNoindex(limitePubblico(d.Limiti, f.registraBlocco))), f, nil
 }

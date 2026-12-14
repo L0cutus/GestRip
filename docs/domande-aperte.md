@@ -72,6 +72,15 @@ Slice 157 (documento di cortesia dalla scheda). Nessuna blocca il lavoro (coordi
    decidere allora (per esempio `autocomplete="new-password"` o un campo di testo nascosto a vista); finché non compare,
    lasciare così.
 
+Slice 198 (link pubblici spegnibili, D-189). Nessuna blocca il lavoro (coordinatore, 14/12/2026).
+
+43. **«Spegni il link» del lotto toccato per errore: serve «Riaccendi con codice nuovo»?** Oggi un lotto spento dal
+   titolare non si riaccende e non si reinvia: l'oreficeria non apre più la pagina del lotto e il negozio non ha modo di
+   mandarle un link nuovo per quel lotto; le sue buste non entrano in un lotto nuovo (sono già in un lotto inviato). Il
+   pulsante chiede conferma prima di spegnere. **Raccomandazione:** no per ora; se succede, all'oreficeria si manda
+   l'avviso delle singole buste dalla scheda (ognuna con il suo link). Se capita spesso, un «Riaccendi» del solo
+   titolare che genera un codice nuovo (mai il vecchio) e va a WhatsApp come il reinvio.
+
 ## Difetti in lista
 
 Difetti vecchi trovati nelle review, rari e senza danno oggi: da correggere più avanti, nella slice
@@ -487,6 +496,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    resta in lista. Nel giro s135a (slice 135) `sfondo` era caduto ed era stato classificato nota 8; stavolta la
    differenza era **dal lato Go**: se ricompare si guarda sul serio, **non** rientra nella regola della nota 8
    (coordinatore, 06/12/2026). Prova del giro s165a conservata fuori dal repo (`to-be-deleted-after-use/slice-165/esito-s165a/`).
+   **Ricomparsa nel giro s198b (slice 198, 14/12/2026)**, solo sul desktop: in `sfondo` «Foto (0)» e «Foto (1)» al posto di
+   «Foto (1)» e «Foto (2)», striscia della scadenza non vuota con 2 inviate; per la prima volta anche in `tentativi`: 8
+   tentativi al posto di 5, attese irregolari (3 s, 2 s, 15 s, 13 s, 17 s, 43 s, 17 s). Nel giro s198a, con lo stesso
+   codice dell'app, i due scenari erano verdi; la 198 non tocca la coda delle foto, gli handler delle foto delle buste né
+   il limitatore (ricevuta 198). Esito, log del banco e log di tutti i container conservati fuori dal repo in
+   `to-be-deleted-after-use/slice-198/esito-s198b/` (da non cancellare). La misura raccomandata sopra è un lavoro a parte,
+   una diagnosi sul banco senza codice nel programma, dopo la 200 e prima della T5 (coordinatore, 14/12/2026).
 
 32. **Test instabile `TestLavoratoreFotoCheLoStandaloneAccetta` (`internal/imaging`, slice 166, 06/12/2026).** In un giro
    di `scripts/check` dell'implementatore della 166 il test è caduto; rilanciato da solo è passato, e anche nei giri

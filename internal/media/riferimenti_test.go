@@ -43,6 +43,7 @@ var nonOggetti = map[media.Riferimento]string{
 	{Tabella: "invii_foto", Colonna: "foto_id"}:      "id di una riga di foto_buste, non un file (la riga ha la sua chiave)",
 	// Impronte di segreti (token, codici, password): non sono file.
 	{Tabella: "buste", Colonna: "hash_token_pubblico"}:             "impronta del token del link del cliente",
+	{Tabella: "lotti_avviso", Colonna: "hash_token"}:               "impronta del codice del link del lotto (slice 198)",
 	{Tabella: "buste", Colonna: "hash_codice_flask"}:               "impronta del codice del Flask",
 	{Tabella: "revisioni_vendite", Colonna: "hash_token_pubblico"}: "impronta del token del link della vendita",
 	{Tabella: "codici_primo_titolare", Colonna: "hash_codice"}:     "impronta del codice del primo titolare",

@@ -444,7 +444,7 @@ func TestCatturaFirmaSenzaArchivio(t *testing.T) {
 // Una firma che consegna l'ultima busta di un lotto inviato lo chiude (slice 212 dello standalone).
 func TestCatturaFirmaChiudeIlLotto(t *testing.T) {
 	p := conFirma(t)
-	esegui(t, p.d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, inviato_il, creato_il, aggiornato_il)
+	esegui(t, p.d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, inviato_il, creato_il, aggiornato_il)
 		VALUES (1, 2, 'tok-lotto', ?1, ?1, ?1)`, istanteProva)
 	esegui(t, p.d, `UPDATE buste SET lotto_avviso_id = 1 WHERE id = ?`, p.busta)
 	if err := p.b.CatturaFirma(ctx, itoa(p.busta), dataURL(pngFirma), "", chi); err != nil {
@@ -461,7 +461,7 @@ func TestCatturaFirmaChiudeIlLotto(t *testing.T) {
 // (`if changes != []` di capture/4; review della 047).
 func TestCatturaFirmaAggiuntaNonChiudeIlLotto(t *testing.T) {
 	p := conFirma(t)
-	esegui(t, p.d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, inviato_il, creato_il, aggiornato_il)
+	esegui(t, p.d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, inviato_il, creato_il, aggiornato_il)
 		VALUES (1, 2, 'tok-lotto', ?1, ?1, ?1)`, istanteProva)
 	esegui(t, p.d, `UPDATE buste SET lotto_avviso_id = 1, stato = 'consegnata', data_consegna = '2026-03-02' WHERE id = ?`, p.busta)
 	if err := p.b.CatturaFirma(ctx, itoa(p.busta), dataURL(pngFirma), "", chi); err != nil {

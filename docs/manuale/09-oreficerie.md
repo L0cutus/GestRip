@@ -245,6 +245,11 @@ Dopo l'invio la pagina dice «Lotto inviato: apri WhatsApp per mandarlo all'oref
   questa oreficeria: scegli tu il contatto.»);
 - il «Link pubblico» del lotto.
 
+Il link si vede **solo qui**, nella risposta all'invio e nel messaggio che si apre in WhatsApp: GestRip non lo
+rimostra in nessun'altra pagina, e negli «📨 Invii registrati» delle schede il messaggio compare con il link
+nascosto («…/lotto/…»). Se il messaggio va perso, si usa il reinvio dallo storico (più sotto), che crea un link
+nuovo.
+
 **GestRip non manda niente da solo.** Il messaggio parte solo quando lo mandi tu da WhatsApp. Quando tocchi
 «Apri WhatsApp» o «👥 Scegli contatto», WhatsApp si apre in una scheda nuova e GestRip torna alla lista delle
 riparazioni.
@@ -257,7 +262,8 @@ dell'oreficeria, «{n_buste}» il numero di buste e «{link}» il link del lotto
 Il testo pronto si vede una volta sola, nella risposta all'invio. Non ricaricare la pagina subito dopo l'invio:
 il testo non si rivede e GestRip risponde «Lotto già inviato.». Se serve rimandare il messaggio, usa il
 reinvio dallo storico (più sotto). Riaprendo il lotto la pagina dice «Questo lotto è partito il» con la data e
-l'ora e il link pubblico, e il lotto porta il segno «· Non più modificabile».
+l'ora e come sta il link (per esempio «Il link mandato all'oreficeria vale fino al 14/03/2027 10:00.»), e il lotto
+porta il segno «· Non più modificabile».
 
 Se l'invio non parte, la pagina dice il motivo. I messaggi che riguardano una busta, un testo o l'indirizzo
 pubblico finiscono con «Niente è partito.»:
@@ -312,7 +318,8 @@ Sotto il totale una riga dice a che punto è il lotto:
 
 Un lotto si chiude da solo quando l'ultima sua busta viene consegnata (anche con la firma di consegna,
 capitolo 5). In più, se l'oreficeria apre la pagina e tutte le buste sono già ritirate, il lotto si chiude in
-quel momento: serve per i lotti arrivati dal programma di prima, rimasti aperti.
+quel momento: serve per i lotti arrivati dal programma di prima, rimasti aperti. In quel caso l'oreficeria vede
+ancora una volta «✓ Lotto completato»; dalla volta dopo il link non vale più.
 
 In fondo alla pagina ci sono il nome, l'indirizzo e il telefono del negozio. Vengono da Impostazioni →
 «Negozio», che può cambiare **solo il titolare**.
@@ -324,9 +331,26 @@ Una busta che passa a un'altra oreficeria, torna diretta o finisce nel cestino s
 lotto, con le sue foto.
 
 Il link è la sola protezione della pagina: chi lo ha, la vede. Mandalo solo all'oreficeria. Il link funziona
-solo dopo «📤 Chiudi e invia». Un link sbagliato, di un lotto non ancora inviato o spento durante
-l'importazione dal programma di prima mostra «Lotto non disponibile». Se da uno stesso indirizzo arrivano 30
-link sbagliati in un minuto, quell'indirizzo è bloccato per 15 minuti.
+solo dopo «📤 Chiudi e invia», e smette di funzionare da solo:
+
+- quando il lotto si chiude, cioè quando tutte le sue buste sono state ritirate;
+- **90 giorni** dopo l'invio (o dopo l'ultimo reinvio);
+- quando lo reinvii: il link nuovo prende il posto del vecchio;
+- quando il titolare lo spegne con «Spegni il link» (più sotto).
+
+Un link sbagliato, vecchio, scaduto o spento, di un lotto non ancora inviato o spento durante l'importazione dal
+programma di prima mostra sempre la stessa frase, «Lotto non disponibile», così nessuno capisce perché il link non va.
+Se da uno stesso indirizzo arrivano 30 link sbagliati in un minuto, quell'indirizzo è bloccato per 15 minuti.
+
+### Spegnere il link di un lotto
+
+Se il link è finito nelle mani sbagliate, il titolare tocca **«Spegni il link»**. Il pulsante c'è in due posti: nella
+pagina del lotto, accanto alla riga «Questo lotto è partito il …», e nel dettaglio del lotto nello storico (più
+sotto), sotto la riga che dice come sta il link. GestRip chiede conferma e poi dice «Link del lotto spento:
+l'oreficeria non lo apre più.»; la riga diventa «Il link mandato all'oreficeria è stato spento dal titolare il …». Un
+lotto spento non si può più reinviare né riaccendere: se serve, manda all'oreficeria l'avviso delle singole buste
+dalla loro scheda. Il dipendente non vede il
+pulsante.
 
 ## Lo storico dei lotti
 
@@ -339,20 +363,21 @@ Ogni riga dice l'oreficeria, il numero del lotto, quante buste ha («3 buste»),
 
 ![Il dettaglio di un lotto inviato](img/09-storico-lotto-desktop.png)
 
-*Figura 9.6 — Il dettaglio di un lotto inviato: quando è partito, il link pubblico, «Reinvia all'oreficeria» e le buste con «Ritirata» e «Apri busta».*
+*Figura 9.6 — Il dettaglio di un lotto inviato: quando è partito, come sta il link, «Reinvia all'oreficeria» e le buste con «Ritirata» e «Apri busta».*
 
-Il dettaglio dice quando il lotto è partito e, se è completo, quando si è completato. Poi c'è il «Link
-pubblico» del lotto (lo stesso del messaggio), e le buste del lotto: quelle ritirate portano «Ritirata», e
+Il dettaglio dice quando il lotto è partito e, se è completo, quando si è completato. Poi una riga dice come sta il
+link: fino a quando vale, se è scaduto, se il lotto è completato o se il titolare l'ha spento (il link stesso non si rivede). Il titolare ha lì anche «Spegni il link» (sopra). Poi le buste del lotto: quelle ritirate portano «Ritirata», e
 «Apri busta» apre la scheda. Un lotto arrivato dal programma di prima può avere il link spento: allora la
 pagina dice «Link storico non riattivato durante l'importazione.» e il lotto non si può reinviare.
 
 ### Reinviare il messaggio
 
 Se l'oreficeria non ha ricevuto il messaggio, o l'ha perso, si può reinviare. Il riquadro «Reinvia
-all'oreficeria» c'è solo per un lotto inviato, non ancora completato e con il link acceso. Reinviare **non**
-cambia niente alle buste: i loro avvisi restano quelli di prima.
+all'oreficeria» c'è solo per un lotto inviato, non ancora completato e non spento dal titolare (un lotto con il link
+scaduto si può reinviare: riceve un link nuovo). Reinviare **non** cambia niente alle buste: i loro avvisi restano
+quelli di prima.
 
-1. Tocca «Prepara di nuovo il messaggio». GestRip scrive di nuovo il testo, con lo stesso link, e dice
+1. Tocca «Prepara di nuovo il messaggio». GestRip scrive di nuovo il testo, con un **link nuovo** che vale 90 giorni, e dice
    «Messaggio pronto: apri WhatsApp per reinviarlo e registrarlo.». Il numero di buste nel testo è quello
    delle buste del lotto che l'oreficeria vede ancora sulla sua pagina, comprese quelle già ritirate; non
    contano quelle passate a un'altra oreficeria o finite nel cestino.
@@ -361,8 +386,11 @@ cambia niente alle buste: i loro avvisi restano quelli di prima.
    Anagrafiche.
 
 «Prepara di nuovo il messaggio» non registra niente. Il reinvio si registra solo quando tocchi uno dei due
-pulsanti di WhatsApp; con quel tocco GestRip registra un invio verso l'oreficeria e apre WhatsApp. Un secondo
-tocco sullo stesso messaggio riapre WhatsApp e non registra di nuovo.
+pulsanti di WhatsApp; con quel tocco GestRip registra un invio verso l'oreficeria e apre WhatsApp, e da quel momento
+il link mandato prima non vale più: vale solo quello del messaggio nuovo. Un secondo
+tocco sullo stesso messaggio riapre WhatsApp e non registra di nuovo; se nel frattempo il lotto è stato
+reinviato con un altro messaggio o il suo link è stato spento, il tocco dice «Prepara di nuovo il messaggio: niente è
+stato registrato.» invece di aprire WhatsApp con un link che non vale più.
 
 Il messaggio preparato vale 30 minuti ed è legato al tuo accesso. Se passa più tempo, se GestRip si
 riavvia, o se esci e rientri, il tocco dice «Prepara di nuovo il messaggio: niente è stato registrato.»:

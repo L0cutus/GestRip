@@ -563,3 +563,55 @@ func TestCoperturaD192(t *testing.T) {
 		}
 	}
 }
+
+// La D-191 (slice 198) copre solo «noindex, nofollow» del Go dove lo standalone non manda X-Robots-Tag, e solo sulle
+// pagine di /r/, /stato/ e /lotto/: non le foto, non le altre rotte, non un altro valore o un'altra intestazione.
+func TestCoperturaD191(t *testing.T) {
+	var ds deviazioni
+	for _, p := range []string{"/r/{token}", "/r/{token}/conversazione", "/stato/12/26?t=1.abc", "/stato/email-x",
+		"/lotto/SINTETICO-banco-lotto-14-xxxxxxx", "/lotto/disabled-import-1"} {
+		if id, ok := ds.copre(differenza{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: p}); !ok || id != "D-191" {
+			t.Errorf("%s non coperto: %q %v", p, id, ok)
+		}
+	}
+	for _, x := range []differenza{
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: "/lotto/x/buste/14/foto/4"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: "/r/{token}/foto/1"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: "/artigiano/1"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: "/repairs/1"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: "/r"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: robotsNoindex, Percorso: ""},
+		{Campo: "intestazione:x-robots-tag", Standalone: robotsNoindex, Go: "", Percorso: "/r/{token}"},
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: "noindex", Percorso: "/r/{token}"},
+		{Campo: "intestazione:cache-control", Standalone: "", Go: robotsNoindex, Percorso: "/r/{token}"},
+		// Un Go che non manda l'intestazione resta una differenza (o, uguale allo standalone, la vede atteso_go).
+		{Campo: "intestazione:x-robots-tag", Standalone: "", Go: "", Percorso: "/lotto/x"},
+		{Campo: "intestazione:x-robots-tag", Standalone: robotsNoindex, Go: "", Percorso: "/lotto/x"},
+	} {
+		if _, ok := ds.copre(x); ok {
+			t.Errorf("coperta per sbaglio: %+v", x)
+		}
+	}
+}
+
+// atteso_go (slice 198): in un passo sulle due app guarda solo il Go. Un Go uguale allo standalone ma diverso
+// dall'attesa è una differenza «atteso Go …», che nessuna regola copre; lo standalone non conta.
+func TestAttesoGo(t *testing.T) {
+	p := passo{Metodo: "GET", Percorso: "/lotto/x", Confronta: []string{"intestazione:x-robots-tag"},
+		AttesoGo: map[string]string{"intestazione:x-robots-tag": robotsNoindex}}
+	senza := risposta{Codice: 200, Intestazioni: http.Header{}}
+	con := risposta{Codice: 200, Intestazioni: http.Header{"X-Robots-Tag": {robotsNoindex}}}
+	var ds deviazioni
+	if d := confronta(p, senza, con); len(d) != 1 {
+		t.Fatalf("Go giusto: %v", d)
+	} else if _, ok := ds.copre(d[0]); !ok {
+		t.Fatalf("la differenza voluta non è coperta: %v", d[0])
+	}
+	d := confronta(p, senza, senza)
+	if len(d) != 1 || d[0].Campo != "atteso Go intestazione:x-robots-tag="+robotsNoindex || d[0].Go != "" {
+		t.Fatalf("Go senza intestazione: %v", d)
+	}
+	if _, ok := ds.copre(d[0]); ok {
+		t.Fatal("coperta per sbaglio")
+	}
+}

@@ -675,12 +675,13 @@ func TestLottoAvvisoEBuste(t *testing.T) {
 	b, d, _ := prova(t)
 	l := lottoDel(t, b, 2, "2026-01-15T08:05:00.000000Z")
 	lo, err := b.LottoAvviso(ctx, l)
-	if err != nil || lo.ID != l || lo.OreficeriaID != 2 || lo.Oreficeria != "Oreficeria Esempio" || lo.Gettone == "" ||
+	if err != nil || lo.ID != l || lo.OreficeriaID != 2 || lo.Oreficeria != "Oreficeria Esempio" || lo.LinkInviato != nil || lo.LinkSpento != nil ||
 		lo.Aperto.Format("2006-01-02 15:04") != "2026-01-15 08:05" || lo.Inviato != nil || lo.Chiuso != nil || lo.AccessoSpento || !lo.Modificabile() {
 		t.Fatalf("lotto: %+v %v", lo, err)
 	}
 	esegui(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-07-15T08:05:00.000000Z' WHERE id = ?`, l)
-	if lo, err = b.LottoAvviso(ctx, l); err != nil || lo.Inviato == nil || lo.Inviato.Format("2006-01-02 15:04") != "2026-07-15 08:05" || lo.Chiuso != nil || lo.Modificabile() {
+	if lo, err = b.LottoAvviso(ctx, l); err != nil || lo.Inviato == nil || lo.Inviato.Format("2006-01-02 15:04") != "2026-07-15 08:05" || lo.Chiuso != nil || lo.Modificabile() ||
+		lo.LinkInviato == nil || !lo.LinkInviato.Equal(*lo.Inviato) {
 		t.Fatalf("inviato: %+v %v", lo, err)
 	}
 	esegui(t, d, `UPDATE lotti_avviso SET chiuso_il = ?, accesso_pubblico_spento_il = ? WHERE id = ?`, istanteProva, istanteProva, l)

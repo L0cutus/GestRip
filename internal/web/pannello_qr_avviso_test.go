@@ -88,7 +88,7 @@ func TestPannelloQRAvvisoNonParte(t *testing.T) {
 	h, d, o := facciaConBusteE(t, nil, indirizzoPubblicoProva)
 	eseguiSQL(t, d, `INSERT OR REPLACE INTO oreficerie (id, nome, telefono) VALUES (1, 'Il negozio', NULL)`)
 	eseguiSQL(t, d, `INSERT INTO oreficerie (id, nome, telefono) VALUES (2, 'Oreficeria Finta', '049 000')`)
-	eseguiSQL(t, d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, creato_il, aggiornato_il) VALUES (7, 2, 'lotto-sintetico', ?1, ?1)`, istanteHome)
+	eseguiSQL(t, d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (7, 2, 'lotto-sintetico', ?1, ?1)`, istanteHome)
 	b := dipendenteDentro(t, h)
 	for i, c := range []struct{ colonne, classe, frase string }{
 		{`telefono_cliente = ''`, "flash-info", "✓ valutata (no WA, telefono mancante)"},

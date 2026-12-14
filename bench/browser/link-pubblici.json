@@ -1,0 +1,177 @@
+{
+  "nome": "link-pubblici",
+  "inventario": [
+    "ORE-14",
+    "ART-23",
+    "CLI-32"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "lotto.invio.codice": "200",
+        "lotto.invio.robots": "noindex, nofollow",
+        "lotto.reinvio.diverso": "true",
+        "lotto.reinvio.vecchio": "404 | Lotto non disponibile",
+        "lotto.reinvio.nuovo": "200",
+        "lotto.spegni.prima": "Il link mandato all'oreficeria vale fino al <data>.",
+        "lotto.spegni.pulsante": "Spegni il link",
+        "lotto.spegni.messaggio": "Link del lotto spento: l'oreficeria non lo apre più.",
+        "lotto.spegni.stato": "Il link mandato all'oreficeria è stato spento dal titolare il <data>.",
+        "lotto.spegni.dopo": "(nessuno)",
+        "lotto.spegni.reinvio": "0",
+        "lotto.spegni.codice": "404 | Lotto non disponibile | noindex, nofollow",
+        "lotto.chiusura.prima": "200",
+        "lotto.chiusura.dopo": "404",
+        "artigiano.prima": "200",
+        "artigiano.pulsante": "Revoca il link",
+        "artigiano.messaggio": "Link dell'artigiano revocato: i link mandati prima non valgono più.",
+        "artigiano.vecchio": "404 | Riparazione non disponibile",
+        "artigiano.nuovo": "true | 200",
+        "cliente.revocato": "🔗 Link cliente revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link",
+        "cliente.messaggio": "Avviso senza link: link revocato dal titolare.",
+        "cliente.wa-con-link": "false",
+        "cliente.dopo": "true"
+      },
+      "telefono": {
+        "pagina.errori-js": "(nessuno)",
+        "pagina.risposte-errore": "(nessuno)",
+        "pagina.fuori-origine": "0",
+        "lotto.invio.codice": "200",
+        "lotto.invio.robots": "noindex, nofollow",
+        "lotto.reinvio.diverso": "true",
+        "lotto.reinvio.vecchio": "404 | Lotto non disponibile",
+        "lotto.reinvio.nuovo": "200",
+        "lotto.spegni.prima": "Il link mandato all'oreficeria vale fino al <data>.",
+        "lotto.spegni.pulsante": "Spegni il link",
+        "lotto.spegni.messaggio": "Link del lotto spento: l'oreficeria non lo apre più.",
+        "lotto.spegni.stato": "Il link mandato all'oreficeria è stato spento dal titolare il <data>.",
+        "lotto.spegni.dopo": "(nessuno)",
+        "lotto.spegni.reinvio": "0",
+        "lotto.spegni.codice": "404 | Lotto non disponibile | noindex, nofollow",
+        "lotto.chiusura.prima": "200",
+        "lotto.chiusura.dopo": "404",
+        "artigiano.prima": "200",
+        "artigiano.pulsante": "Revoca il link",
+        "artigiano.messaggio": "Link dell'artigiano revocato: i link mandati prima non valgono più.",
+        "artigiano.vecchio": "404 | Riparazione non disponibile",
+        "artigiano.nuovo": "true | 200",
+        "cliente.revocato": "🔗 Link cliente revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link",
+        "cliente.messaggio": "Avviso senza link: link revocato dal titolare.",
+        "cliente.wa-con-link": "false",
+        "cliente.dopo": "true"
+      }
+    }
+  },
+  "solo_go": [
+    {
+      "campo": "lotto.invio.codice",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.invio.robots",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.reinvio.diverso",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.reinvio.vecchio",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.reinvio.nuovo",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.prima",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.pulsante",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.messaggio",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.stato",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.dopo",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.reinvio",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.spegni.codice",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.chiusura.prima",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "lotto.chiusura.dopo",
+      "motivo": "D-189 (Stefano, 14/12/2026, slice 198): solo il Go spegne il link del lotto (reinvio, «Spegni il link», chiusura, 90 giorni); lo standalone lo tiene acceso per sempre, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "artigiano.prima",
+      "motivo": "D-190 (Stefano, 14/12/2026, slice 198): solo il Go revoca il link dell'artigiano; lo standalone non ha «Revoca il link», e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "artigiano.pulsante",
+      "motivo": "D-190 (Stefano, 14/12/2026, slice 198): solo il Go revoca il link dell'artigiano; lo standalone non ha «Revoca il link», e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "artigiano.messaggio",
+      "motivo": "D-190 (Stefano, 14/12/2026, slice 198): solo il Go revoca il link dell'artigiano; lo standalone non ha «Revoca il link», e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "artigiano.vecchio",
+      "motivo": "D-190 (Stefano, 14/12/2026, slice 198): solo il Go revoca il link dell'artigiano; lo standalone non ha «Revoca il link», e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "artigiano.nuovo",
+      "motivo": "D-190 (Stefano, 14/12/2026, slice 198): solo il Go revoca il link dell'artigiano; lo standalone non ha «Revoca il link», e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "cliente.revocato",
+      "motivo": "D-191 (Stefano, 14/12/2026, slice 198): nel Go un avviso dopo la revoca del titolare parte senza link; lo standalone fa rinascere il link, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "cliente.messaggio",
+      "motivo": "D-191 (Stefano, 14/12/2026, slice 198): nel Go un avviso dopo la revoca del titolare parte senza link; lo standalone fa rinascere il link, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "cliente.wa-con-link",
+      "motivo": "D-191 (Stefano, 14/12/2026, slice 198): nel Go un avviso dopo la revoca del titolare parte senza link; lo standalone fa rinascere il link, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "cliente.dopo",
+      "motivo": "D-191 (Stefano, 14/12/2026, slice 198): nel Go un avviso dopo la revoca del titolare parte senza link; lo standalone fa rinascere il link, e lo scenario lì non fa niente"
+    }
+  ]
+}

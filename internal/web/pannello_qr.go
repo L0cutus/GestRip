@@ -199,6 +199,9 @@ func (f *facciaWeb) avvisaDopoValutazione(w http.ResponseWriter, r *http.Request
 			d.Apertura = &aperturaQR{rigaQR: rigaDellaScansione(x), URL: inv.URL}
 			d.Esito = esitoQROK
 			w.Header().Set("Cache-Control", "no-store")
+			if inv.LinkRevocato {
+				esito += " — " + msgAvvisoSenzaLink // D-191
+			}
 			f.mostraConInfo(w, r, "cercaqr", http.StatusOK, "", esito, d)
 			return
 		}
@@ -210,6 +213,9 @@ func (f *facciaWeb) avvisaDopoValutazione(w http.ResponseWriter, r *http.Request
 	case err == nil:
 		// L'avviso è registrato ma la busta non si rilegge: la lista, senza il link (lo dà la scheda).
 		st.dati.Info = esito
+		if inv.LinkRevocato {
+			st.dati.Info += " — " + msgAvvisoSenzaLink // D-191
+		}
 	case errors.Is(err, buste.ErrNessunRecapito):
 		st.dati.Info = esito + " (no WA, telefono mancante)"
 	case errors.Is(err, buste.ErrGiaAvvisata):

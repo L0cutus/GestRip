@@ -66,6 +66,8 @@ func motivoEmailPronta(motivo string) string {
 		return "posta SMTP non configurata"
 	case "invalid_template":
 		return "testo dell'email non valido nelle Impostazioni"
+	case "link_revoked":
+		return "link revocato dal titolare" // D-191, solo Go
 	}
 	return "errore"
 }

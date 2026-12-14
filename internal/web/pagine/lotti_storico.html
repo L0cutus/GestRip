@@ -16,7 +16,8 @@ lotti, i lotti dal più recente con «Completato il …» o «N da ritirare» e 
 {{end}}</main>
 {{template "coda" .}}{{end}}
 {{/* Il dettaglio di un lotto inviato (slice 093), come ReadyLotHistoryLive dello standalone (:show): inviato e completato,
-il link pubblico o «Link storico non riattivato…», il reinvio (solo a lotto inviato, non chiuso e con il link) e le buste
+che cosa vale il link mandato (il codice non si rivede, D-189) o «Link storico non riattivato…», il reinvio (solo a
+lotto inviato, non chiuso e con il link non spento; un reinvio manda un link nuovo) e le buste
 con «Ritirata» e «Apri busta». «Prepara di nuovo il messaggio» è un modulo POST che non scrive; il testo preparato porta
 «↗ Apri WhatsApp» (solo con un numero) e «👥 Scegli contatto», moduli data-avviso-invio con la chiave del messaggio
 (app.js: la scheda aperta al tocco va a wa.me dopo la registrazione e questa pagina alla lista, D-74). */}}
@@ -26,11 +27,12 @@ con «Ritirata» e «Apri busta». «Prepara di nuovo il messaggio» è un modul
 <h1>📦 Lotto {{.Oreficeria}}</h1>
 <p class="sotto">Lotto #{{.ID}} · inviato {{.Inviato}}{{with .Completato}} <span>· completato {{.}}</span>{{end}}</p>
 {{if .AccessoSpento}}<p id="ready-lot-history-disabled" class="sotto">Link storico non riattivato durante l&#39;importazione.</p>
-{{else}}<p class="lotto-link">Link pubblico: <a id="ready-lot-history-link" href="{{.Link}}" class="lotto-link">{{.Link}}</a></p>
-{{end}}</div>
+{{else}}<p id="ready-lot-history-link" class="sotto">{{.StatoLink}}</p>
+{{if .Spegnibile}}<form id="ready-lot-history-disable-link-form" action="/ready-lots/history/{{.ID}}/spegni-link" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><button id="ready-lot-history-disable-link" type="submit" class="pulsante-contorno" data-confirm="Spegnere il link del lotto? L&#39;oreficeria non potrà più aprirlo e il lotto non si potrà più reinviare.">Spegni il link</button></form>
+{{end}}{{end}}</div>
 {{if .Reinviabile}}<section id="ready-lot-resend" class="riquadro">
 <h2>Reinvia all&#39;oreficeria</h2>
-<p class="sotto">Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.</p>
+<p class="sotto">Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.</p>
 <form id="ready-lot-resend-prepare-form" action="/ready-lots/history/{{.ID}}/prepara" method="post" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <button id="ready-lot-resend-prepare" type="submit">Prepara di nuovo il messaggio</button>

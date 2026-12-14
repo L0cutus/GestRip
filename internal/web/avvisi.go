@@ -289,6 +289,10 @@ func (f *facciaWeb) linkMancantePer(p buste.Parte, testo string) string {
 	return "{link} non si può usare: " + f.comeConfigurare() + ". Togli {link} dal testo per mandarlo senza link."
 }
 
+// msgAvvisoSenzaLink è l'esito di un avviso partito senza link perché il titolare l'ha revocato (slice 198, D-191,
+// solo Go): il link rinasce solo con «Genera nuovo link» del titolare.
+const msgAvvisoSenzaLink = "Avviso senza link: link revocato dal titolare."
+
 // inviaAvviso è POST /repairs/{id}/avviso (notice-send).
 func (f *facciaWeb) inviaAvviso(w http.ResponseWriter, r *http.Request) {
 	da, _ := ultimo(r, "da")
@@ -321,6 +325,11 @@ func (f *facciaWeb) inviaAvviso(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		w.Header().Set("Cache-Control", "no-store")
+		if inv.LinkRevocato {
+			// D-191: chi manda l'avviso sa che è partito senza link; lo dice la prossima pagina.
+			st := statoDi(r)
+			st.dati.Info, st.cambiata = msgAvvisoSenzaLink, true
+		}
 		if strings.Contains(r.Header.Get("Accept"), "application/json") {
 			corpo, _ := json.Marshal(map[string]string{"url": inv.URL}) // una mappa di testi: non fallisce
 			f.salva(w, statoDi(r))

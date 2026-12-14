@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/buste"
+	"github.com/L0cutus/gestrip/internal/db"
 )
 
 // La pagina pubblica del lotto /lotto/{token} e le sue foto (lotto_pubblico.go, slice 092, ORE-14, ORE-15, ORE-16),
@@ -22,7 +23,7 @@ const gettoneFlask092 = "SINTETICOflaskLotto_32caratteri-"
 func lottoPubblico092(t *testing.T, p *provaAnteprima, gettone string, buste ...int64) int64 {
 	t.Helper()
 	l := lottoProva(t, p.d, 2, "2026-10-31T08:05:00.000000Z")
-	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET token = ?, inviato_il = '2026-10-31T08:30:00.000000Z' WHERE id = ?`, gettone, l)
+	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale(?), inviato_il = '2026-10-31T08:30:00.000000Z' WHERE id = ?`, gettone, l)
 	for _, b := range buste {
 		eseguiSQL(t, p.d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, b)
 	}
@@ -40,8 +41,8 @@ func prontaDell092(t *testing.T, p *provaAnteprima, codice, descrizione string) 
 }
 
 // inventario: ORE-14
-// La pagina di un lotto inviato, aperta con il gettone di 32 caratteri del Flask: no-store e no-referrer, niente
-// X-Robots-Tag; il nome del negozio, «Buongiorno <oreficeria>», il conto con il giorno del lotto nel calendario del
+// La pagina di un lotto inviato, aperta con il gettone di 32 caratteri del Flask: no-store e no-referrer, e solo nel Go
+// (slice 198) X-Robots-Tag «noindex, nofollow»; il nome del negozio, «Buongiorno <oreficeria>», il conto con il giorno del lotto nel calendario del
 // negozio, il totale dei soli importi esatti con «(N senza importo esatto)», «N ancora da ritirare su M», le buste
 // dalla più recente con il numero visibile (D-64), la data di pronta, la descrizione (oltre 100 grafemi tagliata),
 // «✓ Pronta» o «✓ Ritirata <data>» e il prezzo; in fondo il nome, l'indirizzo con CAP e città e il telefono del
@@ -65,7 +66,7 @@ func TestPaginaLottoPubblico(t *testing.T) {
 	audit := contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit`)
 	pub := nuovoBrowser(t, p.pubblica)
 	r := pub.vai("GET", "/lotto/"+gettoneFlask092, nil, nil)
-	if r.codice != 200 || r.h.Get("Cache-Control") != "no-store" || r.h.Get("Referrer-Policy") != "no-referrer" || r.h.Get("X-Robots-Tag") != "" ||
+	if r.codice != 200 || r.h.Get("Cache-Control") != "no-store" || r.h.Get("Referrer-Policy") != "no-referrer" || r.h.Get("X-Robots-Tag") != "noindex, nofollow" ||
 		r.h.Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Fatalf("pagina: %d %v", r.codice, r.h)
 	}
@@ -122,25 +123,32 @@ func TestLottoPubblicoGiornoDelNegozio(t *testing.T) {
 
 // inventario: ORE-14
 // Un gettone che nessuno ha coniato, un lotto non ancora inviato, un lotto importato con l'accesso spento
-// («disabled-import-…») e un gettone quasi giusto sono la stessa risposta, byte per byte: il 404 «Lotto non
-// disponibile» senza Content-Type, con no-store e no-referrer.
+// («disabled-import-…»), un gettone quasi giusto e, solo nel Go (D-189), un lotto chiuso, spento dal titolare o
+// mandato da 90 giorni sono la stessa risposta, byte per byte: il 404 «Lotto non disponibile» senza Content-Type, con
+// no-store, no-referrer e X-Robots-Tag «noindex, nofollow» (solo Go, slice 198).
 func TestLottoPubblicoStessoRifiuto(t *testing.T) {
 	p := facceAnteprima(t, indirizzoPubblicoProva)
 	l := lottoPubblico092(t, p, gettoneFlask092, prontaDell092(t, p, "", "Anello"))
 	aperto := lottoProva(t, p.d, 2, "2026-10-31T08:05:00.000000Z")
-	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET token = 'gettone-mai-inviato' WHERE id = ?`, aperto)
+	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale('gettone-mai-inviato') WHERE id = ?`, aperto)
 	spento := lottoPubblico092(t, p, "disabled-import-12", prontaDell092(t, p, "", "Collana"))
 	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET accesso_pubblico_spento_il = '2026-10-31T08:00:00.000000Z' WHERE id = ?`, spento)
+	chiusoL := lottoPubblico092(t, p, "gettone-lotto-chiuso", prontaDell092(t, p, "", "Spilla"))
+	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET chiuso_il = '2026-10-31T08:40:00.000000Z' WHERE id = ?`, chiusoL)
+	spentoT := lottoPubblico092(t, p, "gettone-spento-dal-titolare", prontaDell092(t, p, "", "Bracciale"))
+	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET link_spento_il = '2026-10-31T08:40:00.000000Z' WHERE id = ?`, spentoT)
+	scaduto := lottoPubblico092(t, p, "gettone-scaduto", prontaDell092(t, p, "", "Ciondolo"))
+	eseguiSQL(t, p.d, `UPDATE lotti_avviso SET inviato_il = ? WHERE id = ?`, p.o.Adesso().UTC().Add(-buste.DurataLinkLotto).Format(db.FormatoIstante), scaduto)
 	pub := nuovoBrowser(t, p.pubblica)
 	if r := pub.vai("GET", "/lotto/"+gettoneFlask092, nil, nil); r.codice != 200 {
 		t.Fatalf("il gettone del Flask: %d", r.codice)
 	}
 	var primo *risposta
 	for _, g := range []string{"nessuno", "gettone-mai-inviato", "disabled-import-12", gettoneFlask092[:31], gettoneFlask092 + "x",
-		strings.ToLower(gettoneFlask092), "abc%2Fdef", "a%20b"} {
+		strings.ToLower(gettoneFlask092), "abc%2Fdef", "a%20b", "gettone-lotto-chiuso", "gettone-spento-dal-titolare", "gettone-scaduto"} {
 		r := pub.vai("GET", "/lotto/"+g, nil, nil)
 		if r.codice != 404 || r.corpo != "Lotto non disponibile" || r.h.Get("Cache-Control") != "no-store" ||
-			r.h.Get("Referrer-Policy") != "no-referrer" || r.h.Values("Content-Type") != nil || r.h.Values("X-Robots-Tag") != nil {
+			r.h.Get("Referrer-Policy") != "no-referrer" || r.h.Values("Content-Type") != nil || r.h.Get("X-Robots-Tag") != "noindex, nofollow" {
 			t.Errorf("%s: %d %q %v", g, r.codice, r.corpo, r.h)
 		}
 		if primo == nil {
@@ -223,15 +231,19 @@ func TestLottoPubblicoChiusuraAllaLettura(t *testing.T) {
 		t.Fatal("chiuso a metà")
 	}
 	eseguiSQL(t, p.d, `UPDATE buste SET stato = 'consegnata', data_consegna = '2026-10-31' WHERE id = ?`, due)
-	if r := pub.vai("HEAD", "/lotto/gettone-chiusura", nil, nil); r.codice != 200 || r.corpo != "" || chiuso() != "2026-10-31T09:00:00.000000Z" {
-		t.Fatalf("HEAD: %d %q %q", r.codice, r.corpo, chiuso())
-	}
-	p.o.Sposta(3600 * 1e9)
 	r = pub.vai("GET", "/lotto/gettone-chiusura", nil, nil)
 	contiene(t, "completo", r.corpo, `</header>`+"\n"+`<div id="public-lot-complete" class="lotto-pubblico-stato lotto-pubblico-completo">✓ Lotto completato — tutte le riparazioni sono state ritirate</div>`+"\n"+`<ul`)
 	nonContiene(t, "completo", r.corpo, "public-lot-partial", "public-lot-pending")
 	if chiuso() != "2026-10-31T09:00:00.000000Z" {
-		t.Errorf("la seconda lettura ha cambiato la data: %s", chiuso())
+		t.Fatalf("chiusura: %q", chiuso())
+	}
+	// Solo Go (D-189): chiuso, il link non vale più; la lettura dopo non cambia la data.
+	p.o.Sposta(3600 * 1e9)
+	if r := pub.vai("HEAD", "/lotto/gettone-chiusura", nil, nil); r.codice != 404 || r.corpo != "" || chiuso() != "2026-10-31T09:00:00.000000Z" {
+		t.Fatalf("HEAD dopo la chiusura: %d %q %q", r.codice, r.corpo, chiuso())
+	}
+	if r := pub.vai("GET", "/lotto/gettone-chiusura", nil, nil); r.codice != 404 || r.corpo != "Lotto non disponibile" {
+		t.Errorf("la seconda lettura: %d %q", r.codice, r.corpo)
 	}
 	// Il cestino tiene aperto.
 	tre, quattro := prontaDell092(t, p, "", "Spilla"), prontaDell092(t, p, "", "Orecchini")

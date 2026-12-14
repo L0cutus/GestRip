@@ -43,6 +43,9 @@ type Link struct {
 	Scade     *time.Time // solo per un link vivo (attivo o solo impronta)
 	Storico   StoricoLink
 	InviatoIl *time.Time // link_inviato_at: quando il link è stato dato al cliente
+	// DalTitolare (solo Go, D-191): il link revocato è revocato da «Revoca link» del titolare, non dal cambio di
+	// controparte o dall'import; solo allora gli avvisi partono senza link.
+	DalTitolare bool
 }
 
 // Vivo è link_alive?/1: «Revoca link» c'è solo per un link attivo o con la sola impronta.
@@ -75,7 +78,7 @@ const colonneLink = `b.token_pubblico IS NOT NULL, b.hash_token_pubblico IS NOT 
 		b.token_pubblico_revocato_il, b.codice_flask_revocato_il,
 		b.hash_codice_flask IS NOT NULL OR EXISTS (SELECT 1 FROM corrispondenze_import_flask m
 			WHERE m.tabella_flask = 'riparazioni' AND m.tabella_standalone = 'repairs' AND m.id_standalone = b.id),
-		b.link_inviato_il`
+		b.link_inviato_il, b.token_pubblico_revocato_dal_titolare = 1`
 
 // rigaLink sono le colonneLink come le dà il database.
 type rigaLink struct {
@@ -84,6 +87,7 @@ type rigaLink struct {
 	revocato                *string
 	codiceRevocato          *string
 	inviato                 *string
+	dalTitolare             bool // la revoca è «Revoca link» del titolare (D-191, solo Go)
 }
 
 // stato è public_link_state/2: revocato prima di tutto, poi scaduto (la scadenza non è dopo
@@ -121,6 +125,7 @@ func (r rigaLink) link(adesso time.Time) (Link, error) {
 		return Link{}, err
 	}
 	l := Link{Stato: r.stato(scade, adesso), Storico: r.storico()}
+	l.DalTitolare = l.Stato == LinkRevocato && r.dalTitolare
 	if l.Vivo() {
 		l.Scade = &scade
 	}
@@ -144,7 +149,7 @@ func leggiBustaDelLink(ctx context.Context, tx *sql.Tx, id int64) (bustaDelLink,
 	var oreficeria sql.NullInt64
 	err := tx.QueryRowContext(ctx, `SELECT b.numero, b.oreficeria_id, `+colonneLink+`
 		FROM buste b WHERE b.id = ? AND b.cancellata_il IS NULL`, id).Scan(&bl.numero, &oreficeria, &rl.testo, &rl.impronta,
-		&rl.scade, &rl.revocato, &rl.codiceRevocato, &rl.codice, &rl.inviato)
+		&rl.scade, &rl.revocato, &rl.codiceRevocato, &rl.codice, &rl.inviato, &rl.dalTitolare)
 	if errors.Is(err, sql.ErrNoRows) {
 		return bustaDelLink{}, ErrBustaNonTrovata
 	}
@@ -183,7 +188,7 @@ func (b *Buste) RevocaLink(ctx context.Context, id int64, c audit.Contesto) (boo
 	if err != nil {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE buste SET token_pubblico_revocato_il = ?1, token_pubblico = NULL,
+	if _, err := tx.ExecContext(ctx, `UPDATE buste SET token_pubblico_revocato_il = ?1, token_pubblico = NULL, token_pubblico_revocato_dal_titolare = 1,
 		codice_flask_revocato_il = coalesce(codice_flask_revocato_il, ?1), aggiornato_il = ?1 WHERE id = ?2`, ora, id); err != nil {
 		return false, err
 	}
@@ -220,7 +225,7 @@ func (b *Buste) NuovoLink(ctx context.Context, id int64, c audit.Contesto) (Link
 	}
 	token, impronta := genera()
 	if _, err := tx.ExecContext(ctx, `UPDATE buste SET token_pubblico = ?1, hash_token_pubblico = ?2, token_pubblico_scade_il = ?3,
-		token_pubblico_revocato_il = NULL, codice_flask_revocato_il = coalesce(codice_flask_revocato_il, ?4), aggiornato_il = ?4
+		token_pubblico_revocato_il = NULL, token_pubblico_revocato_dal_titolare = 0, codice_flask_revocato_il = coalesce(codice_flask_revocato_il, ?4), aggiornato_il = ?4
 		WHERE id = ?5`, token, impronta, t.Add(DurataGettone).Format(db.FormatoIstante), ora, id); err != nil {
 		return LinkNuovo{}, fmt.Errorf("buste: link non salvato: %w", err)
 	}

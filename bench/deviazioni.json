@@ -4779,5 +4779,65 @@
     "standalone": "(assente)",
     "go": "/emergenza/1/riga/2/ricevuta.pdf",
     "motivo": "a evento chiuso il Go mostra «📄 Ricevuta» e «📲 Condividi / Stampa» sulle righe, lo standalone li nasconde (D-176, Stefano 08/12/2026: il cliente può chiedere la copia giorni dopo)"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-invio",
+    "passo": 0,
+    "campo": "dopo.partito",
+    "standalone": "Questo lotto è partito il <data>. Il link pubblico è /lotto/<gettone>.",
+    "go": "Questo lotto è partito il <data>. Il link mandato all'oreficeria vale fino al <data>. Spegni il link",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): il lotto tiene solo l'impronta del codice, quindi le pagine interne non rimostrano il link; dicono fino a quando vale (90 giorni dall'invio) e il titolare ha «Spegni il link»"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-invio",
+    "passo": 1,
+    "campo": "dopo.partito",
+    "standalone": "Questo lotto è partito il <data>. Il link pubblico è /lotto/<gettone>.",
+    "go": "Questo lotto è partito il <data>. Il link mandato all'oreficeria vale fino al <data>. Spegni il link",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): il lotto tiene solo l'impronta del codice, quindi le pagine interne non rimostrano il link; dicono fino a quando vale (90 giorni dall'invio) e il titolare ha «Spegni il link»"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-reinvio",
+    "passo": 0,
+    "campo": "dettaglio.link",
+    "standalone": "/lotto/<gettone> | /lotto/<gettone>",
+    "go": "Il link mandato all'oreficeria vale fino al <data>. | ",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): il lotto tiene solo l'impronta del codice, quindi le pagine interne non rimostrano il link; dicono fino a quando vale (90 giorni dall'invio) e il titolare ha «Spegni il link»"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-reinvio",
+    "passo": 1,
+    "campo": "dettaglio.link",
+    "standalone": "/lotto/<gettone> | /lotto/<gettone>",
+    "go": "Il link mandato all'oreficeria vale fino al <data>. | ",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): il lotto tiene solo l'impronta del codice, quindi le pagine interne non rimostrano il link; dicono fino a quando vale (90 giorni dall'invio) e il titolare ha «Spegni il link»"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-reinvio",
+    "passo": 0,
+    "campo": "dettaglio.frase",
+    "standalone": "Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
+    "go": "Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): a ogni reinvio il codice del lotto è nuovo e il vecchio smette di valere; il riquadro del Go lo dice, lo standalone reinvia lo stesso link"
+  },
+  {
+    "id": "D-189",
+    "livello": "browser",
+    "scenario": "lotti-reinvio",
+    "passo": 1,
+    "campo": "dettaglio.frase",
+    "standalone": "Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
+    "go": "Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
+    "motivo": "D-189 (Stefano, 14/12/2026, slice 198): a ogni reinvio il codice del lotto è nuovo e il vecchio smette di valere; il riquadro del Go lo dice, lo standalone reinvia lo stesso link"
   }
 ]

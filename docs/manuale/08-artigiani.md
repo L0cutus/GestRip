@@ -585,12 +585,22 @@ pagina non può fare niente: solo guardare.
 Il link **vale 90 giorni** da quando è stato creato. Ogni volta che apri la scheda GestRip ne crea uno nuovo; quelli
 creati prima continuano a valere fino alla loro scadenza.
 
-Il link dell'artigiano **non si può revocare**: chi lo ha, lo apre fino alla scadenza. Se l'hai mandato alla persona
-sbagliata, nascondi le foto all'artigiano (capitolo 3): la pagina mostra solo quelle visibili adesso.
+Il link smette di valere anche prima, da solo, in due casi:
 
-Un link scaduto o sbagliato, o di una busta nel cestino, mostra solo «Riparazione non disponibile». I link degli
-artigiani mandati dal programma di prima si aprono ancora finché sono validi; quelli scaduti o sbagliati mostrano lo
-stesso messaggio.
+- quando la busta **rientra** dall'artigiano (la data di rientro viene segnata): i link già mandati all'artigiano non
+  aprono più la pagina. Se la busta ha ancora l'artigiano, la scheda mostra subito un link nuovo, che vale, da mandare
+  se la busta torna da lui;
+- quando la busta **passa a un altro artigiano**, o le togli l'artigiano: il primo artigiano non la vede più. La scheda
+  mostra subito il link nuovo, per il nuovo artigiano.
+
+Il titolare può anche spegnerlo a mano: nel riquadro «🔧 Link per l'artigiano» c'è **«Revoca il link»**. Chiede
+conferma e poi dice «Link dell'artigiano revocato: i link mandati prima non valgono più.»: tutti i link di quella
+busta mandati fino a quel momento smettono di funzionare, e il riquadro mostra subito un link nuovo, che vale. Usalo
+se hai mandato il link alla persona sbagliata. Il dipendente non vede il pulsante.
+
+Un link scaduto, revocato, sbagliato o di una busta nel cestino mostra solo «Riparazione non disponibile». I link degli
+artigiani mandati dal programma di prima si aprono ancora finché sono validi, ma smettono di valere come gli altri al
+rientro, al cambio di artigiano o con «Revoca il link».
 
 ## Senza JavaScript
 

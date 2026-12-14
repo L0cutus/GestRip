@@ -383,7 +383,11 @@ func (b *Buste) accodaTelegram(ctx context.Context, tx *sql.Tx, x bustaNotifica,
 		return 0, ErrTelegramLinkRevocato
 	}
 	token, err := b.garantisciLinkIn(ctx, tx, x.id, x.oreficeriaID, c)
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrLinkRevocato):
+		// D-191: il messaggio Telegram ha il link nel pulsante; con il link revocato dal titolare non parte.
+		return 0, ErrTelegramLinkRevocato
+	case err != nil:
 		return 0, err
 	}
 	cont := uscita.Contenuto{Testo: corpo, Formato: uscita.FormatoHTML,

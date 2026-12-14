@@ -59,7 +59,7 @@ func (b *Buste) PostaDisponibile(ctx context.Context) (bool, error) {
 }
 
 // errPronta è un'email di pronta che non si è accodata per un motivo da scrivere nella riga del mancato
-// invio (miss_reason/1): «not_configured» o «invalid_template».
+// invio (miss_reason/1): «not_configured» o «invalid_template», e solo nel Go «link_revoked» (D-191).
 type errPronta struct{ motivo string }
 
 func (e errPronta) Error() string { return "buste: email di pronta non accodata (" + e.motivo + ")" }
@@ -147,7 +147,11 @@ func (b *Buste) notificaPronta(ctx context.Context, tx *sql.Tx, id int64, c audi
 		return "unavailable", nil
 	}
 	token, err := b.garantisciLinkIn(ctx, tx, id, be.oreficeriaID, c)
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrLinkRevocato):
+		// D-191: l'email di pronta è tutta nel suo link; con il link revocato dal titolare non parte.
+		return "", errPronta{"link_revoked"}
+	case err != nil:
 		return "", err
 	}
 	valori, err := b.valoriEmail(ctx, be)

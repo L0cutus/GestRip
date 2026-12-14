@@ -219,7 +219,7 @@ func (b *Buste) leggiScheda(ctx context.Context, id int64) (Scheda, error) {
 		&s.DataConsegna, &creata, &s.CodiceQR, &s.ultimoMessaggio, &s.messaggiLetti, &s.accettato, &s.accettatoLetto,
 		&s.rifiutato, &s.rifiutatoLetto, &s.GiorniInPiu, &s.ArtigianoID, &s.FuoriBottega,
 		&s.AttesaCliente, &s.AttesaDal, &s.AttesaMotivo, &firmaChiave, &firmaIl, &firmaRitirata, &rl.testo, &rl.impronta, &rl.scade, &rl.revocato, &rl.codiceRevocato,
-		&rl.codice, &rl.inviato)
+		&rl.codice, &rl.inviato, &rl.dalTitolare)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Scheda{}, ErrBustaNonTrovata
 	}
@@ -269,7 +269,9 @@ func (b *Buste) leggiScheda(ctx context.Context, id int64) (Scheda, error) {
 		s.ArtigianoSenzaTelefono = !Chiuso(s.Stato) && NumeroWhatsApp(tel.String) == ""
 		s.Sollecitabile = !Chiuso(s.Stato) && NumeroWhatsApp(tel.String) != ""
 		if s.Stato != "consegnata" {
-			s.LinkArtigiano = b.LinkArtigiano(s.ID)
+			if s.LinkArtigiano, err = b.LinkArtigiano(ctx, s.ID); err != nil {
+				return Scheda{}, err
+			}
 		}
 	}
 	if s.StoriaPreventivo, err = storiaPreventivo(ctx, b.d.Lettura, s.ID); err != nil {

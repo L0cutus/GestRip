@@ -125,6 +125,8 @@ type datiScheda struct {
 	// «Nessun telefono per l'artigiano…».
 	LinkArtigiano          string
 	ArtigianoSenzaTelefono bool
+	// «Revoca il link» dell'artigiano (slice 198, D-190): solo per il titolare, nel riquadro del link.
+	RevocaArtigiano bool
 	// «🔧 Sollecita artigiano» (slice 085): il popup del sollecito, solo se l'artigiano ha un numero.
 	Sollecita bool
 	// La sezione #repair-training (raccolta_scheda.go, slice 115): «🎙️ Escludi dalla raccolta dettati» o «Cliente
@@ -302,6 +304,7 @@ func datiDellaScheda(s buste.Scheda, titolare bool) (datiScheda, error) {
 	d.Email = emailDellaScheda(s)
 	d.FuoriBottega, d.NoteRientro = riquadroFuoriDi(s), noteDelRientro(s)
 	d.LinkArtigiano, d.ArtigianoSenzaTelefono, d.Sollecita = s.LinkArtigiano, s.ArtigianoSenzaTelefono, s.Sollecitabile
+	d.RevocaArtigiano = titolare && s.LinkArtigiano != ""
 	d.Raccolta = offertaDellaRaccolta(s, titolare)
 	d.ConfermaCestino = confermaCestino(d.Numero, s.GiorniCestino)
 	return d, nil

@@ -272,7 +272,7 @@ func TestTogliDallaPaginaDelLotto(t *testing.T) {
 
 // inventario: ORE-06, ORE-09
 // Un lotto inviato è in sola lettura: «· Non più modificabile», niente aggiunte, niente «Rimuovi», niente candidate
-// (anche se ce n'è una), «Questo lotto è partito il …» con il link pubblico; apertura e partenza sull'orologio del
+// (anche se ce n'è una), «Questo lotto è partito il …» con lo stato del link (D-189: il link non si rivede); apertura e partenza sull'orologio del
 // negozio (inverno UTC+1, estate UTC+2). Una pagina vecchia che prova ad aggiungere o togliere ha «Lotto non
 // disponibile.» e la busta resta. Il link storico non riattivato all'importazione lo dice al posto del link.
 func TestLottoInviatoSolaLettura(t *testing.T) {
@@ -282,12 +282,13 @@ func TestLottoInviatoSolaLettura(t *testing.T) {
 	uno, candidata := prontaDelLotto(t, d, o, "", "Uno"), prontaDelLotto(t, d, o, "", "Due")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
 	b.vai("GET", percorsoLotto(l), nil, nil)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET creato_il = '2026-01-15T08:05:00.000000Z', inviato_il = '2026-07-15T08:05:00.000000Z', token = 'lotto-gettone-089' WHERE id = ?`, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET creato_il = '2026-01-15T08:05:00.000000Z', inviato_il = '2026-07-15T08:05:00.000000Z', hash_token = gestrip_sha256_esadecimale('lotto-gettone-089') WHERE id = ?`, l)
 	r := b.vai("GET", percorsoLotto(l), nil, nil)
 	contiene(t, "inviato", r.corpo,
 		`<p class="sotto">Lotto #`+itoa(l)+` aperto il 15/01/2026 09:05 <span id="ready-lot-closed-badge" class="consegna-confermata">· Non più modificabile</span></p>`,
 		`<li id="ready-lot-bag-`+itoa(uno)+`" class="consegna-busta"><div><strong>N. 1/26</strong> <span class="sotto-in-linea">— Uno</span></div>`+"\n"+`</li>`,
-		`<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il 15/07/2026 10:05. Il link pubblico è <a id="ready-lot-gone-link" href="`+indirizzoPubblicoProva+`/lotto/lotto-gettone-089" class="lotto-link">`+indirizzoPubblicoProva+`/lotto/lotto-gettone-089</a>.</section>`)
+		// D-189: il link non si rivede; partito più di 90 giorni fa, è scaduto.
+		`<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il 15/07/2026 10:05. <span id="ready-lot-gone-link">Il link mandato all&#39;oreficeria è scaduto: per mandarne uno nuovo usa «Reinvia» nello storico dei lotti.</span>`+"\n"+`</section>`)
 	nonContiene(t, "inviato", r.corpo, "ready-lot-add-form", "ready-lot-scan-form", "ready-lot-candidates", "Rimuovi", "ready-lot-import-disabled", "15/01/2026 08:05", "15/07/2026 08:05")
 	r = b.vai("POST", percorsoLotto(l)+"/buste/"+itoa(candidata)+"/aggiungi", modulo(b), nil)
 	contiene(t, "aggiunta vecchia", r.corpo, `<div role="alert" class="flash flash-errore">Lotto non disponibile.</div>`, "ready-lot-closed-badge")

@@ -22,7 +22,7 @@ const rottaLotti = "/ready-lots"
 
 func lottoProva(t *testing.T, d *db.DB, oreficeria int64, creato string) int64 {
 	t.Helper()
-	res, err := d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
+	res, err := d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
 		oreficeria, "gettone-prova-"+creato+"-"+itoa(oreficeria), creato, creato)
 	if err != nil {
 		t.Fatal(err)

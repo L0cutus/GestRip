@@ -507,7 +507,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"},
 		"emergenza-evento": {"ACC-05", "EME-01", "EME-02", "EME-14", "EME-21", "EME-22"},
 		"emergenza-riga":   {"EME-05", "EME-07", "EME-22"}, "emergenza-scansione": {"EME-08", "EME-09", "EME-10", "EME-22"},
-		"esci-indietro": {"ACC-03", "ACC-04"}}
+		"esci-indietro": {"ACC-03", "ACC-04"}, "link-pubblici": {"ORE-14", "ART-23", "CLI-32"}}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -1092,6 +1092,20 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 	for p := range 2 {
 		deviazioniAttese = append(deviazioniAttese, fmt.Sprintf("D-181 emergenza-riga[%d] zero.errori=(nessuno)/Deve essere maggiore di 0.", p))
 	}
+	// D-189 (slice 198): le pagine interne del lotto dicono fino a quando vale il link invece di rimostrarlo.
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-189 lotti-invio[%d] dopo.partito=Questo lotto è partito il <data>. Il link pubblico è /lotto/<gettone>./Questo lotto è partito il <data>. Il link mandato all'oreficeria vale fino al <data>. Spegni il link", p))
+	}
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-189 lotti-reinvio[%d] dettaglio.link=/lotto/<gettone> | /lotto/<gettone>/Il link mandato all'oreficeria vale fino al <data>. | ", p))
+	}
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-189 lotti-reinvio[%d] dettaglio.frase=Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp./%s", p,
+				"Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp."))
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}
@@ -1267,7 +1281,7 @@ func TestOgniScenarioBrowserHaLaSuaFunzione(t *testing.T) {
 
 // Gli scenari che sul Go girano sul Go con l'indirizzo pubblico (slice 153, voce 26 di docs/domande-aperte.md): in
 // banco.mjs SUL_GO_CON_INDIRIZZO sono vendite-emetti, vendite-correggi, vendite-chiudi (slice 154), vendite-revoca-link (slice 155),
-// vendite-pdf, vendite-cestino, vendite-elimina e garanzia-pubblica (slice 162), scenari del repo che girano solo con i dati
+// vendite-pdf, vendite-cestino, vendite-elimina e garanzia-pubblica (slice 162) e link-pubblici (slice 198), scenari del repo che girano solo con i dati
 // (senza i dati il Go con Telegram non c'è e banco.mjs non ha GO_TELEGRAM_URL).
 func TestScenariSulGoConIndirizzo(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("browser", "banco.mjs"))
@@ -1282,7 +1296,7 @@ func TestScenariSulGoConIndirizzo(t *testing.T) {
 	for _, x := range strings.Split(string(m[1]), ",") {
 		nomi = append(nomi, strings.Trim(strings.TrimSpace(x), "'"))
 	}
-	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino", "vendite-elimina", "garanzia-pubblica"}) {
+	if !slices.Equal(nomi, []string{"vendite-emetti", "vendite-correggi", "vendite-chiudi", "vendite-revoca-link", "vendite-pdf", "vendite-cestino", "vendite-elimina", "garanzia-pubblica", "link-pubblici"}) {
 		t.Errorf("SUL_GO_CON_INDIRIZZO = %v", nomi)
 	}
 	ss, err := leggiScenariBrowser(filepath.Join("..", "..", "bench", "browser"))

@@ -17,11 +17,17 @@ import (
 
 // Il link e la pagina pubblica dell'artigiano (ART-23…26, RIP-S-25; slice 084), come ArtisanLink,
 // PublicArtisanController e Outgoing.resolve_artisan_link/2 dello standalone (go-baseline):
-//   - il link è /artigiano/<id>?t=<gettone>: senza stato, 90 giorni, non revocabile, uno nuovo a ogni
-//     lettura (i vecchi valgono fino alla scadenza). Il Go firma i suoi gettoni con una sua sottochiave
-//     (db.SottoChiave(chiave, "artigiano")): «g1.<firmato_ms>.<HMAC-SHA256 in base64url>» sull'id e
-//     sull'istante, con un prefisso di dominio, così nessun altro gettone del Go (galleria, email) si
-//     scambia con questo;
+//   - il link è /artigiano/<id>?t=<gettone>: 90 giorni, uno nuovo a ogni lettura (i vecchi valgono fino
+//     alla scadenza). Il Go firma i suoi gettoni con una sua sottochiave (db.SottoChiave(chiave,
+//     "artigiano")): «g1.<firmato_ms>.<HMAC-SHA256 in base64url>» sull'id e sull'istante, con un prefisso
+//     di dominio, così nessun altro gettone del Go (galleria, email) si scambia con questo;
+//   - solo Go (slice 198, D-190): la busta ha una versione dei link (versione_link_artigiano), che sale
+//     quando la busta rientra, passa a un altro artigiano (un trigger, migrazione 0031) o il titolare tocca
+//     «Revoca il link» (RevocaLinkArtigiano). Un link vale solo con la versione di adesso. Con la versione 0
+//     il gettone resta «g1.…» com'era, e valgono anche i Phoenix.Token dello standalone e i vecchi link del
+//     Flask, che di versioni non sanno niente: sono tutti della versione 0. Dalla versione 1 il gettone è
+//     «g2.<versione>.<firmato_ms>.<HMAC>», con la versione dentro la firma, e i link di prima (g1, Phoenix,
+//     Flask) non valgono più;
 //   - D-87 (Stefano 14/11/2026): la pagina accetta anche i Phoenix.Token già mandati dallo standalone,
 //     verificati con il suo secret_key_base (internal/firmephoenix, sale «artisan bag projection»);
 //   - il gettone nomina la busta e la rotta pure: devono coincidere (un gettone di un'altra busta è un
@@ -44,8 +50,12 @@ const SaleArtigiano = "artisan bag projection"
 // DurataLinkArtigiano è @max_age di ArtisanLink: 90 giorni.
 const DurataLinkArtigiano = 90 * 24 * time.Hour
 
-// prefissoGettoneArtigiano è la versione del gettone del Go.
-const prefissoGettoneArtigiano = "g1."
+// prefissoGettoneArtigiano è il formato del gettone del Go per la versione 0 dei link della busta;
+// prefissoGettoneVersionato quello delle versioni dopo (D-190), con la versione nel gettone.
+const (
+	prefissoGettoneArtigiano  = "g1."
+	prefissoGettoneVersionato = "g2."
+)
 
 // dominioGettoneArtigiano separa l'HMAC di questo gettone da ogni altro firmato con chiavi vicine.
 const dominioGettoneArtigiano = "gestrip link artigiano\x00"
@@ -58,90 +68,169 @@ func (b *Buste) ConLinkArtigiano(chiave []byte, standalone firmephoenix.Segreto)
 	return b
 }
 
-func (b *Buste) macArtigiano(id, firmato int64) []byte {
+// macArtigiano è la firma del gettone: sull'id e sull'istante per la versione 0 (com'era prima della
+// slice 198, così i «g1.» già mandati restano validi), con la versione in più dopo (D-190).
+func (b *Buste) macArtigiano(id, firmato, versione int64) []byte {
 	m := hmac.New(sha256.New, b.chiaveArtigiano)
-	m.Write([]byte(dominioGettoneArtigiano + strconv.FormatInt(id, 10) + "\x00" + strconv.FormatInt(firmato, 10)))
+	testo := dominioGettoneArtigiano + strconv.FormatInt(id, 10) + "\x00" + strconv.FormatInt(firmato, 10)
+	if versione > 0 {
+		testo += "\x00" + strconv.FormatInt(versione, 10)
+	}
+	m.Write([]byte(testo))
 	return m.Sum(nil)
 }
 
-// GettoneArtigiano è ArtisanLink.sign/2 nel Go: un gettone nuovo per la busta id, firmato adesso;
-// "" senza la sottochiave.
-func (b *Buste) GettoneArtigiano(id int64) string {
-	if len(b.chiaveArtigiano) == 0 || id <= 0 {
+// GettoneArtigiano è il gettone della versione 0 dei link della busta id («g1.…», firmato adesso):
+// quello di una busta mai rientrata, mai passata a un altro artigiano e mai revocata. I link veri li
+// fa LinkArtigiano, che legge la versione della busta.
+func (b *Buste) GettoneArtigiano(id int64) string { return b.GettoneArtigianoVersione(id, 0) }
+
+// GettoneArtigianoVersione è ArtisanLink.sign/2 nel Go: un gettone nuovo per la busta id e la versione
+// dei suoi link, firmato adesso; "" senza la sottochiave.
+func (b *Buste) GettoneArtigianoVersione(id, versione int64) string {
+	if len(b.chiaveArtigiano) == 0 || id <= 0 || versione < 0 {
 		return ""
 	}
 	firmato := b.o.Adesso().UnixMilli()
-	return prefissoGettoneArtigiano + strconv.FormatInt(firmato, 10) + "." +
-		base64.RawURLEncoding.EncodeToString(b.macArtigiano(id, firmato))
+	prefisso := prefissoGettoneArtigiano
+	if versione > 0 {
+		prefisso = prefissoGettoneVersionato + strconv.FormatInt(versione, 10) + "."
+	}
+	return prefisso + strconv.FormatInt(firmato, 10) + "." +
+		base64.RawURLEncoding.EncodeToString(b.macArtigiano(id, firmato, versione))
+}
+
+// numeroCanonico legge un numero non negativo scritto solo con cifre, senza zeri davanti (un gettone
+// ha un solo modo di essere scritto).
+func numeroCanonico(t string) (int64, bool) {
+	if t == "" || len(t) > 19 {
+		return 0, false
+	}
+	for i := 0; i < len(t); i++ {
+		if t[i] < '0' || t[i] > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(t, 10, 64)
+	if err != nil || strconv.FormatInt(n, 10) != t {
+		return 0, false
+	}
+	return n, true
 }
 
 // gettoneDelGoValido dice se g è un gettone del Go per la busta id, non firmato dopo adesso e non
-// scaduto (fino a 90 giorni compresi). L'istante è solo cifre, senza zeri davanti; la firma è
-// confrontata a tempo costante.
-func (b *Buste) gettoneDelGoValido(id int64, g string, adesso time.Time) bool {
+// scaduto (fino a 90 giorni compresi), e per quale versione dei link. L'istante e la versione sono solo
+// cifre, senza zeri davanti; la firma è confrontata a tempo costante. Un «g2.» con la versione 0 non c'è.
+func (b *Buste) gettoneDelGoValido(id int64, g string, adesso time.Time) (int64, bool) {
 	if len(b.chiaveArtigiano) == 0 {
-		return false
+		return 0, false
 	}
+	var versione int64
 	resto, ok := strings.CutPrefix(g, prefissoGettoneArtigiano)
 	if !ok {
-		return false
+		if resto, ok = strings.CutPrefix(g, prefissoGettoneVersionato); !ok {
+			return 0, false
+		}
+		v, dopo, ok := strings.Cut(resto, ".")
+		if !ok {
+			return 0, false
+		}
+		if versione, ok = numeroCanonico(v); !ok || versione == 0 {
+			return 0, false
+		}
+		resto = dopo
 	}
 	istante, firma64, ok := strings.Cut(resto, ".")
-	if !ok || istante == "" || len(istante) > 19 {
-		return false
+	if !ok {
+		return 0, false
 	}
-	for i := 0; i < len(istante); i++ {
-		if istante[i] < '0' || istante[i] > '9' {
-			return false
-		}
-	}
-	firmato, err := strconv.ParseInt(istante, 10, 64)
-	if err != nil || strconv.FormatInt(firmato, 10) != istante {
-		return false
+	firmato, ok := numeroCanonico(istante)
+	if !ok {
+		return 0, false
 	}
 	firma, err := base64.RawURLEncoding.Strict().DecodeString(firma64)
-	if err != nil || !hmac.Equal(firma, b.macArtigiano(id, firmato)) {
-		return false
+	if err != nil || !hmac.Equal(firma, b.macArtigiano(id, firmato, versione)) {
+		return 0, false
 	}
 	ora := adesso.UnixMilli()
-	return firmato <= ora && ora-firmato <= DurataLinkArtigiano.Milliseconds()
+	return versione, firmato <= ora && ora-firmato <= DurataLinkArtigiano.Milliseconds()
 }
 
 // gettoneArtigianoValido è verify/2 di ArtisanLink: il gettone del Go o (D-87) il Phoenix.Token dello
-// standalone, per la busta id.
-func (b *Buste) gettoneArtigianoValido(id int64, g string) bool {
+// standalone, per la busta id, con la versione dei link per cui vale (0 per il Phoenix.Token). La
+// versione si confronta con quella della busta (proiezioneArtigiano) dopo la firma.
+func (b *Buste) gettoneArtigianoValido(id int64, g string) (int64, bool) {
 	adesso := b.o.Adesso()
-	if strings.HasPrefix(g, prefissoGettoneArtigiano) {
+	if strings.HasPrefix(g, prefissoGettoneArtigiano) || strings.HasPrefix(g, prefissoGettoneVersionato) {
 		return b.gettoneDelGoValido(id, g, adesso)
 	}
 	dato, ok := b.segretoStandalone.VerificaIntero(SaleArtigiano, g, DurataLinkArtigiano, adesso)
-	return ok && dato == id
+	return 0, ok && dato == id
 }
 
-// LinkArtigiano è ArtisanLink.public_link/1: indirizzo_pubblico + /artigiano/<id>?t=<gettone>; ""
-// senza indirizzo pubblico o senza la sottochiave. La sottochiave c'è sempre in gestrip serve
-// (cmd/gestrip la deriva dalla chiave del database): senza, RisolviLinkArtigiano direbbe
-// ErrSenzaIndirizzoPubblico per una causa diversa, cosa che succede solo nei test.
-func (b *Buste) LinkArtigiano(id int64) string {
-	g := b.GettoneArtigiano(id)
-	if b.pubblico == "" || g == "" {
-		return ""
+// versioneLinkArtigiano è la versione dei link dell'artigiano della busta id (0 se la busta non c'è o è nel cestino:
+// il link non apre comunque niente).
+func (b *Buste) versioneLinkArtigiano(ctx context.Context, id int64) (int64, error) {
+	var v int64
+	err := b.d.Lettura.QueryRowContext(ctx, `SELECT versione_link_artigiano FROM buste WHERE id = ? AND cancellata_il IS NULL`, id).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
 	}
-	return strings.TrimRight(b.pubblico, "/") + "/artigiano/" + strconv.FormatInt(id, 10) + "?t=" + g
+	return v, err
+}
+
+// LinkArtigiano è ArtisanLink.public_link/1: indirizzo_pubblico + /artigiano/<id>?t=<gettone>, con la
+// versione dei link di adesso della busta (D-190); "" senza indirizzo pubblico o senza la sottochiave.
+// La sottochiave c'è sempre in gestrip serve (cmd/gestrip la deriva dalla chiave del database): senza,
+// RisolviLinkArtigiano direbbe ErrSenzaIndirizzoPubblico per una causa diversa, cosa che succede solo nei
+// test.
+func (b *Buste) LinkArtigiano(ctx context.Context, id int64) (string, error) {
+	v, err := b.versioneLinkArtigiano(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	g := b.GettoneArtigianoVersione(id, v)
+	if b.pubblico == "" || g == "" {
+		return "", nil
+	}
+	return strings.TrimRight(b.pubblico, "/") + "/artigiano/" + strconv.FormatInt(id, 10) + "?t=" + g, nil
 }
 
 // RisolviLinkArtigiano è Outgoing.resolve_artisan_link/2: {link} del testo wa_artigiano diventa il link
 // dell'artigiano della busta id (uno nuovo, niente si scrive); un testo senza {link} torna com'è. Senza
 // indirizzo pubblico il testo con {link} non parte (ErrSenzaIndirizzoPubblico, D-46 estesa).
-func (b *Buste) RisolviLinkArtigiano(id int64, testo string) (string, error) {
+func (b *Buste) RisolviLinkArtigiano(ctx context.Context, id int64, testo string) (string, error) {
 	if !strings.Contains(testo, segnapostoLink) {
 		return testo, nil
 	}
-	l := b.LinkArtigiano(id)
+	l, err := b.LinkArtigiano(ctx, id)
+	if err != nil {
+		return "", err
+	}
 	if l == "" {
 		return "", ErrSenzaIndirizzoPubblico
 	}
 	return strings.ReplaceAll(testo, segnapostoLink, l), nil
+}
+
+// RevocaLinkArtigiano è «Revoca il link» dell'artigiano (slice 198, D-190, solo Go, del titolare): alza
+// la versione dei link della busta, così ogni link mandato prima (del Go, dello standalone o del Flask)
+// smette di valere; il prossimo sollecito ne porta uno nuovo. Scrive repair.artisan_link_revoked con la
+// versione nuova. ErrBustaNonTrovata per una busta che non c'è o nel cestino. Il ruolo lo controlla la
+// pagina.
+func (b *Buste) RevocaLinkArtigiano(ctx context.Context, id int64, c audit.Contesto) error {
+	return b.inTx(ctx, func(tx *sql.Tx, ora string) error {
+		var v int64
+		err := tx.QueryRowContext(ctx, `UPDATE buste SET versione_link_artigiano = versione_link_artigiano + 1, aggiornato_il = ?1
+			WHERE id = ?2 AND cancellata_il IS NULL RETURNING versione_link_artigiano`, ora, id).Scan(&v)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrBustaNonTrovata
+		}
+		if err != nil {
+			return err
+		}
+		return b.reg.Scrivi(ctx, tx, c, "repair.artisan_link_revoked", "repair", id, "ok", map[string]any{"version": v})
+	})
 }
 
 // PaginaArtigiano è quello che la pagina dell'artigiano mostra (show.html.heex): il numero visibile
@@ -157,14 +246,17 @@ type PaginaArtigiano struct {
 	numeroInterno string
 }
 
-// proiezioneArtigiano è la SELECT difensiva di ArtisanLink: la busta id fuori dal cestino.
-func (b *Buste) proiezioneArtigiano(ctx context.Context, id int64) (PaginaArtigiano, *int64, bool, error) {
+// proiezioneArtigiano è la SELECT difensiva di ArtisanLink: la busta id fuori dal cestino, solo se la
+// versione dei suoi link è versione (D-190: un link di prima della revoca, del rientro o del cambio di
+// artigiano è come una busta che non c'è).
+func (b *Buste) proiezioneArtigiano(ctx context.Context, id, versione int64) (PaginaArtigiano, *int64, bool, error) {
 	var p PaginaArtigiano
 	var qr sql.NullString
 	var oref sql.NullInt64
 	var stato string
 	err := b.d.Lettura.QueryRowContext(ctx, `SELECT id, numero, codice_qr, descrizione, stato, oreficeria_id
-		FROM buste WHERE id = ? AND cancellata_il IS NULL`, id).Scan(&p.ID, &p.numeroInterno, &qr, &p.Descrizione, &stato, &oref)
+		FROM buste WHERE id = ? AND cancellata_il IS NULL AND versione_link_artigiano = ?`, id, versione).
+		Scan(&p.ID, &p.numeroInterno, &qr, &p.Descrizione, &stato, &oref)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PaginaArtigiano{}, nil, false, nil
 	}
@@ -187,10 +279,14 @@ func (b *Buste) conFotoArtigiano(ctx context.Context, p *PaginaArtigiano, oref *
 // apriArtigiano è projection/2: la busta della rotta con il gettone, o niente.
 func (b *Buste) apriArtigiano(ctx context.Context, idTesto, gettone string) (PaginaArtigiano, *int64, bool, error) {
 	id, ok := idPositivo(idTesto)
-	if !ok || !b.gettoneArtigianoValido(id, gettone) {
+	if !ok {
 		return PaginaArtigiano{}, nil, false, nil
 	}
-	return b.proiezioneArtigiano(ctx, id)
+	versione, ok := b.gettoneArtigianoValido(id, gettone)
+	if !ok {
+		return PaginaArtigiano{}, nil, false, nil
+	}
+	return b.proiezioneArtigiano(ctx, id, versione)
 }
 
 // PaginaArtigiano è show/2: la pagina di /artigiano/<id>?t=. ErrBustaNonTrovata per ogni rifiuto, con la
@@ -233,7 +329,8 @@ func (b *Buste) apriArtigianoStorica(ctx context.Context, scritto, gettone strin
 	if err != nil || !ok || !s.numeroDellaBusta(scritto) {
 		return PaginaArtigiano{}, nil, false, err
 	}
-	return b.proiezioneArtigiano(ctx, s.id)
+	// I link del Flask non sanno delle versioni: valgono solo per la versione 0 (D-190).
+	return b.proiezioneArtigiano(ctx, s.id, 0)
 }
 
 // PaginaArtigianoStorica è legacy/2: la pagina di /artigiano/<busta>/<anno>?t= (scritto è

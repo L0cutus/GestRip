@@ -30,7 +30,8 @@ import (
 // Un'oreficeria senza un numero da comporre non è un rifiuto (slice 196): le righe delle buste dicono
 // «contatto-scelto» e il numero dell'esito è vuoto. Il link è indirizzo_pubblico + /lotto/<gettone>, mai quello della
 // richiesta; senza indirizzo_pubblico un testo con {link} non parte (D-46 estesa, ErrSenzaIndirizzoPubblico), e senza
-// {link} il link dell'esito è il solo percorso. Il server non manda niente: il testo lo manda l'operatore. Niente
+// {link} il link dell'esito è il solo percorso. Il codice del link nasce all'invio e il lotto ne tiene solo l'impronta
+// (slice 198, D-189): l'esito è l'unico posto dove il link si legge, dopo serve un reinvio. Il server non manda niente: il testo lo manda l'operatore. Niente
 // Telegram al bot centrale né link al portale /m/ (esclusi nello standalone).
 
 // I rifiuti dell'invio, con i testi di ReadyLots.refusal_message/1 (:empty_lot, :already_sent).
@@ -101,9 +102,9 @@ func (b *Buste) InviaLotto(ctx context.Context, id int64, base string, c audit.C
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
 	var l LottoAvviso
 	var aperto string
-	err = tx.QueryRowContext(ctx, `SELECT l.id, l.oreficeria_id, o.nome, coalesce(o.telefono, ''), l.token, l.creato_il
+	err = tx.QueryRowContext(ctx, `SELECT l.id, l.oreficeria_id, o.nome, coalesce(o.telefono, ''), l.creato_il
 		FROM lotti_avviso l JOIN oreficerie o ON o.id = l.oreficeria_id WHERE l.id = ?`, id).
-		Scan(&l.ID, &l.OreficeriaID, &l.Oreficeria, &l.Telefono, &l.Gettone, &aperto)
+		Scan(&l.ID, &l.OreficeriaID, &l.Oreficeria, &l.Telefono, &aperto)
 	if errors.Is(err, sql.ErrNoRows) {
 		return LottoInviato{}, ErrLottoNonDisponibile
 	}
@@ -114,13 +115,16 @@ func (b *Buste) InviaLotto(ctx context.Context, id int64, base string, c audit.C
 		return LottoInviato{}, err
 	}
 	adesso, ora := b.adesso()
+	// Il codice del link nasce adesso (D-189): il lotto ne tiene l'impronta, il codice va solo nel messaggio.
+	codice, impronta := b.codiceLotto()
 	// mark_sent/2: aperto, con una busta visibile, e solo buste di questa oreficeria (anche nel cestino: una busta
 	// ripristinata non deve ricomparire nel lotto già uscito di un'altra; IS NULL perché un != con NULL non è vero).
-	res, err := tx.ExecContext(ctx, `UPDATE lotti_avviso SET inviato_il = ?1, accesso_pubblico_spento_il = NULL, aggiornato_il = ?1
+	res, err := tx.ExecContext(ctx, `UPDATE lotti_avviso SET inviato_il = ?1, accesso_pubblico_spento_il = NULL, hash_token = ?4,
+		link_inviato_il = NULL, link_spento_il = NULL, aggiornato_il = ?1
 		WHERE id = ?2 AND inviato_il IS NULL AND chiuso_il IS NULL
 		AND EXISTS (SELECT 1 FROM buste x WHERE x.lotto_avviso_id = ?2 AND x.cancellata_il IS NULL)
 		AND NOT EXISTS (SELECT 1 FROM buste x WHERE x.lotto_avviso_id = ?2 AND (x.oreficeria_id IS NULL OR x.oreficeria_id != ?3))`,
-		ora, l.ID, l.OreficeriaID)
+		ora, l.ID, l.OreficeriaID, impronta)
 	if err != nil {
 		return LottoInviato{}, err
 	}
@@ -129,13 +133,13 @@ func (b *Buste) InviaLotto(ctx context.Context, id int64, base string, c audit.C
 	} else if n == 0 {
 		return LottoInviato{}, rifiutoInvio(ctx, tx, l.ID, l.OreficeriaID)
 	}
-	l.Inviato = &adesso
+	l.Inviato, l.LinkInviato = &adesso, &adesso
 	membri, err := idMembri(ctx, tx, l.ID)
 	if err != nil {
 		return LottoInviato{}, err
 	}
 	// batch_message/2: il testo del lotto prima delle buste, così un testo del lotto non valido vince.
-	testo, link, segnaposto, err := b.testoDelLotto(ctx, l, len(membri), base)
+	testo, link, segnaposto, err := b.testoDelLotto(ctx, l, codice, len(membri), base)
 	if err != nil {
 		return LottoInviato{}, err
 	}

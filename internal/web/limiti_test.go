@@ -342,7 +342,8 @@ func senzaVariabili(r risposta) string {
 
 // inventario: CLI-21, ACC-18
 // Il 404 di una rotta pubblica è quello dello standalone (misurato): corpo di solo testo, nessun
-// Content-Type, no-store, no-referrer e le intestazioni di sicurezza; X-Robots-Tag per /w e /g.
+// Content-Type, no-store, no-referrer e le intestazioni di sicurezza; X-Robots-Tag per /w e /g e, solo nel Go (slice
+// 198), per /r, /stato e /lotto.
 func TestRifiutoPubblico(t *testing.T) {
 	h, _, _ := facciaPubblicaProva(t)
 	b := nuovoBrowser(t, h)
@@ -351,7 +352,7 @@ func TestRifiutoPubblico(t *testing.T) {
 		r.h.Get("Cache-Control") != "no-store" || r.h.Get("Referrer-Policy") != "no-referrer" ||
 		r.h.Get("Content-Security-Policy") != "base-uri 'self'; frame-ancestors 'self';" ||
 		r.h.Get("X-Content-Type-Options") != "nosniff" || r.h.Get("X-Permitted-Cross-Domain-Policies") != "none" ||
-		r.h.Get("X-Request-Id") == "" || r.h.Get("X-Robots-Tag") != "" {
+		r.h.Get("X-Request-Id") == "" || r.h.Get("X-Robots-Tag") != "noindex, nofollow" {
 		t.Errorf("404 di /r:\n%s", senzaVariabili(r))
 	}
 	if r := b.vai("GET", "/w/nessuno", nil, nil); r.h.Get("X-Robots-Tag") != "noindex, nofollow" || r.corpo != "Documento non disponibile" {

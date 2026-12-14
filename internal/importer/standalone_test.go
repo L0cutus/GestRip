@@ -338,7 +338,7 @@ var paroleNomi = map[string][]string{
 	"status": {"stato"}, "stop": {"fermata"}, "stopped": {"fermata"}, "storage": nil, "subject": {"oggetto"},
 	"subtitle": {"sottotitolo"}, "table": {"tabella"}, "target": {"standalone"}, "tax": {"fiscale"},
 	"taxable": {"imponibile"}, "terms": {"condizioni"}, "testo": {"testo"}, "text": {"testo"}, "thread": {"messaggi"},
-	"token": {"token"}, "trigger": {"avvio"}, "type": {"tipo"}, "updated": {"aggiornato", "aggiornata"}, "used": {"usato"},
+	"token": {"token", "hash"}, "trigger": {"avvio"}, "type": {"tipo"}, "updated": {"aggiornato", "aggiornata"}, "used": {"usato"},
 	"user": {"utente", "user"}, "value": {"valore"}, "vat": {"iva"}, "version": {"versione"}, "vis": {"visibile"},
 	"visible": {"visibili"}, "warranty": {"garanzia"}, "website": {"sito"}, "year": {"anno"},
 }

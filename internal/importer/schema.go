@@ -23,6 +23,12 @@ const (
 	Ruolo Traduzione = "ruolo"
 	// Email: minuscola e senza spazi ai lati; una differenza va nel report (PIANO T2).
 	Email Traduzione = "email"
+	// Impronta: un codice segreto in chiaro diventa la sua impronta SHA-256 in esadecimale minuscolo
+	// (db.ImprontaEsadecimale): il Go non tiene il codice (il link /lotto dei lotti, slice 198, D-189).
+	Impronta Traduzione = "impronta"
+	// SenzaCodiceLotto: il testo di un invio registrato con i link dei lotti mascherati («/lotto/<codice>» diventa
+	// «/lotto/…», db.MascheraLinkLotto): il codice del lotto non resta in chiaro (slice 198, D-189). NULL resta NULL.
+	SenzaCodiceLotto Traduzione = "senza_codice_lotto"
 )
 
 // Colonna è una colonna dello standalone e la sua destinazione. Go vuoto: scartata, e Nota

@@ -3,6 +3,7 @@ package importer
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -90,6 +92,13 @@ func attesoGo(t *testing.T, tr Traduzione, v any) any {
 		return map[string]string{"owner": "titolare", "staff": "dipendente"}[v.(string)]
 	case Email:
 		return strings.ToLower(strings.TrimSpace(v.(string)))
+	case Impronta:
+		h := sha256.Sum256([]byte(v.(string)))
+		return hex.EncodeToString(h[:])
+	case SenzaCodiceLotto:
+		if s, ok := v.(string); ok {
+			return regexp.MustCompile(`/lotto/[A-Za-z0-9_-]+`).ReplaceAllString(s, "/lotto/…")
+		}
 	}
 	return v
 }
@@ -852,5 +861,33 @@ func TestImportSenzaRigaDelNegozioLaRimette(t *testing.T) {
 	}
 	if !strings.HasPrefix(s, "1:Negozio:-,") {
 		t.Fatalf("oreficerie dopo l'import: %q", s)
+	}
+}
+
+// inventario: ORE-14
+// Slice 198 (D-189): il codice del lotto diventa la sua impronta e nei testi degli invii importati i link dei lotti
+// sono mascherati; il link /r/ del cliente e NULL restano come sono (NULL resta NULL per ogni traduzione); un valore
+// che non è un testo è un errore.
+func TestTraduzioniDeiLinkDeiLotti(t *testing.T) {
+	for _, x := range []struct {
+		tr        Traduzione
+		v, atteso any
+	}{
+		{SenzaCodiceLotto, "Dettagli: https://n.example/lotto/AbC_1-2 e https://n.example/r/xyz", "Dettagli: https://n.example/lotto/… e https://n.example/r/xyz"},
+		{SenzaCodiceLotto, nil, nil},
+		{SenzaCodiceLotto, "senza link", "senza link"},
+		{Impronta, "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+	} {
+		if out, _, err := traduciValore(x.tr, x.v, false); err != nil || out != x.atteso {
+			t.Errorf("%s %v: %v %v", x.tr, x.v, out, err)
+		}
+	}
+	for _, x := range []struct {
+		tr Traduzione
+		v  any
+	}{{SenzaCodiceLotto, int64(3)}, {Impronta, ""}} {
+		if _, _, err := traduciValore(x.tr, x.v, false); err == nil {
+			t.Errorf("%s %v: nessun errore", x.tr, x.v)
+		}
 	}
 }

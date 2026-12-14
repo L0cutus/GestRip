@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -46,7 +47,9 @@ type datiLotto struct {
 	Scritto, ScrittoQR string // i valori dei campi «Numero busta» e del QR
 	Segnaposto         string
 	Buste, Candidate   []rigaLottoBusta
-	Partito, Link      string // «Questo lotto è partito il …» e il link pubblico, solo per un lotto uscito
+	Partito            string // «Questo lotto è partito il …», solo per un lotto uscito
+	StatoLink          string // che cosa vale il link mandato (statoLinkLotto): il link non si rivede (D-189)
+	Spegnibile         bool   // «Spegni il link», solo per il titolare e un lotto con il link non spento (D-189)
 	AccessoSpento      bool
 	SenzaNumero        bool             // l'oreficeria non ha un numero WhatsApp (#ready-lot-send-no-number, 091)
 	Inviato            *riquadroInviato // il riquadro «Lotto inviato», solo nella risposta dell'invio (091)
@@ -119,7 +122,8 @@ func (f *facciaWeb) mostraLottoCon(w http.ResponseWriter, r *http.Request, l bus
 		}
 		d.Candidate = righeLotto(cc)
 	} else if !l.AccessoSpento && l.Inviato != nil && q == nil {
-		d.Partito, d.Link = clock.Timbro(*l.Inviato), f.pubblico+"/lotto/"+l.Gettone
+		d.Partito, d.StatoLink = clock.Timbro(*l.Inviato), statoLinkLotto(l, f.orologio.Adesso())
+		d.Spegnibile = l.Spegnibile() && titolareDi(r)
 	}
 	f.mostraConInfo(w, r, "lotto", http.StatusOK, errore, esito, d)
 }
@@ -250,6 +254,55 @@ func (f *facciaWeb) togliDalLotto(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// statoLinkLotto è la frase sul link mandato all'oreficeria (slice 198, D-189): il lotto non tiene il codice, quindi
+// la pagina dice solo fino a quando vale o perché non vale più; un link nuovo lo manda il reinvio dallo storico.
+func statoLinkLotto(l buste.LottoAvviso, adesso time.Time) string {
+	switch l.StatoLink(adesso) {
+	case buste.LinkLottoAcceso:
+		return "Il link mandato all'oreficeria vale fino al " + clock.Timbro(*l.ScadenzaLink()) + "."
+	case buste.LinkLottoScaduto:
+		return "Il link mandato all'oreficeria è scaduto: per mandarne uno nuovo usa «Reinvia» nello storico dei lotti."
+	case buste.LinkLottoCompletato:
+		return "Il link mandato all'oreficeria non vale più: tutte le buste sono state ritirate."
+	case buste.LinkLottoSpento:
+		return "Il link mandato all'oreficeria è stato spento dal titolare il " + clock.Timbro(*l.LinkSpento) + "."
+	}
+	return "Il link mandato all'oreficeria non vale più."
+}
+
+// I testi di «Spegni il link» (D-189).
+const (
+	msgSoloTitolareSpegniLotto = "Solo il titolare può spegnere il link del lotto."
+	msgLinkLottoSpento         = "Link del lotto spento: l'oreficeria non lo apre più."
+	msgLinkLottoGiaSpento      = "Il link di questo lotto non è acceso: niente da spegnere."
+)
+
+// tornaAlLottoDellaRotta è il ritorno del dipendente che tocca «Spegni il link»: la pagina del lotto.
+func tornaAlLottoDellaRotta(r *http.Request) string {
+	if id, ok := idPositivo(r.PathValue("id")); ok {
+		return percorsoDelLotto(id)
+	}
+	return rottaPaginaLotti
+}
+
+// spegniLinkLotto è POST /ready-lots/{id}/spegni-link (D-189, solo titolare): il link del lotto smette di valere, per
+// sempre; torna alla pagina del lotto con l'esito.
+func (f *facciaWeb) spegniLinkLotto(w http.ResponseWriter, r *http.Request) {
+	l, ok := f.lottoDellaRotta(w, r)
+	if !ok {
+		return
+	}
+	switch err := f.buste.SpegniLinkLotto(r.Context(), l.ID, contestoDi(r)); {
+	case err == nil:
+		f.tornaAlLotto(w, r, l.ID, msgLinkLottoSpento, "")
+	case errors.Is(err, buste.ErrLottoNonDisponibile):
+		f.tornaAlLotto(w, r, l.ID, "", msgLinkLottoGiaSpento)
+	default:
+		f.registro.Error("link del lotto non spento", "errore", err.Error())
+		Errore(w, r)
+	}
+}
+
 // registraLotto registra le rotte della pagina del lotto (del personale, come la live dello standalone).
 func (f *facciaWeb) registraLotto(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET /ready-lots/{id}", personale, f.paginaLotto)
@@ -257,6 +310,7 @@ func (f *facciaWeb) registraLotto(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST /ready-lots/{id}/qr", personale, f.aggiungiPerQR)                         // ridisegna dopo un rifiuto
 	f.rottaConGuscio(mux, "POST /ready-lots/{id}/buste/{busta}/aggiungi", personale, f.aggiungiCandidata) // ridisegna dopo un rifiuto
 	f.rotta(mux, "POST /ready-lots/{id}/buste/{busta}/togli", personale, f.togliDalLotto)
-	f.rotta(mux, "POST /ready-lots/{id}/scansione", personale, f.scansionaNelLotto) // lo scanner continuo (090)
-	f.rottaConGuscio(mux, "POST /ready-lots/{id}/invia", personale, f.inviaLotto)   // «📤 Chiudi e invia» (091)
+	f.rotta(mux, "POST /ready-lots/{id}/scansione", personale, f.scansionaNelLotto)                                                      // lo scanner continuo (090)
+	f.rottaConGuscio(mux, "POST /ready-lots/{id}/invia", personale, f.inviaLotto)                                                        // «📤 Chiudi e invia» (091)
+	f.azioneDelTitolare(mux, "POST /ready-lots/{id}/spegni-link", msgSoloTitolareSpegniLotto, tornaAlLottoDellaRotta, f.spegniLinkLotto) // D-189
 }

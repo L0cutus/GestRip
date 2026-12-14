@@ -136,8 +136,9 @@ func TestPaginaArtigianoPhoenix(t *testing.T) {
 
 // inventario: ART-24, ART-25
 // La proiezione: numero visibile senza «N.» (D-64, D-82 estesa nella 085), stato con le parole della pagina del cliente, lavorazione e
-// le sole foto per l'artigiano; mai il cliente. La busta consegnata o senza più artigiano risponde
-// ancora (lo standalone non guarda l'artigiano); quella nel cestino no. Il link del cliente non apre
+// le sole foto per l'artigiano; mai il cliente. La busta consegnata risponde ancora (lo standalone non
+// guarda l'artigiano); quella senza più artigiano risponde solo con un link nuovo (solo Go, D-190: togliere
+// l'artigiano alza la versione dei link); quella nel cestino no. Il link del cliente non apre
 // la pagina dell'artigiano e il gettone dell'artigiano non apre /r/.
 func TestPaginaArtigianoProiezione(t *testing.T) {
 	b, pf := conFoto(t)
@@ -157,6 +158,10 @@ func TestPaginaArtigianoProiezione(t *testing.T) {
 		t.Errorf("proiezione: %+v", p)
 	}
 	esegui(t, b.d, `UPDATE buste SET artigiano_id = NULL, codice_qr = NULL WHERE id = ?`, pf.busta)
+	if _, err = b.PaginaArtigiano(ctx, itoa(pf.busta), g, pubblicoChi); !errors.Is(err, ErrBustaNonTrovata) {
+		t.Errorf("senza artigiano, il link di prima: %v", err)
+	}
+	g = b.GettoneArtigianoVersione(pf.busta, 1)
 	// D-82 estesa (slice 085): senza etichetta il numero dei testi, senza «N.» davanti.
 	if p, err = b.PaginaArtigiano(ctx, itoa(pf.busta), g, pubblicoChi); err != nil || p.Numero == "" || strings.HasPrefix(p.Numero, "N.") ||
 		p.Numero != NumeroNeiTesti("", p.numeroInterno) {
@@ -314,17 +319,17 @@ func TestRisolviLinkArtigiano(t *testing.T) {
 	b, _, _ := prova(t)
 	conLink(b)
 	c := crea(t, b, modulo())
-	if s, err := b.RisolviLinkArtigiano(c.ID, "Ciao"); err != nil || s != "Ciao" {
+	if s, err := b.RisolviLinkArtigiano(ctx, c.ID, "Ciao"); err != nil || s != "Ciao" {
 		t.Errorf("senza segnaposto: %q %v", s, err)
 	}
-	if _, err := b.RisolviLinkArtigiano(c.ID, "Vedi {link}"); !errors.Is(err, ErrSenzaIndirizzoPubblico) {
+	if _, err := b.RisolviLinkArtigiano(ctx, c.ID, "Vedi {link}"); !errors.Is(err, ErrSenzaIndirizzoPubblico) {
 		t.Errorf("senza indirizzo: %v", err)
 	}
-	if b.LinkArtigiano(c.ID) != "" {
+	if l, err := b.LinkArtigiano(ctx, c.ID); err != nil || l != "" {
 		t.Error("link senza indirizzo pubblico")
 	}
 	b.ConIndirizzoPubblico("https://negozio.example")
-	s, err := b.RisolviLinkArtigiano(c.ID, "Vedi {link} e {link}")
+	s, err := b.RisolviLinkArtigiano(ctx, c.ID, "Vedi {link} e {link}")
 	if err != nil || !strings.HasPrefix(s, "Vedi https://negozio.example/artigiano/"+itoa(c.ID)+"?t=g1.") || strings.Contains(s, "{link}") {
 		t.Fatalf("%q %v", s, err)
 	}

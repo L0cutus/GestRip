@@ -83,7 +83,9 @@ POST, senza domanda come phx-click). Un lotto uscito dice quando è partito e il
 {{end}}</div>
 <p class="lotto-link">Link pubblico: <a id="ready-lot-sent-link" href="{{.Link}}" class="lotto-link">{{.Link}}</a></p>
 </section>
-{{end}}{{with .Partito}}<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il {{.}}. Il link pubblico è <a id="ready-lot-gone-link" href="{{$.Dati.Link}}" class="lotto-link">{{$.Dati.Link}}</a>.</section>
+{{end}}{{with .Partito}}<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il {{.}}. <span id="ready-lot-gone-link">{{$.Dati.StatoLink}}</span>
+{{if $.Dati.Spegnibile}}<form id="ready-lot-disable-link-form" action="/ready-lots/{{$.Dati.ID}}/spegni-link" method="post" data-invio-unico><input name="_csrf_token" type="hidden" value="{{$.Token}}"><button id="ready-lot-disable-link" type="submit" class="pulsante-contorno" data-confirm="Spegnere il link del lotto? L&#39;oreficeria non potrà più aprirlo e il lotto non si potrà più reinviare.">Spegni il link</button></form>
+{{end}}</section>
 {{end}}{{if .AccessoSpento}}<section id="ready-lot-import-disabled" class="riquadro sotto">Link storico non riattivato durante l&#39;importazione.</section>
 {{end}}{{if .Candidate}}<section id="ready-lot-candidates" class="riquadro">
 <h2>Pronte di {{.Oreficeria}} non ancora in lotto</h2>

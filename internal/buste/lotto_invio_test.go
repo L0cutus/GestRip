@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/L0cutus/gestrip/internal/db"
 )
 
 // «📤 Chiudi e invia» del lotto d'avviso (slice 091, ORE-10), come ReadyLots.send_lot/2 dello standalone: i casi di
@@ -21,9 +23,13 @@ func testoMembroProva(n, link string) string {
 		"\nLavorazione: Anello da stringere\nStato: PRONTA\n\nDettagli e foto: " + link + "\nNegozio"
 }
 
+// gettoneDelLotto fa sì che il prossimo invio o reinvio del lotto l metta un codice noto e lo dà: il lotto non tiene il
+// codice (D-189), quindi il test lo sceglie prima.
 func gettoneDelLotto(t *testing.T, b *Buste, l int64) string {
 	t.Helper()
-	return valore(t, b.d, `SELECT token FROM lotti_avviso WHERE id = ?`, l).(string)
+	g := "codice-noto-del-lotto-" + itoa(l)
+	b.codiceLottoProva = func() string { return g }
+	return g
 }
 
 func nelLotto(t *testing.T, b *Buste, l int64, buste ...int64) {
@@ -112,8 +118,9 @@ func TestInviaLotto(t *testing.T) {
 	}
 	_ = rr.Close()
 	atteso := []string{
-		strings.Join([]string{itoa(due), "oreficeria", "+390490000000", testoMembroProva("2/26", link), "accepted", "notified", chi.Attore, istanteProva}, "|"),
-		strings.Join([]string{itoa(uno), "oreficeria", "+390490000000", testoMembroProva("1/26", link), "accepted", "notified", chi.Attore, istanteProva}, "|"),
+		// Il testo registrato ha il link del lotto mascherato (D-189): il codice solo nel wa.me.
+		strings.Join([]string{itoa(due), "oreficeria", "+390490000000", db.MascheraLinkLotto(testoMembroProva("2/26", link)), "accepted", "notified", chi.Attore, istanteProva}, "|"),
+		strings.Join([]string{itoa(uno), "oreficeria", "+390490000000", db.MascheraLinkLotto(testoMembroProva("1/26", link)), "accepted", "notified", chi.Attore, istanteProva}, "|"),
 	}
 	if strings.Join(righe, "\n") != strings.Join(atteso, "\n") {
 		t.Fatalf("righe:\n%s\natteso:\n%s", strings.Join(righe, "\n"), strings.Join(atteso, "\n"))
@@ -340,8 +347,9 @@ func TestInviaLottoSenzaIndirizzoPubblico(t *testing.T) {
 	}
 	salva(FamOreficeriaLotto, "Lotto di {oref_nome}: {n_buste} buste. {negozio}")
 	salva(FamOreficeria, "Busta {numero} pronta. {negozio}")
+	g := gettoneDelLotto(t, b, l)
 	x, err := b.InviaLotto(ctx, l, "", chi)
-	if err != nil || x.Link != "/lotto/"+gettoneDelLotto(t, b, l) || x.Messaggio != "Lotto di Oreficeria Esempio: 1 buste. Negozio" {
+	if err != nil || x.Link != "/lotto/"+g || x.Messaggio != "Lotto di Oreficeria Esempio: 1 buste. Negozio" {
 		t.Fatalf("%+v %v", x, err)
 	}
 	if v := valore(t, d, `SELECT testo FROM messaggi_in_uscita WHERE busta_id = ?`, uno); v != "Busta 1/26 pronta. Negozio" {

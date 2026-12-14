@@ -495,8 +495,9 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   (`get_public_lot/1`; domanda G, 17/11/2026): nessun controllo di lunghezza o alfabeto oltre «non vuoto», così i
   gettoni di 32 caratteri del Flask importati funzionano e i `disabled-import-…` (accesso spento) danno 404. Ogni
   rifiuto della pagina è il 404 «Lotto non disponibile» di `RifiutoPubblico` (famiglia `lotto` del limite: 30 falliti
-  in un minuto da un indirizzo, 15 minuti di blocco); la pagina ha `no-store` e `no-referrer`, niente X-Robots-Tag,
-  niente audit. Mostra il nome del negozio, «Buongiorno <oreficeria>», «N riparazioni pronte al ritiro · lotto del
+  in un minuto da un indirizzo, 15 minuti di blocco); la pagina ha `no-store` e `no-referrer`, niente audit (dalla slice
+  198 X-Robots-Tag «noindex, nofollow», solo Go, e il codice vale solo come impronta e per 90 giorni: «Link pubblici
+  spegnibili» in fondo). Mostra il nome del negozio, «Buongiorno <oreficeria>», «N riparazioni pronte al ritiro · lotto del
   <giorno del negozio>», «Totale lotto» con la somma dei soli importi esatti (se almeno una busta ne ha uno, anche
   zero) e «(1 senza importo)» / «(N senza importo esatto)», lo stato («✓ Lotto completato…», «N ancora da ritirare
   su M», «Il lotto non è ancora completato.», «Nessuna busta in questo lotto.»), le buste ancora dell'oreficeria del
@@ -598,7 +599,9 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   oltre i 90 giorni); `firmephoenix.Segreto` non si stampa, come `firmeflask.Segreto`. I vettori dei test sono veri,
   generati con Plug.Crypto dell'immagine dello standalone (ricevuta della 084).
 - **Gettoni del Go:** `buste.GettoneArtigiano` firma «g1.<firmato_ms>.<HMAC>» con `db.SottoChiave(chiave,
-  "artigiano")` e un prefisso di dominio; 90 giorni, non revocabile, uno nuovo a ogni lettura della scheda.
+  "artigiano")` e un prefisso di dominio; 90 giorni, uno nuovo a ogni lettura della scheda. Dalla slice 198 (D-190)
+  si revoca con un contatore sulla busta («g2.<versione>.…» dalla versione 1) e i link Phoenix valgono solo alla
+  versione 0: «Link pubblici spegnibili» in fondo.
 - **Cutover (T5, da fare):** copiare il `secret_key_base` dello standalone (quello di `SECRET_KEY_BASE_FILE`) in
   `secrets/segreto_standalone`, 0600, proprietario l'utente del servizio; nel backup cifrato come il segreto
   Flask. Dopo 90 giorni dal passaggio nessun link dello standalone è più valido e il file si può togliere.
@@ -5873,6 +5876,101 @@ dipendono dalla 184 restano in `vociDivise` (EME-04, EME-07, EME-10, EME-11, EME
 - **Rimandati alla 189b** (indicazione del coordinatore): `riparazione_id` pieno confrontato sul banco (una riga legata a
   una busta nell'evento della catena: cambia il passo `emergenza` della catena e le attese di `emergenza-lettura`,
   `emergenza-riga`, riepilogo, pacchetto e ricevute; serve un giro del banco).
+
+## Link pubblici spegnibili (slice 198, D-189, D-190, D-191)
+
+Tre link pubblici che prima valevano per sempre (o per 90 giorni senza modo di fermarli) ora si spengono. Tutto solo
+Go: lo standalone non ha niente di questo, e il banco lo dice con le D-189…D-191.
+
+**Lotto delle oreficerie (D-189).**
+
+- Migrazione `0031_link_pubblici.sql`: `lotti_avviso.token` diventa `hash_token`, l'impronta SHA-256 esadecimale del
+  codice (la stessa forma di `buste.hash_token_pubblico`, `ImprontaToken`). La migrazione converte i codici già in
+  chiaro con la funzione SQL `gestrip_sha256_esadecimale` (`internal/db/sha256_sql.go`, registrata in `init()` come
+  funzione deterministica di modernc: le migrazioni girano in una transazione e non possono chiamare Go). Il codice in
+  chiaro esiste solo nella risposta all'invio (`InviaLotto`), nel wa.me che apre WhatsApp e nel deposito in memoria
+  del reinvio (`depositoReinvii`, 30 minuti): nessuna pagina interna lo rimostra. Anche i testi degli invii registrati
+  (`messaggi_in_uscita.testo`, la lista «📨 Invii registrati» della scheda, che vede anche il dipendente) lo hanno
+  mascherato: `registraConsegna` salva `db.MascheraLinkLotto(testo)` («…/lotto/<codice>» → «…/lotto/…»; il link /r/
+  del cliente resta), la migrazione maschera le righe già scritte con la funzione SQL `gestrip_maschera_link_lotto`, e
+  l'import maschera `outgoing_messages.body` con la traduzione `SenzaCodiceLotto`. `#ready-lot-gone` (pagina del lotto) e
+  `#ready-lot-history-link` (storico) restano con lo stesso id e dicono come sta il link (`buste.StatoLinkLotto`):
+  vale fino al …, scaduto, completato, spento dal titolare il ….
+- Colonne nuove `link_inviato_il` (l'ultimo reinvio; NULL = vale `inviato_il`) e `link_spento_il` («Spegni il link»).
+  La lettura pubblica (`lottoPubblico`) vuole il lotto inviato, non spento all'import (`accesso_pubblico_spento_il`),
+  non chiuso, non spento dal titolare e con `coalesce(link_inviato_il, inviato_il)` più recente di 90 giorni
+  (`DurataLinkLotto`; a 90 giorni esatti è già scaduto). Ogni rifiuto è il 404 «Lotto non disponibile» di un codice
+  inesistente. La visita che chiude il lotto completo (ORE-15) mostra ancora «✓ Lotto completato»: il controllo è
+  prima della chiusura; dalla visita dopo è il rifiuto. Quella pagina non disegna le miniature (`FotoID` nil quando
+  `Completato`): il browser le chiederebbe dopo la chiusura e avrebbero il 404.
+- Reinvio: `PreparaReinvio` genera il codice nuovo e lo mette nel testo; `RegistraReinvio` scrive l'impronta nuova e
+  `link_inviato_il`: da lì il codice vecchio non vale. Un lotto spento non si reinvia; uno scaduto sì. Un secondo
+  tocco su un messaggio già registrato riapre WhatsApp solo se il suo codice è ancora quello del lotto
+  (`ReinvioInVigore`); dopo un altro reinvio o «Spegni il link» risponde «Prepara di nuovo il messaggio».
+- «Spegni il link»: `POST /ready-lots/{id}/spegni-link` (pagina del lotto) e `POST
+  /ready-lots/history/{id}/spegni-link` (dettaglio dello storico), `azioneDelTitolare` (CSRF, accesso, titolare; il
+  dipendente torna alla sua pagina con «Solo il titolare può spegnere il link del lotto.»), `SpegniLinkLotto` con la
+  riga `ready_lot.link_disabled`. Un lotto spento non si riaccende (domanda aperta per Stefano in
+  `docs/domande-aperte.md`).
+- Import: `token` → `hash_token` con la traduzione nuova `Impronta` (`importa.go`); le due colonne nuove sono solo Go
+  (`ColonneSoloGo`). Un lotto importato chiuso o inviato da più di 90 giorni è spento dalla lettura stessa, senza
+  scrivere niente all'import.
+
+**Link dell'artigiano (D-190).**
+
+- Colonna `buste.versione_link_artigiano` (INTEGER, 0 all'inizio, solo Go: `ColonneSoloGo`, `ValoriSoloGo` 0) e
+  trigger `buste_link_artigiano_spento` (solo Go, `TriggerSoloGo`) che la alza quando `rientrata_artigiano_il` prende
+  un valore nuovo e quando `artigiano_id` cambia da un artigiano a un altro o a nessuno. La prima assegnazione (da
+  nessuno a un artigiano), la consegna al cliente e il rientro tolto non la alzano. «Revoca il link» (`POST
+  /repairs/{id}/revoca-link-artigiano`, `azioneDelTitolare`, riga `repair.artisan_link_revoked` con `{"version":N}`)
+  la alza a mano.
+- Compatibilità: alla versione 0 il gettone del Go resta «g1.<ms>.<mac>» con lo stesso MAC di prima, e i link
+  Phoenix dello standalone (D-87) e quelli Flask valgono come prima; dalla versione 1 il Go firma «g2.<v>.<ms>.<mac>»
+  con la versione dentro il MAC, e i link Phoenix/Flask/g1 sono rifiutati. La versione si controlla nella stessa
+  query della pagina (`proiezioneArtigiano`, `AND versione_link_artigiano = ?`): un gettone di una versione vecchia è
+  il 404 «Riparazione non disponibile» di sempre. Così non serve sapere quando lo standalone ha firmato un link: basta
+  che la busta non sia mai stata revocata, rientrata o passata ad altri.
+
+**Link del cliente revocato (D-191).**
+
+- `token_pubblico_revocato_il` lo scrivono «Revoca link» del titolare, la revoca per il cambio di controparte
+  (`revocaPerControparte`) e l'import. Solo la prima deve fermare la rinascita, quindi la migrazione aggiunge
+  `buste.token_pubblico_revocato_dal_titolare` (0/1, solo Go, l'import scrive 0): 1 solo da `RevocaLink`, 0 da
+  `NuovoLink` e dalla rinascita in `garantisciLinkIn`. Il cambio di controparte su un link già revocato dal titolare
+  non la tocca (scelta prudente).
+- Con la colonna a 1 `garantisciLinkIn` dà `ErrLinkRevocato` invece di un link nuovo; con 0 (controparte, import) e
+  per un link solo scaduto il link rinasce come prima. `mettiLink` toglie «{link}» e «{telegram_optin}» dal testo e
+  l'avviso (popup, `AnnunciaRitiro`, pannello QR) parte senza link, con `AvvisoInviato.LinkRevocato`: chi lo manda
+  vede «Avviso senza link: link revocato dal titolare.». Solo «Genera nuovo link» del titolare riaccende il link.
+- Email di pronta e Telegram: `RevocaLink` chiude già i due canali (`tagliaCanali`, cut_off/2 dello standalone:
+  l'indirizzo email si toglie, le iscrizioni Telegram si spengono) e con il link revocato il cliente non ha una pagina
+  da cui iscriversi di nuovo. Quindi dopo la revoca del titolare né l'email di pronta né la notifica Telegram hanno un
+  destinatario; i rami `link_revoked` / `ErrTelegramLinkRevocato` per `ErrLinkRevocato` restano solo a difesa.
+- La scheda dice «revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link»
+  con la colonna a 1, e «revocato: al prossimo invio ne nasce uno nuovo» (come lo standalone) con 0.
+
+**noindex.** `conNoindex` (`internal/web/limiti.go`) mette `X-Robots-Tag: noindex, nofollow` su ogni risposta della
+faccia pubblica il cui primo segmento decodificato è `r`, `stato` o `lotto` (anche 404 e rotte che non esistono), ma
+non sulle foto (un segmento `foto`), come per artigiano e garanzie.
+
+**Banco.**
+
+- `coperturaD191` (`tools/banco/confronto.go`), stretta come `coperturaD192`: copre solo `intestazione:x-robots-tag`
+  con standalone vuoto e Go «noindex, nofollow» su un percorso `/r/…`, `/stato/…` o `/lotto/…` che non sia una foto.
+  Per questo `differenza` ha ora il campo `Percorso` (quello del passo). Test `TestCoperturaD191`.
+- `lotto-pubblico`: tolte le attese «x-robots-tag vuoto»; la seconda visita al lotto chiuso è `solo_standalone`
+  D-189 (lo standalone mostra ancora «completato») più un passo `solo_go` D-189 che vuole il 404. Sulla pagina 200
+  (passo 3) `atteso_go` vuole «noindex, nofollow» dal Go: il campo nuovo `atteso_go` di un passo sulle due app guarda
+  solo il Go, perché una regola di copertura da sola non vede un Go che dà il valore dello standalone (`TestAttesoGo`).
+- `link`: invariato. Le revoche del passo del link sono fatte nello standalone e arrivano con l'import (colonna del
+  titolare a 0), quindi la scheda del Go dice come lo standalone «revocato: al prossimo invio ne nasce uno nuovo».
+- Browser: righe D-189 per `lotti-invio` (`dopo.partito`) e `lotti-reinvio` (`dettaglio.link`, ora con la data come
+  `<data>`, e `dettaglio.frase`). Scenario nuovo `link-pubblici` (solo Go, con i dati, in `SUL_GO_CON_INDIRIZZO`):
+  invio e reinvio del lotto (il codice vecchio dà il rifiuto), «Spegni il link» dal dettaglio dello storico, raggiunto
+  dall'interfaccia, chiusura alla consegna, «Revoca il
+  link» dell'artigiano (vecchio 404, nuovo «g2.1.» 200), avviso dal popup dopo la revoca del link del cliente.
+- Le figure del manuale `09-storico-lotto` e la pagina del lotto non mostrano più il link: vanno rifatte al prossimo
+  giro del manuale.
 
 ## Configurazione della macchina
 

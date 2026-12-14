@@ -89,6 +89,8 @@ type Disegnata struct {
 type AvvisoInviato struct {
 	URL  string
 	Tipo TipoAvviso
+	// LinkRevocato: il link della busta è revocato dal titolare e l'avviso è partito senza (D-191).
+	LinkRevocato bool
 }
 
 // I rifiuti dell'«Invia» (i motivi dello standalone).
@@ -485,7 +487,8 @@ func (b *Buste) InviaAvviso(ctx context.Context, id int64, dis Disegnata, testo,
 			return AvvisoInviato{}, err
 		}
 	}
-	if testo, err = b.mettiLink(ctx, r, testo, base, c); err != nil {
+	revocato := false
+	if testo, revocato, err = b.mettiLink(ctx, r, testo, base, c); err != nil {
 		return AvvisoInviato{}, err
 	}
 	// Message.base_changeset/2 (update_change(:body, &trim/1)): la riga e quindi wa.me hanno il testo
@@ -503,7 +506,7 @@ func (b *Buste) InviaAvviso(ctx context.Context, id int64, dis Disegnata, testo,
 	if err != nil {
 		return AvvisoInviato{}, err
 	}
-	return AvvisoInviato{URL: IndirizzoWaMe(indirizzo, testo), Tipo: dis.Tipo}, nil
+	return AvvisoInviato{URL: IndirizzoWaMe(indirizzo, testo), Tipo: dis.Tipo, LinkRevocato: revocato}, nil
 }
 
 // ErrNessunRecapito è {:missing_contact, party} e {:no_channel_address, :whatsapp, party} di
@@ -546,14 +549,15 @@ func (b *Buste) AnnunciaRitiro(ctx context.Context, id int64, base string, c aud
 	case modello != nil:
 		return AvvisoInviato{}, ErrModelloRitiro{*modello}
 	}
-	if testo, err = b.mettiLink(ctx, r, testo, base, c); err != nil {
+	testo, revocato, err := b.mettiLink(ctx, r, testo, base, c)
+	if err != nil {
 		return AvvisoInviato{}, err
 	}
 	testo = strings.TrimFunc(testo, unicode.IsSpace)
 	if err := b.avvisaRitiro(ctx, consegnaAMano{bustaID: r.id, parte: r.parte(), indirizzo: indirizzo, testo: testo}, c); err != nil {
 		return AvvisoInviato{}, err
 	}
-	return AvvisoInviato{URL: IndirizzoWaMe(indirizzo, testo), Tipo: TipoPronta}, nil
+	return AvvisoInviato{URL: IndirizzoWaMe(indirizzo, testo), Tipo: TipoPronta, LinkRevocato: revocato}, nil
 }
 
 // rifiutoAvviso è may_tell(:ready, …): da avvisare va; avvisata, in un lotto aperto o non pronta no.
@@ -572,29 +576,40 @@ func rifiutoAvviso(s StatoAvvisoPronta) error {
 // mettiLink è resolve_link/3: {telegram_optin} su una busta dell'oreficeria è rifiutato; con uno dei
 // due segnaposto il link della busta (garantisciLink) prende il loro posto; senza, il testo resta
 // com'è e niente si scrive. Senza indirizzo pubblico il link non si può scrivere: ErrLinkNonSalvato,
-// prima di emetterlo.
-func (b *Buste) mettiLink(ctx context.Context, r rigaAvviso, testo, base string, c audit.Contesto) (string, error) {
+// prima di emetterlo. Solo Go (slice 198, D-191): con il link revocato dal titolare l'avviso parte
+// senza link (i due segnaposto tolti) e revocato è vero, perché chi lo manda lo sappia; niente si scrive.
+func (b *Buste) mettiLink(ctx context.Context, r rigaAvviso, testo, base string, c audit.Contesto) (_ string, revocato bool, _ error) {
 	switch {
 	case strings.Contains(testo, segnapostoTelegram) && r.b2b():
-		return "", ErrTelegramSoloCliente
+		return "", false, ErrTelegramSoloCliente
 	case !strings.Contains(testo, segnapostoLink) && !strings.Contains(testo, segnapostoTelegram):
-		return testo, nil
+		return testo, false, nil
 	case base == "":
-		return "", ErrSenzaIndirizzoPubblico
+		return "", false, ErrSenzaIndirizzoPubblico
 	}
 	token, err := b.garantisciLink(ctx, r.id, r.oreficeriaID, c)
+	if errors.Is(err, ErrLinkRevocato) {
+		return strings.ReplaceAll(strings.ReplaceAll(testo, segnapostoTelegram, ""), segnapostoLink, ""), true, nil
+	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	link := base + "/r/" + token
-	return strings.ReplaceAll(strings.ReplaceAll(testo, segnapostoTelegram, link+"/telegram"), segnapostoLink, link), nil
+	return strings.ReplaceAll(strings.ReplaceAll(testo, segnapostoTelegram, link+"/telegram"), segnapostoLink, link), false, nil
 }
+
+// ErrLinkRevocato è il link della busta revocato dal titolare (slice 198, D-191, solo Go): garantisciLink
+// non ne fa uno nuovo. Rinasce solo con «Genera nuovo link» del titolare (NuovoLink); un link solo scaduto
+// invece si rinnova come prima.
+var ErrLinkRevocato = errors.New("buste: link revocato dal titolare")
 
 // garantisciLink è Workshop.ensure_public_link/2: in una transazione, se la busta ha cambiato
 // controparte rispetto a chi il testo era stato composto ErrControparteCambiata; un link con il
-// testo del token, né scaduto né revocato, si riusa senza scrivere; altrimenti un token nuovo con
-// l'impronta, la scadenza a 90 giorni e la revoca tolta, e repair.public_link_issued con il motivo
-// (legacy_hash_only, expired, revoked, missing). Il vecchio link con codice non si tocca.
+// testo del token, né scaduto né revocato, si riusa senza scrivere; un link revocato da «Revoca link» del titolare
+// (token_pubblico_revocato_dal_titolare = 1) è ErrLinkRevocato e niente si scrive (solo Go, slice 198, D-191: lo
+// standalone ne fa uno nuovo; la revoca per il cambio di controparte e quelle importate rinascono come prima);
+// altrimenti un token nuovo con l'impronta e la scadenza a 90 giorni, e repair.public_link_issued con il
+// motivo (legacy_hash_only, expired, missing). Il vecchio link con codice non si tocca.
 func (b *Buste) garantisciLink(ctx context.Context, id int64, oreficeria *int64, c audit.Contesto) (string, error) {
 	var token string
 	err := b.inTx(ctx, func(tx *sql.Tx, _ string) error {
@@ -617,7 +632,7 @@ func (b *Buste) garantisciLinkIn(ctx context.Context, tx *sql.Tx, id int64, oref
 		var oref *int64
 		var testo *string
 		err := tx.QueryRowContext(ctx, `SELECT b.oreficeria_id, b.token_pubblico, `+colonneLink+` FROM buste b WHERE b.id = ? AND b.cancellata_il IS NULL`, id).
-			Scan(&oref, &testo, &rl.testo, &rl.impronta, &rl.scade, &rl.revocato, &rl.codiceRevocato, &rl.codice, &rl.inviato)
+			Scan(&oref, &testo, &rl.testo, &rl.impronta, &rl.scade, &rl.revocato, &rl.codiceRevocato, &rl.codice, &rl.inviato, &rl.dalTitolare)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrBustaNonTrovata
 		}
@@ -634,9 +649,14 @@ func (b *Buste) garantisciLinkIn(ctx context.Context, tx *sql.Tx, id int64, oref
 		motivo := map[StatoLink]string{LinkRevocato: "revoked", LinkScaduto: "expired", LinkSoloImpronta: "legacy_hash_only",
 			LinkMancante: "missing"}
 		s := rl.stato(scade, t)
-		if s == LinkAttivo {
+		switch s {
+		case LinkAttivo:
 			token = *testo
 			return nil
+		case LinkRevocato:
+			if rl.dalTitolare {
+				return ErrLinkRevocato
+			}
 		}
 		genera := gettone
 		if b.nuovoGettone != nil {
@@ -644,7 +664,7 @@ func (b *Buste) garantisciLinkIn(ctx context.Context, tx *sql.Tx, id int64, oref
 		}
 		nuovo, impronta := genera()
 		if _, err := tx.ExecContext(ctx, `UPDATE buste SET token_pubblico = ?1, hash_token_pubblico = ?2, token_pubblico_scade_il = ?3,
-			token_pubblico_revocato_il = NULL, aggiornato_il = ?4 WHERE id = ?5`, nuovo, impronta, t.Add(DurataGettone).Format(db.FormatoIstante), ora, id); err != nil {
+			token_pubblico_revocato_il = NULL, token_pubblico_revocato_dal_titolare = 0, aggiornato_il = ?4 WHERE id = ?5`, nuovo, impronta, t.Add(DurataGettone).Format(db.FormatoIstante), ora, id); err != nil {
 			return ErrLinkNonSalvato // l'errore di SQLite non porta il token, ma qui non serve altro
 		}
 		if err := b.reg.Scrivi(ctx, tx, c, "repair.public_link_issued", "repair", id, "ok", map[string]any{"reason": motivo[s]}); err != nil {
@@ -703,11 +723,12 @@ func (m consegnaAMano) busta() any {
 // registraConsegna è handoff_multi/3: la riga «accepted» (l'operatore ha già il testo: non è un
 // recapito né una lettura), il timbro link_inviato_il del primo messaggio al cliente diretto (mai
 // all'oreficeria, mai su una busta pronta, consegnata o chiusa, una volta sola, senza toccare
-// aggiornato_il come update_all) e outgoing.handed_off con canale, parte e busta, mai il testo.
+// aggiornato_il come update_all) e outgoing.handed_off con canale, parte e busta, mai il testo. Nel testo salvato il
+// link del lotto è mascherato (db.MascheraLinkLotto, solo Go, slice 198, D-189): il codice in chiaro va solo nel wa.me.
 func (b *Buste) registraConsegna(ctx context.Context, tx *sql.Tx, m consegnaAMano, ora string, c audit.Contesto) (int64, error) {
 	res, err := tx.ExecContext(ctx, `INSERT INTO messaggi_in_uscita (busta_id, canale, destinatario, indirizzo, testo, stato, tentativi,
 		prossimo_tentativo_il, accodato_il, accettato_il) VALUES (?1, 'whatsapp', ?2, ?3, ?4, 'accepted', 1, ?5, ?5, ?5)`,
-		m.busta(), m.destinatario(), m.indirizzo, m.testo, ora)
+		m.busta(), m.destinatario(), m.indirizzo, db.MascheraLinkLotto(m.testo), ora)
 	if err != nil {
 		return 0, err
 	}

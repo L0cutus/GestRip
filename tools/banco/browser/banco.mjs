@@ -3574,7 +3574,7 @@ async function lottiReinvio(page, {base, app, vista, dati}, o) {
     o['dettaglio.titolo'] = testo(await page.locator('h1').first().innerText());
     o['dettaglio.indietro'] = String(await page.locator('#ready-lot-history-back').getAttribute('href'));
     o['dettaglio.link'] = (await page.locator('#ready-lot-history-link').count())
-      ? `${gettone(testo(await page.locator('#ready-lot-history-link').innerText()))} | ${gettone(await page.locator('#ready-lot-history-link').getAttribute('href'))}` : NESSUNO;
+      ? `${gettone(testo(await page.locator('#ready-lot-history-link').innerText())).replace(DATA_ORA, '<data>')} | ${gettone(await page.locator('#ready-lot-history-link').getAttribute('href'))}` : NESSUNO;
     o['dettaglio.buste'] = await quanti('li[id^="ready-lot-history-bag-"]');
     o['dettaglio.ritirate'] = await quanti('[id^="ready-lot-history-bag-"][id$="-collected"]');
     o['dettaglio.apri-busta'] = String(/^\/repairs\/[0-9]+$/.test(await page.locator('li[id^="ready-lot-history-bag-"] a').first().getAttribute('href') || ''));
@@ -7620,6 +7620,189 @@ async function messaggioCliente(page, {base, app, vista, dati}, o) {
   o['ricarica.riga'] = await riga();
 }
 
+// I link pubblici della slice 198 (D-189, D-190, D-191), solo Go: lo standalone non spegne il link del lotto, non revoca
+// quello dell'artigiano e fa rinascere il link del cliente revocato; lì lo scenario non fa niente. Gira con i dati sul Go
+// con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO): senza, né il lotto né l'artigiano hanno un link. Le richieste ai link
+// pubblici sono della richiesta del contesto, sul Go stesso (come garanzia-pubblica). Con un'oreficeria, due buste, un
+// artigiano e una busta del cliente sue (numeri del 2025, 8192-8199, che nessun altro scenario guarda):
+//   - lotto: il link dell'invio apre il lotto; un reinvio dà un codice nuovo, e il vecchio è il rifiuto di un codice
+//     inesistente; «Spegni il link» (titolare) lo spegne, con il messaggio e lo stato della pagina del lotto; un secondo
+//     lotto inviato si spegne quando la sua busta è consegnata;
+//   - artigiano: «Revoca il link» spegne il link letto prima (404) e la scheda ne mostra uno nuovo («g2.1.») che apre la pagina;
+//   - cliente: dopo «Genera nuovo link» e «Revoca link» l'avviso dal popup parte senza link e la home dice «Avviso senza
+//     link: link revocato dal titolare.»; la scheda dice che il link è revocato dal titolare.
+// Restano nel Go: la busta consegnata, il lotto spento, l'artigiano; nessun altro scenario li legge.
+async function linkPubblici(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  page.__base = base;
+  if (app !== 'go' || !dati) return;
+  const pc = vista === 'desktop';
+  const ctx = page.context();
+  const nome = `Zz Banco 198 ${vista}`;
+  const artigiano = `Artigiano Banco 198 ${vista}`;
+  const id = {};
+  const leggiSe = async sel => ((await page.locator(sel).count()) ? testo(await page.locator(sel).first().innerText()) : NESSUNO);
+  // pubblico chiede il percorso (o l'indirizzo assoluto, ridotto al percorso) al Go, fuori dalla pagina.
+  const pubblico = async indirizzo => {
+    const u = String(indirizzo || '').replace(/^https?:\/\/[^/]+/, '');
+    const r = await page.request.get(`${base}${u}`, {maxRedirects: 0, failOnStatusCode: false, timeout: 90000});
+    return {codice: String(r.status()), corpo: (await r.text()).trim(), robots: r.headers()['x-robots-tag'] || NESSUNO};
+  };
+  const conferma = async (sel, attesa) => {
+    page.once('dialog', d => d.accept());
+    await page.locator(sel).click();
+    // innerText rende il text-transform del CSS (il titoletto del link nuovo è in maiuscolo): confronto senza maiuscole.
+    await page.waitForFunction(x => !!document.body && document.body.innerText.toLowerCase().includes(x.toLowerCase()), attesa);
+    await pronta(page, app);
+  };
+  const apriLotto = async () => {
+    await page.goto(`${base}/ready-lots`);
+    await pronta(page, app);
+    await page.locator('#ready-lot-goldsmith').selectOption({label: nome});
+    await page.locator('#ready-lot-open-form button[type="submit"]').click();
+    await page.waitForURL(/\/ready-lots\/[0-9]+$/);
+    await pronta(page, app);
+    return percorso(page);
+  };
+  // inviaLotto mette la busta l nel lotto nuovo, lo invia e dà il percorso del lotto e il link pubblico dell'invio.
+  const inviaLotto = async l => {
+    const lotto = await apriLotto();
+    await page.locator(`#ready-lot-candidate-${id[l]} button`).first().click();
+    await page.waitForFunction(() => (document.getElementById('ready-lot-bag-count') || {}).textContent === '1');
+    await pronta(page, app);
+    await conferma('#ready-lot-send-button', 'Lotto inviato:');
+    const link = await page.locator('#ready-lot-sent-link').getAttribute('href');
+    return {lotto, link};
+  };
+  const stato = async (l, s, scritta) => {
+    await apriScheda(page, base, app, id[l]);
+    await page.locator('#transition_status').selectOption(s);
+    await page.locator('#repair-status-form button').click();
+    await page.locator('#repair-status', {hasText: scritta}).waitFor();
+    await pronta(page, app);
+  };
+  fa('prepara');
+  await oreficeriaPropria(page, base, app, nome, pc ? '+39 000 198 0001' : '+39 000 198 0002');
+  for (const [i, l] of ['A', 'B'].entries()) {
+    const b = await bustaPropria(page, base, app, {nome, cliente: `Cliente lotto 198 ${vista}`, descrizione: `Anello lotto 198 ${vista} ${l}`,
+      qr: `SINT-LOTTO-198-${vista}-${l}`, numero25: `${(pc ? 8196 : 8198) + i}/25`, portala: true});
+    id[l] = b.id;
+  }
+  fa('lotto-invio');
+  const primo = await inviaLotto('A');
+  const prima = await pubblico(primo.link);
+  o['lotto.invio.codice'] = prima.codice;
+  o['lotto.invio.robots'] = prima.robots;
+  // apriStorico arriva al dettaglio del lotto dello storico dall'interfaccia: «Avviso oreficeria», «Storico dei lotti
+  // inviati», la riga dell'oreficeria (il lotto più vecchio) e il suo link.
+  const apriStorico = async () => {
+    await page.goto(`${base}/ready-lots`);
+    await pronta(page, app);
+    await page.locator('a[href="/ready-lots/history"]', {hasText: 'Storico dei lotti inviati'}).click();
+    await page.waitForURL(u => new URL(u).pathname === '/ready-lots/history');
+    await pronta(page, app);
+    await page.locator('li[id^="ready-lot-history-"]').filter({has: page.locator('strong', {hasText: nome})}).last().locator('a').first().click();
+    await page.waitForURL(/\/ready-lots\/history\/[0-9]+$/);
+    await pronta(page, app);
+  };
+  fa('lotto-reinvio');
+  await apriStorico();
+  await page.locator('#ready-lot-resend-prepare').click();
+  await page.locator('#ready-lot-resend-message').waitFor();
+  await pronta(page, app);
+  const nuovo = ((await page.locator('#ready-lot-resend-message').innerText()).match(/\/lotto\/[A-Za-z0-9_-]+/) || [''])[0];
+  o['lotto.reinvio.diverso'] = String(nuovo !== '' && !String(primo.link).endsWith(nuovo));
+  await Promise.all([page.waitForURL(u => new URL(u).pathname === '/', {timeout: 20000}), page.locator('#ready-lot-resend-opening').click()]);
+  await pronta(page, app);
+  for (const p of ctx.pages()) if (p !== page) await p.close().catch(() => {});
+  const vecchio = await pubblico(primo.link);
+  o['lotto.reinvio.vecchio'] = `${vecchio.codice} | ${vecchio.corpo}`;
+  o['lotto.reinvio.nuovo'] = (await pubblico(nuovo)).codice;
+  fa('lotto-spegni');
+  // Dal dettaglio dello storico (giro di correzioni della 198); la pagina del lotto ha lo stesso pulsante.
+  await apriStorico();
+  o['lotto.spegni.prima'] = (await leggiSe('#ready-lot-history-link')).replace(DATA_ORA, '<data>');
+  o['lotto.spegni.pulsante'] = await leggiSe('#ready-lot-history-disable-link');
+  await conferma('#ready-lot-history-disable-link', 'Link del lotto spento');
+  o['lotto.spegni.messaggio'] = await messaggio(page);
+  o['lotto.spegni.stato'] = (await leggiSe('#ready-lot-history-link')).replace(DATA_ORA, '<data>');
+  o['lotto.spegni.dopo'] = await leggiSe('#ready-lot-history-disable-link');
+  o['lotto.spegni.reinvio'] = String(await page.locator('#ready-lot-resend').count());
+  const spento = await pubblico(nuovo);
+  o['lotto.spegni.codice'] = `${spento.codice} | ${spento.corpo} | ${spento.robots}`;
+  fa('lotto-chiusura');
+  const secondo = await inviaLotto('B');
+  o['lotto.chiusura.prima'] = (await pubblico(secondo.link)).codice;
+  await stato('B', 'consegnata', 'Consegnata');
+  o['lotto.chiusura.dopo'] = (await pubblico(secondo.link)).codice;
+  fa('artigiano');
+  await page.goto(`${base}/settings/anagrafiche`);
+  await pronta(page, app);
+  await page.locator('#new-artisan-name').fill(artigiano);
+  await page.locator('#new-artisan-phone').fill(pc ? '+39 000 198 0011' : '+39 000 198 0012');
+  await page.locator('#new-artisan-form button[type="submit"]').click();
+  await page.waitForFunction(x => !!document.body && document.body.innerText.includes(x), `Artigiano "${artigiano}" aggiunto.`);
+  await pronta(page, app);
+  const c = await bustaPropria(page, base, app, {nome, cliente: `Cliente artigiano 198 ${vista}`, descrizione: `Anello artigiano 198 ${vista}`,
+    qr: `SINT-ART-198-${vista}`, numero25: `${pc ? 8192 : 8193}/25`, portala: false});
+  id.C = c.id;
+  await page.locator('#edit-repair').click();
+  await page.locator('#repair_artisan_id').waitFor({state: 'visible'});
+  await page.locator('#repair_artisan_id').selectOption({label: artigiano});
+  await page.locator('#save-repair').click();
+  await page.locator('#repair-artisan', {hasText: artigiano}).waitFor();
+  await apriScheda(page, base, app, id.C);
+  const linkArtigiano = await page.locator('#repair-artisan-link-url').getAttribute('href');
+  o['artigiano.prima'] = (await pubblico(linkArtigiano)).codice;
+  o['artigiano.pulsante'] = await leggiSe('#repair-artisan-link-revoke');
+  await conferma('#repair-artisan-link-revoke', "Link dell'artigiano revocato");
+  o['artigiano.messaggio'] = await messaggio(page);
+  const revocato = await pubblico(linkArtigiano);
+  o['artigiano.vecchio'] = `${revocato.codice} | ${revocato.corpo}`;
+  const rinato = await page.locator('#repair-artisan-link-url').getAttribute('href');
+  o['artigiano.nuovo'] = `${/[?&]t=g2\.1\./.test(rinato || '')} | ${(await pubblico(rinato)).codice}`;
+  fa('cliente');
+  await page.goto(`${base}/nuova`);
+  await pronta(page, app);
+  await page.locator('[name="repair[customer_name]"]').fill(`Cliente avviso 198 ${vista}`);
+  await page.locator('[name="repair[customer_phone]"]').fill(pc ? '333 000 1981' : '333 000 1982');
+  await page.locator('[name="repair[description]"]').fill(`Anello avviso 198 ${vista}`);
+  await page.locator('[name="repair[accepted_on]"]').fill('2025-06-05');
+  await page.locator('[name="repair[qr_code]"]').fill(`SINT-AVVISO-198-${vista}`);
+  await numeroDel2025(page, `${pc ? 8194 : 8195}/25`);
+  await page.locator('#new-repair-form button[type=submit]').click();
+  await page.locator(SEL_INFO, {hasText: SALVATA}).first().waitFor();
+  await pronta(page, app);
+  await cercaQR(page, base, app, `SINT-AVVISO-198-${vista}`, '/');
+  await page.locator('#qr-btn-consulta').click();
+  await page.waitForURL(/\/repairs\/[0-9]+/);
+  await pronta(page, app);
+  id.D = Number(percorso(page).split('/').pop());
+  await page.locator('#transition_status').selectOption('pronta');
+  await page.locator('#repair-status-form button').click();
+  await page.locator('#repair-notice').waitFor();
+  await pronta(page, app);
+  await page.locator('#repair-public-link-menu summary').click();
+  await conferma('#repair-public-link-regenerate', 'mostrato una volta');
+  await page.locator('#repair-public-link-menu summary').click();
+  await conferma('#repair-public-link-revoke', 'revocato dal titolare');
+  o['cliente.revocato'] = await leggiSe('#repair-public-link-state');
+  await page.goto(`${base}/?stato=pronta`);
+  await pronta(page, app);
+  await page.locator(`#notify-repair-${id.D}`).click();
+  await page.locator('#notice-popup').waitFor();
+  const aperture = ctx.waMe.length;
+  await Promise.all([page.waitForURL(u => new URL(u).pathname === '/', {timeout: 20000}), page.locator('#notice-send').click()]);
+  await pronta(page, app);
+  for (let i = 0; i < 100 && ctx.waMe.length === aperture; i++) await page.waitForTimeout(100);
+  for (const p of ctx.pages()) if (p !== page) await p.close().catch(() => {});
+  o['cliente.messaggio'] = await messaggio(page);
+  const wa = ctx.waMe[ctx.waMe.length - 1] || '';
+  o['cliente.wa-con-link'] = ctx.waMe.length > aperture ? String(/\/r\//.test(new URL(wa).searchParams.get('text') || '')) : NESSUNO;
+  await apriScheda(page, base, app, id.D);
+  o['cliente.dopo'] = String((await leggiSe('#repair-public-link-state')).includes('revocato dal titolare'));
+}
+
 // La domanda della busta senza foto (D-117, slice 133), solo Go: lo standalone salva senza chiedere, qui non fa niente
 // (le sue osservazioni sono solo quelle della pagina). Questo scenario NON aggiunge senza_foto=1 (ctx.domandaVera).
 // Gira per ultimo (ULTIMI, prima di colori-barra), perché lascia nel Go buste che lo standalone non ha.
@@ -8340,6 +8523,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'barra-logo': barraLogo, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'esci-indietro': esciIndietro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
+  'link-pubblici': linkPubblici,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
   'messaggio-cliente': null, 'raccolta-esclusioni': null, 'emergenza-evento': null, 'emergenza-riga': null, 'emergenza-scansione': null, 'domanda-foto': null, 'colori-barra': null};
@@ -8348,7 +8532,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
 // GO_TELEGRAM_URL) invece che sul Go del confronto: è l'unico con indirizzo_pubblico, senza il quale il Go rifiuta
 // emissione e correzione di una vendita (D-145). Stesso binario e stessi dati del Go del confronto subito dopo l'import;
 // ci girano solo telegram-acceso (HTTP, sulle buste) e questi. Voce 26 di docs/domande-aperte.md (slice 153).
-const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino', 'vendite-elimina', 'garanzia-pubblica']);
+const SUL_GO_CON_INDIRIZZO = new Set(['vendite-emetti', 'vendite-correggi', 'vendite-chiudi', 'vendite-revoca-link', 'vendite-pdf', 'vendite-cestino', 'vendite-elimina', 'garanzia-pubblica', 'link-pubblici']);
 
 // IN_FONDO sono gli scenari che girano dopo tutti gli altri, lettore-qr compreso, per ogni app con un contesto per vista
 // (prima il telefono, poi il PC): cambiano i dati in un modo che non si può disfare (assistente-salva, slice 107). Girano

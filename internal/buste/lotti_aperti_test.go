@@ -17,7 +17,7 @@ import (
 // lottoDel mette un lotto aperto dell'oreficeria con l'istante di creazione dato.
 func lottoDel(t *testing.T, b *Buste, oreficeria int64, creato string) int64 {
 	t.Helper()
-	r, err := b.d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
+	r, err := b.d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
 		oreficeria, "gettone-"+time.Now().Format("150405.000000000"), creato, creato)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,8 @@ func auditLotti(t *testing.T, b *Buste) []string {
 	return out
 }
 
-var formaGettoneLotto = regexp.MustCompile(`\A[A-Za-z0-9_-]{32}\z`)
+// formaGettoneLotto è l'impronta SHA-256 in esadecimale che il lotto tiene al posto del codice (D-189).
+var formaGettoneLotto = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
 
 // inventario: ORE-05
 // «Apri lotto» crea un lotto aperto dell'oreficeria con il gettone pubblico di 24 byte casuali (32 caratteri
@@ -69,7 +70,7 @@ func TestApriLottoNuovoERipreso(t *testing.T) {
 	var oreficeria int64
 	var gettone, creato, aggiornato string
 	var inviato, chiuso, spento any
-	if err := d.Lettura.QueryRow(`SELECT oreficeria_id, token, inviato_il, chiuso_il, accesso_pubblico_spento_il, creato_il, aggiornato_il FROM lotti_avviso WHERE id = ?`, id).
+	if err := d.Lettura.QueryRow(`SELECT oreficeria_id, hash_token, inviato_il, chiuso_il, accesso_pubblico_spento_il, creato_il, aggiornato_il FROM lotti_avviso WHERE id = ?`, id).
 		Scan(&oreficeria, &gettone, &inviato, &chiuso, &spento, &creato, &aggiornato); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func TestApriLottoNuovoERipreso(t *testing.T) {
 		t.Fatalf("altra oreficeria: %d %v", altra, err)
 	}
 	var altroGettone string
-	if err := d.Lettura.QueryRow(`SELECT token FROM lotti_avviso WHERE id = ?`, altra).Scan(&altroGettone); err != nil {
+	if err := d.Lettura.QueryRow(`SELECT hash_token FROM lotti_avviso WHERE id = ?`, altra).Scan(&altroGettone); err != nil {
 		t.Fatal(err)
 	}
 	if altroGettone == gettone || !formaGettoneLotto.MatchString(altroGettone) {

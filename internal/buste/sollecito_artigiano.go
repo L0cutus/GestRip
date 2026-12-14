@@ -161,7 +161,7 @@ func (b *Buste) inviaSollecito(ctx context.Context, id int64, dis Disegnata, tes
 	if indirizzo != dis.Indirizzo {
 		return AvvisoInviato{}, ErrRecapitoCambiato
 	}
-	if testo, err = b.RisolviLinkArtigiano(r.id, testo); err != nil {
+	if testo, err = b.RisolviLinkArtigiano(ctx, r.id, testo); err != nil {
 		return AvvisoInviato{}, err
 	}
 	testo = strings.TrimFunc(testo, unicode.IsSpace)

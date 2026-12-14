@@ -533,6 +533,15 @@ func TestMigrazioneGiriSuUnDatabaseInUso(t *testing.T) {
 	rientra(t, b, b4, "Fatto")
 	vivo := tabellaGiri(t, d.Lettura)
 	esegui(t, d, `DROP TABLE giri_artigiani`)
+	// La 0031 (slice 198, D-189 e D-190) si toglie per prima (le colonne di buste si tolgono solo con i trigger delle
+	// migrazioni dopo la 0019 ancora a posto): l'impronta del codice del lotto, le due date del suo link, la
+	// versione dei link dell'artigiano e il suo trigger.
+	esegui(t, d, `DROP TRIGGER buste_link_artigiano_spento`)
+	esegui(t, d, `ALTER TABLE buste DROP COLUMN versione_link_artigiano`)
+	esegui(t, d, `ALTER TABLE buste DROP COLUMN token_pubblico_revocato_dal_titolare`)
+	esegui(t, d, `ALTER TABLE lotti_avviso DROP COLUMN link_inviato_il`)
+	esegui(t, d, `ALTER TABLE lotti_avviso DROP COLUMN link_spento_il`)
+	esegui(t, d, `ALTER TABLE lotti_avviso RENAME COLUMN hash_token TO token`)
 	// Le migrazioni dopo la 0019 si tolgono con le loro tabelle: la 0021 (slice 122) crea verifiche_backup, la
 	// 0022 (slice 124) esecuzioni_backup, la 0023 (slice 125) prove_ripristino (e due colonne di verifiche_backup), la
 	// 0024 (slice 128) copie_remote, la 0025 (slice 129c) prove_remote, la 0026 (slice 134) buste.numero_import, la 0027 (slice 153)
@@ -556,7 +565,7 @@ func TestMigrazioneGiriSuUnDatabaseInUso(t *testing.T) {
 	esegui(t, d, `DELETE FROM schema_migrations WHERE versione >= 19`)
 	fatte, err := d.Migra(ctx, o)
 	// La 0020 (slice 086, la riga 1 di oreficerie) segue la 0019 e su un database in uso non cambia niente.
-	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30}) {
+	if err != nil || !slices.Equal(fatte, []int{19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31}) {
 		t.Fatalf("migra: %v %v", fatte, err)
 	}
 	r, _ := ricostruite(t, d)

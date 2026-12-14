@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,8 +16,8 @@ import (
 
 // «📤 Chiudi e invia» nella pagina del lotto (lotto_invio.go, slice 091, ORE-10), come l'evento send di ReadyLotLive:
 // i casi di ready_lot_live_test.exs («sending the lot», «the batch send and the bag links (slice 104)»), senza
-// LiveView. Nomi inventati; l'oreficeria 2 «Alfa Orafi» ha il telefono 0490000000, il suo lotto il gettone
-// «gettone-lotto-091».
+// LiveView. Nomi inventati; l'oreficeria 2 «Alfa Orafi» ha il telefono 0490000000. Il codice del link nasce all'invio
+// (D-189): «gettone-lotto-091», messo prima, non è più quello mandato.
 
 const (
 	gettoneLotto091  = "gettone-lotto-091"
@@ -71,7 +72,7 @@ func TestInviaLottoDallaPagina(t *testing.T) {
 	h, d, o := facciaConBusteE(t, nil, indirizzoPubblicoProva)
 	b := dipendenteDentro(t, h)
 	l := lottoConOreficeria(t, d)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET token = ? WHERE id = ?`, gettoneLotto091, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto091, l)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	candidata := prontaDelLotto(t, d, o, "", "Due")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
@@ -83,7 +84,7 @@ func TestInviaLottoDallaPagina(t *testing.T) {
 	if r.codice != 200 {
 		t.Fatalf("invio: %d %q", r.codice, r.location)
 	}
-	link := indirizzoPubblicoProva + "/lotto/" + gettoneLotto091
+	link := indirizzoPubblicoProva + "/lotto/" + codiceDelLottoInviato(t, r.corpo)
 	testo := "Buongiorno Alfa Orafi,\nho 1 riparazioni pronte da farvi ritirare.\nDettagli e foto: " + link + "\n\nNegozio"
 	contiene(t, "inviato", r.corpo,
 		`<div role="status" class="flash flash-info">Lotto inviato: apri WhatsApp per mandarlo all&#39;oreficeria.</div>`,
@@ -103,15 +104,20 @@ func TestInviaLottoDallaPagina(t *testing.T) {
 	if v := contaRighe(t, d, `SELECT count(*) FROM buste WHERE id = `+itoa(uno)+` AND avviso_pronta_il IS NOT NULL`); v != 1 {
 		t.Fatal("busta non avvisata")
 	}
-	if v := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE busta_id = `+itoa(uno)+` AND destinatario = 'oreficeria' AND indirizzo = '+390490000000' AND testo LIKE '%`+link+`%'`); v != 1 {
-		t.Fatal("riga dell'avviso")
+	if v := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE busta_id = `+itoa(uno)+` AND destinatario = 'oreficeria' AND indirizzo = '+390490000000' AND testo LIKE '%`+strings.ReplaceAll(link, codiceDelLottoInviato(t, r.corpo), "…")+`%' AND testo NOT LIKE '%`+codiceDelLottoInviato(t, r.corpo)+`%'`); v != 1 {
+		t.Fatal("riga dell'avviso (il link del lotto mascherato, D-189)")
 	}
 	if n := contaRighe(t, d, `SELECT count(*) FROM eventi_audit WHERE azione = 'ready_lot.sent' AND attore = 'banco@esempio.it' AND id_risorsa = '`+itoa(l)+`' AND dati = '{"bags":1}'`); n != 1 {
 		t.Fatalf("audit: %d", n)
 	}
 	r = b.vai("GET", percorsoLotto(l), nil, nil)
-	contiene(t, "riaperta", r.corpo, `<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il 31/10/2026 10:00. Il link pubblico è <a id="ready-lot-gone-link" href="`+link+`"`)
-	nonContiene(t, "riaperta", r.corpo, "ready-lot-sent", "Lotto inviato:", "ready-lot-send")
+	// D-189: il lotto non tiene il codice, quindi la pagina non rimostra il link: dice fino a quando vale. Il
+	// dipendente non ha «Spegni il link».
+	contiene(t, "riaperta", r.corpo, `<section id="ready-lot-gone" class="riquadro sotto">Questo lotto è partito il 31/10/2026 10:00. <span id="ready-lot-gone-link">Il link mandato all&#39;oreficeria vale fino al 29/01/2027 10:00.</span>`)
+	nonContiene(t, "riaperta", r.corpo, "ready-lot-sent", "Lotto inviato:", "ready-lot-send", "/lotto/", "ready-lot-disable-link")
+	if contaRighe(t, d, `SELECT count(*) FROM lotti_avviso WHERE hash_token = '`+db.ImprontaEsadecimale(strings.TrimPrefix(link, indirizzoPubblicoProva+"/lotto/"))+`'`) != 1 {
+		t.Fatal("il lotto non tiene l'impronta del codice mandato")
+	}
 	// La scheda della busta: l'invio registrato all'oreficeria.
 	s := seguiRedirect(t, b, b.vai("GET", percorsoScheda(uno), nil, nil))
 	contiene(t, "scheda", s.corpo, `<div class="invio-indirizzo">&#43;390490000000</div>`)
@@ -126,12 +132,12 @@ func TestInviaLottoSenzaNumeroDallaPagina(t *testing.T) {
 	b := dipendenteDentro(t, h)
 	l := lottoConOreficeria(t, d)
 	eseguiSQL(t, d, `UPDATE oreficerie SET telefono = NULL WHERE id = 2`)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET token = ? WHERE id = ?`, gettoneLotto091, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto091, l)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
 	contiene(t, "prima", b.vai("GET", percorsoLotto(l), nil, nil).corpo, `id="ready-lot-send-no-number"`)
 	r := b.vai("POST", percorsoLotto(l)+"/invia", modulo(b), nil)
-	testo := "Buongiorno Alfa Orafi,\nho 1 riparazioni pronte da farvi ritirare.\nDettagli e foto: " + indirizzoPubblicoProva + "/lotto/" + gettoneLotto091 + "\n\nNegozio"
+	testo := "Buongiorno Alfa Orafi,\nho 1 riparazioni pronte da farvi ritirare.\nDettagli e foto: " + indirizzoPubblicoProva + "/lotto/" + codiceDelLottoInviato(t, r.corpo) + "\n\nNegozio"
 	contiene(t, "dopo", r.corpo, `<div class="lotto-pulsanti"><a id="ready-lot-sent-choose" href="`+buste.IndirizzoWaMe("", testo)+`"`,
 		`<span id="ready-lot-sent-no-number" class="lotto-avviso">Nessun numero WhatsApp per questa oreficeria: scegli tu il contatto. Salva il numero in Anagrafiche per la prossima volta.</span>`+"\n"+`</div>`)
 	nonContiene(t, "dopo", r.corpo, "ready-lot-sent-whatsapp", "Apri WhatsApp")
@@ -282,4 +288,17 @@ func TestRifiutoDellInvioRileggeIlLotto(t *testing.T) {
 	contiene(t, "riletto", r.corpo, `<div role="alert" class="flash flash-errore">Lotto già inviato.</div>`,
 		"Questo lotto è partito il 31/10/2026 09:45", "ready-lot-closed-badge")
 	nonContiene(t, "riletto", r.corpo, "ready-lot-send-button", "ready-lot-add-form")
+}
+
+// reCodiceLotto è il link di un lotto nella risposta dell'invio: 32 caratteri url-safe (D-189: nasce all'invio).
+var reCodiceLotto = regexp.MustCompile(`/lotto/([A-Za-z0-9_-]{32})\b`)
+
+// codiceDelLottoInviato è il codice del link che la risposta dell'invio mostra: il lotto ne tiene solo l'impronta.
+func codiceDelLottoInviato(t *testing.T, corpo string) string {
+	t.Helper()
+	m := reCodiceLotto.FindStringSubmatch(corpo)
+	if m == nil {
+		t.Fatal("nessun link del lotto nella risposta")
+	}
+	return m[1]
 }

@@ -286,9 +286,9 @@ func TestInviaAggiornamento(t *testing.T) {
 }
 
 // inventario: CLI-32
-// Un testo senza segnaposto non emette nessun link; un link che non vale più (solo impronta, scaduto,
-// revocato) ne fa nascere uno nuovo con repair.public_link_issued e il motivo, e il vecchio smette di
-// valere; {telegram_optin} è <base>/r/<token>/telegram, e su una busta dell'oreficeria è rifiutato
+// Un testo senza segnaposto non emette nessun link; un link che non vale più (solo impronta, scaduto)
+// ne fa nascere uno nuovo con repair.public_link_issued e il motivo, e il vecchio smette di valere (un
+// link revocato no, D-191: TestAvvisoDopoLaRevoca); {telegram_optin} è <base>/r/<token>/telegram, e su una busta dell'oreficeria è rifiutato
 // senza scrivere niente. Senza indirizzo pubblico un testo con il link non parte.
 func TestLinkDelMessaggio(t *testing.T) {
 	b, _, _ := prova(t)
@@ -303,7 +303,6 @@ func TestLinkDelMessaggio(t *testing.T) {
 	for _, c := range []struct{ colonne, motivo string }{
 		{"token_pubblico = NULL", "legacy_hash_only"},
 		{"token_pubblico_scade_il = '2026-10-31T09:00:00.000000Z'", "expired"},
-		{"token_pubblico_revocato_il = '2026-10-30T09:00:00.000000Z'", "revoked"},
 	} {
 		id := bustaAvviso(t, b, false, c.colonne)
 		vecchio := colonnaBusta(t, b, id, "hash_token_pubblico")
@@ -441,8 +440,8 @@ func TestAvvisoDiRitiro(t *testing.T) {
 // inviato sì.
 func TestAvvisoInLotto(t *testing.T) {
 	b, _, _ := prova(t)
-	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, creato_il, aggiornato_il) VALUES (1, 2, 'lotto-uno', ?, ?)`, istanteProva, istanteProva)
-	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, inviato_il, creato_il, aggiornato_il) VALUES (2, 2, 'lotto-due', ?, ?, ?)`, istanteProva, istanteProva, istanteProva)
+	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (1, 2, 'lotto-uno', ?, ?)`, istanteProva, istanteProva)
+	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, inviato_il, creato_il, aggiornato_il) VALUES (2, 2, 'lotto-due', ?, ?, ?)`, istanteProva, istanteProva, istanteProva)
 	aperto := bustaAvviso(t, b, true, "stato = 'pronta', lotto_avviso_id = 1")
 	z := apriAvviso(t, b, aperto, ScopoControparte)
 	if z.Tipo != TipoAggiornamento {
@@ -644,7 +643,7 @@ func TestInviaTipoNonValido(t *testing.T) {
 // avvisa nemmeno se chi scrive ha passato i controlli prima.
 func TestBloccoConLottoAperto(t *testing.T) {
 	b, _, _ := prova(t)
-	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, token, creato_il, aggiornato_il) VALUES (1, 2, 'lotto-uno', ?, ?)`, istanteProva, istanteProva)
+	esegui(t, b.d, `INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (1, 2, 'lotto-uno', ?, ?)`, istanteProva, istanteProva)
 	id := bustaAvviso(t, b, true, "stato = 'pronta', lotto_avviso_id = 1")
 	prima := statoAvvisi(t, b)
 	if err := b.avvisaRitiro(ctx, consegnaAMano{bustaID: id, parte: ParteOreficeria, indirizzo: "+390490000000", testo: "Gara"}, chi); !errors.Is(err, ErrInLottoAperto) {

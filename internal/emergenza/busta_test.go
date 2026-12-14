@@ -347,7 +347,7 @@ func TestScansioneChiudeIlLotto(t *testing.T) {
 	ev := apriProva(t, r)
 	for _, q := range []string{
 		`INSERT INTO oreficerie (id, nome) VALUES (2, 'Oreficeria Inventata')`,
-		`INSERT INTO lotti_avviso (id, oreficeria_id, token, inviato_il, creato_il, aggiornato_il) VALUES
+		`INSERT INTO lotti_avviso (id, oreficeria_id, hash_token, inviato_il, creato_il, aggiornato_il) VALUES
 			(1, 2, 'lotto-uno', '2026-12-01T08:00:00.000000Z', '2026-12-01T08:00:00.000000Z', '2026-12-01T08:00:00.000000Z'),
 			(2, 2, 'lotto-due', '2026-12-01T08:00:00.000000Z', '2026-12-01T08:00:00.000000Z', '2026-12-01T08:00:00.000000Z')`,
 	} {

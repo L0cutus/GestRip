@@ -151,7 +151,7 @@ var Mappa = []Tabella{
 	{Standalone: "ready_lots", Go: "lotti_avviso", Colonne: []Colonna{
 		id,
 		u("oreficeria_id", "oreficeria_id"),
-		u("token", "token").nota("in chiaro come nello standalone: è il link /lotto"),
+		{Standalone: "token", Go: "hash_token", Traduzione: Impronta, Nota: "solo l'impronta SHA-256: il codice del link /lotto resta all'oreficeria (D-189)"},
 		ist("sent_at", "inviato_il"),
 		ist("closed_at", "chiuso_il"),
 		ist("public_access_disabled_at", "accesso_pubblico_spento_il"),
@@ -266,7 +266,8 @@ var Mappa = []Tabella{
 		u("party", "destinatario"),
 		u("address", "indirizzo"),
 		u("subject", "oggetto"),
-		u("body", "testo"),
+		{Standalone: "body", Go: "testo", Traduzione: SenzaCodiceLotto, Nota: "i codici dei link dei lotti mascherati (slice 198, " +
+			"D-189): «/lotto/<codice>» diventa «/lotto/…», così il codice non resta nella lista degli invii della scheda"},
 		u("status", "stato").nota("le righe 'queued' restano ferme finché il titolare non decide (D-27)"),
 		u("attempts", "tentativi"),
 		ist("next_attempt_at", "prossimo_tentativo_il"),
@@ -598,6 +599,19 @@ var ColonneSoloGo = map[string]map[string]string{
 		"numero_import": "il numero interno com'era nello standalone (slice 134, D-120, migrazione 0026): l'import lo " +
 			"scrive per ogni busta prima della riscrittura della D-77 (riscriviBuste), quindi «0046/26» resta qui anche " +
 			"quando numero diventa «46/26»; una busta nata nel Go ha NULL. Lo standalone non riscrive i numeri e non ce l'ha",
+		"versione_link_artigiano": "la versione dei link dell'artigiano (slice 198, D-190, migrazione 0031): alzarla spegne i link " +
+			"mandati prima; l'import scrive 0, così i link già in giro (Phoenix.Token dello standalone, D-87, e quelli del Flask) " +
+			"valgono finché la busta non rientra, non cambia artigiano o il titolare non li revoca. Lo standalone non la ha",
+		"token_pubblico_revocato_dal_titolare": "1 quando il link del cliente è revocato da «Revoca link» del titolare (slice " +
+			"198, D-191, migrazione 0031): solo allora gli avvisi partono senza link. L'import scrive 0, così le revoche " +
+			"dello standalone (che non distingue il titolare dal cambio di controparte) rinascono come lì",
+	},
+	"lotti_avviso": {
+		"link_inviato_il": "l'ultimo reinvio del link del lotto (slice 198, D-189, migrazione 0031), da cui contano i 90 giorni: " +
+			"l'import scrive NULL, cioè conta il primo invio (inviato_il), così un lotto importato inviato da più di 90 giorni arriva " +
+			"già spento. Lo standalone rimanda sempre lo stesso link e non la ha",
+		"link_spento_il": "«Spegni il link» del titolare (slice 198, D-189, migrazione 0031): l'import scrive NULL; lo standalone " +
+			"non ha il pulsante (lo spegnimento dell'import resta accesso_pubblico_spento_il)",
 	},
 	"reset_password": {
 		"origine": "da dove è partito il link (D-04: la pagina o il comando locale); lo standalone ha solo la pagina, " +
@@ -658,6 +672,7 @@ var ChiaviSoloGo = map[string]string{
 // ValoriSoloGo sono i valori che l'import scrive nelle ColonneSoloGo, per tabella e colonna.
 var ValoriSoloGo = map[string]map[string]any{
 	"reset_password": {"origine": "pagina"},
+	"buste":          {"versione_link_artigiano": int64(0), "token_pubblico_revocato_dal_titolare": int64(0)},
 }
 
 // IndiciSoloGo sono gli indici del Go che lo standalone non ha, nella forma «tabella(colonne)»
@@ -719,6 +734,8 @@ var ChiaviSegreteProvider = []string{
 // TriggerSoloGo sono i trigger del Go che lo standalone non ha, con il perché. L'import li trova già nel database nuovo
 // (li crea la migrazione, come gli altri) e li rispetta: scrive ogni riga una volta, in tabelle vuote.
 var TriggerSoloGo = map[string]string{
+	"buste_link_artigiano_spento": "D-190 (slice 198, migrazione 0031): alza versione_link_artigiano quando la busta passa a un " +
+		"altro artigiano o rientra, così i link mandati prima smettono di valere; l'import scrive con INSERT e non lo fa scattare",
 	// D-149 (slice 153, migrazione 0027): INSERT OR REPLACE passava i trigger d'immutabilità di cancellazione (con
 	// recursive_triggers spento SQLite non li fa scattare). Rifiutano una riga già presente per id o chiave naturale.
 	"revisioni_vendite_nessuna_riscrittura":         "VEN-15, D-149: nessuna revisione riscritta con REPLACE (id, vendita e numero, impronta del token)",

@@ -22,7 +22,10 @@ import (
 //     completo (scrittura su GET, come lo standalone);
 //   - GET /lotto/{token}/buste/{busta}/foto/{foto}: la foto della busta del lotto per l'oreficeria o, con
 //     ?size=thumb esatto, la miniatura; ogni rifiuto il 404 «Foto non disponibile», che il limite non conta (come lo
-//     standalone). Niente X-Robots-Tag, come lo standalone.
+//     standalone).
+//   - solo Go (slice 198): ogni risposta di /lotto/ ha X-Robots-Tag «noindex, nofollow» (conNoindex, limiti.go);
+//     lo standalone non lo manda. Il link vale solo per un lotto non chiuso, non spento e mandato da meno di 90
+//     giorni (D-189, buste.lottoPubblico).
 
 // lunghezzaDescrLottoPubblico è description/1: oltre 100 grafemi i primi 100 e «…».
 const lunghezzaDescrLottoPubblico = 100

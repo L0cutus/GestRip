@@ -99,8 +99,17 @@ func (busteFinte) LottoDelloStorico(context.Context, int64) (buste.LottoAvviso, 
 func (busteFinte) PreparaReinvio(context.Context, int64, string) (buste.ReinvioLotto, error) {
 	return buste.ReinvioLotto{}, buste.ErrLottoNonDisponibile
 }
-func (busteFinte) RegistraReinvio(context.Context, int64, string, bool, audit.Contesto) (int64, error) {
+func (busteFinte) ReinvioInVigore(context.Context, int64, buste.ReinvioLotto) (bool, error) {
+	return false, buste.ErrLottoNonDisponibile
+}
+func (busteFinte) RegistraReinvio(context.Context, int64, buste.ReinvioLotto, bool, audit.Contesto) (int64, error) {
 	return 0, buste.ErrLottoNonDisponibile
+}
+func (busteFinte) SpegniLinkLotto(context.Context, int64, audit.Contesto) error {
+	return buste.ErrLottoNonDisponibile
+}
+func (busteFinte) RevocaLinkArtigiano(context.Context, int64, audit.Contesto) error {
+	return buste.ErrBustaNonTrovata
 }
 func (busteFinte) ArtigianiDelMenu(context.Context) ([]buste.ArtigianoDelMenu, error) {
 	return nil, nil

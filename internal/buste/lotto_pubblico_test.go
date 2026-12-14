@@ -28,7 +28,7 @@ const gettoneFlaskProva = "SINTETICOflaskLotto_32caratteri-"
 func lottoInviatoCon(t *testing.T, b *Buste, gettone string, buste ...int64) int64 {
 	t.Helper()
 	l := lotto(t, b, true, buste...)
-	esegui(t, b.d, `UPDATE lotti_avviso SET token = ? WHERE id = ?`, gettone, l)
+	esegui(t, b.d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettone, l)
 	return l
 }
 
@@ -58,7 +58,7 @@ func TestLottoPubblicoSoloInviatoEAcceso(t *testing.T) {
 		t.Fatalf("lotto inviato: %+v %v", p, err)
 	}
 	aperto := lotto(t, b, false, prontaDiOreficeria(t, b))
-	esegui(t, d, `UPDATE lotti_avviso SET token = 'gettone-aperto' WHERE id = ?`, aperto)
+	esegui(t, d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale('gettone-aperto') WHERE id = ?`, aperto)
 	spento := lottoInviatoCon(t, b, "disabled-import-7", prontaDiOreficeria(t, b))
 	esegui(t, d, `UPDATE lotti_avviso SET accesso_pubblico_spento_il = ? WHERE id = ?`, istanteProva, spento)
 	prima := scattaInvio(t, b)
@@ -150,7 +150,8 @@ func ugualiID(a, b []int64) bool {
 
 // inventario: ORE-15
 // Leggere la pagina chiude il lotto quando tutte le sue buste sono consegnate (anche quelle del cestino contano), con
-// l'istante di adesso e una volta sola: una seconda lettura non cambia la data. A metà non chiude; una busta nel
+// l'istante di adesso e una volta sola: la lettura che chiude dice «completato», una seconda lettura è il rifiuto di
+// un codice che non c'è (solo Go, D-189: il link si spegne con la chiusura) e non cambia la data. A metà non chiude; una busta nel
 // cestino non consegnata tiene aperto il lotto anche se le visibili sono tutte ritirate, e la pagina non dice
 // «completato». Un lotto vuoto non si chiude. Nessuna riga d'audit.
 func TestLottoPubblicoChiudeAllaLettura(t *testing.T) {
@@ -173,8 +174,8 @@ func TestLottoPubblicoChiudeAllaLettura(t *testing.T) {
 		t.Fatalf("completo: %+v %v %v", p, err, chiusoIl(t, b, l))
 	}
 	o.Sposta(3600 * 1e9)
-	if p, err := b.PaginaLottoPubblica(ctx, "gettone-chiusura"); err != nil || !p.Completato || chiusoIl(t, b, l) != "2026-10-31T10:00:00.000000Z" {
-		t.Fatalf("seconda lettura: %+v %v", p, err)
+	if _, err := b.PaginaLottoPubblica(ctx, "gettone-chiusura"); !errors.Is(err, ErrLottoNonDisponibile) || chiusoIl(t, b, l) != "2026-10-31T10:00:00.000000Z" {
+		t.Fatalf("seconda lettura: %v", err)
 	}
 	if n := conta(t, d, `SELECT count(*) FROM eventi_audit`); n != audit {
 		t.Errorf("righe d'audit: %d, prima %d", n, audit)
@@ -195,7 +196,8 @@ func TestLottoPubblicoChiudeAllaLettura(t *testing.T) {
 }
 
 // inventario: ORE-15
-// Dodici letture insieme di un lotto completo scrivono una sola data di chiusura e rispondono tutte.
+// Dodici letture insieme di un lotto completo scrivono una sola data di chiusura e rispondono tutte: «completato»
+// quelle che arrivano prima della chiusura (almeno una), il rifiuto quelle dopo (D-189).
 func TestLottoPubblicoChiusuraInsieme(t *testing.T) {
 	b, d, _ := prova(t)
 	uno := prontaDiOreficeria(t, b)
@@ -217,10 +219,17 @@ func TestLottoPubblicoChiusuraInsieme(t *testing.T) {
 	}
 	wg.Wait()
 	close(errori)
+	completati := 0
 	for err := range errori {
-		if err != nil {
+		switch {
+		case err == nil:
+			completati++
+		case !errors.Is(err, ErrLottoNonDisponibile):
 			t.Error(err)
 		}
+	}
+	if completati == 0 {
+		t.Error("nessuna lettura ha visto il lotto completato")
 	}
 	if chiusoIl(t, b, l) != istanteProva {
 		t.Errorf("chiuso il %v", chiusoIl(t, b, l))
@@ -377,8 +386,9 @@ func provaConFoto(t *testing.T) (*Buste, *db.DB, *clock.Finto) {
 }
 
 // inventario: ORE-15
-// Solo del Go, senza effetti visibili: la lettura di un lotto che non si chiude (a metà, o già chiuso) non prende la
-// connessione di scrittura, quindi risponde anche mentre un'altra scrittura del negozio la tiene.
+// Solo del Go, senza effetti visibili: la lettura di un lotto che non si chiude (a metà, o già chiuso: allora il
+// rifiuto, D-189) non prende la connessione di scrittura, quindi risponde anche mentre un'altra scrittura del negozio
+// la tiene.
 func TestLottoPubblicoNonPrendeLaScritturaSenzaChiudere(t *testing.T) {
 	b, d, _ := prova(t)
 	uno, due := prontaDiOreficeria(t, b), prontaDiOreficeria(t, b)
@@ -394,9 +404,10 @@ func TestLottoPubblicoNonPrendeLaScritturaSenzaChiudere(t *testing.T) {
 	defer func() { _ = tx.Rollback() }()
 	c, fine := context.WithTimeout(ctx, 2*time.Second)
 	defer fine()
-	for _, g := range []string{"gettone-a-meta", "gettone-chiuso"} {
-		if _, err := b.PaginaLottoPubblica(c, g); err != nil {
-			t.Errorf("%s con la scrittura occupata: %v", g, err)
-		}
+	if _, err := b.PaginaLottoPubblica(c, "gettone-a-meta"); err != nil {
+		t.Errorf("a metà con la scrittura occupata: %v", err)
+	}
+	if _, err := b.PaginaLottoPubblica(c, "gettone-chiuso"); !errors.Is(err, ErrLottoNonDisponibile) {
+		t.Errorf("chiuso con la scrittura occupata: %v", err)
 	}
 }

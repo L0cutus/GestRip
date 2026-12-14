@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,11 +18,12 @@ import (
 // personale:
 //   - la lista: gli ultimi 100 lotti inviati dal più recente (buste.StoricoLotti), «Completato il …» o «N da
 //     ritirare», «Apri»; nessuna eliminazione (come lo standalone);
-//   - il dettaglio: inviato e completato sull'orologio del negozio, il link pubblico (lo stesso dell'invio e della
-//     pagina del lotto: indirizzo_pubblico + /lotto/<gettone>) o «Link storico non riattivato durante
-//     l'importazione.», le buste con «Ritirata» e «Apri busta». Un lotto aperto, che non c'è o un id non valido torna
+//   - il dettaglio: inviato e completato sull'orologio del negozio, che cosa vale il link mandato (fino a quando, o
+//     scaduto, completato, spento: il lotto non ha il codice e il link non si rivede, slice 198, D-189) o «Link
+//     storico non riattivato durante l'importazione.», le buste con «Ritirata» e «Apri busta». Un lotto aperto, che non c'è o un id non valido torna
 //     alla lista con «Lotto non trovato nello storico.» (mount);
-//   - il reinvio (solo a lotto inviato, non chiuso e con il link): «Prepara di nuovo il messaggio» è POST
+//   - il reinvio (solo a lotto inviato, non chiuso e con il link non spento; un link scaduto si reinvia): il testo
+//     porta un link con un codice nuovo, che vale solo dalla registrazione (D-189). «Prepara di nuovo il messaggio» è POST
 //     /ready-lots/history/{id}/prepara, che non scrive (buste.PreparaReinvio) e ridisegna il dettaglio (200) con il
 //     testo, «↗ Apri WhatsApp» (solo con un numero) e «👥 Scegli contatto». Senza LiveView il testo preparato (il
 //     resend_pending del socket) sta nel deposito in memoria, legato a utente, accesso e lotto, con una chiave casuale
@@ -74,8 +76,9 @@ type riquadroReinvio struct {
 type datiLottoStorico struct {
 	ID                              int64
 	Oreficeria, Inviato, Completato string
-	Link                            string
+	StatoLink                       string // che cosa vale il link mandato (statoLinkLotto, D-189): il link non si rivede
 	AccessoSpento, Reinviabile      bool
+	Spegnibile                      bool // «Spegni il link», solo per il titolare e un lotto con il link non spento (D-189)
 	Buste                           []rigaBustaStorico
 	Reinvio                         *riquadroReinvio
 }
@@ -143,7 +146,8 @@ func (f *facciaWeb) mostraLottoStorico(w http.ResponseWriter, r *http.Request, l
 	d := datiLottoStorico{ID: l.ID, Oreficeria: l.Oreficeria, Inviato: timbroDi(l.Inviato), Completato: timbroDi(l.Chiuso),
 		AccessoSpento: l.AccessoSpento, Reinviabile: l.Reinviabile(), Reinvio: q}
 	if !l.AccessoSpento {
-		d.Link = f.pubblico + "/lotto/" + l.Gettone
+		d.StatoLink = statoLinkLotto(l, f.orologio.Adesso())
+		d.Spegnibile = l.Spegnibile() && titolareDi(r)
 	}
 	for _, x := range bb {
 		d.Buste = append(d.Buste, rigaBustaStorico{ID: x.ID, Numero: x.Visibile().Titolo(), Descrizione: troncaStoricoLotti(x.Descrizione), Ritirata: x.Ritirata})
@@ -224,8 +228,22 @@ func (f *facciaWeb) reinviaLotto(w http.ResponseWriter, r *http.Request) {
 	case reinvioAssente:
 		f.mostraLottoStorico(w, r, l, msgReinvioDaPreparare, "", nil)
 		return
+	case reinvioGiaRegistrato:
+		// Un tocco dopo il primo riapre WhatsApp solo se il codice di questo messaggio è ancora quello del lotto: dopo
+		// un altro reinvio o «Spegni il link» il link sarebbe morto (D-189, solo Go).
+		vale, err := f.buste.ReinvioInVigore(r.Context(), l.ID, x)
+		if err != nil {
+			f.registro.Error("reinvio non riletto", "errore", err.Error())
+			Errore(w, r)
+			return
+		}
+		if !vale {
+			f.reinvii.togli(chiave)
+			f.mostraLottoStorico(w, r, l, msgReinvioDaPreparare, "", nil)
+			return
+		}
 	case reinvioDaRegistrare:
-		if _, err := f.buste.RegistraReinvio(r.Context(), l.ID, x.Messaggio, scelto, contestoDi(r)); err != nil {
+		if _, err := f.buste.RegistraReinvio(r.Context(), l.ID, x, scelto, contestoDi(r)); err != nil {
 			f.reinvii.togli(chiave)
 			if m := f.rifiutoDelReinvio(err); m != "" {
 				f.ridisegnaLottoStorico(w, r, l.ID, m)
@@ -264,6 +282,8 @@ func (f *facciaWeb) registraStoricoLotti(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET /ready-lots/history/{id}", personale, f.paginaLottoStorico)
 	f.rottaConGuscio(mux, "POST /ready-lots/history/{id}/prepara", personale, f.preparaReinvio) // ridisegna il dettaglio
 	f.rottaConGuscio(mux, "POST /ready-lots/history/{id}/reinvia", personale, f.reinviaLotto)   // ridisegna dopo un rifiuto
+	f.azioneDelTitolare(mux, "POST /ready-lots/history/{id}/spegni-link", msgSoloTitolareSpegniLotto, tornaAlloStoricoDellaRotta,
+		f.spegniLinkLottoDalloStorico) // D-189
 }
 
 // --- il deposito dei messaggi preparati -------------------------------------------------------
@@ -347,4 +367,38 @@ func (d *depositoReinvii) togli(chiave string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	delete(d.voci, chiave)
+}
+
+// tornaAlloStoricoDellaRotta è il ritorno del dipendente che tocca «Spegni il link» nel dettaglio dello storico.
+func tornaAlloStoricoDellaRotta(r *http.Request) string {
+	if id, ok := idPositivo(r.PathValue("id")); ok {
+		return percorsoDelLottoStorico(id)
+	}
+	return rottaPaginaStoricoLotti
+}
+
+// percorsoDelLottoStorico è /ready-lots/history/<id>.
+func percorsoDelLottoStorico(id int64) string {
+	return rottaPaginaStoricoLotti + "/" + strconv.FormatInt(id, 10)
+}
+
+// spegniLinkLottoDalloStorico è POST /ready-lots/history/{id}/spegni-link (D-189, solo titolare): come «Spegni il link»
+// della pagina del lotto, ma torna al dettaglio dello storico.
+func (f *facciaWeb) spegniLinkLottoDalloStorico(w http.ResponseWriter, r *http.Request) {
+	l, ok := f.lottoDelloStoricoDellaRotta(w, r)
+	if !ok {
+		return
+	}
+	st := statoDi(r)
+	switch err := f.buste.SpegniLinkLotto(r.Context(), l.ID, contestoDi(r)); {
+	case err == nil:
+		st.dati.Info, st.cambiata = msgLinkLottoSpento, true
+	case errors.Is(err, buste.ErrLottoNonDisponibile):
+		st.dati.Errore, st.cambiata = msgLinkLottoGiaSpento, true
+	default:
+		f.registro.Error("link del lotto non spento", "errore", err.Error())
+		Errore(w, r)
+		return
+	}
+	f.vaiA(w, r, percorsoDelLottoStorico(l.ID))
 }

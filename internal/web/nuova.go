@@ -239,7 +239,10 @@ type Buste interface {
 	StoricoLotti(ctx context.Context) ([]buste.LottoStorico, error)
 	LottoDelloStorico(ctx context.Context, id int64) (buste.LottoAvviso, error)
 	PreparaReinvio(ctx context.Context, lotto int64, base string) (buste.ReinvioLotto, error)
-	RegistraReinvio(ctx context.Context, lotto int64, testo string, scelto bool, c audit.Contesto) (int64, error)
+	RegistraReinvio(ctx context.Context, lotto int64, x buste.ReinvioLotto, scelto bool, c audit.Contesto) (int64, error)
+	ReinvioInVigore(ctx context.Context, lotto int64, x buste.ReinvioLotto) (bool, error)
+	SpegniLinkLotto(ctx context.Context, lotto int64, c audit.Contesto) error
+	RevocaLinkArtigiano(ctx context.Context, id int64, c audit.Contesto) error
 	// Le consegne all'artigiano (slice 077, consegne.go).
 	PulisciConsegneVuote(ctx context.Context) (int64, error)
 	ArtigianiDelMenu(ctx context.Context) ([]buste.ArtigianoDelMenu, error)

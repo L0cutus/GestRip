@@ -255,7 +255,11 @@ type passo struct {
 	// database con i soli due account seminati; una modalità qui dice esattamente cosa implicano
 	// i suoi dati (slice 029), mai «indifferente».
 	AttesoDati map[string]map[string]string `json:"atteso_dati,omitempty"`
-	Confronta  []string                     `json:"confronta"`
+	// AttesoGo (slice 198) sono valori che il solo Go deve dare in un passo che gira sulle due app, dove la differenza
+	// con lo standalone è coperta da una regola (coperturaD191): senza, un Go che desse il valore dello standalone
+	// sarebbe verde in silenzio. Con qualunque dato.
+	AttesoGo  map[string]string `json:"atteso_go,omitempty"`
+	Confronta []string          `json:"confronta"`
 	// SoloGo è una deviazione D-xx approvata: il passo gira solo sul Go, perché lì è un'azione che lo
 	// standalone fa senza HTTP (un evento LiveView), e il Go deve dare esattamente le sue attese
 	// (niente da confrontare, Confronta vuoto). Una differenza da un'attesa non si copre mai con le
@@ -648,6 +652,12 @@ func leggiScenario(file string, r io.Reader) (scenario, error) {
 		}
 		if err := attesaValida(p.Atteso); err != nil {
 			return s, fmt.Errorf("%s: passo %d: %w", file, i, err)
+		}
+		if len(p.AttesoGo) > 0 && (p.SoloGo != "" || p.SoloStandalone != "") {
+			return s, fmt.Errorf("%s: passo %d: atteso_go solo in un passo che gira sulle due app", file, i)
+		}
+		if err := attesaValida(p.AttesoGo); err != nil {
+			return s, fmt.Errorf("%s: passo %d: atteso_go: %w", file, i, err)
 		}
 		for dati, att := range p.AttesoDati {
 			// La modalità di base è Atteso: qui solo le modalità con dati diversi.
@@ -1053,9 +1063,12 @@ func formaJSON(corpo string) string {
 }
 
 type differenza struct {
-	Scenario       string
-	Passo          int
-	Campo          string
+	Scenario string
+	Passo    int
+	Campo    string
+	// Percorso è il percorso del passo (con i segnaposto com'è scritto nello scenario): lo guardano le regole di
+	// copertura che valgono solo su alcune rotte (coperturaD191). Vuoto per le attese.
+	Percorso       string
 	Standalone, Go string
 	// Normalizzata è la D-xx del normalizzatore del passo quando il valore dello standalone,
 	// normalizzato, è quello del Go: una differenza attesa.
@@ -1095,6 +1108,11 @@ func confrontaCon(p passo, dati string, a, b risposta) []differenza {
 			out = append(out, differenza{Campo: "atteso " + c + "=" + v, Standalone: va, Go: vb})
 		}
 	}
+	for c, v := range p.AttesoGo {
+		if vb := b.valore(c); !uguali(c, vb, v) {
+			out = append(out, differenza{Campo: "atteso Go " + c + "=" + v, Standalone: "(non guardato)", Go: vb})
+		}
+	}
 	for _, c := range p.Confronta {
 		va, vb := a.valore(c), b.valore(c)
 		vn := normalizzato(c)
@@ -1102,15 +1120,15 @@ func confrontaCon(p passo, dati string, a, b risposta) []differenza {
 		case p.Normalizza == "" && uguali(c, va, vb), p.Normalizza != "" && uguali(c, va, vb) && uguali(c, vn, vb):
 		case p.Normalizza != "" && uguali(c, va, vb):
 			// Il Go dà il valore grezzo dello standalone dove avrebbe dovuto applicare la deviazione.
-			out = append(out, differenza{Campo: c + " (" + p.Normalizza + " non applicata dal Go)", Standalone: vn, Go: vb})
+			out = append(out, differenza{Campo: c + " (" + p.Normalizza + " non applicata dal Go)", Standalone: vn, Go: vb, Percorso: p.Percorso})
 		case p.Normalizza != "" && uguali(c, vn, vb):
-			out = append(out, differenza{Campo: c, Standalone: va, Go: vb, Normalizzata: p.Normalizza})
+			out = append(out, differenza{Campo: c, Standalone: va, Go: vb, Normalizzata: p.Normalizza, Percorso: p.Percorso})
 		case p.Normalizza != "":
 			// Diversa anche normalizzata: per le righe di deviazioni.json conta lo standalone
 			// normalizzato (per esempio la D-01 del report, che toglie le foto, sopra la D-71).
-			out = append(out, differenza{Campo: c, Standalone: vn, Go: vb})
+			out = append(out, differenza{Campo: c, Standalone: vn, Go: vb, Percorso: p.Percorso})
 		default:
-			out = append(out, differenza{Campo: c, Standalone: va, Go: vb})
+			out = append(out, differenza{Campo: c, Standalone: va, Go: vb, Percorso: p.Percorso})
 		}
 	}
 	return out
@@ -1193,6 +1211,9 @@ func (ds deviazioni) copre(x differenza) (string, bool) {
 	if coperturaD192(x) {
 		return "D-192", true
 	}
+	if coperturaD191(x) {
+		return "D-191", true
+	}
 	for _, d := range ds {
 		if d.Scenario != x.Scenario || d.Passo != x.Passo || d.Campo != x.Campo {
 			continue
@@ -1220,6 +1241,25 @@ const (
 
 func coperturaD192(x differenza) bool {
 	return x.Campo == "intestazione:cache-control" && x.Standalone == cachePlug && x.Go == cacheNoStore
+}
+
+// X-Robots-Tag dei link pubblici (slice 198, D-191): il Go risponde «noindex, nofollow» dove lo standalone non manda
+// l'intestazione, su ogni pagina di /r/, /stato/ e /lotto/ (non le foto, come web.conNoindex). È una regola e non una
+// riga di bench/deviazioni.json perché tocca ogni passo che confronta l'intestazione su quelle rotte; copre solo
+// esattamente quell'intestazione, quella coppia di valori e quei percorsi.
+const robotsNoindex = "noindex, nofollow"
+
+func coperturaD191(x differenza) bool {
+	if x.Campo != "intestazione:x-robots-tag" || x.Standalone != "" || x.Go != robotsNoindex {
+		return false
+	}
+	percorso, _, _ := strings.Cut(x.Percorso, "?")
+	s := strings.Split(strings.Trim(percorso, "/"), "/")
+	switch s[0] {
+	case "r", "stato", "lotto":
+		return len(s) > 1 && !slices.Contains(s[1:], "foto")
+	}
+	return false
 }
 
 // deviazioniApprovate legge gli ID della tabella «Deviazioni volute» dell'inventario.

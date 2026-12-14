@@ -886,6 +886,18 @@ func traduciValore(tr Traduzione, v any, senzaZona bool) (out any, avviso bool, 
 		}
 		n := accounts.NormalizzaEmail(s)
 		return n, n != s, nil
+	case Impronta:
+		s, ok := v.(string)
+		if !ok || s == "" {
+			return nil, false, errTraduzione("traduzione/impronta")
+		}
+		return db.ImprontaEsadecimale(s), false, nil
+	case SenzaCodiceLotto:
+		s, ok := v.(string)
+		if !ok {
+			return nil, false, errTraduzione("traduzione/senza_codice_lotto")
+		}
+		return db.MascheraLinkLotto(s), false, nil
 	}
 	return nil, false, fmt.Errorf("traduzione %q sconosciuta", tr)
 }

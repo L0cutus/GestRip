@@ -116,7 +116,7 @@ func righeValide() []struct {
 		{"profilo_negozio", map[string]any{"id": 1, "nome": "Negozio Prova", "condizioni_garanzia": "24 mesi", "creato_il": istante, "aggiornato_il": istante}},
 		{"immagini_negozio", map[string]any{"id": 1, "tipo": "logo", "chiave": chiave, "nome_file": "logo.png", "tipo_mime": "image/png", "byte": 10,
 			"sha256": sha, "importata_il": istante}},
-		{"lotti_avviso", map[string]any{"id": 1, "oreficeria_id": 1, "token": "token-lotto-prova", "creato_il": istante, "aggiornato_il": istante}},
+		{"lotti_avviso", map[string]any{"id": 1, "oreficeria_id": 1, "hash_token": "token-lotto-prova", "creato_il": istante, "aggiornato_il": istante}},
 		{"eventi_avviso_pronta", map[string]any{"id": 1, "busta_id": 1, "evento": "notified", "messaggio_in_uscita_id": 1, "avvenuto_il": istante,
 			"creato_il": istante, "aggiornato_il": istante}},
 		{"eventi_preventivo", map[string]any{"id": 1, "busta_id": 1, "evento": "rejected", "parte": "customer", "motivo": "troppo caro",
@@ -201,7 +201,7 @@ func TestICheckRifiutanoLeFormeSbagliate(t *testing.T) {
 		{"ambito del profilo diverso da default", "profilo_negozio", fuori("profilo_negozio", "ambito", "altro")},
 		{"logo con la chiave di un altro contenuto", "immagini_negozio", con(fuori("immagini_negozio", "chiave", strings.Repeat("ab", 32)), "tipo", "icon_192")},
 		{"logo di 0 byte", "immagini_negozio", con(fuori("immagini_negozio", "byte", 0), "tipo", "icon_512")},
-		{"lotto chiuso senza invio", "lotti_avviso", con(fuori("lotti_avviso", "chiuso_il", istante), "token", "altro-token")},
+		{"lotto chiuso senza invio", "lotti_avviso", con(fuori("lotti_avviso", "chiuso_il", istante), "hash_token", "altro-token")},
 		{"prezzo negativo", "buste", con(fuori("buste", "prezzo_centesimi", -1), "numero", "8/26")},
 		{"foto di 0 byte", "foto_buste", con(fuori("foto_buste", "byte", 0), "posizione", 4)},
 		{"tentativi negativi", "messaggi_in_uscita", fuori("messaggi_in_uscita", "tentativi", -1)},
@@ -247,7 +247,7 @@ func TestMigrazioniSuDatabaseVuotoEDopoIlRiavvio(t *testing.T) {
 		t.Fatal(err)
 	}
 	app, err := d.Migra(ctx, orologio())
-	if err != nil || len(app) != 30 {
+	if err != nil || len(app) != 31 {
 		t.Fatalf("applicate %v, %v", app, err)
 	}
 	// La 0020 (slice 086) semina la riga 1 di oreficerie, il negozio stesso, come la migrazione dello standalone.

@@ -45,6 +45,9 @@ const (
 	confermaRevocaVivo  = "Revocare il link? Il cliente non potrà più aprire la pagina, né con questo link né con il vecchio link con codice. La cronologia della busta resta."
 	msgSoloTitolareRevo = "Solo il titolare può revocare il link."
 	msgSoloTitolareNuov = "Solo il titolare può generare un nuovo link."
+	// «Revoca il link» dell'artigiano (slice 198, D-190).
+	msgSoloTitolareRevoArtigiano = "Solo il titolare può revocare il link dell'artigiano."
+	msgLinkArtigianoRevocato     = "Link dell'artigiano revocato: i link mandati prima non valgono più."
 )
 
 // datiLink è il riquadro come lo disegna la scheda.
@@ -77,15 +80,19 @@ func datiDelLink(s buste.Scheda, titolare bool) datiLink {
 	if l.Storico == buste.StoricoVivo {
 		d.ConfermaRevoca = confermaRevocaVivo
 	}
-	switch l.Stato {
-	case buste.LinkAttivo:
+	switch {
+	case l.Stato == buste.LinkAttivo:
 		d.Stato = "attivo fino al " + clock.Formatta(*l.Scade, "02/01/2006")
-	case buste.LinkSoloImpronta:
+	case l.Stato == buste.LinkSoloImpronta:
 		d.Stato = "attivo fino al " + clock.Formatta(*l.Scade, "02/01/2006") +
 			", emesso prima dei link stabili: al prossimo invio ne nasce uno nuovo"
-	case buste.LinkRevocato:
+	case l.Stato == buste.LinkRevocato && l.DalTitolare:
+		// D-191 (slice 198, solo Go): gli avvisi partono senza link; lo standalone dice «al prossimo invio ne nasce
+		// uno nuovo».
+		d.Stato = "revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link"
+	case l.Stato == buste.LinkRevocato:
 		d.Stato = "revocato: al prossimo invio ne nasce uno nuovo"
-	case buste.LinkScaduto:
+	case l.Stato == buste.LinkScaduto:
 		d.Stato = "scaduto: al prossimo invio ne nasce uno nuovo"
 	default:
 		d.Stato = "non ancora emesso: nasce al primo invio"
@@ -150,6 +157,28 @@ func (f *facciaWeb) revocaLink(w http.ResponseWriter, r *http.Request) {
 		if p, ok := f.proprietarioDellaBusta(w, r, id); ok {
 			f.vaiAConErrore(w, r, f.dopoRifiuto(r, id, conSegno), "Link "+p+" non revocato.")
 		}
+	}
+}
+
+// revocaLinkArtigiano è POST /repairs/{id}/revoca-link-artigiano (slice 198, D-190, solo titolare): alza la versione
+// dei link dell'artigiano della busta e torna alla scheda con l'esito.
+func (f *facciaWeb) revocaLinkArtigiano(w http.ResponseWriter, r *http.Request) {
+	id, ok := idPositivo(r.PathValue("id"))
+	if !ok {
+		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
+		return
+	}
+	f.segnoDelModulo(r, id) // consumato, come le altre azioni della scheda: la scheda riaperta ha un segno nuovo
+	switch err := f.buste.RevocaLinkArtigiano(r.Context(), id, contestoDi(r)); {
+	case err == nil:
+		st := statoDi(r)
+		st.dati.Info, st.cambiata = msgLinkArtigianoRevocato, true
+		f.vaiA(w, r, f.allaScheda(r, id, ""))
+	case errors.Is(err, buste.ErrBustaNonTrovata):
+		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
+	default:
+		f.registro.Error("link dell'artigiano non revocato", "errore", err.Error())
+		Errore(w, r)
 	}
 }
 

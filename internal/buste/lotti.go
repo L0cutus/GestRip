@@ -87,7 +87,7 @@ func (b *Buste) LottiApertiOggi(ctx context.Context) ([]LottoAperto, error) {
 
 // ApriLotto è open_lot/2: la riga 1 e ogni id non esterno sono ErrLottoOreficeriaPrincipale (Oreficeria.is_b2b/1),
 // un'oreficeria che non c'è ErrLottoOreficeriaNonTrovata; poi riprende il lotto aperto di oggi dell'oreficeria (il
-// più recente) o ne crea uno nuovo con il gettone pubblico e la riga ready_lot.opened, nella stessa transazione
+// più recente) o ne crea uno nuovo con l'impronta di un codice che non esce (D-189) e la riga ready_lot.opened, nella stessa transazione
 // (D-94). Dà l'id del lotto.
 func (b *Buste) ApriLotto(ctx context.Context, oreficeria int64, c audit.Contesto) (int64, error) {
 	if oreficeria <= 1 {
@@ -117,8 +117,11 @@ func (b *Buste) ApriLotto(ctx context.Context, oreficeria int64, c audit.Contest
 	case !errors.Is(err, sql.ErrNoRows):
 		return 0, err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO lotti_avviso (oreficeria_id, token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
-		oreficeria, gettoneLotto(), ora, ora)
+	// Il codice del lotto aperto non esce mai: il lotto tiene solo l'impronta di un codice che nessuno ha, e l'invio
+	// ne fa uno nuovo (slice 198, D-189).
+	_, impronta := nuovoCodiceLotto()
+	res, err := tx.ExecContext(ctx, `INSERT INTO lotti_avviso (oreficeria_id, hash_token, creato_il, aggiornato_il) VALUES (?, ?, ?, ?)`,
+		oreficeria, impronta, ora, ora)
 	if err != nil {
 		return 0, err
 	}
@@ -131,9 +134,20 @@ func (b *Buste) ApriLotto(ctx context.Context, oreficeria int64, c audit.Contest
 	return id, tx.Commit()
 }
 
-// gettoneLotto è mint_token/0: 24 byte casuali in base64 url-safe senza «=».
-func gettoneLotto() string {
+// codiceLotto è il codice nuovo del link di un lotto e la sua impronta: nuovoCodiceLotto, o nei test il codice noto.
+func (b *Buste) codiceLotto() (codice, impronta string) {
+	if b.codiceLottoProva != nil {
+		codice = b.codiceLottoProva()
+		return codice, db.ImprontaEsadecimale(codice)
+	}
+	return nuovoCodiceLotto()
+}
+
+// nuovoCodiceLotto è mint_token/0 con la sua impronta (slice 198, D-189): 24 byte casuali in base64 url-safe senza
+// «=» (il codice in chiaro, da mettere solo nel messaggio all'oreficeria) e l'impronta che il lotto tiene in hash_token.
+func nuovoCodiceLotto() (codice, impronta string) {
 	g := make([]byte, byteGettoneLotto)
 	_, _ = rand.Read(g) // crypto/rand.Read non fallisce
-	return base64.RawURLEncoding.EncodeToString(g)
+	codice = base64.RawURLEncoding.EncodeToString(g)
+	return codice, db.ImprontaEsadecimale(codice)
 }

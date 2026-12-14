@@ -18,7 +18,7 @@ func lotto(t *testing.T, b *Buste, inviato bool, buste ...int64) int64 {
 	if inviato {
 		inv = istanteProva
 	}
-	r, err := b.d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, token, inviato_il, creato_il, aggiornato_il) VALUES (2, ?, ?, ?, ?)`,
+	r, err := b.d.Scrittura.Exec(`INSERT INTO lotti_avviso (oreficeria_id, hash_token, inviato_il, creato_il, aggiornato_il) VALUES (2, ?, ?, ?, ?)`,
 		"gettone-"+time.Now().Format("150405.000000000"), inv, istanteProva, istanteProva)
 	if err != nil {
 		t.Fatal(err)

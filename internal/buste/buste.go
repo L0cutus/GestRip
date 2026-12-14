@@ -41,6 +41,9 @@ type Buste struct {
 	// nuovoGettone, solo nei test, sta al posto di gettone in NuovoLink: un token noto, per provare
 	// che gli errori non lo portano. nil fuori dai test.
 	nuovoGettone func() (string, []byte)
+	// codiceLottoProva, solo nei test, sta al posto di nuovoCodiceLotto all'invio e al reinvio di un lotto: un codice
+	// noto. nil fuori dai test.
+	codiceLottoProva func() string
 	// archivio e normalizzatore servono alle foto (ConFoto); nil: le foto non si allegano.
 	archivio       *media.Archivio
 	normalizzatore Normalizzatore

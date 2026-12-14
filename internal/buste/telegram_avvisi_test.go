@@ -326,6 +326,18 @@ func TestAutorizzaRifiuti(t *testing.T) {
 		t.Fatal(err)
 	}
 	esegui(t, d, `UPDATE iscrizioni_telegram SET consenso = 1, fermata_il = NULL, motivo_fermata = NULL WHERE busta_id = ? AND chat_id = ?`, c2.ID, chatDue)
+	// D-191 (slice 198, solo Go): con il link revocato dal titolare il messaggio, che è tutto nel suo pulsante, non
+	// parte nemmeno alla chat rimasta; il link non rinasce. Con «Genera nuovo link» sì.
+	if n, err := b.AutorizzaNotificaTelegram(ctx, cambio2.Telegram, chi); !errors.Is(err, ErrTelegramLinkRevocato) || n != 0 {
+		t.Fatalf("tagliata una, link revocato: %d %v", n, err)
+	}
+	if len(righeTG(t, d)) != 0 || tokenSalvato(t, b, c2.ID) != nil {
+		t.Fatal("accodato o link rinato dopo la revoca")
+	}
+	if _, err := b.NuovoLink(ctx, c2.ID, chi); err != nil {
+		t.Fatal(err)
+	}
+	esegui(t, d, `UPDATE iscrizioni_telegram SET consenso = 1, fermata_il = NULL, motivo_fermata = NULL WHERE busta_id = ? AND chat_id = ?`, c2.ID, chatDue)
 	if n, err := b.AutorizzaNotificaTelegram(ctx, cambio2.Telegram, chi); err != nil || n != 1 {
 		t.Fatalf("tagliata una: %d %v", n, err)
 	}

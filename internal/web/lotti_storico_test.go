@@ -103,8 +103,7 @@ func TestPaginaLottoStorico(t *testing.T) {
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id IN (?, ?, ?, ?)`, l, uno, due, cestino, giusta)
 	eseguiSQL(t, d, `UPDATE buste SET stato = 'consegnata', oreficeria_id = NULL WHERE id = ?`, uno)
 	eseguiSQL(t, d, `UPDATE buste SET cancellata_il = '2026-10-31T08:00:00.000000Z' WHERE id = ?`, cestino)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
-	link := indirizzoPubblicoProva + "/lotto/" + gettoneLotto093
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	r := b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	if r.codice != 200 {
 		t.Fatalf("dettaglio: %d", r.codice)
@@ -112,21 +111,23 @@ func TestPaginaLottoStorico(t *testing.T) {
 	contiene(t, "dettaglio", r.corpo, "<title>Storico lotti · ",
 		`<nav class="gs-back-bar" aria-label="Ritorno"><a id="ready-lot-history-back" href="/ready-lots/history" class="gs-back-btn">← Indietro</a></nav>`+"\n"+
 			`<div>`+"\n"+`<h1>📦 Lotto Alfa Orafi</h1>`+"\n"+`<p class="sotto">Lotto #`+itoa(l)+` · inviato 31/10/2026 09:30</p>`+"\n"+
-			`<p class="lotto-link">Link pubblico: <a id="ready-lot-history-link" href="`+link+`" class="lotto-link">`+link+`</a></p>`+"\n"+`</div>`,
+			`<p id="ready-lot-history-link" class="sotto">Il link mandato all&#39;oreficeria vale fino al 29/01/2027 09:30.</p>`+"\n"+`</div>`,
 		`<section id="ready-lot-history-bags" class="riquadro">`+"\n"+`<h2>Buste del lotto</h2>`+"\n"+`<ul class="consegne-elenco">`+"\n"+
 			`<li id="ready-lot-history-bag-`+itoa(giusta)+`" class="consegna-busta"><div><strong>N. 4/26</strong> <span class="sotto-in-linea">— `+strings.Repeat("ò", 60)+`</span></div> <a href="/repairs/`+itoa(giusta)+`" class="pulsante-leggero">Apri busta</a></li>`+"\n"+
 			`<li id="ready-lot-history-bag-`+itoa(due)+`" class="consegna-busta"><div><strong>#0045/26</strong> <span class="sotto-in-linea">— `+strings.Repeat("è", 60)+`…</span></div> <a href="/repairs/`+itoa(due)+`" class="pulsante-leggero">Apri busta</a></li>`+"\n"+
 			`<li id="ready-lot-history-bag-`+itoa(uno)+`" class="consegna-busta"><div><strong>N. 1/26</strong> <span class="sotto-in-linea">— Uno</span> <span id="ready-lot-history-bag-`+itoa(uno)+`-collected" class="lotto-ritirata">Ritirata</span></div> <a href="/repairs/`+itoa(uno)+`" class="pulsante-leggero">Apri busta</a></li>`+"\n"+
 			`</ul>`+"\n"+`</section>`)
 	nonContiene(t, "dettaglio", r.corpo, "— Cestino", `id="ready-lot-history-bag-`+itoa(cestino)+`"`, "ready-lot-history-disabled", "ready-lot-history-bags-empty", "completato", "flash-errore")
-	// Il link è quello della pagina del lotto e dell'invio.
-	contiene(t, "pagina del lotto", b.vai("GET", percorsoLotto(l), nil, nil).corpo, `<a id="ready-lot-gone-link" href="`+link+`"`)
+	// D-189: il link non si rivede (il lotto ha solo l'impronta del codice); la pagina del lotto dice lo stesso.
+	nonContiene(t, "dettaglio", r.corpo, "/lotto/")
+	contiene(t, "pagina del lotto", b.vai("GET", percorsoLotto(l), nil, nil).corpo,
+		`<span id="ready-lot-gone-link">Il link mandato all&#39;oreficeria vale fino al 29/01/2027 09:30.</span>`)
 	// Chiuso: la data del completamento.
 	eseguiSQL(t, d, `UPDATE lotti_avviso SET chiuso_il = '2026-11-02T16:45:00.000000Z' WHERE id = ?`, l)
 	contiene(t, "chiuso", b.vai("GET", percorsoStoricoLotto(l), nil, nil).corpo,
 		`<p class="sotto">Lotto #`+itoa(l)+` · inviato 31/10/2026 09:30 <span>· completato 02/11/2026 17:45</span></p>`)
 	// Il link spento all'importazione.
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET chiuso_il = NULL, accesso_pubblico_spento_il = '2026-10-31T08:40:00.000000Z', token = 'disabled-import-7' WHERE id = ?`, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET chiuso_il = NULL, accesso_pubblico_spento_il = '2026-10-31T08:40:00.000000Z', hash_token = gestrip_sha256_esadecimale('disabled-import-7') WHERE id = ?`, l)
 	r = b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	contiene(t, "spento", r.corpo, `<p class="sotto">Lotto #`+itoa(l)+` · inviato 31/10/2026 09:30</p>`+"\n"+
 		`<p id="ready-lot-history-disabled" class="sotto">Link storico non riattivato durante l&#39;importazione.</p>`+"\n"+`</div>`)
@@ -168,12 +169,14 @@ func TestReinvioLotto(t *testing.T) {
 	l := lottoConOreficeria(t, d)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ?, avviso_pronta_il = '2026-10-31T08:30:00.000000Z' WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
-	link := indirizzoPubblicoProva + "/lotto/" + gettoneLotto093
-	testo := "Buongiorno Alfa Orafi,\nho 1 riparazioni pronte da farvi ritirare.\nDettagli e foto: " + link + "\n\nNegozio"
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
+	// D-189: il reinvio manda un link con un codice nuovo, che si legge solo nel testo preparato.
+	testoCon := func(codice string) string {
+		return "Buongiorno Alfa Orafi,\nho 1 riparazioni pronte da farvi ritirare.\nDettagli e foto: " + indirizzoPubblicoProva + "/lotto/" + codice + "\n\nNegozio"
+	}
 	riquadro := func() string {
 		return `<section id="ready-lot-resend" class="riquadro">` + "\n" + `<h2>Reinvia all&#39;oreficeria</h2>` + "\n" +
-			`<p class="sotto">Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.</p>` + "\n" +
+			`<p class="sotto">Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.</p>` + "\n" +
 			`<form id="ready-lot-resend-prepare-form" action="/ready-lots/history/` + itoa(l) + `/prepara" method="post" data-invio-unico>` + "\n" +
 			`<input name="_csrf_token" type="hidden" value="` + b.token + `">` + "\n" +
 			`<button id="ready-lot-resend-prepare" type="submit">Prepara di nuovo il messaggio</button>` + "\n" + `</form>` + "\n"
@@ -196,6 +199,11 @@ func TestReinvioLotto(t *testing.T) {
 		t.Fatalf("prepara: %d %q", r.codice, r.location)
 	}
 	k := chiaveReinvio(t, r.corpo)
+	nuovo := codiceDelLottoInviato(t, r.corpo)
+	if nuovo == gettoneLotto093 {
+		t.Fatal("il reinvio rimanda lo stesso codice")
+	}
+	testo := testoCon(nuovo)
 	contiene(t, "preparato", r.corpo, `<div role="status" class="flash flash-info">`+msgPronto093+`</div>`,
 		riquadro()+`<pre id="ready-lot-resend-message" class="lotto-testo">`+testo+`</pre>`+"\n"+
 			`<div class="lotto-pulsanti"><form id="ready-lot-resend-opening-form" action="/ready-lots/history/`+itoa(l)+`/reinvia" method="post" data-channel="whatsapp" data-avviso-invio><input name="_csrf_token" type="hidden" value="`+b.token+`"><input type="hidden" name="reinvio" value="`+k+`"><input type="hidden" name="via" value="numero"><button id="ready-lot-resend-opening" type="submit" class="pulsante">↗ Apri WhatsApp</button></form>`+"\n"+
@@ -205,7 +213,9 @@ func TestReinvioLotto(t *testing.T) {
 	if c := conta(); c != "0/0" {
 		t.Fatalf("prepara ha scritto: %s", c)
 	}
-	lotto := contaRighe(t, d, `SELECT count(*) FROM lotti_avviso WHERE token = '`+gettoneLotto093+`' AND inviato_il = '2026-10-31T08:30:00.000000Z' AND aggiornato_il = '2026-10-31T08:05:00.000000Z'`)
+	if contaRighe(t, d, `SELECT count(*) FROM lotti_avviso WHERE hash_token = gestrip_sha256_esadecimale('`+gettoneLotto093+`') AND link_inviato_il IS NULL`) != 1 {
+		t.Fatal("prepara ha cambiato il codice")
+	}
 	// Il tocco su «Apri WhatsApp», con JavaScript.
 	voluto := buste.IndirizzoWaMe("+390490000000", testo)
 	json1 := func(via, chiave string) risposta {
@@ -230,7 +240,9 @@ func TestReinvioLotto(t *testing.T) {
 	if n := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE busta_id IS NULL AND destinatario = 'oreficeria' AND indirizzo = '+390490000000' AND stato = 'accepted'`); n != 1 {
 		t.Fatal("riga", n)
 	}
-	if v := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE testo = '`+strings.ReplaceAll(testo, "'", "''")+`'`); v != 1 {
+	// Il testo registrato ha il link del lotto mascherato: il codice solo nel wa.me (giro di correzioni della 198).
+	mascherato := strings.ReplaceAll(testo, "/lotto/"+nuovo, "/lotto/…")
+	if v := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE testo = '`+strings.ReplaceAll(mascherato, "'", "''")+`'`); v != 1 || mascherato == testo {
 		t.Fatal("testo della riga")
 	}
 	if n := contaRighe(t, d, `SELECT count(*) FROM eventi_audit WHERE azione = 'ready_lot.resent' AND attore = 'banco@esempio.it' AND id_risorsa = '`+itoa(l)+`' AND dati LIKE '{"bags":1,"message_id":%'`); n != 1 {
@@ -249,15 +261,19 @@ func TestReinvioLotto(t *testing.T) {
 	if c := conta(); c != "1/1" {
 		t.Fatalf("secondo tocco ha scritto: %s", c)
 	}
-	if contaRighe(t, d, `SELECT count(*) FROM lotti_avviso WHERE token = '`+gettoneLotto093+`' AND inviato_il = '2026-10-31T08:30:00.000000Z' AND aggiornato_il = '2026-10-31T08:05:00.000000Z'`) != lotto ||
+	// Registrato: il codice nuovo al posto del vecchio, con l'istante del reinvio; la data del primo invio e gli
+	// avvisi delle buste restano.
+	if contaRighe(t, d, `SELECT count(*) FROM lotti_avviso WHERE hash_token = gestrip_sha256_esadecimale('`+nuovo+`') AND inviato_il = '2026-10-31T08:30:00.000000Z' AND link_inviato_il IS NOT NULL`) != 1 ||
 		contaRighe(t, d, `SELECT count(*) FROM buste WHERE avviso_pronta_il = '2026-10-31T08:30:00.000000Z'`) != 1 {
-		t.Fatal("lotto o avvisi cambiati")
+		t.Fatal("lotto o avvisi")
 	}
 	// Preparato di nuovo: «Scegli contatto» senza JavaScript registra il contatto scelto e va a wa.me/?text=.
-	k2 := chiaveReinvio(t, b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil).corpo)
+	r2 := b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil)
+	k2 := chiaveReinvio(t, r2.corpo)
 	if k2 == k {
 		t.Fatal("stessa chiave")
 	}
+	testo = testoCon(codiceDelLottoInviato(t, r2.corpo))
 	if r := b.vai("POST", percorsoStoricoLotto(l)+"/reinvia", modulo(b, "reinvio", k2, "via", "scegli"), nil); r.codice != 302 || r.location != buste.IndirizzoWaMe("", testo) {
 		t.Fatalf("scegli: %d %s", r.codice, r.location)
 	}
@@ -266,6 +282,19 @@ func TestReinvioLotto(t *testing.T) {
 	}
 	if n := contaRighe(t, d, `SELECT count(*) FROM messaggi_in_uscita WHERE indirizzo = 'contatto-scelto' AND busta_id IS NULL`); n != 1 {
 		t.Fatal("contatto scelto", n)
+	}
+	// Un tocco sul primo messaggio dopo il secondo reinvio: il suo codice non vale più, quindi niente WhatsApp con un
+	// link morto ma «Prepara di nuovo il messaggio» (giro di correzioni della 198), senza scrivere.
+	r = b.vai("POST", percorsoStoricoLotto(l)+"/reinvia", modulo(b, "reinvio", k, "via", "numero"), nil)
+	if r.codice != 200 || strings.Contains(r.location, "wa.me") {
+		t.Fatalf("tocco su un codice superato: %d %q", r.codice, r.location)
+	}
+	contiene(t, "superato", r.corpo, `<div role="alert" class="flash flash-errore">`+msgReinvioDaPreparare+`</div>`)
+	if r := json1("numero", k); r.codice != 200 || strings.Contains(r.corpo, "wa.me") {
+		t.Fatalf("tocco su un codice superato con JavaScript: %d %q", r.codice, r.corpo)
+	}
+	if c := conta(); c != "2/2" {
+		t.Fatalf("il tocco superato ha scritto: %s", c)
 	}
 	// La riaperta della pagina non ha più il testo.
 	nonContiene(t, "riaperta", b.vai("GET", percorsoStoricoLotto(l), nil, nil).corpo, "ready-lot-resend-message", "ready-lot-resend-pending")
@@ -281,7 +310,7 @@ func TestReinvioSenzaNumero(t *testing.T) {
 	eseguiSQL(t, d, `UPDATE oreficerie SET telefono = NULL WHERE id = 2`)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	r := b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil)
 	k := chiaveReinvio(t, r.corpo)
@@ -309,7 +338,7 @@ func TestReinvioRifiuti(t *testing.T) {
 	l := lottoConOreficeria(t, d)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	prepara := func(cosa, errore string, riquadro bool) {
 		t.Helper()
@@ -358,9 +387,9 @@ func TestReinvioSenzaIndirizzoPubblico(t *testing.T) {
 	l := lottoConOreficeria(t, d)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	contiene(t, "dettaglio", b.vai("GET", percorsoStoricoLotto(l), nil, nil).corpo,
-		`Link pubblico: <a id="ready-lot-history-link" href="/lotto/`+gettoneLotto093+`" class="lotto-link">/lotto/`+gettoneLotto093+`</a>`)
+		`<p id="ready-lot-history-link" class="sotto">Il link mandato all&#39;oreficeria vale fino al 29/01/2027 09:30.</p>`)
 	b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	r := b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil)
 	contiene(t, "senza indirizzo", r.corpo, `<div role="alert" class="flash flash-errore">Messaggio non inviato: manca «indirizzo_pubblico = https://host[:porta]» in `,
@@ -378,7 +407,7 @@ func TestReinvioToccoSenzaMessaggio(t *testing.T) {
 	l := lottoConOreficeria(t, d)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	k := chiaveReinvio(t, b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil).corpo)
 	senza := func(cosa string, br *browser, chiave string) {
@@ -513,7 +542,7 @@ func TestReinvioViaNonScegli(t *testing.T) {
 	l := lottoConOreficeria(t, d)
 	uno := prontaDelLotto(t, d, o, "", "Uno")
 	eseguiSQL(t, d, `UPDATE buste SET lotto_avviso_id = ? WHERE id = ?`, l, uno)
-	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', token = ? WHERE id = ?`, gettoneLotto093, l)
+	eseguiSQL(t, d, `UPDATE lotti_avviso SET inviato_il = '2026-10-31T08:30:00.000000Z', hash_token = gestrip_sha256_esadecimale(?) WHERE id = ?`, gettoneLotto093, l)
 	b.vai("GET", percorsoStoricoLotto(l), nil, nil)
 	for i, via := range []string{"", "strano"} {
 		k := chiaveReinvio(t, b.vai("POST", percorsoStoricoLotto(l)+"/prepara", modulo(b), nil).corpo)

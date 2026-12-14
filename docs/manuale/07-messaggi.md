@@ -32,15 +32,19 @@ Le schermate e gli esempi sono fatti con dati inventati: nomi, numeri, indirizzi
 Ogni busta ha un **link del cliente**, un indirizzo nella forma «…/r/…». Chi ha il link apre la pagina «La tua
 riparazione» senza accesso e senza password: per questo il link va dato solo al cliente.
 
-Il link nasce quando si salva la busta nuova, e vale **90 giorni**. Un link revocato o scaduto, o una busta che non ha
-ancora un link (per esempio una busta del programma di prima), ne riceve uno nuovo, di altri 90 giorni, al **prossimo
-invio**, per esempio un messaggio WhatsApp con «{link}» o l'email di pronta.
+Il link nasce quando si salva la busta nuova, e vale **90 giorni**. Un link scaduto, o una busta che non ha ancora un
+link (per esempio una busta del programma di prima), ne riceve uno nuovo, di altri 90 giorni, al **prossimo invio**,
+per esempio un messaggio WhatsApp con «{link}» o l'email di pronta. Lo stesso vale per il link spento da solo quando
+la busta passa a un'altra oreficeria (o torna al cliente diretto). Un link **revocato dal titolare** con «Revoca link»
+invece non rinasce da solo: lo rimette solo il titolare, con «Genera nuovo link» (più sotto).
 
 Nella scheda della busta, in fondo, la riga «🔗 Link cliente …» dice come sta il link:
 
 - «attivo fino al 05/02/2027», con il giorno in cui scade;
 - «non ancora emesso: nasce al primo invio»;
-- «revocato: al prossimo invio ne nasce uno nuovo»;
+- «revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link»;
+- «revocato: al prossimo invio ne nasce uno nuovo», per un link spento dal cambio di oreficeria o arrivato già
+  revocato dal programma di prima;
 - «scaduto: al prossimo invio ne nasce uno nuovo»;
 - «attivo fino al 05/02/2027, emesso prima dei link stabili: al prossimo invio ne nasce uno nuovo», per un link
   arrivato dal programma di prima: funziona fino a quel giorno, ma il prossimo invio ne crea uno nuovo.
@@ -52,7 +56,11 @@ riga dice «🔗 Link dell'oreficeria …»: il link è dell'oreficeria, non del
 Solo il titolare vede, accanto alla riga, il menu «⋯» con due comandi. Il dipendente vede solo la riga.
 
 - **«Revoca link»** (solo con un link attivo) chiede conferma e spegne il link: il cliente non apre più la pagina.
-  Se poi mandi alla busta un messaggio con il link, nasce un link nuovo.
+  Da quel momento i messaggi alla busta partono **senza link**, chiunque li mandi: al posto di «{link}» non c'è
+  niente, e chi manda l'avviso vede «Avviso senza link: link revocato dal titolare.». «Revoca link» chiude anche gli
+  avvisi email e Telegram del cliente: l'indirizzo email si toglie e le iscrizioni Telegram si spengono, quindi
+  l'email di pronta e le notifiche Telegram non partono più, finché il cliente non si iscrive di nuovo dalla pagina
+  con un link nuovo. Per ridare il link al cliente, il titolare tocca «Genera nuovo link».
 - **«Genera nuovo link»** chiede «Generare un nuovo link? Il link attuale smette di funzionare.» e crea un link
   nuovo. Il link nuovo si vede **una volta sola**, nel riquadro «Nuovo link cliente, mostrato una volta»: copialo
   subito se ti serve.
@@ -102,8 +110,9 @@ l'oreficeria, che vede le foto con «Orefice ✓» (capitolo 3, [Foto](03-foto.m
 Toccando una foto, la foto si apre a tutto schermo: «‹» e «›» passano alla foto prima e dopo, «← Indietro» torna
 alla pagina. Se nella scheda nascondi una foto al cliente, la foto sparisce subito anche dalla sua pagina.
 
-Le pagine pubbliche (la pagina del cliente, i vecchi link, la pagina dell'artigiano, la pagina del lotto) mostrano al
-massimo **600 foto al minuto** allo stesso indirizzo internet: molto più di quante ne servono a chi sfoglia la pagina.
+Le pagine pubbliche (la pagina del cliente, i vecchi link, la pagina dell'artigiano, la pagina del lotto) chiedono ai
+motori di ricerca di non metterle fra i risultati: anche se un link finisse in giro, Google e simili non lo mostrano.
+Mostrano al massimo **600 foto al minuto** allo stesso indirizzo internet: molto più di quante ne servono a chi sfoglia la pagina.
 Oltre, per quel minuto la foto non si vede e al suo posto c'è «Foto non disponibile»; basta aspettare un minuto.
 
 Nel registro attività una foto vista dalla pagina pubblica lascia **una riga ogni quarto d'ora** per chi la guarda (la

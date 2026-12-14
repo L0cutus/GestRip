@@ -272,6 +272,10 @@ var tabellaPermessi = []rigaPermesso{
 	// Azioni del titolare dentro pagine comuni.
 	{"evento revoke-link (RepairLive)", "POST /repairs/{id}/revoca-link", soloTitolare, "CLI-24", "Solo il titolare può revocare il link."},
 	{"evento regenerate-link (RepairLive)", "POST /repairs/{id}/nuovo-link", soloTitolare, "CLI-25", "Solo il titolare può generare un nuovo link."},
+	// Solo Go (slice 198): «Revoca il link» dell'artigiano (D-190) e «Spegni il link» del lotto (D-189), del titolare.
+	{"nessuna rotta (D-190: «Revoca il link» dell'artigiano)", "POST /repairs/{id}/revoca-link-artigiano", soloTitolare, "D-190", "Solo il titolare può revocare il link dell'artigiano."},
+	{"nessuna rotta (D-189: «Spegni il link» del lotto)", "POST /ready-lots/{id}/spegni-link", soloTitolare, "D-189", "Solo il titolare può spegnere il link del lotto."},
+	{"nessuna rotta (D-189: «Spegni il link» dallo storico)", "POST /ready-lots/history/{id}/spegni-link", soloTitolare, "D-189", "Solo il titolare può spegnere il link del lotto."},
 	{"evento training-exclude-customer (RepairLive)", "POST /repairs/{id}/escludi-raccolta", soloTitolare, "RIP-S-26", "Solo il titolare può escludere un cliente."},
 	{"evento trash (RepairLive)", "POST /repairs/{id}/cestino", personale, "RIP-S-49", ""},
 	// Il registro di emergenza in lettura (slice 180): live /emergenza e /emergenza/:id (EmergencyLive :index e :show) nella

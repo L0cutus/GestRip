@@ -14,11 +14,14 @@ import (
 // PublicLotController.show/2 e photo/2 dello standalone (go-baseline) con ReadyLots.get_public_lot/1,
 // public_members/1, close_if_complete/2, member/2 e RepairPhotos.first_visible_by_repair/2 e read_public_media/5.
 //
-// Il gettone è tutta l'autorizzazione: il lotto si cerca per **uguaglianza esatta** del gettone, solo inviato e con
-// l'accesso pubblico non spento (domanda G, Stefano 17/11/2026). Nessun controllo di lunghezza o di alfabeto oltre
-// «non vuoto»: i gettoni del Flask (secrets.token_urlsafe(24), 32 caratteri) arrivano intatti con l'import, e i
-// «disabled-import-…» hanno l'accesso spento. Un gettone sbagliato, un lotto non inviato o spento sono lo stesso
-// rifiuto (ErrLottoNonDisponibile), deciso qui prima che la pagina lo veda.
+// Il gettone è tutta l'autorizzazione: il lotto si cerca per **uguaglianza esatta** dell'impronta SHA-256 del gettone
+// (il lotto non tiene il codice in chiaro, slice 198, D-189), solo inviato e con l'accesso pubblico non spento
+// (domanda G, Stefano 17/11/2026). Nessun controllo di lunghezza o di alfabeto oltre «non vuoto»: i gettoni del Flask
+// (secrets.token_urlsafe(24), 32 caratteri) arrivano con l'import come impronta, e i «disabled-import-…» hanno
+// l'accesso spento. Solo nel Go (D-189) il link vale anche solo se il lotto non è chiuso, non è spento dal titolare e
+// l'ultimo invio o reinvio è di meno di 90 giorni fa (a 90 giorni esatti non vale più); un reinvio mette un codice
+// nuovo e quello di prima non trova più niente. Un gettone sbagliato, vecchio, un lotto non inviato, chiuso, spento o
+// scaduto sono lo stesso rifiuto (ErrLottoNonDisponibile), deciso qui prima che la pagina lo veda.
 //
 // Leggere la pagina chiude il lotto completo (ORE-15): la stessa scrittura condizionata della consegna
 // (chiudiLottoCompleto, slice 212), una volta sola, con le buste nel cestino che contano. È una scrittura su una GET,
@@ -110,16 +113,19 @@ func (p PaginaLottoPubblico) DaRitirare() int {
 	return n
 }
 
-// lottoPubblico è get_public_lot/1: id e oreficeria del lotto inviato e acceso con esattamente quel gettone; ok
-// falso per ogni altro caso, anche un gettone vuoto.
+// lottoPubblico è get_public_lot/1: id e oreficeria del lotto con il link acceso (LottoAvviso.StatoLink) e
+// l'impronta di esattamente quel gettone; ok falso per ogni altro caso, anche un gettone vuoto.
 func (b *Buste) lottoPubblico(ctx context.Context, gettone string) (id, oreficeria int64, nome string, aperto time.Time, ok bool, err error) {
 	if gettone == "" {
 		return 0, 0, "", time.Time{}, false, nil
 	}
 	var a string
+	limite := b.o.Adesso().UTC().Add(-DurataLinkLotto).Format(db.FormatoIstante)
 	err = b.d.Lettura.QueryRowContext(ctx, `SELECT l.id, l.oreficeria_id, o.nome, l.creato_il FROM lotti_avviso l
 		JOIN oreficerie o ON o.id = l.oreficeria_id
-		WHERE l.token = ? AND l.inviato_il IS NOT NULL AND l.accesso_pubblico_spento_il IS NULL`, gettone).Scan(&id, &oreficeria, &nome, &a)
+		WHERE l.hash_token = ? AND l.inviato_il IS NOT NULL AND l.accesso_pubblico_spento_il IS NULL
+		AND l.chiuso_il IS NULL AND l.link_spento_il IS NULL AND coalesce(l.link_inviato_il, l.inviato_il) > ?`,
+		db.ImprontaEsadecimale(gettone), limite).Scan(&id, &oreficeria, &nome, &a)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, 0, "", time.Time{}, false, nil
 	}
@@ -155,7 +161,12 @@ func (b *Buste) PaginaLottoPubblica(ctx context.Context, gettone string) (Pagina
 		return PaginaLottoPubblico{}, err
 	}
 	p.Completato = chiuso.Valid
+	// La pagina del «Lotto completato» è l'ultima che questo link apre (D-189: il lotto chiuso è spento): niente
+	// miniature, che il browser chiederebbe subito dopo e avrebbero il rifiuto (solo Go, slice 198).
 	for i := range p.Buste {
+		if p.Completato {
+			break
+		}
 		x := &p.Buste[i]
 		v, err := b.VisibiliPer(ctx, BustaDellaFoto{ID: x.ID, OreficeriaID: &oref}, PubblicoOreficeria)
 		if err != nil {

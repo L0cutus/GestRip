@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/L0cutus/gestrip/internal/db"
 )
 
 // Lo storico dei lotti inviati, il dettaglio e il reinvio (slice 093, ORE-11, ORE-12, ORE-13), come
@@ -79,7 +81,7 @@ func TestStoricoLottiCento(t *testing.T) {
 	var primo, ultimo int64
 	for i := 0; i < 101; i++ {
 		l := lottoDel(t, b, 2, istanteProva)
-		esegui(t, d, `UPDATE lotti_avviso SET token = ?, inviato_il = ? WHERE id = ?`, "gettone-cento-"+itoa(l), istanteProva, l)
+		esegui(t, d, `UPDATE lotti_avviso SET hash_token = gestrip_sha256_esadecimale(?), inviato_il = ? WHERE id = ?`, "gettone-cento-"+itoa(l), istanteProva, l)
 		if i == 0 {
 			primo = l
 		}
@@ -220,7 +222,7 @@ func TestPreparaReinvioRifiuti(t *testing.T) {
 		if _, err := b.PreparaReinvio(ctx, k.lotto, basePubblicaProva); !errors.Is(err, k.err) {
 			t.Fatalf("prepara %d: %v, atteso %v", k.lotto, err, k.err)
 		}
-		if _, err := b.RegistraReinvio(ctx, k.lotto, "Testo", false, chi); !errors.Is(err, k.err) {
+		if _, err := b.RegistraReinvio(ctx, k.lotto, reinvioProva("Testo"), false, chi); !errors.Is(err, k.err) {
 			t.Fatalf("registra %d: %v, atteso %v", k.lotto, err, k.err)
 		}
 	}
@@ -253,21 +255,26 @@ func TestPreparaReinvioRifiuti(t *testing.T) {
 // La registrazione del reinvio (il tocco su «Apri WhatsApp» o «👥 Scegli contatto»): una riga WhatsApp «accepted»
 // all'oreficeria senza busta, con il testo dato e il numero dell'oreficeria (o «contatto scelto» col tocco su «Scegli
 // contatto» o senza un numero), outgoing.handed_off e ready_lot.resent con le buste e la riga, nella stessa
-// transazione e con l'utente. Il lotto (gettone, invio, aggiornamento) e gli avvisi delle buste non cambiano. Il
-// dominio registra ogni volta che lo si chiama: il «una volta per preparazione» è della pagina.
+// transazione e con l'utente. Il lotto prende l'impronta del codice nuovo preparato e l'istante del reinvio (D-189);
+// la data del primo invio e gli avvisi delle buste non cambiano. Il dominio registra ogni volta che lo si chiama: il
+// «una volta per preparazione» è della pagina. Un reinvio che non viene da PreparaReinvio (senza codice) non scrive.
 func TestRegistraReinvio(t *testing.T) {
-	b, d, _ := prova(t)
+	b, d, o := prova(t)
 	uno, due := prontaPerLotto(t, b, ""), prontaPerLotto(t, b, "")
 	l := lottoInviatoProva(t, b, uno, due)
-	lotto := valore(t, d, `SELECT token || '|' || inviato_il || '|' || aggiornato_il || '|' || coalesce(chiuso_il, '-') FROM lotti_avviso WHERE id = ?`, l)
+	inviato := valore(t, d, `SELECT inviato_il FROM lotti_avviso WHERE id = ?`, l)
 	avvisi := valore(t, d, `SELECT group_concat(id || ':' || avviso_pronta_il || ':' || aggiornato_il) FROM buste`)
 	righe := conta(t, d, `SELECT count(*) FROM messaggi_in_uscita`)
-	mid, err := b.RegistraReinvio(ctx, l, "Testo del reinvio", false, chi)
+	if _, err := b.RegistraReinvio(ctx, l, ReinvioLotto{Messaggio: "Senza codice"}, false, chi); !errors.Is(err, errReinvioSenzaCodice) {
+		t.Fatalf("senza codice: %v", err)
+	}
+	o.Sposta(time.Hour)
+	mid, err := b.RegistraReinvio(ctx, l, reinvioProva("Testo del reinvio"), false, chi)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v := valore(t, d, `SELECT coalesce(busta_id, 0) || '|' || canale || '|' || destinatario || '|' || indirizzo || '|' || testo || '|' || stato || '|' ||
-		tentativi || '|' || accettato_il FROM messaggi_in_uscita WHERE id = ?`, mid); v != "0|whatsapp|oreficeria|+390490000000|Testo del reinvio|accepted|1|"+istanteProva {
+		tentativi || '|' || accettato_il FROM messaggi_in_uscita WHERE id = ?`, mid); v != "0|whatsapp|oreficeria|+390490000000|Testo del reinvio|accepted|1|"+o.Adesso().UTC().Format(db.FormatoIstante) {
 		t.Fatalf("riga: %v", v)
 	}
 	if conta(t, d, `SELECT count(*) FROM messaggi_in_uscita`) != righe+1 {
@@ -285,14 +292,15 @@ func TestRegistraReinvio(t *testing.T) {
 	if v := valore(t, d, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`); v != "ready_lot.resent" {
 		t.Fatalf("ultima riga: %v", v)
 	}
-	if v := valore(t, d, `SELECT token || '|' || inviato_il || '|' || aggiornato_il || '|' || coalesce(chiuso_il, '-') FROM lotti_avviso WHERE id = ?`, l); v != lotto {
-		t.Fatalf("lotto cambiato: %v", v)
+	ora := o.Adesso().UTC().Format(db.FormatoIstante)
+	if v := valore(t, d, `SELECT hash_token || '|' || inviato_il || '|' || link_inviato_il || '|' || aggiornato_il || '|' || coalesce(chiuso_il, '-') FROM lotti_avviso WHERE id = ?`, l); v != db.ImprontaEsadecimale(codiceReinvioProva)+"|"+inviato.(string)+"|"+ora+"|"+ora+"|-" {
+		t.Fatalf("lotto: %v", v)
 	}
 	if v := valore(t, d, `SELECT group_concat(id || ':' || avviso_pronta_il || ':' || aggiornato_il) FROM buste`); v != avvisi {
 		t.Fatalf("avvisi cambiati: %v", v)
 	}
 	// «👥 Scegli contatto»: il contatto scelto sul telefono, anche con un numero.
-	mid2, err := b.RegistraReinvio(ctx, l, "Altro testo", true, chi)
+	mid2, err := b.RegistraReinvio(ctx, l, reinvioProva("Altro testo"), true, chi)
 	if err != nil || mid2 == mid {
 		t.Fatal(err)
 	}
@@ -301,7 +309,7 @@ func TestRegistraReinvio(t *testing.T) {
 	}
 	// Senza numero: contatto scelto anche da «Apri WhatsApp».
 	esegui(t, d, `UPDATE oreficerie SET telefono = NULL WHERE id = 2`)
-	mid3, err := b.RegistraReinvio(ctx, l, "Terzo", false, chi)
+	mid3, err := b.RegistraReinvio(ctx, l, reinvioProva("Terzo"), false, chi)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,4 +322,12 @@ func TestRegistraReinvio(t *testing.T) {
 	if strings.Contains(valore(t, d, `SELECT group_concat(testo, '|') FROM messaggi_in_uscita WHERE busta_id IS NULL`).(string), "Dettagli") {
 		t.Fatal("il testo non è quello dato")
 	}
+}
+
+// codiceReinvioProva è il codice del link nuovo dei reinvii costruiti a mano nei test.
+const codiceReinvioProva = "codice-del-reinvio-di-prova"
+
+// reinvioProva è un reinvio preparato con il testo dato e codiceReinvioProva, come lo darebbe PreparaReinvio.
+func reinvioProva(testo string) ReinvioLotto {
+	return ReinvioLotto{Messaggio: testo, codice: codiceReinvioProva}
 }

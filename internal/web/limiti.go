@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -246,4 +247,36 @@ func msgTroppi(attesa time.Duration) string {
 		return "Troppi tentativi, riprova fra 1 minuto."
 	}
 	return fmt.Sprintf("Troppi tentativi, riprova fra %d minuti.", minuti)
+}
+
+// robotsLinkPubblici è l'X-Robots-Tag delle pagine dei link pubblici (slice 198, solo Go): come quelle
+// dell'artigiano e delle vendite.
+const robotsLinkPubblici = "noindex, nofollow"
+
+// prefissiNoindex sono i primi segmenti dei link pubblici che nello standalone non hanno X-Robots-Tag e nel Go sì
+// (slice 198): /r/ (la busta del cliente), /stato/ (i vecchi link del Flask e le conferme email) e /lotto/ (il
+// lotto delle oreficerie). Come per l'artigiano e le vendite, solo le pagine (anche il 404 e i redirect), non le foto
+// (un segmento «foto»): un'immagine ha le intestazioni dei media.
+var prefissiNoindex = map[string]bool{"r": true, "stato": true, "lotto": true}
+
+// conNoindex è prima con X-Robots-Tag «noindex, nofollow» sulle risposte dei prefissiNoindex, messo prima di ogni
+// altra cosa (anche del limite: il 404 di un indirizzo bloccato è identico a quello di un token che non c'è). I
+// segmenti si leggono decodificati, come il mux (famigliaDiRichiesta).
+func conNoindex(prima filtro) filtro {
+	return func(w http.ResponseWriter, r *http.Request, avanti http.HandlerFunc) {
+		var s []string
+		for _, x := range strings.Split(r.URL.EscapedPath(), "/") {
+			if x == "" {
+				continue
+			}
+			if d, err := url.PathUnescape(x); err == nil {
+				x = d
+			}
+			s = append(s, x)
+		}
+		if len(s) > 0 && prefissiNoindex[s[0]] && !slices.Contains(s[1:], "foto") {
+			w.Header().Set("X-Robots-Tag", robotsLinkPubblici)
+		}
+		prima(w, r, avanti)
+	}
 }

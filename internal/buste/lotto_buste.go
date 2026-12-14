@@ -35,18 +35,69 @@ import (
 // il codice normalizzato (D-64 della 055d), fra più buste la più recente. L'id si legge com'è (Integer.parse/1).
 
 // LottoAvviso è un lotto con la sua oreficeria (fetch_lot/1). Inviato e Chiuso sono nil finché non lo sono;
-// AccessoSpento: il link storico non riattivato all'importazione (public_access_disabled_at).
+// AccessoSpento: il link storico non riattivato all'importazione (public_access_disabled_at). Il codice del link non
+// c'è: il lotto ne tiene solo l'impronta (slice 198, D-189). LinkInviato è l'ultimo invio o reinvio del codice di
+// adesso (nil per un lotto non inviato), LinkSpento lo «Spegni il link» del titolare.
 type LottoAvviso struct {
 	ID            int64
 	OreficeriaID  int64
 	Oreficeria    string
 	Telefono      string // il telefono dell'oreficeria com'è scritto ("" se manca)
-	Gettone       string
 	Aperto        time.Time
 	Inviato       *time.Time
 	Chiuso        *time.Time
 	AccessoSpento bool
+	LinkInviato   *time.Time
+	LinkSpento    *time.Time
 }
+
+// DurataLinkLotto è quanto vale il link di un lotto dall'ultimo invio o reinvio (D-189).
+const DurataLinkLotto = 90 * 24 * time.Hour
+
+// StatoLinkLotto è che cosa vale il link /lotto/ di un lotto (D-189).
+type StatoLinkLotto int
+
+const (
+	LinkLottoNonInviato   StatoLinkLotto = iota // il lotto non è ancora partito: nessun link fuori
+	LinkLottoAcceso                             // l'oreficeria lo apre
+	LinkLottoScaduto                            // 90 giorni dall'ultimo invio: un reinvio ne manda uno nuovo
+	LinkLottoCompletato                         // il lotto è chiuso (tutte le buste ritirate)
+	LinkLottoSpento                             // spento dal titolare
+	LinkLottoSpentoImport                       // il link storico non riattivato all'importazione
+)
+
+// ScadenzaLink è quando smette di valere il link mandato per ultimo: nil per un lotto non inviato.
+func (l LottoAvviso) ScadenzaLink() *time.Time {
+	if l.LinkInviato == nil {
+		return nil
+	}
+	t := l.LinkInviato.Add(DurataLinkLotto)
+	return &t
+}
+
+// StatoLink è lo stato del link adesso, con lo stesso ordine della query della pagina pubblica (lottoPubblico): lo
+// spegnimento dell'import, la chiusura, lo spegnimento del titolare, poi la scadenza (vale finché la scadenza è dopo
+// adesso: a 90 giorni esatti è scaduto).
+func (l LottoAvviso) StatoLink(adesso time.Time) StatoLinkLotto {
+	scade := l.ScadenzaLink()
+	switch {
+	case l.Inviato == nil:
+		return LinkLottoNonInviato
+	case l.AccessoSpento:
+		return LinkLottoSpentoImport
+	case l.Chiuso != nil:
+		return LinkLottoCompletato
+	case l.LinkSpento != nil:
+		return LinkLottoSpento
+	case scade == nil || !scade.After(adesso):
+		return LinkLottoScaduto
+	}
+	return LinkLottoAcceso
+}
+
+// Spegnibile dice se «Spegni il link» ha senso: un lotto inviato, non chiuso e non già spento (anche scaduto: spento,
+// non si reinvia più). È Reinviabile.
+func (l LottoAvviso) Spegnibile() bool { return l.Reinviabile() }
 
 // Modificabile è ReadyLot.open?/1: né inviato né chiuso.
 func (l LottoAvviso) Modificabile() bool { return l.Inviato == nil && l.Chiuso == nil }

@@ -122,7 +122,13 @@ func TestPaginaStatiDelLink(t *testing.T) {
 	eseguiSQL(t, d, `UPDATE buste SET token_pubblico_scade_il = '2027-07-15T22:30:00.000000Z', token_pubblico_revocato_il = '2026-10-30T09:00:00.000000Z' WHERE id = ?`, id)
 	r = b.vai("GET", percorsoScheda(id), nil, nil)
 	if s := statoLink(t, r.corpo); s != "🔗 Link cliente revocato: al prossimo invio ne nasce uno nuovo" {
-		t.Errorf("revocato: %q", s)
+		t.Errorf("revocato (cambio di controparte o import): %q", s)
+	}
+	// D-191: revocato da «Revoca link» del titolare (la colonna a 1, solo Go).
+	eseguiSQL(t, d, `UPDATE buste SET token_pubblico_revocato_dal_titolare = 1 WHERE id = ?`, id)
+	r = b.vai("GET", percorsoScheda(id), nil, nil)
+	if s := statoLink(t, r.corpo); s != "🔗 Link cliente revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link" {
+		t.Errorf("revocato dal titolare: %q", s)
 	}
 	nonContiene(t, "revocato", r.corpo, `id="repair-public-link-revoke"`)
 
@@ -179,7 +185,7 @@ func TestPaginaRevocaLink(t *testing.T) {
 	}
 	r := b.vai("GET", percorsoScheda(id), nil, nil)
 	contiene(t, "revocato", r.corpo, `<div role="status" class="flash flash-info">Link cliente revocato.</div>`,
-		"🔗 Link cliente revocato: al prossimo invio ne nasce uno nuovo", `id="repair-public-link-regenerate"`)
+		"🔗 Link cliente revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link", `id="repair-public-link-regenerate"`)
 	nonContiene(t, "revocato", r.corpo, `id="repair-public-link-revoke"`)
 	if tokenDi(t, d, id) != "" {
 		t.Error("token rimasto")
@@ -331,7 +337,7 @@ func TestPaginaLinkStorico(t *testing.T) {
 	contiene(t, "con il codice", r.corpo, `data-confirm="`+confermaRevocaCodice+`">Revoca link`)
 	nonContiene(t, "con il codice", r.corpo, "link storico revocato")
 	postLink(b, azioneRevoca(conCodice))
-	if s := statoLink(t, b.vai("GET", percorsoScheda(conCodice), nil, nil).corpo); s != "🔗 Link cliente revocato: al prossimo invio ne nasce uno nuovo<span> · link storico revocato</span>" {
+	if s := statoLink(t, b.vai("GET", percorsoScheda(conCodice), nil, nil).corpo); s != "🔗 Link cliente revocato dal titolare: gli avvisi partono senza link finché il titolare non genera un nuovo link<span> · link storico revocato</span>" {
 		t.Errorf("dopo la revoca: %q", s)
 	}
 
