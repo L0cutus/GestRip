@@ -53,13 +53,13 @@ func valoriCSV(x RigaSalvata) []string {
 		strconv.Itoa(x.Anno),
 		DataCSV(x.Il),
 		OraCSV(x.Il),
-		x.Descrizione,
+		testoCSV(x.Descrizione),
 		Importo(x.Lordo),
 		strconv.Itoa(x.Aliquota),
 		Importo(x.Imponibile),
 		Importo(x.IVA),
-		x.Pagamento,
-		cliente,
+		testoCSV(x.Pagamento),
+		testoCSV(cliente),
 		busta,
 		storno,
 		IstanteCSV(x.Il),
@@ -75,6 +75,25 @@ func rigaCSV(b *strings.Builder, campi []string) {
 		b.WriteString(campoCSV(c))
 	}
 	b.WriteString("\r\n")
+}
+
+// testoCSV protegge una cella di testo (descrizione, pagamento, cliente) dalle formule dei fogli di calcolo (slice 200,
+// solo Go: lo standalone la scrive com'è). Una cella che comincia con «=», «+», «-» o «@», anche dopo spazi, tab, \r o
+// \n iniziali, o che comincia con un tab o un \r, Excel e LibreOffice la leggono come formula (o la puliscono in modo
+// che lo diventi): prende davanti l'apostrofo «'», il segno con cui il foglio di calcolo dice «questo è testo», e la
+// cella resta leggibile da una persona. Solo le celle di testo: i numeri li scrive il programma (Importo, con il «-»
+// degli storni) e non cambiano mai. Le virgolette, se servono, le mette dopo campoCSV.
+func testoCSV(s string) string {
+	if s == "" {
+		return s
+	}
+	if s[0] == '\t' || s[0] == '\r' {
+		return "'" + s
+	}
+	if t := strings.TrimLeft(s, " \t\r\n"); t != "" && strings.ContainsRune("=+-@", rune(t[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // campoCSV è csv_field/1: tra virgolette, con quelle interne raddoppiate, solo se il campo contiene «;», «"», \r o \n.

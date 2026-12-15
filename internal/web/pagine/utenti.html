@@ -35,7 +35,7 @@
 <td>{{if .Attivo}}<form id="user-{{.ID}}-role-form" action="/settings/utenti/{{.ID}}/ruolo" method="post">
 <input name="_csrf_token" type="hidden" value="{{$token}}">{{if $aperti}}
 <input name="disattivati" type="hidden" value="1">{{end}}
-<select id="user-{{.ID}}-role" name="ruolo" onchange="this.form.requestSubmit()">
+<select id="user-{{.ID}}-role" name="ruolo" data-invia-al-cambio>
 <option value="titolare"{{if eq .Ruolo "titolare"}} selected{{end}}>Titolare</option>
 <option value="dipendente"{{if eq .Ruolo "dipendente"}} selected{{end}}>Staff</option>
 </select>
@@ -47,10 +47,10 @@
 <input name="disattivati" type="hidden" value="1">{{end}}
 <button id="user-{{.ID}}-reissue">Nuovo link</button>
 </form>
-{{end}}{{if .Attivo}}<form action="/settings/utenti/{{.ID}}/disattiva" method="post" onsubmit="return confirm('Disattivare questo utente?')">
+{{end}}{{if .Attivo}}<form action="/settings/utenti/{{.ID}}/disattiva" method="post">
 <input name="_csrf_token" type="hidden" value="{{$token}}">{{if $aperti}}
 <input name="disattivati" type="hidden" value="1">{{end}}
-<button id="user-{{.ID}}-deactivate">Disattiva</button>
+<button id="user-{{.ID}}-deactivate" data-confirm="Disattivare questo utente?">Disattiva</button>
 </form>{{end}}</td>
 </tr>
 {{end}}</tbody>

@@ -1106,6 +1106,12 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 			fmt.Sprintf("D-189 lotti-reinvio[%d] dettaglio.frase=Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp./%s", p,
 				"Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp."))
 	}
+	// D-194 (slice 200): «Nessuna» cifratura verso un server esterno, sul PC (lo standalone salva, il Go rifiuta).
+	deviazioniAttese = append(deviazioniAttese,
+		"D-194 provider-posta[0] chiaro.stato=Configurato/Non configurato",
+		"D-194 provider-posta[0] chiaro.messaggio=Provider salvato./(nessuno)",
+		"D-194 provider-posta[0] chiaro.errori.security=(nessuno)/«Nessuna» vale solo per un server su questo PC (localhost): per un server esterno scegli STARTTLS o TLS diretto.",
+		"D-194 provider-posta[0] registro.outgoing-provider-configured=4/3")
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}

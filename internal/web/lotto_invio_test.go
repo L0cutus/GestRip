@@ -291,7 +291,9 @@ func TestRifiutoDellInvioRileggeIlLotto(t *testing.T) {
 }
 
 // reCodiceLotto è il link di un lotto nella risposta dell'invio: 32 caratteri url-safe (D-189: nasce all'invio).
-var reCodiceLotto = regexp.MustCompile(`/lotto/([A-Za-z0-9_-]{32})\b`)
+// Niente \b in fondo: un codice che finisce con «-» non ha un confine di parola davanti a uno spazio (test instabile
+// della 198, ~1 volta su 27).
+var reCodiceLotto = regexp.MustCompile(`/lotto/([A-Za-z0-9_-]{32})(?:[^A-Za-z0-9_-]|$)`)
 
 // codiceDelLottoInviato è il codice del link che la risposta dell'invio mostra: il lotto ne tiene solo l'impronta.
 func codiceDelLottoInviato(t *testing.T, corpo string) string {

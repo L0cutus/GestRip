@@ -1,4 +1,4 @@
-# CI su GitHub: build senza CGO, vet, staticcheck, errcheck, test, copertura dell'inventario, segreti.
+# CI su GitHub: build senza CGO, vet, staticcheck, errcheck, test, copertura dell'inventario, segreti, vulnerabilità note.
 # La copertura legge l'elenco pubblico docs/inventario-elenco.tsv: l'inventario completo è privato
 # (PIANO §8.3, A2). Azioni fissate per hash di commit.
 name: ci
@@ -54,3 +54,20 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c
           tar xzf gl.tgz gitleaks
           ./gitleaks git --redact --no-banner --exit-code 1 .
+  # Librerie e Go con vulnerabilità note (slice 200, D-196, D-205): govulncheck a versione fissata, scaricato con `go run` dal
+  # proxy con l'impronta del checksum database (non tocca go.mod). Un job a sé, senza nascondere l'esito dei test.
+  # Esce con 3 quando una vulnerabilità tocca codice che il programma chiama davvero. Per ora non blocca
+  # (continue-on-error, D-205): diventa bloccante dopo la slice che porta Go a 1.27.5 e x/crypto a 0.56.0.
+  vulnerabilita:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      CGO_ENABLED: "0"
+      GOFLAGS: "-trimpath -tags=nodynamic"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: govulncheck 1.11.0
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags nodynamic ./...

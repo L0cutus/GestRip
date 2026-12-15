@@ -200,6 +200,9 @@ func TestSMTPUsabileSecondaSerratura(t *testing.T) {
 	for _, sic := range []string{SicurezzaStartTLS, SicurezzaTLS, SicurezzaNessuna} {
 		c := buona
 		c.Sicurezza = sic
+		if sic == SicurezzaNessuna {
+			c.Server = "localhost" // in chiaro solo verso questo PC (D-194): verso fuori lo prova posta_in_chiaro_test.go
+		}
 		if !c.Usabile() {
 			t.Errorf("sicurezza %q non usabile", sic)
 		}

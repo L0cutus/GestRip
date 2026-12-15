@@ -139,7 +139,7 @@ func TestMicrofonoNelloScript(t *testing.T) {
 		`"⚠ Trascrizione non disponibile, scrivi a mano e premi Estrai."`,
 		"if (!window.isSecureContext)", "if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)",
 		"if (avvio) return", "avvio = pulsante", "navigator.mediaDevices.getUserMedia({audio: true})",
-		"new ContestoAudio()", "registerProcessor(", "new AudioWorkletNode(", `channelCount: 1, channelCountMode: "explicit"`,
+		"new ContestoAudio()", "contesto.audioWorklet.addModule(PERCORSO_PROCESSORE)", "new AudioWorkletNode(", `channelCount: 1, channelCountMode: "explicit"`,
 		"new Ricampionatore(contesto.sampleRate)", "this.passo = da / FREQUENZA",
 		`scrivi(0, "RIFF")`, "vista.setUint32(4, 36 + dati, true)", `scrivi(8, "WAVE")`, `scrivi(12, "fmt ")`,
 		"vista.setUint32(16, 16, true)", "vista.setUint16(20, 1, true)", "vista.setUint16(22, 1, true)",

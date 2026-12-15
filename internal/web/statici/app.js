@@ -92,6 +92,21 @@ document.addEventListener("click", event => {
   if (campo) campo.value = "1"
 })
 
+// Le mani che nello standalone sono attributi on…= della pagina e nel Go stanno qui (slice 200: la Content-Security-Policy
+// non lascia eseguire script scritti dentro le pagine): il ruolo di un utente che si manda da solo al cambio
+// (onchange="this.form.requestSubmit()" della pagina utenti) e «←» dell'anteprima del cliente (onclick="history.back()").
+// La conferma di «Disattiva» è un data-confirm, sopra.
+document.addEventListener("change", event => {
+  const el = event.target.closest && event.target.closest("[data-invia-al-cambio]")
+  if (el && el.form) el.form.requestSubmit()
+})
+document.addEventListener("click", event => {
+  const el = event.target.closest && event.target.closest("[data-indietro]")
+  if (!el) return
+  event.preventDefault()
+  history.back()
+})
+
 // Il pannello del QR (slice 054, D-70): la conferma di «#qr-btn-avanza» (data-qr-chiedi) si apre al
 // posto dei pulsanti, senza passare dal server, come la conferma in posto dello standalone
 // (#qr-action-confirm con «Sì» e «Annulla»): «Sì» manda il modulo con conferma=1, «Annulla» torna ai
@@ -261,33 +276,10 @@ document.addEventListener("click", event => {
   const IN_ASCOLTO = "🔴 Sto ascoltando… (tocca per fermare)"
   const NON_DISPONIBILE = "⚠ Trascrizione non disponibile, scrivi a mano e premi Estrai."
   const PROCESSORE = "gestrip-registratore"
-  // Il processore dell'AudioWorklet: copia il canale (uno solo: il nodo mescola gli altri) a pezzi di 4096 campioni
-  // e li passa alla pagina; al messaggio «ferma» manda il pezzo a metà e poi null, e smette.
-  const CODICE_PROCESSORE = `class Registratore extends AudioWorkletProcessor {
-  constructor() {
-    super()
-    this.pezzo = new Float32Array(4096)
-    this.n = 0
-    this.finito = false
-    this.port.onmessage = () => { this.manda(); this.port.postMessage(null); this.finito = true }
-  }
-  manda() {
-    if (this.n === 0) return
-    const p = this.pezzo.slice(0, this.n)
-    this.port.postMessage(p, [p.buffer])
-    this.n = 0
-  }
-  process(ingressi) {
-    if (this.finito) return false
-    const canale = ingressi[0] && ingressi[0][0]
-    if (canale) for (let i = 0; i < canale.length; i++) {
-      this.pezzo[this.n++] = canale[i]
-      if (this.n === this.pezzo.length) this.manda()
-    }
-    return true
-  }
-}
-registerProcessor("${PROCESSORE}", Registratore)`
+  // Il processore dell'AudioWorklet (processore-audio.js, un asset come jsQR: con la Content-Security-Policy della slice
+  // 200, script-src 'self', un modulo da un blob: non partirebbe): copia il canale a pezzi di 4096 campioni e li passa
+  // alla pagina; al messaggio «ferma» manda il pezzo a metà e poi null, e smette. Si registra con il nome PROCESSORE.
+  const PERCORSO_PROCESSORE = "__PROCESSORE__"
 
   // Ricampionatore porta i campioni (da -1 a 1) dalla frequenza del contesto audio a FREQUENZA, a pezzi: ogni
   // campione d'uscita è la media di quelli d'ingresso che cadono nel suo intervallo (un filtro a scatola, che toglie
@@ -409,12 +401,7 @@ registerProcessor("${PROCESSORE}", Registratore)`
       // Il contesto audio della registrazione, solo dentro il tocco (quello del suono del lettore QR è un altro).
       const ContestoAudio = window.AudioContext || window.webkitAudioContext
       contesto = new ContestoAudio()
-      const indirizzo = URL.createObjectURL(new Blob([CODICE_PROCESSORE], {type: "text/javascript"}))
-      try {
-        await contesto.audioWorklet.addModule(indirizzo)
-      } finally {
-        URL.revokeObjectURL(indirizzo)
-      }
+      await contesto.audioWorklet.addModule(PERCORSO_PROCESSORE)
       const nodo = new AudioWorkletNode(contesto, PROCESSORE,
         {numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit", channelInterpretation: "speakers"})
       const ricampionatore = new Ricampionatore(contesto.sampleRate)

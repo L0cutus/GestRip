@@ -49,12 +49,14 @@ var chiaviCampi = map[string]string{campoServer: chiaveServer, campoPorta: chiav
 // I testi degli errori dei campi: quelli del catalogo it dello standalone (priv/gettext/it/errors.po) e i
 // due scritti a mano in validate_credentials/1.
 const (
-	msgNonValido       = "Valore non valido."                                        // is invalid
-	msgFormato         = "Formato non valido."                                       // has invalid format
-	msgMaggioreDiZero  = "Deve essere maggiore di 0."                                // must be greater than %{number}
-	msgAlMassimoPorta  = "Al massimo 65535."                                         // must be less than or equal to %{number}
-	msgPasswordUtente  = "serve una password per questo utente"                      // validate_credentials/1
-	msgPasswordChiaro  = "le credenziali non viaggiano su una connessione in chiaro" // validate_credentials/1
+	msgNonValido      = "Valore non valido."                                        // is invalid
+	msgFormato        = "Formato non valido."                                       // has invalid format
+	msgMaggioreDiZero = "Deve essere maggiore di 0."                                // must be greater than %{number}
+	msgAlMassimoPorta = "Al massimo 65535."                                         // must be less than or equal to %{number}
+	msgPasswordUtente = "serve una password per questo utente"                      // validate_credentials/1
+	msgPasswordChiaro = "le credenziali non viaggiano su una connessione in chiaro" // validate_credentials/1
+	// msgChiaroFuori è il rifiuto della sicurezza «Nessuna» verso un server che non è questo PC (D-194, solo Go).
+	msgChiaroFuori     = "«Nessuna» vale solo per un server su questo PC (localhost): per un server esterno scegli STARTTLS o TLS diretto."
 	portaMassima       = 65535
 	oggettoProvaEmail  = "GestRip — prova del provider di posta"
 	testoProvaEmail    = "Messaggio di prova inviato dalla tua installazione GestRip.\n\nSe lo stai leggendo, l'account SMTP configurato funziona.\nNessun cliente e nessuna oreficeria ha ricevuto questo messaggio."
@@ -117,8 +119,11 @@ type RigaCoda struct {
 type PaginaSMTP struct {
 	Valori                               map[string]string
 	PasswordSalvata, Configurata, Accesa bool
-	InCoda, Accettati, Falliti           int
-	Recenti, InSospeso                   []RigaCoda
+	// InChiaroFuori: la configurazione salvata manda senza cifratura a un server che non è questo PC (D-194): gli
+	// invii sono fermi e la pagina lo dice in rosso.
+	InChiaroFuori              bool
+	InCoda, Accettati, Falliti int
+	Recenti, InSospeso         []RigaCoda
 }
 
 // EsitoAMano è com'è andato un messaggio mandato a mano: il suo canale (email, o Telegram dalla 071), lo
@@ -319,6 +324,11 @@ func (c *Coda) SalvaSMTP(ctx context.Context, m ModuloSMTP, a audit.Contesto) (*
 	if presente(campoPassword) && uguali(dopo.testi[campoSicurezza], ptr(SicurezzaNessuna)) {
 		sbaglia(campoPassword, msgPasswordChiaro)
 	}
+	// D-194 (slice 200, solo Go): «nessuna» solo verso questo PC, sui valori finali come validate_credentials/1, così
+	// anche una configurazione importata così non si risalva (nemmeno cambiando un altro campo) finché non si corregge.
+	if configDa(dopo).InChiaroFuori() {
+		sbaglia(campoSicurezza, msgChiaroFuori)
+	}
 	if len(errori) > 0 {
 		return rifiutoSMTP(errori, param, prima), nil
 	}
@@ -452,7 +462,8 @@ func (c *Coda) PaginaSMTP(ctx context.Context) (PaginaSMTP, error) {
 	if err != nil {
 		return PaginaSMTP{}, err
 	}
-	p := PaginaSMTP{Valori: valoriDelModulo(attuali(cfg)), PasswordSalvata: cfg.Password.Presente(), Configurata: cfg.Usabile(), Accesa: accesa}
+	p := PaginaSMTP{Valori: valoriDelModulo(attuali(cfg)), PasswordSalvata: cfg.Password.Presente(), Configurata: cfg.Usabile(), Accesa: accesa,
+		InChiaroFuori: cfg.InChiaroFuori()}
 	// counts_by_status/0: solo le righe della coda (email e Telegram).
 	rr, err := c.d.Lettura.QueryContext(ctx, `SELECT stato, count(*) FROM messaggi_in_uscita WHERE canale IN ('email', 'telegram') GROUP BY stato`)
 	if err != nil {

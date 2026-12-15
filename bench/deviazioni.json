@@ -4839,5 +4839,270 @@
     "standalone": "Stesso link del lotto, messaggio nuovo. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
     "go": "Messaggio nuovo con un link nuovo, che vale 90 giorni: quando apri WhatsApp il link mandato prima smette di valere. Prepararlo non lo registra: finisce tra gli invii solo quando apri WhatsApp.",
     "motivo": "D-189 (Stefano, 14/12/2026, slice 198): a ogni reinvio il codice del lotto è nuovo e il vecchio smette di valere; il riquadro del Go lo dice, lo standalone reinvia lo stesso link"
+  },
+  {
+    "id": "D-194",
+    "livello": "browser",
+    "scenario": "provider-posta",
+    "passo": 0,
+    "campo": "chiaro.stato",
+    "standalone": "Configurato",
+    "go": "Non configurato",
+    "motivo": "D-194 (Stefano, 14/12/2026, slice 200): la sicurezza «Nessuna» vale solo verso un server su questo PC; verso un server esterno il Go rifiuta il salvataggio con l'errore sotto «Sicurezza», lo standalone salva"
+  },
+  {
+    "id": "D-194",
+    "livello": "browser",
+    "scenario": "provider-posta",
+    "passo": 0,
+    "campo": "chiaro.messaggio",
+    "standalone": "Provider salvato.",
+    "go": "(nessuno)",
+    "motivo": "D-194 (Stefano, 14/12/2026, slice 200): la sicurezza «Nessuna» vale solo verso un server su questo PC; verso un server esterno il Go rifiuta il salvataggio con l'errore sotto «Sicurezza», lo standalone salva"
+  },
+  {
+    "id": "D-194",
+    "livello": "browser",
+    "scenario": "provider-posta",
+    "passo": 0,
+    "campo": "chiaro.errori.security",
+    "standalone": "(nessuno)",
+    "go": "«Nessuna» vale solo per un server su questo PC (localhost): per un server esterno scegli STARTTLS o TLS diretto.",
+    "motivo": "D-194 (Stefano, 14/12/2026, slice 200): la sicurezza «Nessuna» vale solo verso un server su questo PC; verso un server esterno il Go rifiuta il salvataggio con l'errore sotto «Sicurezza», lo standalone salva"
+  },
+  {
+    "id": "D-194",
+    "livello": "browser",
+    "scenario": "provider-posta",
+    "passo": 0,
+    "campo": "registro.outgoing-provider-configured",
+    "standalone": "4",
+    "go": "3",
+    "motivo": "D-194 (Stefano, 14/12/2026, slice 200): la sicurezza «Nessuna» vale solo verso un server su questo PC; verso un server esterno il Go rifiuta il salvataggio con l'errore sotto «Sicurezza», lo standalone salva (una riga outgoing.provider_configured in più nello standalone)"
+  },
+  {
+    "id": "D-195",
+    "scenario": "codici-storici-freno",
+    "passo": 6,
+    "campo": "codice",
+    "standalone": "410",
+    "go": "404",
+    "motivo": "D-195 (14/12/2026, slice 200): i vecchi link /stato?pw= della app Flask restano validi ma con un freno per busta: dopo 5 codici sbagliati in un'ora i codici di quella busta sono fermi per un'ora e anche il codice giusto ha la risposta di uno sbagliato (404 «Riparazione non disponibile»); lo standalone apre sempre (qui la busta revocata 3/26: 410 «Link non più attivo»)"
+  },
+  {
+    "id": "D-195",
+    "scenario": "codici-storici-freno",
+    "passo": 6,
+    "campo": "testo:Link non più attivo",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-195 (14/12/2026, slice 200): i vecchi link /stato?pw= della app Flask restano validi ma con un freno per busta: dopo 5 codici sbagliati in un'ora i codici di quella busta sono fermi per un'ora e anche il codice giusto ha la risposta di uno sbagliato (404 «Riparazione non disponibile»); lo standalone apre sempre (qui la busta revocata 3/26: 410 «Link non più attivo»)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 20,
+    "campo": "attributo:signature-pad-frame:style",
+    "standalone": "height:45vh; min-height:14rem;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 20,
+    "campo": "attributo:signature-pad:style",
+    "standalone": "width:100%; height:100%; touch-action:none;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 20,
+    "campo": "attributo:signature-collected-by:style",
+    "standalone": "min-height:44px; font-size:16px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 20,
+    "campo": "attributo:signature-save:style",
+    "standalone": "min-height:48px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 22,
+    "campo": "attributo:signature-pad-frame:style",
+    "standalone": "height:45vh; min-height:14rem;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 22,
+    "campo": "attributo:signature-pad:style",
+    "standalone": "width:100%; height:100%; touch-action:none;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 22,
+    "campo": "attributo:signature-collected-by:style",
+    "standalone": "min-height:44px; font-size:16px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 22,
+    "campo": "attributo:signature-save:style",
+    "standalone": "min-height:48px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 26,
+    "campo": "attributo:signature-pad-frame:style",
+    "standalone": "height:45vh; min-height:14rem;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 26,
+    "campo": "attributo:signature-pad:style",
+    "standalone": "width:100%; height:100%; touch-action:none;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 26,
+    "campo": "attributo:signature-collected-by:style",
+    "standalone": "min-height:44px; font-size:16px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 26,
+    "campo": "attributo:signature-save:style",
+    "standalone": "min-height:48px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 52,
+    "campo": "attributo:signature-pad-frame:style",
+    "standalone": "height:45vh; min-height:14rem;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 52,
+    "campo": "attributo:signature-pad:style",
+    "standalone": "width:100%; height:100%; touch-action:none;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 52,
+    "campo": "attributo:signature-collected-by:style",
+    "standalone": "min-height:44px; font-size:16px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "firma",
+    "passo": 52,
+    "campo": "attributo:signature-save:style",
+    "standalone": "min-height:48px;",
+    "go": "(senza attributo)",
+    "motivo": "D-205 (slice 200, giro 200a): con la Content-Security-Policy le misure fisse della pagina della firma non stanno più negli attributi style ma nelle classi firma-… di app.css, con gli stessi valori (TestFirmaSenzaStiliNegliAttributi)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "guscio-titolare",
+    "passo": 0,
+    "campo": "testo:/sw.js",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia eseguire script scritti nella pagina, così la registrazione del worker («/sw.js») e lo script delle tavolozze («data-tema») stanno negli asset pwa.js e tema.js (atteso_go: la pagina li carica)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "guscio-titolare",
+    "passo": 2,
+    "campo": "testo:/sw.js",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia eseguire script scritti nella pagina, così la registrazione del worker («/sw.js») e lo script delle tavolozze («data-tema») stanno negli asset pwa.js e tema.js (atteso_go: la pagina li carica)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "guscio-titolare",
+    "passo": 2,
+    "campo": "testo:data-tema",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia eseguire script scritti nella pagina, così la registrazione del worker («/sw.js») e lo script delle tavolozze («data-tema») stanno negli asset pwa.js e tema.js (atteso_go: la pagina li carica)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "guscio-titolare",
+    "passo": 3,
+    "campo": "testo:/sw.js",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia eseguire script scritti nella pagina, così la registrazione del worker («/sw.js») e lo script delle tavolozze («data-tema») stanno negli asset pwa.js e tema.js (atteso_go: la pagina li carica)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "guscio-titolare",
+    "passo": 3,
+    "campo": "testo:data-tema",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia eseguire script scritti nella pagina, così la registrazione del worker («/sw.js») e lo script delle tavolozze («data-tema») stanno negli asset pwa.js e tema.js (atteso_go: la pagina li carica)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "portale-privacy",
+    "passo": 8,
+    "campo": "testo:@page { size: A4; margin: 10mm; }",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia applicare un <style> scritto nella pagina, così la stampa dell'informativa (@page, @media print) sta nell'asset privacy.css (atteso_go: la pagina lo collega)"
+  },
+  {
+    "id": "D-205",
+    "scenario": "portale-privacy",
+    "passo": 8,
+    "campo": "testo:@media print",
+    "standalone": "presente",
+    "go": "assente",
+    "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia applicare un <style> scritto nella pagina, così la stampa dell'informativa (@page, @media print) sta nell'asset privacy.css (atteso_go: la pagina lo collega)"
   }
 ]

@@ -174,9 +174,10 @@ func TestSalvaSMTPRifiuti(t *testing.T) {
 		{"mittente lungo", con(moduloValido(), "from_address", lungo(243)+"@example.com"), "from_address", []string{"Troppo lungo (massimo 254 caratteri)."}},
 		{"nome lungo", con(moduloValido(), "from_name", strings.Repeat("è", 201)), "from_name", []string{"Troppo lungo (massimo 200 caratteri)."}},
 		{"utente senza password", con(moduloValido(), "password", ""), "password", []string{"serve una password per questo utente"}},
-		{"password in chiaro", con(moduloValido(), "security", "none"), "password", []string{"le credenziali non viaggiano su una connessione in chiaro"}},
+		// Verso questo PC: «Nessuna» si può (D-194), resta la regola delle credenziali dello standalone.
+		{"password in chiaro", con(moduloValido(), "host", "localhost", "security", "none"), "password", []string{"le credenziali non viaggiano su una connessione in chiaro"}},
 		// Gli errori di un campo, il più recente prima (come changeset.errors).
-		{"password lunga in chiaro", con(moduloValido(), "security", "none", "password", lungo(256)), "password",
+		{"password lunga in chiaro", con(moduloValido(), "host", "localhost", "security", "none", "password", lungo(256)), "password",
 			[]string{"le credenziali non viaggiano su una connessione in chiaro", "Troppo lungo (massimo 255 caratteri)."}},
 	}
 	for _, k := range casi {
@@ -660,7 +661,7 @@ func TestMessaggioDiProvaRifiutato(t *testing.T) {
 	// Un provider email che non sa mandare a mano: niente prova.
 	d, o := apriDB(t)
 	c2 := Nuova(d, o, map[string]Provider{CanaleEmail: providerSoloCoda{}})
-	if _, err := c2.SalvaSMTP(ctx, ModuloSMTP{"host": "smtp.example.invalid", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
+	if _, err := c2.SalvaSMTP(ctx, ModuloSMTP{"host": "localhost", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c2.MandaProva(ctx, contesto); !errors.Is(err, ErrNonConfigurato) {
@@ -699,7 +700,7 @@ func TestMandaInSospesoUnaVolta(t *testing.T) {
 	p := &providerLento{}
 	c := Nuova(d, o, map[string]Provider{CanaleEmail: p})
 	ctx := context.Background()
-	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "smtp.example.invalid", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
+	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "localhost", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
 		t.Fatal(err)
 	}
 	inserisciRighe(t, c)

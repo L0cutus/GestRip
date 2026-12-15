@@ -103,7 +103,7 @@ func rispostaJSON(t *testing.T, cosa string, r risposta, codice int, corpo strin
 		// no-store: le risposte con l'accesso (D-192, slice 199).
 		"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Location": "",
 		"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin",
-		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';",
+		"Content-Security-Policy": cspStandalone,
 	} {
 		if g := r.h.Get(k); g != v {
 			t.Errorf("%s: %s = %q, atteso %q", cosa, k, g, v)

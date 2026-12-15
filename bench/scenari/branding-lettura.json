@@ -21,14 +21,16 @@
       "atteso": {
         "codice": "200",
         "intestazione:cache-control": "public, max-age=300, must-revalidate",
-        "presenza:set-cookie": "assente",
-        "presenza:x-content-type-options": "assente"
+        "presenza:set-cookie": "assente"
       },
       "atteso_dati": {
         "sintetici-import": {
           "dimensioni": "320x200",
           "intestazione:content-type": "image/jpeg; charset=utf-8"
         }
+      },
+      "atteso_go": {
+        "presenza:x-content-type-options": "presente"
       }
     },
     {
@@ -47,14 +49,16 @@
       "atteso": {
         "codice": "200",
         "intestazione:cache-control": "public, max-age=300, must-revalidate",
-        "presenza:set-cookie": "assente",
-        "presenza:x-content-type-options": "assente"
+        "presenza:set-cookie": "assente"
       },
       "atteso_dati": {
         "sintetici-import": {
           "dimensioni": "320x200",
           "intestazione:content-type": "image/jpeg; charset=utf-8"
         }
+      },
+      "atteso_go": {
+        "presenza:x-content-type-options": "presente"
       }
     },
     {
@@ -74,9 +78,11 @@
         "codice": "200",
         "intestazione:cache-control": "public, max-age=300, must-revalidate",
         "presenza:set-cookie": "assente",
-        "presenza:x-content-type-options": "assente",
         "dimensioni": "192x192",
         "intestazione:content-type": "image/png; charset=utf-8"
+      },
+      "atteso_go": {
+        "presenza:x-content-type-options": "presente"
       }
     },
     {
@@ -96,9 +102,11 @@
         "codice": "200",
         "intestazione:cache-control": "public, max-age=300, must-revalidate",
         "presenza:set-cookie": "assente",
-        "presenza:x-content-type-options": "assente",
         "dimensioni": "512x512",
         "intestazione:content-type": "image/png; charset=utf-8"
+      },
+      "atteso_go": {
+        "presenza:x-content-type-options": "presente"
       }
     }
   ]

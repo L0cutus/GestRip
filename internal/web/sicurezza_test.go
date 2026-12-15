@@ -210,10 +210,23 @@ var rotteSenzaPagina = []string{"GET /healthz", "GET /manifest.webmanifest", "GE
 // intestazioniPagina sono quelle di put_secure_browser_headers (Phoenix 1.8.13), misurate sullo
 // standalone (slice 006): nessuna CSP propria oltre questa.
 var intestazioniPagina = map[string]string{
-	"Content-Security-Policy":           "base-uri 'self'; frame-ancestors 'self';",
+	"Content-Security-Policy":           cspPagine,
 	"Referrer-Policy":                   "strict-origin-when-cross-origin",
 	"X-Content-Type-Options":            "nosniff",
 	"X-Permitted-Cross-Domain-Policies": "none",
+}
+
+// ovunque è l'intestazione di intestazioniPagina che il Go mette su ogni risposta, pagina o no (slice 200: nosniff anche
+// su logo, icone, asset, worker e 404; lo standalone solo sulle pagine).
+const ovunque = "X-Content-Type-Options"
+
+// cspPer è la CSP attesa su una risposta che passa da Pagina (giro 200a): quella del Go sulle risposte HTML, quella
+// dello standalone sulle altre (PDF, JSON, testo, redirect senza corpo).
+func cspPer(r risposta) string {
+	if strings.HasPrefix(r.h.Get("Content-Type"), "text/html") {
+		return cspPagine
+	}
+	return cspStandalone
 }
 
 // intestazioniMai sono intestazioni di sicurezza che lo standalone non manda su nessuna risposta
@@ -256,13 +269,16 @@ func TestIntestazioniDiSicurezzaSuOgniRotta(t *testing.T) {
 			pagina := !slices.Contains(rotteSenzaPagina, rd.pattern)
 			for k, v := range intestazioniPagina {
 				got := r.h.Values(k)
+				if k == "Content-Security-Policy" {
+					v = cspPer(r)
+				}
 				if k == "Referrer-Policy" && (rd.pattern == rottaFoto || rd.pattern == rottaFirmaPNG || rd.pattern == rottaAnteprima || rd.pattern == rottaFotoVendita || rd.pattern == rottaDocumentoVendita || rd.pattern == patternCSVEmergenza || rd.pattern == patternRicevutaEmergenza || rd.pattern == patternRiepilogoEmergenza || rd.pattern == patternPacchettoEmergenza) && r.codice != http.StatusFound {
 					v = "no-referrer" // RepairPhotoController.show/2, SalePhotoController.show/2, DeliverySignatureController.show/2, preview/2, SaleDocumentController.create/2 ed EmergencyDocumentController (headers/1) la riscrivono, anche sul rifiuto
 				}
 				switch {
-				case pagina && (len(got) != 1 || got[0] != v):
+				case (pagina || k == ovunque) && (len(got) != 1 || got[0] != v):
 					t.Errorf("%s (%d): %s = %q, atteso %q", rd.pattern, r.codice, k, got, v)
-				case !pagina && len(got) != 0:
+				case !pagina && k != ovunque && len(got) != 0:
 					t.Errorf("%s (%d): %s = %q su una rotta fuori da :browser", rd.pattern, r.codice, k, got)
 				}
 			}
@@ -375,13 +391,16 @@ func TestIntestazioniDiSicurezzaFacciaPubblica(t *testing.T) {
 		}
 		for k, v := range intestazioniPagina {
 			got := r.h.Values(k)
+			if k == "Content-Security-Policy" {
+				v = cspPer(r)
+			}
 			if k == "Referrer-Policy" && r.h.Get("Cache-Control") == "no-store" && pagina {
 				v = "no-referrer" // il rifiuto delle rotte pubbliche (RifiutoPubblico)
 			}
 			switch {
-			case pagina && (len(got) != 1 || got[0] != v):
+			case (pagina || k == ovunque) && (len(got) != 1 || got[0] != v):
 				t.Errorf("%s (%d): %s = %q, atteso %q", nome, r.codice, k, got, v)
-			case !pagina && len(got) != 0:
+			case !pagina && k != ovunque && len(got) != 0:
 				t.Errorf("%s (%d): %s = %q fuori da :browser", nome, r.codice, k, got)
 			}
 		}

@@ -320,7 +320,7 @@ func TestProvaProviderPosta(t *testing.T) {
 	if p.quante() != 0 {
 		t.Fatal("prova senza configurazione")
 	}
-	postaProva(b, "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
+	postaProva(b, "smtp[host]", "localhost", "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
 	c := prova()
 	contiene(t, "spenta", c, `<div role="status" class="flash flash-info">Messaggio di prova accettato da Posta SMTP: guarda se è arrivato nella casella del mittente.</div>`,
 		`<span id="smtp-switch-state" class="badge">Spento</span>`, "<p>La coda è vuota.</p>")
@@ -360,7 +360,7 @@ func TestProvaProviderPostaErrore(t *testing.T) {
 	var reg bytes.Buffer
 	h, d, _, p := facciaConProvider(t, &reg)
 	b := titolareNeiProvider(t, h)
-	postaProva(b, "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
+	postaProva(b, "smtp[host]", "localhost", "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
 	eseguiSQL(t, d, `DROP TABLE segreti_provider`)
 	if r := b.vai("POST", "/settings/providers/prova", soloToken(b), nil); !redirectA(r, "/settings/providers") {
 		t.Fatalf("prova %d", r.codice)
@@ -559,4 +559,38 @@ func TestMandaAdessoRifiutato(t *testing.T) {
 	b.vai("POST", "/settings/providers/sospese/5/manda", soloToken(b), nil)
 	contiene(t, "fallita", b.vai("GET", "/settings/providers", nil, nil).corpo,
 		`<div role="alert" class="flash flash-errore">Email non partita (smtp:550): segnata come fallita.</div>`)
+}
+
+// inventario: ADM-09
+// La posta senza cifratura verso un server esterno (D-194, slice 200, solo Go): la pagina non la salva (l'errore sotto
+// «Sicurezza»); una configurazione così arrivata dall'import, anche con l'invio acceso, si vede in rosso al posto di
+// «acceso ma non configurato» e l'accensione è rifiutata. Corretta, la riga rossa sparisce.
+func TestPostaInChiaroVersoFuori(t *testing.T) {
+	h, d, _, p := facciaConProvider(t, nil)
+	b := titolareNeiProvider(t, h)
+	r := postaProva(b, "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
+	contiene(t, "rifiuto", r.corpo, `<span id="smtp-state" class="badge">Non configurato</span>`,
+		`<option value="none" selected>Nessuna (relay locale, senza credenziali)</option>`+"\n"+`</select>`+"\n"+
+			`<p class="field-error">«Nessuna» vale solo per un server su questo PC (localhost): per un server esterno scegli STARTTLS o TLS diretto.</p>`)
+	if n := contaRighe(t, d, `SELECT count(*) FROM impostazioni WHERE chiave LIKE 'outgoing.%'`); n != 0 {
+		t.Errorf("salvato: %d", n)
+	}
+	rossa := `<p id="smtp-plaintext" role="alert" class="flash flash-errore">Posta senza cifratura verso un server esterno: nessuna email parte. Quelle già in coda aspettano; quelle nuove non vengono create (come con l&#39;invio spento) finché non scegli STARTTLS o TLS diretto (o un server su questo PC) e salvi.</p>`
+	nonContiene(t, "vuota", b.vai("GET", "/settings/providers", nil, nil).corpo, "smtp-plaintext")
+	// Come dall'import: server esterno, «none», invio acceso.
+	eseguiSQL(t, d, `INSERT INTO impostazioni (chiave, valore, aggiornata_il) VALUES ('outgoing.smtp.host', 'smtp.example.invalid', '2026-11-11T09:00:00.000000Z'),
+		('outgoing.smtp.security', 'none', '2026-11-11T09:00:00.000000Z'), ('outgoing.smtp.from_address', 'negozio@example.invalid', '2026-11-11T09:00:00.000000Z'),
+		('canale_email_acceso', '1', '2026-11-11T09:00:00.000000Z')`)
+	c := b.vai("GET", "/settings/providers", nil, nil).corpo
+	contiene(t, "importata", c, rossa, `<span id="smtp-state" class="badge">Non configurato</span>`)
+	nonContiene(t, "importata", c, "smtp-switch-unusable")
+	if r := b.vai("POST", "/settings/providers/prova", soloToken(b), nil); !redirectA(r, "/settings/providers") || p.quante() != 0 {
+		t.Errorf("prova %d, invii %d", r.codice, p.quante())
+	}
+	if r := postaProva(b, "smtp[security]", "starttls"); !redirectA(r, "/settings/providers") {
+		t.Fatalf("correzione %d", r.codice)
+	}
+	c = b.vai("GET", "/settings/providers", nil, nil).corpo
+	contiene(t, "corretta", c, `<span id="smtp-state" class="badge badge-ok">Configurato</span>`)
+	nonContiene(t, "corretta", c, "smtp-plaintext")
 }

@@ -129,6 +129,20 @@ func (recuperoFinto) AccountDel(context.Context, string) (string, bool, error) {
 func (recuperoFinto) Reimposta(context.Context, string, string, string, string) error {
 	return accounts.ErrLinkNonValido
 }
+func (recuperoFinto) PasswordSbagliata(context.Context, string, string) {}
+
+// recuperoContaErrori registra le chiamate di PasswordSbagliata («email|ip»).
+type recuperoContaErrori struct {
+	recuperoFinto
+	mu       sync.Mutex
+	chiamate []string
+}
+
+func (r *recuperoContaErrori) PasswordSbagliata(_ context.Context, email, ip string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.chiamate = append(r.chiamate, email+"|"+ip)
+}
 
 func (u *utentiFinti) RegistraAccesso(context.Context, int64) error {
 	u.mu.Lock()
@@ -291,7 +305,7 @@ func TestPaginaLogin(t *testing.T) {
 			t.Errorf("la pagina non contiene %q", s)
 		}
 	}
-	for k, v := range map[string]string{"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff"} {
+	for k, v := range map[string]string{"Content-Security-Policy": cspPagine, "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff"} {
 		if r.h.Get(k) != v {
 			t.Errorf("%s = %q", k, r.h.Get(k))
 		}

@@ -68,6 +68,12 @@ func controllaImmagine(t *testing.T, cosa string, r risposta, tipo string, attes
 		t.Errorf("%s: %d %q %q, %d byte (attesi %d)", cosa, r.codice, r.h.Get("Content-Type"), r.h.Get("Cache-Control"), len(r.corpo), len(attesi))
 	}
 	for k := range intestazioniPagina {
+		if k == ovunque {
+			if r.h.Get(k) != "nosniff" {
+				t.Errorf("%s: %s = %q", cosa, k, r.h.Get(k))
+			}
+			continue
+		}
 		if r.h.Get(k) != "" {
 			t.Errorf("%s: %s = %q fuori da :browser", cosa, k, r.h.Get(k))
 		}

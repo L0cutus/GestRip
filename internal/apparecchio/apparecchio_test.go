@@ -200,3 +200,62 @@ func TestSidecar(t *testing.T) {
 		}
 	}
 }
+
+// Il file della configurazione del PC non si legge se altri possono scriverlo (slice 200, solo Go), come i segreti
+// (segreti.LeggiFile): chi può cambiarlo sceglie gli indirizzi su cui nascono i link e i programmi dei sidecar. Il
+// gruppo o gli altri con il permesso di scrittura, un link al posto del file o un file che non è regolare fermano la
+// lettura con un errore che dice cosa correggere; leggibile da tutti va bene (non è un segreto). Un file che manca
+// resta una configurazione vuota.
+func TestPermessiDelFile(t *testing.T) {
+	testo := "indirizzo_interno = https://negozio.esempio.ts.net\n"
+	for _, perm := range []os.FileMode{0o600, 0o640, 0o644, 0o444, 0o400} {
+		p := scrivi(t, testo)
+		if err := os.Chmod(p, perm); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := Leggi(p); err != nil || c.IndirizzoInterno != "https://negozio.esempio.ts.net" {
+			t.Errorf("%04o: %+v %v", perm, c, err)
+		}
+	}
+	for _, perm := range []os.FileMode{0o660, 0o664, 0o606, 0o666, 0o620, 0o602, 0o777} {
+		p := scrivi(t, testo)
+		if err := os.Chmod(p, perm); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Leggi(p)
+		if err == nil || c.IndirizzoInterno != "" || !strings.Contains(err.Error(), "scriverlo") || !strings.Contains(err.Error(), p) {
+			t.Errorf("%04o: %+v %v", perm, c, err)
+		}
+	}
+	vero := scrivi(t, testo)
+	link := filepath.Join(t.TempDir(), "link.conf")
+	if err := os.Symlink(vero, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Leggi(link); err == nil || !strings.Contains(err.Error(), "non un link") {
+		t.Errorf("un link al posto del file: %v", err)
+	}
+	// Un errore che non è il link (qui: la cartella non si attraversa) dice l'errore vero, non «link» (giro 200a).
+	if os.Geteuid() != 0 {
+		chiusa := t.TempDir()
+		dentro := filepath.Join(chiusa, "apparecchio.conf")
+		if err := os.WriteFile(dentro, []byte(testo), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(chiusa, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(chiusa, 0o700) })
+		_, err := Leggi(dentro)
+		if err == nil || strings.Contains(err.Error(), "link") || !strings.Contains(err.Error(), "permission denied") {
+			t.Errorf("permesso negato: %v", err)
+		}
+	}
+	// Una cartella si ferma al controllo del file regolare, con il suo messaggio (prove di mutazione della slice 200).
+	if _, err := Leggi(t.TempDir()); err == nil || !strings.Contains(err.Error(), "deve essere un file regolare") {
+		t.Errorf("una cartella: %v", err)
+	}
+	if c, err := Leggi(filepath.Join(t.TempDir(), "manca.conf")); err != nil || c.IndirizzoInterno != "" {
+		t.Errorf("file che manca: %+v %v", c, err)
+	}
+}

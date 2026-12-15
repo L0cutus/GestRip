@@ -238,6 +238,9 @@
         "conteggio:onclick": "0",
         "conteggio:window.print": "0",
         "conteggio:rel=\"manifest\"": "0"
+      },
+      "atteso_go": {
+        "testo:/assets/privacy-": "presente"
       }
     },
     {

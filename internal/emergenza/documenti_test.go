@@ -140,3 +140,42 @@ func TestNomeEDescrizionePacchetto(t *testing.T) {
 		t.Errorf("DescrizioneCSV = %q", DescrizioneCSV)
 	}
 }
+
+// inventario: EME-18
+// Le celle di testo (descrizione, pagamento, cliente) che Excel o LibreOffice leggerebbero come formula (slice 200,
+// solo Go): una che comincia con «=», «+», «-» o «@», anche dopo spazi, tab, \r o \n iniziali, o che comincia con un
+// tab o un \r, prende davanti un apostrofo «'» (il segno che il foglio di calcolo usa per «questo è testo»), prima delle
+// virgolette. I numeri scritti dal programma (importi negativi degli storni compresi) non cambiano mai, e una cella che
+// ha quei segni solo dopo il primo carattere nemmeno.
+func TestCSVSenzaFormule(t *testing.T) {
+	casi := []struct{ in, out string }{
+		{"=1+1", "'=1+1"},
+		{"+39 333", "'+39 333"},
+		{"-sconto", "'-sconto"},
+		{"@SOMMA(A1)", "'@SOMMA(A1)"},
+		{"  =HYPERLINK(\"x\")", "\"'  =HYPERLINK(\"\"x\"\")\""},
+		{"\t=1", "'\t=1"},
+		{"\r=1", "\"'\r=1\""},
+		{"\n-1", "\"'\n-1\""},
+		{"\tcon tab", "'\tcon tab"},
+		{"\rcon CR", "\"'\rcon CR\""},
+		{"=a;b", "\"'=a;b\""},
+		{"Anello 1-2", "Anello 1-2"},
+		{" spazi ", " spazi "},
+		{"", ""},
+		{"'già", "'già"},
+	}
+	for _, k := range casi {
+		r := RigaSalvata{ID: 1, Numero: 1, Anno: 2026, Descrizione: k.in, Lordo: -1220, Aliquota: 22, Imponibile: -1000, IVA: -220,
+			Pagamento: "contanti", Cliente: ptr(k.in), Il: time.Date(2026, 7, 15, 10, 5, 9, 0, time.UTC)}
+		atteso := intestazioneCSVAttesa + "1;2026;2026-07-15;12:05:09;" + k.out + ";-12.20;22;-10.00;-2.20;contanti;" + k.out +
+			";;;2026-07-15 12:05:09\r\n"
+		if got := string(CSV([]RigaSalvata{r})); got != atteso {
+			t.Errorf("%q:\n%q\natteso:\n%q", k.in, got, atteso)
+		}
+	}
+	r := RigaSalvata{ID: 1, Numero: 1, Anno: 2026, Descrizione: "x", Pagamento: "-pos", Il: time.Date(2026, 7, 15, 10, 5, 9, 0, time.UTC)}
+	if got := string(CSV([]RigaSalvata{r})); !strings.Contains(got, ";'-pos;") {
+		t.Errorf("pagamento: %q", got)
+	}
+}

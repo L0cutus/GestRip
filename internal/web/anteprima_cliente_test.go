@@ -367,7 +367,7 @@ func TestAnteprimaClienteSenzaMessaggiDelPersonale(t *testing.T) {
 		"app-mobile-navigation", "theme-picker", "photo-queue")
 	contiene(t, "anteprima", r.corpo, "<title>GestRip</title>",
 		`<a href="/" id="fab-home" class="gs-fab gs-fab-right" title="Lista riparazioni" aria-label="Lista riparazioni">`,
-		`<button type="button" id="fab-back" class="gs-fab gs-fab-left" onclick="history.back()" title="Indietro" aria-label="Indietro">`,
+		`<button type="button" id="fab-back" class="gs-fab gs-fab-left" data-indietro title="Indietro" aria-label="Indietro">`,
 		`<a id="public-privacy-link" href="`+indirizzoPubblicoProva+`/privacy">Informativa privacy</a>`)
 	r = b.vai("GET", "/", nil, nil)
 	nonContiene(t, "home dopo l'anteprima", r.corpo, "Riparazione non trovata.")

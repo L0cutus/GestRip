@@ -325,7 +325,7 @@ func TestProviderOgniModuloConCSRF(t *testing.T) {
 	inviaETorna(t, b, "/settings/providers/telegram", moduloTelegram(b))
 	controlla("in sospeso", 12)
 	eseguiSQL(t, d, `DELETE FROM messaggi_in_uscita WHERE stato = 'queued'`)
-	postaProva(b, "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
+	postaProva(b, "smtp[host]", "localhost", "smtp[security]", "none", "smtp[username]", "", "smtp[password]", "")
 	inviaETorna(t, b, "/settings/providers/accensione", soloToken(b, "acceso", "1"))
 	inviaETorna(t, b, "/settings/providers/accensione-telegram", soloToken(b, "acceso", "1"))
 	inviaETorna(t, b, "/settings/providers/notifiche-clienti", soloToken(b, "enabled", "true"))

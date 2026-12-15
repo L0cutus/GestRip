@@ -113,7 +113,7 @@ func famigliaDiSegmenti(s []string) (famiglia, bool) {
 func RifiutoPubblico(w http.ResponseWriter, r *http.Request, testo string, robots bool) {
 	k := w.Header()
 	k.Set("Cache-Control", "no-store")
-	k.Set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'self';")
+	k.Set("Content-Security-Policy", cspStandalone) // testo semplice, non una pagina (giro 200a)
 	k.Set("Referrer-Policy", "no-referrer")
 	k.Set("X-Content-Type-Options", "nosniff")
 	k.Set("X-Permitted-Cross-Domain-Policies", "none")

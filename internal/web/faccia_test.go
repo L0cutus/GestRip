@@ -61,10 +61,14 @@ func TestNonTrovataComeLoStandalone(t *testing.T) {
 			if got := r.Header.Get("Strict-Transport-Security"); got != "max-age=31536000" {
 				t.Errorf("%s %s %s: hsts %q", nome, c.metodo, c.percorso, got)
 			}
-			for _, k := range []string{"Allow", "X-Content-Type-Options", "Content-Security-Policy", "Set-Cookie", "Location"} {
+			for _, k := range []string{"Allow", "Content-Security-Policy", "Set-Cookie", "Location"} {
 				if r.Header.Get(k) != "" {
 					t.Errorf("%s %s %s: %s presente nel 404", nome, c.metodo, c.percorso, k)
 				}
+			}
+			// nosniff anche sul 404 (slice 200, solo Go: lo standalone non lo mette).
+			if got := r.Header.Values("X-Content-Type-Options"); len(got) != 1 || got[0] != "nosniff" {
+				t.Errorf("%s %s %s: nosniff %q", nome, c.metodo, c.percorso, got)
 			}
 		}
 	}
@@ -202,14 +206,14 @@ func TestFormatoErrore(t *testing.T) {
 
 // inventario: ACC-18
 // Le intestazioni di sicurezza delle pagine sono quelle di put_secure_browser_headers dello
-// standalone (Phoenix 1.8.13), misurate su /login: nessuna CSP propria oltre questa. Su ogni
-// rotta: TestIntestazioniDiSicurezzaSuOgniRotta.
+// standalone (Phoenix 1.8.13), misurate su /login, tranne la CSP: dalla slice 200 è cspPagine, solo script e stili del
+// programma (TestPoliticaDelBrowser). Su ogni rotta: TestIntestazioniDiSicurezzaSuOgniRotta.
 func TestIntestazioniPagina(t *testing.T) {
 	rec := httptest.NewRecorder()
-	Pagina(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("x")) })).
+	Pagina(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("<!DOCTYPE html>x")) })).
 		ServeHTTP(rec, httptest.NewRequest("GET", "/login", nil))
 	attese := map[string]string{
-		"Content-Security-Policy":           "base-uri 'self'; frame-ancestors 'self';",
+		"Content-Security-Policy":           cspPagine,
 		"Referrer-Policy":                   "strict-origin-when-cross-origin",
 		"X-Content-Type-Options":            "nosniff",
 		"X-Permitted-Cross-Domain-Policies": "none",
@@ -218,9 +222,6 @@ func TestIntestazioniPagina(t *testing.T) {
 		if got := rec.Header().Values(k); len(got) != 1 || got[0] != v {
 			t.Errorf("%s = %q, atteso %q", k, got, v)
 		}
-	}
-	if strings.Contains(rec.Header().Get("Content-Security-Policy"), "script-src") {
-		t.Error("CSP più stretta di quella dello standalone")
 	}
 }
 

@@ -1,33 +1,4 @@
-{{define "privacy"}}{{template "testa" .}}{{with .Dati}}<style>
-  .solo-print { display: none; }
-  @media print {
-    @page { size: A4; margin: 10mm; }
-    body { visibility: hidden; background: #fff; }
-    /* La pagina resta nel flusso sotto l'informativa isolata: nessuna altezza sua, o aggiunge un foglio. */
-    main { min-height: 0 !important; padding: 0 !important; background: #fff !important; }
-    #informativa-print, #informativa-print * { visibility: visible; }
-    #informativa-print { position: absolute; left: 0; top: 0; width: 100%;
-                         font-size: 8pt; line-height: 1.15; }
-    #informativa-print .privacy-card { box-shadow: none; border: none; max-width: none;
-                                       margin: 0; padding: 0; }
-    /* Il ritmo dello schermo è in rem; sulla carta si stringe perché l'informativa stia su un foglio. */
-    #informativa-print h1 { font-size: 14pt; margin: 0 100px 3pt 0; }
-    #informativa-print h2 { font-size: 9.5pt; margin: 4pt 0 1pt; }
-    #informativa-print p { margin: 0 0 2pt; }
-    #informativa-print #privacy-updated { margin-top: 4pt; padding-top: 2pt; }
-    /* Il QR è fuori dal flusso in alto a destra: l'intestazione gli resta lontana. */
-    #informativa-print #privacy-titolare { margin: 6pt 100px 4pt 0; }
-    /* La sua didascalia scende sotto l'intestazione: anche il primo titolo e il suo paragrafo restano lontani. */
-    #informativa-print #privacy-titolare ~ h2:first-of-type,
-    #informativa-print #privacy-titolare ~ h2:first-of-type + p { margin-right: 100px; }
-    .no-print { display: none !important; }
-    /* QR fuori dal flusso, in alto a destra: non può mai spingere l'informativa su un secondo foglio. */
-    .solo-print { display: block !important; position: absolute; top: 0; right: 0;
-                  width: 96px; margin: 0; text-align: center; }
-    .solo-print img { width: 84px !important; height: 84px !important; }
-    .solo-print small { font-size: 7pt; }
-  }
-</style>
+{{define "privacy"}}{{template "testa" .}}{{with .Dati}}<link rel="stylesheet" href="{{asset "privacy.css"}}">
 {{/* privacy_html/show.html.heex dello standalone (go-baseline, CLI-54), testo compreso: l'intestazione
 del titolare dal profilo (PrivacyHTML: ragione sociale, poi nome, poi «Il negozio»; P.IVA, sede e contatti
 solo se ci sono), i paragrafi, la data di aggiornamento e il QR dell'indirizzo pubblico configurato. Il

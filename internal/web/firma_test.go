@@ -135,8 +135,8 @@ func TestPaginaFirma(t *testing.T) {
 			`<h1 class="titolo-firma">✍️ Consegna busta N. 1/26</h1>`,
 			`<p id="signature-bag" class="sotto">Cliente storico — Anello`+"\n"+`Saldatura</p>`,
 			`<p id="signature-declaration" class="forte">Dichiaro di aver ritirato l&#39;oggetto sopra indicato e di accettarne lo stato.</p>`,
-			`<div id="signature-pad-frame" style="height:45vh; min-height:14rem;"`,
-			`<canvas id="signature-pad" style="width:100%; height:100%; touch-action:none;"></canvas>`,
+			`<div id="signature-pad-frame" class="riquadro-firma-pad firma-pad-cornice">`,
+			`<canvas id="signature-pad" class="firma-pad-tela"></canvas>`,
 			`<form id="signature-form" action="/repairs/`+sid+`/firma" method="post"`,
 			`<input name="_csrf_token" type="hidden" value="`+b.token+`">`,
 			`<span>Ritirato da (solo se diverso dall'intestatario)</span>`,
@@ -144,7 +144,7 @@ func TestPaginaFirma(t *testing.T) {
 			`<input type="hidden" name="firma_png" id="signature-png">`,
 			`<button id="signature-save" type="submit"`, ">Conferma firma</button>",
 			`<button id="signature-clear" type="button"`, ">Pulisci</button>",
-			`<a href="/repairs/`+sid+`" style="min-height:48px; line-height:48px;" class="pulsante-secondario">Annulla</a>`,
+			`<a href="/repairs/`+sid+`" class="pulsante-secondario firma-comando-link">Annulla</a>`,
 			`<p id="signature-no-script" class="sotto">La firma si disegna col dito o col mouse sul riquadro bianco qui sopra.</p>`,
 			`id="app-mobile-navigation"`)
 		if strings.Contains(r.corpo, `id="fab-home"`) {

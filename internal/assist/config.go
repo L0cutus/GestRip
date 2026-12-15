@@ -207,24 +207,21 @@ func partiIndirizzo(s string) (schema, host string) {
 // questaMacchina sono gli host di @loopback: una chiave può viaggiare in chiaro solo verso di loro.
 var questaMacchina = []string{"127.0.0.1", "localhost", "::1", "[::1]", "0:0:0:0:0:0:0:1"}
 
+// HostDiQuestaMacchina dice se host (un nome o un IP com'è scritto, senza porta né schema) è uno degli host di
+// questaMacchina: l'unico posto dove una chiave dell'assistente può viaggiare in chiaro. Lo usa anche la posta: SMTP
+// senza cifratura solo verso questo PC (D-194, slice 200).
+func HostDiQuestaMacchina(host string) bool { return slices.Contains(questaMacchina, host) }
+
 // diQuestaMacchina dice se l'indirizzo (http o https) è di questa macchina: un sidecar locale, non un fornitore
 // remoto (slice 131, Impostazioni.SoloLocale). Senza schema o senza host non lo è.
 func diQuestaMacchina(indirizzo string) bool {
 	schema, host := partiIndirizzo(trimElixir(indirizzo))
-	return (schema == "http" || schema == "https") && slices.Contains(questaMacchina, host)
+	return (schema == "http" || schema == "https") && HostDiQuestaMacchina(host)
 }
 
 // inChiaroAltrove è remote_plaintext?/1: un indirizzo http verso un host che non è questa macchina (anche
 // senza host).
 func inChiaroAltrove(indirizzo string) bool {
 	schema, host := partiIndirizzo(trimElixir(indirizzo))
-	if schema != "http" {
-		return false
-	}
-	for _, h := range questaMacchina {
-		if host == h {
-			return false
-		}
-	}
-	return true
+	return schema == "http" && !HostDiQuestaMacchina(host)
 }

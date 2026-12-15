@@ -1,0 +1,161 @@
+{
+  "nome": "codici-storici-freno",
+  "inventario": [
+    "CLI-16",
+    "CLI-21"
+  ],
+  "prova_con": [
+    "sintetici-import"
+  ],
+  "in_fondo": true,
+  "passi": [
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SINT-3",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "testo:Link non più attivo"
+      ],
+      "atteso": {
+        "codice": "404"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "410",
+          "testo:Link non più attivo": "presente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SBAGLIATO-1",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SBAGLIATO-2",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SBAGLIATO-3",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SBAGLIATO-4",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SBAGLIATO-5",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "corpo"
+      ],
+      "atteso": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?pw=SINT-3",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "testo:Link non più attivo"
+      ],
+      "atteso_go": {
+        "codice": "404",
+        "corpo": "Riparazione non disponibile"
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/3/26?t=a43ae328eedfba988e8441f4f79309c3&exp=4102444800",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice",
+        "testo:Link non più attivo"
+      ],
+      "atteso": {
+        "codice": "404"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "410",
+          "testo:Link non più attivo": "presente"
+        }
+      }
+    },
+    {
+      "metodo": "GET",
+      "percorso": "/stato/4/26?pw=SINT-4",
+      "intestazioni": {
+        "X-Forwarded-For": "{ip_cliente}"
+      },
+      "confronta": [
+        "codice"
+      ],
+      "atteso": {
+        "codice": "404"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "codice": "200"
+        }
+      }
+    }
+  ]
+}

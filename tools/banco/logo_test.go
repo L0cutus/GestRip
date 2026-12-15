@@ -175,8 +175,12 @@ func TestScenarioBrandingLettura(t *testing.T) {
 		for _, dati := range []string{"", datiSinteticiImport} {
 			a := attesePer(p, dati)
 			if a["codice"] != "200" || a["intestazione:cache-control"] != "public, max-age=300, must-revalidate" ||
-				a["presenza:set-cookie"] != "assente" || a["presenza:x-content-type-options"] != "assente" {
+				a["presenza:set-cookie"] != "assente" {
 				t.Errorf("passo %d con %q: %v", i, dati, a)
+			}
+			// nosniff: lo standalone non lo manda, il Go sì dalla slice 200 (coperturaD205).
+			if _, c := a["presenza:x-content-type-options"]; c || p.AttesoGo["presenza:x-content-type-options"] != "presente" {
+				t.Errorf("passo %d con %q: nosniff %v %v", i, dati, a, p.AttesoGo)
 			}
 			tipo, lato := "image/png; charset=utf-8", map[int]string{2: "192x192", 3: "512x512"}[i]
 			if i < 2 {

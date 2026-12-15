@@ -56,6 +56,11 @@ type Buste struct {
 	// segretoFlask verifica e firma i link storici della vecchia app (ConSegretoFlask, storica.go);
 	// il valore zero rifiuta ogni firma.
 	segretoFlask firmeflask.Segreto
+	// frenoCodici ferma i codici ?pw= di una busta dopo troppi sbagliati (slice 200, D-195, freno_codice.go).
+	frenoCodici *frenoCodici
+	// disparte fa girare dopo la risposta le scritture che non devono rallentarla (la riga d'inizio blocco del freno,
+	// giro 200a); i test la fanno girare subito.
+	disparte func(func())
 	// chiaveArtigiano e segretoStandalone servono ai link dell'artigiano (ConLinkArtigiano,
 	// artigiano_link.go): la sottochiave dei gettoni del Go e il secret_key_base dello standalone per i
 	// Phoenix.Token già mandati (D-87). Vuoti: nessun gettone di quel tipo è accettato.
@@ -127,7 +132,8 @@ type Buste struct {
 
 // Nuove dà le buste del database d, con l'orologio del negozio.
 func Nuove(d *db.DB, o clock.Orologio) *Buste {
-	return &Buste{d: d, o: o, reg: audit.Nuovo(d, o), righeFoto: nuoveRigheFoto()}
+	return &Buste{d: d, o: o, reg: audit.Nuovo(d, o), righeFoto: nuoveRigheFoto(), frenoCodici: &frenoCodici{},
+		disparte: func(f func()) { go f() }}
 }
 
 func (b *Buste) adesso() (time.Time, string) {

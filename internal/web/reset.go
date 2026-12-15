@@ -19,6 +19,8 @@ type RecuperoPassword interface {
 	RichiestaDallaPagina(ctx context.Context, ip string) (string, error)
 	AccountDel(ctx context.Context, token string) (string, bool, error)
 	Reimposta(ctx context.Context, token, password, conferma, ip string) error
+	// PasswordSbagliata conta un login con la password sbagliata per l'avviso dei molti errori su un account (slice 200).
+	PasswordSbagliata(ctx context.Context, email, ip string)
 }
 
 // inDisparte fa girare il lavoro della richiesta dopo la risposta (Task.Supervisor nello

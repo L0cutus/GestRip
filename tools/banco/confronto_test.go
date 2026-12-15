@@ -594,6 +594,50 @@ func TestCoperturaD191(t *testing.T) {
 	}
 }
 
+// Le regole della D-205 coprono solo la CSP del Go al posto di quella di Phoenix, e solo su una risposta HTML del Go
+// (giro 200a: PDF, JSON e testo tengono la CSP dello standalone), e nosniff del Go dove lo standalone non lo manda: non
+// il contrario, non un'altra CSP, non un'altra intestazione.
+func TestCoperturaD205(t *testing.T) {
+	var ds deviazioni
+	for _, x := range []differenza{
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, Percorso: "/login", TipoGo: "text/html; charset=utf-8"},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, Percorso: "/r/{token}", TipoGo: "text/html"},
+		{Campo: "intestazione:x-content-type-options", Standalone: "", Go: "nosniff", Percorso: "/branding/logo.jpg"},
+		{Campo: "presenza:x-content-type-options", Standalone: "assente", Go: "presente", Percorso: "/sw.js"},
+		{Campo: "attributo:fab-back:onclick", Standalone: "history.back()", Go: "(senza attributo)", Percorso: "/repairs/1/anteprima"},
+	} {
+		if id, ok := ds.copre(x); !ok || id != idD205 {
+			t.Errorf("non coperta: %+v (%q %v)", x, id, ok)
+		}
+	}
+	for _, x := range []differenza{
+		{Campo: "intestazione:content-security-policy", Standalone: cspGo, Go: cspStandalone},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, TipoGo: "application/pdf"},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, TipoGo: "application/json"},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, TipoGo: ""},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo + " "},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: "default-src 'self'"},
+		{Campo: "intestazione:content-security-policy", Standalone: "", Go: cspGo},
+		// Prove di mutazione della slice 200: su una risposta HTML conta anche la CSP dello standalone, e il tipo deve
+		// cominciare con text/html (non basta contenere «html»).
+		{Campo: "intestazione:content-security-policy", Standalone: "", Go: cspGo, TipoGo: "text/html"},
+		{Campo: "intestazione:content-security-policy", Standalone: "default-src 'none';", Go: cspGo, TipoGo: "text/html; charset=utf-8"},
+		{Campo: "intestazione:content-security-policy", Standalone: cspStandalone, Go: cspGo, TipoGo: "application/xhtml+xml"},
+		{Campo: "intestazione:x-content-type-options", Standalone: "sniff", Go: "nosniff"},
+		{Campo: "intestazione:content-security-policy-report-only", Standalone: cspStandalone, Go: cspGo},
+		{Campo: "intestazione:x-content-type-options", Standalone: "nosniff", Go: ""},
+		{Campo: "intestazione:x-content-type-options", Standalone: "", Go: "nosniff, nosniff"},
+		{Campo: "presenza:x-content-type-options", Standalone: "presente", Go: "assente"},
+		{Campo: "intestazione:x-frame-options", Standalone: "", Go: "nosniff"},
+		{Campo: "attributo:fab-back:onclick", Standalone: "history.back()", Go: "history.go(-1)"},
+		{Campo: "attributo:fab-other:onclick", Standalone: "history.back()", Go: "(senza attributo)"},
+	} {
+		if _, ok := ds.copre(x); ok {
+			t.Errorf("coperta per sbaglio: %+v", x)
+		}
+	}
+}
+
 // atteso_go (slice 198): in un passo sulle due app guarda solo il Go. Un Go uguale allo standalone ma diverso
 // dall'attesa è una differenza «atteso Go …», che nessuna regola copre; lo standalone non conta.
 func TestAttesoGo(t *testing.T) {
@@ -613,5 +657,21 @@ func TestAttesoGo(t *testing.T) {
 	}
 	if _, ok := ds.copre(d[0]); ok {
 		t.Fatal("coperta per sbaglio")
+	}
+}
+
+// Ogni differenza del confronto porta il Content-Type della risposta del Go (giro 200a), per le regole che valgono
+// solo su un tipo di risposta (la CSP della D-205 solo sull'HTML).
+func TestDifferenzaConIlTipoDelGo(t *testing.T) {
+	p := passo{Metodo: "GET", Percorso: "/x", Confronta: []string{"intestazione:content-security-policy"}}
+	a := risposta{Codice: 200, Intestazioni: http.Header{"Content-Security-Policy": {cspStandalone}, "Content-Type": {"text/html; charset=utf-8"}}}
+	b := risposta{Codice: 200, Intestazioni: http.Header{"Content-Security-Policy": {cspGo}, "Content-Type": {"application/pdf"}}}
+	d := confronta(p, a, b)
+	if len(d) != 1 || d[0].TipoGo != "application/pdf" {
+		t.Fatalf("%+v", d)
+	}
+	var ds deviazioni
+	if _, ok := ds.copre(d[0]); ok {
+		t.Error("CSP nuova su un PDF coperta")
 	}
 }

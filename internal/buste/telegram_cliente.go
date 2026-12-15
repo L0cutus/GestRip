@@ -183,7 +183,7 @@ func (b *Buste) IscriviTelegramStorica(ctx context.Context, scritto string, cred
 	if err != nil {
 		return "", err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return "", ErrBustaNonTrovata
 	}
@@ -289,7 +289,7 @@ func (b *Buste) DisattivaTelegramStorica(ctx context.Context, scritto string, cr
 	if err != nil {
 		return err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return ErrBustaNonTrovata
 	}

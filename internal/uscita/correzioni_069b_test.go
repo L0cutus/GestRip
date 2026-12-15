@@ -56,7 +56,7 @@ func TestSpegniDuranteIlGiroNonMandaDueVolte(t *testing.T) {
 	c := Nuova(d, o, map[string]Provider{CanaleEmail: p})
 	p.c = c
 	ctx := context.Background()
-	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "smtp.example.invalid", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
+	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "localhost", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.ImpostaEmail(ctx, true, contesto); err != nil {
@@ -121,7 +121,7 @@ func TestMandaInSospesoRichiestaChiusa(t *testing.T) {
 	p := &providerCheChiude{}
 	c := Nuova(d, o, map[string]Provider{CanaleEmail: p})
 	bg := context.Background()
-	if _, err := c.SalvaSMTP(bg, ModuloSMTP{"host": "smtp.example.invalid", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
+	if _, err := c.SalvaSMTP(bg, ModuloSMTP{"host": "localhost", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
 		t.Fatal(err)
 	}
 	inserisciRighe(t, c)
@@ -148,7 +148,7 @@ func TestMandaInSospesoAuditNonScritto(t *testing.T) {
 	var reg bytes.Buffer
 	c := Nuova(d, o, map[string]Provider{CanaleEmail: &providerCheChiude{}}).ConRegistro(slog.New(slog.NewTextHandler(&reg, nil)))
 	ctx := context.Background()
-	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "smtp.example.invalid", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
+	if _, err := c.SalvaSMTP(ctx, ModuloSMTP{"host": "localhost", "security": "none", "from_address": "negozio@example.invalid"}, contesto); err != nil {
 		t.Fatal(err)
 	}
 	inserisciRighe(t, c)

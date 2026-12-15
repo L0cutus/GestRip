@@ -44,7 +44,7 @@ func TestPortaleRitirato(t *testing.T) {
 			"<title>Portale non più attivo · Laboratorio</title>")
 		nonContiene(t, q, r.corpo, "abc123", "info@bottega.example", "Via Finta", `rel="manifest"`)
 		for k, v := range map[string]string{"Content-Type": "text/html; charset=utf-8", "Cache-Control": cacheBase,
-			"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';", "Referrer-Policy": "strict-origin-when-cross-origin",
+			"Content-Security-Policy": cspPagine, "Referrer-Policy": "strict-origin-when-cross-origin",
 			"X-Content-Type-Options": "nosniff"} {
 			if g := r.h.Get(k); g != v {
 				t.Errorf("%s: %s = %q", q, k, g)
@@ -108,10 +108,13 @@ func TestPortaleRitiratoServiceWorker(t *testing.T) {
 	if r.h.Get("Content-Type") != "text/javascript; charset=utf-8" || r.h.Get("Cache-Control") != "no-cache" {
 		t.Errorf("tipo %q, cache %q", r.h.Get("Content-Type"), r.h.Get("Cache-Control"))
 	}
-	for _, k := range []string{"Set-Cookie", "Content-Security-Policy", "Referrer-Policy", "X-Content-Type-Options"} {
+	for _, k := range []string{"Set-Cookie", "Content-Security-Policy", "Referrer-Policy"} {
 		if g := r.h.Values(k); len(g) != 0 {
 			t.Errorf("%s: %q", k, g)
 		}
+	}
+	if g := r.h.Values("X-Content-Type-Options"); len(g) != 1 || g[0] != "nosniff" { // su ogni risposta dalla slice 200
+		t.Errorf("nosniff: %q", g)
 	}
 }
 
@@ -162,7 +165,7 @@ func TestPrivacyIntestazione(t *testing.T) {
 		t.Errorf("righe d'audit: %d", n-audit0)
 	}
 	for k, v := range map[string]string{"Content-Type": "text/html; charset=utf-8", "Cache-Control": cacheBase,
-		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';", "Referrer-Policy": "strict-origin-when-cross-origin"} {
+		"Content-Security-Policy": cspPagine, "Referrer-Policy": "strict-origin-when-cross-origin"} {
 		if g := r.h.Get(k); g != v {
 			t.Errorf("%s = %q", k, g)
 		}
@@ -364,8 +367,18 @@ func TestPrivacyQREStampa(t *testing.T) {
 		t.Errorf("il QR non è quello di %s/privacy", indirizzoPubblicoProva)
 	}
 	contiene(t, "privacy", r.corpo, `<div id="privacy-qr" class="solo-print">`, "<small>Inquadra per l'informativa completa online</small>",
-		`<div id="informativa-print">`, "@page { size: A4; margin: 10mm; }", "@media print",
+		`<div id="informativa-print">`,
 		`<button type="button" data-print-page class="no-print">`+"\n🖨 Stampa per esporre in negozio\n</button>")
+	// Il foglio della stampa è un file dalla slice 200 (la CSP non lascia applicare un <style> nella pagina).
+	fp := regexp.MustCompile(`<link rel="stylesheet" href="(/assets/privacy-[0-9a-f]{12}\.css)">`).FindStringSubmatch(r.corpo)
+	if fp == nil {
+		t.Fatal("privacy senza privacy.css")
+	}
+	foglio := nuovoBrowser(t, p.pubblica).vai("GET", fp[1], nil, nil)
+	if foglio.codice != 200 || foglio.h.Get("Content-Type") != "text/css; charset=utf-8" {
+		t.Errorf("privacy.css: %d %q", foglio.codice, foglio.h.Get("Content-Type"))
+	}
+	contiene(t, "privacy.css", foglio.corpo, "@page { size: A4; margin: 10mm; }", "@media print", ".solo-print { display: none; }")
 	if strings.Count(r.corpo, `id="informativa-print"`) != 1 {
 		t.Error("blocco della stampa")
 	}

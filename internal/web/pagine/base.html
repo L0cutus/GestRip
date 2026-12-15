@@ -17,13 +17,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 {{if .Guscio.Interna}}<meta name="apple-mobile-web-app-title" content="{{.Guscio.NomeNegozio}}">
 {{end}}<link rel="apple-touch-icon" href="/branding/icon-192.png">
-<script>
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js", { scope: "/" });
-}
-</script>
-{{end}}{{if .Guscio.Interna}}<style>
-{{.Guscio.CSSTemi}}</style>
+<script src="{{asset "pwa.js"}}"></script>
+{{end}}{{if .Guscio.Interna}}<link rel="stylesheet" href="{{asset "temi.css"}}">
 {{template "scriptTema" .}}{{end}}</head>
 <body>
 {{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
@@ -151,63 +146,7 @@ aperta segnata con aria-current; la pagina chiude la sezione con </section>. */}
 </div>
 {{end}}
 {{/* Lo script delle tavolozze di Layouts.pwa_head/1, nella testa: applica la tavolozza salvata
-prima che la pagina si disegni. La scelta resta nel browser (localStorage), mai sul server. */}}
-{{define "scriptTema"}}<script>
-(() => {
-  const DARK = {{.Guscio.Scuri}};
-  const KEY = {{.Guscio.Chiave}};
-  const root = document.documentElement;
-
-  // L'unico punto che applica una tavolozza: anche il selettore passa da qui. Segna anche la
-  // scelta attiva, perché il riquadro resta aperto dopo una scelta.
-  const apply = (id) => {
-    if (id) { root.setAttribute("data-tema", id); } else { root.removeAttribute("data-tema"); }
-    root.setAttribute("data-theme", DARK.indexOf(id) !== -1 ? "dark" : "light");
-    document.querySelectorAll("[data-theme-choose]").forEach((button) => {
-      const mine = button.getAttribute("data-theme-choose") === id;
-      if (mine) { button.setAttribute("data-theme-active", ""); }
-      else { button.removeAttribute("data-theme-active"); }
-      button.setAttribute("aria-pressed", mine ? "true" : "false");
-    });
-  };
-
-  let stored = "";
-  try { stored = localStorage.getItem(KEY) || ""; } catch (e) {}
-  apply(stored);
-
-  const modal = () => document.querySelector("[data-theme-picker]");
-  const current = () => root.getAttribute("data-tema") || "";
-  const open = (yes) => {
-    const m = modal();
-    if (!m) return;
-    if (yes) apply(current());
-    m.hidden = !yes;
-  };
-
-  // Delegato dal documento: il selettore è disegnato dopo questo script.
-  document.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!target || !target.closest) return;
-    if (target.closest("[data-theme-picker-open]")) { open(true); return; }
-    if (target.closest("[data-theme-picker-close]")) { open(false); return; }
-    const choice = target.closest("[data-theme-choose]");
-    if (choice) {
-      const id = choice.getAttribute("data-theme-choose") || "";
-      apply(id);
-      try { if (id) { localStorage.setItem(KEY, id); } else { localStorage.removeItem(KEY); } } catch (e) {}
-      return;
-    }
-    const box = modal();
-    if (box && !box.hidden && target === box) { open(false); }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") { open(false); }
-  });
-
-  window.addEventListener("storage", (event) => {
-    if (event.key === KEY) { apply(event.newValue || ""); }
-  });
-})();
-</script>
+prima che la pagina si disegni (sincrono, senza defer). Dalla slice 200 è l'asset tema.js (la Content-Security-Policy
+non lascia eseguire script scritti nella pagina): le tavolozze scure e la chiave negli attributi data-. */}}
+{{define "scriptTema"}}<script src="{{asset "tema.js"}}" data-scure="{{.Guscio.ScuriTesto}}" data-chiave="{{.Guscio.Chiave}}"></script>
 {{end}}

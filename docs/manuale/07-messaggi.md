@@ -226,6 +226,11 @@ Dopo «Revoca link» o «Genera nuovo link» anche il vecchio link non apre più
 «Riparazione non disponibile». Dopo **10 tentativi sbagliati in 15 minuti** dallo stesso indirizzo internet,
 quell'indirizzo è fermo per **15 minuti**.
 
+Le password brevi dei vecchi link hanno un freno in più, per busta: dopo **5 password sbagliate in un'ora** sulla
+stessa busta, da qualunque indirizzo, i vecchi link con la password di quella busta sono fermi per **un'ora**. In
+quell'ora anche la password giusta mostra «Riparazione non disponibile», come una sbagliata; poi il link torna a
+funzionare da solo. I vecchi link firmati non hanno questo freno.
+
 I vecchi link firmati funzionano solo se chi ha installato GestRip ha copiato il segreto del programma di prima.
 Senza, funzionano solo quelli con la password breve.
 
@@ -677,6 +682,15 @@ password)» e salva.
 
 Gli errori compaiono sotto i campi, per esempio «Al massimo 65535.» per la porta, «serve una password per questo
 utente» o «le credenziali non viaggiano su una connessione in chiaro».
+
+**«Nessuna» vale solo per un server sullo stesso PC** (per esempio «localhost»). Con un server di posta esterno la
+pagina non salva e sotto «Sicurezza» dice ««Nessuna» vale solo per un server su questo PC (localhost): per un server
+esterno scegli STARTTLS o TLS diretto.»: senza cifratura le email viaggerebbero leggibili su internet.
+
+Se i dati della posta arrivano dal programma di prima con «Nessuna» verso un server esterno, la pagina lo dice in
+rosso: «Posta senza cifratura verso un server esterno: nessuna email parte. Quelle già in coda aspettano; quelle nuove non vengono create (come con l'invio spento) finché non scegli STARTTLS o TLS diretto (o un server su questo PC) e salvi.». Finché non si corregge, nessuna email parte, nemmeno la prova. Quelle già in coda aspettano e
+partono dopo la correzione; quelle nuove (avvisi ai clienti, promemoria) **non vengono create** e non partiranno
+nemmeno dopo, come quando l'invio è spento. Il riquadro dell'avviso email sulla pagina del cliente non compare.
 
 **«✉ Invia messaggio di prova»** manda subito un'email di prova all'indirizzo del mittente stesso, mai a un cliente,
 con l'oggetto «GestRip — prova del provider di posta». Parte **anche con l'invio delle email spento**: serve a

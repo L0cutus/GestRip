@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/netip"
@@ -87,17 +88,17 @@ type Configurazione struct {
 // Leggi legge il file di configurazione: righe «chiave = valore», righe vuote e commenti con #.
 // Un file che manca è una configurazione vuota; una chiave sconosciuta o ripetuta, una riga
 // senza «=» o un indirizzo sbagliato sono errori, mai un link.
+//
+// Dalla slice 200 il file non si legge se il gruppo o gli altri possono scriverlo, se è un link o se non è un file
+// regolare (leggiFile): come i segreti (segreti.LeggiFile), solo che leggerlo può chiunque.
 func Leggi(percorso string) (Configurazione, error) {
 	var c Configurazione
-	b, err := os.ReadFile(percorso)
+	b, err := leggiFile(percorso)
 	if errors.Is(err, fs.ErrNotExist) {
 		return c, nil
 	}
 	if err != nil {
 		return c, err
-	}
-	if len(b) > massimoFile {
-		return c, fmt.Errorf("%s: file troppo grande", percorso)
 	}
 	viste := map[string]bool{}
 	sidecarLetti := map[string]*sidecar.Comando{}
@@ -170,6 +171,45 @@ func Leggi(percorso string) (Configurazione, error) {
 		c.Sidecar = append(c.Sidecar, *s)
 	}
 	return c, nil
+}
+
+// leggiFile legge il file della configurazione con le regole di segreti.LeggiFile che servono qui (slice 200): il file
+// stesso, regolare (aperto senza seguire un link e senza restare appeso su una FIFO: aperturaFile), che il gruppo e
+// gli altri non possono scrivere (chi lo cambia sceglie gli indirizzi dei link e i programmi dei sidecar), al più
+// massimoFile byte. Leggibile da tutti va bene: non contiene segreti. Un file che manca dà fs.ErrNotExist.
+func leggiFile(percorso string) ([]byte, error) {
+	f, err := os.OpenFile(percorso, os.O_RDONLY|aperturaFile, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if errors.Is(err, erroreLink) { // O_NOFOLLOW su un link
+		return nil, fmt.Errorf("%s: non si apre: deve essere il file stesso, non un link", percorso)
+	}
+	if err != nil {
+		return nil, err // l'errore vero, con il percorso (permesso negato, …)
+	}
+	defer func() { _ = f.Close() }() // in sola lettura: la chiusura non perde niente
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !st.Mode().IsRegular():
+		return nil, fmt.Errorf("%s: deve essere un file regolare", percorso)
+	case st.Mode().Perm()&0o022 != 0:
+		return nil, fmt.Errorf("%s: il gruppo o gli altri possono scriverlo (permessi %04o): toglilo con «sudo chmod go-w %s» "+
+			"(vanno bene 0644 o 0600)", percorso, st.Mode().Perm(), percorso)
+	case st.Size() > massimoFile:
+		return nil, fmt.Errorf("%s: file troppo grande", percorso)
+	}
+	b, err := io.ReadAll(io.LimitReader(f, massimoFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > massimoFile {
+		return nil, fmt.Errorf("%s: file troppo grande", percorso)
+	}
+	return b, nil
 }
 
 // chiaveSidecar riconosce sidecar_<famiglia>[_porta|_salute].

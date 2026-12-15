@@ -106,6 +106,66 @@ func TestLoginBloccatoPerIndirizzo(t *testing.T) {
 }
 
 // inventario: ACC-20
+// Un indirizzo già bloccato non crea voci nuove nel limitatore (slice 200): con l'indirizzo bloccato, login con
+// account sempre nuovi non prenotano più il posto dell'account (prima ogni email nuova restava una chiave in memoria
+// fino alla pulizia). Il messaggio resta quello del blocco più lungo.
+func TestIndirizzoBloccatoNonCreaVoci(t *testing.T) {
+	u := &utentiFinti{attivo: true}
+	d, _ := dipendenzeConLimiti(u)
+	b := nuovoBrowser(t, mustInterna(t, d))
+	b.ip = "203.0.113.73"
+	for i := 1; i <= 20; i++ {
+		b.prova(fmt.Sprintf("b%d@esempio.it", i), "sbagliata")
+	}
+	prima := d.Limiti.Chiavi()
+	if prima != 21 { // l'indirizzo e i venti account
+		t.Fatalf("chiavi dopo il blocco: %d", prima)
+	}
+	for i := 21; i <= 70; i++ {
+		if r := b.prova(fmt.Sprintf("b%d@esempio.it", i), "sbagliata"); !troppi(r, msgTroppi15) {
+			t.Fatalf("tentativo %d da bloccato: %d", i, r.codice)
+		}
+	}
+	if n := d.Limiti.Chiavi(); n != prima {
+		t.Errorf("chiavi da bloccato: %d, prima %d", n, prima)
+	}
+	// Un account già bloccato dallo stesso indirizzo dice ancora il suo blocco.
+	if r := b.prova("b1@esempio.it", "sbagliata"); !troppi(r, msgTroppi15) {
+		t.Errorf("account noto da bloccato: %d", r.codice)
+	}
+}
+
+// inventario: ACC-20
+// Ogni password sbagliata davvero controllata passa al recupero (slice 200: l'avviso dei molti errori su un account),
+// con l'email com'è scritta e l'indirizzo del client; un login riuscito, uno rifiutato dal limite prima del controllo
+// e uno senza campi no.
+func TestLoginSbagliatoContaPerLAvviso(t *testing.T) {
+	u := &utentiFinti{attivo: true}
+	d, _ := dipendenzeConLimiti(u)
+	rec := &recuperoContaErrori{}
+	d.Recupero = rec
+	h := mustInterna(t, d)
+	b := nuovoBrowser(t, h)
+	b.ip = "203.0.113.80"
+	for range 4 {
+		b.prova(" Titolare@Esempio.it", "sbagliata")
+	}
+	b.prova(emailProva, "sbagliata") // il quinto: già 429, ma la password è stata controllata
+	b.prova(emailProva, "sbagliata") // bloccato: non si controlla
+	altro := nuovoBrowser(t, h)
+	altro.ip = "203.0.113.81"
+	altro.prova(emailProva, passwordProva)
+	altro.vai("POST", "/login", url.Values{"_csrf_token": {altro.token}}, nil)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	atteso := []string{" Titolare@Esempio.it|203.0.113.80", " Titolare@Esempio.it|203.0.113.80", " Titolare@Esempio.it|203.0.113.80",
+		" Titolare@Esempio.it|203.0.113.80", emailProva + "|203.0.113.80"}
+	if strings.Join(rec.chiamate, "\n") != strings.Join(atteso, "\n") {
+		t.Errorf("chiamate: %q", rec.chiamate)
+	}
+}
+
+// inventario: ACC-20
 // Un login riuscito azzera il conteggio dell'account (non quello dell'indirizzo).
 func TestLoginRiuscitoAzzeraLAccount(t *testing.T) {
 	u := &utentiFinti{attivo: true}
@@ -350,7 +410,7 @@ func TestRifiutoPubblico(t *testing.T) {
 	r := b.vai("GET", "/r/nessuno", nil, nil)
 	if r.codice != 404 || r.corpo != "Riparazione non disponibile" || r.h.Get("Content-Type") != "" ||
 		r.h.Get("Cache-Control") != "no-store" || r.h.Get("Referrer-Policy") != "no-referrer" ||
-		r.h.Get("Content-Security-Policy") != "base-uri 'self'; frame-ancestors 'self';" ||
+		r.h.Get("Content-Security-Policy") != cspStandalone ||
 		r.h.Get("X-Content-Type-Options") != "nosniff" || r.h.Get("X-Permitted-Cross-Domain-Policies") != "none" ||
 		r.h.Get("X-Request-Id") == "" || r.h.Get("X-Robots-Tag") != "noindex, nofollow" {
 		t.Errorf("404 di /r:\n%s", senzaVariabili(r))

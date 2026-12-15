@@ -197,7 +197,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 				(s.Nome != "stampa-etichetta-busta" || !strings.HasPrefix(q.Percorso, "/repairs/") && q.Percorso != "{location}") &&
 				(s.Nome != "registro" || !strings.HasPrefix(q.Percorso, "/audit")) &&
 				(s.Nome != "pagina-cliente" && s.Nome != "pagina-cliente-limite" && s.Nome != "pagina-cliente-foto" && s.Nome != "pagina-cliente-preventivo" && s.Nome != "pagina-cliente-conversazione" || !strings.HasPrefix(q.Percorso, "/r/SINTETICO-banco-r-")) &&
-				(s.Nome != "pagina-storica" && s.Nome != "pagina-storica-rifiuti" || !strings.HasPrefix(q.Percorso, "/stato/")) &&
+				(s.Nome != "pagina-storica" && s.Nome != "pagina-storica-rifiuti" && s.Nome != "codici-storici-freno" || !strings.HasPrefix(q.Percorso, "/stato/")) &&
 				(s.Nome != "pagina-artigiano" || !strings.HasPrefix(q.Percorso, "/artigiano/")) &&
 				(s.Nome != "branding-lettura" || !strings.HasPrefix(q.Percorso, "/branding/logo.jpg")) && // il logo della catena (slice 170)
 				(s.Nome != "email-cliente" && s.Nome != "telegram-cliente" || !strings.HasPrefix(q.Percorso, "/r/SINTETICO-banco-r-") && !strings.HasPrefix(q.Percorso, "/stato/4/26")) &&

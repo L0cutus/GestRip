@@ -108,7 +108,7 @@ func TestPaginaClienteMostra(t *testing.T) {
 		}
 	}
 	for k, v := range map[string]string{"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';", "X-Content-Type-Options": "nosniff",
+		"Content-Security-Policy": cspPagine, "X-Content-Type-Options": "nosniff",
 		"X-Permitted-Cross-Domain-Policies": "none", "Content-Type": "text/html; charset=utf-8"} {
 		if g := r.h.Get(k); g != v {
 			t.Errorf("%s: %q, atteso %q", k, g, v)

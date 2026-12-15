@@ -952,12 +952,15 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 // leggono anche i corpi dei moduli (fino a 1 MB) in ReadTimeout. Il caricamento delle foto dalla
 // scheda (fino a due foto da 25 MiB, slice 038) dopo il token e la sessione sposta la scadenza di
 // lettura a ogni pezzo di 64 000 byte (chunk_timeout di LiveView, 10 s): un telefono lento ma
-// costante finisce, uno fermo si ferma; il tetto è il limite dei byte (web.ModuloConFile).
+// costante finisce, uno fermo si ferma; il tetto è il limite dei byte (web.ModuloConFile). Dalla slice 200 c'è anche il
+// tempo massimo di scrittura, web.TempoScrittura (cinque minuti, il perché è lì), che gli stessi caricamenti spostano a
+// ogni pezzo.
 func nuovoServer(h http.Handler) *http.Server {
 	return &http.Server{
 		Handler:                      h,
 		ReadHeaderTimeout:            10 * time.Second,
 		ReadTimeout:                  60 * time.Second,
+		WriteTimeout:                 web.TempoScrittura,
 		IdleTimeout:                  120 * time.Second,
 		DisableGeneralOptionsHandler: true,
 	}

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/db"
 )
 
@@ -96,14 +97,25 @@ type ConfigSMTP struct {
 // In più, solo nel Go (review della 069), fallisce chiusa: una sicurezza fuori da starttls, tls e none
 // (lo standalone non la può salvare: il suo changeset la rifiuta) e un server, un mittente o un utente
 // con spazi, a capo, «<» o «>» (finirebbero nei comandi SMTP: seconda serratura dopo il modulo) danno un
-// canale non configurato.
+// canale non configurato. Lo stesso la posta in chiaro verso un server che non è questo PC (InChiaroFuori, D-194).
 func (c ConfigSMTP) Usabile() bool {
 	switch c.Sicurezza {
 	case SicurezzaStartTLS, SicurezzaTLS, SicurezzaNessuna:
 	default:
 		return false
 	}
-	return presente(c.Server) && presente(c.Mittente) && pulito(c.Server) && pulito(c.Mittente) && pulito(c.Utente)
+	return presente(c.Server) && presente(c.Mittente) && pulito(c.Server) && pulito(c.Mittente) && pulito(c.Utente) &&
+		!c.InChiaroFuori()
+}
+
+// InChiaroFuori dice se la configurazione manderebbe la posta senza cifratura (sicurezza «none») a un server che non
+// è questo PC (D-194, slice 200, solo Go). «Nessuna» serve solo al relay sullo stesso PC: gli host di
+// assist.HostDiQuestaMacchina, gli stessi con cui l'assistente lascia viaggiare una chiave in chiaro. La pagina non la
+// salva più; una configurazione così arrivata dall'import, o salvata prima della 200, non è usabile (Usabile): gli
+// invii si fermano come con il canale spento (le email già in coda aspettano, quelle nuove non si accodano:
+// ErrNonConfigurato) e la pagina lo dice in rosso finché il titolare non la corregge.
+func (c ConfigSMTP) InChiaroFuori() bool {
+	return c.Sicurezza == SicurezzaNessuna && presente(c.Server) && !assist.HostDiQuestaMacchina(c.Server)
 }
 
 // pulito dice se un valore non ha spazi (né a capo) né «<» o «>».

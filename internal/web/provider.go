@@ -104,11 +104,13 @@ const paginaProviderPercorso = "/settings/providers"
 
 // I messaggi dello standalone (ProvidersLive) e, solo del Go, quelli dell'interruttore e della revisione.
 const (
-	msgProviderSalvato  = "Provider salvato."
-	msgProvaAccettata   = "Messaggio di prova accettato da Posta SMTP: guarda se è arrivato nella casella del mittente."
-	msgPostaNonConfig   = "Posta SMTP non è configurato: niente è stato accodato."
-	msgProvaNonMandata  = "Non è stato possibile mandare la prova."
-	msgAccesaNonConfig  = "L'invio delle email è acceso ma Posta SMTP non è configurato: nessuna email parte finché non completi i dati del server qui sopra."
+	msgProviderSalvato = "Provider salvato."
+	msgProvaAccettata  = "Messaggio di prova accettato da Posta SMTP: guarda se è arrivato nella casella del mittente."
+	msgPostaNonConfig  = "Posta SMTP non è configurato: niente è stato accodato."
+	msgProvaNonMandata = "Non è stato possibile mandare la prova."
+	msgAccesaNonConfig = "L'invio delle email è acceso ma Posta SMTP non è configurato: nessuna email parte finché non completi i dati del server qui sopra."
+	// msgPostaInChiaro è l'avviso rosso della posta senza cifratura verso un server esterno (D-194, slice 200, solo Go).
+	msgPostaInChiaro    = "Posta senza cifratura verso un server esterno: nessuna email parte. Quelle già in coda aspettano; quelle nuove non vengono create (come con l'invio spento) finché non scegli STARTTLS o TLS diretto (o un server su questo PC) e salvi."
 	msgSenzaIndirizzo   = "Senza indirizzo pubblico il riquadro «avvisami via email» della pagina del cliente non compare e l'email di pronta non parte: "
 	msgEmailAccesa      = "Invio delle email acceso: da adesso la coda le manda da sola."
 	msgEmailSpenta      = "Invio delle email spento: le email restano in coda finché non lo riaccendi."
@@ -155,6 +157,7 @@ type datiProvider struct {
 	Recenti, InSospeso         []rigaProvider
 	ConfermaScarta             string
 	AccesaNonConfig            string // la riga «acceso ma non configurato» (069c), "" se non serve
+	InChiaro                   string // la riga rossa della posta in chiaro verso un server esterno (D-194), "" se non serve
 	SenzaIndirizzo             string // la riga «acceso senza indirizzo pubblico» (070b), "" se non serve
 	Telegram                   datiTelegram
 }
@@ -253,7 +256,12 @@ func (f *facciaWeb) mostraProvider(w http.ResponseWriter, r *http.Request, rif *
 	}
 	d := datiProvider{Intro: introProvider, Configurata: p.Configurata, Accesa: p.Accesa, InCoda: p.InCoda, Accettati: p.Accettati,
 		Falliti: p.Falliti, ConfermaScarta: confermaScarta, Telegram: tg}
-	if p.Accesa && !p.Configurata {
+	switch {
+	case p.InChiaroFuori:
+		// D-194: la configurazione c'è ma non è usabile perché in chiaro verso fuori; la riga dice perché (al posto di
+		// «acceso ma non configurato», che manderebbe a completare dati già completi).
+		d.InChiaro = msgPostaInChiaro
+	case p.Accesa && !p.Configurata:
 		d.AccesaNonConfig = msgAccesaNonConfig
 	}
 	// Dubbio 1 della 070 (slice 070b): l'email accesa senza indirizzo_pubblico non ha il riquadro della

@@ -1068,7 +1068,10 @@ type differenza struct {
 	Campo    string
 	// Percorso è il percorso del passo (con i segnaposto com'è scritto nello scenario): lo guardano le regole di
 	// copertura che valgono solo su alcune rotte (coperturaD191). Vuoto per le attese.
-	Percorso       string
+	Percorso string
+	// TipoGo è il Content-Type della risposta del Go (giro 200a): lo guarda la regola della D-205, che copre la CSP
+	// nuova solo sulle risposte HTML. Vuoto per le attese.
+	TipoGo         string
 	Standalone, Go string
 	// Normalizzata è la D-xx del normalizzatore del passo quando il valore dello standalone,
 	// normalizzato, è quello del Go: una differenza attesa.
@@ -1130,6 +1133,10 @@ func confrontaCon(p passo, dati string, a, b risposta) []differenza {
 		default:
 			out = append(out, differenza{Campo: c, Standalone: va, Go: vb, Percorso: p.Percorso})
 		}
+	}
+	tipo := b.valore("intestazione:content-type")
+	for i := range out {
+		out[i].TipoGo = tipo
 	}
 	return out
 }
@@ -1214,6 +1221,9 @@ func (ds deviazioni) copre(x differenza) (string, bool) {
 	if coperturaD191(x) {
 		return "D-191", true
 	}
+	if id, ok := coperturaD205(x); ok {
+		return id, true
+	}
 	for _, d := range ds {
 		if d.Scenario != x.Scenario || d.Passo != x.Passo || d.Campo != x.Campo {
 			continue
@@ -1260,6 +1270,36 @@ func coperturaD191(x differenza) bool {
 		return len(s) > 1 && !slices.Contains(s[1:], "foto")
 	}
 	return false
+}
+
+// Le intestazioni della slice 200 (piano di sicurezza, «ok per A-F» di Stefano del 14/12/2026): la
+// Content-Security-Policy delle pagine diventa quella di web.cspPagine (solo script e stili del programma, niente
+// inline) dove lo standalone manda quella di put_secure_browser_headers, e X-Content-Type-Options: nosniff c'è su ogni
+// risposta del Go, anche dove lo standalone non lo manda (logo, icone, asset, worker, 404); senza script nella pagina
+// «←» dell'anteprima del cliente perde onclick (lo gestisce app.js con data-indietro). Toccano quasi ogni passo,
+// così sono regole e non righe di bench/deviazioni.json; coprono solo esattamente quelle coppie di valori: un Go con
+// un'altra CSP, o senza nosniff dove lo standalone lo manda, resta una differenza; la CSP nuova è coperta solo su una
+// risposta HTML del Go (TipoGo, giro 200a: PDF, CSV, JSON e testo tengono quella dello standalone). Il testo di cspGo è copiato da
+// web.cspPagine (TestPoliticaDelBrowser lo fissa): se cambia lì, va cambiato qui. idD205 è il nome con cui il
+// rapporto le cita: D-205 (coordinatore, 15/12/2026), differenze volute della slice 200.
+const (
+	cspStandalone = "base-uri 'self'; frame-ancestors 'self';"
+	cspGo         = "base-uri 'self'; frame-ancestors 'self'; default-src 'self'; script-src 'self'; style-src 'self'; " +
+		"style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none';"
+	idD205 = "D-205 (CSP e nosniff)"
+)
+
+func coperturaD205(x differenza) (string, bool) {
+	switch {
+	case x.Campo == "intestazione:content-security-policy" && x.Standalone == cspStandalone && x.Go == cspGo &&
+		strings.HasPrefix(x.TipoGo, "text/html"),
+		x.Campo == "intestazione:x-content-type-options" && x.Standalone == "" && x.Go == "nosniff",
+		x.Campo == "presenza:x-content-type-options" && x.Standalone == "assente" && x.Go == "presente",
+		// «←» dell'anteprima del cliente: onclick="history.back()" diventa data-indietro, gestito da app.js.
+		x.Campo == "attributo:fab-back:onclick" && x.Standalone == "history.back()" && x.Go == "(senza attributo)":
+		return idD205, true
+	}
+	return "", false
 }
 
 // deviazioniApprovate legge gli ID della tabella «Deviazioni volute» dell'inventario.

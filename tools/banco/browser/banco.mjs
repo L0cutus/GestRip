@@ -6430,7 +6430,8 @@ async function salvaAvverti(page, {base, app, vista, dati}, o) {
 // Desktop: due salvataggi rifiutati (gli errori del changeset sotto i campi, i valori mandati, la casella
 // della password vuota, «Non configurato»), uno valido («Provider salvato.», «Configurato», la password
 // mai rimostrata ma il segnaposto «salvata — …»), «Cancella le credenziali salvate», poi la configurazione
-// rimessa vuota com'era e «✉ Invia messaggio di prova» senza configurazione (niente accodato). Le righe
+// rimessa vuota com'era e «✉ Invia messaggio di prova» senza configurazione (niente accodato). Dalla slice 200 anche
+// «Nessuna» verso un server esterno (passo «chiaro»): rifiutata dal Go, salvata dallo standalone (D-194). Le righe
 // outgoing.provider_configured e outgoing.queued si contano prima e dopo. Telefono: la pagina e basta.
 // L'interruttore dell'email e le email rimaste in coda (D-03, D-27) sono solo del Go: li provano i test Go.
 // PAROLA_BANCO è la password finta del banco: non va mai su una pagina.
@@ -6500,6 +6501,30 @@ async function providerPosta(page, {base, app, vista}, o) {
   for (const c of ['host', 'port', 'password', 'from_address', 'from_name']) o[`rifiuto-2.errori.${c.replace('_', '-')}`] = await errori(`smtp_${c}`);
   o['rifiuto-2.password'] = JSON.stringify(await page.locator('#smtp_password').inputValue());
   o['rifiuto-2.password-in-pagina'] = String((await page.content()).includes(PAROLA_BANCO));
+  // D-194 (slice 200, solo Go): «Nessuna» verso un server esterno. Il Go la rifiuta con l'errore sotto «Sicurezza»,
+  // lo standalone la salva (la differenza è nelle deviazioni D-194, campo per campo). Il passo dopo riscrive tutto.
+  fa('chiaro');
+  await apri();
+  await compila({host: 'smtp.example.invalid', port: '25', security: 'none', username: '', password: '',
+    from_address: 'banco@example.invalid', from_name: 'Banco 200'});
+  {
+    const SEL = '#smtp-form p.text-error, #smtp-form p.field-error';
+    await page.evaluate(() => { document.getElementById('smtp-form').noValidate = true; });
+    await page.locator('#smtp-form button').click();
+    // Con i localizzatori, al più 30 s: gli errori dei campi (Go) o «Provider salvato.» (standalone).
+    const fine = Date.now() + 30000;
+    for (;;) {
+      const err = (await page.locator(SEL).allInnerTexts().catch(() => [])).join('|');
+      const corpo = await page.locator('body').innerText().catch(() => '');
+      if (err !== '' || /Provider salvato/.test(corpo)) break;
+      if (Date.now() > fine) throw new Error('né errori né salvataggio dopo la posta in chiaro');
+      await page.waitForTimeout(200);
+    }
+    await pronta(page, app);
+  }
+  o['chiaro.stato'] = await stato();
+  o['chiaro.messaggio'] = await messaggio(page);
+  for (const c of ['host', 'security', 'password']) o[`chiaro.errori.${c}`] = await errori(`smtp_${c}`);
   fa('salva');
   await apri();
   await compila({host: 'smtp.example.invalid', port: '587', security: 'starttls', username: 'banco-069b', password: PAROLA_BANCO,

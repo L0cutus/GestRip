@@ -309,7 +309,11 @@ func (l *Limitatore) pulisci(adesso time.Time) {
 }
 
 // quante conta le chiavi tenute (per i test della pulizia).
-func (l *Limitatore) quante() int {
+func (l *Limitatore) quante() int { return l.Chiavi() }
+
+// Chiavi conta le chiavi tenute in memoria, di tutti i secchi tranne le foto: la usano i test di chi chiama, per
+// controllare che un indirizzo bloccato non ne crei di nuove (slice 200).
+func (l *Limitatore) Chiavi() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.voci)

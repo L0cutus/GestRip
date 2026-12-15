@@ -219,11 +219,19 @@ func (f *facciaWeb) entra(w http.ResponseWriter, r *http.Request) {
 	// Il limite si guarda prima di cercare l'account e di verificare la password (ACC-20): si
 	// prenotano i due posti, account e indirizzo (slice 219), così sessanta login mandati insieme
 	// verificano cinque password, non sessanta. Se uno è rifiutato l'altro si restituisce, e la
-	// password non si controlla nemmeno.
+	// password non si controlla nemmeno. Prima l'indirizzo (slice 200): un indirizzo già bloccato non prenota il posto
+	// dell'account, così a forza di email sempre nuove non crea chiavi nel limitatore; il blocco dell'account si legge
+	// senza crearne (Bloccato), per il messaggio del blocco più lungo.
 	ip := clientip.Di(r)
 	account := chiaveAccount(ip, email[len(email)-1])
-	bAcc, attesaAcc := f.limiti.Prenota(ratelimit.LoginAccount, account)
+	var bAcc ratelimit.Biglietto
+	var attesaAcc time.Duration
 	bIP, attesaIP := f.limiti.Prenota(ratelimit.LoginIndirizzo, ip)
+	if attesaIP > 0 {
+		attesaAcc = f.limiti.Bloccato(ratelimit.LoginAccount, account)
+	} else {
+		bAcc, attesaAcc = f.limiti.Prenota(ratelimit.LoginAccount, account)
+	}
 	if attesaAcc > 0 || attesaIP > 0 {
 		f.limiti.Rilascia(ratelimit.LoginAccount, account, bAcc)
 		f.limiti.Rilascia(ratelimit.LoginIndirizzo, ip, bIP)
@@ -238,6 +246,8 @@ func (f *facciaWeb) entra(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
+		// Il recupero conta l'errore per l'avviso dei molti errori su un account (slice 200), in disparte.
+		f.recupero.PasswordSbagliata(r.Context(), email[len(email)-1], ip)
 		// I due posti diventano falliti; il rifiuto che fa partire il blocco è già il 429
 		// (misurato). Ogni blocco che parte scrive la sua riga d'audit.
 		if f.limiti.Fallito(ratelimit.LoginAccount, account, bAcc) {

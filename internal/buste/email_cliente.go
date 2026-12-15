@@ -396,7 +396,7 @@ func (b *Buste) ChiediEmailStorica(ctx context.Context, scritto string, cred Cre
 	if err != nil {
 		return err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return ErrBustaNonTrovata
 	}
@@ -599,7 +599,7 @@ func (b *Buste) DisattivaEmailStorica(ctx context.Context, scritto string, cred 
 	if err != nil {
 		return err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return ErrBustaNonTrovata
 	}

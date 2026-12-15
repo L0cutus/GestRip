@@ -12,7 +12,8 @@ attributo value, la password sempre con value="" e il segnaposto (vuoto senza pa
 {{with .Dati}}<p class="provider-intro">{{.Intro}}</p>
 <section id="smtp-card" class="provider-riquadro">
 <div class="provider-testa"><h2>Posta SMTP</h2> <span id="smtp-state" class="badge{{if .Configurata}} badge-ok{{end}}">{{if .Configurata}}Configurato{{else}}Non configurato{{end}}</span></div>
-<form id="smtp-form" action="/settings/providers/smtp" method="post" class="provider-modulo">
+{{with .InChiaro}}<p id="smtp-plaintext" role="alert" class="flash flash-errore">{{.}}</p>
+{{end}}<form id="smtp-form" action="/settings/providers/smtp" method="post" class="provider-modulo">
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 {{range .Campi}}<div class="provider-campo"><label for="{{.ID}}">{{.Etichetta}}</label> {{if .Scelte}}<select id="{{.ID}}" name="{{.Nome}}">
 {{range .Scelte}}<option value="{{.Valore}}"{{if .Scelta}} selected{{end}}>{{.Etichetta}}</option>

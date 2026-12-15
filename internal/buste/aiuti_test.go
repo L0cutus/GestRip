@@ -46,7 +46,9 @@ func prova(t *testing.T) (*Buste, *db.DB, *clock.Finto) {
 	} {
 		esegui(t, d, q)
 	}
-	return Nuove(d, o), d, o
+	b := Nuove(d, o)
+	b.disparte = func(f func()) { f() } // le scritture in disparte girano subito nei test
+	return b, d, o
 }
 
 // modulo è un'accettazione valida: cliente nuovo, numero automatico, QR presente.

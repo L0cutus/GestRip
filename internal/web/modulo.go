@@ -299,14 +299,30 @@ func (l *lettoreLimitato) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// TempoScrittura è il WriteTimeout dei server delle facce (slice 200): il tempo massimo di una richiesta dopo la
+// testa, risposta compresa, contro i client che non leggono la risposta. Cinque minuti: l'assistente aspetta il modello
+// fino a 90 s (assist.AttesaModello) e la trascrizione 35 s dentro la richiesta, e un PDF o una foto intera arrivano a
+// un telefono lento in meno di cinque minuti (25 MiB, il caricamento più grande, a 1 Mbit/s sono circa 3,5 minuti). I
+// caricamenti lunghi (foto, logo, clip del dettato, coda delle foto) lo spostano a ogni pezzo (allungaLettura), così
+// contano solo dall'ultimo pezzo arrivato. Niente streaming: nessuna rotta tiene la risposta aperta.
+const TempoScrittura = 5 * time.Minute
+
 // allungaLettura sposta la scadenza di lettura della connessione a adesso più tempo, e dà la
 // funzione che la sposta di nuovo (da chiamare a ogni pezzo del corpo): il ReadTimeout del server
 // vale per tutto il corpo, una foto grande da rete mobile non ci starebbe. La scadenza è
 // sull'orologio vero del sistema, non su quello della faccia (finto nei test): è un tempo della
 // rete, non dell'applicazione. Va chiamata solo dopo token, sessione e permesso.
+//
+// Dalla slice 200 sposta anche la scadenza di scrittura a adesso più TempoScrittura: il WriteTimeout del server parte
+// dalla testa della richiesta, e senza lo spostamento un caricamento lento ma costante finirebbe senza risposta.
 func allungaLettura(w http.ResponseWriter, tempo time.Duration) func() {
 	rc := http.NewResponseController(w)
-	allunga := func() { _ = rc.SetReadDeadline(clock.Sistema{}.Adesso().Add(tempo)) } // senza scadenze (un registratore dei test) non c'è niente da allungare
+	allunga := func() {
+		adesso := clock.Sistema{}.Adesso()
+		// Senza scadenze (un registratore dei test) non c'è niente da allungare.
+		_ = rc.SetReadDeadline(adesso.Add(tempo))
+		_ = rc.SetWriteDeadline(adesso.Add(TempoScrittura))
+	}
 	allunga()
 	return allunga
 }

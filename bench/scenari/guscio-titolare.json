@@ -27,6 +27,9 @@
         "testo:rel=\"manifest\"": "presente",
         "testo:app-tema": "assente",
         "testo:mobile-navigation": "assente"
+      },
+      "atteso_go": {
+        "testo:/assets/pwa-": "presente"
       }
     },
     {
@@ -80,6 +83,11 @@
         "testo:href=\"/audit\"": "presente",
         "testo:Cambia tema": "presente",
         "testo:data-close-outside": "presente"
+      },
+      "atteso_go": {
+        "testo:/assets/pwa-": "presente",
+        "testo:/assets/tema-": "presente",
+        "testo:data-scure=\"crepuscolo notte ambra\"": "presente"
       }
     },
     {
@@ -123,6 +131,11 @@
       "atteso": {
         "codice": "200",
         "testo:id=\"settings-tab-utenti\"": "presente"
+      },
+      "atteso_go": {
+        "testo:/assets/pwa-": "presente",
+        "testo:/assets/tema-": "presente",
+        "testo:data-scure=\"crepuscolo notte ambra\"": "presente"
       }
     },
     {

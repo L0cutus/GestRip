@@ -59,7 +59,7 @@ assente. `scripts/check` con l'esito: uscita 0, copertura 353, chiuse 282, rosse
 4 figure (`10-raccolta-dettati-desktop`, `11-backup-pagina-desktop`, `11-copia-remota-desktop`,
 `11-copia-remota-chiave-desktop`); altre 5 diverse solo per date, numeri o rumore (`06-*`, `09-storico-lotto`,
 `13-garanzia-rifiuto`), rimesse come prima. **Le 4 figure nuove non sono in questo commit**: pagina per Stefano in
-bacheca (`https://otto-vps.tail37c945.ts.net/docs/pagine/gestrip-178-figure.html`), commit a parte dopo il suo ok (come la
+bacheca (`https://<server>.<tailnet>.ts.net/docs/pagine/gestrip-178-figure.html`), commit a parte dopo il suo ok (come la
 160, d'accordo col coordinatore). Fino ad allora il testo del cap. 10–11 cita i testi nuovi e le figure mostrano quelli
 vecchi.
 

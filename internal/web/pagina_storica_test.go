@@ -65,7 +65,7 @@ func TestPaginaStoricaHTTP(t *testing.T) {
 	nonContiene(t, "pagina", r.corpo, "public-quote", "Confermo il preventivo", "Mario", "333", "Nota interna",
 		"public-repair-photo-"+strconv.FormatInt(nascosta.ID, 10)+`"`, "0046/26<", "N. 46/26")
 	for k, v := range map[string]string{"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-		"Content-Security-Policy": "base-uri 'self'; frame-ancestors 'self';", "X-Content-Type-Options": "nosniff",
+		"Content-Security-Policy": cspPagine, "X-Content-Type-Options": "nosniff",
 		"Content-Type": "text/html; charset=utf-8"} {
 		if g := r.h.Get(k); g != v {
 			t.Errorf("%s: %q, atteso %q", k, g, v)
@@ -325,9 +325,15 @@ func TestFotoStoricheELimite(t *testing.T) {
 	if r := b.vai("GET", "/stato/0046/26?pw=CODICE", nil, nil); r.codice != http.StatusNotFound || r.corpo != "Riparazione non disponibile" {
 		t.Errorf("bloccato: %d", r.codice)
 	}
+	// Da un altro indirizzo il limitatore non c'entra, ma dieci codici sbagliati hanno fermato i codici della busta
+	// (slice 200, D-195: cinque in un'ora): il giusto ha la risposta dello sbagliato per un'ora, poi apre.
 	b.ip = "198.51.100.32"
+	if r := b.vai("GET", "/stato/0046/26?pw=CODICE", nil, nil); r.codice != http.StatusNotFound || r.corpo != "Riparazione non disponibile" {
+		t.Errorf("altro indirizzo, busta fermata: %d", r.codice)
+	}
+	p.o.Sposta(time.Hour)
 	if r := b.vai("GET", "/stato/0046/26?pw=CODICE", nil, nil); r.codice != http.StatusOK {
-		t.Errorf("altro indirizzo: %d", r.codice)
+		t.Errorf("altro indirizzo, un'ora dopo: %d", r.codice)
 	}
 }
 

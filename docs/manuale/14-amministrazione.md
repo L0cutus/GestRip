@@ -26,6 +26,12 @@ Si entra dalla pagina **«Accesso laboratorio»** con **«Email»**, **«Passwor
 sono sbagliate la pagina dice «Email o password non validi.»; dopo troppi tentativi sbagliati di fila dice per quanto
 aspettare, per esempio «Troppi tentativi, riprova fra 5 minuti.».
 
+**L'avviso dei molti errori.** Se in un'ora arrivano **20 password sbagliate** sullo stesso account, anche da
+telefoni o indirizzi diversi, al titolare arriva un messaggio «⚠️ Molti errori di password» con l'account e da quanti
+indirizzi diversi sono arrivati: su Telegram, o per email se Telegram non va. Arriva al massimo un avviso all'ora per
+account. L'avviso non blocca nessuno: se non sono tentativi di qualcuno del negozio, conviene cambiare la password di
+quell'account.
+
 - L'accesso dura **30 giorni** dal login, anche se chiudi il browser o l'app o spegni il telefono.
 - Usare GestRip non allunga i 30 giorni: passati quelli si rifà il login.
 - **«Esci»**, in fondo al menu ☰, chiude subito l'accesso su quel telefono o computer. L'accesso si chiude anche nel
@@ -337,6 +343,10 @@ Stampa il link per la password del titolare: «Link per reimpostare la password 
 una sola volta:», poi il link. Serve quando la pagina «Password dimenticata?» non basta (sopra). Una richiesta nuova
 dalla pagina «Password dimenticata?» annulla questo link, e il comando lo ricorda. Il comando non conta nei limiti
 della pagina.
+
+**Il file di configurazione del PC** (`/etc/gestrip/apparecchio.conf`) può essere scritto solo dal suo proprietario:
+se anche il gruppo o gli altri utenti del PC possono modificarlo, GestRip non parte e dice quale comando dare
+(«sudo chmod go-w /etc/gestrip/apparecchio.conf»). Leggerlo possono tutti: dentro non ci sono password.
 
 Tutti e due i comandi costruiscono il link sull'indirizzo di GestRip scritto nel file di configurazione del PC. Con
 `-url INDIRIZZO` se ne usa un altro, solo per quel link. Il database usato è `/var/lib/gestrip/gestrip.db`; con

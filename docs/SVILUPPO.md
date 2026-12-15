@@ -8,6 +8,7 @@
 | gitleaks | 8.30.1 (linux_x64), in `~/.local/bin/gitleaks-8.30.1` | sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` dal file checksums della release |
 | staticcheck | 2026.2.2 (`honnef.co/go/tools` v0.8.2) | dichiarato come `tool` in `go.mod`: `go tool staticcheck` |
 | errcheck | v1.30.0 (`github.com/kisielk/errcheck`) | dichiarato come `tool` in `go.mod` (hash in `go.sum`): `go tool errcheck` |
+| govulncheck | v1.11.0 (`golang.org/x/vuln`) | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0` (job `vulnerabilita` della CI, slice 200): il modulo scaricato dal proxy è verificato sul checksum database di Go; non è un `tool` di `go.mod` per non spostare le versioni condivise con staticcheck |
 | Playwright (livello browser del banco) | 1.58.2, con il Chromium della base | immagine `grgo-banco-browser:1.58.2` da `tools/banco/browser/Dockerfile`, sotto |
 | jsQR (nel binario, lettore QR della fotocamera) | 1.4.0, Apache-2.0 | `internal/web/statici/jsqr.min.js`, sha256 `bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859`: `dist/jsQR.js` di `jsqr@1.4.0` (https://github.com/cozmo/jsQR), lo stesso file dello standalone a `go-baseline` (`assets/vendor/jsqr.min.js`); licenza e origine in `internal/web/statici/LICENSE-jsqr.txt`; `TestJsQRNelBinario` fissa l'impronta |
 
@@ -5972,6 +5973,117 @@ non sulle foto (un segmento `foto`), come per artigiano e garanzie.
 - Le figure del manuale `09-storico-lotto` e la pagina del lotto non mostrano più il link: vanno rifatte al prossimo
   giro del manuale.
 
+## Sicurezza: posta, CSP, freni e CSV (slice 200, D-194, D-195, D-196)
+
+Piano di sicurezza, punti 4.2, 4.4, 4.7, 4.10, 4.12, 4.13 e 4.14 (ok di Stefano «per A-F» del 14/12/2026). Tutte
+differenze volute dallo standalone, coperte nel banco (sotto).
+
+**Posta in chiaro (D-194).** `uscita.ConfigSMTP.InChiaroFuori()`: sicurezza «none» con un server che non è di questo PC.
+«Di questo PC» è lo stesso elenco dell'assistente per l'http (`assist.HostDiQuestaMacchina`: `localhost`, `127.0.0.1`,
+`::1`, `[::1]`, `0:0:0:0:0:0:0:1`, scritti così; `127.0.0.2` o `LOCALHOST` sono «fuori», scelta prudente). `SalvaSMTP`
+lo rifiuta sui valori finali, con l'errore sotto «Sicurezza» (così un salvataggio che lascia com'è una configurazione
+importata è rifiutato anch'esso). `Usabile()` è falso con la posta in chiaro verso fuori: il canale si comporta come
+spento-per-configurazione (stessa strada della 068/069): `Accoda` dà `ErrNonConfigurato`, il giro lascia le righe in
+coda, «Manda adesso»/invio subito al negozio danno `not_configured`, la prova `ErrNonConfigurato`, l'accensione è
+rifiutata. La pagina dei provider mostra la riga rossa `#smtp-plaintext` (al posto di «acceso ma non configurato»).
+Corretta la sicurezza, la coda riparte da sola. Le email che nel frattempo non si sono accodate non partono
+più (giro 200a: scelta del testo, non del comportamento; in pratica l'import lascia l'invio spento e con la posta in
+chiaro non si riaccende, quindi il caso è quello del canale spento; tenere le email nuove in coda avrebbe mostrato al
+cliente il riquadro email della D-16 senza che niente possa partire).
+
+**Content-Security-Policy.** `cspPagine` (`internal/web/faccia.go`) sulle risposte **HTML** che passano da `Pagina`:
+`default-src`, `script-src`, `style-src` solo `'self'`, `img-src 'self' data: blob:` (QR in data:, anteprime delle foto
+in blob:), `media-src 'self' blob:`, `object-src 'none'`, più le due direttive di Phoenix (`base-uri`,
+`frame-ancestors`). Niente `form-action`: l'iscrizione Telegram della pagina del cliente è un POST che risponde 302 a
+t.me, e Chrome applica `form-action` anche ai redirect. Spostati in file statici (asset con l'impronta, come app.js):
+
+- la registrazione del worker → `pwa.js`; lo script delle tavolozze → `tema.js` (sincrono nella testa, tavolozze scure
+  e chiave negli attributi `data-scure` e `data-chiave` del tag letti con `document.currentScript`; non «data-scuri»:
+  `html/template` legge un attributo con «uri» nel nome come un indirizzo e lo codifica); il `<style>` delle tavolozze
+  → `temi.css`, generato da `cssTemi()` all'avvio (`caricaAsset` ha ora gli asset generati); la stampa della privacy
+  → `privacy.css`;
+- `onchange="this.form.requestSubmit()"` del ruolo (utenti) → `data-invia-al-cambio`; `onsubmit=confirm(…)` di
+  «Disattiva» → `data-confirm` sul pulsante (già gestito da app.js); `onclick="history.back()"` di «←» dell'anteprima
+  del cliente → `data-indietro`; i due gestori nuovi sono in app.js, delegati dal documento;
+- il processore dell'AudioWorklet del dettato, che nasceva da un `Blob` (`blob:` non è in `script-src`) →
+  `processore-audio.js`, il cui indirizzo app.js riceve dal segnaposto `"__PROCESSORE__"` come jsQR.
+
+Solo HTML (giro 200a): `Pagina` mette la CSP dello standalone (`cspStandalone`) e `rispostaConCSP` la sostituisce con
+`cspPagine` quando partono le intestazioni, se il Content-Type è `text/html` (o, se manca e net/http lo indovinerà,
+se il primo pezzo del corpo è HTML). PDF (ricevuta, etichette, scheda, report, documenti d'emergenza), CSV, immagini,
+JSON, redirect senza corpo e il rifiuto pubblico (testo senza tipo) tengono la CSP di prima: `object-src 'none'` su un
+PDF può lasciare bianco il visore di Chrome ed Edge. L'involucro ha `Unwrap`, così `http.NewResponseController`
+(scadenze, Flush) arriva ancora alla connessione. Test `TestCSPSoloSulleRisposteHTML`, `TestCSPDelPDFEDellaPagina`.
+
+Gli attributi `style="…"` restano (`style-src-attr 'unsafe-inline'`) solo per i colori scelti dal titolare (la barra
+della 172 e la sua anteprima) e i campioni delle tavolozze; uno stile in un attributo non esegue codice. Le misure
+fisse della pagina della firma sono classi `firma-…` di app.css dal giro 200a (`TestFirmaSenzaStiliNegliAttributi`). Le modifiche da script (`elemento.style.x = …`) non sono toccate dalla CSP.
+`TestModelliSenzaScriptInline` scorre tutti i modelli: un `<script>` senza `src="{{asset …}}"`, un attributo `on…=` o
+un `<style>` lo fanno fallire.
+
+**nosniff.** `X-Content-Type-Options: nosniff` lo mette `faccia()` su ogni risposta: logo, icone, asset, worker,
+manifest, 404 e pagine d'errore compresi (prima solo le pagine).
+
+**Server web.** `WriteTimeout` = `web.TempoScrittura`, 5 minuti, misurato dalla fine della testa: l'assistente aspetta
+il modello fino a 90 s dentro la richiesta, la trascrizione 35 s, e un PDF o una foto intera arrivano a
+un telefono lento in meno di cinque minuti (25 MiB, il caricamento più grande, a 1 Mbit/s sono circa 3,5 minuti). I caricamenti lunghi (`allungaLettura`: foto, coda delle
+foto, logo, clip del dettato, foto della vendita) spostano a ogni pezzo anche la scadenza di scrittura, così contano
+dall'ultimo pezzo arrivato. Non c'è streaming. Login: si prenota prima il posto dell'indirizzo; con l'indirizzo
+bloccato il posto dell'account non si prenota (si legge con `Bloccato`), così uno spray di email da un indirizzo
+bloccato non crea chiavi nel limitatore (`TestIndirizzoBloccatoNonCreaVoci`).
+
+**CSV del registro di emergenza.** `testoCSV` (`internal/emergenza/documenti.go`) mette un apostrofo davanti alle
+celle di testo (descrizione, pagamento, cliente) che cominciano con `=`, `+`, `-`, `@` dopo eventuali spazi, tab, CR o
+LF, o che cominciano con un tab o un CR: Excel e LibreOffice le leggerebbero come formula. L'apostrofo è il segno che i
+fogli di calcolo già capiscono come «testo» e la cella resta leggibile. Gli importi (scritti dal programma, anche
+negativi negli storni) non si toccano mai. Differenza dallo standalone solo per celle che iniziano così.
+
+**Molti errori di password (solo Go).** `accounts.Recupero.PasswordSbagliata`, chiamata dal login a ogni password
+davvero controllata e sbagliata (non dai rifiuti del limitatore): in memoria, per account attivo con password (un'email
+inventata non conta e non resta), finestra che scorre di un'ora; al 20º errore parte un avviso al negozio (Telegram,
+poi email, come l'avviso «password cambiata» della 174), al più uno all'ora per account, con l'account e il numero di
+indirizzi diversi. Riga `security.login_failures_notice` dell'attore `system` (canale, errori, indirizzi: mai gli
+indirizzi stessi). Non blocca niente. Un riavvio azzera i conti.
+
+**Vecchi link `?pw=` (D-195).** `buste.frenoCodici`: per busta, 5 codici sbagliati in un'ora (finestra che scorre,
+da qualunque indirizzo) fermano i codici `?pw=` di quella busta per un'ora; fermata, il codice non si verifica nemmeno
+e la risposta è quella di uno sbagliato (404 «Riparazione non disponibile», riga `repair.legacy_public_denied` senza
+busta; su una busta revocata il codice giusto non mostra più «Link non più attivo»). Vale per pagina, poll, messaggio e
+iscrizioni email/Telegram (tutte passano da `credenzialeValida`). I link firmati `?t=&exp=` non si indovinano e non
+sono frenati. Durante il blocco gli sbagliati non contano; all'inizio una riga `security.legacy_code_blocked` con la
+busta, scritta in disparte (`Buste.disparte`, come il recupero: il quinto errore non aspetta la scrittura). In memoria;
+un riavvio azzera.
+
+Dal giro 200a ogni verifica è un posto prenotato sotto un solo lucchetto, come `ratelimit.Prenota`: posti = errori
+della finestra + verifiche in corso, al più 5; il posto torna libero se il codice è giusto (o se apre una firma) e
+diventa un errore se è sbagliato. Senza posto la richiesta ha la risposta dello sbagliato senza verifica: richieste
+mandate insieme non verificano più di cinque codici per blocco (`TestFrenoCodiciInParallelo`). La pulizia delle buste
+finite (senza blocco, senza errori nella finestra, senza verifiche in corso) gira al più una volta al minuto.
+
+**Nome della tailnet.** Tolto dai documenti con `<server>.<tailnet>.ts.net`; la storia di git resta com'è (D-196).
+
+**govulncheck (D-196).** Job `vulnerabilita` della CI, a sé (vedi «Strumenti a versione fissata»).
+
+**Banco.**
+
+- `coperturaD205` (`tools/banco/confronto.go`), stretta come `coperturaD192`: copre solo la CSP dello standalone →
+  `cspGo` (copia di `cspPagine`: se cambia una, va cambiata l'altra), `x-content-type-options` vuota → «nosniff»,
+  `presenza:x-content-type-options` «assente» → «presente», e `attributo:fab-back:onclick` «history.back()» →
+  «(senza attributo)». La CSP è coperta solo se la risposta del Go è HTML: `differenza.TipoGo` porta il Content-Type
+del Go (giro 200a). `TestCoperturaD205`, `TestDifferenzaConIlTipoDelGo`. La regola si presenta come «D-205 (CSP e nosniff)»: la D-205 (coordinatore,
+  15/12/2026) raccoglie le differenze volute della slice 200.
+- `branding-lettura`: «nosniff assente» passa da `atteso` ad `atteso_go` «presente».
+- Scenario nuovo `codici-storici-freno` (in fondo, con i dati importati): la busta revocata 3/26, cinque codici
+  sbagliati, poi il giusto: lo standalone dà 410 «Link non più attivo», il Go 404 (righe D-195 in
+  `bench/deviazioni.json`); il link firmato della stessa busta e il codice della 4/26 non sono toccati.
+- Giro 200a, righe D-205 in `bench/deviazioni.json`: `guscio-titolare` passi 0, 2, 3 (`testo:/sw.js`, e
+  `testo:data-tema` su 2 e 3: standalone «presente», Go «assente») con `atteso_go` che la pagina carichi
+  `/assets/pwa-`, `/assets/tema-` e `data-scure="crepuscolo notte ambra"`; `portale-privacy` passo 8 (`testo:@page
+  { size: A4; margin: 10mm; }` e `testo:@media print`) con `atteso_go` `/assets/privacy-`; `firma` passi 20, 22, 26,
+  52: i quattro `attributo:…:style` (valore dello standalone → «(senza attributo)»), tolti da `atteso_dati`.
+- Browser `provider-posta`: passo `chiaro` (server esterno con «Nessuna»): lo standalone salva, il Go rifiuta (righe
+  D-194).
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori
@@ -5990,6 +6102,11 @@ dal database e dal backup (`internal/apparecchio`). Righe `chiave = valore`, com
 Stesse regole di forma per le due righe (https, host valido, porta 1-65535, niente percorso né
 query, 443 omessa). Una chiave sconosciuta o ripetuta, o un indirizzo sbagliato, ferma l'avvio.
 Il file si legge solo all'avvio. I link non si costruiscono mai sull'`Host` della richiesta.
+Dalla slice 200 il file deve essere il file stesso (aperto senza seguire link e senza restare appeso su una FIFO, come
+i segreti), regolare, e **non scrivibile dal gruppo né dagli altri** (`Perm()&0o022`): chi lo cambia sceglie gli
+indirizzi dei link e i programmi dei sidecar. Leggibile da tutti va bene (0644). L'errore dice il comando
+(`sudo chmod go-w …`); «non un link» solo quando l'apertura fallisce per il link (ELOOP di O_NOFOLLOW), altrimenti
+l'errore vero (permesso negato, …); un file che manca resta la configurazione vuota.
 
 ## Opzioni di `gestrip serve` solo per sviluppo e banco
 

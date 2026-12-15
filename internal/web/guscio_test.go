@@ -607,7 +607,8 @@ func TestFoglioDelleTavolozze(t *testing.T) {
 // Come «the signed-in shell» di pwa_surface_test.exs: la pagina interna è chiara di partenza
 // (data-theme="light" sul tag), la testa collega il manifest, l'icona, registra il worker, chiede
 // l'oro per la barra, dà il nome del negozio a iOS, e uno script nella testa applica la tavolozza
-// salvata (app-tema, data-tema) prima del disegno; un solo selettore con otto scelte.
+// salvata (app-tema, data-tema) prima del disegno; un solo selettore con otto scelte. Dalla slice 200 worker, script
+// e foglio delle tavolozze sono file (pwa.js, tema.js, temi.css: TestTemaEWorkerDaFile).
 func TestGuscioInterno(t *testing.T) {
 	b, _ := dentroCome(t, accounts.Titolare, nil)
 	for _, p := range []string{"/", "/audit", "/settings/utenti"} {
@@ -618,8 +619,8 @@ func TestGuscioInterno(t *testing.T) {
 			`<meta name="apple-mobile-web-app-title" content="Negozio">`, `<link rel="icon" type="image/png" href="/branding/icon-192.png">`,
 			`<meta name="mobile-web-app-capable" content="yes">`, `<meta name="apple-mobile-web-app-capable" content="yes">`,
 			`<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`,
-			`navigator.serviceWorker.register("/sw.js", { scope: "/" })`, `"app-tema"`, "data-tema",
-			`["crepuscolo","notte","ambra"]`, `--color-primary: #b8960c`} {
+			`<script src="/assets/pwa-`, `<link rel="stylesheet" href="/assets/temi-`,
+			`data-scure="crepuscolo notte ambra" data-chiave="app-tema"></script>`} {
 			if !strings.Contains(testa, s) {
 				t.Errorf("%s: la testa non contiene %q", p, s)
 			}
@@ -658,7 +659,7 @@ func TestGuscioIngressoEPubblico(t *testing.T) {
 				t.Errorf("%s: la testa non contiene %q", p, s)
 			}
 		}
-		if strings.Contains(testa, `rel="manifest" href="/manifest.webmanifest"`) != installabile || strings.Contains(testa, `"/sw.js"`) != installabile {
+		if strings.Contains(testa, `rel="manifest" href="/manifest.webmanifest"`) != installabile || strings.Contains(testa, `<script src="/assets/pwa-`) != installabile {
 			t.Errorf("%s: manifest e worker dovrebbero esserci = %v", p, installabile)
 		}
 		for _, s := range []string{"app-tema", "data-theme-picker", "mobile-navigation", "apple-mobile-web-app-title", "data-close-outside"} {
@@ -934,12 +935,17 @@ func TestMarkupDelGuscio(t *testing.T) {
 // dark, scelta salvata e segnata con aria-pressed, Oro che toglie la chiave) è stato provato il
 // 30/10/2026 in Chrome senza testa su una copia statica della pagina generata (slice 015); qui
 // non c'è un motore JavaScript.
+//
+// Dalla slice 200 lo script è l'asset tema.js (la CSP non lascia eseguire script nella pagina): le tavolozze scure e
+// la chiave arrivano dagli attributi del tag (TestTemaEWorkerDaFile), le altre righe sono le stesse.
 func TestScriptDelTema(t *testing.T) {
 	b, _ := dentroCome(t, accounts.Titolare, nil)
-	testa := testaDi(b.vai("GET", "/", nil, nil).corpo)
+	m := regexp.MustCompile(`<script src="(/assets/tema-[0-9a-f]{12}\.js)"`).FindStringSubmatch(testaDi(b.vai("GET", "/", nil, nil).corpo))
+	if m == nil {
+		t.Fatal("la testa non collega tema.js")
+	}
+	testa := b.vai("GET", m[1], nil, nil).corpo
 	for _, s := range []string{
-		`const DARK = ["crepuscolo","notte","ambra"];`,
-		`const KEY = "app-tema";`,
 		`if (id) { root.setAttribute("data-tema", id); } else { root.removeAttribute("data-tema"); }`,
 		`root.setAttribute("data-theme", DARK.indexOf(id) !== -1 ? "dark" : "light");`,
 		`const mine = button.getAttribute("data-theme-choose") === id;`,
@@ -957,7 +963,7 @@ func TestScriptDelTema(t *testing.T) {
 			t.Errorf("lo script del tema non contiene %q", s)
 		}
 	}
-	// La tavolozza salvata si applica nella testa, prima del selettore: apply(stored) prima di </head>.
+	// La tavolozza salvata si applica subito (tema.js è sincrono nella testa), prima del selettore.
 	if i, j := strings.Index(testa, "apply(stored);"), strings.Index(testa, "const modal"); i < 0 || j < 0 || i > j {
 		t.Error("apply(stored) non è dove lo standalone lo mette")
 	}

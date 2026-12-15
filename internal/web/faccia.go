@@ -26,6 +26,25 @@ const (
 	hsts = "max-age=31536000"
 )
 
+// cspPagine è la Content-Security-Policy delle pagine (slice 200, solo Go). Lo standalone manda solo «base-uri 'self';
+// frame-ancestors 'self';» (put_secure_browser_headers); il Go aggiunge le regole del browser: script e fogli solo dal
+// programma stesso, niente script scritti dentro le pagine (né <script> senza src né attributi on…=: stanno in app.js,
+// tema.js e pwa.js) e niente <style> (temi.css, privacy.css). Restano ammessi gli attributi style="" (style-src-attr),
+// usati solo per i colori scelti dal titolare (la barra, slice 172, con la sua anteprima) e per i campioni delle
+// tavolozze: le misure fisse (la pagina della firma) sono classi di app.css dal giro 200a. Un browser che non conosce
+// style-src-attr (Safari prima della 15.4) usa style-src e ignora quegli attributi: si perdono i colori del titolare e
+// i campioni, la pagina resta usabile con i colori predefiniti. Immagini anche data: e blob: (anteprime delle foto e del logo prima
+// dell'invio), suoni blob:, nessun plugin (object-src). Il processore del microfono è un asset: con script-src 'self'
+// un AudioWorklet da un blob: non partirebbe. form-action non c'è: «Attiva su Telegram» manda un modulo che finisce
+// con un 302 verso t.me, che la regola fermerebbe.
+const cspPagine = "base-uri 'self'; frame-ancestors 'self'; default-src 'self'; script-src 'self'; style-src 'self'; " +
+	"style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none';"
+
+// cspStandalone è la CSP di put_secure_browser_headers dello standalone: dalla slice 200 resta sulle risposte che
+// passano da Pagina ma non sono HTML (PDF, CSV, immagini, JSON), dove le regole del browser di cspPagine non servono e
+// object-src 'none' può lasciare bianco il visore dei PDF di Chrome ed Edge (giro 200a).
+const cspStandalone = "base-uri 'self'; frame-ancestors 'self';"
+
 // hostSenzaHSTS sono gli host esclusi da force_ssl in config/prod.exs.
 var hostSenzaHSTS = []string{"localhost", "127.0.0.1"}
 
@@ -35,7 +54,7 @@ var hostSenzaHSTS = []string{"localhost", "127.0.0.1"}
 //   - nessun redirect di pulizia del percorso e nessun 405: quello che il mux non serve è il 404
 //     dello standalone;
 //   - una query con UTF-8 non valido è il 400 dello standalone (Plug.Parsers);
-//   - HSTS su ogni risposta, Cache-Control di Plug se il gestore non ne mette uno;
+//   - HSTS e nosniff (slice 200, solo Go) su ogni risposta, Cache-Control di Plug se il gestore non ne mette uno;
 //   - x-request-id nuovo su ogni risposta e una riga di registro per richiesta.
 func faccia(mux *http.ServeMux, registro *slog.Logger) http.Handler {
 	return facciaConFiltro(mux, registro, nil)
@@ -84,6 +103,9 @@ func facciaConFiltro(mux *http.ServeMux, registro *slog.Logger, prima filtro) ht
 		h := w.Header()
 		h.Set("X-Request-Id", id)
 		h.Set("Cache-Control", cacheBase)
+		// nosniff su ogni risposta (slice 200, solo Go): anche logo, icone, asset, worker e pagine d'errore, che nello
+		// standalone non l'hanno. Le pagine lo avevano già (Pagina).
+		h.Set("X-Content-Type-Options", "nosniff")
 		host := r.Host
 		if solo, _, err := net.SplitHostPort(r.Host); err == nil {
 			host = solo
@@ -380,14 +402,54 @@ func tipoMedia(s string) (tipo, sotto string, q float64, ok bool) {
 }
 
 // Pagina aggiunge le intestazioni di sicurezza delle pagine (put_secure_browser_headers dello
-// standalone, misurate su /login): solo pagine e JSON pubblico, non il 404.
+// standalone, misurate su /login): solo pagine e JSON pubblico, non il 404. La CSP è quella più stretta del Go
+// (cspPagine, slice 200) solo sulle risposte HTML; le altre (PDF, CSV, immagini, JSON, redirect senza corpo) tengono
+// quella dello standalone (cspStandalone, giro 200a): la scelta si fa quando partono le intestazioni, guardando il
+// Content-Type (rispostaConCSP). nosniff lo mette già faccia su ogni risposta.
 func Pagina(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		k := w.Header()
-		k.Set("Content-Security-Policy", "base-uri 'self'; frame-ancestors 'self';")
+		k.Set("Content-Security-Policy", cspStandalone)
 		k.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		k.Set("X-Content-Type-Options", "nosniff")
 		k.Set("X-Permitted-Cross-Domain-Policies", "none")
-		h.ServeHTTP(w, r)
+		h.ServeHTTP(&rispostaConCSP{ResponseWriter: w}, r)
 	})
 }
+
+// rispostaConCSP sceglie la CSP quando partono le intestazioni: cspPagine se la risposta è HTML (il Content-Type
+// scelto dal gestore o, se non c'è e net/http lo indovinerà, quello del primo pezzo del corpo), altrimenti resta
+// cspStandalone. Unwrap lascia passare il controllore della risposta (scadenze, Flush).
+type rispostaConCSP struct {
+	http.ResponseWriter
+	partita bool
+}
+
+func (w *rispostaConCSP) scegli(primo []byte) {
+	if w.partita {
+		return
+	}
+	w.partita = true
+	k := w.Header()
+	tipo := k.Get("Content-Type")
+	if _, scelto := k["Content-Type"]; !scelto && primo != nil {
+		tipo = http.DetectContentType(primo)
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(tipo)), "text/html") {
+		k.Set("Content-Security-Policy", cspPagine)
+	} else {
+		k.Set("Content-Security-Policy", cspStandalone)
+	}
+}
+
+func (w *rispostaConCSP) WriteHeader(codice int) {
+	w.scegli(nil)
+	w.ResponseWriter.WriteHeader(codice)
+}
+
+func (w *rispostaConCSP) Write(b []byte) (int, error) {
+	w.scegli(b)
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *rispostaConCSP) Unwrap() http.ResponseWriter { return w.ResponseWriter }

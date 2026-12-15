@@ -150,26 +150,41 @@ func slugDi(numero string) string { return strings.ReplaceAll(numero, "/", "_") 
 
 // credenzialeValida è legacy_credential_valid?/2: il codice o la firma, sul numero salvato o sul
 // numero scritto se è il numero_import della busta (numeroDellaBusta).
-func (b *Buste) credenzialeValida(s bustaStorica, scritto string, c CredenzialeStorica) bool {
-	adesso := b.o.Adesso().Unix()
+//
+// Dalla slice 200 (D-195) il codice ?pw= passa dal freno della busta (freno_codice.go): con i codici fermati non si
+// verifica nemmeno (vale come sbagliato), e un codice che non apre, senza una firma che apra, conta come sbagliato.
+// Fermato vuol dire anche «posti pieni»: errori e verifiche in corso arrivati a FrenoCodiciTentativi. a è
+// il contesto della riga d'inizio blocco.
+func (b *Buste) credenzialeValida(ctx context.Context, s bustaStorica, scritto string, c CredenzialeStorica, a audit.Contesto) bool {
+	ora := b.o.Adesso()
+	adesso := ora.Unix()
 	numeri := []string{s.numero}
 	if s.numero != scritto && s.numeroDellaBusta(scritto) {
 		numeri = append(numeri, scritto)
 	}
+	// Il posto del freno si prenota prima della verifica e si restituisce o diventa un errore dopo (giro 200a).
+	codice := c.ConCodice && b.frenoCodici.prenota(s.id, ora)
 	for _, n := range numeri {
-		if c.ConCodice && firmeflask.VerificaCodice(n, c.Codice, s.impronta) {
+		if codice && firmeflask.VerificaCodice(n, c.Codice, s.impronta) {
+			b.frenoCodici.restituisci(s.id)
 			return true
 		}
 		if b.segretoFlask.VerificaStato(n, c.Firma, c.Scadenza, adesso) {
+			if codice {
+				b.frenoCodici.restituisci(s.id)
+			}
 			return true
 		}
+	}
+	if codice {
+		b.codiceSbagliato(ctx, s, a)
 	}
 	return false
 }
 
 // autorizzata è legacy_repair_authorized?/2: la busta non è revocata e la credenziale è giusta.
-func (b *Buste) autorizzata(s bustaStorica, scritto string, c CredenzialeStorica) bool {
-	return !s.revocata && b.credenzialeValida(s, scritto, c)
+func (b *Buste) autorizzata(ctx context.Context, s bustaStorica, scritto string, c CredenzialeStorica, a audit.Contesto) bool {
+	return !s.revocata && b.credenzialeValida(ctx, s, scritto, c, a)
 }
 
 // b2b è Recipient.party/1 == :oreficeria.
@@ -191,7 +206,7 @@ func (b *Buste) PaginaStorica(ctx context.Context, scritto string, cred Credenzi
 	if err != nil {
 		return PaginaCliente{}, err
 	}
-	if ok && s.revocata && b.credenzialeValida(s, scritto, cred) {
+	if ok && s.revocata && b.credenzialeValida(ctx, s, scritto, cred, c) {
 		_ = b.reg.Registra(ctx, c, "repair.legacy_public_denied", "repair", s.id, "ok", map[string]any{"reason": "revoked"})
 		negozio, err := b.nomeNegozio(ctx)
 		if err != nil {
@@ -199,7 +214,7 @@ func (b *Buste) PaginaStorica(ctx context.Context, scritto string, cred Credenzi
 		}
 		return PaginaCliente{NomeNegozio: negozio}, ErrLinkStoricoRevocato
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return PaginaCliente{}, ErrBustaNonTrovata
 	}
@@ -238,7 +253,7 @@ func (b *Buste) ConversazioneStorica(ctx context.Context, scritto string, cred C
 	if err != nil {
 		return nil, err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) || s.b2b() || ConversazioneChiusa(s.stato) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) || s.b2b() || ConversazioneChiusa(s.stato) {
 		b.rifiutoStorico(ctx, c)
 		return nil, ErrBustaNonTrovata
 	}
@@ -257,7 +272,7 @@ func (b *Buste) ScriviMessaggioStorico(ctx context.Context, scritto string, cred
 	if err != nil {
 		return err
 	}
-	if !ok || !b.autorizzata(s, scritto, cred) {
+	if !ok || !b.autorizzata(ctx, s, scritto, cred, c) {
 		b.rifiutoStorico(ctx, c)
 		return ErrBustaNonTrovata
 	}

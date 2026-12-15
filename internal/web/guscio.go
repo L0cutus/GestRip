@@ -224,9 +224,9 @@ type guscio struct {
 	Schede                []schedaVista
 	SchedaAperta          string
 	Temi                  []tema
-	CSSTemi               template.CSS
-	Scuri                 []string
-	Chiave                string
+	// ScuriTesto sono le tavolozze scure separate da uno spazio, per l'attributo data-scure di tema.js (non «scuri»: html/template legge un nome con «uri» come un indirizzo) (slice 200).
+	ScuriTesto string
+	Chiave     string
 	// Utente è l'id dell'utente della sessione, nel meta gestrip-utente delle pagine interne: la coda
 	// delle foto in background (slice 044b) manda solo le foto scelte da quell'utente. Non è un
 	// segreto (nessun accesso si fa con l'id); 0 se la pagina non ha un utente.
@@ -316,7 +316,7 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 			g.Schede = append(g.Schede, schedaVista{x, x.Chiave == aperta})
 		}
 	}
-	g.Temi, g.CSSTemi, g.Scuri, g.Chiave = temi, template.CSS(cssTemi()), temiScuri(), chiaveTema
+	g.Temi, g.ScuriTesto, g.Chiave = temi, strings.Join(temiScuri(), " "), chiaveTema
 	if utente != 0 {
 		g.Campanella = f.campanella(r)
 	}
@@ -493,22 +493,40 @@ type fileAsset struct {
 // binario, niente CDN, perché il negozio deve funzionare anche senza internet. app.js lo carica solo
 // al primo tocco su 📷, dall'indirizzo scritto al posto di "__JSQR__" (per questo jsqr.min.js viene
 // prima: il suo indirizzo entra nell'hash di app.js).
-var assetPerNome, percorsiAsset = caricaAsset("jsqr.min.js", "app.css", "app.js", "settings-tabs.css")
+//
+// Dalla slice 200 (Content-Security-Policy, script-src e style-src 'self') sono asset anche quello che prima era scritto
+// nelle pagine: pwa.js (la registrazione del worker), tema.js (le tavolozze), temi.css (il loro foglio, scritto da
+// cssTemi), privacy.css (la stampa dell'informativa) e processore-audio.js (l'AudioWorklet del microfono, che app.js
+// carica dall'indirizzo scritto al posto di "__PROCESSORE__", come jsQR).
+var assetPerNome, percorsiAsset = caricaAsset(map[string]string{"temi.css": cssTemi()},
+	"jsqr.min.js", "processore-audio.js", "app.css", "app.js", "settings-tabs.css", "pwa.js", "tema.js", "temi.css", "privacy.css")
 
-// segnapostoJsQR è il testo di app.js che diventa l'indirizzo di jsqr.min.js (una stringa JSON).
-const segnapostoJsQR = `"__JSQR__"`
+// segnapostoJsQR e segnapostoProcessore sono i testi di app.js che diventano gli indirizzi di jsqr.min.js e di
+// processore-audio.js (stringhe JSON).
+const (
+	segnapostoJsQR       = `"__JSQR__"`
+	segnapostoProcessore = `"__PROCESSORE__"`
+)
 
-func caricaAsset(nomi ...string) (map[string]fileAsset, map[string]string) {
+// caricaAsset legge gli asset nomi dal binario, o da generati quando il nome c'è (un foglio scritto dal programma).
+func caricaAsset(generati map[string]string, nomi ...string) (map[string]fileAsset, map[string]string) {
 	perNome, percorsi := map[string]fileAsset{}, map[string]string{}
 	tipi := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
 	for _, n := range nomi {
-		corpo := leggiStatico(n)
+		var corpo []byte
+		if g, ok := generati[n]; ok {
+			corpo = []byte(g)
+		} else {
+			corpo = leggiStatico(n)
+		}
 		if n == "app.js" {
-			p, ok := percorsi["jsqr.min.js"]
-			if !ok || bytes.Count(corpo, []byte(segnapostoJsQR)) != 1 {
-				panic("web: app.js senza il segnaposto di jsQR, o jsqr.min.js dopo app.js")
+			for _, x := range []struct{ segnaposto, asset string }{{segnapostoJsQR, "jsqr.min.js"}, {segnapostoProcessore, "processore-audio.js"}} {
+				p, ok := percorsi[x.asset]
+				if !ok || bytes.Count(corpo, []byte(x.segnaposto)) != 1 {
+					panic("web: app.js senza il segnaposto di " + x.asset + ", o " + x.asset + " dopo app.js")
+				}
+				corpo = bytes.Replace(corpo, []byte(x.segnaposto), jsonComeJason(p), 1)
 			}
-			corpo = bytes.Replace(corpo, []byte(segnapostoJsQR), jsonComeJason(p), 1)
 		}
 		h := sha256.Sum256(corpo)
 		ext := path.Ext(n)

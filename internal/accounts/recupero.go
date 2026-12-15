@@ -76,6 +76,8 @@ type Recupero struct {
 	// disparte fa girare l'avviso «password cambiata» dopo la risposta (run/1 dello standalone); i
 	// test lo fanno girare subito.
 	disparte func(func())
+	// errori conta i login sbagliati per account, per l'avviso dei molti errori (slice 200, errori_password.go).
+	errori contaErrori
 }
 
 // NuovoRecupero dà il recupero del database d, senza canali e senza indirizzo interno.

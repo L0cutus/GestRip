@@ -18,6 +18,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
+	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
@@ -167,11 +168,15 @@ func TestServeOptionsAsterisco(t *testing.T) {
 	}
 }
 
-// I server delle facce hanno i tempi massimi di lettura e di attesa (review della 006b).
+// I server delle facce hanno i tempi massimi di lettura e di attesa (review della 006b) e, dalla slice 200, di
+// scrittura: web.TempoScrittura, più lungo dell'attesa del modello dell'assistente (che risponde dentro la richiesta).
 func TestNuovoServer(t *testing.T) {
 	s := nuovoServer(http.NotFoundHandler())
 	if s.ReadHeaderTimeout == 0 || s.ReadTimeout == 0 || s.IdleTimeout == 0 || !s.DisableGeneralOptionsHandler {
 		t.Errorf("server = %+v", s)
+	}
+	if s.WriteTimeout != web.TempoScrittura || s.WriteTimeout <= assist.AttesaModello+assist.AttesaTrascrizione {
+		t.Errorf("WriteTimeout %v", s.WriteTimeout)
 	}
 }
 
