@@ -10,8 +10,8 @@
   `6eb93ed`, slice 219, dal 30/10/2026, `d3bab62` dopo il riallineamento delle slice 214-218, e
   `5c80347`; registro dell'inventario). Il banco usa l'immagine `gestrip-standalone:fab-225`
   (slice 056; prima `fab-224`, slice 055b, `fab-222`, slice 045b, e `fab-220`, slice 037d).
-- **Ambiente già pronto (passo 0):** Go **1.27.3** (`~/sdk/go1.27.3`, sha256 verificato da
-  go.dev), repo `~/sviluppo/gestrip-go` con remote `origin` = otto-vps `~/git/gestrip-go.git`,
+- **Ambiente già pronto (passo 0):** Go **1.27.5** (riga `toolchain` di `go.mod`, scaricato da Go stesso
+  con `GOTOOLCHAIN=auto` a partire da `~/sdk/go1.27.3`, sha256 verificato da go.dev; slice 201a), repo `~/sviluppo/gestrip-go` con remote `origin` = otto-vps `~/git/gestrip-go.git`,
   controllo dei segreti gitleaks 8.30.1 nel precommit. Dettagli in `docs/SVILUPPO.md`.
 
 Le **decisioni di Stefano** (30/10/2026) sono nella sezione 8, insieme alle poche domande

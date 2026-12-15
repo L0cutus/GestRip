@@ -88,7 +88,7 @@ Il piano completo, con l'architettura, le scelte tecniche e le tappe, è in
 
 Requisiti:
 - Linux amd64;
-- Go 1.27.3;
+- Go 1.27.5 (riga `toolchain` di `go.mod`: un Go 1.27 più vecchio la scarica da solo con `GOTOOLCHAIN=auto`);
 - [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 per i controlli dei commit;
 - Docker, solo per il banco di confronto.
 

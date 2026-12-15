@@ -2,7 +2,7 @@ module github.com/L0cutus/gestrip
 
 go 1.27
 
-toolchain go1.27.3
+toolchain go1.27.5
 
 tool (
 	github.com/kisielk/errcheck
@@ -16,7 +16,7 @@ require (
 	github.com/pkg/sftp v1.13.13
 	github.com/rivo/uniseg v0.4.7
 	github.com/signintech/gopdf v0.38.3
-	golang.org/x/crypto v0.55.0
+	golang.org/x/crypto v0.56.0
 	golang.org/x/image v0.47.0
 	golang.org/x/sys v0.49.0
 	golang.org/x/text v0.43.0

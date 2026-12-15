@@ -93,6 +93,7 @@ export TMPDIR="$L/tmp" SQLITE_TMPDIR="$L/tmp"
 touch "$A/inizio"
 git -C "$R" status --short          # vuoto
 git -C "$R" rev-parse HEAD          # il commit va nel riassunto
+# il Go 1.27.3 di ~/sdk passa da solo al toolchain 1.27.5 di go.mod (GOTOOLCHAIN=auto)
 PATH=$HOME/sdk/go1.27.3/bin:$PATH CGO_ENABLED=0 go build -C "$R" -trimpath -tags nodynamic -o "$A/gestrip" ./cmd/gestrip
 git -C ~/sviluppo/gestrip-standalone show go-baseline:deploy/chromium-seccomp.json > "$A/chromium-seccomp.json"
 (cd ~/sviluppo/gestrip-cutover/package-2026.10.28-4 && sha256sum -c --ignore-missing SHA256SUMS | grep tools/age)

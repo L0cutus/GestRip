@@ -4,7 +4,7 @@
 
 | Strumento | Versione | Verifica |
 |---|---|---|
-| Go | 1.27.3 (linux/amd64), in `~/sdk/go1.27.3` | sha256 `65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40` da go.dev/dl |
+| Go | 1.27.5 (linux/amd64), riga `toolchain go1.27.5` di `go.mod` (slice 201a) | Go 1.27.3 in `~/sdk/go1.27.3` (sha256 `65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40` da go.dev/dl) lo scarica da solo con `GOTOOLCHAIN=auto` nella cache dei moduli (`~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64`), verificato sul checksum database; la CI lo prende da `go-version-file` |
 | gitleaks | 8.30.1 (linux_x64), in `~/.local/bin/gitleaks-8.30.1` | sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` dal file checksums della release |
 | staticcheck | 2026.2.2 (`honnef.co/go/tools` v0.8.2) | dichiarato come `tool` in `go.mod`: `go tool staticcheck` |
 | errcheck | v1.30.0 (`github.com/kisielk/errcheck`) | dichiarato come `tool` in `go.mod` (hash in `go.sum`): `go tool errcheck` |
