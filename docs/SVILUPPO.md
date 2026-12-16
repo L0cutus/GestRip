@@ -6062,7 +6062,18 @@ finite (senza blocco, senza errori nella finestra, senza verifiche in corso) gir
 
 **Nome della tailnet.** Tolto dai documenti con `<server>.<tailnet>.ts.net`; la storia di git resta com'è (D-196).
 
-**govulncheck (D-196).** Job `vulnerabilita` della CI, a sé (vedi «Strumenti a versione fissata»).
+**govulncheck (D-196).** Job `vulnerabilita` della CI, a sé (vedi «Strumenti a versione fissata»). **Bloccante dalla
+201c** (Stefano, 16/12/2026: «sì, rendi bloccante il controllo vulnerabilità»): senza `continue-on-error`, quindi un job
+rosso fa rossa la CI. Fallisce solo per una vulnerabilità nel codice che il programma **chiama davvero** (uscita 3).
+Quelle che stanno solo in un modulo richiesto e non toccano il nostro codice, come GO-2026-5932 (`x/crypto/openpgp`, non
+importato), compaiono nel testo ma non lo fanno fallire. **Se diventa rosso:**
+1. si legge il rapporto (`go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags nodynamic -show verbose ./...`) per
+   vedere quale funzione nostra arriva al codice vulnerabile;
+2. se c'è la correzione (Go o modulo più nuovo) si fa una slice di aggiornamento, come la 201a;
+3. se non c'è o il caso non ci riguarda davvero, si porta al coordinatore e a Stefano con le prove, e la decisione si
+   scrive.
+
+**Non** si rimette `continue-on-error`, e non si esclude un pacchetto di nascosto per far tornare verde il job.
 
 **Banco.**
 

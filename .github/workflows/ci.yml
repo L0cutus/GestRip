@@ -56,11 +56,11 @@ jobs:
           ./gitleaks git --redact --no-banner --exit-code 1 .
   # Librerie e Go con vulnerabilità note (slice 200, D-196, D-205): govulncheck a versione fissata, scaricato con `go run` dal
   # proxy con l'impronta del checksum database (non tocca go.mod). Un job a sé, senza nascondere l'esito dei test.
-  # Esce con 3 quando una vulnerabilità tocca codice che il programma chiama davvero. Per ora non blocca
-  # (continue-on-error, D-205): diventa bloccante dopo la slice che porta Go a 1.27.5 e x/crypto a 0.56.0.
+  # Esce con 3 quando una vulnerabilità tocca codice che il programma chiama davvero. Bloccante dalla slice 201c
+  # (Stefano, 16/12/2026): se diventa rosso si guarda il caso (docs/SVILUPPO.md, «govulncheck»), mai un
+  # continue-on-error rimesso di nascosto.
   vulnerabilita:
     runs-on: ubuntu-latest
-    continue-on-error: true
     env:
       CGO_ENABLED: "0"
       GOFLAGS: "-trimpath -tags=nodynamic"
