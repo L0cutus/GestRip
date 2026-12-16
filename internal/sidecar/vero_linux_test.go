@@ -18,18 +18,21 @@ var porteVietate = map[int]bool{43651: true, 43653: true, 43660: true, 43661: tr
 
 // TestSidecarVero è la corsa vera della slice 111, solo a mano (mai in scripts/check né in CI):
 // parte solo con GESTRIP_SIDECAR_VERO (programma e argomenti, con {porta}) e
-// GESTRIP_SIDECAR_VERO_PORTA (sopra 47000). Il comando esatto, sotto systemd-run con limiti, è
-// nella ricevuta docs/slices/111-sidecar.md. Fa: avvio fino alla salute 200, una domanda breve
-// inventata a /v1/chat/completions, il figlio ucciso e ripartito, la chiusura senza orfani; scrive
-// tempi e memoria (VmRSS, VmHWM) del figlio, mai la risposta del modello.
+// GESTRIP_SIDECAR_VERO_PORTA (sopra 1024 e sotto 32768, fuori dall'intervallo effimero di default
+// come le porte dei sidecar dalla slice 203). Il comando esatto, sotto systemd-run con limiti, è
+// nella ricevuta docs/slices/111-sidecar.md (lì la porta era sopra 47000, prima della 203). Fa:
+// avvio fino alla salute 200, una domanda breve inventata a /v1/chat/completions, il figlio ucciso
+// e ripartito, la chiusura senza orfani; scrive tempi e memoria (VmRSS, VmHWM) del figlio, mai la
+// risposta del modello.
 func TestSidecarVero(t *testing.T) {
 	riga := os.Getenv("GESTRIP_SIDECAR_VERO")
 	if riga == "" {
 		t.Skip("corsa vera solo a mano: GESTRIP_SIDECAR_VERO e GESTRIP_SIDECAR_VERO_PORTA")
 	}
 	porta, err := strconv.Atoi(os.Getenv("GESTRIP_SIDECAR_VERO_PORTA"))
-	if err != nil || porta <= 47000 || porta > 65535 || porteVietate[porta] {
-		t.Fatalf("GESTRIP_SIDECAR_VERO_PORTA deve essere una porta sopra 47000, non di gestrip-switch o llm-switch")
+	if err != nil || porta <= PortaMinima || porta >= 32768 || porteVietate[porta] {
+		t.Fatalf("GESTRIP_SIDECAR_VERO_PORTA deve essere una porta sopra %d e sotto 32768 (fuori dall'intervallo effimero), "+
+			"non di gestrip-switch o llm-switch", PortaMinima)
 	}
 	campi := strings.Fields(riga)
 	c := Comando{Nome: "estrazione", Programma: campi[0], Argomenti: campi[1:], Porta: porta,

@@ -59,7 +59,19 @@ type Comando struct {
 	// Ambiente del figlio, intero: nil o vuoto vuol dire nessuna variabile (come il figlio delle
 	// foto). L'ambiente di GestRip non passa mai al sidecar.
 	Ambiente []string
+	// PrimaDiAvviare, se c'è, gira prima di ogni avvio del figlio (slice 203: la verifica del modello
+	// dell'estrazione), con il contesto di Lavoro: un controllo lungo deve seguirlo, così non blocca
+	// l'arresto. Un errore vuol dire che il figlio non parte: si riprova con le attese crescenti, come
+	// un avvio fallito. Nel registro va solo il testo di un Motivo; ogni altro errore diventa «errore»
+	// (può contenere un percorso).
+	PrimaDiAvviare func(context.Context) error
 }
+
+// Motivo è un errore di PrimaDiAvviare con un testo fisso, senza percorsi né dati, che può andare nel
+// registro così com'è.
+type Motivo string
+
+func (m Motivo) Error() string { return string(m) }
 
 // Tempi del supervisore. Un campo a zero prende il valore di TempiDiDefault.
 type Tempi struct {
@@ -182,11 +194,13 @@ func (c Comando) argomenti() []string {
 type Fase string
 
 const (
-	FaseSpento  Fase = "spento"  // il supervisore non gira (prima di Lavoro o dopo)
-	FaseAvvio   Fase = "avvio"   // figlio partito, salute non ancora 200
-	FasePronto  Fase = "pronto"  // salute 200
-	FaseAttesa  Fase = "attesa"  // figlio caduto o mai partito: si aspetta prima di riprovare
-	FaseArresto Fase = "arresto" // GestRip si chiude: si ferma il figlio
+	FaseSpento Fase = "spento" // il supervisore non gira (prima di Lavoro o dopo)
+	// FaseControllo: gira Comando.PrimaDiAvviare (per esempio lo SHA-256 del modello), figlio non partito.
+	FaseControllo Fase = "controllo"
+	FaseAvvio     Fase = "avvio"   // figlio partito, salute non ancora 200
+	FasePronto    Fase = "pronto"  // salute 200
+	FaseAttesa    Fase = "attesa"  // figlio caduto o mai partito: si aspetta prima di riprovare
+	FaseArresto   Fase = "arresto" // GestRip si chiude: si ferma il figlio
 )
 
 // Stato è una fotografia del supervisore.
@@ -303,6 +317,17 @@ func (s *Supervisore) Lavoro(ctx context.Context) {
 func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 	if ctx.Err() != nil {
 		return false
+	}
+	if s.c.PrimaDiAvviare != nil {
+		s.imposta(func(st *Stato) { st.Fase, st.Pid = FaseControllo, 0 })
+		err := s.c.PrimaDiAvviare(ctx)
+		if ctx.Err() != nil {
+			return false
+		}
+		if err != nil {
+			s.registro.Warn("sidecar: controllo prima dell'avvio non superato, non parto", "motivo", motivoDi(err))
+			return false
+		}
 	}
 	// Una porta già occupata vuol dire un altro server lì (un sidecar rimasto, un altro servizio):
 	// la salute risponderebbe per lui, quindi il figlio non parte.
@@ -428,6 +453,14 @@ func portaLibera(porta int) error {
 		return err
 	}
 	return l.Close()
+}
+
+// motivoDi è il testo di un Motivo (anche dentro un errore avvolto), altrimenti «errore».
+func motivoDi(err error) string {
+	if m, ok := errors.AsType[Motivo](err); ok {
+		return string(m)
+	}
+	return "errore"
 }
 
 // genereAvvio riduce l'errore di Start a un genere senza percorsi.

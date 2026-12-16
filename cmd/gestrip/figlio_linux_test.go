@@ -39,6 +39,10 @@ func TestMain(m *testing.M) {
 	if len(os.Args) >= 3 && os.Args[1] == argSidecarFinto {
 		os.Exit(sidecarFinto(os.Args[2]))
 	}
+	// Il llama-server finto della ricetta dell'estrazione (slice 203): riconosciuto dal nome del collegamento.
+	if filepath.Base(os.Args[0]) == nomeLlamaFinto {
+		os.Exit(llamaFinto(os.Args[1:]))
+	}
 	if os.Getenv("GESTRIP_TEST_FIGLIO") == "1" {
 		if os.Getenv("GESTRIP_TEST_IMPORT_FERMO") == "1" {
 			importDeiTest = func(ctx context.Context, tab string) {

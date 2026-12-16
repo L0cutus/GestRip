@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/sidecar"
 )
 
@@ -35,11 +36,16 @@ const (
 	chiaveIndirizzoInterno  = "indirizzo_interno"
 	chiaveIndirizzoPubblico = "indirizzo_pubblico"
 	chiaveChiavettaBackup   = "backup_chiavetta"
+	chiaveCartellaModelli   = "modelli_cartella"
 )
 
-// Famiglie dei sidecar dell'IA (PIANO §1.8, slice 111): per ognuna una riga con il programma e
-// gli argomenti, una con la porta e una facoltativa con il percorso di salute.
-var famiglieSidecar = []string{"estrazione", "trascrizione"}
+// Famiglie dei sidecar dell'IA (PIANO §1.8, slice 111). L'estrazione ha la ricetta fissa (slice 203, D-206): il nome
+// del modello, il programma, la porta e la salute facoltativa. La trascrizione (fuori dalla v1) ha ancora la riga
+// libera della 111: il programma e gli argomenti, la porta e la salute facoltativa.
+const (
+	famigliaEstrazione   = "estrazione"
+	famigliaTrascrizione = "trascrizione"
+)
 
 // massimoFile: la configurazione è di poche righe; un file più grande è un errore. Sta sotto il
 // limite di una riga di bufio.Scanner, quindi nessuna riga si tronca.
@@ -67,14 +73,27 @@ type Configurazione struct {
 	// vuoto (il default) vuol dire nessun sidecar: GestRip parla solo con i server indicati nelle
 	// impostazioni dell'assistente.
 	//
-	//	sidecar_estrazione = /percorso/assoluto/llama-server -m /percorso/modello.gguf --host 127.0.0.1 --port {porta} -ngl 0
-	//	sidecar_estrazione_porta = 47301
-	//	sidecar_estrazione_salute = /health   (facoltativa, di default /health)
+	// L'estrazione ha la ricetta fissa (slice 203, D-206): il nome di una voce del catalogo dei modelli
+	// (internal/modelli, quello dentro il binario), llama-server e la porta; gli argomenti li compone
+	// GestRip (ArgomentiEstrazione) e il modello si verifica prima di ogni avvio:
 	//
-	// Il programma e gli argomenti sono separati da spazi (niente virgolette: un percorso con uno
-	// spazio non si può scrivere); {porta} diventa la porta. Il figlio non riceve l'ambiente di
+	//	sidecar_estrazione_modello = NOME
+	//	sidecar_estrazione_programma = /opt/gestrip/current/llama-server
+	//	sidecar_estrazione_porta = 27301
+	//	sidecar_estrazione_salute = /health   (facoltativa, di default /health)
+	//	modelli_cartella = /var/lib/gestrip-models   (facoltativa, questo è il default)
+	//
+	// La trascrizione ha la riga libera della 111 (programma e argomenti separati da spazi, niente
+	// virgolette; {porta} diventa la porta):
+	//
+	//	sidecar_trascrizione = /percorso/assoluto/server {porta}
+	//	sidecar_trascrizione_porta = 27302
+	//
+	// Le porte stanno fuori dall'intervallo effimero del sistema. Il figlio non riceve l'ambiente di
 	// GestRip.
 	Sidecar []sidecar.Comando
+	// CartellaModelli è la riga modelli_cartella (vuota se manca: allora vale modelli.CartellaDiDefault).
+	CartellaModelli string
 	// ChiavettaBackup è il punto di montaggio della chiavetta dei backup notturni (slice 124): un percorso
 	// assoluto, già pulito, non la radice. Lo scrive l'installer (T5.4), che decide come si monta la
 	// chiavetta: sta sulla macchina e non nel database, quindi non viaggia con il backup e una copia
@@ -91,7 +110,18 @@ type Configurazione struct {
 //
 // Dalla slice 200 il file non si legge se il gruppo o gli altri possono scriverlo, se è un link o se non è un file
 // regolare (leggiFile): come i segreti (segreti.LeggiFile), solo che leggerlo può chiunque.
-func Leggi(percorso string) (Configurazione, error) {
+//
+// Chi fa quali controlli (slice 203): Leggi, e LeggiCon con Regole senza SoloForma (serve, il banco), controlla tutto:
+// la forma di ogni riga, il programma dell'estrazione sul disco (file regolare eseguibile), il nome del modello nel
+// catalogo incorporato e le porte fuori dall'intervallo effimero letto da /proc. Con Regole.SoloForma (IndirizzoInterno
+// per i comandi dei link della console, CartellaModelli per «gestrip modelli») si controlla solo la forma: niente
+// disco, /proc o catalogo, e Sidecar resta vuoto, perché quei comandi non avviano sidecar e non devono fallire per
+// la macchina. La verifica del modello non si fa mai qui: la fa il supervisore prima di ogni avvio.
+func Leggi(percorso string) (Configurazione, error) { return LeggiCon(percorso, Regole{}) }
+
+// LeggiCon è Leggi con le regole date (il catalogo dei modelli e l'intervallo effimero, che i test cambiano, e
+// SoloForma).
+func LeggiCon(percorso string, regole Regole) (Configurazione, error) {
 	var c Configurazione
 	b, err := leggiFile(percorso)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -101,13 +131,8 @@ func Leggi(percorso string) (Configurazione, error) {
 		return c, err
 	}
 	viste := map[string]bool{}
-	sidecarLetti := map[string]*sidecar.Comando{}
-	perFamiglia := func(f string) *sidecar.Comando {
-		if sidecarLetti[f] == nil {
-			sidecarLetti[f] = &sidecar.Comando{Nome: f}
-		}
-		return sidecarLetti[f]
-	}
+	var trascrizione *sidecar.Comando
+	var estrazione estrazioneLetta
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for n := 1; sc.Scan(); n++ {
 		riga := strings.TrimSpace(sc.Text())
@@ -139,12 +164,27 @@ func Leggi(percorso string) (Configurazione, error) {
 					"senza barra finale, non la radice", percorso, n, k)
 			}
 			c.ChiavettaBackup = v
+		case chiaveCartellaModelli:
+			if !filepath.IsAbs(v) || filepath.Clean(v) != v || v == "/" {
+				return Configurazione{}, fmt.Errorf("%s, riga %d: %s vuole il percorso assoluto della cartella dei modelli, "+
+					"senza barra finale, non la radice", percorso, n, k)
+			}
+			c.CartellaModelli = v
 		default:
 			f, campo, ok := chiaveSidecar(k)
 			if !ok {
 				return Configurazione{}, fmt.Errorf("%s, riga %d: chiave sconosciuta %q", percorso, n, k)
 			}
-			if err := leggiSidecar(perFamiglia(f), campo, v); err != nil {
+			var err error
+			if f == famigliaEstrazione {
+				err = leggiEstrazione(&estrazione, campo, v, regole.SoloForma)
+			} else {
+				if trascrizione == nil {
+					trascrizione = &sidecar.Comando{Nome: f}
+				}
+				err = leggiSidecar(trascrizione, campo, v)
+			}
+			if err != nil {
 				return Configurazione{}, fmt.Errorf("%s, riga %d: %s: %w", percorso, n, k, err)
 			}
 		}
@@ -152,25 +192,80 @@ func Leggi(percorso string) (Configurazione, error) {
 	if err := sc.Err(); err != nil {
 		return c, err
 	}
-	for _, f := range famiglieSidecar {
-		s := sidecarLetti[f]
-		if s == nil {
-			continue
+	if estrazione.viste {
+		s, err := ricettaEstrazione(estrazione, c.CartellaModelli, regole)
+		if err != nil {
+			return Configurazione{}, fmt.Errorf("%s: %w", percorso, err)
 		}
+		c.Sidecar = append(c.Sidecar, s)
+	}
+	if s := trascrizione; s != nil {
+		f := famigliaTrascrizione
 		if s.Programma == "" || s.Porta == 0 {
 			return Configurazione{}, fmt.Errorf("%s: il sidecar %s vuole sia «sidecar_%s» sia «sidecar_%s_porta»", percorso, f, f, f)
 		}
+		c.Sidecar = append(c.Sidecar, *s)
+	}
+	var effimere *Intervallo
+	for i, s := range c.Sidecar {
 		if err := s.Controlla(); err != nil {
 			return Configurazione{}, fmt.Errorf("%s: %w", percorso, err)
 		}
-		for _, altro := range c.Sidecar {
+		// Una porta effimera può andare a una connessione in uscita prima che il figlio la apra (revisione della 111, M1).
+		if effimere == nil && !regole.SoloForma {
+			e := regole.effimere()
+			effimere = &e
+		}
+		if effimere != nil && s.Porta >= effimere.Primo && s.Porta <= effimere.Ultimo {
+			return Configurazione{}, fmt.Errorf("%s: la porta %d del sidecar %s %s", percorso, s.Porta, s.Nome, fuoriDalleEffimere(*effimere))
+		}
+		for _, altro := range c.Sidecar[:i] {
 			if altro.Porta == s.Porta {
 				return Configurazione{}, fmt.Errorf("%s: i sidecar %s e %s non possono avere la stessa porta", percorso, altro.Nome, s.Nome)
 			}
 		}
-		c.Sidecar = append(c.Sidecar, *s)
+	}
+	if regole.SoloForma {
+		c.Sidecar = nil
 	}
 	return c, nil
+}
+
+// ricettaEstrazione compone il sidecar dell'estrazione dalle righe lette: le tre righe obbligatorie, il nome nel
+// catalogo (incorporato, quindi noto già qui: un nome sbagliato ferma l'avvio invece di riprovare per sempre).
+func ricettaEstrazione(e estrazioneLetta, cartella string, regole Regole) (sidecar.Comando, error) {
+	var mancano []string
+	for _, r := range []struct {
+		chiave string
+		vuota  bool
+	}{{"modello", e.modello == ""}, {"programma", e.programma == ""}, {"porta", e.porta == 0}} {
+		if r.vuota {
+			mancano = append(mancano, "«sidecar_estrazione_"+r.chiave+"»")
+		}
+	}
+	if len(mancano) > 0 {
+		return sidecar.Comando{}, fmt.Errorf("il sidecar estrazione vuole «sidecar_estrazione_modello», «sidecar_estrazione_programma» "+
+			"e «sidecar_estrazione_porta»: manca %s", strings.Join(mancano, ", "))
+	}
+	if cartella == "" {
+		cartella = modelli.CartellaDiDefault
+	}
+	if regole.SoloForma { // solo per i controlli di forma del Comando, poi si butta
+		return comandoEstrazione(e, modelli.Voce{File: "modello"}, cartella), nil
+	}
+	cat, err := regole.catalogo()
+	if err != nil {
+		return sidecar.Comando{}, err
+	}
+	v, ok := cat.Cerca(e.modello)
+	if !ok {
+		if len(cat.Modelli) == 0 {
+			return sidecar.Comando{}, fmt.Errorf("sidecar_estrazione_modello: il modello «%s» non c'è: il catalogo di questo GestRip è vuoto", e.modello)
+		}
+		return sidecar.Comando{}, fmt.Errorf("sidecar_estrazione_modello: il modello «%s» non è nel catalogo di questo GestRip "+
+			"(«gestrip modelli elenco» dice quelli che ci sono)", e.modello)
+	}
+	return comandoEstrazione(e, v, cartella), nil
 }
 
 // leggiFile legge il file della configurazione con le regole di segreti.LeggiFile che servono qui (slice 200): il file
@@ -212,19 +307,68 @@ func leggiFile(percorso string) ([]byte, error) {
 	return b, nil
 }
 
-// chiaveSidecar riconosce sidecar_<famiglia>[_porta|_salute].
+// chiaveSidecar riconosce sidecar_estrazione[_modello|_programma|_porta|_salute] e
+// sidecar_trascrizione[_porta|_salute].
 func chiaveSidecar(k string) (famiglia, campo string, ok bool) {
-	for _, f := range famiglieSidecar {
-		switch k {
-		case "sidecar_" + f:
-			return f, "comando", true
-		case "sidecar_" + f + "_porta":
-			return f, "porta", true
-		case "sidecar_" + f + "_salute":
-			return f, "salute", true
-		}
+	const e, t = "sidecar_" + famigliaEstrazione, "sidecar_" + famigliaTrascrizione
+	switch k {
+	case e:
+		return famigliaEstrazione, "comando", true
+	case e + "_modello":
+		return famigliaEstrazione, "modello", true
+	case e + "_programma":
+		return famigliaEstrazione, "programma", true
+	case e + "_porta":
+		return famigliaEstrazione, "porta", true
+	case e + "_salute":
+		return famigliaEstrazione, "salute", true
+	case t:
+		return famigliaTrascrizione, "comando", true
+	case t + "_porta":
+		return famigliaTrascrizione, "porta", true
+	case t + "_salute":
+		return famigliaTrascrizione, "salute", true
 	}
 	return "", "", false
+}
+
+// leggiEstrazione mette il valore v nel campo della ricetta dell'estrazione. La vecchia riga libera della 111 si
+// rifiuta: gli argomenti ora li compone GestRip.
+// Con soloForma del programma si guarda solo che il percorso sia assoluto.
+func leggiEstrazione(e *estrazioneLetta, campo, v string, soloForma bool) error {
+	e.viste = true
+	switch campo {
+	case "comando":
+		return errors.New("la riga con il comando libero non si usa più (slice 203): scrivi «sidecar_estrazione_modello = NOME» " +
+			"(un modello del catalogo) e «sidecar_estrazione_programma = /percorso/assoluto/llama-server»; gli argomenti li compone GestRip")
+	case "modello":
+		if v == "" {
+			return errors.New("serve il nome di un modello del catalogo")
+		}
+		e.modello = v
+	case "programma":
+		if soloForma && !filepath.IsAbs(v) {
+			return errors.New("serve il percorso assoluto del programma (llama-server)")
+		}
+		if !soloForma {
+			if err := controllaProgramma(v); err != nil {
+				return err
+			}
+		}
+		e.programma = v
+	case "porta":
+		var s sidecar.Comando
+		if err := leggiSidecar(&s, campo, v); err != nil {
+			return err
+		}
+		e.porta = s.Porta
+	case "salute":
+		if v == "" {
+			return errors.New("il percorso di salute non può essere vuoto")
+		}
+		e.salute = v
+	}
+	return nil
 }
 
 // leggiSidecar mette il valore v nel campo del sidecar s.
@@ -251,9 +395,10 @@ func leggiSidecar(s *sidecar.Comando, campo, v string) error {
 	return nil
 }
 
-// IndirizzoInterno dà l'indirizzo della faccia interna dal file; ErrNonConfigurato se manca.
+// IndirizzoInterno dà l'indirizzo della faccia interna dal file; ErrNonConfigurato se manca. Legge con SoloForma:
+// i comandi dei link non avviano sidecar.
 func IndirizzoInterno(percorso string) (string, error) {
-	c, err := Leggi(percorso)
+	c, err := LeggiCon(percorso, Regole{SoloForma: true})
 	if err != nil {
 		return "", err
 	}
@@ -261,6 +406,19 @@ func IndirizzoInterno(percorso string) (string, error) {
 		return "", ErrNonConfigurato
 	}
 	return c.IndirizzoInterno, nil
+}
+
+// CartellaModelli è la cartella dei modelli del file dell'apparecchio (modelli_cartella), o modelli.CartellaDiDefault
+// se la riga o il file mancano. Legge con SoloForma, per «gestrip modelli» (slice 203).
+func CartellaModelli(percorso string) (string, error) {
+	c, err := LeggiCon(percorso, Regole{SoloForma: true})
+	if err != nil {
+		return "", err
+	}
+	if c.CartellaModelli == "" {
+		return modelli.CartellaDiDefault, nil
+	}
+	return c.CartellaModelli, nil
 }
 
 var reNomeHost = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)

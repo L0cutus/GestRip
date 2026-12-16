@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/modelli"
 )
 
@@ -46,11 +47,17 @@ func cartellaModelli(t *testing.T) string {
 // per elenco; tutto il resto è un uso sbagliato.
 func TestOpzioniDiModelli(t *testing.T) {
 	o, err := opzioniDiModelli([]string{"scarica", "-cartella", "/x", "-catalogo", "c.json", "prova"})
-	if err != nil || o != (opzioniModelli{Azione: "scarica", Nome: "prova", Cartella: "/x", Catalogo: "c.json"}) {
+	if err != nil || o != (opzioniModelli{Azione: "scarica", Nome: "prova", Cartella: "/x", Catalogo: "c.json",
+		Config: apparecchio.PercorsoConfigurazione}) {
 		t.Errorf("%+v %v", o, err)
 	}
-	if o, err := opzioniDiModelli([]string{"verifica"}); err != nil || o.Cartella != modelli.CartellaDiDefault || o.Nome != "" {
+	// Senza -cartella la cartella resta da prendere dal file dell'apparecchio (-config, di default quello vero).
+	if o, err := opzioniDiModelli([]string{"verifica"}); err != nil || o.Cartella != "" || o.Nome != "" ||
+		o.Config != apparecchio.PercorsoConfigurazione {
 		t.Errorf("default: %+v %v", o, err)
+	}
+	if o, err := opzioniDiModelli([]string{"elenco", "-config", "/etc/altro.conf"}); err != nil || o.Config != "/etc/altro.conf" || o.Cartella != "" {
+		t.Errorf("-config: %+v %v", o, err)
 	}
 	for _, args := range [][]string{
 		nil, {"scarica"}, {"elenco", "prova"}, {"cancella", "prova"}, {"verifica", "a", "b"},
@@ -217,7 +224,7 @@ func TestModelliProcesso(t *testing.T) {
 		{"scarica senza nome", []string{"scarica", "-cartella", cartella}, 2, "", "gestrip: uso: gestrip modelli"},
 		{"nome sconosciuto", []string{"scarica", "-cartella", cartella, "-catalogo", catalogo, "altro"}, 2, "", "modello sconosciuto"},
 		{"catalogo del binario", []string{"elenco", "-cartella", cartella}, 0, "il catalogo non ha modelli", ""},
-		{"catalogo sbagliato", []string{"elenco", "-catalogo", rotto}, 1, "", "versione 3"},
+		{"catalogo sbagliato", []string{"elenco", "-cartella", cartella, "-catalogo", rotto}, 1, "", "versione 3"},
 		{"verifica a posto", []string{"verifica", "-cartella", cartella, "-catalogo", catalogo}, 0, "prova: non scaricato", ""},
 		{"verifica per nome", []string{"verifica", "-cartella", cartella, "-catalogo", catalogo, "prova"}, 1, "prova: non scaricato", "verifica dei modelli non riuscita"},
 	} {
@@ -238,5 +245,49 @@ func TestModelliProcesso(t *testing.T) {
 		if codice != c.uscita || !strings.Contains(stdout.String(), c.stdout) || !strings.Contains(stderr.String(), c.stderr) {
 			t.Errorf("%s: uscita %d\nstdout:\n%s\nstderr:\n%s", c.nome, codice, stdout.String(), stderr.String())
 		}
+	}
+}
+
+// Senza -cartella «gestrip modelli» usa modelli_cartella del file dell'apparecchio (slice 203, C3), o la cartella di
+// default se la riga o il file mancano; -cartella vince sempre. Un file dell'apparecchio rotto è un errore.
+func TestModelliCartellaDalFile(t *testing.T) {
+	dati := []byte("pesi inventati per la cartella del file")
+	catalogo := catalogoDiProva(t, "https://esempio.invalid/p", dati)
+	dalFile := cartellaModelli(t)
+	if err := os.WriteFile(filepath.Join(dalFile, "prova.gguf"), dati, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	conf := configurazione(t, "modelli_cartella = "+dalFile+"\n")
+	verifica := func(o opzioniModelli) (string, error) {
+		var out, avvisi bytes.Buffer
+		err := comandoModelli(context.Background(), o, nil, &out, &avvisi)
+		return out.String(), err
+	}
+	o := opzioniModelli{Azione: "verifica", Nome: "prova", Catalogo: catalogo, Config: conf}
+	if out, err := verifica(o); err != nil || !strings.Contains(out, "prova: verificato") {
+		t.Errorf("cartella dal file: %q %v", out, err)
+	}
+	o.Cartella = cartellaModelli(t) // -cartella vince: lì il modello non c'è
+	if out, err := verifica(o); !errors.Is(err, errVerificaModelli) || !strings.Contains(out, "prova: non scaricato") {
+		t.Errorf("-cartella prima del file: %q %v", out, err)
+	}
+	o.Cartella = ""
+	o.Config = configurazione(t, "modelli_cartella = relativa\n")
+	if _, err := verifica(o); err == nil || !strings.Contains(err.Error(), "modelli_cartella") {
+		t.Errorf("file rotto: %v", err)
+	}
+	// La ricetta dell'estrazione, con il catalogo vuoto del binario e un programma che non c'è, non ferma il comando.
+	o.Config = configurazione(t, "modelli_cartella = "+dalFile+"\nsidecar_estrazione_modello = prova\n"+
+		"sidecar_estrazione_programma = /non/c/e/llama-server\nsidecar_estrazione_porta = 27301\n")
+	if out, err := verifica(o); err != nil || !strings.Contains(out, "prova: verificato") {
+		t.Errorf("con la ricetta: %q %v", out, err)
+	}
+	for _, c := range []string{"", filepath.Join(t.TempDir(), "manca.conf")} {
+		if d, err := cartellaDiModelli(opzioniModelli{Config: c}); err != nil || d != modelli.CartellaDiDefault {
+			t.Errorf("config %q: %q %v", c, d, err)
+		}
+	}
+	if d, err := cartellaDiModelli(opzioniModelli{Config: conf, Cartella: "/x"}); err != nil || d != "/x" {
+		t.Errorf("-cartella: %q %v", d, err)
 	}
 }

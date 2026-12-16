@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/modelli"
 )
 
@@ -17,19 +18,23 @@ import (
 // (internal/modelli/catalogo.json, dentro il binario) nella cartella dei modelli dell'apparecchio,
 // /var/lib/gestrip-models (PIANO §1.9). Non apre il database e non legge segreti.
 //
-//	gestrip modelli elenco [-catalogo FILE] [-cartella CARTELLA]
-//	gestrip modelli scarica [-catalogo FILE] [-cartella CARTELLA] NOME
-//	gestrip modelli verifica [-catalogo FILE] [-cartella CARTELLA] [NOME]
+//	gestrip modelli elenco [-catalogo FILE] [-cartella CARTELLA] [-config FILE]
+//	gestrip modelli scarica [-catalogo FILE] [-cartella CARTELLA] [-config FILE] NOME
+//	gestrip modelli verifica [-catalogo FILE] [-cartella CARTELLA] [-config FILE] [NOME]
+//
+// Senza -cartella la cartella è modelli_cartella del file dell'apparecchio (-config, di default
+// /etc/gestrip/apparecchio.conf), o /var/lib/gestrip-models (slice 203).
 //
 // Uscita 2 per un uso sbagliato (azione, opzione, nome che il catalogo non ha), 1 per un errore
 // (catalogo sbagliato, scaricamento non riuscito o interrotto, verifica con un modello non a posto).
 
 // opzioniModelli sono l'azione, il nome (facoltativo per elenco e verifica), la cartella dei
-// modelli e il file del catalogo (vuoto: quello del binario).
-type opzioniModelli struct{ Azione, Nome, Cartella, Catalogo string }
+// modelli (vuota: quella di modelli_cartella nel file dell'apparecchio Config, o la cartella di default; slice 203) e
+// il file del catalogo (vuoto: quello del binario).
+type opzioniModelli struct{ Azione, Nome, Cartella, Catalogo, Config string }
 
 // errUsoModelli è un uso sbagliato del comando (uscita 2).
-var errUsoModelli = errors.New("uso: gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME] (NOME obbligatorio per scarica)")
+var errUsoModelli = errors.New("uso: gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-config FILE] [-catalogo FILE] [NOME] (NOME obbligatorio per scarica)")
 
 // errModelloSconosciuto: il nome non è nel catalogo (uscita 2, come un uso sbagliato).
 var errModelloSconosciuto = errors.New("modello sconosciuto")
@@ -46,12 +51,15 @@ func opzioniDiModelli(args []string) (opzioniModelli, error) {
 	o := opzioniModelli{Azione: args[0]}
 	fl := flag.NewFlagSet("modelli "+o.Azione, flag.ContinueOnError)
 	fl.SetOutput(io.Discard)
-	fl.StringVar(&o.Cartella, "cartella", modelli.CartellaDiDefault, "cartella dei modelli")
+	fl.StringVar(&o.Cartella, "cartella", "", "cartella dei modelli (default: modelli_cartella del file -config, o "+modelli.CartellaDiDefault+")")
+	fl.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 	fl.StringVar(&o.Catalogo, "catalogo", "", "file del catalogo (default: quello dentro il programma)")
 	if err := fl.Parse(args[1:]); err != nil {
 		return opzioniModelli{}, fmt.Errorf("%w (%v)", errUsoModelli, err)
 	}
-	if o.Cartella == "" || fl.NArg() > 1 {
+	cartellaData := false
+	fl.Visit(func(f *flag.Flag) { cartellaData = cartellaData || f.Name == "cartella" })
+	if (cartellaData && o.Cartella == "") || fl.NArg() > 1 {
 		return opzioniModelli{}, errUsoModelli
 	}
 	o.Nome = fl.Arg(0)
@@ -77,8 +85,29 @@ func catalogoDi(file string) (modelli.Catalogo, error) {
 	return modelli.Leggi(f)
 }
 
+// cartellaDiModelli è -cartella se c'è, altrimenti modelli_cartella del file dell'apparecchio (letto solo nella forma:
+// «gestrip modelli» non avvia sidecar), altrimenti la cartella di default.
+func cartellaDiModelli(o opzioniModelli) (string, error) {
+	if o.Cartella != "" {
+		return o.Cartella, nil
+	}
+	if o.Config == "" {
+		return modelli.CartellaDiDefault, nil
+	}
+	d, err := apparecchio.CartellaModelli(o.Config)
+	if err != nil {
+		return "", fmt.Errorf("configurazione del PC: %w", err)
+	}
+	return d, nil
+}
+
 // comandoModelli esegue l'azione: su out i risultati, su avvisi l'avanzamento dello scaricamento.
 func comandoModelli(ctx context.Context, o opzioniModelli, sc *modelli.Scaricatore, out, avvisi io.Writer) error {
+	cartella, err := cartellaDiModelli(o)
+	if err != nil {
+		return err
+	}
+	o.Cartella = cartella
 	c, err := catalogoDi(o.Catalogo)
 	if err != nil {
 		return err

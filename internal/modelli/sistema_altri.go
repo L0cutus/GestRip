@@ -39,3 +39,8 @@ func proprietario(os.FileInfo) (int, bool) { return 0, false }
 
 // apriInLettura fuori da Linux: come apriSenzaCollegamenti.
 func apriInLettura(p string) (*os.File, error) { return apriSenzaCollegamenti(p, os.O_RDONLY, 0) }
+
+// chiaveFile fuori da Linux non c'è: Ricordo non ricorda niente e verifica sempre tutto (solo sviluppo).
+type chiaveFile struct{}
+
+func chiaveDaInfo(os.FileInfo) (chiaveFile, bool) { return chiaveFile{}, false }

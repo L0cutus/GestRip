@@ -2564,11 +2564,12 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Registro (RIP-H-47):** solo `sidecar=<nome>`, pid, esito (`codice N`, `segnale killed`), attese, porta occupata,
   genere dell'errore d'avvio (`non trovato`, `permesso negato`, `errore`); mai argomenti, ambiente, percorsi o quello
   che il figlio scrive (`TestRegistroSenzaDati`).
-- **Configurazione, spenta di default:** nel file dell'apparecchio (sezione «Configurazione della macchina»), per le
-  famiglie `estrazione` e `trascrizione`: `sidecar_<famiglia> = <programma assoluto> <argomenti…>` (separati da spazi,
-  niente virgolette), `sidecar_<famiglia>_porta = N`, `sidecar_<famiglia>_salute = /percorso` (facoltativa). Le due
-  prime righe vanno insieme, la stessa porta per le due famiglie è rifiutata; una riga sbagliata ferma l'avvio come
-  ogni altra del file. Senza righe `serve` non avvia
+- **Configurazione, spenta di default:** nel file dell'apparecchio (sezione «Configurazione della macchina»).
+  L'estrazione ha **la ricetta fissa** della slice 203 (sezione qui sotto); la trascrizione (fuori dalla v1) ha ancora la
+  riga libera: `sidecar_trascrizione = <programma assoluto> <argomenti…>` (separati da spazi, niente virgolette),
+  `sidecar_trascrizione_porta = N`, `sidecar_trascrizione_salute = /percorso` (facoltativa); le due prime righe vanno
+  insieme. La stessa porta per le due famiglie è rifiutata, e così una porta fra quelle effimere del sistema (slice
+  203); una riga sbagliata ferma l'avvio come ogni altra del file. Senza righe `serve` non avvia
   niente. `serve` fa girare un supervisore per sidecar fra i lavori in sottofondo e lo aspetta all'uscita, prima di
   chiudere il database. **Non collegato all'assistente:** l'estrazione e la trascrizione parlano ancora solo con gli
   indirizzi delle impostazioni (107); collegarle al sidecar è una scelta aperta (ricevuta 111, Dubbi).
@@ -2582,8 +2583,110 @@ Via del coordinatore del 17/11, tutto approvato:
   uscita prima che il figlio la apra (revisione della 111, M1). Le asserzioni esatte sulle attese contano solo le cadute
   volute; uno zombie conta come morto.
 - **Corsa vera:** `TestSidecarVero` (`vero_linux_test.go`) parte solo con `GESTRIP_SIDECAR_VERO` e
-  `GESTRIP_SIDECAR_VERO_PORTA` (sopra 47000, mai le porte di gestrip-switch e llm-switch): mai in `scripts/check` né in
-  CI. Il comando, sotto `systemd-run --user --scope` con limiti, è nella ricevuta 111.
+  `GESTRIP_SIDECAR_VERO_PORTA` (dalla slice 203 sopra 1024 e sotto 32768, fuori dall'intervallo effimero di default come
+  le porte dei sidecar; mai le porte di gestrip-switch e llm-switch): mai in `scripts/check` né in CI. Il comando, sotto
+  `systemd-run --user --scope` con limiti, è nella ricevuta 111 (con la porta di allora, sopra 47000: va cambiata).
+
+## Ricetta fissa dell'estrazione (slice 203, D-206)
+
+- **Dove:** `internal/apparecchio/estrazione.go` (ricetta, controllo del programma, porte effimere, controllo prima
+  dell'avvio), `internal/modelli/ricordo.go` (`Ricordo`), `internal/modelli/verifica.go` e `scarica.go`
+  (`ControllaCartella`), `internal/sidecar` (`Comando.PrimaDiAvviare`, `Motivo`, `FaseControllo`). Chi decide: D-206
+  (coordinatore, 16/12/2026, con le aggiunte dopo la revisione) e il piano della T5.1 (riga 203). Lo standalone non avvia
+  il modello: niente da copiare.
+- **Righe del file dell'apparecchio:** `sidecar_estrazione_modello = NOME` (una voce del catalogo **incorporato** della
+  202: un nome che non c'è ferma la lettura, e con il catalogo vuoto di oggi, D-198, lo dice), `sidecar_estrazione_programma
+  = /percorso/assoluto/llama-server`, `sidecar_estrazione_porta = N` (le tre insieme: il messaggio dice quale manca),
+  `sidecar_estrazione_salute` facoltativa, `modelli_cartella = /cartella` facoltativa (di default `/var/lib/gestrip-models`;
+  assoluta, pulita, non la radice; la usa anche `gestrip modelli` senza `-cartella`). La vecchia riga libera
+  `sidecar_estrazione = …` della 111 si **rifiuta** e il messaggio dice di usare `_modello` e `_programma`.
+- **Chi controlla cosa alla lettura:** `serve` (e `apparecchio.Leggi`) controlla tutto: forma delle righe, programma sul
+  disco, nome nel catalogo, porte fuori dall'intervallo effimero. I comandi che non avviano sidecar (i link della console
+  con `IndirizzoInterno`, `gestrip modelli` con `CartellaModelli`) leggono con `Regole.SoloForma`: solo la forma, niente
+  disco, `/proc` o catalogo, e nessun sidecar composto (revisione B2).
+- **Programma:** assoluto, **file regolare ed eseguibile** (almeno un bit x), controllato alla lettura del file; un
+  messaggio per ciascun caso (non esiste, non è un file regolare, non è eseguibile). **Un collegamento si segue** (`os.Stat`):
+  va bene se porta a un file regolare eseguibile, perché `/opt/gestrip/current/` sarà probabilmente un collegamento alla
+  versione installata; nel `Comando` resta il percorso scritto. Se l'utente del servizio non può eseguirlo, lo dice il
+  supervisore a ogni tentativo («permesso negato»).
+- **Argomenti, sempre gli stessi** (`ArgomentiEstrazione`, quelli della corsa vera della 112): `-m <cartella>/<file della
+  voce> --host 127.0.0.1 --port {porta} --device none -ngl 0 -t 4 -c 2048 -np 1 --jinja --reasoning off -n 256
+  --cache-ram 0`. `-t` è `ThreadEstrazione` (4, come le prove: **si rivede con le misure della 207 sul mini PC**), `-c` è
+  `ContestoEstrazione`. Ambiente del figlio: solo `CUDA_VISIBLE_DEVICES=` vuoto (`AmbienteEstrazione`).
+- **Solo con un modello verificato:** prima di **ogni** avvio il supervisore chiama `Comando.PrimaDiAvviare` (gancio
+  generico: `sidecar` non conosce `modelli`). Per l'estrazione il gancio fa, nell'ordine:
+  1. `modelli.ControllaCartella` (lo stesso controllo della 202, in sola lettura: la cartella stessa deve essere una
+     cartella vera e non un collegamento, non scrivibile dal gruppo né dagli altri, dell'utente del processo; le cartelle
+     sopra non si guardano). Assente → `cartella dei modelli assente`, altrimenti → `cartella dei modelli non sicura`;
+  2. la verifica del file della voce (`Ricordo.Verifica`): non scaricato, non un file regolare (anche un collegamento),
+     dimensione o SHA-256 diverse, illeggibile.
+
+  Se uno dei due non passa il figlio **non parte**, il registro scrive `motivo="modello non verificato: <motivo>"` (testi
+  fissi: `non scaricato`, `dimensione sbagliata`, `impronta SHA-256 sbagliata`, `non è un file normale`, `file
+  illeggibile`, `cartella dei modelli assente`, `cartella dei modelli non sicura`; mai percorsi né impronte; un errore del
+  gancio che non è un `sidecar.Motivo` diventa `motivo=errore`) e si riprova con le attese crescenti, come un avvio
+  fallito. GestRip resta su.
+- **Ricordo della verifica solo in memoria** (`modelli.Ricordo`, mai su file): alla prima verifica di ogni processo lo
+  SHA-256 si calcola sempre; dopo, solo se cambia uno fra dispositivo, inode, dimensione, ora di modifica e ora di cambio
+  (ctime: `Chtimes` non lo rimette indietro), o la voce o la cartella. La chiave viene da `f.Stat()` del file aperto che
+  si legge, prima e dopo il calcolo (revisione B3): si ricorda solo se le due sono uguali, con la chiave di dopo. Si
+  ricordano `Buono` **e** `ImprontaDiversa` (revisione M1: un file rovinato e fermo non si ricalcola a ogni tentativo);
+  gli altri esiti costano uno stat e si guardano ogni volta. Fuori da Linux non ricorda niente.
+- **Non blocca:** il gancio gira nel supervisore (lavoro in sottofondo di `serve`, fase `controllo`), con il contesto
+  dei lavori: `serve` è su prima che finisca, e l'arresto interrompe lo SHA-256 fra un MiB e l'altro.
+- **Finestra scoperta:** fra la verifica e l'apertura del file da parte di llama-server (pochi millisecondi) il file può
+  cambiare. Il codice garantisce solo questo: subito prima della verifica la cartella dei modelli non è un collegamento, è
+  dell'utente del servizio e il gruppo e gli altri non possono scriverci (le cartelle sopra non si guardano). Quindi
+  entrare nella finestra può solo l'utente del servizio, root o chi controlla una cartella sopra; il primo può comunque
+  cambiare il programma o il database, root può tutto, e le cartelle sopra le crea l'installer per root. La verifica
+  protegge da un file rovinato o sbagliato, non da loro.
+- **Porte fuori dall'intervallo effimero:** `sidecar_*_porta` (estrazione e trascrizione) fra le porte che il sistema dà
+  alle connessioni in uscita si rifiuta: si legge `/proc/sys/net/ipv4/ip_local_port_range` (se non si legge,
+  32768-60999). Il messaggio dice l'intervallo e gli spazi liberi da 1024 a 65535 che non sono vuoti («scegline una fra
+  1024 e 32767 o fra 61000 e 65535»); se non ce n'è nessuno, dice di allargare o spostare `ip_local_port_range`
+  (revisione B1). Porte d'esempio: **27301** (estrazione) e **27302** (trascrizione), sopra 1024, sotto 32768, assenti da
+  `/etc/services` e diverse da quelle di GestRip. Le facce di `serve` (47101 e 47102) stanno nell'intervallo effimero di
+  default: non si cambiano qui (in lista del coordinatore).
+- **Test:** `internal/apparecchio/estrazione_test.go` (ricetta e argomenti esatti, righe mancanti, riga libera
+  rifiutata, programma relativo/assente/cartella/non eseguibile/collegamento, nome fuori catalogo e catalogo vuoto,
+  cartella dei modelli, porte effimere con l'intervallo iniettato e gli estremi del messaggio, lettura dell'intervallo,
+  gancio con cartella insicura/collegamento/assente e modello assente/diverso/buono/illeggibile, registro senza percorsi né
+  impronte con il supervisore vero, `SoloForma` con `IndirizzoInterno` e `CartellaModelli`),
+  `internal/modelli/ricordo_linux_test.go` (ricordo di `Buono` e `ImprontaDiversa`, file cambiato durante il calcolo,
+  `ControllaCartella`), `internal/sidecar/controllo_linux_test.go` (gancio che rifiuta, errore con percorso, gancio che
+  passa con fase e avvii controllati dentro il gancio, gancio lungo e arresto), `cmd/gestrip/sidecar_linux_test.go`
+  (`serve` con la ricetta: il llama-server finto è un collegamento `llama-server-finto` al binario dei test, che legge il
+  modello atteso da un file accanto e accetta solo gli argomenti e l'ambiente esatti; modello diverso → mai partito anche
+  a file fermo, poi rimesso → parte; riga libera rifiutata) e `modelli_linux_test.go` (`modelli_cartella` usata senza
+  `-cartella`, `-cartella` prima). Catalogo e intervallo effimero di prova si passano con `apparecchio.LeggiCon` e
+  `Regole` (in `serve` con i campi dei test `opzioniServe.catalogo` ed `effimere`), mai con una riga del file né
+  dalla macchina.
+
+## Limiti di memoria del servizio per l'installer (slice 203)
+
+- Il sidecar dell'estrazione gira **dentro l'unità systemd di gestrip** (figlio di `serve`; con `KillMode=control-group`,
+  il default, all'arresto systemd prende anche un nipote sfuggito). L'unità vera la scrive la T5.4: nel repo non c'è.
+- **Proposta:** `MemoryMax=5G` (per systemd 5 GiB) e `MemorySwapMax=0` sull'unità. Il calcolo, dai numeri di oggi:
+  - llama-server con il modello da 0.8B e `-c 2048`: **1,13 GB** di VmHWM (corsa vera della 112, `--cache-ram 0`), circa
+    1,05 GiB;
+  - figli delle foto: al più due insieme (`imaging.MaxFigli`), ognuno con RLIMIT_DATA = dati dell'avvio (`base` in
+    `internal/imaging/limiti_linux.go`, il VmData all'avvio del figlio: un centinaio di MiB) + **1440 MiB**
+    (`imaging.LimitiDelFiglio`), cioè circa 1540 MiB l'uno e 3,0 GiB i due;
+  - `gestrip serve`: qualche decina di MB; contiamo 0,2 GiB con le cache.
+
+  Caso peggiore circa **4,3 GiB**; 5 GiB lasciano circa 0,7 GiB, cioè circa il 15% del limite. Il conto è prudente:
+  RLIMIT_DATA conta anche la memoria riservata e non toccata, che non è nella cgroup. La cgroup conta invece anche la
+  cache dei file letti dal servizio (il modello, il database), che il kernel libera prima di uccidere.
+- `MemorySwapMax=0`: un modello che finisce in swap rende la nuova busta lentissima invece di fallire; meglio un errore
+  visibile.
+- **Da rivedere con la 207** (misure sul mini PC, col modello della v1): i numeri valgono per il 0.8B e per le foto di oggi.
+- **Per l'installer (T5.4), decisioni del coordinatore (D-206):**
+  - `OOMPolicy=continue` sull'unità: con la `OOMPolicy` di default di systemd (`stop`) un processo ucciso dal kernel per
+    memoria fermerebbe tutta l'unità, GestRip compreso; con `continue` GestRip resta su, il supervisore riavvia il
+    sidecar e il figlio delle foto caduto è già un errore gestito;
+  - l'installer **non scrive la ricetta dell'estrazione prima della 205**: con il catalogo incorporato vuoto (D-198) la
+    ricetta ferma `serve` (nome fuori catalogo). I comandi dei link e `gestrip modelli` leggono il file solo nella forma e
+    non si fermano.
 
 ## Banco del modello (slice 112, RIP-H-54, OPS-08)
 
@@ -6110,8 +6213,10 @@ del Go (giro 200a). `TestCoperturaD205`, `TestDifferenzaConIlTipoDelGo`. La rego
   si sceglie con la 205 e la 207 (D-198). Una voce nuova si scrive solo con l'impronta presa da una fonte verificata (la
   pagina del file sul sito del modello, o lo SHA-256 di un file già provato sul banco), mai calcolata da un download non
   controllato. `-catalogo FILE` usa un altro file (per provare un candidato prima che entri nel repo).
-- **Comando:** `gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]` (le opzioni prima
-  del nome; `-cartella` di default `/var/lib/gestrip-models`). `elenco` dice per ogni voce file, dimensione, licenza e se
+- **Comando:** `gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-config FILE] [-catalogo FILE] [NOME]` (le
+  opzioni prima del nome; senza `-cartella`, dalla slice 203, la riga `modelli_cartella` del file dell'apparecchio
+  `-config`, di default `/etc/gestrip/apparecchio.conf`, letto solo nella forma; senza riga né file
+  `/var/lib/gestrip-models`; un file dell'apparecchio rotto è un errore, uscita 1). `elenco` dice per ogni voce file, dimensione, licenza e se
   il file c'è (senza verificarlo), se c'è uno scaricamento a metà o se il file non si legge (per esempio «permesso
   negato»: mai «non scaricato» per un errore); `scarica NOME` scarica e verifica (avanzamento ogni
   10% su stderr); `verifica [NOME]` ricalcola dimensione e SHA-256 senza scrivere. Uscita **2** per un uso sbagliato o
@@ -6183,9 +6288,11 @@ dal database e dal backup (`internal/apparecchio`). Righe `chiave = valore`, com
   può mostrare.
 - `backup_chiavetta = /punto/di/montaggio`: la chiavetta del backup notturno (slice 124; percorso assoluto e pulito,
   non la radice). Senza la riga il backup notturno non è configurato.
-- `sidecar_estrazione`, `sidecar_estrazione_porta`, `sidecar_estrazione_salute` (e le stesse per
-  `trascrizione`): i sidecar dell'IA che `serve` avvia (slice 111, sezione «Sidecar dell'IA»); senza
-  righe nessuno. Le regole di forma dei due indirizzi qui sotto non valgono per queste righe.
+- `sidecar_estrazione_modello`, `sidecar_estrazione_programma`, `sidecar_estrazione_porta`, `sidecar_estrazione_salute`
+  e `modelli_cartella` (la ricetta fissa dell'estrazione, slice 203), `sidecar_trascrizione`, `sidecar_trascrizione_porta`,
+  `sidecar_trascrizione_salute` (riga libera, slice 111): i sidecar dell'IA che `serve` avvia (sezioni «Sidecar
+  dell'IA» e «Ricetta fissa dell'estrazione»); senza righe nessuno. La vecchia riga `sidecar_estrazione = …` si rifiuta.
+  Le regole di forma dei due indirizzi qui sotto non valgono per queste righe.
 
 Stesse regole di forma per le due righe (https, host valido, porta 1-65535, niente percorso né
 query, 443 omessa). Una chiave sconosciuta o ripetuta, o un indirizzo sbagliato, ferma l'avvio.

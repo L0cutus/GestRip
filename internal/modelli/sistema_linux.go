@@ -84,3 +84,25 @@ func proprietario(fi os.FileInfo) (int, bool) {
 func apriInLettura(p string) (*os.File, error) {
 	return os.OpenFile(p, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 }
+
+// chiaveFile riconosce un file senza leggerlo: se cambia uno di questi campi il file può essere cambiato. Il ctime
+// non si rimette indietro senza cambiare l'orologio del sistema (Chtimes lo aggiorna), quindi copre anche un
+// contenuto riscritto con l'ora di modifica rimessa com'era.
+type chiaveFile struct {
+	dispositivo, inode uint64
+	dimensione         int64
+	modifica, cambio   int64 // nanosecondi
+}
+
+// chiaveDaInfo è la chiave dello stat di un file regolare (di solito f.Stat() del file aperto).
+func chiaveDaInfo(fi os.FileInfo) (chiaveFile, bool) {
+	if !fi.Mode().IsRegular() {
+		return chiaveFile{}, false
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return chiaveFile{}, false
+	}
+	return chiaveFile{dispositivo: uint64(st.Dev), inode: st.Ino, dimensione: st.Size,
+		modifica: st.Mtim.Nano(), cambio: st.Ctim.Nano()}, true
+}

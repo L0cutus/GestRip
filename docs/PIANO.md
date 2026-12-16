@@ -171,8 +171,22 @@ le regole si provano senza browser.
 ### 1.8 Sidecar dell'IA
 
 - `internal/sidecar` avvia `llama-server` (e, se installata, la trascrizione) come processi
-  figli su `127.0.0.1` con una porta alta. Controlla `/health` e lo riavvia con attese
+  figli su `127.0.0.1` con una porta fissa **fuori dall'intervallo effimero** del sistema (per esempio 27301:
+  sopra 1024, sotto 32768). Controlla `/health` e lo riavvia con attese
   crescenti se cade. GestRip resta in piedi anche se il sidecar non parte.
+- **Ricetta fissa dell'estrazione (slice 203, D-206):** nel file dell'apparecchio solo il nome del modello (una voce del
+  catalogo dentro il binario, §1.9), il percorso di `llama-server` (file regolare eseguibile; un collegamento va bene) e
+  la porta. Gli argomenti li compone GestRip, quelli provati sul banco della 112: `-m <modello> --host 127.0.0.1
+  --port N --device none -ngl 0 -t 4 -c 2048 -np 1 --jinja --reasoning off -n 256 --cache-ram 0`, ambiente con solo
+  `CUDA_VISIBLE_DEVICES=` vuoto. Prima di ogni avvio il modello si verifica (dimensione e SHA-256 del catalogo; il
+  ricordo della verifica sta solo in memoria): con un modello assente o diverso llama-server non parte e si riprova.
+  `-t 4` si rivede con le misure della 207.
+- **Limiti di memoria (per l'installer, T5.4):** il sidecar sta nell'unità systemd di gestrip; proposta `MemoryMax=5G`
+  e `MemorySwapMax=0` (llama-server 1,13 GB col modello da 0.8B, due figli delle foto da circa 1540 MiB ciascuno con i
+  dati dell'avvio, gestrip qualche decina di MB: circa 4,3 GiB nel caso peggiore, margine circa 15%), da rivedere con la
+  207; `OOMPolicy=continue` (decisione D-206: GestRip resta su anche se un figlio è ucciso per memoria); la ricetta
+  dell'estrazione l'installer non la scrive prima della 205 (catalogo vuoto). Il calcolo è in SVILUPPO, «Limiti di
+  memoria del servizio per l'installer».
 - L'estrazione dei campi parla l'API compatibile OpenAI: `temperature 0`, timeout 90 s. Il
   titolare può indicare un server esterno (tema G). Il codice Go fa le regole deterministiche:
   date relative, telefono, nome, validazione JSON e un nuovo tentativo (deviazioni D-18, D-19 e D-20,
@@ -186,7 +200,8 @@ le regole si provano senza browser.
   motore. Misurato il 03/11/2026: con Parakeet gli errori scendono dal 32,1% al 28,3% sulle clip vere
   e dal 5,8% al 4,4% sui testi letti (decisione 3, §7.1).
 - Nei test i sidecar sono finti (server HTTP di prova). Le prove con i modelli veri girano con
-  `-ngl 0` (solo CPU) e sotto `systemd-run` con limiti, su porte sopra 47000, senza mai usare i
+  `-ngl 0` (solo CPU) e sotto `systemd-run` con limiti, su porte sotto 32768 (fuori dall'intervallo effimero, slice
+  203), senza mai usare i
   modelli o le porte di gestrip-switch, gestrip-e2b, llama-text e llama-embed.
 
 ### 1.9 Dove stanno i file sull'apparecchio

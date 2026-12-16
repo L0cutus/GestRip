@@ -19,8 +19,12 @@
 //
 // e, se ci sono, i sidecar dell'IA che serve avvia e sorveglia (PIANO §1.8; di default nessuno):
 //
-//	sidecar_estrazione = /opt/gestrip/current/llama-server -m /opt/gestrip/current/modello.gguf --host 127.0.0.1 --port {porta} -ngl 0
-//	sidecar_estrazione_porta = 47301
+//	sidecar_estrazione_modello = NOME
+//	sidecar_estrazione_programma = /opt/gestrip/current/llama-server
+//	sidecar_estrazione_porta = 27301
+//
+// L'estrazione ha la ricetta fissa (slice 203): NOME è un modello del catalogo (gestrip modelli elenco), gli argomenti
+// li compone GestRip e il modello si verifica prima di ogni avvio; le porte stanno fuori da quelle effimere.
 //
 // serve parte solo se la cartella del database sta su un volume cifrato (LUKS, OPS-12), se le due
 // facce ascoltano su loopback e se nell'ambiente non c'è un segreto come valore (SECRET_KEY_BASE,
@@ -436,6 +440,11 @@ type opzioniServe struct {
 	conDipendenze func(web.Dipendenze)
 	// conSidecar, se c'è, riceve ogni supervisore dei sidecar prima che parta. Serve ai test (slice 111).
 	conSidecar func(*sidecar.Supervisore)
+	// catalogo, se c'è, prende il posto del catalogo dei modelli incorporato nella lettura del file dell'apparecchio
+	// (la ricetta dell'estrazione, slice 203). Serve ai test: il catalogo del repo è vuoto (D-198).
+	catalogo *modelli.Catalogo
+	// effimere, se c'è, prende il posto dell'intervallo effimero del sistema nella stessa lettura. Serve ai test.
+	effimere *apparecchio.Intervallo
 }
 
 // avvioDeiTest è inAvvio per il processo figlio dei test (figlio_linux_test.go); nil fuori dai test.
@@ -581,7 +590,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// lascia l'indirizzo interno non configurato (i link lo diranno).
 	var conf apparecchio.Configurazione
 	if o.Config != "" {
-		if conf, err = apparecchio.Leggi(o.Config); err != nil {
+		if conf, err = apparecchio.LeggiCon(o.Config, apparecchio.Regole{Catalogo: o.catalogo, Effimere: o.effimere}); err != nil {
 			return fmt.Errorf("configurazione del PC: %w", err)
 		}
 	}
@@ -942,7 +951,8 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		lavori.Go(func() { avvisiBackup.Lavoro(ctxLavori, aspettaAvvisi) })
 	}
 	// I sidecar dell'IA (PIANO §1.8, slice 111), solo quelli scritti nel file dell'apparecchio (di default
-	// nessuno). Un sidecar che non parte non ferma serve: il supervisore lo riprova con attese crescenti.
+	// nessuno). Un sidecar che non parte non ferma serve: il supervisore lo riprova con attese crescenti. Per
+	// l'estrazione la verifica del modello (slice 203) gira nel supervisore, prima di ogni avvio: non ritarda serve.
 	// All'arresto il supervisore ferma il figlio e il suo gruppo prima che serve chiuda il database.
 	for _, c := range conf.Sidecar {
 		sup, err := sidecar.Nuovo(c, sidecar.Tempi{}, registro.With("lavoro", "sidecar"))

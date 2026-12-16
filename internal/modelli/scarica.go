@@ -291,6 +291,14 @@ func preparaCartella(cartella string) error {
 	if err := os.MkdirAll(cartella, 0o700); err != nil {
 		return fmt.Errorf("%w: %w", ErrCartella, err)
 	}
+	return ControllaCartella(cartella)
+}
+
+// ControllaCartella è il controllo di preparaCartella in sola lettura (non crea niente): una cartella vera, non un
+// collegamento, che il gruppo e gli altri non possono scrivere, dell'utente del processo. Lo usa anche serve prima di
+// ogni avvio del sidecar dell'estrazione (slice 203). Non guarda le cartelle sopra. Gli errori avvolgono ErrCartella
+// (e fs.ErrNotExist se manca) e contengono il percorso.
+func ControllaCartella(cartella string) error {
 	fi, err := os.Lstat(cartella)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrCartella, err)
