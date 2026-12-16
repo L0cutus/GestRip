@@ -503,6 +503,34 @@ dove cadono meglio (coordinatore, 07/11/2026).
    il limitatore (ricevuta 198). Esito, log del banco e log di tutti i container conservati fuori dal repo in
    `to-be-deleted-after-use/slice-198/esito-s198b/` (da non cancellare). La misura raccomandata sopra è un lavoro a parte,
    una diagnosi sul banco senza codice nel programma, dopo la 200 e prima della T5 (coordinatore, 14/12/2026).
+   **Diagnosi del 16/12/2026 (sola lettura sulle prove di s198b, accettata dal coordinatore): la causa è nel banco, non
+   nel programma.** Tutti gli scenari di una vista girano nello stesso contesto del browser (`banco.mjs` 8636-8660),
+   quindi con la stessa coda IndexedDB, in ordine alfabetico (`sfondo` … `tentativi`).
+   - **`sfondo`:** le schede sono state lette **prima** dei POST delle foto mancanti, quindi l'ipotesi «il server conta
+     prima di salvare» è smentita (`caricaFotoCoda` risponde 201 dopo il salvataggio). Dal log del Go (UTC):
+     - due buste: fab-home alle 21:47:06.017, scheda alle 06.148, la foto 2 sale alle 13.483;
+     - altro utente: scheda alle 13.225, foto a 13.236, 13.290, 13.483 e 13.599.
+
+     Causa: `vuota()` (`banco.mjs` 960) prende per buona una striscia vuota al primo sguardo. La striscia però esce dal
+     server `hidden` e la disegna `app.js` dopo una catena di transazioni IndexedDB, che può finire dopo `load`. Il
+     telefono, verde, aveva aspettato.
+   - **`tentativi`:** le pause 3, 2, 15, 13, 17, 43, 17 s si dividono esattamente in due serie:
+     - 0, 5, 20, 50, 110 s: la sua foto, 5 tentativi alle attese giuste;
+     - 3, 33, 93 s: una foto rimasta da `sfondo`, ai suoi tentativi 3, 4 e 5.
+
+     La rotta che risponde 503 conta **tutti** i `POST /repairs/N/photos` del contesto (`banco.mjs` 1299-1305), e l'id
+     e «Riprova» vengono dalla prima riga della striscia (riga 1318), cioè dalla busta rimasta. Le attese del
+     programma (`RETRY_MS`, `MAX_TRIES`) erano rispettate. Limitatore, 429 o 5xx del Go e orologio non c'entrano. Il
+     carico della macchina (modello locale acceso) spiega forse perché proprio quel giro: è un'ipotesi.
+   - **Non verificato:**
+     - gli id delle buste dei singoli POST: il log non li registra, quindi «la foto rimasta è di B3» è dedotto, coerente
+       al decimo di secondo;
+     - il log del Go di s165a, che non c'è.
+   - **Correzione proposta, solo nel banco** (slice nuova, **non fatta**: il coordinatore la chiede a Stefano):
+     - `vuota()` deve leggere IndexedDB, come fa già `contaVecchie`;
+     - `tentativi` deve contare e premere solo la sua busta, oppure svuotare o aspettare la coda all'inizio;
+     - lo stesso alla fine di `sfondo`.
+   - L'imperfezione del programma emersa qui è la voce 44.
 
 32. **Test instabile `TestLavoratoreFotoCheLoStandaloneAccetta` (`internal/imaging`, slice 166, 06/12/2026).** In un giro
    di `scripts/check` dell'implementatore della 166 il test è caduto; rilanciato da solo è passato, e anche nei giri
@@ -591,6 +619,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Coordinatore su delega di Stefano, 09/12/2026: D-181. Fatta nella slice 183:** «Deve essere maggiore di 0.» sotto
    l'importo, con i campi ricompilati come per gli altri errori; la riga non si scrive, come nello standalone. Sul banco
    `zero.errori` di `emergenza-riga` è una differenza della D-181.
+
+44. **Una foto già salvata può restare nella coda del browser (diagnosi della voce 31, 16/12/2026).** Se la pagina
+   cambia subito dopo il 201, la voce della coda IndexedDB a volte non viene tolta, e la foto si rimanda. Il server non
+   crea doppioni (`x-upload-id`), quindi nessuna foto si perde né si raddoppia. Però la voce accumula tentativi e
+   attese, e se il server poi desse errore la striscia mostrerebbe «❌ … Riprova» per una foto che è già sulla scheda.
+   Il commento in `app.js` (2057-2059) mette in conto il reinvio senza doppioni, ma non i tentativi che si accumulano.
+   Visto nel banco s198b (voce 31). **In lista, senza correzione** (coordinatore, 16/12/2026).
 
 ## Note per lo standalone
 
