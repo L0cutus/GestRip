@@ -6095,6 +6095,83 @@ del Go (giro 200a). `TestCoperturaD205`, `TestDifferenzaConIlTipoDelGo`. La rego
 - Browser `provider-posta`: passo `chiaro` (server esterno con «Nessuna»): lo standalone salva, il Go rifiuta (righe
   D-194).
 
+## Modelli dell'IA: catalogo e scaricamento (slice 202, T5.1)
+
+- **Dove:** `internal/modelli` (`catalogo.go` e `catalogo.json`, `scarica.go`, `verifica.go`, `sistema_linux.go`),
+  `cmd/gestrip/modelli.go` (il comando). Chi decide: **PIANO §1.9** (`/var/lib/gestrip-models/`, modelli verificati
+  per SHA-256, fuori dal backup) e il piano della T5.1 (riga 202, scelta tecnica 2 / D-204: rete solo con la libreria
+  standard). Lo standalone non scarica modelli: niente da copiare.
+- **Catalogo:** `internal/modelli/catalogo.json`, dentro il binario (`//go:embed`), JSON
+  `{"versione": 1, "modelli": [{"nome", "file", "url", "dimensione", "sha256", "licenza"}]}`. Si rifiuta **tutto** per una
+  voce sbagliata: campi sconosciuti, versione diversa da 1, nome fuori da `[a-z0-9][a-z0-9._-]{0,63}`, file con cartelle,
+  nascosto o che finisce con `.parziale`, indirizzo non `https`, senza host, con utente/password o frammento, dimensione
+  fuori da 1 byte-1 TiB, SHA-256 che non è di 64 cifre esadecimali **minuscole**, licenza vuota o su più righe, nome o
+  file doppi. **Oggi è vuoto:** nel repo non ci sono indirizzo e impronta verificati di un modello, e il modello della v1
+  si sceglie con la 205 e la 207 (D-198). Una voce nuova si scrive solo con l'impronta presa da una fonte verificata (la
+  pagina del file sul sito del modello, o lo SHA-256 di un file già provato sul banco), mai calcolata da un download non
+  controllato. `-catalogo FILE` usa un altro file (per provare un candidato prima che entri nel repo).
+- **Comando:** `gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]` (le opzioni prima
+  del nome; `-cartella` di default `/var/lib/gestrip-models`). `elenco` dice per ogni voce file, dimensione, licenza e se
+  il file c'è (senza verificarlo), se c'è uno scaricamento a metà o se il file non si legge (per esempio «permesso
+  negato»: mai «non scaricato» per un errore); `scarica NOME` scarica e verifica (avanzamento ogni
+  10% su stderr); `verifica [NOME]` ricalcola dimensione e SHA-256 senza scrivere. Uscita **2** per un uso sbagliato o
+  un nome che il catalogo non ha, **1** per un catalogo sbagliato, uno scaricamento non riuscito o interrotto (il
+  messaggio dice di quanto e come riprendere), una verifica con un file diverso dal catalogo (o, chiesto per nome, un
+  modello assente), **0** altrimenti. Non apre il database e non legge segreti.
+- **Scaricamento (`Scaricatore.Scarica`):**
+  1. cartella creata 0700 se manca; un collegamento, un file o una cartella scrivibile dal gruppo o da altri si rifiutano
+     (`ErrCartella`), e così una cartella **di un altro utente**: il comando va lanciato come il proprietario (l'utente
+     del servizio), non con `sudo`, che lascerebbe modelli di root illeggibili dal servizio. È un rifiuto e non un
+     avviso, come per le chiavi del backup (file dell'utente del programma). Flock esclusivo della cartella, senza
+     aspettare (`ErrOccupata`: uno scaricamento alla volta);
+  2. il file finale: **buono → non si tocca** (né byte, né permessi, né ora: `GiaPresente`); **diverso** (impronta,
+     dimensione, collegamento, cartella) → `ErrFinaleDiverso` «non lo sovrascrivo; spostalo o cancellalo a mano», senza
+     rete;
+  3. `<file>.parziale` accanto (0600, `O_NOFOLLOW`): i byte che ci sono si tengono, più lunghi del catalogo si buttano;
+     un .parziale rimasto senza scrittura (0400) si apre in sola lettura, si rimette a 0600 dal descrittore e si riapre
+     (revisione M1);
+     spazio libero (statfs, iniettabile) ≥ parte che manca + `Margine` (512 MiB di default), altrimenti `ErrSpazio`
+     prima di ogni richiesta;
+  4. GET con `Accept-Encoding: identity` (e trasporto senza compressione) e, se c'è un .parziale, `Range: bytes=N-`.
+     **200** → il server non riprende: si tronca e si riparte da zero (Content-Length, se c'è, deve essere la dimensione
+     del catalogo; `Esito.Ripresi` torna 0). **206** → solo con `Content-Range: bytes N-B/T` dove N è il punto di
+     ripresa, T la dimensione del catalogo, B dentro il file, Content-Length (se c'è) = B-N+1; si legge **fino a B e non
+     oltre** (un 206 più corto del resto del file va bene: si chiede il pezzo dopo), e se il corpo ne ha di più
+     `ErrTroppoLungo` senza toccare quello scritto. **416** alla ripresa (revisione M2): con `Content-Range: bytes */T`
+     e T del catalogo si ritenta senza troncare, e solo al secondo 416 di fila si riparte da zero; con un altro T è
+     `ErrRisposta`, senza ritentare né toccare il .parziale; senza Content-Range leggibile si riparte da zero. Altro →
+     `ErrRisposta` (5xx, 408 e 429 si ritentano, gli altri no). Un certificato TLS rifiutato non si ritenta. Si scrive
+     con `WriteAt` e **mai oltre la dimensione** del catalogo; se con un 200 dopo l'ultimo byte il server ne ha altri,
+     `ErrTroppoLungo` e il .parziale si svuota;
+  5. tentativi: uno che porta il file **oltre il massimo già raggiunto** azzera il conto (un server senza Range che cade
+     sempre allo stesso punto non fa progressi); `Tentativi` di fila senza progressi (5) con attese 2 s, 4 s, …
+     (`clock.Aspetta`), poi `*Interrotto` con i byte fatti (il .parziale resta e il prossimo `scarica` riprende); `fsync`
+     a fine tentativo. Senza un byte per `Inattivita` (2 min) il tentativo si chiude (`ErrInattivo`); niente timeout
+     totale (un modello può volere ore), timeout di handshake TLS 30 s e delle intestazioni 1 min; un client per chiamata,
+     con le connessioni inattive chiuse alla fine. Contesto annullato
+     (Ctrl-C, SIGTERM) → `*Interrotto` subito;
+  6. **rinvii** solo verso `https` senza credenziali, al più 9: la richiesta dopo il decimo rinvio non parte (`ErrRinvio`, senza altri tentativi): il Range passa;
+  7. a file intero **SHA-256 ricalcolato dal disco**: diverso → il .parziale si toglie, `ErrImpronta`; uguale → fsync,
+     rinomina che non sovrascrive (renameat2 `RENAME_NOREPLACE`, ripiego link+unlink come il backup), **poi** 0400 e fsync
+     sul descrittore ancora aperto, fsync della cartella. Fino alla rinomina il .parziale resta 0600: dopo un blackout, o
+     se il file finale è comparso nel frattempo (`ErrFinaleDiverso`, «spostato o tolto l'altro, rilancia»), il giro dopo
+     lo riverifica e lo pubblica senza rete. Un blackout fra la rinomina e il chmod lascia il modello 0600, buono lo
+     stesso (`Verifica` non guarda i permessi). Un .parziale vuoto lasciato da un errore si toglie. `Verifica` apre il
+     file con `O_NONBLOCK` (una FIFO comparsa fra lo stat e l'apertura non lo blocca).
+- **Permessi:** come i media (file 0400, cartella 0700). Sull'apparecchio la cartella la crea l'installer (T5.4) per
+  l'utente del servizio, che è anche quello che avvia i sidecar.
+- **Test:** `internal/modelli/catalogo_test.go` (catalogo del repo, voci malformate una per una) e
+  `scarica_linux_test.go` con server `httptest` TLS (mai rete esterna): taglio a metà e ripresa con Range (anche nella
+  stessa chiamata), server senza Range, nove Content-Range sbagliati, file più lungo (con e senza Content-Length),
+  impronta sbagliata, .parziale intero, oltre la dimensione o collegamento, spazio insufficiente (giusto al byte),
+  modello buono intatto, finale diverso non sovrascritto (anche comparso prima della rinomina), annullamento, server
+  muto, rinvio verso http (il server in chiaro non riceve niente), rinvii in giro, 503/404/416, lucchetto, cartelle
+  insicure; dopo la revisione: .parziale a 0400 ripreso (M1), 416 con e senza totale e due di fila (M2), 206 oltre il
+  suo Content-Range e 206 a pezzi (B1), server senza Range che cade sempre (B3), client di default con il solo
+  certificato di httptest aggiunto (`ritocca`, B6), certificato rifiutato non ritentato, cartella di un altro utente;
+  `cmd/gestrip/modelli_linux_test.go`
+  (opzioni, comando nel processo, processo vero con i codici d'uscita).
+
 ## Configurazione della macchina
 
 `/etc/gestrip/apparecchio.conf` (`-config` per un altro percorso), scritto dall'installer, fuori

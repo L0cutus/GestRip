@@ -7,6 +7,7 @@
 //	gestrip import -sintetico|-autorizzato -riferimento "CHI E QUANDO" -sorgente FILE -sha256 HEX [-dimensione BYTE] -destinazione FILE -report FILE
 //	gestrip verifica-modello -indirizzo URL -modello NOME [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]
 //	gestrip esporta-dettati [-db FILE] FILE.jsonl
+//	gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]
 //
 // Il file -config (di default /etc/gestrip/apparecchio.conf, lo scrive l'installer) dà gli
 // indirizzi delle due facce su cui si costruiscono i link: l'interna per reset e inviti, la
@@ -38,6 +39,10 @@
 //
 // esporta-dettati (slice 117) scrive in un file nuovo, del solo proprietario, i dettati raccolti per l'addestramento con
 // nomi e telefoni inventati, poi cancella le righe lette; stampa solo numeri.
+//
+// modelli (slice 202) scarica i pesi dei modelli dell'IA del catalogo in /var/lib/gestrip-models,
+// con ripresa, controllo dello spazio e dello SHA-256, senza mai sovrascrivere un modello; verifica
+// quelli che ci sono (modelli.go).
 package main
 
 import (
@@ -73,6 +78,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/importer"
 	"github.com/L0cutus/gestrip/internal/jobs"
 	"github.com/L0cutus/gestrip/internal/media"
+	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/printing"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
 	"github.com/L0cutus/gestrip/internal/segreti"
@@ -231,6 +237,22 @@ func main() {
 			stop()
 			os.Exit(1)
 		}
+	case "modelli":
+		o, err := opzioniDiModelli(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := comandoModelli(ctx, o, modelli.Nuovo(), os.Stdout, os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			stop()
+			if errors.Is(err, errUsoModelli) || errors.Is(err, errModelloSconosciuto) {
+				os.Exit(2)
+			}
+			os.Exit(1)
+		}
 	case "chiave-backup":
 		o, err := opzioniDiChiave(os.Args[2:])
 		if err != nil {
@@ -347,6 +369,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip import -sintetico|-autorizzato -riferimento \"CHI E QUANDO\" -sorgente FILE -sha256 HEX [-dimensione BYTE] -destinazione FILE -report FILE -media CARTELLA|-senza-media [-miniature CARTELLA]")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-modello -indirizzo URL -modello NOME [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]")
 	fmt.Fprintln(os.Stderr, "     gestrip esporta-dettati [-db FILE] FILE.jsonl")
+	fmt.Fprintln(os.Stderr, "     gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]   (modelli dell'IA: scarica con ripresa e SHA-256, verifica)")
 	fmt.Fprintln(os.Stderr, "     gestrip chiave-backup [-db FILE]   (crea la chiave dei backup e la mostra una volta sola)")
 	fmt.Fprintln(os.Stderr, "     gestrip backup -cartella CARTELLA|-chiavetta CARTELLA [-db FILE]   (scrive l'archivio e lo verifica; sulla chiavetta anche rotazione 7 + 4)")
 	fmt.Fprintln(os.Stderr, "     gestrip chiave-sftp [-db FILE]   (crea la chiave del PC per la copia remota e ne mostra la parte pubblica)")
