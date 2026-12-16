@@ -117,9 +117,10 @@ function senzaFotoGiaDetto(req) {
 }
 
 // contesto apre un contesto della vista con le sole richieste verso il Go (ogni altra si interrompe),
+// senza la CSP delle pagine (bypassCSP, slice 201b: dalla 200 `style-src 'self'` bloccava addStyleTag),
 // ed entra come titolare sintetico.
 async function contesto(browser, base, vista, cred) {
-  const ctx = await browser.newContext({...VISTE[vista], serviceWorkers: 'block', locale: 'it-IT', timezoneId: 'Europe/Rome'});
+  const ctx = await browser.newContext({...VISTE[vista], serviceWorkers: 'block', bypassCSP: true, locale: 'it-IT', timezoneId: 'Europe/Rome'});
   await ctx.route('**/*', route => (new URL(route.request().url()).origin === base
     ? route.fallback(senzaFotoGiaDetto(route.request())) : route.abort()));
   ctx.setDefaultTimeout(30000);
