@@ -334,6 +334,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (`sidecar_linux_test.go:594`, 20,27 s); il file non è toccato dalla 111. Verde in locale due volte con le condizioni
    della CI (senza CGO, 4 CPU) e verde al rilancio della CI il 01/12/2026. **Raccomandazione:** guardare l'attesa del pid
    del nipote (tempo fisso sotto carico); in lista, non corretto.
+   **Fatto nella 203a (16/12/2026):** la causa era il test. Dopo il SIGKILL al figlio, il supervisore riavvia in 10 ms e il
+   «nonno» nuovo scrive subito il pid del nipote. Se il test vedeva la morte del nipote più tardi, la `os.Remove` cancellava
+   il file già nuovo e `leggiPid` aspettava fino ai 20 s (riprodotto sotto carico, 1 caduta in 1280 giri; con 100 ms
+   forzati prima della `Remove`, 3 su 3 in 20,3 s come in CI). Ora il file non si cancella: si aspetta il figlio nuovo
+   pronto e si controlla che il nipote sia nel **suo** gruppo. Nello stesso giro: `portaLiberaPerTest` prova la porta
+   anche su tutte le interfacce (un programma in ascolto sulla stessa porta ma su un altro indirizzo la lasciava
+   scegliere, e il supervisore rifiutava la salute: 2 cadute in circa 9000 giri sul PC di sviluppo).
 
 19. **Orologio avanti di anni e la conservazione delle foto (revisione della 142, 02/12/2026).** Se l'orologio
    dell'apparecchio salta avanti di anni (per esempio senza batteria e senza rete all'avvio), la guardia della D-110

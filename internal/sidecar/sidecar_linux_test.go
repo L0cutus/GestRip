@@ -186,14 +186,23 @@ func portaLiberaPerTest(t testing.TB) int {
 		if porteVietate[p] {
 			continue
 		}
-		l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(p))
-		if err != nil {
-			continue
+		// Anche su tutte le interfacce: un altro programma che ascolta sulla stessa porta ma su un altro indirizzo
+		// (per esempio quello della VPN) lascia libero 127.0.0.1, e il supervisore rifiuterebbe la salute del figlio
+		// («in ascolto anche fuori da 127.0.0.1») fino alla fine dell'attesa (slice 203).
+		libera := true
+		for _, ind := range []string{"127.0.0.1:", ":"} {
+			l, err := net.Listen("tcp", ind+strconv.Itoa(p))
+			if err != nil {
+				libera = false
+				break
+			}
+			if err := l.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := l.Close(); err != nil {
-			t.Fatal(err)
+		if libera {
+			return p
 		}
-		return p
 	}
 	t.Fatal("nessuna porta libera fra 20000 e 32000")
 	return 0
@@ -578,22 +587,30 @@ func TestNienteOrfani(t *testing.T) {
 	tm.Arresto = 200 * time.Millisecond
 	p := parti(t, finto(t, "nonno", file), tm)
 	pid := p.nuovoPronto(t)
-	nipote := leggiPid(t, file)
-	if g, _ := syscall.Getpgid(nipote); g != pid {
-		t.Fatalf("il nipote è nel gruppo %d, non %d", g, pid)
-	}
+	nipote := nipoteNelGruppo(t, file, pid)
 	// Il figlio cade: il nipote muore con lui.
 	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
 	aspettaMorto(t, nipote)
-	if err := os.Remove(file); err != nil {
-		t.Fatal(err)
-	}
-	p.nuovoPronto(t)
-	nipote2 := leggiPid(t, file)
+	// Il file non si cancella: il figlio riavviato (10 ms dopo la morte del gruppo) può averci già
+	// scritto il nipote nuovo, e la cancellazione lo perderebbe (caduta della CI del 28/11). Il
+	// «nonno» scrive il file prima di ascoltare, quindi da pronto il file ha già il nipote nuovo, che
+	// si riconosce dal gruppo del figlio nuovo.
+	pid2 := p.nuovoPronto(t)
+	nipote2 := nipoteNelGruppo(t, file, pid2)
 	p.ferma(t)
 	aspettaMorto(t, nipote2)
+}
+
+// nipoteNelGruppo legge il nipote dal file e controlla che sia nel gruppo del figlio dato.
+func nipoteNelGruppo(t *testing.T, file string, figlio int) int {
+	t.Helper()
+	nipote := leggiPid(t, file)
+	if g, err := syscall.Getpgid(nipote); err != nil || g != figlio || nipote == figlio {
+		t.Fatalf("il nipote %d è nel gruppo %d (%v), non %d", nipote, g, err, figlio)
+	}
+	return nipote
 }
 
 func leggiPid(t *testing.T, file string) int {
