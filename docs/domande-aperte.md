@@ -537,6 +537,22 @@ dove cadono meglio (coordinatore, 07/11/2026).
      - `vuota()` deve leggere IndexedDB, come fa già `contaVecchie`;
      - `tentativi` deve contare e premere solo la sua busta, oppure svuotare o aspettare la coda all'inizio;
      - lo stesso alla fine di `sfondo`.
+   - **Fatto nella 201d (17/12/2026), solo nel banco (sì di Stefano):** `vociInCoda` (`banco.mjs`) legge in IndexedDB
+     le voci in attesa o rifiutate dell'utente della pagina; `vuota()` di `sfondo` aspetta, a condizione, striscia vuota
+     **e** coda vuota; alla fine `sfondo` aspetta (al più 60 s) che la sua coda sia vuota, altrimenti toglie le voci
+     rimaste e lo dice nel campo nuovo `fine.coda` (atteso «(nessuno)»); in `tentativi` la rotta risponde 503 e conta
+     solo i POST della busta dello scenario (id dalla sua riga della striscia, cercata col numero della busta salvata;
+     la prima foto si trattiene finché l'id non è letto), e la riga, «Riprova» e la striscia finale sono quelle della
+     sua busta. Scelta il filtro per busta, non lo svuotare all'inizio: lo scenario non dipende da cosa c'è prima e non
+     butta le foto degli altri. Attese e 5 tentativi invariati. Stessa correzione in `schede` (gira prima di `sfondo`,
+     decisione del coordinatore): `vuota()` aspetta anche la coda in IndexedDB, l'id è quello della riga della sua
+     busta (non la prima della striscia), `due-schede.invii` conta solo i POST della sua busta (`ctx.bustaInvii`) e
+     alla fine `fine.coda` come in `sfondo`. Dopo la revisione: `sfondo` e `schede` aspettano anche all'inizio la coda
+     vuota (campo `inizio.coda`); `fine.coda`, se toglie voci, ricarica la pagina e riconta; `vociInCoda` dà -1
+     («coda non letta») per una base che non si apre; `tentativi` parte col giro delle pagine solo dopo il primo 503
+     arrivato alla pagina e toglie la sua rotta in un `finally`. `tentativi` non aspetta la coda all'inizio: col
+     filtro per busta non dipende da quello che c'è prima. Tre giri ridotti verdi (prima della revisione); da
+     confermare con giri ripetuti del banco.
    - L'imperfezione del programma emersa qui è la voce 44.
 
 32. **Test instabile `TestLavoratoreFotoCheLoStandaloneAccetta` (`internal/imaging`, slice 166, 06/12/2026).** In un giro

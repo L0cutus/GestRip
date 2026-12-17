@@ -35,6 +35,8 @@
         "due-schede.invii": "2",
         "due-schede.doppi": "0",
         "due-schede.foto": "Foto (2)",
+        "inizio.coda": "(nessuno)",
+        "fine.coda": "(nessuno)",
         "busta-1.percorso": "(assente)",
         "busta-1.errore": "(assente)"
       },
@@ -49,6 +51,8 @@
         "due-schede.invii": "2",
         "due-schede.doppi": "0",
         "due-schede.foto": "Foto (2)",
+        "inizio.coda": "(nessuno)",
+        "fine.coda": "(nessuno)",
         "busta-1.percorso": "(assente)",
         "busta-1.errore": "(assente)"
       }

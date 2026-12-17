@@ -1351,7 +1351,12 @@ in `scripts/errcheck-escluse.txt`, ognuna motivata (`Rows.Close`, `Tx.Rollback` 
   metà invio, due buste di fila, l'altro utente, le scadenze), `schede` (scheda duplicata, due schede
   con una sola che manda) e `tentativi` (503 fisso: 5 tentativi alle loro attese, fermo anche
   cambiando pagina, «Riprova»); le differenze dallo standalone sono deviazioni D-58 e D-59 o campi
-  `solo_go`. Il container del browser ha anche le credenziali sintetiche del dipendente.
+  `solo_go`. Il container del browser ha anche le credenziali sintetiche del dipendente. Gli scenari di
+  una vista girano nello stesso contesto, quindi con la stessa coda (voce 31, slice 201d): una striscia
+  vuota non basta (app.js la disegna dopo le sue transazioni), `schede` e `sfondo` aspettano anche la
+  coda vuota in IndexedDB (`vociInCoda`), prendono l'id dalla riga della loro busta, all'inizio aspettano la
+  coda vuota (`inizio.coda`) e alla fine non lasciano voci (`fine.coda`); `schede` conta solo gli invii della sua busta; `tentativi` dà il 503,
+  conta e preme «Riprova» solo per la sua busta.
 - **Conto alla rovescia (slice 055d, D-58):** finché i tentativi automatici continuano, la riga rossa
   ha accanto a «Riprova» «nuovo tentativo tra N s…» (`.attesa-coda`, su una riga sua), aggiornato ogni
   secondo; dopo il quinto errore di fila resta solo «Riprova». Nel banco `banco.mjs` scrive «N» al

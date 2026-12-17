@@ -154,6 +154,8 @@ async function contesto(browser, base, vista) {
   // Le foto della coda che arrivano alla rete, da qualunque pagina del contesto (scenario sfondo).
   ctx.inviiFoto = 0;
   ctx.idInvii = [];
+  // La busta di ogni invio, allineata a idInvii (scenario schede: solo gli invii della sua busta, voce 31).
+  ctx.bustaInvii = [];
   // Solo l'origine dell'app sotto prova, come browser/activity-087.mjs dello standalone: ogni altra
   // richiesta si interrompe, i redirect non si seguono da soli e uno verso un'altra origine si
   // interrompe anche lui.
@@ -171,6 +173,7 @@ async function contesto(browser, base, vista) {
       if (route.request().method() === 'POST' && /^\/repairs\/\d+\/photos$/.test(new URL(route.request().url()).pathname)) {
         ctx.inviiFoto++;
         ctx.idInvii.push(route.request().headers()['x-upload-id'] || '');
+        ctx.bustaInvii.push(new URL(route.request().url()).pathname.split('/')[2]);
       }
       // Le azioni del pannello del QR del Go che arrivano alla rete (scenario pannello-qr: un doppio
       // tocco manda il modulo una volta sola). Lo standalone non ne ha: sono eventi LiveView.
@@ -306,6 +309,86 @@ function durata(da, a) {
 const SALVATA = /creata\.|salvata/;
 const NUMERO_SALVATA = /Riparazione (.+?) creata\.|Busta (.+?) salvata/;
 const attendi = ms => new Promise(r => setTimeout(r, ms));
+
+// vociInCoda conta nella coda delle foto del Go (IndexedDB gestrip-coda-foto, magazzino voci) le voci in attesa o
+// rifiutate dell'utente della pagina, cioè quello che la striscia #photo-queue mostrerà quando app.js avrà finito di
+// leggerle (slice 201d, voce 31 di docs/domande-aperte.md: la striscia esce dal server nascosta e app.js la disegna
+// dopo le sue transazioni, a volte dopo load, quindi una striscia vuota al primo sguardo non dice che la coda è
+// vuota). Con togli le voci contate si tolgono (con il loro file) e si dà quante erano. Le voci con l'id che comincia
+// per escludi (le voci finte della scadenza di sfondo) non si contano. Senza la base (lo standalone tiene la coda in
+// memoria) dà 0, senza crearla; con la pagina che cambia o la base che non si apre (versione diversa, bloccata), -1.
+// Il banco non applica la scadenza dell'app (expired: 24 ore le scelte, 14 giorni le altre): oggi le uniche voci
+// vecchie sono le «vecchia*» della scadenza di sfondo, che si escludono.
+async function vociInCoda(page, {togli = false, escludi = null} = {}) {
+  try {
+    return await page.evaluate(async ({togli, escludi}) => {
+      let assente = false;
+      const db = await new Promise(fine => {
+        const r = indexedDB.open('gestrip-coda-foto', 1);
+        // La base non c'è: non la si crea (app.js la crea con i suoi magazzini).
+        r.onupgradeneeded = () => { assente = true; r.transaction.abort(); };
+        r.onsuccess = () => fine(r.result);
+        r.onerror = () => fine(null);
+        r.onblocked = () => fine(null);
+      });
+      // Solo l'annullamento voluto vale «coda vuota»; ogni altro errore d'apertura si vede (-1).
+      if (!db) return assente ? 0 : -1;
+      try {
+        if (!db.objectStoreNames.contains('voci')) return 0;
+        // Come currentUser di app.js: senza utente nella pagina la striscia non mostra niente.
+        const utente = (document.querySelector("meta[name='gestrip-utente']") || {}).content || '';
+        if (!utente || utente === '0') return 0;
+        const tutte = await new Promise((fine, errore) => {
+          const r = db.transaction('voci').objectStore('voci').getAll();
+          r.onsuccess = () => fine(r.result);
+          r.onerror = () => errore(r.error);
+        });
+        const sue = tutte.filter(x => String(x.user) === utente && (x.state === 'attesa' || x.state === 'rifiutata') &&
+          !(escludi && String(x.id).startsWith(escludi)));
+        if (togli && sue.length) {
+          await new Promise((fine, errore) => {
+            const tx = db.transaction(['voci', 'file'], 'readwrite');
+            for (const x of sue) { tx.objectStore('voci').delete(x.id); tx.objectStore('file').delete(x.id); }
+            tx.oncomplete = fine;
+            tx.onerror = tx.onabort = () => errore(tx.error);
+          });
+        }
+        return sue.length;
+      } finally {
+        db.close();
+      }
+    }, {togli, escludi});
+  } catch {
+    return -1;
+  }
+}
+
+// testoCoda è il valore di un campo dal conteggio di vociInCoda: «(nessuno)», «N in coda» o «coda non letta».
+const testoCoda = n => n === 0 ? NESSUNO : n < 0 ? 'coda non letta' : `${n} in coda`;
+
+// aspettaCodaVuota aspetta, a condizione e al più ms, che vociInCoda dia 0; dà l'ultimo conteggio.
+async function aspettaCodaVuota(page, ms, opz = {}) {
+  const da = ADESSO();
+  let n = await vociInCoda(page, opz);
+  while (n !== 0 && ADESSO() - da < ms) {
+    await attendi(250);
+    n = await vociInCoda(page, opz);
+  }
+  return n;
+}
+
+// lasciaCodaVuota, alla fine di uno scenario, aspetta (al più 60 s) che la coda dell'utente sia vuota; se non lo è
+// toglie le voci rimaste, ricarica la pagina (che le teneva anche in memoria e potrebbe riscriverle), la aspetta
+// pronta e riconta: il campo dice quante erano e quante ce ne sono davvero dopo (voce 31, slice 201d).
+async function lasciaCodaVuota(page, app, opz = {}) {
+  const n = await aspettaCodaVuota(page, 60000, opz);
+  if (n === 0) return NESSUNO;
+  const tolte = await vociInCoda(page, {...opz, togli: true});
+  await page.reload().catch(() => {});
+  await pronta(page, app).catch(() => {});
+  const dopo = await vociInCoda(page, opz);
+  return `${testoCoda(n)}, ${tolte < 0 ? 'non tolte' : 'tolte'}; dopo la ricarica ${testoCoda(dopo)}`;
+}
 
 // numeroDel2025 scrive il numero della busta nel campo «N° Busta» dello standalone (il Go non l'ha, D-64), per gli
 // scenari che creano buste loro (dati propri, SVILUPPO.md): lo standalone lo precompila con il numero dell'anno in
@@ -955,13 +1038,17 @@ async function sfondo(page, {base, app, vista, dati, credDipendente, cred}, o) {
       return 'pagina che cambia';
     }
   };
-  // vuota aspetta (al più ms, senza fermare lo scenario) che la striscia sia vuota, anche mentre le
-  // pagine cambiano; dà quello che mostra alla fine.
+  // vuota aspetta (al più ms, senza fermare lo scenario) che la striscia sia vuota e che nella coda
+  // del Go (IndexedDB) non ci siano più voci dell'utente, anche mentre le pagine cambiano: la striscia
+  // vuota al primo sguardo non basta, app.js la disegna dopo le sue transazioni (slice 201d, voce 31).
+  // Dà quello che mostra la striscia alla fine, o quante voci restano se la striscia è vuota.
   const vuota = async ms => {
     const fine = ADESSO() + ms;
     for (;;) {
       const v = await striscia();
-      if (v === NESSUNO || ADESSO() > fine) return v;
+      const n = v === NESSUNO ? await vociInCoda(page) : 0;
+      if (v === NESSUNO && n === 0) return v;
+      if (ADESSO() > fine) return v !== NESSUNO ? v : n < 0 ? 'coda non letta' : `striscia vuota, ${n} in coda`;
       await attendi(250);
     }
   };
@@ -1008,6 +1095,13 @@ async function sfondo(page, {base, app, vista, dati, credDipendente, cred}, o) {
     await apriScheda(page, base, app, id);
     return titoloFoto(page);
   };
+
+  // Lo scenario non deve dipendere da quelli prima, nello stesso contesto (voce 31, slice 201d): si
+  // aspetta, a condizione, che la coda dell'utente sia vuota, e il campo lo dice.
+  fa('inizio');
+  await page.goto(`${base}/`);
+  await pronta(page, app);
+  o['inizio.coda'] = testoCoda(await aspettaCodaVuota(page, 60000));
 
   fa('limite');
   await page.goto(`${base}/nuova`);
@@ -1182,6 +1276,13 @@ async function sfondo(page, {base, app, vista, dati, credDipendente, cred}, o) {
   o['scadenza.errori'] = testo(await page.locator('#intake-photo-errors').innerText()) || NESSUNO;
   o['scadenza.striscia'] = await striscia();
 
+  // Nessuna foto di questo scenario resta in coda per quelli dopo, che girano nello stesso contesto
+  // (tentativi, voce 31): si aspetta che la coda sia vuota; se dopo 60 s non lo è, le voci rimaste si
+  // tolgono e il campo lo dice. Le voci finte della scadenza le guarda già scadenza.voci (nello
+  // standalone, senza la base sua, restano: solo_go).
+  fa('fine');
+  o['fine.coda'] = await lasciaCodaVuota(page, app, {escludi: 'vecchia'});
+
   o['numeri'] = String(numeri.length);
   o['finestre'] = finestre.join(' | ') || NESSUNO;
 }
@@ -1212,20 +1313,33 @@ async function schede(page, {base, app, vista, dati}, o) {
     await page.locator('[name="repair[description]"]').fill(`Spilla delle schede ${n}`);
     await page.locator('[name="repair[qr_code]"]').fill(`QR-044B-SCHEDE-${vista}-${n}`);
   };
+  // genera salva la busta e dà il suo numero, dal messaggio.
   const genera = async () => {
     await page.locator('#new-repair-form button[type=submit]').click();
     await page.locator(SEL_INFO, {hasText: SALVATA}).first().waitFor();
+    const m = (await messaggio(page)).match(NUMERO_SALVATA);
     await pronta(page, app);
+    return m ? m[1] || m[2] : '';
   };
+  // vuota aspetta la striscia vuota e, come in sfondo, anche la coda vuota in IndexedDB: la striscia
+  // vuota al primo sguardo non basta (voce 31, slice 201d).
   const vuota = async ms => {
     const fine = ADESSO() + ms;
     while (ADESSO() < fine) {
-      if (await page.locator('#photo-queue > div').count().catch(() => 1) === 0) return NESSUNO;
+      if (await page.locator('#photo-queue > div').count().catch(() => 1) === 0 && await vociInCoda(page) === 0) return NESSUNO;
       await attendi(250);
     }
     return 'non vuota';
   };
-  const idDellaPrima = async () => page.locator('#photo-queue > div').first().getAttribute('data-repair-id');
+  // idDella è l'id della busta numero n, dalla sua riga nella striscia (con le foto trattenute), non
+  // dalla prima riga: buste rimaste in coda dagli scenari prima (stesso contesto) possono stare sopra.
+  const idDella = async n => page.locator('#photo-queue > div', {hasText: `Busta ${n}:`}).first().getAttribute('data-repair-id');
+
+  // Come all'inizio di sfondo: la coda vuota prima di cominciare (voce 31, slice 201d).
+  fa('inizio');
+  await page.goto(`${base}/`);
+  await pronta(page, app);
+  o['inizio.coda'] = testoCoda(await aspettaCodaVuota(page, 60000));
 
   fa('duplicata');
   await page.goto(`${base}/nuova`);
@@ -1249,9 +1363,8 @@ async function schede(page, {base, app, vista, dati}, o) {
   await sezione(page, 'duplicata.prima');
   await compila(1);
   modo = 'trattieni';
-  await genera();
-  await page.locator('#photo-queue > div').first().waitFor();
-  const id1 = await idDellaPrima();
+  const n1 = await genera();
+  const id1 = await idDella(n1);
   await lascia();
   o['duplicata.fine'] = await vuota(60000);
   await apriScheda(page, base, app, id1);
@@ -1264,10 +1377,10 @@ async function schede(page, {base, app, vista, dati}, o) {
   await page.locator('#intake-gallery-input').setInputFiles([foto('due-1-044b.png', 93), foto('due-2-044b.png', 94)]);
   await compila(2);
   modo = 'trattieni';
-  await genera();
+  const n2 = await genera();
   const daDue = ADESSO();
   while (trattenute.length === 0 && ADESSO() - daDue < 30000) await attendi(100);
-  const id2 = await idDellaPrima();
+  const id2 = await idDella(n2);
   const prima = ctx.idInvii.length;
   // Una seconda scheda su una pagina interna mentre la prima manda (la sua richiesta è trattenuta).
   const altra = await ctx.newPage();
@@ -1278,84 +1391,127 @@ async function schede(page, {base, app, vista, dati}, o) {
   o['due-schede.fine'] = await vuota(60000);
   await attendi(1000);
   await altra.close();
-  // Lo standalone non manda l'identificativo: lì i doppi non si contano.
-  const ids = ctx.idInvii.slice(prima).filter(Boolean);
-  o['due-schede.invii'] = String(ctx.idInvii.length - prima);
+  // Solo gli invii della sua busta. Lo standalone non manda l'identificativo: lì i doppi non si contano.
+  const sue = ctx.idInvii.slice(prima).filter((_, i) => ctx.bustaInvii[prima + i] === id2);
+  const ids = sue.filter(Boolean);
+  o['due-schede.invii'] = String(sue.length);
   o['due-schede.doppi'] = String(ids.length - new Set(ids).size);
   await apriScheda(page, base, app, id2);
   o['due-schede.foto'] = await titoloFoto(page);
+
+  // Nessuna foto di questo scenario resta in coda per quelli dopo (sessioni-*, sfondo, tentativi), che
+  // girano nello stesso contesto: come alla fine di sfondo (voce 31, slice 201d).
+  fa('fine');
+  o['fine.coda'] = await lasciaCodaVuota(page, app);
 }
 
 // Un errore del server che non passa (503 fisso, slice 044b, D-58): il Go riprova da solo dopo 5, 15,
 // 30 e 60 s, e dopo 5 tentativi si ferma con «Riprova»; cambiare pagina (anche molte volte) non manda
 // niente prima del momento scritto nella voce. Poi «Riprova» con il server tornato: la foto sale.
+// Gli scenari prima girano nello stesso contesto, quindi con la stessa coda (voce 31, slice 201d): il
+// 503, i tentativi contati, la riga e «Riprova» sono solo della busta dello scenario; le foto di
+// altre buste rimaste in coda passano al server come sempre.
 async function tentativi(page, {base, app, vista, dati}, o) {
   if (!dati) return bustaAssente(page, base, app, 1, o, 'busta-1');
   const ctx = page.context();
   page.on('dialog', d => d.accept());
   let rotto = false;
   const istanti = [];
+  // L'id della busta dello scenario: la sua prima foto può partire prima che lo scenario lo legga
+  // dalla striscia, e la rotta la trattiene finché non lo sa.
+  let idLetto;
+  const idNoto = new Promise(r => { idLetto = r; });
   // Sul contesto, quindi per ogni pagina dello scenario anche dopo i cambi di pagina.
   const dellaCoda = u => /^\/repairs\/\d+\/photos$/.test(u.pathname);
   const guasto = async route => {
     if (route.request().method() !== 'POST' || !rotto) return route.fallback();
+    const busta = new URL(route.request().url()).pathname.split('/')[2];
+    if (busta !== await idNoto) return route.fallback().catch(() => {});
+    // L'istante della risposta: l'app conta l'attesa del prossimo tentativo da qui.
     istanti.push(ADESSO());
-    return route.fulfill({status: 503, contentType: 'application/json; charset=utf-8', body: '{"error":"Foto non elaborata adesso: riprova tra poco.","ok":false}'});
+    return route.fulfill({status: 503, contentType: 'application/json; charset=utf-8', body: '{"error":"Foto non elaborata adesso: riprova tra poco.","ok":false}'})
+      .catch(() => {});
   };
   await ctx.route(dellaCoda, guasto);
-  fa('errore');
-  await page.goto(`${base}/nuova`);
-  await page.locator('#intake-photos').waitFor({state: 'visible'});
-  await pronta(page, app);
-  await page.locator('#intake-gallery-input').setInputFiles(foto('tentativi-044b.png', 95));
-  await page.locator('[name="repair[customer_name]"]').fill('Cliente tentativi 044b');
-  await page.locator('[name="repair[description]"]').fill('Orecchini dei tentativi');
-  await page.locator('[name="repair[qr_code]"]').fill(`QR-044B-TENTATIVI-${vista}`);
-  rotto = true;
-  await page.locator('#new-repair-form button[type=submit]').click();
-  await page.locator(SEL_INFO, {hasText: SALVATA}).first().waitFor();
-  await pronta(page, app);
-  const id = await page.locator('#photo-queue > div').first().getAttribute('data-repair-id').catch(() => null);
-  // Pagine su pagine per 125 s, una ogni 2 s circa: i tentativi devono restare 5, alle loro attese.
-  // La scheda è quella della busta nuova, senza foto: le miniature della busta 1 nello standalone
-  // danno a volte 500 (nota 4 in docs/domande-aperte.md).
-  const giro = [`${base}/`, `${base}/nuova`, `${base}/repairs/${id || 1}`];
-  const fine = ADESSO() + 125000;
-  for (let i = 0; ADESSO() < fine; i++) {
-    await page.goto(giro[i % giro.length]).catch(() => {});
-    await pronta(page, app).catch(() => {});
-    await attendi(2000);
-  }
-  o['errore.tentativi'] = String(istanti.length);
-  const pause = istanti.slice(1).map((t, i) => t - istanti[i]);
-  const attese = [5000, 15000, 30000, 60000];
-  o['errore.attese'] = pause.every((p, i) => p >= attese[i] - 300 && p <= attese[i] + 6000) ? 'rispettate' : pause.map(p => `${Math.round(p / 1000)} s`).join(', ') || NESSUNO;
-  const dopo = istanti.length;
-  for (let i = 0; i < 6; i++) {
-    await page.goto(giro[i % giro.length]).catch(() => {});
-    await pronta(page, app).catch(() => {});
+  // La rotta si toglie comunque, anche se lo scenario si ferma a metà: con rotto=true resterebbe sul
+  // contesto per gli scenari dopo.
+  try {
+    fa('errore');
+    await page.goto(`${base}/nuova`);
+    await page.locator('#intake-photos').waitFor({state: 'visible'});
+    await pronta(page, app);
+    await page.locator('#intake-gallery-input').setInputFiles(foto('tentativi-044b.png', 95));
+    await page.locator('[name="repair[customer_name]"]').fill('Cliente tentativi 044b');
+    await page.locator('[name="repair[description]"]').fill('Orecchini dei tentativi');
+    await page.locator('[name="repair[qr_code]"]').fill(`QR-044B-TENTATIVI-${vista}`);
+    rotto = true;
+    let id = null;
+    try {
+      await page.locator('#new-repair-form button[type=submit]').click();
+      await page.locator(SEL_INFO, {hasText: SALVATA}).first().waitFor();
+      const m = (await messaggio(page)).match(NUMERO_SALVATA);
+      await pronta(page, app);
+      // La riga della sua busta (con la sua foto trattenuta dalla rotta c'è), non la prima della striscia.
+      if (m) id = await page.locator('#photo-queue > div', {hasText: `Busta ${m[1] || m[2]}:`}).first().getAttribute('data-repair-id').catch(() => null);
+    } finally {
+      idLetto(id);
+    }
+    // Prima del giro delle pagine, la prima risposta 503 deve essere arrivata alla pagina e la riga
+    // della busta mostrarla (o, nello standalone, la riga può sparire): un cambio di pagina prima
+    // interromperebbe l'invio, che l'app non conta e rifà subito alla pagina dopo (un 503 in più).
+    const sua = page.locator(`#photo-queue > div[data-repair-id="${id}"]`);
+    const finoErrore = ADESSO() + 10000;
+    while (id && ADESSO() < finoErrore) {
+      if (istanti.length >= 1) {
+        const n = await sua.count().catch(() => 1);
+        if (n === 0 || /❌|errore/i.test(await sua.first().innerText().catch(() => ''))) break;
+      }
+      await attendi(100);
+    }
+    // Pagine su pagine per 125 s, una ogni 2 s circa: i tentativi devono restare 5, alle loro attese.
+    // La scheda è quella della busta nuova, senza foto: le miniature della busta 1 nello standalone
+    // danno a volte 500 (nota 4 in docs/domande-aperte.md).
+    const giro = [`${base}/`, `${base}/nuova`, `${base}/repairs/${id || 1}`];
+    const fine = ADESSO() + 125000;
+    for (let i = 0; ADESSO() < fine; i++) {
+      await page.goto(giro[i % giro.length]).catch(() => {});
+      await pronta(page, app).catch(() => {});
+      await attendi(2000);
+    }
+    o['errore.tentativi'] = String(istanti.length);
+    const pause = istanti.slice(1).map((t, i) => t - istanti[i]);
+    const attese = [5000, 15000, 30000, 60000];
+    o['errore.attese'] = pause.every((p, i) => p >= attese[i] - 300 && p <= attese[i] + 6000) ? 'rispettate' : pause.map(p => `${Math.round(p / 1000)} s`).join(', ') || NESSUNO;
+    const dopo = istanti.length;
+    for (let i = 0; i < 6; i++) {
+      await page.goto(giro[i % giro.length]).catch(() => {});
+      await pronta(page, app).catch(() => {});
+      await attendi(1000);
+    }
+    await page.goto(`${base}/`);
+    await pronta(page, app);
     await attendi(1000);
+    o['errore.dopo-fermo'] = String(istanti.length - dopo);
+    // Solo la riga della sua busta: altre buste rimaste in coda dagli scenari prima non contano.
+    const righe = page.locator(`#photo-queue > div[data-repair-id="${id}"]`);
+    // Il numero visibile del Go (D-64, slice 053) senza etichetta è «N. 51/26», con lo spazio.
+    o['errore.striscia'] = (await righe.count()) ? testo(await righe.first().innerText()).replace(/Busta (?:N\. )?\S+:/, 'Busta B1:') : NESSUNO;
+    fa('riprova');
+    rotto = false;
+    const riprova = righe.locator('button', {hasText: 'Riprova'});
+    if (await riprova.count()) {
+      await riprova.first().click();
+      const finoA = ADESSO() + 60000;
+      while (ADESSO() < finoA && await righe.count() > 0) await attendi(250);
+    }
+    o['riprova.striscia'] = (await righe.count()) ? 'non vuota' : NESSUNO;
+    o['riprova.foto'] = id ? (await apriScheda(page, base, app, id), await titoloFoto(page)) : 'nessuna busta';
+  } finally {
+    rotto = false;
+    await ctx.unroute(dellaCoda, guasto).catch(() => {});
+    // Il 503 voluto, contato qui e tolto dai guasti.
+    ctx.guasti.risposte = ctx.guasti.risposte.filter(r => !/^503 POST \/repairs\/\d+\/photos$/.test(r));
   }
-  await page.goto(`${base}/`);
-  await pronta(page, app);
-  await attendi(1000);
-  o['errore.dopo-fermo'] = String(istanti.length - dopo);
-  const righe = page.locator('#photo-queue > div');
-  // Il numero visibile del Go (D-64, slice 053) senza etichetta è «N. 51/26», con lo spazio.
-  o['errore.striscia'] = (await righe.count()) ? testo(await righe.first().innerText()).replace(/Busta (?:N\. )?\S+:/, 'Busta B1:') : NESSUNO;
-  fa('riprova');
-  rotto = false;
-  const riprova = page.locator('#photo-queue button', {hasText: 'Riprova'});
-  if (await riprova.count()) {
-    await riprova.first().click();
-    const finoA = ADESSO() + 60000;
-    while (ADESSO() < finoA && await righe.count() > 0) await attendi(250);
-  }
-  o['riprova.striscia'] = (await righe.count()) ? 'non vuota' : NESSUNO;
-  o['riprova.foto'] = id ? (await apriScheda(page, base, app, id), await titoloFoto(page)) : 'nessuna busta';
-  await ctx.unroute(dellaCoda, guasto).catch(() => {});
-  // Il 503 voluto, contato qui e tolto dai guasti.
-  ctx.guasti.risposte = ctx.guasti.risposte.filter(r => !/^503 POST \/repairs\/\d+\/photos$/.test(r));
 }
 
 // La firma di consegna (RIP-S-36…40, slice 047): dalla scheda di una busta pronta «✍️ Consegna con

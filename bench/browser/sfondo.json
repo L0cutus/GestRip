@@ -56,7 +56,9 @@
         "scadenza.voci": "0",
         "scadenza.inviate": "0",
         "scadenza.errori": "(nessuno)",
-        "scadenza.striscia": "(nessuno)"
+        "scadenza.striscia": "(nessuno)",
+        "inizio.coda": "(nessuno)",
+        "fine.coda": "(nessuno)"
       },
       "telefono": {
         "cinque.stato": "(nessuno)",
@@ -90,7 +92,9 @@
         "scadenza.voci": "0",
         "scadenza.inviate": "0",
         "scadenza.errori": "(nessuno)",
-        "scadenza.striscia": "(nessuno)"
+        "scadenza.striscia": "(nessuno)",
+        "inizio.coda": "(nessuno)",
+        "fine.coda": "(nessuno)"
       }
     }
   },
