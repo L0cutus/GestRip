@@ -179,6 +179,7 @@ func elencoDelRepo() Elenco {
 			"internal/web/statici/tema.js",
 			"internal/importer/testdata/standalone-go-baseline-oggetti.json",
 			"internal/modelli/catalogo.json",
+			"bench/modello/*.jsonl", // dettati inventati del banco del modello (slice 205: dentro il binario)
 		},
 		Programmi: []ProgrammaSeparato{{
 			Nome:    "llama.cpp (llama-server)",

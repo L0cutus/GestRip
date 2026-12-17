@@ -2699,8 +2699,8 @@ Via del coordinatore del 17/11, tutto approvato:
   `bench/modello/` (README). Chi decide: **lo standalone** (`mix assist.bench`, `Assist.Bench`) per il punteggio, il Go
   (D-103, domanda F) per la richiesta.
 - **Comando:** `gestrip verifica-modello -indirizzo URL -modello NOME [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]`.
-  Senza `-casi` legge i quattro banchi di `bench/modello/` dalla cartella corrente (la radice del repo): B, C, D, D2
-  (1720 casi). Gli 84 casi dello standalone **non sono nel repo** finché Stefano non dà l'ok: si rigenerano in locale
+  Senza `-casi` usa i quattro banchi di `bench/modello/` (B, C, D, D2, 1720 casi), che dalla slice 205 sono dentro il
+  binario (pacchetto `bench/modello`, `go:embed`): il comando non li cerca più nella cartella corrente. Gli 84 casi dello standalone **non sono nel repo** finché Stefano non dà l'ok: si rigenerano in locale
   (README di `bench/modello/`) e si aggiungono con `-casi`. `-per-categoria N` ne tiene al più N per categoria di
   ogni file, distribuiti uniformi (10 → 300 casi dei banchi, 330 con gli 84); `-oreficerie` sono le oreficerie che il negozio conosce (default
   «Bottari,Bianchi Gioielli», come lo standalone). Uscita 0 dopo la corsa (qualunque punteggio), 2 per un'opzione
@@ -2727,6 +2727,76 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Corsa vera:** solo CPU e solo con il «memoria libera»; comando e stime nella ricevuta `docs/slices/112-verifica-modello.md`.
   **Parametri del server:** le misure sono con llama-server `--reasoning off -n 256 --cache-ram 0` (la richiesta resta quella della
   busta); il sidecar della T5.1 deve usare gli stessi perché valgano (scelta aperta per la T5.1).
+
+## Candidato del modello (slice 205, D-208)
+
+- **Dove:** `cmd/gestrip/candidato.go` (il comando), `internal/verifica/verdetto.go` (soglie e verdetto),
+  `internal/sidecar/unavolta.go` (il server acceso una volta sola), `internal/apparecchio/candidato.go` (righe del file
+  dell'apparecchio, controlli di programma, porta e modello della 203), `bench/modello/casi.go` (i banchi incorporati).
+- **Comando:** `gestrip verifica-modello -candidato NOME [-programma /percorso/assoluto/llama-server] [-porta N]
+  [-cartella CARTELLA] [-config FILE] [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]`. Prova un modello del
+  catalogo incorporato (`internal/modelli/catalogo.json`) senza toccare quello in servizio e dice se è promuovibile.
+  `-candidato` con `-indirizzo` o `-modello` è un errore d'uso; `-programma`, `-porta`, `-cartella` e `-config` senza
+  `-candidato` anche. Senza `-candidato` il comando è quello della slice 112, identico. Il catalogo non si sceglie da riga di comando
+  né da file: i test lo iniettano come per serve (D-198: oggi è vuoto, e il comando lo dice con uscita 2).
+- **Uscite:** 0 promuovibile, 3 non promuovibile, 1 corsa interrotta (Ctrl-C, SIGTERM), server che non parte o che esce
+  durante la corsa, memoria insufficiente, modello non verificato, porta già occupata, file dell'apparecchio
+  illeggibile o file di casi sbagliato; 2 opzioni sbagliate (catalogo vuoto, nome che il catalogo non ha, programma
+  mancante o non valido, porta non valida, un file di `-casi` che ripete uno dei banchi incorporati).
+- **Prima di accendere,** nell'ordine: i casi (un file di `-casi` sbagliato non accende niente), la voce del catalogo,
+  il file dell'apparecchio (`-config`, di default `/etc/gestrip/apparecchio.conf`, letto solo nella forma come
+  `gestrip modelli`: il modello in servizio può essere un altro; mai scritto), il programma (`-programma` vale prima di
+  `sidecar_estrazione_programma`; percorso assoluto di un file regolare eseguibile, come la 203), la cartella
+  (`-cartella`, poi `modelli_cartella`, poi `/var/lib/gestrip-models`), la porta, la memoria e infine la verifica del
+  modello: `modelli.ControllaCartella` e dimensione più SHA-256 del file, sempre ricalcolato, con il motivo fisso della
+  203 («modello non verificato: impronta SHA-256 sbagliata»), mai percorsi né impronte.
+- **Porta:** `-porta`, di default 27303, su 127.0.0.1: da 1024 a 65535, fuori dall'intervallo effimero del sistema
+  (lo stesso controllo e lo stesso messaggio della 203), diversa dalle porte `sidecar_*_porta` del file; se qualcuno ci
+  ascolta già il comando esce con 1 prima di partire.
+- **Memoria:** `MemAvailable` di `/proc/meminfo` deve essere almeno la dimensione del file della voce più 1 GiB;
+  altrimenti «memoria insufficiente», uscita 1, nessun processo.
+- **Server:** llama-server con esattamente `apparecchio.ArgomentiEstrazione` (la ricetta fissa della 203) sulla porta del
+  candidato e con il solo ambiente `AmbienteEstrazione` (`CUDA_VISIBLE_DEVICES=`): niente PATH, HOME, TMPDIR né variabili
+  di GestRip, come il sidecar in servizio, che non ne ha bisogno. Cartella `/`, uscite del server perse, gruppo di
+  processi suo, SIGKILL se gestrip muore (Pdeathsig), nice 19: il thread che lo avvia abbassa la sua priorità e il
+  figlio la eredita dalla nascita, con tutti i thread che crea dopo; se non si può lo dice su stderr e va avanti. Pronto
+  quando `/health` dà 200 e sulla porta ascolta solo il suo gruppo, entro 3 minuti; altrimenti uscita 1 a server fermato
+  e raccolto. Alla fine (anche con Ctrl-C, un errore, un server che esce a metà) il server si ferma sempre (SIGTERM al
+  gruppo, SIGKILL dopo 10 s) e non resta nessun processo.
+- **Corsa:** il banco della 112 contro `http://127.0.0.1:PORTA` con `-modello` uguale al nome della voce; campione di
+  default `-per-categoria 10` (300 casi dei banchi). I casi di `-casi` si aggiungono dopo i banchi, con lo stesso
+  campione, e compaiono nel resoconto ma **non** nel verdetto, che si calcola solo sui casi incorporati del campione; un
+  file di `-casi` che ripete uno dei quattro banchi (già inclusi) è un errore d'uso.
+  Prima di fermare il server si legge `VmHWM` di `/proc/<pid>/status`: il picco della memoria residente di llama-server.
+  Un server che non è più vivo a fine corsa (raccolto, o zombie non ancora raccolto) o quando comincia l'arresto vuol
+  dire una corsa interrotta (uscita 1), qualunque sia l'ordine fra la fine della corsa e la sua uscita.
+- **Verdetto** (soglie in `internal/verifica/verdetto.go`, costanti con nome, «D-208, modificabili da Stefano»):
+  a. schede tutte giuste almeno 85%; b. nessun banco (B, C, D, D2) sotto il 70%; c. preventivo giusto e acconto giusto
+  almeno 95% ciascuno; d. acconti inventati 0 e buste inventate 0; e. risposte illeggibili al più 1% e rifiuti al più
+  1%; f. tempo per scheda p90 al più 3 s (da rivedere con le misure della 207); g. VmHWM al più 2 GiB (non letto vale
+  mancata). I confronti sono fra interi (giusti·100 contro soglia·contati): 84,9% non passa. Le percentuali delle soglie
+  «almeno» sono stampate troncate a un decimale, quelle «al più», il p90 (in ms con un decimale) e il VmHWM (in MiB
+  con un decimale, per esempio «920,4 MiB») arrotondati per eccesso: una soglia mancata non stampa mai il valore
+  della soglia. I rifiuti contano anche i casi «non mandati»
+  (testo troppo corto o lungo), che non dipendono dal modello: un test (`TestBanchiIncorporatiTuttiMandati`) controlla
+  che nei quattro banchi non ce ne sia nessuno. Dopo il resoconto di oggi il comando stampa «Verdetto: promuovibile» o «Verdetto: non
+  promuovibile» e una riga per soglia con il valore misurato, la soglia e «ok» o «mancata».
+- **Riservatezza:** come la 112, mai dettati, risposte, percorsi dei modelli o impronte, né su stdout né su stderr.
+- **Test:** `internal/verifica/verdetto_test.go` (ogni soglia al bordo: al bordo passa, un caso oltre no),
+  `internal/apparecchio/candidato_test.go`, `bench/modello/casi_test.go` e `cmd/gestrip/candidato_linux_test.go` con un
+  llama-server finto (il binario dei test avviato dal collegamento `llama-candidato-finto`) che parte solo con argomenti
+  e ambiente esatti, scrive pid e nice e risponde come dice il test: giusto (le risposte del banco), sbagliato, mai
+  pronto, uscito subito, fermo alla seconda domanda (Ctrl-C a metà), uscito a metà corsa o all'ultima domanda; c'è
+  anche il Ctrl-C proprio alla fine dell'avvio. Ogni test che accende il server controlla che non resti acceso; quelli
+  delle opzioni sbagliate e degli errori prima di accendere controllano che non sia mai partito.
+  `internal/sidecar` controlla che il sidecar in servizio parta con nice 0 anche dopo un candidato con nice 19.
+- **Corsa vera** (solo il capo-slice, mai nei controlli; con il «memoria libera»): `TestCandidatoVero` salta senza
+  `GESTRIP_PROVA_CANDIDATO_GGUF`. Con il file GGUF (in una cartella dell'utente, non scrivibile da gruppo e altri),
+  `GESTRIP_PROVA_CANDIDATO_PROGRAMMA` (llama-server) e `GESTRIP_PROVA_CANDIDATO_SHA256` inietta la voce
+  «candidato-prova» e lancia il percorso vero del comando; facoltative `GESTRIP_PROVA_CANDIDATO_PORTA` e
+  `GESTRIP_PROVA_CANDIDATO_PER_CATEGORIA`:
+  `GESTRIP_PROVA_CANDIDATO_GGUF=… GESTRIP_PROVA_CANDIDATO_PROGRAMMA=… GESTRIP_PROVA_CANDIDATO_SHA256=… CGO_ENABLED=0
+  go test -tags nodynamic -count=1 -run TestCandidatoVero -v -timeout 60m ./cmd/gestrip/`.
 
 ## Raccolta dei dettati al salvataggio (slice 113, RIP-H-48)
 

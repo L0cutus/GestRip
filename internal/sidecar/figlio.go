@@ -24,6 +24,15 @@ type figlio struct {
 // resta bloccata sul suo thread fino a Wait, così il runtime non chiude quel thread mentre il
 // figlio vive.
 func avvia(c Comando) (*figlio, error) {
+	f, _, err := avviaCon(c, 0)
+	return f, err
+}
+
+// avviaCon è avvia con una priorità più bassa per il figlio (nice > 0; slice 205): il thread bloccato che fa Start
+// abbassa prima la sua (setpriority su Linux vale per il thread) e il figlio la eredita dalla nascita, con tutti i
+// thread che crea dopo. Quel thread non torna mai al runtime: la goroutine finisce senza sbloccarlo e il runtime lo
+// chiude. Se la priorità non si cambia il figlio parte lo stesso e l'errore torna come secondo valore.
+func avviaCon(c Comando, nice int) (*figlio, error, error) {
 	cmd := &exec.Cmd{
 		Path:        c.Programma,
 		Args:        c.argomenti(),
@@ -33,9 +42,14 @@ func avvia(c Comando) (*figlio, error) {
 	}
 	f := &figlio{uscito: make(chan struct{})}
 	partito := make(chan error, 1)
+	var errNice error
 	go func() {
 		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
+		if nice == 0 {
+			defer runtime.UnlockOSThread()
+		} else {
+			errNice = abbassaPriorita(nice) // il thread resta bloccato: muore con la goroutine
+		}
 		if err := cmd.Start(); err != nil {
 			partito <- err
 			return
@@ -47,9 +61,9 @@ func avvia(c Comando) (*figlio, error) {
 		close(f.uscito)
 	}()
 	if err := <-partito; err != nil {
-		return nil, err
+		return nil, errNice, err
 	}
-	return f, nil
+	return f, errNice, nil
 }
 
 // ferma chiude il figlio: SIGTERM al gruppo e al figlio, SIGKILL dopo arresto, e dopo che il figlio

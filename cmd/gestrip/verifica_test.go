@@ -220,3 +220,26 @@ func TestVerificaModelloOreficerie(t *testing.T) {
 		}
 	}
 }
+
+// inventario: RIP-H-54, OPS-08
+// Nessun caso dei quattro banchi incorporati è «non mandato» (testo troppo corto o troppo lungo): i rifiuti della
+// soglia e del verdetto del candidato (D-208) contano anche quelli, che non dipendono dal modello, quindi con questi
+// banchi devono essere zero (revisione della 205, punto 3). Lo controlla la stessa corsa del banco, contro il modello
+// finto.
+func TestBanchiIncorporatiTuttiMandati(t *testing.T) {
+	s := httptest.NewServer(modellofinto.Nuovo())
+	t.Cleanup(s.Close)
+	casi, err := casiIncorporati()
+	if err != nil || len(casi) != 1720 {
+		t.Fatalf("%d casi, %v", len(casi), err)
+	}
+	esiti, err := corsaDelBanco(context.Background(), opzioniVerifica{Oreficerie: oreficerieDiDefault}, s.URL, "m", casi, io.Discard)
+	if err != nil || len(esiti) != len(casi) {
+		t.Fatalf("%d esiti, %v", len(esiti), err)
+	}
+	for _, e := range esiti {
+		if e.Esito == verifica.EsitoNonMandato {
+			t.Errorf("%s: non mandato (%s)", e.ID, e.Motivo)
+		}
+	}
+}

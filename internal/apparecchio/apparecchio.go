@@ -122,6 +122,16 @@ func Leggi(percorso string) (Configurazione, error) { return LeggiCon(percorso, 
 // LeggiCon è Leggi con le regole date (il catalogo dei modelli e l'intervallo effimero, che i test cambiano, e
 // SoloForma).
 func LeggiCon(percorso string, regole Regole) (Configurazione, error) {
+	c, err := leggiConSidecar(percorso, regole)
+	if err == nil && regole.SoloForma {
+		c.Sidecar = nil
+	}
+	return c, err
+}
+
+// leggiConSidecar è LeggiCon senza togliere i sidecar con SoloForma: LeggiPerIlCandidato (slice 205) ne vuole le porte
+// e il programma dell'estrazione, letti nella sola forma.
+func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 	var c Configurazione
 	b, err := leggiFile(percorso)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -224,9 +234,6 @@ func LeggiCon(percorso string, regole Regole) (Configurazione, error) {
 				return Configurazione{}, fmt.Errorf("%s: i sidecar %s e %s non possono avere la stessa porta", percorso, altro.Nome, s.Nome)
 			}
 		}
-	}
-	if regole.SoloForma {
-		c.Sidecar = nil
 	}
 	return c, nil
 }

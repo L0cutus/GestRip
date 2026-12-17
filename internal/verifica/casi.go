@@ -70,7 +70,12 @@ func Carica(percorso string) ([]Caso, error) {
 	if err != nil {
 		return nil, fmt.Errorf("casi non leggibili: %s", percorso)
 	}
-	nome := filepath.Base(percorso)
+	return CaricaDa(filepath.Base(percorso), dati)
+}
+
+// CaricaDa è Carica sui byte di un file già letto (i banchi incorporati nel binario, slice 205): nome è il nome del
+// file, senza cartella, che va nell'id dei casi dei banchi e nel resoconto.
+func CaricaDa(nome string, dati []byte) ([]Caso, error) {
 	var casi []Caso
 	s := bufio.NewScanner(bytes.NewReader(dati))
 	s.Buffer(make([]byte, 0, 64<<10), 1<<20)

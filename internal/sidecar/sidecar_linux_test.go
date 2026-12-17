@@ -62,6 +62,10 @@ func TestMain(m *testing.M) {
 }
 
 func figlioFinto(modo, porta string, resto []string) int {
+	// Con GESTRIP_TEST_PID il figlio scrive il suo pid in quel file appena parte (i test di AvviaUnaVolta, slice 205).
+	if f := os.Getenv("GESTRIP_TEST_PID"); f != "" && os.WriteFile(f, []byte(strconv.Itoa(os.Getpid())), 0o600) != nil {
+		return 11
+	}
 	if modo == "mai" {
 		return 3
 	}
@@ -903,5 +907,52 @@ func TestSocketInAscolto(t *testing.T) {
 	inode, altri, err = socketInAscolto(file, 0x5BA0, false)
 	if err != nil || len(inode) != 0 || altri != 2 {
 		t.Errorf("tcp6: %v %d %v", inode, altri, err)
+	}
+}
+
+// niceDel legge il nice del processo pid (campo 19 di /proc/<pid>/stat).
+func niceDel(t *testing.T, pid int) int {
+	t.Helper()
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	campi := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
+	n, err := strconv.Atoi(campi[16])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Il sidecar in servizio (avvia) parte con la priorità di GestRip (nice 0 sull'apparecchio; quella del processo dei
+// test, che scripts/check lancia già con nice 19), anche dopo un candidato partito con nice 19 (avviaCon): il thread
+// che ha abbassato la sua priorità non torna al runtime (revisione della 205, punto 7). Il confronto vale davvero solo
+// con go test lanciato a nice 0; sotto scripts/limiti.sh le due priorità coincidono.
+func TestNiceDelSidecarInServizio(t *testing.T) {
+	base := niceDel(t, os.Getpid())
+	dorme := Comando{Nome: "prova", Programma: os.Args[0], Argomenti: []string{"sidecar-finto", "dorme"}}
+	ferma := func(f *figlio) {
+		segnala(f.pid, syscall.SIGKILL)
+		<-f.uscito
+	}
+	c, errNice, err := avviaCon(dorme, 19)
+	if err != nil || errNice != nil {
+		t.Fatal(err, errNice)
+	}
+	if n := niceDel(t, c.pid); n != 19 {
+		t.Errorf("candidato: nice %d", n)
+	}
+	ferma(c)
+	for range 20 {
+		f, err := avvia(dorme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := niceDel(t, f.pid)
+		ferma(f)
+		if n != base {
+			t.Fatalf("sidecar in servizio: nice %d invece di %d", n, base)
+		}
 	}
 }

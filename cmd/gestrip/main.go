@@ -6,6 +6,7 @@
 //	gestrip primo-titolare [-url https://HOST[:PORTA]] [-db FILE] [-config FILE]
 //	gestrip import -sintetico|-autorizzato -riferimento "CHI E QUANDO" -sorgente FILE -sha256 HEX [-dimensione BYTE] -destinazione FILE -report FILE
 //	gestrip verifica-modello -indirizzo URL -modello NOME [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]
+//	gestrip verifica-modello -candidato NOME [-programma FILE] [-porta N] [-cartella CARTELLA] [-config FILE] [-casi FILE,…] [-per-categoria N]
 //	gestrip esporta-dettati [-db FILE] FILE.jsonl
 //	gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]
 //
@@ -38,8 +39,10 @@
 // destinazione su un volume cifrato.
 //
 // verifica-modello è il banco del modello di estrazione (slice 112): manda i dettati inventati di
-// bench/modello/ al server dato come la nuova busta e stampa il punteggio per campo e i tempi, mai un
-// dettato. Non apre database e non manda chiavi.
+// bench/modello/ (dentro il binario) al server dato come la nuova busta e stampa il punteggio per campo e i tempi, mai
+// un dettato. Non apre database e non manda chiavi. Con -candidato NOME (slice 205, D-208) accende un llama-server suo
+// con un modello del catalogo, gli manda il banco e dice se il candidato è promuovibile: uscita 0 promuovibile, 3 non
+// promuovibile, 1 corsa interrotta, server che non parte, memoria insufficiente o modello non verificato (candidato.go).
 //
 // esporta-dettati (slice 117) scrive in un file nuovo, del solo proprietario, i dettati raccolti per l'addestramento con
 // nomi e telefoni inventati, poi cancella le righe lette; stampa solo numeri.
@@ -214,6 +217,7 @@ func main() {
 		fs := flag.NewFlagSet("verifica-modello", flag.ExitOnError)
 		o := opzioniDiVerifica(fs)
 		_ = fs.Parse(os.Args[2:]) // ExitOnError: con un errore esce da sola
+		visteCandidato(fs, o)
 		if err := argomentiFiniti(fs.Args()); err != nil {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			os.Exit(2)
@@ -223,10 +227,7 @@ func main() {
 		if err := verificaModello(ctx, *o, os.Stdout, os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			stop()
-			if errors.Is(err, errUsoVerifica) {
-				os.Exit(2)
-			}
-			os.Exit(1)
+			os.Exit(codiceDUscita(err))
 		}
 	case "esporta-dettati":
 		o, err := opzioniDiEsporta(os.Args[2:])
@@ -382,6 +383,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip primo-titolare [-url https://HOST[:PORTA]] [-db FILE] [-config FILE]")
 	fmt.Fprintln(os.Stderr, "     gestrip import -sintetico|-autorizzato -riferimento \"CHI E QUANDO\" -sorgente FILE -sha256 HEX [-dimensione BYTE] -destinazione FILE -report FILE -media CARTELLA|-senza-media [-miniature CARTELLA]")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-modello -indirizzo URL -modello NOME [-casi FILE,…] [-oreficerie NOMI] [-per-categoria N]")
+	fmt.Fprintln(os.Stderr, "     gestrip verifica-modello -candidato NOME [-programma FILE] [-porta N] [-cartella CARTELLA] [-config FILE] [-casi FILE,…] [-per-categoria N]   (prova un modello del catalogo: 0 promuovibile, 3 no)")
 	fmt.Fprintln(os.Stderr, "     gestrip esporta-dettati [-db FILE] FILE.jsonl")
 	fmt.Fprintln(os.Stderr, "     gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-catalogo FILE] [NOME]   (modelli dell'IA: scarica con ripresa e SHA-256, verifica)")
 	fmt.Fprintln(os.Stderr, "     gestrip chiave-backup [-db FILE]   (crea la chiave dei backup e la mostra una volta sola)")

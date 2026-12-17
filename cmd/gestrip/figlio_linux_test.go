@@ -43,6 +43,10 @@ func TestMain(m *testing.M) {
 	if filepath.Base(os.Args[0]) == nomeLlamaFinto {
 		os.Exit(llamaFinto(os.Args[1:]))
 	}
+	// Il llama-server finto del candidato (slice 205): riconosciuto dal nome del collegamento.
+	if filepath.Base(os.Args[0]) == nomeCandidatoFinto {
+		os.Exit(candidatoFinto(os.Args[1:]))
+	}
 	// Il processo che tiene il lucchetto delle operazioni per i test del giornale (slice 210).
 	if dati := os.Getenv("GESTRIP_TEST_TIENI_GIORNALE"); dati != "" {
 		os.Exit(tieniGiornale(dati))

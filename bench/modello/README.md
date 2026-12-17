@@ -54,7 +54,11 @@ e nessuna forma della frase, quindi i risultati sui file del repo possono differ
 
 `gestrip verifica-modello -indirizzo URL -modello NOME` manda i casi di questi file a un server
 compatibile OpenAI come li manda la nuova busta e stampa il punteggio per campo e i tempi (`docs/SVILUPPO.md`,
-«Banco del modello»). Senza `-casi` usa i quattro file qui sopra.
+«Banco del modello»). Senza `-casi` usa i quattro file qui sopra, che dalla slice 205 sono dentro il binario
+(`casi.go` li incorpora con `go:embed`): il comando non li cerca nella cartella corrente, quindi un file cambiato qui
+vale solo dopo una nuova compilazione. Con `-candidato NOME` (slice 205, D-208) il comando accende un llama-server suo
+con un modello del catalogo e calcola il verdetto solo su questi quattro file; i casi di `-casi` restano fuori dal
+verdetto (`docs/SVILUPPO.md`, «Candidato del modello»).
 
 **Parametri del server delle misure.** La richiesta è quella della nuova busta (niente `max_tokens`, niente
 `chat_template_kwargs`); le misure della slice 112 sono prese con llama-server avviato con `--reasoning off -n 256 --cache-ram 0`

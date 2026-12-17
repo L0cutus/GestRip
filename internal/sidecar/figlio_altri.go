@@ -3,6 +3,7 @@
 package sidecar
 
 import (
+	"errors"
 	"os"
 	"syscall"
 )
@@ -22,3 +23,11 @@ func segnala(pid int, sig syscall.Signal) {
 }
 
 func segnalaGruppo(int, syscall.Signal) {}
+
+// abbassaPriorita fuori da Linux non si fa (solo sviluppo): il figlio parte con la priorità di GestRip.
+func abbassaPriorita(int) error {
+	return errors.New("priorità del figlio non cambiata: solo su Linux")
+}
+
+// morto fuori da Linux non si sa prima della raccolta: vale quello che dice Wait.
+func morto(int) bool { return false }
