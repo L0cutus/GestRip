@@ -10,6 +10,7 @@ tool (
 )
 
 require (
+	aead.dev/minisign v0.4.0
 	filippo.io/age v1.3.2
 	github.com/boombuler/barcode v1.1.0
 	github.com/gen2brain/webp v0.6.4

@@ -50,6 +50,10 @@
 // modelli (slice 202) scarica i pesi dei modelli dell'IA del catalogo in /var/lib/gestrip-models,
 // con ripresa, controllo dello spazio e dello SHA-256, senza mai sovrascrivere un modello; verifica
 // quelli che ci sono (modelli.go).
+//
+// versione stampa la versione del programma, messa al build con -ldflags -X (internal/versione; senza: «sviluppo»).
+// verifica-pacchetto CARTELLA (slice 208, D-209) verifica firma, versione e file di un pacchetto di aggiornamento senza
+// installare né scrivere niente: uscita 0 buono, 1 rifiutato, 2 uso sbagliato (pacchetto.go).
 package main
 
 import (
@@ -92,6 +96,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/sidecar"
 	"github.com/L0cutus/gestrip/internal/uscita"
 	"github.com/L0cutus/gestrip/internal/vendite"
+	"github.com/L0cutus/gestrip/internal/versione"
 	"github.com/L0cutus/gestrip/internal/web"
 )
 
@@ -361,6 +366,21 @@ func main() {
 			stop()
 			os.Exit(1)
 		}
+	case "versione":
+		if err := comandoVersione(os.Args[2:], os.Stdout, versione.Versione); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+	case "verifica-pacchetto":
+		cartella, err := cartellaDaVerificare(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		if err := comandoVerificaPacchetto(cartella, os.Stdout, verificaDelProgramma(versione.Versione)); err != nil {
+			fmt.Fprintln(os.Stderr, messaggioVerificaPacchetto(err))
+			os.Exit(1)
+		}
 	case "giornale":
 		o, err := opzioniDiGiornale(os.Args[2:])
 		if err != nil {
@@ -397,6 +417,8 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip conferma-ripristino [-db FILE]   (conferma che la copia ripristinata è ora la macchina vera; poi riavvia serve)")
 	fmt.Fprintln(os.Stderr, "     gestrip giornale stato [-db FILE]   (giornale delle operazioni: cosa era in corso, se blocca l'avvio)")
 	fmt.Fprintln(os.Stderr, "     gestrip giornale risolvi -conferma RISOLTO [-nota \"COSA HAI FATTO\"] [-db FILE]   (sblocca a mano dopo i controlli)")
+	fmt.Fprintln(os.Stderr, "     gestrip versione   (la versione del programma)")
+	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	os.Exit(2)
 }

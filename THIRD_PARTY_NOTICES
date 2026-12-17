@@ -85,6 +85,7 @@ shall terminate as of the date such litigation is filed.
 2. Moduli Go linkati nel programma gestrip
 ==============================================================================
 
+  aead.dev/minisign                                  v0.4.0       MIT
   filippo.io/age                                     v1.3.2       BSD-3-Clause
   filippo.io/hpke                                    v0.4.0       BSD-3-Clause
   github.com/boombuler/barcode                       v1.1.0       MIT
@@ -106,6 +107,34 @@ shall terminate as of the date such litigation is filed.
   modernc.org/mathutil                               v1.7.1       BSD-3-Clause
   modernc.org/memory                                 v1.12.1      BSD-3-Clause
   modernc.org/sqlite                                 v1.61.0      BSD-3-Clause
+
+------------------------------------------------------------------------------
+aead.dev/minisign v0.4.0
+Licenza: MIT
+
+--- LICENSE ---
+
+MIT License
+
+Copyright (c) 2021 Andreas Auernhammer
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ------------------------------------------------------------------------------
 filippo.io/age v1.3.2

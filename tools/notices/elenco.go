@@ -91,6 +91,9 @@ type ProgrammaSeparato struct {
 func elencoDelRepo() Elenco {
 	return Elenco{
 		Moduli: []VoceModulo{
+			// Slice 208 (D-200): verifica delle firme dei pacchetti. Linkati il pacchetto principale e
+			// internal/slhdsa (stesso autore, nessun altro titolare); cmd/minisign non entra nel programma.
+			{Percorso: "aead.dev/minisign", Versione: "v0.4.0", Licenza: "MIT", Titolari: []string{"Andreas Auernhammer"}},
 			{Percorso: "filippo.io/age", Versione: "v1.3.2", Licenza: "BSD-3-Clause", Titolari: []string{"The age Authors"},
 				Contiene: []string{"bech32, implementazione di riferimento di BIP173 (MIT): testo nei commenti di internal/bech32/bech32.go"},
 				Sorgenti: []SorgenteConLicenza{{File: "internal/bech32/bech32.go", Riconosci: "Takatoshi Nakagawa", Cosa: "bech32 (BIP173), MIT"}}},

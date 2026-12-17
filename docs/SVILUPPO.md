@@ -6598,6 +6598,128 @@ Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e nien
   `risolvi` fa un altro storico. La nota non accetta caratteri di controllo, di formato (bidi) e separatori di riga;
   i testi letti dal giornale escono con quei caratteri resi visibili (`\u202e`).
 
+## Versione e firma dei pacchetti (slice 208, D-209)
+
+La versione del programma e la verifica di un pacchetto di aggiornamento prima di qualsiasi installazione. Codice in
+`internal/versione` e `internal/pacchetto`; la firma usa `aead.dev/minisign` v0.4.0 (D-200, licenza MIT). Installazione,
+giornale dell'aggiornamento (211), strumento che crea e firma i pacchetti (209) e download (213) sono fuori.
+
+- **Versione.** `internal/versione.Versione` si mette al build con
+  `-ldflags "-X github.com/L0cutus/gestrip/internal/versione.Versione=1.3.0"`; senza vale `sviluppo`. `gestrip versione`
+  la stampa (uscita 0; con argomenti 2). Il formato è `MAJOR.MINOR.PATCH` con, facoltativo, `-beta.N` (N ≥ 1): solo cifre
+  ASCII, nessuno zero iniziale (lo zero da solo va bene), niente spazi, niente `v`, nessun altro suffisso. Il confronto è
+  quello di semver: `1.2.0-beta.3` < `1.2.0`, `beta.2` < `beta.10`.
+- **Pacchetto.** Una cartella con `manifest.json`, `manifest.json.minisig` e i file elencati, nient'altro. Il manifest è
+  un solo oggetto JSON (letto con `encoding/json/v2`: campi sconosciuti, ripetuti o con maiuscole diverse, UTF-8 non
+  valido e dati dopo l'oggetto si rifiutano; spazi intorno vanno bene). Tutti i campi sono obbligatori, nel manifest e
+  in ogni voce: un campo assente o `null` si rifiuta.
+
+      {"formato":1,"versione":"1.3.0","canale":"stabile","creato":"2026-12-17T10:00:00Z",
+       "file":[{"percorso":"bin/gestrip","dimensione":123,"sha256":"<64 cifre esadecimali minuscole>","eseguibile":true}]}
+
+  Il canale è `beta` se e solo se la versione è `-beta.N`, altrimenti `stabile`; `creato` è RFC 3339. I percorsi sono
+  relativi, con `/`, in forma pulita (`path.Clean` uguale all'originale), fatti solo di lettere e cifre ASCII, `.`, `-`
+  e `_`; nessun nome comincia con `.` o `-` (quindi niente `.`, `..` e file nascosti); al più 1024 byte in tutto e 255
+  byte per nome. Non possono comparire due volte, differire solo per maiuscole e minuscole (anche in una cartella),
+  essere un file e insieme la cartella di un altro, né chiamarsi `manifest.json` o `manifest.json.minisig` o avere una
+  cartella con quei nomi (a meno di maiuscole e minuscole). `eseguibile` è firmato ma oggi non si confronta con i
+  permessi su disco: lo usa chi installa (211).
+- **Firma.** Solo minisign Ed25519 **prehashed** (algoritmo `ED`, il default del minisign classico; D-209). Si rifiutano
+  la firma vecchia non prehashed (`Ed`) e quella SLH-DSA di minisign 2.0, che in v0.4.0 è anche il tipo delle chiavi di
+  `minisign.GenerateKey`: D-209 vuole solo Ed25519 prehashed, il formato maturo e compatibile con il minisign classico.
+  Per la chiave vera con minisign 2.0 serve quindi una chiave Ed25519 (`-E`). Il file della firma deve essere byte per
+  byte nella forma che scrive minisign (niente `\r`, righe spezzate o in più). Si provano tutte le chiavi fidate con lo
+  stesso key id (è solo un'etichetta) prima di dire che la firma non è valida. La firma si verifica sui byte del
+  manifest letti una volta sola, e il JSON si decodifica da quegli stessi byte. Il **commento fidato** deve essere
+  esattamente `gestrip <versione> <canale>` del manifest (per esempio `gestrip 1.3.0 stabile`), confrontato sui byte
+  veri: un manifest non si può spacciare con la firma di un altro.
+- **Chiavi.** Le chiavi del programma (`chiaviFidate`, non esportata) sono oggi vuote: la chiave vera la crea Stefano,
+  la parte privata non sta mai su disco (D-201) e la parte pubblica entrerà con una slice futura. Con l'elenco vuoto ogni
+  pacchetto si rifiuta. Il programma usa solo `pacchetto.VerificaConChiaviDelProgramma(cartella, versioneCorrente)`, che
+  passa una copia delle chiavi; `pacchetto.Verifica(cartella, chiavi, versioneCorrente)` con le chiavi come parametro c'è
+  per i test, che usano una chiave FINTA generata in memoria a ogni corsa (`minisign.GenerateEdDSAKey`). Nel repo non c'è
+  nessuna chiave privata, e nessuna opzione o variabile cambia le chiavi del programma.
+- **Ordine dei controlli**, fisso: (1) chiavi non vuote, programma non `sviluppo` e versione del programma valida, prima
+  di guardare la cartella; (2) lettura con i limiti del solo manifest e della firma (file normali, non collegamenti) e
+  verifica della firma; (3) JSON stretto, campi presenti, formato 1 e data; (4) commento fidato; (5) versione e canale
+  del pacchetto, poi confronto con la versione del programma: uguale rifiuta, più vecchia rifiuta, solo una versione
+  strettamente più nuova passa (da `1.3.0-beta.2` a `1.3.0` sì, da `1.3.0` a `1.3.0-beta.2` no); (6) tetti, percorsi e
+  impronte scritte bene; (7) inventario esatto della cartella con `fs.WalkDir` su `os.Root`, senza seguire
+  collegamenti: un file in più o in meno, una cartella in più (anche vuota), un collegamento simbolico o un file non
+  regolare rifiutano; (8) per ogni file, nell'ordine del manifest, la dimensione e poi lo SHA-256 letto a pezzi (mai più
+  della dimensione firmata più un byte: un file che cresce o si accorcia si rifiuta). Prima che i passi 1–6 siano buoni
+  nessun file del pacchetto, a parte manifest e firma, si apre o si elenca.
+- **Cartella e file.** La cartella si pulisce con `filepath.Clean` (così `/link/` non passa) e non può essere un
+  collegamento simbolico; dopo l'apertura con `os.Root` deve essere la stessa vista da `Lstat` (`os.SameFile`). Ogni
+  file si apre solo se è lo stesso file normale visto un attimo prima da `Lstat` (`os.SameFile` dopo l'apertura), con
+  `O_NONBLOCK` perché una FIFO scambiata all'ultimo non blocchi. **Non** si rifiutano qui: collegamenti fisici, punti di
+  montaggio dentro il pacchetto, cartelle o file scrivibili da altri utenti, proprietari e permessi. Per questo chi
+  installa (211) deve ricontrollare dimensione e impronta sulla copia che installa davvero.
+- **Tetti** (costanti di `internal/pacchetto`): manifest al più 1 MiB (`LimiteManifest`), firma al più 16 KiB
+  (`LimiteFirma`), al più 5000 file (`MassimoFile`: 5000 voci con percorsi di qualche decina di caratteri stanno sotto
+  1 MiB), al più 4 GiB per file (`MassimoPerFile`) e 16 GiB in tutto (`MassimoTotale`), sui numeri del manifest e
+  prima di guardare la cartella.
+- **Risultato per la 211.** La verifica restituisce il manifest (con dimensioni e SHA-256 firmate) e la versione. Chi
+  installa deve ricontrollare dimensione e impronta sulla copia che installa davvero: fra la verifica e l'installazione
+  non deve restare una finestra in cui i file possono cambiare.
+- **Comando.** `gestrip verifica-pacchetto CARTELLA` verifica con le chiavi del programma e la sua versione e non
+  installa né scrive niente. Con il pacchetto buono stampa versione, canale, numero di file ed esito ed esce con 0. Con
+  un rifiuto stampa su stderr `gestrip: pacchetto rifiutato: <motivo>` (niente dati del manifest, che non è affidabile)
+  ed esce con 1; un altro errore (per esempio la stampa dell'esito che fallisce) esce con 1 e
+  `gestrip: verifica-pacchetto: <errore>`. Con argomenti sbagliati (nessuno, più di uno, un'opzione) esce con 2. Oggi,
+  con le chiavi vuote, esce sempre con 1.
+- **Messaggi di rifiuto, tutti** (i percorsi del pacchetto compaiono fra virgolette, con i caratteri strani resi visibili
+  e accorciati a 1024 byte; versione e canale letti dal manifest o dal programma escono anch'essi resi visibili):
+  - passo 1: `nessuna chiave di firma nel programma: aggiornamenti disattivati`; `programma di sviluppo: niente
+    aggiornamenti`; `la versione del programma «…» non è valida: niente aggiornamenti`;
+  - cartella: `la cartella del pacchetto non c'è o non si legge`; `la cartella del pacchetto è un collegamento simbolico:
+    indica la cartella vera`; `la cartella del pacchetto non è una cartella`; `la cartella del pacchetto è cambiata
+    durante la verifica`;
+  - manifest e firma (il nome è `manifest.json` o `manifest.json.minisig`): `manca <nome> nella cartella del pacchetto`;
+    `<nome> non è un file normale (collegamento, cartella o altro)`; `<nome> è più grande di N byte`; `non riesco a
+    leggere <nome> nella cartella del pacchetto`; `manifest.json.minisig non è una firma minisign nella forma attesa`;
+    `firma nel formato vecchio di minisign (non prehashed): non si accetta`; `firma con un algoritmo diverso da Ed25519
+    prehashed: non si accetta`; `firma fatta con una chiave che il programma non conosce (key id …)`; `firma non
+    valida: manifest.json o la sua firma sono stati cambiati`;
+  - contenuto del manifest: `manifest.json non è nel formato atteso (un solo oggetto JSON, nessun campo sconosciuto o
+    ripetuto, niente dopo)`; `nel manifest manca il campo «…»`; `nella voce N del manifest manca il campo «…»`;
+    `formato del manifest N sconosciuto: questo programma conosce solo il formato 1`; `la data di creazione del
+    manifest non è nel formato RFC 3339`; `il commento fidato della firma non corrisponde al manifest: deve essere
+    «gestrip 1.3.0 stabile»`; `la versione del pacchetto «…» non è valida`; `il canale «…» non esiste: stabile o beta`;
+    `la versione 1.3.0 sta sul canale «stabile», il manifest dice «beta»`; `il programma è già questa versione (1.3.0)`;
+    `il pacchetto 1.2.0 è più vecchio del programma 1.3.0: non si torna indietro`;
+  - tetti: `il manifest non elenca nessun file`; `il manifest elenca N file, il massimo è 5000`; `"…" dichiara una
+    dimensione negativa`; `"…" dichiara N byte, il massimo per un file è 4294967296`; `i file del manifest fanno N byte
+    in tutto, il massimo è 17179869184`;
+  - percorsi: `percorso non accettato nel manifest: "…": <motivo>`, con motivo `è vuoto`, `è assoluto`, `è più lungo di
+    1024 byte`, `caratteri non ammessi (solo lettere e cifre ASCII, punto, trattino, trattino basso e / fra i nomi)`,
+    `contiene «..»`, `non è in forma pulita`, `un nome non può cominciare con un punto o un trattino`, `un nome è più
+    lungo di 255 byte`, `è il nome del manifest o della firma`, `compare due volte`, `differisce solo per maiuscole e
+    minuscole da "…"`, `sta dentro o sopra "…"`; `impronta SHA-256 di "…" scritta male nel manifest (servono 64 cifre
+    esadecimali minuscole)`;
+  - inventario: `collegamento simbolico nel pacchetto: "…"`; `cartella in più nel pacchetto: "…"`; `file non regolare
+    (dispositivo, FIFO o socket) nel pacchetto: "…"`; `file in più nella cartella del pacchetto: "…"`; `non riesco a
+    leggere la cartella del pacchetto per intero`; `manca nella cartella del pacchetto: "…"`;
+  - file: `"…" è cambiato durante la verifica (non è più un file normale)`; `non riesco a leggere "…" nella cartella del
+    pacchetto`; `dimensione sbagliata per "…": N byte invece di M`; `impronta SHA-256 sbagliata per "…"`.
+- **Test** (`internal/versione`, `internal/pacchetto`, `cmd/gestrip/pacchetto*_test.go`): analisi e confronto delle
+  versioni ai bordi; ogni rifiuto con il suo messaggio esatto; firma valida, di un'altra chiave, con key id falsificato,
+  legacy, SLH-DSA, non canonica, manifest con un byte cambiato, commento fidato diverso, cambiato o con caratteri di
+  controllo, firme scambiate fra due manifest firmati, due chiavi fidate con lo stesso key id; JSON stretto e campi
+  obbligatori; un percorso cattivo per tipo, anche cartelle con il nome del manifest o della firma; tetti al bordo
+  esatto e un passo oltre; inventario (file in più e in meno, cartella vuota, collegamenti, FIFO); dimensione e
+  impronta sbagliate, file che cresce o si accorcia durante la lettura; cartella-collegamento anche con la barra
+  finale; file scambiato fra `Lstat` e apertura con una FIFO senza scrittore (rifiuto entro un tempo massimo) o con un
+  altro file normale dallo stesso contenuto (rifiuto per `os.SameFile`), con un aggancio dei test in `cartellaOS`;
+  chiavi vuote, programma `sviluppo` e versione del programma non valida anche su una cartella che non c'è, stessa
+  versione, più vecchia, beta→stabile e stabile→beta. Che niente si apra prima della firma buona lo prova il registro
+  degli accessi intorno alla cartella vera: con programma `sviluppo` o versione non valida zero accessi (nemmeno la
+  cartella), con firma, commento, versione o percorso sbagliati solo la cartella, il manifest e la firma. La FIFO senza
+  scrittore al posto di un file elencato cattura in più un'apertura bloccante fatta fuori dall'interfaccia; un file
+  senza permessi di lettura fa rifiutare per la firma e non per i permessi. Il comando distingue il rifiuto da una
+  stampa fallita; il processo vero esce con 1 e il messaggio delle chiavi vuote, con 2 per l'uso sbagliato, e
+  `versione` stampa `sviluppo`.
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.

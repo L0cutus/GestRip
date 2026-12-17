@@ -673,6 +673,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
      corte deve essere «non riconosciuta» (nuovo tentativo, messaggio al negozio), non una scheda vuota; (2) come
      servire BERT al Go: un adattatore in formato corto davanti al traduttore, oppure il Go che legge anche le chiavi
      lunghe (contraddice la D-103). **Fino alla sua risposta non si costruisce niente.**
+   **Decisa (Stefano al coordinatore, 17/12/2026, «Sì, fai pure quello che è necessario»): D-210.** Al prossimo via,
+   prima del resto: **219** (risposta senza chiavi note = «risposta non riconosciuta», per qualunque modello) e **220**
+   (programmino BERT nel repo del Go che parla il formato corto della D-103; il servizio del negozio non si tocca).
 
 ## Note per lo standalone
 
