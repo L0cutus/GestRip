@@ -650,6 +650,30 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Il commento in `app.js` (2057-2059) mette in conto il reinvio senza doppioni, ma non i tentativi che si accumulano.
    Visto nel banco s198b (voce 31). **In lista, senza correzione** (coordinatore, 16/12/2026).
 
+45. **BERT v5 di produzione non arriva al Go: chiavi lunghe contro chiavi corte (misura di confronto della 205,
+   17/12/2026).** Il «traduttore» dello standalone che serve BERT v5 (`traduttore.py` del servizio `gestrip-e2b`)
+   risponde con le chiavi lunghe che legge lo standalone (`nome`, `descrizione`, `preventivo`, `note`, `oreficeria`…;
+   `assist.ex`, `read_answer`). Il Go legge solo le chiavi corte del modello addestrato, `n o b d c p a x` (D-103,
+   `internal/assist/scheda.go`, `decodifica`): una chiave assente vale «vuota» e un oggetto senza nessuna chiave
+   conosciuta passa come risposta **valida e vuota**, senza nuovo tentativo né avviso.
+   - **Misura:** `gestrip verifica-modello` contro il traduttore, 300 casi: 0/300 schede giuste (nome 16, descrizione
+     0, preventivo 90: solo i casi con il campo atteso vuoto). Con un server finto che dà la risposta perfetta del banco
+     in chiavi lunghe si ottengono gli **stessi numeri**, uno per uno; in chiavi corte 300/300. Il modello non entra
+     nel conto.
+   - **Conferma a mano (coordinatore, 17/12):** la stessa richiesta del Go (un solo messaggio utente «Oggi: …\nDettato:
+     …», senza messaggio di sistema) riceve solo chiavi lunghe, nessuna corta; nome e descrizione puliti. In più
+     `data_consegna` vale la data del giorno anche se il dettato non dice nessuna consegna: il traduttore prende la data
+     dal messaggio di sistema, che il Go non manda.
+   - **Effetto:** con l'indirizzo esterno dell'Assistente puntato sul traduttore, la nuova busta col «Dettato AI»
+     uscirebbe con descrizione, preventivo, note, oreficeria e consegna vuoti, **in silenzio** (audit
+     `assist.extract` «ok»). L'import copia `assist.ai.*` così com'è (voce 8): non è verificato quale indirizzo abbia
+     oggi lo standalone. Oggi BERT non è raggiungibile dal Go in nessun modo: gira dentro il traduttore e nessun
+     indirizzo dà le chiavi corte.
+   - **Due parti, da chiedere a Stefano (coordinatore, 17/12):** (1) codice: una risposta senza nessuna delle chiavi
+     corte deve essere «non riconosciuta» (nuovo tentativo, messaggio al negozio), non una scheda vuota; (2) come
+     servire BERT al Go: un adattatore in formato corto davanti al traduttore, oppure il Go che legge anche le chiavi
+     lunghe (contraddice la D-103). **Fino alla sua risposta non si costruisce niente.**
+
 ## Note per lo standalone
 
 1. **Impronte salvate come TEXT (slice 024, D-42).** Verificato dalla sessione dello standalone il
