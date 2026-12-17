@@ -360,6 +360,16 @@ func main() {
 			stop()
 			os.Exit(1)
 		}
+	case "giornale":
+		o, err := opzioniDiGiornale(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		if err := comandoGiornale(o, os.Stdout, clock.Sistema{}); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(1)
+		}
 	default:
 		uso()
 	}
@@ -383,6 +393,8 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip prova-backup -remota [-db FILE]   (scarica l'ultima copia remota e la verifica per intera)")
 	fmt.Fprintln(os.Stderr, "     gestrip restore|ripristina -archivio FILE -cartella CARTELLA-NUOVA [-chiave FILE]   (ripristina un backup in una cartella nuova, isolato)")
 	fmt.Fprintln(os.Stderr, "     gestrip conferma-ripristino [-db FILE]   (conferma che la copia ripristinata è ora la macchina vera; poi riavvia serve)")
+	fmt.Fprintln(os.Stderr, "     gestrip giornale stato [-db FILE]   (giornale delle operazioni: cosa era in corso, se blocca l'avvio)")
+	fmt.Fprintln(os.Stderr, "     gestrip giornale risolvi -conferma RISOLTO [-nota \"COSA HAI FATTO\"] [-db FILE]   (sblocca a mano dopo i controlli)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	os.Exit(2)
 }
@@ -586,6 +598,16 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
 	}
+	avvisi := o.avvisi
+	if avvisi == nil {
+		avvisi = os.Stderr
+	}
+	// Il giornale delle operazioni (slice 210, D-207): un aggiornamento interrotto, fallito senza ritorno pulito o un
+	// giornale rovinato fermano l'avvio prima di toccare qualsiasi cosa, con un messaggio per il titolare. Senza
+	// giornale non cambia niente; riuscita e fallita con ritorno pulito danno solo una riga negli avvisi.
+	if err := controllaGiornale(o.DB, avvisi); err != nil {
+		return err
+	}
 	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca
 	// lascia l'indirizzo interno non configurato (i link lo diranno).
 	var conf apparecchio.Configurazione
@@ -605,10 +627,6 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	}
 	// Senza il volume cifrato sotto i dati non si parte, e il database in chiaro non si crea
 	// (OPS-12); -senza-volume-cifrato, solo per lo sviluppo e il banco, lo dice forte.
-	avvisi := o.avvisi
-	if avvisi == nil {
-		avvisi = os.Stderr
-	}
 	// Le facce sono in chiaro: ascoltano solo su loopback, dove le raggiunge solo tailscaled che fa
 	// il TLS (OPS-12, decisione del 30/10/2026). -ascolto-non-locale, solo per lo sviluppo e il
 	// banco (il container), lo dice forte. Il controllo viene prima del database.

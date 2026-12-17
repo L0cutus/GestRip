@@ -384,7 +384,8 @@ settimanale più solo i file nuovi»: i media sono già a indirizzo SHA-256, qui
   `jedisct1/go-minisign` (MIT, più aggiornata): si sceglie alla slice.
 - **Applicazione:** solo fuori dall'orario di negozio.
   1. Backup a caldo.
-  2. Si scrive il giornale `transaction.json` con fsync, che resiste a un blackout.
+  2. Si scrive il giornale `transaction.json` con fsync, che resiste a un blackout (nel Go: `giornale.json` nella
+     cartella dei dati, slice 210, D-207).
   3. Si sposta il collegamento e si riavvia.
   4. `/healthz` deve rispondere `ok` entro un tempo fissato, altrimenti si torna indietro da
      soli.

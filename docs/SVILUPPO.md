@@ -6485,6 +6485,49 @@ Niente controlli programmati e niente messaggi automatici da parte della session
   test finché non ha una voce in `tools/notices/elenco.go` (il testo di licenza di un file di terzi). Fa eccezione
   solo il `LICENSE` della radice.
 
+## Giornale delle operazioni (slice 210, D-207)
+
+Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e niente pasticci dopo un blackout. Codice in
+`internal/giornale`; voce OPS-22, che chiude con `gestrip aggiorna` (211).
+
+- **Dove:** nella cartella dei dati, accanto al database (la cartella di `-db`): `giornale.json` e il file del
+  lucchetto `.lucchetto-giornale` (flock esclusivo senza attesa, come `.lucchetto-backup`: un secondo comando esce
+  subito con «un'altra operazione … è in corso adesso»; il kernel lo libera se il processo muore). Mai in `/opt`.
+- **Scrittura:** intenzione (operazione, versione da/a, passi), poi il passo che sta per cominciare, poi l'esito. Ogni
+  volta: temporaneo `.giornale-*.tmp` nella stessa cartella, fsync, rinomina, fsync della cartella. Un temporaneo
+  rimasto (blackout prima della rinomina) non si usa mai: vale il `giornale.json` che c'era (senza giornale: nessuna
+  operazione era iniziata); `stato` e l'avvio di `serve` lo segnalano, nessuno lo toglie da solo. Se la rinomina
+  riesce ma l'fsync della cartella fallisce, `Inizia`/`Passo`/`Fine` danno errore e il giornale può già dire il
+  passo nuovo: senza esito resta «interrotta», che ferma. `Inizia` archivia sempre il giornale chiuso (riuscita,
+  fallita con ritorno pulito, risolta a mano) nello storico, come `risolvi`, prima di sostituirlo. In questa slice l'API (`Inizia`, `Passo`, `Fine`) la usano solo i
+  test; `restore`, backup e import non prendono ancora il lucchetto (211, 214).
+- **Stati** (`giornale.Stato`, `Stato.Fermo()`):
+
+  | Stato | Quando | Ferma l'avvio |
+  |---|---|---|
+  | nessuna operazione | `giornale.json` non c'è | no, e `serve` fa esattamente come prima |
+  | riuscita | esito «riuscita» | no, una riga negli avvisi |
+  | fallita con ritorno pulito | esito «fallita_ritorno_pulito» | no, una riga ATTENZIONE negli avvisi |
+  | risolta a mano | dopo `giornale risolvi` | no, una riga negli avvisi |
+  | in corso | intenzione senza esito, lucchetto tenuto da un processo vivo | **sì** («aspetta e riprova») |
+  | interrotta | intenzione senza esito, lucchetto libero (blackout, SIGKILL, disco pieno sull'esito) | **sì** |
+  | fallita senza ritorno pulito | esito «fallita_senza_ritorno» | **sì** |
+  | giornale illeggibile | troncato, vuoto, JSON non valido, campi sconosciuti, formato o passo fuori posto, non un file normale | **sì** |
+
+- **All'avvio di `serve`**, prima di tutto il resto (configurazione, volume cifrato, database): se ferma, esce con 1 e
+  un messaggio per il titolare (cosa era in corso, a che passo, che GestRip non tocca i dati, chiamare il tecnico, il
+  comando `gestrip giornale stato`). Non crea né il giornale né il lucchetto.
+- **Come si risolve** (il tecnico, dopo aver controllato e rimesso a posto a mano):
+  `gestrip giornale stato [-db FILE]` (sola lettura, esce con 0), poi
+  `gestrip giornale risolvi -conferma RISOLTO [-nota "cosa hai fatto"] [-db FILE]`. Con una parola diversa non fa
+  niente ed esce con 1. Con RISOLTO prende il lucchetto, conserva il giornale di prima byte per byte (collegamento
+  fisso, mai sovrascritto) in `giornale-storico-AAAAMMGG-hhmmss[-N].json` accanto e scrive in `giornale.json` la
+  risoluzione (data, nota, stato di prima). Non cancella niente, non tocca i dati né i temporanei. Su un giornale che
+  non ferma risponde «niente da risolvere». Se `giornale.json` è una cartella o un collegamento non lo tocca e dice di
+  spostarlo a mano. Se lo storico è fatto ma la scrittura dopo fallisce, il giornale resta fermo e un secondo
+  `risolvi` fa un altro storico. La nota non accetta caratteri di controllo, di formato (bidi) e separatori di riga;
+  i testi letti dal giornale escono con quei caratteri resi visibili (`\u202e`).
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.

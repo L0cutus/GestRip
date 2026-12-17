@@ -1,0 +1,328 @@
+package main
+
+// Il giornale delle operazioni dalla console e all'avvio di serve (slice 210, D-207; voce OPS-22). Il pacchetto è
+// internal/giornale; qui ci sono i testi: quello per il titolare quando serve non parte, l'avviso nel registro,
+// gestrip giornale stato e gestrip giornale risolvi.
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// dbDiDefault è il database di sempre (lo stesso default di -db degli altri comandi).
+const dbDiDefault = "/var/lib/gestrip/gestrip.db"
+
+// parolaRisolto è la parola di conferma di gestrip giornale risolvi, maiuscole esatte.
+const parolaRisolto = "RISOLTO"
+
+// lunghezzaNota è il massimo di caratteri della nota di risolvi.
+const lunghezzaNota = 500
+
+// opzioniGiornale sono le opzioni di gestrip giornale.
+type opzioniGiornale struct {
+	Azione   string // stato o risolvi
+	DB       string // il giornale sta nella cartella del database
+	Conferma string
+	Nota     string
+}
+
+// errUsoGiornale è un'opzione sbagliata: main esce con 2.
+var errUsoGiornale = errors.New("uso: gestrip giornale stato [-db FILE] | gestrip giornale risolvi -conferma " + parolaRisolto +
+	" [-nota \"COSA HAI FATTO\"] [-db FILE]")
+
+// errConfermaGiornale: la parola di conferma di risolvi non è RISOLTO.
+var errConfermaGiornale = errors.New("la parola di conferma è " + parolaRisolto + ", tutta in maiuscolo (-conferma " +
+	parolaRisolto + "): non ho fatto niente, il giornale è com'era")
+
+func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
+	if len(args) == 0 || (args[0] != "stato" && args[0] != "risolvi") {
+		return opzioniGiornale{}, errUsoGiornale
+	}
+	o := opzioniGiornale{Azione: args[0]}
+	fl := flag.NewFlagSet("giornale "+o.Azione, flag.ContinueOnError)
+	fl.SetOutput(io.Discard)
+	fl.StringVar(&o.DB, "db", dbDiDefault, "file del database (il giornale sta nella sua cartella)")
+	if o.Azione == "risolvi" {
+		fl.StringVar(&o.Conferma, "conferma", "", "la parola "+parolaRisolto+", per sbloccare dopo aver controllato")
+		fl.StringVar(&o.Nota, "nota", "", "cosa ha controllato o rimesso a posto il tecnico (facoltativa)")
+	}
+	if err := fl.Parse(args[1:]); err != nil || fl.NArg() != 0 || strings.TrimSpace(o.DB) == "" {
+		return opzioniGiornale{}, errUsoGiornale
+	}
+	if utf8.RuneCountInString(o.Nota) > lunghezzaNota || !utf8.ValidString(o.Nota) ||
+		strings.IndexFunc(o.Nota, daNascondere) >= 0 {
+		return opzioniGiornale{}, fmt.Errorf("%w (la nota sta su una riga, al più %d caratteri)", errUsoGiornale, lunghezzaNota)
+	}
+	return o, nil
+}
+
+// comandoGiornale è gestrip giornale: stato legge e basta; risolvi, solo con la parola RISOLTO, prende il lucchetto
+// delle operazioni e sblocca a mano (giornale.Risolvi).
+func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) error {
+	dati := filepath.Dir(o.DB)
+	if o.Azione == "stato" {
+		_, err := io.WriteString(out, descriviStato(giornale.Leggi(dati), o.DB))
+		return err
+	}
+	if o.Conferma != parolaRisolto {
+		return errConfermaGiornale
+	}
+	l, err := giornale.Prendi(dati)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = l.Rilascia() }() // il lavoro è già scritto e reso durevole da Risolvi
+	r, err := giornale.Risolvi(l, orologio, strings.TrimSpace(o.Nota))
+	if err != nil {
+		if errors.Is(err, giornale.ErrNienteDaRisolvere) {
+			return fmt.Errorf("%w: non ho fatto niente", err)
+		}
+		return err
+	}
+	_, err = fmt.Fprintf(out, "Giornale risolto a mano il %s.\n"+
+		"Il giornale di prima («%s») è conservato così com'era in %s.\n"+
+		"Ora nessuna operazione è in sospeso: GestRip può ripartire.\n",
+		quando(r.Quando), visibile(r.StatoPrima), filepath.Join(dati, visibile(r.Storico)))
+	return err
+}
+
+// controllaGiornale è il controllo del giornale all'avvio di serve: con un giornale che ferma dà l'errore per il
+// titolare (serve non parte); con uno che non ferma scrive al più una riga su avvisi; senza giornale non fa niente
+// e non scrive niente. Non crea file.
+func controllaGiornale(db string, avvisi io.Writer) error {
+	let := giornale.Leggi(filepath.Dir(db))
+	if let.Stato.Fermo() {
+		return messaggioFermo(let, db)
+	}
+	if r := let.Reg; r != nil {
+		switch let.Stato {
+		case giornale.Riuscita:
+			_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: l'ultima operazione (%s) è riuscita il %s\n",
+				cosaEra(r), quandoPtr(r.Finita))
+		case giornale.FallitaConRitorno:
+			_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: giornale delle operazioni: l'ultima operazione (%s) è fallita il %s "+
+				"ed è tornata indietro pulita alla versione di prima (errore: %s)\n", cosaEra(r), quandoPtr(r.Finita), visibile(r.Errore))
+		case giornale.RisoltaAMano:
+			_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: nessuna operazione in sospeso (l'ultima è stata "+
+				"risolta a mano il %s; il giornale di prima è in %s)\n", quando(r.Risolta.Quando), visibile(r.Risolta.Storico))
+		}
+	}
+	if len(let.Temporanei) > 0 {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: giornale delle operazioni: nella cartella dei dati è rimasto un file "+
+			"temporaneo del giornale (%s), da una scrittura mai finita: %s\n", visibile(strings.Join(let.Temporanei, ", ")),
+			valeCosa(let))
+	}
+	return nil
+}
+
+// messaggioFermo è il testo per il titolare del negozio quando serve non parte per il giornale: cosa era in corso, a
+// che passo, che GestRip non tocca i dati, chi chiamare e il comando esatto.
+func messaggioFermo(let giornale.Lettura, db string) error {
+	var b strings.Builder
+	r := let.Reg
+	nonTocca := "GestRip non riparte da solo e non tocca i dati finché il tecnico non controlla.\n"
+	switch let.Stato {
+	case giornale.InCorso:
+		b.WriteString("GestRip non parte: in questo momento è in corso un'operazione di manutenzione del programma.\n")
+		fmt.Fprintf(&b, "Cosa è in corso: %s, iniziato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata))
+		fmt.Fprintf(&b, "A che punto è: %s.\n", aCheePasso(r))
+		b.WriteString("Cosa fare: non spegnere il computer. Aspetta qualche minuto (per esempio 10 minuti) e riprova. Se il " +
+			"messaggio resta uguale, chiama il tecnico e fagli lanciare questo comando sul computer del negozio:\n")
+		fmt.Fprintf(&b, "    %s\n", comandoStato(db))
+		b.WriteString("Non cancellare né spostare file nella cartella di GestRip.")
+		return errors.New(b.String())
+	case giornale.Interrotta:
+		b.WriteString("GestRip non parte: un'operazione di manutenzione del programma si è interrotta a metà, per esempio " +
+			"per un blackout o uno spegnimento improvviso.\n")
+		fmt.Fprintf(&b, "Cosa era in corso: %s, iniziato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata))
+		fmt.Fprintf(&b, "A che punto si è fermato: %s.\n", aCheePasso(r))
+		nonTocca = "Da allora " + nonTocca
+	case giornale.FallitaSenzaRitorno:
+		b.WriteString("GestRip non parte: un'operazione di manutenzione del programma non è riuscita e il ritorno alla " +
+			"versione di prima non si è concluso del tutto.\n")
+		fmt.Fprintf(&b, "Cosa era in corso: %s, iniziato il %s e fermato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata),
+			quandoPtr(r.Finita))
+		fmt.Fprintf(&b, "A che punto si è fermato: %s.\n", aCheePasso(r))
+	default: // illeggibile, o uno stato sconosciuto
+		b.WriteString("GestRip non parte: il giornale delle operazioni (il file dove GestRip annota gli aggiornamenti) è " +
+			"rovinato o incompleto, quindi non posso sapere se un aggiornamento si è interrotto a metà.\n")
+	}
+	b.WriteString(nonTocca)
+	b.WriteString("Spegnere e riaccendere non serve: il messaggio resterà questo.\n")
+	b.WriteString("Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:\n")
+	fmt.Fprintf(&b, "    %s\n", comandoStato(db))
+	b.WriteString("Non cancellare né spostare file nella cartella di GestRip.\n")
+	b.WriteString("Sarà lui a decidere come rimettere a posto.")
+	return errors.New(b.String())
+}
+
+// descriviStato è l'uscita di gestrip giornale stato.
+func descriviStato(let giornale.Lettura, db string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Giornale delle operazioni: %s\n", let.Percorso)
+	blocca := " (non blocca l'avvio di GestRip)"
+	if let.Stato.Fermo() {
+		blocca = " (GestRip non parte finché non si risolve)"
+	}
+	switch let.Stato {
+	case giornale.Nessuna:
+		b.WriteString("Stato: nessuna operazione (il giornale non c'è): niente in sospeso\n")
+	case giornale.RisoltaAMano:
+		b.WriteString("Stato: risolta a mano: nessuna operazione in sospeso" + blocca + "\n")
+	case giornale.InCorso:
+		b.WriteString("Stato: in corso" + blocca + "\n  Un processo tiene adesso il lucchetto delle operazioni: il lavoro " +
+			"non è finito.\n")
+	case giornale.Interrotta:
+		b.WriteString("Stato: interrotta" + blocca + "\n  L'operazione ha scritto l'intenzione ma non l'esito: si è fermata a " +
+			"metà (blackout, spegnimento, processo ucciso o disco pieno).\n")
+	case giornale.Illeggibile:
+		fmt.Fprintf(&b, "Stato: giornale illeggibile%s\n  Problema: %s\n", blocca, visibile(let.Problema))
+	default:
+		fmt.Fprintf(&b, "Stato: %s%s\n", let.Stato, blocca)
+	}
+	if r := let.Reg; r != nil && r.Risolta != nil {
+		fmt.Fprintf(&b, "Risolta a mano il: %s\n", quando(r.Risolta.Quando))
+		fmt.Fprintf(&b, "Stato di prima: %s\n", visibile(r.Risolta.StatoPrima))
+		fmt.Fprintf(&b, "Giornale di prima: %s\n", filepath.Join(filepath.Dir(let.Percorso), visibile(r.Risolta.Storico)))
+		if r.Risolta.Nota != "" {
+			fmt.Fprintf(&b, "Nota: %s\n", visibile(r.Risolta.Nota))
+		}
+	} else if r != nil {
+		fmt.Fprintf(&b, "Operazione: %s\n", cosaEra(r))
+		fmt.Fprintf(&b, "Iniziata: %s\n", quandoPtr(r.Iniziata))
+		b.WriteString("Passi:\n")
+		for i, p := range r.Passi {
+			n := i + 1
+			segno, cosa := "   ", "non iniziato"
+			switch {
+			case n < r.Passo:
+				cosa = "fatto"
+			case n == r.Passo && r.Esito == giornale.EsitoRiuscita:
+				cosa = "fatto"
+			case n == r.Passo && r.Esito != "":
+				segno, cosa = " → ", "ultimo passo iniziato"
+			case n == r.Passo:
+				segno, cosa = " → ", "iniziato, senza esito"
+			case r.Esito != "":
+				cosa = "non fatto"
+			}
+			fmt.Fprintf(&b, "%s%d. %s: %s\n", segno, n, visibile(p), cosa)
+		}
+		if r.Esito == "" {
+			b.WriteString("Esito: nessuno\n")
+		} else {
+			fmt.Fprintf(&b, "Esito: %s, il %s\n", let.Stato, quandoPtr(r.Finita))
+		}
+		if r.Errore != "" {
+			fmt.Fprintf(&b, "Errore: %s\n", visibile(r.Errore))
+		}
+	}
+	if len(let.Temporanei) > 0 {
+		fmt.Fprintf(&b, "File temporanei rimasti da una scrittura mai finita: %s (%s)\n",
+			visibile(strings.Join(let.Temporanei, ", ")), valeCosa(let))
+	}
+	if let.Stato.Fermo() && let.Stato != giornale.InCorso {
+		b.WriteString("Per sbloccare, solo dopo aver controllato e rimesso a posto a mano (il giornale di prima resta " +
+			"conservato accanto):\n")
+		fmt.Fprintf(&b, "    gestrip giornale risolvi -conferma %s [-nota \"COSA HAI FATTO\"]%s\n", parolaRisolto,
+			conDB(db))
+	}
+	return b.String()
+}
+
+// conDB è « -db FILE» da aggiungere ai comandi suggeriti quando il database non è quello di sempre; vuota con
+// quello di sempre.
+func conDB(db string) string {
+	if db == dbDiDefault {
+		return ""
+	}
+	return " -db " + virgolette(db)
+}
+
+// comandoStato è il comando esatto da dare al tecnico.
+func comandoStato(db string) string { return "gestrip giornale stato" + conDB(db) }
+
+// virgolette mette fra apici un percorso con spazi o caratteri della shell, per copiarlo così com'è.
+func virgolette(p string) string {
+	if p != "" && strings.IndexFunc(p, func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("/._-+,", r))
+	}) < 0 {
+		return p
+	}
+	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
+}
+
+// cosaEra descrive l'operazione: «aggiornamento da 1.4.0 a 1.5.0».
+func cosaEra(r *giornale.Registrazione) string {
+	s := r.Operazione
+	if r.Da != "" {
+		s += " da " + r.Da
+	}
+	if r.A != "" {
+		s += " a " + r.A
+	}
+	return visibile(s)
+}
+
+// aCheePasso dice il passo corrente: «passo 2 di 3, «cambio di versione»».
+func aCheePasso(r *giornale.Registrazione) string {
+	if r.Passo == 0 {
+		return fmt.Sprintf("prima del primo passo (nessuno dei %d passi era iniziato)", len(r.Passi))
+	}
+	return fmt.Sprintf("passo %d di %d, «%s»", r.Passo, len(r.Passi), visibile(r.Passi[r.Passo-1]))
+}
+
+func quando(t time.Time) string { return clock.Formatta(t, "02/01/2006 alle 15:04") }
+
+func quandoPtr(t *time.Time) string {
+	if t == nil {
+		return "(data sconosciuta)"
+	}
+	return quando(*t)
+}
+
+// valeCosa dice che cosa conta al posto dei temporanei rimasti.
+func valeCosa(let giornale.Lettura) string {
+	if let.Stato == giornale.Nessuna {
+		return "è ignorato: nessuna operazione era iniziata"
+	}
+	return "è ignorato, vale " + giornale.NomeGiornale
+}
+
+// daNascondere sono i caratteri che non vanno mai sul terminale o nel registro così come sono: di controllo, di
+// formato (Cf: bidi come U+202E, spazi di larghezza zero) e i separatori di riga e di paragrafo (U+2028, U+2029).
+func daNascondere(r rune) bool {
+	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
+}
+
+// visibile rende visibili come \uXXXX i caratteri di daNascondere e i byte non UTF-8 (come \xHH) di un testo letto
+// dal giornale, prima che arrivi sul terminale o nel registro.
+func visibile(s string) string {
+	if utf8.ValidString(s) && strings.IndexFunc(s, daNascondere) < 0 {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		c, n := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case c == utf8.RuneError && n == 1:
+			fmt.Fprintf(&b, "\\x%02x", s[i])
+		case daNascondere(c):
+			fmt.Fprintf(&b, "\\u%04x", c)
+		default:
+			b.WriteString(s[i : i+n])
+		}
+		i += n
+	}
+	return b.String()
+}
