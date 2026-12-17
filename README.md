@@ -120,3 +120,6 @@ Le vulnerabilità si segnalano in privato, come spiegato in [`SECURITY.md`](SECU
 
 GNU Affero General Public License v3.0 ([`LICENSE`](LICENSE)). Chi offre GestRip modificato
 ad altri, anche solo via rete, deve offrire anche il sorgente delle modifiche.
+
+I componenti di terzi (librerie Go, caratteri, jsQR, llama.cpp, modelli) hanno le loro licenze, elencate in
+[`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).

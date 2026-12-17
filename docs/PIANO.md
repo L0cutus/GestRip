@@ -528,7 +528,8 @@ segue le dipendenze.
 - **T5.1 Sidecar e modelli:**
   - supervisore;
   - download con SHA-256 e ripresa;
-  - `THIRD_PARTY_NOTICES`;
+  - `THIRD_PARTY_NOTICES` (fatto nella 206: si genera con `go run ./tools/notices`, il test di `tools/notices`
+    controlla moduli linkati, file incorporati e catalogo);
   - verifica di un modello candidato sul banco dei dettati.
 - **T5.2 Backup:**
   - backup a caldo cifrato e verificato, su USB e SFTP;

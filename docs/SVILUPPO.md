@@ -6470,6 +6470,21 @@ Breve, in italiano semplice: cosa è chiuso (voci e commit), cosa è parziale e 
 aperte con la raccomandazione, cosa serve da Stefano, percentuale delle voci v1 chiuse.
 Niente controlli programmati e niente messaggi automatici da parte della sessione del porting.
 
+## Licenze dei componenti di terzi (slice 206)
+
+- `THIRD_PARTY_NOTICES` (radice del repo) elenca le licenze di tutto ciò che sta nel binario `gestrip` (moduli Go
+  linkati con `CGO_ENABLED=0 -tags nodynamic`, la toolchain di Go, il codice di terzi dentro i moduli, caratteri e
+  jsQR), di llama.cpp e dei modelli del catalogo. Si genera con `go run ./tools/notices` dalla radice; **non si
+  modifica a mano**.
+- Dopo ogni cambio di `go.mod`, di un file incorporato o del catalogo: se il test di `tools/notices` è rosso,
+  ricontrolla la licenza del componente, aggiorna `tools/notices/elenco.go` e rigenera. Il test cade anche quando
+  cambia solo la versione di un modulo (coordinatore, 17/12/2026): le licenze possono cambiare fra una versione e
+  l'altra.
+- Qualunque file del repo con LICENSE o LICENCE nel nome, o che si chiama COPYING, NOTICE, PATENTS o COPYRIGHT
+  (anche con un'estensione o un suffisso: `NOTICE.txt`, `COPYING-x`), tracciato o nuovo non ignorato, fa cadere il
+  test finché non ha una voce in `tools/notices/elenco.go` (il testo di licenza di un file di terzi). Fa eccezione
+  solo il `LICENSE` della radice.
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.
