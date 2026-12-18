@@ -31,3 +31,6 @@ func abbassaPriorita(int) error {
 
 // morto fuori da Linux non si sa prima della raccolta: vale quello che dice Wait.
 func morto(int) bool { return false }
+
+// inUscita fuori da Linux non si sa prima della raccolta: vale quello che dice Wait.
+func inUscita(int) bool { return false }

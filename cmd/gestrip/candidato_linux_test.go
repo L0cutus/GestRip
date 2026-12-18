@@ -14,10 +14,12 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -53,7 +55,17 @@ const (
 	modoBlocca    = "blocca"    // risponde alla prima domanda, tiene ferma la seconda finché il chiamante se ne va
 	modoMuore     = "muore"     // risponde a due domande, alla terza esce con 4
 	modoUltima    = "ultima"    // risponde a 29 domande, alla trentesima (l'ultima del campione) esce con 4 senza rispondere
+	// Slice 205b (D-211).
+	modoUltimaZero = "ultima-zero" // come «ultima», ma esce con 0
+	modoTardi      = "tardi"       // ignora SIGTERM; risponde a 29 domande, dalla trentesima chiude la connessione senza rispondere e 300 ms dopo esce con 4
+	modoSordo      = "sordo"       // come «giusto», ma ignora SIGTERM: muore solo col SIGKILL
+	modoPulito     = "pulito"      // come «giusto», ma al SIGTERM esce con 0 (come llama-server)
+	modoAComando   = "a-comando"   // ignora SIGTERM; come «tardi», ma esce con 4 solo quando compare il file fileEsci
+	modoSporco     = "sporco"      // come «giusto», ma al SIGTERM esce con 4
 )
+
+// fileEsci è il comando di uscita per il finto «a-comando» (lo scrive il test).
+const fileEsci = "esci"
 
 // datiCandidatoFinto sono i byte del modello inventato del candidato.
 var datiCandidatoFinto = []byte("pesi inventati del candidato, slice 205\n")
@@ -115,11 +127,21 @@ func candidatoFinto(argomenti []string) int {
 	if modo == modoEsce {
 		return 5
 	}
+	switch modo { // i segnali prima dell'ascolto: un finto pronto li ha già sistemati
+	case modoTardi, modoSordo, modoAComando:
+		signal.Ignore(syscall.SIGTERM)
+	case modoPulito, modoSporco:
+		codice := map[string]int{modoPulito: 0, modoSporco: 4}[modo]
+		segnali := make(chan os.Signal, 1)
+		signal.Notify(segnali, syscall.SIGTERM)
+		go func() { <-segnali; os.Exit(codice) }()
+	}
 	l, err := net.Listen("tcp", "127.0.0.1:"+porta)
 	if err != nil {
 		return 7
 	}
 	go func() { time.Sleep(2 * time.Minute); os.Exit(8) }() // un test caduto non lo lascia acceso
+	var cade sync.Once
 	risposte := risposteDelBanco()
 	domande := 0
 	mux := http.NewServeMux()
@@ -141,6 +163,30 @@ func candidatoFinto(argomenti []string) int {
 			return
 		case modo == modoMuore && domande == 3, modo == modoUltima && domande == 30:
 			os.Exit(4)
+		case modo == modoUltimaZero && domande == 30:
+			os.Exit(0)
+		case modo == modoTardi && domande >= 30:
+			// La connessione si chiude subito, il processo esce da solo dopo: la corsa finisce con il server ancora vivo.
+			if c, _, err := http.NewResponseController(w).Hijack(); err == nil {
+				_ = c.Close()
+			}
+			cade.Do(func() { go func() { time.Sleep(300 * time.Millisecond); os.Exit(4) }() })
+			return
+		case modo == modoAComando && domande >= 30:
+			if c, _, err := http.NewResponseController(w).Hijack(); err == nil {
+				_ = c.Close()
+			}
+			cade.Do(func() {
+				go func() {
+					for { // aspetta il comando del test (il finto vive comunque al più 2 minuti)
+						if _, err := os.Stat(filepath.Join(dir, fileEsci)); err == nil {
+							os.Exit(4)
+						}
+						time.Sleep(5 * time.Millisecond)
+					}
+				}()
+			})
+			return
 		}
 		contenuto := `{"d": "risposta sbagliata"}`
 		if modo != modoSbagliato {
@@ -604,6 +650,99 @@ func TestCandidatoMortoAllUltimaDomanda(t *testing.T) {
 		if err == nil || errors.Is(err, errNonPromuovibile) || !strings.HasPrefix(err.Error(), "il candidato si è fermato durante la corsa") ||
 			strings.Contains(out.String(), "Verdetto") {
 			t.Fatalf("%v\n%s", err, out.String())
+		}
+		nessunOrfano(t, dir)
+	}
+}
+
+// inventario: RIP-H-54, OPS-08
+// Il caso della CI della 208 (slice 205b, D-211): la connessione dell'ultima domanda si chiude, la corsa finisce con il
+// server ancora vivo, e qualche centinaio di ms dopo il server esce da solo con 4 (sordo al nostro SIGTERM). Non è
+// l'uscita del nostro arresto: sempre «fermato durante la corsa», uscita 1, mai un verdetto. Ripetuto.
+func TestCandidatoCadutoDopoLUltimaDomanda(t *testing.T) {
+	for range 5 {
+		o, dir, _ := candidatoDiProva(t, modoTardi)
+		var out bytes.Buffer
+		err := verificaModello(context.Background(), o, &out, io.Discard)
+		if err == nil || errors.Is(err, errNonPromuovibile) || !strings.HasPrefix(err.Error(), "il candidato si è fermato durante la corsa (codice 4), dopo ") ||
+			strings.Contains(out.String(), "Verdetto") {
+			t.Fatalf("%v\n%s", err, out.String())
+		}
+		nessunOrfano(t, dir)
+	}
+}
+
+// inventario: RIP-H-54, OPS-08
+// Un server uscito da solo all'ultima domanda, con 0 o con 4, prima del nostro arresto: «fermato durante la corsa»
+// anche col codice 0 (slice 205b, D-211).
+func TestCandidatoUscitoPrimaDelNostroArresto(t *testing.T) {
+	for _, c := range []struct{ modo, esito string }{{modoUltimaZero, "codice 0"}, {modoUltima, "codice 4"}} {
+		for range 3 {
+			o, dir, _ := candidatoDiProva(t, c.modo)
+			var out bytes.Buffer
+			err := verificaModello(context.Background(), o, &out, io.Discard)
+			if err == nil || !strings.HasPrefix(err.Error(), "il candidato si è fermato durante la corsa ("+c.esito+"), dopo ") ||
+				strings.Contains(out.String(), "Verdetto") {
+				t.Fatalf("%s: %v\n%s", c.modo, err, out.String())
+			}
+			nessunOrfano(t, dir)
+		}
+	}
+}
+
+// inventario: RIP-H-54, OPS-08
+// I due ordini resi certi (slice 205b, D-211). Prima del nostro arresto: la corsa finisce con il server vivo, e prima
+// che l'arresto cominci (nel punto in cui si legge il picco) il test fa uscire il server con 4 e aspetta che non ci sia
+// più o sia zombie. Dopo il nostro SIGTERM: il server esce con 4 al segnale. Tutti e due «fermato durante la corsa».
+func TestCandidatoCadutoPrimaODopoIlNostroSegnale(t *testing.T) {
+	for range 3 {
+		o, dir, _ := candidatoDiProva(t, modoAComando)
+		letto := false
+		o.picco = func(pid int) (int64, error) {
+			letto = true
+			if err := os.WriteFile(filepath.Join(dir, fileEsci), nil, 0o600); err != nil {
+				return 0, err
+			}
+			for fine := time.Now().Add(20 * time.Second); time.Now().Before(fine); time.Sleep(5 * time.Millisecond) {
+				b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+				if err != nil || bytes.Contains(b[bytes.LastIndexByte(b, ')')+1:], []byte(" Z ")) {
+					return 1 << 20, nil
+				}
+			}
+			t.Fatal("il finto non esce")
+			return 0, nil
+		}
+		var out bytes.Buffer
+		err := verificaModello(context.Background(), o, &out, io.Discard)
+		if !letto || err == nil || !strings.HasPrefix(err.Error(), "il candidato si è fermato durante la corsa (codice 4), dopo ") ||
+			strings.Contains(out.String(), "Verdetto") {
+			t.Fatalf("prima: letto %v, %v\n%s", letto, err, out.String())
+		}
+		nessunOrfano(t, dir)
+
+		o, dir, _ = candidatoDiProva(t, modoSporco)
+		out.Reset()
+		err = verificaModello(context.Background(), o, &out, io.Discard)
+		if err == nil || !strings.HasPrefix(err.Error(), "il candidato si è fermato durante la corsa (codice 4), dopo 30 casi su 30") ||
+			strings.Contains(out.String(), "Verdetto") {
+			t.Fatalf("dopo: %v\n%s", err, out.String())
+		}
+		nessunOrfano(t, dir)
+	}
+}
+
+// inventario: RIP-H-54, OPS-08
+// Un server vivo fino al nostro arresto che esce con 0 al SIGTERM (come llama-server), o che lo ignora e muore col
+// nostro SIGKILL, è fermato da noi: verdetto normale, promuovibile (slice 205b, D-211).
+func TestCandidatoFermatoDaNoi(t *testing.T) {
+	for _, modo := range []string{modoPulito, modoSordo} {
+		o, dir, _ := candidatoDiProva(t, modo)
+		if modo == modoSordo {
+			o.tempi.Arresto = 300 * time.Millisecond
+		}
+		var out bytes.Buffer
+		if err := verificaModello(context.Background(), o, &out, io.Discard); err != nil || !strings.Contains(out.String(), "Verdetto: promuovibile\n") {
+			t.Errorf("%s: %v\n%s", modo, err, out.String())
 		}
 		nessunOrfano(t, dir)
 	}

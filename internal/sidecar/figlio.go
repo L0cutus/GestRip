@@ -16,6 +16,9 @@ type figlio struct {
 	proc   *os.Process
 	uscito chan struct{} // chiuso quando Wait è tornata
 	stato  *os.ProcessState
+	// termine e ucciso dicono se ferma ha mandato al figlio il SIGTERM e il SIGKILL (slice 205b, D-211): si scrivono
+	// prima del segnale e si leggono solo da chi ha chiamato ferma, dopo che è tornata.
+	termine, ucciso bool
 }
 
 // avvia fa partire il programma di c con l'ambiente di c (solo quello), la cartella «/», niente
@@ -71,8 +74,10 @@ func avviaCon(c Comando, nice int) (*figlio, error, error) {
 // arresto, se nemmeno SIGKILL lo raccoglie: un processo bloccato nel kernel).
 func (f *figlio) ferma(arresto time.Duration) {
 	if !f.finito() {
+		f.termine = true
 		segnala(f.pid, syscall.SIGTERM)
 		if !f.aspetta(arresto) {
+			f.ucciso = true
 			segnala(f.pid, syscall.SIGKILL)
 			f.aspetta(arresto)
 		}
@@ -110,4 +115,35 @@ func (f *figlio) esito() string {
 		return "segnale " + ws.Signal().String()
 	}
 	return "codice " + strconv.Itoa(f.stato.ExitCode())
+}
+
+// uscitaNostra dice se uno stato di wait è l'uscita del nostro arresto (D-211): morto per il SIGTERM o il SIGKILL che
+// gli abbiamo mandato noi, o uscito con codice 0 dopo il nostro SIGTERM (llama-server si chiude pulito al SIGTERM).
+// Un altro codice o un altro segnale vuol dire caduto da solo, anche se il nostro segnale era partito. Limite: un
+// SIGKILL dell'OOM killer arrivato dopo il nostro SIGKILL non si distingue dal nostro. Voluto (lettura prudente): un
+// llama-server che allo spegnimento esce con un segnale (SIGSEGV o SIGABRT nella pulizia dei backend) o con un codice
+// diverso da 0 dà «corsa interrotta» anche se la corsa era completa.
+func uscitaNostra(ws syscall.WaitStatus, termine, ucciso bool) bool {
+	switch {
+	case ws.Exited():
+		return termine && ws.ExitStatus() == 0
+	case ws.Signaled():
+		return (ws.Signal() == syscall.SIGTERM && termine) || (ws.Signal() == syscall.SIGKILL && ucciso)
+	}
+	return false
+}
+
+// nostraDa è la decisione di FermaNostra (D-211): mai nostra se il figlio stava già uscendo prima dell'arresto
+// (prima), altrimenti uscitaNostra.
+func nostraDa(prima bool, ws syscall.WaitStatus, termine, ucciso bool) bool {
+	return !prima && uscitaNostra(ws, termine, ucciso)
+}
+
+// nostra è nostraDa per il figlio raccolto dopo ferma; un figlio non raccolto non è un'uscita nostra.
+func (f *figlio) nostra(prima bool) bool {
+	if !f.finito() || f.stato == nil {
+		return false
+	}
+	ws, ok := f.stato.Sys().(syscall.WaitStatus)
+	return ok && nostraDa(prima, ws, f.termine, f.ucciso)
 }

@@ -100,8 +100,9 @@ func (p *Processo) finito() bool { return p.f.finito() }
 func (p *Processo) Vivo() bool { return !p.f.finito() && !morto(p.f.pid) }
 
 // Ferma chiude il figlio come il supervisore (SIGTERM al gruppo, SIGKILL dopo Tempi.Arresto, poi SIGKILL al gruppo
-// per i nipoti) e torna a figlio raccolto. Dice se il figlio era vivo (Vivo) quando l'arresto è cominciato, cioè se
-// l'uscita è quella del nostro arresto. Si può chiamare più volte: ferma solo la prima, le altre danno falso.
+// per i nipoti) e torna a figlio raccolto. Dice solo se il figlio era vivo (Vivo) all'inizio dell'arresto, non se
+// l'uscita è quella del nostro arresto: per quello c'è FermaNostra (D-211). Si può chiamare più volte: ferma solo la
+// prima, le altre danno falso.
 func (p *Processo) Ferma() bool {
 	vivo := false
 	p.fermo.Do(func() {
@@ -110,6 +111,26 @@ func (p *Processo) Ferma() bool {
 	})
 	return vivo
 }
+
+// FermaNostra è Ferma (stesso arresto, una volta sola) che dice se l'uscita del figlio è quella del nostro arresto
+// secondo D-211, dallo stato della wait e non da Vivo: è nostra solo se il figlio non stava già uscendo quando
+// l'arresto è cominciato (né raccolto, né zombie, né con PF_EXITING) e poi è morto per il SIGTERM o il SIGKILL che
+// gli abbiamo mandato, o è uscito con codice 0 dopo il nostro SIGTERM. Tutto il resto (un altro codice, un altro
+// segnale, un'uscita cominciata prima del nostro segnale, un figlio non raccolto) è un figlio caduto da solo.
+// Limite: un figlio che comincia a uscire da solo con codice 0 fra il controllo e il nostro kill (microsecondi)
+// passa per nostro; con un codice diverso da 0 resta caduto da solo. Le chiamate dopo la prima danno falso.
+func (p *Processo) FermaNostra() bool {
+	nostra := false
+	p.fermo.Do(func() {
+		prima := p.f.finito() || inUscitaDi(p.f.pid)
+		p.f.ferma(p.arresto)
+		nostra = p.f.nostra(prima)
+	})
+	return nostra
+}
+
+// inUscitaDi è inUscita (variabile solo perché i test la sostituiscono, slice 205b).
+var inUscitaDi = inUscita
 
 // Esito è il codice d'uscita o il segnale del figlio raccolto.
 func (p *Processo) Esito() string { return p.f.esito() }

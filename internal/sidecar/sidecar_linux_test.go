@@ -33,6 +33,11 @@ import (
 //   - «singhiozzo»: 200 e 503 a turno (mai due fallite di fila);
 //   - «muto»: ascolta ma risponde sempre 503;
 //   - «mai»: esce subito con 3, senza ascoltare;
+//   - «zero»: esce subito con 0, senza ascoltare (slice 205b);
+//   - «pulito»: come «sano», ma al SIGTERM esce con 0 (come llama-server; slice 205b);
+//   - «sporco»: come «sano», ma al SIGTERM esce con 2 (slice 205b);
+//   - «llama»: come «sano», ma al SIGTERM fa una pulizia di 200 ms ed esce con 0, o con 1 se nel frattempo arriva un
+//     secondo SIGTERM (come llama-server: «Received second interrupt»; slice 205b);
 //   - «sordo»: come «sano», ma ignora SIGTERM;
 //   - «nonno»: come «sano», e avvia un nipote («dorme», nello stesso gruppo) di cui scrive il pid in file;
 //   - «ambiente»: scrive in file le variabili d'ambiente e la cartella di lavoro, poi come «sano»;
@@ -68,6 +73,34 @@ func figlioFinto(modo, porta string, resto []string) int {
 	}
 	if modo == "mai" {
 		return 3
+	}
+	if modo == "zero" {
+		return 0
+	}
+	if modo == "llama" {
+		segnali := make(chan os.Signal, 4)
+		signal.Notify(segnali, syscall.SIGTERM)
+		go func() {
+			<-segnali
+			select {
+			case <-segnali:
+				os.Exit(1)
+			case <-time.After(200 * time.Millisecond): // la pulizia
+				os.Exit(0)
+			}
+		}()
+	}
+	if modo == "pulito" || modo == "sporco" {
+		// Il gestore c'è prima dell'ascolto: un figlio pronto lo ha già.
+		segnali := make(chan os.Signal, 1)
+		signal.Notify(segnali, syscall.SIGTERM)
+		go func() {
+			<-segnali
+			if modo == "pulito" {
+				os.Exit(0)
+			}
+			os.Exit(2)
+		}()
 	}
 	if modo == "sordo" || modo == "nonno" {
 		signal.Ignore(syscall.SIGTERM)

@@ -247,20 +247,21 @@ func verificaCandidato(ctx context.Context, o opzioniVerifica, out, avanzamento 
 	indirizzo := "http://127.0.0.1:" + strconv.Itoa(porta)
 	esiti, errCorsa := corsaDelBanco(ctxCorsa, o, indirizzo, v.Nome, campione, avanzamento)
 
-	// Il picco di memoria si legge prima di fermare il server, e solo se è vivo: dopo /proc/<pid> non c'è più. Un
-	// server uscito da solo (anche non ancora raccolto) o non più vivo quando parte il nostro arresto vuol dire una
-	// corsa interrotta, qualunque sia l'ordine degli eventi.
-	vivo := p.Vivo()
+	// Il picco di memoria si legge prima di fermare il server, e solo se è vivo: dopo /proc/<pid> non c'è più. Se la
+	// corsa è interrotta o no non lo dice Vivo (una lettura che può arrivare prima o dopo l'uscita: la CI della 208,
+	// slice 205b) ma lo stato della wait (D-211): la corsa è finita bene solo se il server è morto per il nostro
+	// SIGTERM o SIGKILL, o è uscito con 0 dopo il nostro SIGTERM. Un altro codice o segnale, o un'uscita cominciata
+	// prima del nostro arresto, è un server caduto da solo: corsa interrotta, anche se il picco si è letto.
 	var picco int64
 	errPicco := errors.New("server non vivo")
-	if vivo {
+	if p.Vivo() {
 		leggiPicco := piccoDiMemoria
 		if o.picco != nil {
 			leggiPicco = o.picco
 		}
 		picco, errPicco = leggiPicco(p.Pid())
 	}
-	uscito := !p.Ferma() || !vivo
+	uscito := !p.FermaNostra()
 
 	if err := stampaResoconto(out, v.Nome, esiti, len(campione)); err != nil {
 		return err
