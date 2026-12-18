@@ -761,3 +761,66 @@ func TestPythonNotaNelFile(t *testing.T) {
 		t.Error("manca la nota del pacchetto")
 	}
 }
+
+// Strumenti non distribuiti (slice 209, D-213): i moduli linkati in uno strumento del repo (tools/pacchetto) hanno
+// una loro sezione, controllata come quella di gestrip.
+func casoConStrumento(t *testing.T) (Dati, Elenco) {
+	t.Helper()
+	d, e := casoDiProva(t)
+	altro := filepath.Join(t.TempDir(), "term")
+	scrivi(t, filepath.Join(altro, "LICENSE"), bsd3Finto)
+	scrivi(t, filepath.Join(altro, "term.go"), "package term\n")
+	d.Strumenti = map[string][]ModuloLinkato{"./tools/finto": {
+		d.Moduli[0],
+		{Percorso: "esempio.invalid/term", Versione: "v0.4.7", Dir: altro, Compilati: []string{"term.go"}},
+	}}
+	e.Strumenti = []StrumentoGo{{Pacchetto: "./tools/finto", Uso: "strumento di prova, non distribuito", Moduli: []VoceModulo{
+		e.Moduli[0],
+		{Percorso: "esempio.invalid/term", Versione: "v0.4.7", Licenza: "BSD-3-Clause"},
+	}}}
+	return d, e
+}
+
+func TestStrumentoGenerato(t *testing.T) {
+	d, e := casoConStrumento(t)
+	out, err := Genera(d, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, atteso := range []string{"8. Strumenti non distribuiti: ./tools/finto", "strumento di prova, non distribuito",
+		"esempio.invalid/term v0.4.7", "esempio.invalid/modulo", "testo nella sezione 2"} {
+		if !bytes.Contains(out, []byte(atteso)) {
+			t.Errorf("manca %q nel file generato", atteso)
+		}
+	}
+	if !bytes.Contains(out, []byte("  8. Strumenti non distribuiti: ./tools/finto\n")) {
+		t.Error("lo strumento non è nell'indice")
+	}
+}
+
+func TestStrumentoModuloSenzaVoce(t *testing.T) {
+	d, e := casoConStrumento(t)
+	e.Strumenti[0].Moduli = e.Strumenti[0].Moduli[:1]
+	erroreCon(t, d, e, "il modulo esempio.invalid/term v0.4.7 è linkato in ./tools/finto ma non ha una voce in tools/notices/elenco.go (Strumenti, ./tools/finto)")
+}
+
+func TestStrumentoVoceInPiu(t *testing.T) {
+	d, e := casoConStrumento(t)
+	d.Strumenti["./tools/finto"] = d.Strumenti["./tools/finto"][:1]
+	erroreCon(t, d, e, "la voce esempio.invalid/term di tools/notices/elenco.go (Strumenti, ./tools/finto) non è più linkata in ./tools/finto")
+}
+
+func TestStrumentoVersioneCambiata(t *testing.T) {
+	d, e := casoConStrumento(t)
+	d.Strumenti["./tools/finto"][1].Versione = "v0.5.0"
+	erroreCon(t, d, e, "il modulo esempio.invalid/term è passato da v0.4.7 a v0.5.0")
+}
+
+func TestStrumentoNonRaccolto(t *testing.T) {
+	d, e := casoConStrumento(t)
+	delete(d.Strumenti, "./tools/finto")
+	erroreCon(t, d, e, "lo strumento ./tools/finto non è stato raccolto")
+	d, e = casoConStrumento(t)
+	e.Strumenti = nil
+	erroreCon(t, d, e, "lo strumento ./tools/finto è raccolto ma non ha una voce in Strumenti")
+}

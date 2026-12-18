@@ -41,6 +41,8 @@ type Dati struct {
 	Incorporati []string        // file incorporati (go:embed) nel programma, relativi alla radice
 	LicenzeRepo []string        // file di licenza nel repo (tracciati o nuovi), relativi alla radice
 	Catalogo    modelli.Catalogo
+	// Strumenti sono i moduli linkati in ogni strumento non distribuito (chiave: il pacchetto, ./tools/…).
+	Strumenti map[string][]ModuloLinkato
 }
 
 // ModuloLinkato è un modulo di terzi con almeno un pacchetto nel programma gestrip.
@@ -395,38 +397,45 @@ func controllaIncorporatiDelModulo(m ModuloLinkato, v VoceModulo, dove string) [
 
 // controllaModuli confronta i moduli linkati con l'elenco e legge i testi da riprodurre.
 func controllaModuli(d Dati, e Elenco, goTesti [][2]string) ([]testoModulo, []error) {
+	return controllaModuliDi(d, e.Moduli, d.Moduli, d.Pacchetti, goTesti, "gestrip", "tools/notices/elenco.go")
+}
+
+// controllaModuliDi confronta i moduli linkati in un programma (gestrip o uno strumento) con le sue voci; programma e
+// dove entrano nei messaggi.
+func controllaModuliDi(d Dati, vociElenco []VoceModulo, moduliLinkati []ModuloLinkato, pacchetti map[string]bool,
+	goTesti [][2]string, programma, dove string) ([]testoModulo, []error) {
 	var errs []error
 	voci := map[string]VoceModulo{}
-	for _, v := range e.Moduli {
+	for _, v := range vociElenco {
 		voci[v.Percorso] = v
 	}
 	linkati := map[string]bool{}
 	var out []testoModulo
-	for _, m := range d.Moduli {
+	for _, m := range moduliLinkati {
 		linkati[m.Percorso] = true
 		v, ok := voci[m.Percorso]
 		if !ok {
-			errs = append(errs, fmt.Errorf("il modulo %s %s è linkato in gestrip ma non ha una voce in tools/notices/elenco.go: controlla la sua licenza e aggiungila, %s", m.Percorso, m.Versione, comeRigenerare))
+			errs = append(errs, fmt.Errorf("il modulo %s %s è linkato in %s ma non ha una voce in %s: controlla la sua licenza e aggiungila, %s", m.Percorso, m.Versione, programma, dove, comeRigenerare))
 			continue
 		}
 		if v.Versione != m.Versione {
-			errs = append(errs, fmt.Errorf("il modulo %s è passato da %s a %s: ricontrolla la licenza e i file di licenza della nuova versione, aggiorna la voce in tools/notices/elenco.go, %s", m.Percorso, v.Versione, m.Versione, comeRigenerare))
+			errs = append(errs, fmt.Errorf("il modulo %s è passato da %s a %s: ricontrolla la licenza e i file di licenza della nuova versione, aggiorna la voce in %s, %s", m.Percorso, v.Versione, m.Versione, dove, comeRigenerare))
 			continue
 		}
-		tm, e2 := leggiModulo(d, m, v, goTesti)
+		tm, e2 := leggiModulo(m, v, pacchetti, goTesti)
 		errs = append(errs, e2...)
 		out = append(out, tm)
 	}
-	for _, v := range e.Moduli {
+	for _, v := range vociElenco {
 		if !linkati[v.Percorso] {
-			errs = append(errs, fmt.Errorf("la voce %s di tools/notices/elenco.go non è più linkata in gestrip: toglila, %s", v.Percorso, comeRigenerare))
+			errs = append(errs, fmt.Errorf("la voce %s di %s non è più linkata in %s: toglila, %s", v.Percorso, dove, programma, comeRigenerare))
 		}
 	}
 	slices.SortFunc(out, func(a, b testoModulo) int { return strings.Compare(a.voce.Percorso, b.voce.Percorso) })
 	return out, errs
 }
 
-func leggiModulo(d Dati, m ModuloLinkato, v VoceModulo, goTesti [][2]string) (testoModulo, []error) {
+func leggiModulo(m ModuloLinkato, v VoceModulo, pacchetti map[string]bool, goTesti [][2]string) (testoModulo, []error) {
 	tm := testoModulo{voce: v}
 	dove := m.Percorso + " " + m.Versione
 	trovati, err := fileDiLicenzaDelModulo(m.Dir)
@@ -440,7 +449,7 @@ func leggiModulo(d Dati, m ModuloLinkato, v VoceModulo, goTesti [][2]string) (te
 		if !slices.Contains(trovati, x.File) {
 			errs = append(errs, fmt.Errorf("%s: il file escluso %s non c'è più: togli l'esclusione da tools/notices/elenco.go, %s", dove, x.File, comeRigenerare))
 		}
-		if x.SeLinkato != "" && d.Pacchetti[x.SeLinkato] {
+		if x.SeLinkato != "" && pacchetti[x.SeLinkato] {
 			errs = append(errs, fmt.Errorf("%s: il file %s era escluso perché il pacchetto %s non era nel programma, ma ora c'è: togli l'esclusione da tools/notices/elenco.go, %s", dove, x.File, x.SeLinkato, comeRigenerare))
 		}
 	}
@@ -562,6 +571,24 @@ func Genera(d Dati, e Elenco) ([]byte, error) {
 		}
 	}
 	errs = append(errs, controllaPython(d, e)...)
+	strumenti := make([][]testoModulo, len(e.Strumenti))
+	conVoce := map[string]bool{}
+	for i, s := range e.Strumenti {
+		conVoce[s.Pacchetto] = true
+		linkati, ok := d.Strumenti[s.Pacchetto]
+		if !ok {
+			errs = append(errs, fmt.Errorf("lo strumento %s non è stato raccolto (go list): controlla il percorso in Strumenti di tools/notices/elenco.go", s.Pacchetto))
+			continue
+		}
+		var e2 []error
+		strumenti[i], e2 = controllaModuliDi(d, s.Moduli, linkati, nil, goTesti, s.Pacchetto, "tools/notices/elenco.go (Strumenti, "+s.Pacchetto+")")
+		errs = append(errs, e2...)
+	}
+	for _, p := range slices.Sorted(maps.Keys(d.Strumenti)) {
+		if !conVoce[p] {
+			errs = append(errs, fmt.Errorf("lo strumento %s è raccolto ma non ha una voce in Strumenti di tools/notices/elenco.go", p))
+		}
+	}
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -595,6 +622,9 @@ Indice
 `)
 	for i, p := range e.Python {
 		fmt.Fprintf(&b, "  %d. %s\n", 7+i, titoloPython(p))
+	}
+	for i, s := range e.Strumenti {
+		fmt.Fprintf(&b, "  %d. %s\n", 7+len(e.Python)+i, titoloStrumento(s))
 	}
 
 	titolo("1. Go: compilatore, runtime e libreria standard")
@@ -706,8 +736,37 @@ modello, insieme ai pesi.
 				m.Nome, m.Licenza, m.Fonte, rientra(m.Verifica), rientra(m.Uso))
 		}
 	}
+	inGestrip := map[string]bool{}
+	for _, m := range moduli {
+		inGestrip[m.voce.Percorso+" "+m.voce.Versione] = true
+	}
+	for i, s := range e.Strumenti {
+		titolo(fmt.Sprintf("%d. %s", 7+len(e.Python)+i, titoloStrumento(s)))
+		fmt.Fprintf(&b, "\n%s\n\n", aCapo(s.Uso, 78))
+		for _, m := range strumenti[i] {
+			fmt.Fprintf(&b, "  %-50s %-12s %s\n", m.voce.Percorso, versioneCorta(m.voce.Versione), m.voce.Licenza)
+		}
+		for _, m := range strumenti[i] {
+			fmt.Fprintf(&b, "\n%s\n%s %s\nLicenza: %s\n", trattino, m.voce.Percorso, m.voce.Versione, m.voce.Licenza)
+			if inGestrip[m.voce.Percorso+" "+m.voce.Versione] {
+				b.WriteString("Stessa versione linkata in gestrip: testo nella sezione 2.\n")
+				continue
+			}
+			for _, t := range m.testi {
+				testo(t[0], t[1])
+			}
+			for j, so := range m.voce.Sorgenti {
+				if so.Escluso == "" {
+					testo("dai commenti di "+so.File+": "+so.Cosa, strings.Join(m.sorgenti[j], "\n\n")+"\n")
+				}
+			}
+		}
+	}
 	return []byte(b.String()), nil
 }
+
+// titoloStrumento è il titolo della sezione di uno strumento Go non distribuito.
+func titoloStrumento(s StrumentoGo) string { return "Strumenti non distribuiti: " + s.Pacchetto }
 
 // titoloPython è il titolo della sezione di un programma Python.
 func titoloPython(p ProgrammaPython) string {
@@ -966,6 +1025,12 @@ func Raccogli(radice string) (Dati, error) {
 	for f := range incorporati {
 		d.Incorporati = append(d.Incorporati, f)
 	}
+	d.Strumenti = map[string][]ModuloLinkato{}
+	for _, s := range elencoDelRepo().Strumenti {
+		if d.Strumenti[s.Pacchetto], err = moduliDiStrumento(radice, goBin, s.Pacchetto); err != nil {
+			return d, err
+		}
+	}
 	slices.Sort(d.Incorporati)
 
 	// I file che git potrebbe committare (tracciati e nuovi non ignorati), come scripts/githooks.
@@ -1022,5 +1087,60 @@ func esegui(dir string, env []string, nome string, arg ...string) ([]byte, error
 	if err != nil {
 		return nil, fmt.Errorf("%s %s: %w: %s", nome, strings.Join(arg, " "), err, taglia(strings.TrimSpace(errOut.String())))
 	}
+	return out, nil
+}
+
+// moduliDiStrumento dà i moduli di terzi linkati in uno strumento Go del repo (le due architetture, come gestrip).
+func moduliDiStrumento(radice, goBin, pacchetto string) ([]ModuloLinkato, error) {
+	moduli := map[string]*ModuloLinkato{}
+	for _, arch := range architetture {
+		out, err := esegui(radice, ambienteProduzione(arch), goBin, "list", "-deps",
+			"-json=ImportPath,Dir,Standard,EmbedFiles,GoFiles,SFiles,Module", pacchetto)
+		if err != nil {
+			return nil, err
+		}
+		dec := json.NewDecoder(bytes.NewReader(out))
+		for {
+			var p pacchettoGo
+			if err := dec.Decode(&p); errors.Is(err, io.EOF) {
+				break
+			} else if err != nil {
+				return nil, fmt.Errorf("go list %s: %w", pacchetto, err)
+			}
+			if p.Standard || p.Module == nil || p.Module.Main {
+				continue
+			}
+			if p.Module.Replace != nil {
+				return nil, fmt.Errorf("il modulo %s è sostituito (replace in go.mod): tools/notices non lo gestisce ancora, va aggiornato", p.Module.Path)
+			}
+			m := moduli[p.Module.Path]
+			if m == nil {
+				m = &ModuloLinkato{Percorso: p.Module.Path, Versione: p.Module.Version, Dir: p.Module.Dir}
+				moduli[p.Module.Path] = m
+			}
+			for _, nomi := range [][]string{append(slices.Clone(p.GoFiles), p.SFiles...), p.EmbedFiles} {
+				for _, f := range nomi {
+					r, err := filepath.Rel(p.Module.Dir, filepath.Join(p.Dir, f))
+					if err != nil {
+						return nil, err
+					}
+					if slices.Contains(p.EmbedFiles, f) {
+						m.Incorporati = append(m.Incorporati, filepath.ToSlash(r))
+					} else {
+						m.Compilati = append(m.Compilati, filepath.ToSlash(r))
+					}
+				}
+			}
+		}
+	}
+	var out []ModuloLinkato
+	for _, m := range moduli {
+		slices.Sort(m.Compilati)
+		m.Compilati = slices.Compact(m.Compilati)
+		slices.Sort(m.Incorporati)
+		m.Incorporati = slices.Compact(m.Incorporati)
+		out = append(out, *m)
+	}
+	slices.SortFunc(out, func(a, b ModuloLinkato) int { return strings.Compare(a.Percorso, b.Percorso) })
 	return out, nil
 }

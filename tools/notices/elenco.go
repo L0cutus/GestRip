@@ -15,6 +15,18 @@ type Elenco struct {
 	Programmi  []ProgrammaSeparato
 	// Python sono i programmi Python del repo che non entrano nel binario gestrip (slice 220).
 	Python []ProgrammaPython
+	// Strumenti sono i programmi Go del repo che non si distribuiscono (slice 209): i loro moduli si controllano
+	// come quelli di gestrip, in una sezione a parte.
+	Strumenti []StrumentoGo
+}
+
+// StrumentoGo è un programma Go del repo che non entra nel binario gestrip e non si distribuisce (per esempio
+// tools/pacchetto, che usa Stefano per firmare). Moduli sono tutti i moduli di terzi linkati nello strumento, anche
+// quelli già in gestrip: un modulo linkato senza voce, o una voce non più linkata, ferma la generazione.
+type StrumentoGo struct {
+	Pacchetto string // come lo si passa a go list, relativo alla radice: ./tools/pacchetto
+	Uso       string
+	Moduli    []VoceModulo
 }
 
 // VoceModulo è un modulo Go linkato nel programma gestrip.
@@ -223,6 +235,19 @@ func elencoDelRepo() Elenco {
 			Testo: testoLlamaCpp,
 		}},
 		Python: []ProgrammaPython{programmaBERT},
+		// Slice 209 (D-213): lo strumento che crea la chiave e firma i pacchetti. Non entra in gestrip e non si
+		// distribuisce; golang.org/x/term (BSD-3-Clause, letta dal LICENSE del modulo) è linkato solo qui.
+		Strumenti: []StrumentoGo{{
+			Pacchetto: "./tools/pacchetto",
+			Uso: "Programma del repo per chi firma gli aggiornamenti (crea la chiave, crea e firma i pacchetti). " +
+				"Non è nel programma gestrip e non si distribuisce con GestRip: si compila dal repo.",
+			Moduli: []VoceModulo{
+				{Percorso: "aead.dev/minisign", Versione: "v0.4.0", Licenza: "MIT", Titolari: []string{"Andreas Auernhammer"}},
+				{Percorso: "golang.org/x/crypto", Versione: "v0.56.0", Licenza: "BSD-3-Clause", Titolari: []string{"The Go Authors"}},
+				{Percorso: "golang.org/x/sys", Versione: "v0.49.0", Licenza: "BSD-3-Clause", Titolari: []string{"The Go Authors"}},
+				{Percorso: "golang.org/x/term", Versione: "v0.47.0", Licenza: "BSD-3-Clause", Titolari: []string{"The Go Authors"}},
+			},
+		}},
 	}
 }
 

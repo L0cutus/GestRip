@@ -6554,6 +6554,8 @@ Niente controlli programmati e niente messaggi automatici da parte della session
   (anche con un'estensione o un suffisso: `NOTICE.txt`, `COPYING-x`), tracciato o nuovo non ignorato, fa cadere il
   test finché non ha una voce in `tools/notices/elenco.go` (il testo di licenza di un file di terzi). Fa eccezione
   solo il `LICENSE` della radice.
+- Gli strumenti Go del repo che non si distribuiscono (oggi `tools/pacchetto`, slice 209) hanno una sezione a parte:
+  i loro moduli linkati vanno in `Strumenti` di `tools/notices/elenco.go`, con gli stessi controlli di gestrip.
 - I programmi Python del repo fuori dal binario (oggi `tools/bert-ner`, slice 220) hanno una sezione a parte: ogni
   riga del loro `requirements.txt` va fissata con `==` e deve avere una voce in `tools/notices/elenco.go` con la
   stessa versione (licenza letta dai metadati del pacchetto installato), e viceversa; il modello base porta la
@@ -6723,6 +6725,57 @@ giornale dell'aggiornamento (211), strumento che crea e firma i pacchetti (209) 
   senza permessi di lettura fa rifiutare per la firma e non per i permessi. Il comando distingue il rifiuto da una
   stampa fallita; il processo vero esce con 1 e il messaggio delle chiavi vuote, con 2 per l'uso sbagliato, e
   `versione` stampa `sviluppo`.
+
+## Strumento dei pacchetti (slice 209, D-213)
+
+`tools/pacchetto` è un programma a parte (non entra in `gestrip`) per la chiave di firma e i pacchetti; procedura per
+Stefano in `tools/pacchetto/README.md`. Uscite 0 riuscito, 1 rifiuto o errore (`pacchetto: …`), 2 uso sbagliato.
+
+- **`chiave-nuova -out CARTELLA`:** coppia Ed25519 (`minisign.GenerateEdDSAKey`) in `minisign.key` (cifrata con la
+  password, scrypt «sensitive» di minisign, 1 GiB) e `minisign.pub`, i file del minisign classico. Prima di chiedere
+  la password rifiuta: stdout che non è un terminale (la privata cifrata finirebbe in un file o in un `tee`), cartella
+  dentro un repo git (`.git` cercato salendo; un repo bare non si riconosce), cartella non su un dispositivo
+  rimovibile, file della chiave già presenti. Password di almeno 12 caratteri, chiesta due volte. I due file si
+  scrivono in temporanei sulla chiavetta e si rinominano con `RENAME_NOREPLACE`, prima la pubblica e poi la privata:
+  con un errore o un segnale non resta mai una privata senza pubblica, né temporanei, né la cartella creata. Rilegge
+  la privata con la password e stampa key id, pubblica e privata cifrata per la carta.
+- **«Rimovibile»:** `st_dev` della cartella (o di quella che la conterrà) → `/sys/dev/block/MAJ:MIN` → dalla
+  partizione al disco padre, da un dispositivo con un solo `slaves/` (LUKS) a quello sotto → `removable` deve valere
+  `1`. Si rifiuta tutto ciò che non si stabilisce (tmpfs, btrfs, rete, RAID/LVM su più dischi, `removable` mancante),
+  anche i dischi USB che si dichiarano fissi («usa una chiavetta vera»).
+- **`crea -versione V -da CARTELLA -chiave FILE -out CARTELLA`:** passo 1, prima di tutto: versione, cartella
+  preparata, cartella che conterrà `-out` (deve esistere), `-out` che non esiste, `-out` e chiave fuori da `-da`
+  (cartelle risolte dai collegamenti simbolici), chiave non in un repo git (rifiuto) e su un dispositivo rimovibile
+  (se no solo un avviso `ATTENZIONE`). Passo 2: copia senza seguire collegamenti (rifiuta collegamenti simbolici, file
+  speciali, cartelle vuote, `manifest.json` e la firma nella radice, la chiave come collegamento fisico, un file
+  cambiato fra l'elenco e la copia) in una temporanea `.<nome>.tmp-*` accanto, con cartelle 0755 e file 0644/0755
+  qualunque sia la umask, e il manifest. Passo 3: password, decifratura, firma. Passo 4: riverifica con
+  `pacchetto.Verifica`, la pubblica derivata dalla privata e versione del programma `0.0.0-beta.1` (la più piccola
+  valida, quindi `0.0.0-beta.1` non si può creare); i nomi che la 208 non accetta li rifiuta qui, con il messaggio
+  della 208. Passo 5: rinomina con `RENAME_NOREPLACE`. Con un errore o un segnale la temporanea si toglie. Manifest:
+  JSON con rientro di due spazi e a capo finale, file in ordine di byte, `eseguibile` se c'è almeno un bit x,
+  `creato` RFC 3339 UTC al secondo. Firma prehashed (`minisign.NewReader` + `Reader.SignWithComments`: la
+  `SignWithComments` del pacchetto fa la firma vecchia `Ed`), commento fidato `gestrip <versione> <canale>`. La
+  privata si legge dal file in memoria (al più 4 KiB, solo cifrata, solo Ed25519) e non si copia.
+- **`verifica -chiave-pubblica FILE -versione-programma V CARTELLA`:** la verifica della 208 con quella chiave (solo
+  Ed25519). `gestrip` continua a usare solo `chiaviFidate`.
+- **Password e memoria:** password solo dallo standard input se è un terminale (`golang.org/x/term`), senza eco. Il
+  programma vero all'avvio fa `prctl(PR_SET_DUMPABLE, 0)` e `debug.SetTraceback("none")`; password, file della chiave
+  e chiave in chiaro stanno in memoria bloccata (`mlock`, con un avviso se non si può) e si azzerano dopo l'uso (le
+  copie `string` dentro minisign no). A SIGINT, SIGTERM, SIGQUIT e SIGHUP rimette il terminale, toglie i file a metà
+  ed esce con 1.
+- **Test:** unità con agganci non esportati (password, stdout terminale, controllo rimovibile, cifratura leggera dallo
+  stesso formato, ora, prima della copia, dopo la scrittura); sysfs finto; umask 077; `TMPDIR` spiato; vettori di prova
+  di aead.dev/minisign letti dalla cache dei moduli. Il test del programma vero compila `tools/pacchetto` normale e
+  con il tag `pacchettotest` (che spegne solo il controllo rimovibile e stampa un avviso) e `gestrip` con
+  `-X …Versione=1.0.0`, e li lancia con la password su un pty: eco mai con la password ed eco riaccesa all'uscita,
+  segnali alla domanda della password, `chiave-nuova` → `crea` → `verifica` → 0, `gestrip verifica-pacchetto` → 1
+  «nessuna chiave di firma nel programma». Un test guarda nei sorgenti del binario normale che nessuno assegni
+  `controllaRimovibile` né legga l'ambiente.
+- **Licenze:** `THIRD_PARTY_NOTICES` ha una sezione «Strumenti non distribuiti» per i moduli linkati in
+  `tools/pacchetto` (fra cui `golang.org/x/term`, BSD-3-Clause, che è solo lì), dalle voci `Strumenti` di
+  `tools/notices/elenco.go`: un modulo linkato senza voce, una voce non più linkata o una versione cambiata fermano
+  la generazione, come per gestrip.
 
 ## Regole del repository pubblico
 
