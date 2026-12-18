@@ -104,6 +104,10 @@ indietro non si reinstalla (serve una versione più nuova); un programma stabile
 
 ## Check
 `scripts/check` verde due volte (prima e dopo le correzioni). Niente banco (D-214: solo cartelle finte).
+La prima CI (50219840746) è caduta su `TestInstallaScambioFraLstatEApertura/altro_file_uguale`: il test toglieva il
+file e ne creava uno uguale; su ext4 (CI) l'inode appena liberato torna subito e `os.SameFile` dice «stesso file», su
+btrfs (pc-fisso) no. Difetto del test, non del codice (contenuto e impronta si ricontrollano comunque nella copia):
+ora il file vecchio si sposta fuori invece di toglierlo, così il suo inode resta occupato. Commit a parte.
 
 ## In lista
 - Per la 211b: cosa fare dopo `ErrInstallataSenzaFsync` (un nuovo `Installa` della stessa versione si rifiuta per il

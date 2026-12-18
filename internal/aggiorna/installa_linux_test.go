@@ -276,7 +276,10 @@ func TestInstallaScambioFraLstatEApertura(t *testing.T) {
 					return
 				}
 				p := filepath.Join(src, "bin", "gestrip")
-				if err := os.Remove(p); err != nil {
+				// Spostato fuori, non tolto: il file vecchio resta vivo e il suo numero d'inode non si può
+				// riusare per quello nuovo (su ext4 un inode appena liberato torna subito, e os.SameFile
+				// direbbe «stesso file»; su btrfs no, per questo su pc-fisso passava comunque).
+				if err := os.Rename(p, filepath.Join(t.TempDir(), "vecchio")); err != nil {
 					t.Error(err)
 				}
 				if err := metti(p); err != nil {
