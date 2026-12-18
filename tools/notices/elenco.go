@@ -13,6 +13,8 @@ type Elenco struct {
 	// la generazione.
 	FileNostri []string
 	Programmi  []ProgrammaSeparato
+	// Python sono i programmi Python del repo che non entrano nel binario gestrip (slice 220).
+	Python []ProgrammaPython
 }
 
 // VoceModulo è un modulo Go linkato nel programma gestrip.
@@ -85,6 +87,32 @@ type ProgrammaSeparato struct {
 	Fonte   string
 	Uso     string
 	Testo   string
+}
+
+// ProgrammaPython è un programma Python del repo che non entra nel binario gestrip: i pacchetti che
+// installa (il suo requirements.txt, che li deve fissare tutti con «==») e i modelli di terzi da cui
+// vengono i suoi pesi. I pacchetti si controllano contro il requirements.txt: nome e versione.
+type ProgrammaPython struct {
+	Nome      string // per il titolo della sezione
+	Cartella  string // relativa alla radice del repo
+	Requisiti string // il requirements.txt, relativo alla radice del repo
+	Uso       string
+	Pacchetti []PacchettoPython
+	Modelli   []ModelloDiTerzi
+}
+
+// PacchettoPython è un pacchetto del requirements.txt, con la licenza letta dai metadati installati
+// (importlib.metadata: License-Expression, License o i classificatori) e dal file LICENSE della
+// dist-info.
+type PacchettoPython struct {
+	Nome, Versione, Licenza, Fonte string
+	Nota                           string // facoltativa: da dove viene la licenza quando i metadati non bastano
+}
+
+// ModelloDiTerzi è un modello pubblicato da altri da cui vengono i pesi che il programma usa (non sono
+// nel repo). Verifica dice dove e quando si è letta la licenza.
+type ModelloDiTerzi struct {
+	Nome, Licenza, Fonte, Verifica, Uso string
 }
 
 // elencoDelRepo è l'elenco vero di GestRip.
@@ -194,7 +222,86 @@ func elencoDelRepo() Elenco {
 				"della versione installata.",
 			Testo: testoLlamaCpp,
 		}},
+		Python: []ProgrammaPython{programmaBERT},
 	}
+}
+
+// programmaBERT è tools/bert-ner (slice 220, D-212): tutti i pacchetti che torch e transformers si portano
+// dietro su Linux (chiusura delle Requires-Dist). Licenze lette il 18/12/2026 dai metadati del venv
+// dell'addestramento (~/ft-gestrip/venv di pc-fisso: License-Expression, License, classificatori) e dai file
+// di licenza delle dist-info; per le librerie NVIDIA la licenza proprietaria come la dichiarano i metadati.
+var programmaBERT = ProgrammaPython{
+	Nome:      "programma BERT",
+	Cartella:  "tools/bert-ner",
+	Requisiti: "tools/bert-ner/requirements.txt",
+	Uso: "Programma Python separato (servi.py) che serve il modello BERT NER dei dettati al Go nel formato " +
+		"corto. Non è nel programma gestrip né nell'installazione: i pacchetti li installa pip dal " +
+		"requirements.txt, ciascuno con il suo file di licenza, e i pesi addestrati non sono nel repo. Su " +
+		"Linux torch porta con sé le librerie CUDA di NVIDIA (pacchetti nvidia-*-cu12, cuda-*), con la " +
+		"loro licenza proprietaria; servi.py usa solo la CPU.",
+	Pacchetti: []PacchettoPython{
+		{Nome: "annotated-doc", Versione: "0.0.5", Licenza: "MIT", Fonte: "https://pypi.org/project/annotated-doc/"},
+		{Nome: "anyio", Versione: "4.15.1", Licenza: "MIT", Fonte: "https://pypi.org/project/anyio/"},
+		{Nome: "click", Versione: "8.5.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/click/"},
+		{Nome: "cuda-bindings", Versione: "12.9.7", Licenza: "LicenseRef-NVIDIA-SOFTWARE-LICENSE", Fonte: "https://pypi.org/project/cuda-bindings/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "cuda-pathfinder", Versione: "1.6.0", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/cuda-pathfinder/"},
+		{Nome: "cuda-toolkit", Versione: "12.8.1", Licenza: "non dichiarata", Fonte: "https://pypi.org/project/cuda-toolkit/", Nota: "meta-pacchetto NVIDIA senza codice né file di licenza: porta solo le librerie nvidia-*-cu12"},
+		{Nome: "filelock", Versione: "3.32.3", Licenza: "MIT", Fonte: "https://pypi.org/project/filelock/"},
+		{Nome: "fsspec", Versione: "2026.7.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/fsspec/"},
+		{Nome: "h11", Versione: "0.16.0", Licenza: "MIT", Fonte: "https://pypi.org/project/h11/"},
+		{Nome: "hf-xet", Versione: "1.7.0", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/hf-xet/"},
+		{Nome: "httpcore2", Versione: "2.16.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/httpcore2/"},
+		{Nome: "httpx2", Versione: "2.16.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/httpx2/"},
+		{Nome: "huggingface-hub", Versione: "2.3.0", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/huggingface-hub/"},
+		{Nome: "idna", Versione: "3.20", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/idna/"},
+		{Nome: "jinja2", Versione: "3.1.6", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/jinja2/", Nota: "metadati: classificatore BSD; LICENSE.txt a tre clausole"},
+		{Nome: "markdown-it-py", Versione: "4.2.0", Licenza: "MIT", Fonte: "https://pypi.org/project/markdown-it-py/"},
+		{Nome: "markupsafe", Versione: "3.0.3", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/markupsafe/"},
+		{Nome: "mdurl", Versione: "0.1.2", Licenza: "MIT", Fonte: "https://pypi.org/project/mdurl/"},
+		{Nome: "mpmath", Versione: "1.3.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/mpmath/", Nota: "metadati: BSD; LICENSE a tre clausole"},
+		{Nome: "networkx", Versione: "3.6.1", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/networkx/"},
+		{Nome: "numpy", Versione: "2.5.4", Licenza: "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", Fonte: "https://pypi.org/project/numpy/"},
+		{Nome: "nvidia-cublas-cu12", Versione: "12.8.4.1", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cublas-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cuda-cupti-cu12", Versione: "12.8.90", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cuda-cupti-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cuda-nvrtc-cu12", Versione: "12.8.93", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cuda-nvrtc-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cuda-runtime-cu12", Versione: "12.8.90", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cuda-runtime-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cudnn-cu12", Versione: "9.19.0.56", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cudnn-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cufft-cu12", Versione: "11.3.3.83", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cufft-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cufile-cu12", Versione: "1.13.1.3", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cufile-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-curand-cu12", Versione: "10.3.9.90", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-curand-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cusolver-cu12", Versione: "11.7.3.90", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cusolver-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cusparse-cu12", Versione: "12.5.8.93", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cusparse-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-cusparselt-cu12", Versione: "0.7.1", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-cusparselt-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-nccl-cu12", Versione: "2.28.9", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-nccl-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-nvjitlink-cu12", Versione: "12.8.93", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-nvjitlink-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-nvshmem-cu12", Versione: "3.4.5", Licenza: "LicenseRef-NVIDIA-Proprietary", Fonte: "https://pypi.org/project/nvidia-nvshmem-cu12/", Nota: "proprietaria NVIDIA, come dichiarata nei metadati"},
+		{Nome: "nvidia-nvtx-cu12", Versione: "12.8.90", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/nvidia-nvtx-cu12/", Nota: "metadati: License «Apache 2.0» (testo Apache nel License.txt), ma classificatore Other/Proprietary License"},
+		{Nome: "packaging", Versione: "26.3", Licenza: "Apache-2.0 OR BSD-2-Clause", Fonte: "https://pypi.org/project/packaging/"},
+		{Nome: "pygments", Versione: "2.21.0", Licenza: "BSD-2-Clause", Fonte: "https://pypi.org/project/pygments/"},
+		{Nome: "pyyaml", Versione: "6.0.3", Licenza: "MIT", Fonte: "https://pypi.org/project/pyyaml/"},
+		{Nome: "regex", Versione: "2026.9.29", Licenza: "Apache-2.0 AND CNRI-Python", Fonte: "https://pypi.org/project/regex/"},
+		{Nome: "rich", Versione: "15.0.0", Licenza: "MIT", Fonte: "https://pypi.org/project/rich/"},
+		{Nome: "safetensors", Versione: "0.8.0", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/safetensors/"},
+		{Nome: "setuptools", Versione: "78.1.0", Licenza: "MIT", Fonte: "https://pypi.org/project/setuptools/"},
+		{Nome: "shellingham", Versione: "1.5.4", Licenza: "ISC", Fonte: "https://pypi.org/project/shellingham/"},
+		{Nome: "sympy", Versione: "1.14.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/sympy/", Nota: "metadati: BSD; LICENSE a tre clausole"},
+		{Nome: "tokenizers", Versione: "0.23.3", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/tokenizers/"},
+		{Nome: "torch", Versione: "2.11.0", Licenza: "BSD-3-Clause", Fonte: "https://pypi.org/project/torch/", Nota: "nel venv la build 2.11.0+cu128"},
+		{Nome: "tqdm", Versione: "4.70.1", Licenza: "MPL-2.0 AND MIT", Fonte: "https://pypi.org/project/tqdm/"},
+		{Nome: "transformers", Versione: "5.20.2", Licenza: "Apache-2.0", Fonte: "https://pypi.org/project/transformers/"},
+		{Nome: "triton", Versione: "3.6.0", Licenza: "MIT", Fonte: "https://pypi.org/project/triton/"},
+		{Nome: "truststore", Versione: "0.10.5", Licenza: "MIT", Fonte: "https://pypi.org/project/truststore/"},
+		{Nome: "typer", Versione: "0.27.3", Licenza: "MIT", Fonte: "https://pypi.org/project/typer/"},
+		{Nome: "typing-extensions", Versione: "4.16.0", Licenza: "PSF-2.0", Fonte: "https://pypi.org/project/typing-extensions/"},
+	},
+	Modelli: []ModelloDiTerzi{{
+		Nome:    "dbmdz/bert-base-italian-xxl-cased",
+		Licenza: "MIT",
+		Fonte:   "https://huggingface.co/dbmdz/bert-base-italian-xxl-cased",
+		Verifica: "scheda del modello su Hugging Face («license: mit» nel README e nei metadati " +
+			"dell'API), letta il 18/12/2026; autore: MDZ Digital Library team (dbmdz), Bayerische Staatsbibliothek",
+		Uso: "modello base da cui è addestrato il BERT NER dei dettati; i pesi addestrati non sono nel repo",
+	}},
 }
 
 // avvisoGlibc spiega gli avvisi LGPL delle intestazioni di glibc che modernc.org/libc traduce in Go.

@@ -6554,6 +6554,10 @@ Niente controlli programmati e niente messaggi automatici da parte della session
   (anche con un'estensione o un suffisso: `NOTICE.txt`, `COPYING-x`), tracciato o nuovo non ignorato, fa cadere il
   test finché non ha una voce in `tools/notices/elenco.go` (il testo di licenza di un file di terzi). Fa eccezione
   solo il `LICENSE` della radice.
+- I programmi Python del repo fuori dal binario (oggi `tools/bert-ner`, slice 220) hanno una sezione a parte: ogni
+  riga del loro `requirements.txt` va fissata con `==` e deve avere una voce in `tools/notices/elenco.go` con la
+  stessa versione (licenza letta dai metadati del pacchetto installato), e viceversa; il modello base porta la
+  fonte e la data della verifica della licenza.
 
 ## Giornale delle operazioni (slice 210, D-207)
 

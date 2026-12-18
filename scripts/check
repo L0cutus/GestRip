@@ -33,6 +33,9 @@ if ! "$L" "$GO" test -count=1 -json ./... > "$R"; then
   exit 1
 fi
 grep -o '"Action":"pass","Package":"[^"]*","Elapsed' "$R" | sed 's/.*"Package":"\([^"]*\)".*/ok  \1/' || true
+echo "== test Python (tools/bert-ner)"
+# Solo libreria standard, niente torch: il modello finto sta nei test (slice 220). -B: niente __pycache__ nel repo.
+"$L" python3 -I -B -m unittest discover -s tools/bert-ner -p 'test_*.py'
 echo "== copertura dell'inventario"
 # Con l'inventario privato controlla anche che l'elenco pubblico sia allineato; senza, legge l'elenco.
 B=""

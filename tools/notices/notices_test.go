@@ -83,6 +83,7 @@ func casoDiProva(t *testing.T) (Dati, Elenco) {
 	scrivi(t, filepath.Join(radice, "statici", "terzi.js"), "contenuto di terzi\n")
 	scrivi(t, filepath.Join(radice, "statici", "LICENSE-terzi.txt"), mitFinto)
 	scrivi(t, filepath.Join(radice, "statici", "nostro.js"), "nostro\n")
+	scrivi(t, filepath.Join(radice, "py", "requirements.txt"), "# commento\npaccuno==1.2.3\nPacc_Due==4.5\n\n")
 	scrivi(t, filepath.Join(mod, "LICENSE"), mitFinto)
 	scrivi(t, filepath.Join(mod, "sotto", "LICENSE.libx"), bsd3Finto)
 	scrivi(t, filepath.Join(mod, "modulo.go"), intestazioneCorta+"package modulo\n")
@@ -104,6 +105,13 @@ func casoDiProva(t *testing.T) (Dati, Elenco) {
 			Fonte: "https://esempio.invalid/terzi", SHA256: improntaDi("contenuto di terzi\n"), TestoLicenza: "statici/LICENSE-terzi.txt"}},
 		FileNostri: []string{"statici/nostro.*"},
 		Programmi:  []ProgrammaSeparato{{Nome: "programma-ia", Licenza: "MIT", Fonte: "https://esempio.invalid/ia", Uso: "accanto", Testo: mitFinto}},
+		Python: []ProgrammaPython{{Nome: "programma py", Cartella: "py", Requisiti: "py/requirements.txt", Uso: "a parte",
+			Pacchetti: []PacchettoPython{
+				{Nome: "paccuno", Versione: "1.2.3", Licenza: "BSD-3-Clause", Fonte: "https://esempio.invalid/uno"},
+				{Nome: "pacc-due", Versione: "4.5", Licenza: "Apache-2.0", Fonte: "https://esempio.invalid/due"},
+			},
+			Modelli: []ModelloDiTerzi{{Nome: "autore/modello-base", Licenza: "MIT", Fonte: "https://esempio.invalid/modello",
+				Verifica: "scheda del modello, 18/12/2026", Uso: "base dell'addestramento"}}}},
 	}
 	return d, e
 }
@@ -133,6 +141,8 @@ func TestGeneraCasoCoerente(t *testing.T) {
 		"esempio.invalid/modulo v1.2.3", "Licenza: MIT", "libx, BSD-3-Clause", "sotto/LICENSE.libx",
 		"Autori di prova", "statici/terzi.js", "Terzi 1.0", improntaDi("contenuto di terzi\n"),
 		"programma-ia", "Il catalogo dei modelli è vuoto",
+		"7. programma py (py, non incluso nel binario gestrip)", "paccuno", "1.2.3", "pacc-due", "https://esempio.invalid/due",
+		"autore/modello-base", "scheda del modello, 18/12/2026",
 	} {
 		if !bytes.Contains(out, []byte(atteso)) {
 			t.Errorf("manca %q nel file generato", atteso)
@@ -658,5 +668,96 @@ func TestGoListCheFallisce(t *testing.T) {
 func TestEsegueVerifica(t *testing.T) {
 	if err := esegue(true); err != nil {
 		t.Errorf("go run ./tools/notices -verifica sul repo: %v", err)
+	}
+}
+
+// I pacchetti dei programmi Python (slice 220) si controllano contro il loro requirements.txt: stessi nomi
+// (normalizzati come pip: maiuscole, «_» e «.» come «-») e stesse versioni fissate con «==».
+func TestPythonRequisitoSenzaVoce(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.3\npacc-due==4.5\nnuovo==0.1\n")
+	erroreCon(t, d, e, "nuovo", "py/requirements.txt")
+}
+
+func TestPythonVoceSenzaRequisito(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.3\n")
+	erroreCon(t, d, e, "pacc-due", "py/requirements.txt")
+}
+
+func TestPythonVersioneCambiata(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.4\npacc-due==4.5\n")
+	erroreCon(t, d, e, "paccuno", "1.2.4", "1.2.3")
+}
+
+func TestPythonRequisitoNonFissato(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno>=1.2.3\npacc-due==4.5\n")
+	erroreCon(t, d, e, "paccuno>=1.2.3", "==")
+}
+
+func TestPythonSenzaRequisiti(t *testing.T) {
+	d, e := casoDiProva(t)
+	if err := os.Remove(filepath.Join(d.Radice, "py", "requirements.txt")); err != nil {
+		t.Fatal(err)
+	}
+	erroreCon(t, d, e, "py/requirements.txt")
+}
+
+func TestPythonVoceIncompleta(t *testing.T) {
+	d, e := casoDiProva(t)
+	e.Python[0].Modelli[0].Licenza = ""
+	erroreCon(t, d, e, "autore/modello-base", "licenza")
+	d, e = casoDiProva(t)
+	e.Python[0].Pacchetti[1].Licenza = ""
+	erroreCon(t, d, e, "pacc-due", "licenza")
+}
+
+// Nomi come li normalizza pip (PEP 503): maiuscole, e ogni sequenza di «-», «_» e «.» vale un «-».
+func TestPythonNomiNormalizzati(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "PaccUno==1.2.3\nPacc._-Due==4.5\n")
+	if _, err := Genera(d, e); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{"Pacc.Due", "pacc-due"}, {"a__b", "a-b"}, {"A-_.B", "a-b"}, {" x ", "x"}} {
+		if got := nomePip(c[0]); got != c[1] {
+			t.Errorf("nomePip(%q) = %q, atteso %q", c[0], got, c[1])
+		}
+	}
+}
+
+func TestPythonRequisitoRipetuto(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.3\npacc-due==4.5\nPaccUno==1.2.3\n")
+	erroreCon(t, d, e, "paccuno", "ripetuto", "py/requirements.txt")
+}
+
+func TestPythonVoceRipetuta(t *testing.T) {
+	d, e := casoDiProva(t)
+	e.Python[0].Pacchetti = append(e.Python[0].Pacchetti, PacchettoPython{Nome: "PaccUno", Versione: "1.2.3", Licenza: "MIT", Fonte: "x"})
+	erroreCon(t, d, e, "PaccUno", "ripetut")
+}
+
+func TestPythonCommentoInFondo(t *testing.T) {
+	d, e := casoDiProva(t)
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.3  # nota\npacc-due==4.5\t# altra\n")
+	if _, err := Genera(d, e); err != nil {
+		t.Fatal(err)
+	}
+	scrivi(t, filepath.Join(d.Radice, "py", "requirements.txt"), "paccuno==1.2.3# attaccato\npacc-due==4.5\n")
+	erroreCon(t, d, e, "paccuno==1.2.3# attaccato", "commento")
+}
+
+func TestPythonNotaNelFile(t *testing.T) {
+	d, e := casoDiProva(t)
+	e.Python[0].Pacchetti[0].Nota = "dal file LICENSE a tre clausole"
+	out, err := Genera(d, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte("dal file LICENSE a tre clausole")) {
+		t.Error("manca la nota del pacchetto")
 	}
 }

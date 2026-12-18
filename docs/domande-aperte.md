@@ -678,7 +678,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (programmino BERT nel repo del Go che parla il formato corto della D-103; il servizio del negozio non si tocca).
    **Parte (1) fatta nella slice 219 (18/12/2026):** un oggetto senza nessuna delle chiavi `n o b d c p a x` è «risposta
    non riconosciuta» (nuovo tentativo, poi l'avviso della risposta illeggibile, audit `unreadable_answer`); chiavi
-   maiuscole comprese (confronto esatto, coordinatore 18/12). La parte (2) è la 220 (D-212).
+   maiuscole comprese (confronto esatto, coordinatore 18/12). **Parte (2) fatta nella slice 220 (18/12/2026, D-212):**
+   `tools/bert-ner/servi.py` serve BERT v5 nel formato corto; misura «promuovibile sul banco, da confermare su dettati
+   nuovi non generati» (ricevuta 220). Il collegamento al supervisore è una slice a parte.
 
 ## Note per lo standalone
 

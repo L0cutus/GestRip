@@ -46,6 +46,11 @@ jobs:
           path: go-test.json
           retention-days: 7
           if-no-files-found: ignore
+      - name: test Python (tools/bert-ner)
+        # Gira anche se i test Go sono caduti: sono indipendenti.
+        if: ${{ !cancelled() }}
+        # Solo libreria standard (python3 del runner), niente torch: il modello finto sta nei test (slice 220).
+        run: python3 -I -B -m unittest discover -s tools/bert-ner -p 'test_*.py'
       - name: copertura dell'inventario
         run: go run -tags nodynamic ./tools/copertura -risultati go-test.json -verifica
       - name: gitleaks 8.30.1

@@ -561,6 +561,7 @@ func Genera(d Dati, e Elenco) ([]byte, error) {
 			errs = append(errs, fmt.Errorf("il modello %s del catalogo non ha la licenza: aggiungila in internal/modelli/catalogo.json, %s", v.Nome, comeRigenerare))
 		}
 	}
+	errs = append(errs, controllaPython(d, e)...)
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -592,6 +593,9 @@ Indice
   5. Programmi separati installati accanto a GestRip
   6. Modelli dell'IA del catalogo
 `)
+	for i, p := range e.Python {
+		fmt.Fprintf(&b, "  %d. %s\n", 7+i, titoloPython(p))
+	}
 
 	titolo("1. Go: compilatore, runtime e libreria standard")
 	// La versione è quella della riga toolchain di go.mod, non quella della toolchain che sta
@@ -686,7 +690,112 @@ modello, insieme ai pesi.
 	for _, v := range d.Catalogo.Modelli {
 		fmt.Fprintf(&b, "\n%s\n  File: %s\n  Indirizzo: %s\n  Licenza: %s\n", v.Nome, v.File, v.URL, v.Licenza)
 	}
+
+	for i, p := range e.Python {
+		titolo(fmt.Sprintf("%d. %s", 7+i, titoloPython(p)))
+		fmt.Fprintf(&b, "\n%s\n\nPacchetti Python (%s):\n\n", aCapo(p.Uso, 78), p.Requisiti)
+		for _, k := range p.Pacchetti {
+			fmt.Fprintf(&b, "  %-26s %-11s %s\n  %-26s %s\n", k.Nome, k.Versione, k.Licenza, "", k.Fonte)
+			if k.Nota != "" {
+				fmt.Fprintf(&b, "  %-26s (%s)\n", "", k.Nota)
+			}
+		}
+		for _, m := range p.Modelli {
+			rientra := func(s string) string { return "    " + strings.ReplaceAll(aCapo(s, 74), "\n", "\n    ") }
+			fmt.Fprintf(&b, "\n%s\n  Licenza: %s\n  Fonte: %s\n  Licenza verificata su:\n%s\n  Uso:\n%s\n",
+				m.Nome, m.Licenza, m.Fonte, rientra(m.Verifica), rientra(m.Uso))
+		}
+	}
 	return []byte(b.String()), nil
+}
+
+// titoloPython è il titolo della sezione di un programma Python.
+func titoloPython(p ProgrammaPython) string {
+	return p.Nome + " (" + p.Cartella + ", non incluso nel binario gestrip)"
+}
+
+// sepPip sono le sequenze di separatori che PEP 503 riduce a un «-».
+var sepPip = regexp.MustCompile(`[-_.]+`)
+
+// nomePip è il nome normalizzato di un pacchetto Python (PEP 503): minuscole, ogni sequenza di «-», «_» e
+// «.» un solo «-».
+func nomePip(s string) string {
+	return strings.ToLower(sepPip.ReplaceAllString(strings.TrimSpace(s), "-"))
+}
+
+// controllaPython confronta i pacchetti di ogni programma Python con il suo requirements.txt: ogni riga
+// fissata con «==» (un commento in fondo va dopo uno spazio, come vuole pip), con una voce della stessa
+// versione, e ogni voce nel file; nessun nome ripetuto, né nel file né fra le voci. Pacchetti e modelli
+// devono avere la licenza.
+func controllaPython(d Dati, e Elenco) []error {
+	var errs []error
+	for _, p := range e.Python {
+		testo, err := os.ReadFile(filepath.Join(d.Radice, filepath.FromSlash(p.Requisiti)))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", p.Requisiti, err))
+			continue
+		}
+		fissati := map[string]string{}
+		for _, grezza := range strings.Split(string(testo), "\n") {
+			riga := strings.TrimSpace(grezza)
+			if i := strings.Index(riga, " #"); i >= 0 {
+				riga = strings.TrimSpace(riga[:i])
+			}
+			if i := strings.Index(riga, "\t#"); i >= 0 {
+				riga = strings.TrimSpace(riga[:i])
+			}
+			if riga == "" || strings.HasPrefix(riga, "#") {
+				continue
+			}
+			if strings.Contains(riga, "#") {
+				errs = append(errs, fmt.Errorf("%s: nella riga %q il commento va dopo uno spazio (pip non lo riconoscerebbe)", p.Requisiti, strings.TrimSpace(grezza)))
+				continue
+			}
+			nome, versione, ok := strings.Cut(riga, "==")
+			if !ok || strings.TrimSpace(versione) == "" || strings.ContainsAny(versione, "<>=!~;, ") {
+				errs = append(errs, fmt.Errorf("%s: la riga %q non fissa la versione con «==»", p.Requisiti, riga))
+				continue
+			}
+			n := nomePip(nome)
+			if _, gia := fissati[n]; gia {
+				errs = append(errs, fmt.Errorf("%s: il pacchetto %s è ripetuto", p.Requisiti, n))
+				continue
+			}
+			fissati[n] = strings.TrimSpace(versione)
+		}
+		voci := map[string]bool{}
+		for _, k := range p.Pacchetti {
+			n := nomePip(k.Nome)
+			if voci[n] {
+				errs = append(errs, fmt.Errorf("il pacchetto Python %s ha due voci in tools/notices/elenco.go: è ripetuto", k.Nome))
+				continue
+			}
+			voci[n] = true
+			if strings.TrimSpace(k.Licenza) == "" {
+				errs = append(errs, fmt.Errorf("il pacchetto Python %s non ha la licenza: aggiungila in tools/notices/elenco.go", k.Nome))
+			}
+			v, ok := fissati[n]
+			switch {
+			case !ok:
+				errs = append(errs, fmt.Errorf("il pacchetto Python %s ha una voce ma non è in %s: togli la voce da tools/notices/elenco.go", k.Nome, p.Requisiti))
+			case v != k.Versione:
+				errs = append(errs, fmt.Errorf("il pacchetto Python %s è %s in %s ma la voce dice %s: ricontrolla la licenza e aggiorna tools/notices/elenco.go, %s",
+					k.Nome, v, p.Requisiti, k.Versione, comeRigenerare))
+			}
+		}
+		for _, n := range slices.Sorted(maps.Keys(fissati)) {
+			if !voci[n] {
+				errs = append(errs, fmt.Errorf("il pacchetto Python %s di %s non ha una voce: controlla la licenza e aggiungila in tools/notices/elenco.go, %s",
+					n, p.Requisiti, comeRigenerare))
+			}
+		}
+		for _, m := range p.Modelli {
+			if strings.TrimSpace(m.Licenza) == "" || strings.TrimSpace(m.Verifica) == "" {
+				errs = append(errs, fmt.Errorf("il modello %s non ha la licenza o la sua verifica: aggiungile in tools/notices/elenco.go", m.Nome))
+			}
+		}
+	}
+	return errs
 }
 
 // versioneCorta accorcia le pseudo-versioni per la tabella (la versione intera è nella voce).
