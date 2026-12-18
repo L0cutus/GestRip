@@ -46,7 +46,7 @@ const (
 
 // I modi del finto.
 const (
-	modoGiusto    = "giusto"    // risponde a ogni caso incorporato con la risposta del banco, «{}» agli altri
+	modoGiusto    = "giusto"    // risponde a ogni caso incorporato con la risposta del banco, «{}» agli altri (risposta non riconosciuta, D-210)
 	modoSbagliato = "sbagliato" // risponde sempre con una scheda sbagliata
 	modoMuto      = "muto"      // la salute dà sempre 503: non è mai pronto
 	modoEsce      = "esce"      // esce subito con 5
@@ -253,7 +253,7 @@ func senzaSegreti(t *testing.T, o opzioniVerifica, modello, uscita string) {
 // né l'impronta né un dettato arrivano all'uscita.
 func TestCandidatoPromuovibile(t *testing.T) {
 	o, dir, modello := candidatoDiProva(t, modoGiusto)
-	o.Casi = fileDiCasi(t, rigaSegreta("c-1")) // il finto non lo conosce: risponde «{}»
+	o.Casi = fileDiCasi(t, rigaSegreta("c-1")) // il finto non lo conosce: risponde «{}», non riconosciuta (D-210)
 	var out, avanz bytes.Buffer
 	if err := verificaModello(context.Background(), o, &out, &avanz); err != nil {
 		t.Fatalf("%v\n%s\n%s", err, out.String(), avanz.String())
@@ -265,7 +265,8 @@ func TestCandidatoPromuovibile(t *testing.T) {
 	nessunOrfano(t, dir)
 	testo := out.String()
 	for _, r := range []string{"banco del modello: candidato-0.8b, 31 casi su 31\n", "schede tutte giuste: 30/31\n",
-		"  casi.jsonl: 0/1\n", "c-1: ", "\nverdetto sui 30 casi incorporati del campione (i 1 casi di -casi restano fuori):\nVerdetto: promuovibile\n",
+		"  casi.jsonl: 0/1\n", "c-1: risposta illeggibile\n", "risposte illeggibili: 1\n",
+		"casi con un nuovo tentativo: 1\n", "\nverdetto sui 30 casi incorporati del campione (i 1 casi di -casi restano fuori):\nVerdetto: promuovibile\n",
 		"  a. schede tutte giuste: 100,0% (30/30), soglia almeno 85%: ok\n",
 		"  b. schede tutte giuste in B-difficili.jsonl: 100,0% (9/9), soglia almeno 70%: ok\n",
 		"  c. preventivo giusto: 100,0% (30/30), soglia almeno 95%: ok\n",

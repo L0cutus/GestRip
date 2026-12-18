@@ -223,6 +223,7 @@ func TestLimitiDelDettato(t *testing.T) {
 func TestNuovoTentativo(t *testing.T) {
 	buona := modellofinto.Buona(`{"d": "fede da lucidare"}`)
 	illeggibile := modellofinto.Buona("non ho capito")
+	sconosciuta := modellofinto.Buona(`{"nome": "Rossi", "descrizione": "anello", "preventivo": "50"}`)
 	for _, c := range []struct {
 		nome      string
 		risposte  []modellofinto.Risposta
@@ -238,6 +239,10 @@ func TestNuovoTentativo(t *testing.T) {
 		{"rete giù due volte", []modellofinto.Risposta{{Chiudi: true}, {Chiudi: true}, buona}, 2, "ai:transport::closed"},
 		{"illeggibile e poi 503", []modellofinto.Risposta{illeggibile, {Stato: 503}, buona}, 2, "ai:http:503"},
 		{"401 e poi illeggibile", []modellofinto.Risposta{{Stato: 401}, illeggibile, buona}, 2, "unreadable_answer"},
+		// D-210: un oggetto senza nessuna chiave nota vale come una risposta illeggibile.
+		{"senza chiavi note e poi buona (D-210)", []modellofinto.Risposta{sconosciuta, buona}, 2, ""},
+		{"senza chiavi note due volte (D-210)", []modellofinto.Risposta{sconosciuta, modellofinto.Buona(`{}`), buona}, 2, "unreadable_answer"},
+		{"illeggibile e poi senza chiavi note (D-210)", []modellofinto.Risposta{illeggibile, sconosciuta, buona}, 2, "unreadable_answer"},
 		{"201 non è una risposta", []modellofinto.Risposta{{Stato: 201}, {Stato: 201}}, 2, "ai:http:201"},
 		{"redirect non seguito", []modellofinto.Risposta{{Stato: 302}, {Stato: 302}}, 2, "ai:http:302"},
 		{"busta non OpenAI", []modellofinto.Risposta{{Grezzo: modellofinto.Testo(`{"risposta": "x"}`)}, {Grezzo: modellofinto.Testo("non JSON")}}, 2, "ai:risposta non riconosciuta"},
@@ -293,8 +298,8 @@ func TestAttesaUnica(t *testing.T) {
 		risposte  []modellofinto.Risposta
 		richieste int
 	}{
-		{"lento", []modellofinto.Risposta{modellofinto.Lenta(20 * time.Second), modellofinto.Buona(`{}`)}, 1},
-		{"500 e poi lento", []modellofinto.Risposta{{Stato: 500}, modellofinto.Lenta(20 * time.Second), modellofinto.Buona(`{}`)}, 2},
+		{"lento", []modellofinto.Risposta{modellofinto.Lenta(20 * time.Second), modellofinto.Buona(`{"d": "fede"}`)}, 1},
+		{"500 e poi lento", []modellofinto.Risposta{{Stato: 500}, modellofinto.Lenta(20 * time.Second), modellofinto.Buona(`{"d": "fede"}`)}, 2},
 		{"illeggibile e poi lento", []modellofinto.Risposta{modellofinto.Buona("no"), modellofinto.Lenta(20 * time.Second)}, 2},
 	} {
 		f, m := modelloDiProva(t)
@@ -399,9 +404,9 @@ func TestNomeDelModello(t *testing.T) {
 			t.Errorf("%s: %q %v", c.grezzo, e.Modello, err)
 		}
 	}
-	// Senza «model» nella risposta.
+	// Senza «model» nella risposta (scheda vuota ma con una chiave nota, D-210).
 	f, m := modelloDiProva(t)
-	f.Programma(modellofinto.Risposta{Grezzo: modellofinto.Testo(`{"choices": [{"message": {"content": "{}"}}]}`)})
+	f.Programma(modellofinto.Risposta{Grezzo: modellofinto.Testo(`{"choices": [{"message": {"content": "{\"d\": \"\"}"}}]}`)})
 	if e, _, err := estraiProva(t, m, dettatoProva); err != nil || e.Modello != "gestrip-prova" {
 		t.Errorf("senza model: %q %v", e.Modello, err)
 	}
@@ -410,7 +415,7 @@ func TestNomeDelModello(t *testing.T) {
 // Una risposta oltre 1 MiB non si legge.
 func TestRispostaTroppoGrande(t *testing.T) {
 	f, m := modelloDiProva(t)
-	enorme := `{"choices": [{"message": {"content": "{}"}}], "z": "` + strings.Repeat("a", massimoRispostaModello) + `"}`
+	enorme := `{"choices": [{"message": {"content": "{\"d\": \"\"}"}}], "z": "` + strings.Repeat("a", massimoRispostaModello) + `"}`
 	f.Programma(modellofinto.Risposta{Grezzo: &enorme}, modellofinto.Risposta{Grezzo: &enorme})
 	_, _, err := estraiProva(t, m, dettatoProva)
 	if em := (ErrModello{}); !errors.As(err, &em) || em.Motivo != "ai:risposta non riconosciuta" {
@@ -419,7 +424,7 @@ func TestRispostaTroppoGrande(t *testing.T) {
 	// Al limite si legge ancora.
 	// Al limite si legge ancora; un byte in più (uno spazio, JSON ancora valido) no. Due volte, per il
 	// nuovo tentativo.
-	giusta := `{"choices": [{"message": {"content": "{}"}}]}`
+	giusta := `{"choices": [{"message": {"content": "{\"d\": \"\"}"}}]}`
 	giusta += strings.Repeat(" ", massimoRispostaModello-len(giusta))
 	f.Programma(modellofinto.Risposta{Grezzo: &giusta}, modellofinto.Risposta{Grezzo: &giusta})
 	if _, _, err := estraiProva(t, m, dettatoProva); err != nil || len(f.Richieste()) != 3 {
@@ -528,7 +533,7 @@ func TestPrivacyDettatoEChiave(t *testing.T) {
 		}
 		if c.nome == "byte oltre il Content-Length" {
 			m.Config.Indirizzo = serverGrezzo(t, func(conn net.Conn) {
-				corpo := `{"choices": [{"message": {"content": "{}"}}]}`
+				corpo := `{"choices": [{"message": {"content": "{\"d\": \"\"}"}}]}` // una chiave nota (D-210)
 				_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+
 					strconv.Itoa(len(corpo))+"\r\n\r\n"+corpo+"ECO "+dettato+" "+chiaveFinta)
 				time.Sleep(300 * time.Millisecond) // il tempo per il lettore di net/http

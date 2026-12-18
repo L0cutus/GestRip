@@ -676,6 +676,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Decisa (Stefano al coordinatore, 17/12/2026, «Sì, fai pure quello che è necessario»): D-210.** Al prossimo via,
    prima del resto: **219** (risposta senza chiavi note = «risposta non riconosciuta», per qualunque modello) e **220**
    (programmino BERT nel repo del Go che parla il formato corto della D-103; il servizio del negozio non si tocca).
+   **Parte (1) fatta nella slice 219 (18/12/2026):** un oggetto senza nessuna delle chiavi `n o b d c p a x` è «risposta
+   non riconosciuta» (nuovo tentativo, poi l'avviso della risposta illeggibile, audit `unreadable_answer`); chiavi
+   maiuscole comprese (confronto esatto, coordinatore 18/12). La parte (2) è la 220 (D-212).
 
 ## Note per lo standalone
 

@@ -238,6 +238,15 @@ var reGraffe = regexp.MustCompile(`(?s)\{.*\}`)
 // valida una risposta senza oggetto, con JSON rotto, o con una delle chiavi n o b d c p a x che non
 // è un valore semplice (oggetto o lista); le altre chiavi si ignorano. Non sono valide nemmeno «c»
 // e «x» vere che non sono testo: in produzione il traduttore lì si ferma con un errore.
+//
+// D-210: non è valido nemmeno un oggetto senza nessuna delle chiavi n o b d c p a x (`{}`, le chiavi
+// lunghe del traduttore dello standalone, «N» maiuscola): è una risposta non riconosciuta e vale come
+// una illeggibile (nuovo tentativo, poi ErrRispostaIllegibile). Basta una chiave nota, anche null o
+// "", perché sia una scheda (magari vuota). Se il testo intero è già un oggetto senza chiavi note la
+// lettura si ferma lì, senza provare il pezzo fra le graffe: dopo TrimSpace il testo comincia con «{»
+// e finisce con «}», quindi la prima «{» e l'ultima «}» danno lo stesso testo e lo stesso esito. Un
+// testo con più oggetti non è mai un oggetto intero e passa comunque dal pezzo fra le graffe, che con
+// due oggetti è JSON rotto: niente scelta del «primo oggetto con chiavi note», come prima di D-210.
 func LeggiRisposta(risposta string) (Risposta, bool) {
 	if r, oggetto, ok := decodifica(strings.TrimSpace(risposta)); oggetto {
 		return r, ok
@@ -250,7 +259,10 @@ func LeggiRisposta(risposta string) (Risposta, bool) {
 	return Risposta{}, false
 }
 
-// decodifica legge un oggetto JSON: oggetto dice se lo è, ok se è anche una risposta valida.
+// decodifica legge un oggetto JSON: oggetto dice se lo è, ok se è anche una risposta valida. Un
+// oggetto senza nessuna delle chiavi n o b d c p a x (confronto esatto, minuscole, sul nome già
+// decodificato: «\u0064» vale «d», come in json.loads) è un oggetto ma non una risposta valida
+// (D-210); una chiave presente conta qualunque sia il valore, anche null.
 func decodifica(s string) (r Risposta, oggetto, ok bool) {
 	if !strings.HasPrefix(s, "{") {
 		return Risposta{}, false, false
@@ -259,9 +271,12 @@ func decodifica(s string) (r Risposta, oggetto, ok bool) {
 	if err := json.Unmarshal([]byte(s), &campi); err != nil {
 		return Risposta{}, false, false
 	}
+	nota := false
 	for chiave, dove := range map[string]*valore{"n": &r.n, "o": &r.o, "b": &r.b, "d": &r.d,
 		"c": &r.c, "p": &r.p, "a": &r.a, "x": &r.x} {
-		v, semplice := leggiValore(campi[chiave])
+		grezzo, presente := campi[chiave]
+		nota = nota || presente
+		v, semplice := leggiValore(grezzo)
 		if !semplice {
 			return Risposta{}, true, false
 		}
@@ -271,6 +286,9 @@ func decodifica(s string) (r Risposta, oggetto, ok bool) {
 		if v.pieno() && v.tipo != tipoTesto {
 			return Risposta{}, true, false
 		}
+	}
+	if !nota {
+		return Risposta{}, true, false // D-210: nessuna chiave nota, risposta non riconosciuta
 	}
 	return r, true, true
 }
@@ -333,10 +351,11 @@ func Domanda(dettato string, oggi time.Time) string {
 }
 
 // Estrai chiede la risposta al modello con chiedi e ne fa la proposta di scheda per il negozio. Dopo
-// una risposta non valida o un errore di chiedi si chiede una seconda volta, e una sola (D-19; domanda
-// F del piano T4.10, perché con temperature 0 la seconda è quasi sempre uguale; l'errore dalla slice
-// 106): vale l'esito della seconda, ErrRispostaIllegibile se anche questa non è valida. L'attesa di 90 s
-// in tutto è del collegamento al modello (Collegamento.Estrai), che a tempo finito non chiede più.
+// una risposta non valida (anche senza chiavi note, D-210) o un errore di chiedi si chiede una seconda
+// volta, e una sola (D-19; domanda F del piano T4.10, perché con temperature 0 la seconda è quasi
+// sempre uguale; l'errore dalla slice 106): vale l'esito della seconda, ErrRispostaIllegibile se
+// anche questa non è valida. L'attesa di 90 s in tutto è del collegamento al modello
+// (Collegamento.Estrai), che a tempo finito non chiede più.
 func Estrai(chiedi func() (string, error), dettato string, oggi time.Time, negozio Negozio) (Proposta, error) {
 	var err error
 	for range 2 {

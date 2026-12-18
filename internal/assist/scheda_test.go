@@ -31,7 +31,21 @@ func TestLeggiRisposta(t *testing.T) {
 		{"testo prima e dopo", "Ecco la scheda: {\"d\": \"fede\"} spero vada bene.", true, "fede"},
 		{"graffe nel testo", `{"d": "anello {oro} da lucidare"}`, true, "anello {oro} da lucidare"},
 		{"lista con un oggetto: le graffe", `[{"d": "fede"}]`, true, "fede"},
-		{"oggetto vuoto", `{}`, true, ""},
+		// D-210: un oggetto senza nessuna delle chiavi n o b d c p a x è una risposta non
+		// riconosciuta, come una illeggibile; basta una chiave nota, anche null o "".
+		{"oggetto vuoto (D-210)", `{}`, false, ""},
+		{"chiavi lunghe dello standalone (D-210)", `{"nome": "Rossi", "descrizione": "anello", "preventivo": "50"}`, false, ""},
+		{"chiavi in maiuscolo (D-210)", `{"N": "Rossi", "D": "anello"}`, false, ""},
+		{"chiavi sconosciute nel markdown (D-210)", "Ecco:\n```json\n{\"nome\": \"Rossi\", \"dati\": {\"d\": \"anello\"}}\n```", false, ""},
+		{"chiave nota null (D-210)", `{"n": null}`, true, ""},
+		{"solo o null (D-210)", `{"o": null}`, true, ""},
+		{"solo o (D-210)", `{"o": "Bianchi gioielli"}`, true, ""},
+		{"chiave scritta con escape JSON conta (D-210)", `{"\u0064": "fede"}`, true, "fede"},
+		{"chiave nota vuota (D-210)", `{"d": ""}`, true, ""},
+		{"chiavi note tutte vuote (D-210)", `{"n": null, "o": "", "b": null, "d": "", "c": null, "p": null, "a": null, "x": null}`, true, ""},
+		{"chiave nota e chiavi ignote (D-210)", `{"nome": "Rossi", "descrizione": "anello", "d": "fede"}`, true, "fede"},
+		{"chiave nota null e chiavi ignote nel markdown (D-210)", "```json\n{\"nome\": \"Rossi\", \"x\": null}\n```", true, ""},
+		{"oggetto senza chiavi note seguito da uno buono (D-210)", `{"nome": "Rossi"} {"d": "fede"}`, false, ""},
 		{"chiave sconosciuta annidata si ignora", `{"d": "fede", "z": {"a": [1, 2]}}`, true, "fede"},
 		{"chiave ripetuta: vince l'ultima", `{"d": "prima", "d": "seconda"}`, true, "seconda"},
 		{"numeri, booleani e null sono semplici", `{"d": "fede", "n": 12, "p": 1.5, "o": true, "b": null}`, true, "fede"},
@@ -124,7 +138,7 @@ func TestPropostaDalleRisposte(t *testing.T) {
 				NotePubbliche: "Busta 12 — Acconto 20 € — lo ritira il marito", Preventivo: "50",
 				DataPrevista: "2026-10-27"}},
 		{"risposta vuota: oggi, telefono, compro oro e il nome dell'apertura (105)", "2026-10-23",
-			"Cliente Paolo Tonon 347 733 4567 oro vecchio da valutare due anelli 15 grammi", `{}`,
+			"Cliente Paolo Tonon 347 733 4567 oro vecchio da valutare due anelli 15 grammi", `{"d": ""}`, // D-210: almeno una chiave nota
 			Proposta{DataAccettazione: "2026-10-23", NomeCliente: "Paolo Tonon", TelefonoCliente: "3477334567", CompraOro: true}},
 	} {
 		r, ok := LeggiRisposta(c.risposta)
@@ -234,7 +248,7 @@ func TestCompraOroDalDettato(t *testing.T) {
 		{"scheda compro-oro", false},
 		{"anello oro giallo", false},
 	} {
-		for _, risposta := range []string{`{}`, `{"d": "oro vecchio", "x": "scheda compro oro"}`} {
+		for _, risposta := range []string{`{"d": ""}`, `{"d": "oro vecchio", "x": "scheda compro oro"}`} {
 			r, _ := LeggiRisposta(risposta)
 			if p := PropostaDa(r, c.dettato, giorno(t, "2026-10-23"), Negozio{}); p.CompraOro != c.atteso {
 				t.Errorf("%q con %s: compro oro %v, atteso %v", c.dettato, risposta, p.CompraOro, c.atteso)
@@ -303,7 +317,7 @@ func TestTelefonoDalDettato(t *testing.T) {
 		if got := TelefonoDalDettato(c.dettato); got != c.atteso {
 			t.Errorf("%q: %q, atteso %q", c.dettato, got, c.atteso)
 		}
-		r, _ := LeggiRisposta(`{}`)
+		r, _ := LeggiRisposta(`{"d": ""}`)
 		if p := PropostaDa(r, c.dettato, giorno(t, "2026-10-23"), Negozio{}); p.TelefonoCliente != c.atteso {
 			t.Errorf("%q: telefono della proposta %q, atteso %q", c.dettato, p.TelefonoCliente, c.atteso)
 		}
@@ -416,6 +430,9 @@ func TestEstraiUnSoloNuovoTentativo(t *testing.T) {
 		{"buona subito", []string{buona}, 1, nil, "fede da lucidare"},
 		{"illeggibile e poi buona", []string{"non so", buona}, 2, nil, "fede da lucidare"},
 		{"annidata e poi buona", []string{`{"n": {"a": 1}}`, buona}, 2, nil, "fede da lucidare"},
+		{"senza chiavi note e poi buona (D-210)", []string{`{"nome": "Rossi", "descrizione": "anello"}`, buona}, 2, nil, "fede da lucidare"},
+		{"due senza chiavi note (D-210)", []string{`{}`, "```json\n{\"descrizione\": \"anello\"}\n```", buona}, 2, ErrRispostaIllegibile, ""},
+		{"errore e poi senza chiavi note (D-210)", []string{"!", `{"preventivo": "50"}`, buona}, 2, ErrRispostaIllegibile, ""},
 		{"due illeggibili", []string{"non so", "```json\n{rotto\n```", buona}, 2, ErrRispostaIllegibile, ""},
 		{"errore e poi buona (106)", []string{"!", buona}, 2, nil, "fede da lucidare"},
 		{"errore e poi illeggibile", []string{"!", "non so", buona}, 2, ErrRispostaIllegibile, ""},
