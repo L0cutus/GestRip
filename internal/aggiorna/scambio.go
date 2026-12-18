@@ -1,0 +1,141 @@
+package aggiorna
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/L0cutus/gestrip/internal/versione"
+)
+
+// ErrNessunaCorrente: nella radice non c'è il collegamento current (nessuna versione è mai stata attivata).
+var ErrNessunaCorrente = errors.New("aggiorna: nessuna versione corrente (manca il collegamento current)")
+
+// analizzaNome legge una versione che deve essere scritta esattamente nella forma di versione.Analizza (così è anche
+// un nome di cartella sicuro: niente «/», niente «..»).
+func analizzaNome(v string) (versione.V, bool) {
+	pv, err := versione.Analizza(v)
+	return pv, err == nil && pv.String() == v
+}
+
+// prefissoCorrenteTemporaneo è l'inizio del nome dei collegamenti temporanei di Scambia nella radice.
+const prefissoCorrenteTemporaneo = "." + NomeCorrente + ".tmp-"
+
+// Agganci per i test.
+var (
+	// scambiaNomi scambia atomicamente due nomi (RENAME_EXCHANGE).
+	scambiaNomi = scambiaNomiOS
+	// dopoControlloCorrente si chiama fra il controllo di current e la rinomina (nil nel programma).
+	dopoControlloCorrente func()
+)
+
+// Scambia fa puntare current a releases/<versione>: un collegamento simbolico relativo nuovo con un nome temporaneo
+// nella radice prende il posto di current in modo atomico (in ogni istante current punta alla versione vecchia o alla
+// nuova), poi fsync della radice. Rifiuta (con *pacchetto.Rifiuto) una versione scritta male, releases che non è una
+// cartella (anche un collegamento simbolico a una cartella), releases/<versione> che non c'è o non è una cartella, e un
+// current che c'è ma non è un collegamento simbolico, che non si tocca.
+//
+// Niente finestra fra il controllo di current e la sostituzione: se current non c'era, la rinomina è RENAME_NOREPLACE
+// (un current comparso nel frattempo resta e si rifiuta); se c'era, i due nomi si scambiano con RENAME_EXCHANGE e si
+// guarda che cosa è uscito: se non è un collegamento simbolico (un file o una cartella messi lì nel frattempo) si
+// riscambia e si rifiuta. Non guarda se la versione è più nuova: decide chi chiama (anche il ritorno della 212).
+func Scambia(radice, v string) error {
+	if _, ok := analizzaNome(v); !ok {
+		return rifiuta("«%s» non è una versione valida", visibile(v))
+	}
+	if st, err := os.Lstat(filepath.Join(radice, CartellaReleases)); err != nil || !st.IsDir() {
+		return rifiuta("%s non è una cartella (o è un collegamento simbolico)", CartellaReleases)
+	}
+	st, err := os.Lstat(filepath.Join(radice, CartellaReleases, v))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return rifiuta("%s/%s non c'è: la versione non è installata", CartellaReleases, v)
+	case err != nil:
+		return fmt.Errorf("aggiorna: %w", err)
+	case !st.IsDir():
+		return rifiuta("%s/%s non è una cartella", CartellaReleases, v)
+	}
+	corrente := filepath.Join(radice, NomeCorrente)
+	st, err = os.Lstat(corrente)
+	esiste := err == nil
+	switch {
+	case esiste && st.Mode()&fs.ModeSymlink == 0:
+		return rifiuta("%s non è un collegamento simbolico: non lo sostituisco, va spostato a mano", NomeCorrente)
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("aggiorna: %w", err)
+	}
+
+	var caso [8]byte
+	if _, err := rand.Read(caso[:]); err != nil {
+		return fmt.Errorf("aggiorna: %w", err)
+	}
+	tmp := filepath.Join(radice, prefissoCorrenteTemporaneo+hex.EncodeToString(caso[:]))
+	if err := os.Symlink(CartellaReleases+"/"+v, tmp); err != nil {
+		return fmt.Errorf("aggiorna: collegamento temporaneo: %w", err)
+	}
+	if dopoControlloCorrente != nil {
+		dopoControlloCorrente()
+	}
+	if !esiste {
+		if err := rinominaSenzaSostituire(tmp, corrente); err != nil {
+			_ = os.Remove(tmp) // già in errore; se resta, lo toglie PulisciTemporanee
+			if errors.Is(err, fs.ErrExist) {
+				return rifiuta("%s è comparso durante lo scambio: non lo sostituisco, va controllato a mano", NomeCorrente)
+			}
+			return fmt.Errorf("aggiorna: scambio di %s: %w", NomeCorrente, err)
+		}
+	} else {
+		if err := scambiaNomi(tmp, corrente); err != nil {
+			_ = os.Remove(tmp) // già in errore; se resta, lo toglie PulisciTemporanee
+			return fmt.Errorf("aggiorna: scambio di %s: %w", NomeCorrente, err)
+		}
+		// Ora tmp è il current di prima: deve essere un collegamento simbolico.
+		if uscito, err := os.Lstat(tmp); err != nil || uscito.Mode()&fs.ModeSymlink == 0 {
+			if err := scambiaNomi(tmp, corrente); err != nil {
+				return fmt.Errorf("aggiorna: %s è diventato qualcos'altro durante lo scambio e non riesco a rimetterlo: ora è %s: %w",
+					NomeCorrente, tmp, err)
+			}
+			_ = os.Remove(tmp) // il nostro collegamento nuovo; se resta, lo toglie PulisciTemporanee
+			return rifiuta("%s è diventato qualcos'altro durante lo scambio: non lo sostituisco, va spostato a mano", NomeCorrente)
+		}
+		if err := os.Remove(tmp); err != nil { // il collegamento vecchio
+			return fmt.Errorf("aggiorna: %s scambiato, ma il collegamento vecchio %s non si toglie: %w", NomeCorrente, tmp, err)
+		}
+	}
+	if err := sincronizzaCartella(radice); err != nil {
+		return fmt.Errorf("aggiorna: fsync di %s dopo lo scambio: %w", radice, err)
+	}
+	return nil
+}
+
+// Corrente dice a quale versione punta current. ErrNessunaCorrente se current non c'è; un errore se non è un
+// collegamento simbolico o se non punta esattamente a releases/<versione> (relativo, una versione scritta bene). Non
+// controlla che la cartella della versione ci sia.
+func Corrente(radice string) (versione.V, error) {
+	p := filepath.Join(radice, NomeCorrente)
+	st, err := os.Lstat(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return versione.V{}, ErrNessunaCorrente
+	case err != nil:
+		return versione.V{}, fmt.Errorf("aggiorna: %w", err)
+	case st.Mode()&fs.ModeSymlink == 0:
+		return versione.V{}, fmt.Errorf("aggiorna: %s non è un collegamento simbolico", p)
+	}
+	dest, err := os.Readlink(p)
+	if err != nil {
+		return versione.V{}, fmt.Errorf("aggiorna: %w", err)
+	}
+	nome, ok := strings.CutPrefix(dest, CartellaReleases+"/")
+	pv, valida := analizzaNome(nome)
+	if !ok || !valida {
+		return versione.V{}, fmt.Errorf("aggiorna: %s punta fuori da %s o a un nome che non è una versione: «%s»",
+			NomeCorrente, CartellaReleases, visibile(dest))
+	}
+	return pv, nil
+}

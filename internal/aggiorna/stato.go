@@ -1,0 +1,288 @@
+package aggiorna
+
+import (
+	"bytes"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"syscall"
+	"time"
+)
+
+// FormatoStato è il solo formato del file di stato che questo programma conosce.
+const FormatoStato = 1
+
+// DimensioneMassimaStato è il tetto di lettura del file di stato.
+const DimensioneMassimaStato = 64 << 10
+
+// Esiti dell'ultimo scambio; "" vuol dire nessuno scambio registrato.
+const (
+	EsitoRiuscito = "riuscito"
+	EsitoFallito  = "fallito"
+)
+
+// ErrStatoIlleggibile: il file di stato c'è ma non è uno stato valido (troncato, vuoto, null, JSON non valido, campi
+// sconosciuti, ripetuti o mancanti, dati dopo, formato sconosciuto, non un file normale). Chi lo usa deve fermarsi:
+// senza il massimo mai installato non si può escludere un ritorno a una versione vecchia.
+var ErrStatoIlleggibile = errors.New("file di stato dell'aggiornamento illeggibile")
+
+// Stato è il file di stato dell'aiutante (in produzione /var/lib/gestrip-scambio/stato.json).
+type Stato struct {
+	// Massimo è la versione più alta mai installata ("" se nessuna): mai abbassata, vedi AggiornaMassimo.
+	Massimo string
+	// UltimoScambio è l'esito dell'ultimo scambio di current (lo scrive la 211b).
+	UltimoScambio Scambio
+}
+
+// Scambio è l'esito di uno scambio di current. Con Esito "" tutti gli altri campi sono vuoti; altrimenti A è una
+// versione, Da è una versione o "" (nessuna corrente prima) e Quando non è zero.
+type Scambio struct {
+	Esito     string
+	Da, A     string
+	Quando    time.Time
+	Messaggio string
+}
+
+// statoSuDisco e scambioSuDisco sono la forma JSON; tutti i campi sono sempre scritti.
+type statoSuDisco struct {
+	Formato       int            `json:"formato"`
+	Massimo       string         `json:"massimo"`
+	UltimoScambio scambioSuDisco `json:"ultimo_scambio"`
+}
+
+type scambioSuDisco struct {
+	Esito     string `json:"esito"`
+	Da        string `json:"da"`
+	A         string `json:"a"`
+	Quando    string `json:"quando"` // RFC 3339 in UTC, "" senza esito
+	Messaggio string `json:"messaggio"`
+}
+
+// statoGrezzo e scambioGrezzo hanno i campi a puntatore: un campo assente o null resta nil e rende illeggibile.
+type statoGrezzo struct {
+	Formato       *int           `json:"formato"`
+	Massimo       *string        `json:"massimo"`
+	UltimoScambio *scambioGrezzo `json:"ultimo_scambio"`
+}
+
+type scambioGrezzo struct {
+	Esito     *string `json:"esito"`
+	Da        *string `json:"da"`
+	A         *string `json:"a"`
+	Quando    *string `json:"quando"`
+	Messaggio *string `json:"messaggio"`
+}
+
+func illeggibile(motivo string) error { return fmt.Errorf("%w: %s", ErrStatoIlleggibile, motivo) }
+
+// LeggiStato legge il file di stato. Se non c'è: stato vuoto, presente false, nessun errore. Un contenuto non valido
+// o un file che non è normale dà un errore che avvolge ErrStatoIlleggibile.
+func LeggiStato(file string) (Stato, bool, error) {
+	prima, err := os.Lstat(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Stato{}, false, nil
+	}
+	if err != nil {
+		return Stato{}, false, fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	if !prima.Mode().IsRegular() {
+		return Stato{}, false, illeggibile(fmt.Sprintf("non è un file normale (%v)", prima.Mode().Type()))
+	}
+	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ELOOP):
+		return Stato{}, false, illeggibile("cambiato durante la lettura")
+	case err != nil: // permessi e simili: non è un problema del contenuto
+		return Stato{}, false, fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	defer func() { _ = f.Close() }() // solo lettura
+	if dopo, err := f.Stat(); err != nil || !dopo.Mode().IsRegular() || !os.SameFile(prima, dopo) {
+		return Stato{}, false, illeggibile("cambiato durante la lettura")
+	}
+	b, err := io.ReadAll(io.LimitReader(f, DimensioneMassimaStato+1))
+	if err != nil {
+		return Stato{}, false, fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	if len(b) > DimensioneMassimaStato {
+		return Stato{}, false, illeggibile("troppo grande")
+	}
+	s, err := decodificaStato(b)
+	if err != nil {
+		return Stato{}, false, err
+	}
+	return s, true, nil
+}
+
+// decodificaStato: un solo oggetto JSON, nessun campo sconosciuto, ripetuto o con maiuscole diverse, UTF-8 valido,
+// solo spazi dopo; tutti i campi presenti e non null; poi i valori.
+func decodificaStato(b []byte) (Stato, error) {
+	if !bytes.HasPrefix(bytes.TrimLeft(b, " \t\r\n"), []byte("{")) {
+		return Stato{}, illeggibile("non è un oggetto JSON")
+	}
+	var g statoGrezzo
+	if err := jsonv2.Unmarshal(b, &g, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return Stato{}, illeggibile("JSON non valido, troncato, con campi sconosciuti o ripetuti o con dati dopo")
+	}
+	if g.Formato == nil || g.Massimo == nil || g.UltimoScambio == nil {
+		return Stato{}, illeggibile("manca un campo")
+	}
+	u := g.UltimoScambio
+	if u.Esito == nil || u.Da == nil || u.A == nil || u.Quando == nil || u.Messaggio == nil {
+		return Stato{}, illeggibile("manca un campo dell'ultimo scambio")
+	}
+	if *g.Formato != FormatoStato {
+		return Stato{}, illeggibile(fmt.Sprintf("formato %d sconosciuto (atteso %d)", *g.Formato, FormatoStato))
+	}
+	s := Stato{Massimo: *g.Massimo, UltimoScambio: Scambio{Esito: *u.Esito, Da: *u.Da, A: *u.A, Messaggio: *u.Messaggio}}
+	if *u.Quando != "" {
+		q, err := time.Parse(time.RFC3339Nano, *u.Quando)
+		if err != nil {
+			return Stato{}, illeggibile("data dell'ultimo scambio non in RFC 3339")
+		}
+		s.UltimoScambio.Quando = q
+	}
+	if p := s.problema(); p != "" {
+		return Stato{}, illeggibile(p)
+	}
+	return s, nil
+}
+
+// problema dice cosa non va nei valori ("" se vanno bene).
+func (s Stato) problema() string {
+	if s.Massimo != "" {
+		if _, ok := analizzaNome(s.Massimo); !ok {
+			return "massimo non è una versione valida"
+		}
+	}
+	u := s.UltimoScambio
+	switch u.Esito {
+	case "":
+		if u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" {
+			return "ultimo scambio senza esito ma con dati"
+		}
+		return ""
+	case EsitoRiuscito, EsitoFallito:
+	default:
+		return "esito dell'ultimo scambio sconosciuto"
+	}
+	if _, ok := analizzaNome(u.A); !ok {
+		return "versione d'arrivo dell'ultimo scambio non valida"
+	}
+	if u.Da != "" {
+		if _, ok := analizzaNome(u.Da); !ok {
+			return "versione di partenza dell'ultimo scambio non valida"
+		}
+	}
+	if u.Quando.IsZero() {
+		return "ultimo scambio senza data"
+	}
+	return ""
+}
+
+// rinominaStato è la rinomina del temporaneo dello stato (un aggancio per i test dell'ordine degli fsync).
+var rinominaStato = os.Rename
+
+// scriviStato scrive lo stato: temporaneo nella stessa cartella (0644 qualunque sia la umask), fsync, rinomina, fsync
+// della cartella. Non è esportata: fuori si scrive solo con AggiornaMassimo e RegistraScambio. Il massimo non scende
+// mai: si rilegge lo stato su disco e si tiene il più alto fra quello e s.Massimo, qualunque cosa passi chi chiama
+// (anche uno stato letto prima di un AggiornaMassimo). Uno stato non valido non si scrive; uno stato su disco
+// illeggibile dà errore e non si tocca. Con un errore prima della rinomina il file di prima resta com'era.
+func scriviStato(file string, s Stato) (err error) {
+	if p := s.problema(); p != "" {
+		return fmt.Errorf("aggiorna: stato da scrivere non valido: %s", p)
+	}
+	disco, _, err := LeggiStato(file)
+	if err != nil {
+		return err
+	}
+	if disco.Massimo != "" {
+		vd, _ := analizzaNome(disco.Massimo) // già controllati
+		vs, _ := analizzaNome(s.Massimo)
+		if s.Massimo == "" || vd.Confronta(vs) > 0 {
+			s.Massimo = disco.Massimo
+		}
+	}
+	d := statoSuDisco{Formato: FormatoStato, Massimo: s.Massimo, UltimoScambio: scambioSuDisco{
+		Esito: s.UltimoScambio.Esito, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio}}
+	if !s.UltimoScambio.Quando.IsZero() {
+		d.UltimoScambio.Quando = s.UltimoScambio.Quando.UTC().Format(time.RFC3339Nano)
+	}
+	b, err := jsonv2.Marshal(d)
+	if err != nil {
+		return fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	b = append(b, '\n')
+	dir := filepath.Dir(file)
+	f, err := os.CreateTemp(dir, ".stato-*.tmp")
+	if err != nil {
+		return fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	tmp := f.Name()
+	rinominato := false
+	defer func() {
+		if !rinominato {
+			_ = f.Close()      // già in errore o già chiuso
+			_ = os.Remove(tmp) // il temporaneo è solo nostro
+		}
+	}()
+	if err := f.Chmod(0o644); err != nil {
+		return fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	if err := scriviTutto(f, b); err != nil {
+		return fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	if err := sincronizza(f); err != nil {
+		return fmt.Errorf("aggiorna: stato (fsync): %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("aggiorna: stato: %w", err)
+	}
+	if err := rinominaStato(tmp, file); err != nil {
+		return fmt.Errorf("aggiorna: stato (rinomina): %w", err)
+	}
+	rinominato = true
+	if err := sincronizzaCartella(dir); err != nil {
+		return fmt.Errorf("aggiorna: stato (fsync della cartella): %w", err)
+	}
+	return nil
+}
+
+// RegistraScambio scrive l'esito dell'ultimo scambio: rilegge lo stato (assente: nuovo; illeggibile: errore, non si
+// tocca), cambia solo l'esito e riscrive. Il massimo resta quello su disco.
+func RegistraScambio(file string, sc Scambio) error {
+	if p := (Stato{UltimoScambio: sc}).problema(); p != "" {
+		return fmt.Errorf("aggiorna: scambio da registrare non valido: %s", p)
+	}
+	s, _, err := LeggiStato(file)
+	if err != nil {
+		return err
+	}
+	s.UltimoScambio = sc
+	return scriviStato(file, s)
+}
+
+// AggiornaMassimo alza il massimo mai installato a v se v è più alta (o se non c'era): mai lo abbassa, e con una v
+// uguale o più vecchia non scrive niente. Uno stato illeggibile dà errore e non si tocca. Legge e riscrive senza
+// lucchetto: chi la chiama (l'aiutante della 211b) gira una volta alla volta.
+func AggiornaMassimo(file, v string) error {
+	nuova, ok := analizzaNome(v)
+	if !ok {
+		return fmt.Errorf("aggiorna: «%s» non è una versione valida", visibile(v))
+	}
+	s, _, err := LeggiStato(file)
+	if err != nil {
+		return err
+	}
+	if s.Massimo != "" {
+		vecchio, _ := analizzaNome(s.Massimo) // già controllato da LeggiStato
+		if nuova.Confronta(vecchio) <= 0 {
+			return nil
+		}
+	}
+	s.Massimo = v
+	return scriviStato(file, s)
+}

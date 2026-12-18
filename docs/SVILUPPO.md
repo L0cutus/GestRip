@@ -6777,6 +6777,78 @@ Stefano in `tools/pacchetto/README.md`. Uscite 0 riuscito, 1 rifiuto o errore (`
   `tools/notices/elenco.go`: un modulo linkato senza voce, una voce non più linkata o una versione cambiata fermano
   la generazione, come per gestrip.
 
+## Aggiornamento, parte libreria (slice 211a, D-214)
+
+`internal/aggiorna`: le funzioni che useranno l'aiutante root `gestrip scambio` (211b) e il comando `gestrip aggiorna`
+(211c). Nessun comando, nessun root, nessun servizio: tutto lavora su una radice data (in produzione `/opt/gestrip`) e
+su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); i test usano cartelle temporanee.
+
+- **Cartelle.** `releases/<versione>` per ogni versione installata e `current`, collegamento simbolico relativo
+  `releases/<versione>` alla versione attiva. `releases/` deve esistere (la crea l'installazione del sistema).
+- **`Installa(radice, sorgente, r pacchetto.Risultato, programma, fileStato)`**. Non si fida di chi chiama: prima
+  controlla che `r` sia coerente (versione e manifest uguali) e nei tetti della 208 (da 1 a 5000 file, ogni file fino a
+  4 GiB, 16 GiB in tutto, niente trabocchi), poi rifà `Ammissibile` con la versione del programma data e con
+  **`MassimoInstallato(radice, fileStato)`**, il più alto fra il massimo dello stato e le versioni presenti in
+  `releases/` (solo i nomi che sono esattamente una versione). Così uno stato perso non rende installabile una versione
+  tolta dal ritorno, e una versione già in `releases/` si rifiuta come «non più nuova». Poi lo spazio libero
+  (`f_bavail × f_frsize`) deve bastare per i file più `MargineSpazio` (64 MiB) e gli inode liberi per file, cartelle,
+  la temporanea e `MargineInode` (64; un file system senza tetto di inode, come btrfs, non si controlla). Poi copia in
+  `releases/<v>.tmp-<cifre>`: cartella del pacchetto aperta come nella 208 (non un collegamento, `os.Root`,
+  `os.SameFile`), ogni file aperto con `O_NOFOLLOW|O_NONBLOCK` solo se è lo stesso file normale visto da `Lstat`,
+  letto al più per la dimensione firmata più un byte, con SHA-256 e conteggio **mentre si scrive la copia**: così la
+  copia installata è proprio quella misurata e non resta una finestra fra verifica e installazione (un file che cambia
+  prima o durante la copia si rifiuta; un collegamento fisico che cambia dopo non tocca la copia, che è un file nuovo).
+  Permessi 0755 per `eseguibile`, 0644 gli altri, cartelle 0755, qualunque sia la umask. fsync di ogni file, di ogni
+  cartella (dalla più profonda) e della temporanea, poi rinomina con `RENAME_NOREPLACE` (una cartella comparsa nel
+  frattempo non si sostituisce) e fsync di `releases/`. Con un errore o un rifiuto prima della rinomina la temporanea si
+  toglie. Se fallisce solo l'fsync di `releases/` dopo la rinomina, l'errore avvolge **`ErrInstallataSenzaFsync`**: la
+  versione c'è per intero ma potrebbe sparire con un blackout, e la 211b non deve scambiare `current` verso di lei.
+  Niente chown: l'aiutante della 211b gira da root, quindi i file nascono già root:root. I rifiuti sono
+  `*pacchetto.Rifiuto`; disco pieno, stato illeggibile e simili sono errori comuni.
+- **Fiducia fra 211c e 211b.** L'aiutante root (211b) non si fida di niente che arrivi dalla 211c (cartella, versione,
+  risultato): rifà da root `pacchetto.VerificaConChiaviDelProgramma` sulla cartella e passa a `Installa` il risultato
+  di quella verifica, con la versione del suo programma e il suo file di stato (`Installa` rifà `Ammissibile`).
+- **`PulisciTemporanee(radice)`** toglie le temporanee rimaste dopo un SIGKILL o un blackout: in `releases/` solo i nomi
+  esatti `<versione>.tmp-<cifre>`, nella radice solo `.current.tmp-<16 cifre esadecimali>`; un collegamento con quei
+  nomi si toglie lui, mai quello a cui punta. Solo quando nessun `Installa` o `Scambia` è in corso.
+- **`Scambia(radice, versione)`**: collegamento temporaneo `.current.tmp-<casuale>` nella radice che prende il posto di
+  `current` in modo atomico, poi fsync della radice. Senza `current` la rinomina è `RENAME_NOREPLACE`; con `current` i
+  due nomi si scambiano con `RENAME_EXCHANGE` e, se quello uscito non è un collegamento simbolico (un file o una
+  cartella messi lì nel frattempo), si riscambia e si rifiuta: un `current` che non è un collegamento non si
+  sostituisce mai. Rifiuta anche una versione scritta male, `releases/` che non è una cartella (o è un collegamento),
+  `releases/<v>` che non c'è o non è una cartella (anche un collegamento a una cartella), un `current` che non è un
+  collegamento simbolico (non si tocca, va spostato a mano). Non guarda se la versione è più nuova (serve anche al ritorno della 212). **`Corrente(radice)`**
+  dà la versione di `current`; `ErrNessunaCorrente` se manca, un errore se non è un collegamento o non punta
+  esattamente a `releases/<versione>`.
+- **Stato** (`LeggiStato`, `AggiornaMassimo`, `RegistraScambio`; la scrittura dello stato intero non è esportata): JSON formato 1, sempre con tutti i campi,
+  `{"formato":1,"massimo":"1.3.0","ultimo_scambio":{"esito":"riuscito","da":"1.2.0","a":"1.3.0","quando":"…RFC 3339…","messaggio":""}}`;
+  `massimo` è "" o una versione, `esito` è "", `riuscito` o `fallito` (con "" gli altri campi sono vuoti). Letto stretto
+  come il giornale e il manifest (`encoding/json/v2`): vuoto, `null`, campi sconosciuti, ripetuti, con maiuscole
+  diverse, mancanti o `null`, dati dopo, UTF-8 non valido, più di 64 KiB, valori non validi, non un file normale →
+  `ErrStatoIlleggibile`; un file che non si apre per i permessi è un errore comune. File assente: stato vuoto, nessun
+  errore. Scrittura con temporaneo 0644 (qualunque sia la umask), fsync, rinomina, fsync della cartella; ogni
+  scrittura rilegge lo stato su disco e tiene il massimo più alto, quindi **il massimo non scende mai**, qualunque cosa
+  passi chi chiama. `AggiornaMassimo` alza il massimo solo con una versione più alta e con una uguale o più vecchia non
+  scrive niente; `RegistraScambio(file, Scambio)` cambia solo l'esito dell'ultimo scambio. Senza lucchetto (l'aiutante
+  gira una volta alla volta).
+- **`Ammissibile(programma, massimo, manifest)`**: versioni valide (programma `sviluppo` rifiutato) e canale del
+  manifest coerente con la sua versione; poi il canale: finché la 213 non porta il canale della macchina, un programma
+  stabile accetta solo pacchetti stabili, un programma beta entrambi; poi il pacchetto deve essere strettamente più
+  nuovo del programma e del massimo mai installato (così una versione tolta con il ritorno non si reinstalla: serve
+  una versione nuova); infine `bin/gestrip` con `eseguibile: true`.
+- **`FuoriOrario(adesso, Regola)`**: funzione pura, l'orario arriva da fuori. `Regola` ha i giorni d'apertura
+  (indicizzati da `time.Weekday`, come D-17) e una o più `Fascia{Da, A}` (dalla mezzanotte, ora di `clock.Roma`, da
+  compreso ad escluso, minuti interi, `A` = 24h per «fino a mezzanotte», `Da > A` attraversa la mezzanotte e vale per
+  il giorno in cui comincia). Un giorno chiuso non ha fasce sue, ma la coda notturna del giorno prima vale anche lì:
+  nella coda il negozio conta come aperto (scelta prudente, confermata dal coordinatore il 18/12/2026 e aggiunta alla D-214: il lato sicuro vince sul «giorno chiuso tutto il giorno»; si riguarda con la regola vera dell'orario). Si guarda l'orologio di Roma: le ore che a marzo non
+  esistono non ci sono, quelle che a ottobre si ripetono valgono due volte. Regola non valida (nessun giorno, nessuna
+  fascia, fascia vuota o fuori dalla giornata) o istante zero: mai fuori orario. **Nessuna regola predefinita** nel
+  codice: la decide Stefano, arriva con la 211c.
+- **Resta alla 211b:** l'unità systemd (path + oneshot root) che usa il binario vecchio, la verifica rifatta da root,
+  `PulisciTemporanee`, `Installa`, `AggiornaMassimo`, `Scambia`, `RegistraScambio`. **Alla 211c:** il comando `gestrip aggiorna` (verifica,
+  `Ammissibile` con il massimo letto dallo stato, `FuoriOrario` con la regola vera, giornale della 210, backup,
+  eccezione di `serve`).
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.
