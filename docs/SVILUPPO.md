@@ -6835,7 +6835,7 @@ su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); 
   **`MassimoInstallato(radice, fileStato)`**, il più alto fra il massimo dello stato e le versioni presenti in
   `releases/` (solo i nomi che sono esattamente una versione). Così uno stato perso non rende installabile una versione
   tolta dal ritorno, e una versione già in `releases/` si rifiuta come «non più nuova». Poi lo spazio libero
-  (`f_bavail × f_frsize`) deve bastare per i file più `MargineSpazio` (64 MiB) e gli inode liberi per file, cartelle,
+  (`f_bavail × f_frsize`, `f_bsize` se `f_frsize` è 0: `disco.Spazio`, dalla 222) deve bastare per i file più `MargineSpazio` (64 MiB) e gli inode liberi per file, cartelle,
   la temporanea e `MargineInode` (64; un file system senza tetto di inode, come btrfs, non si controlla). Poi copia in
   `releases/<v>.tmp-<cifre>`: cartella del pacchetto aperta come nella 208 (non un collegamento, `os.Root`,
   `os.SameFile`), ogni file aperto con `O_NOFOLLOW|O_NONBLOCK` solo se è lo stesso file normale visto da `Lstat`,
@@ -7017,6 +7017,37 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   le due facce, `-ascolto-non-locale`, intervallo iniettato senza porte possibili, porta vuota, indirizzo non
   scomponibile, porte dei sidecar, rifiuto prima del volume cifrato, del database e delle facce, `/proc` finto sotto
   la radice, ripiego e `/proc` vero) e `porte_serve_linux_test.go` (sidecar del file in `serve`).
+
+## Disco in comune (slice 222, D-219)
+
+- **Perché:** backup, import, modelli e aggiorna avevano ciascuno la sua copia delle stesse chiamate al file system.
+  Primo taglio della pulizia: le copie uguali vanno in `internal/disco`, **senza cambiare comportamento** (unica
+  eccezione approvata: aggiorna ora ripiega su `f_bsize` se `f_frsize` è 0, come gli altri).
+- **Cosa c'è in `disco`** (solo Linux; `disco_altri.go` rifiuta tutto, ma fuori da Linux nessuno lo chiama):
+  `SpazioLibero(dir)` (byte liberi: `Bavail × Frsize`, `Bsize` se `Frsize` è 0); `Spazio(dir)` (gli stessi byte più
+  gli inode liberi, `math.MaxUint64` se `f_files` è 0, come btrfs); `BloccaCartella(p)` (apre la cartella con
+  `O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`, flock `LOCK_EX|LOCK_NB`, la richiude se il lucchetto non si prende; occupato →
+  `disco.ErrOccupata`; errore dell'apertura com'è, `*os.PathError`; altro errore del flock avvolto in modo che
+  risponda a `disco.ErrLucchetto` con il testo dell'errore di sistema); `RinominaSenzaSovrascrivere(da,
+  a)` (renameat2 `RENAME_NOREPLACE`, **senza ripiego**, errore `*os.LinkError`).
+- **Chi lo usa:** con involucri di una riga che tengono nomi, agganci dei test ed errori di ogni pacchetto:
+  `spazioLiberoDi` di backup, importer e modelli; `spazioDisponibile` di aggiorna (`disco.Spazio`); `bloccaCartella`
+  di backup (occupato → `ErrDestinazioneOccupata`, `disco.ErrLucchetto` con il prefisso «backup: lucchetto
+  della destinazione», l'apertura com'è; un errore del flock diverso da «occupata» non si provoca nei test) e di modelli (`ErrOccupata`); `rinominaSenzaSovrascrivere` di importer; `rinominaNoReplace` di
+  aggiorna (toglie l'`*os.LinkError` e traduce ENOTEMPTY in EEXIST, come prima; con `RENAME_NOREPLACE` ENOTEMPTY non
+  arriva, la traduzione è solo difensiva). Le variabili d'aggancio
+  (`spazioLibero`, `rinominaSenzaSostituire`, `Scaricatore.SpazioLibero`) restano nei pacchetti.
+- **Cosa resta fuori e perché:** la rinomina del backup (ripiego link+unlink della nota 6c, con gli agganci
+  `renameat2`/`linkat` dei test) e quella di modelli (ripiego più povero) → **222b**, che deciderà una variante con
+  ripiego in comune; `bloccaFile` del backup (lucchetto su un file, non su una cartella); `tools/pacchetto` (strumento a
+  parte, con le sue copie); tutte le copie di `sincronizzaCartella`; `tools/banco`. I `sistema_altri.go` dei pacchetti
+  restano com'erano: le differenze fuori da Linux sono volute (il backup rifiuta, modelli apre senza lucchetto).
+- **Test:** `internal/disco/disco_linux_test.go` (errore del flock iniettato con la variabile `flock` → `ErrLucchetto`, byte con `Frsize` e ripiego su `Bsize` su uno statfs finto, inode
+  senza tetto, spazio su una cartella vera e su un percorso inesistente, lucchetto preso due volte → `ErrOccupata`
+  senza aspettare e senza descrittori lasciati aperti, lucchetto rifiutato attraverso un collegamento simbolico,
+  file normale → ENOTDIR, `ErrLucchetto` solo per il flock, rinomina su un file e su una cartella vuota →
+  `fs.ErrExist`, rinomina riuscita); `internal/backup/lucchetto_disco_linux_test.go` e
+  `internal/aggiorna/rinomina_disco_linux_test.go` (errno nudo EEXIST e ENOENT). I test di prima non cambiano.
 
 ## Regole del repository pubblico
 

@@ -6,21 +6,13 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/L0cutus/gestrip/internal/disco"
 )
 
-// spazioLiberoDi dà i byte liberi per l'utente nella cartella: Bavail × Frsize di statfs (Bsize se
-// Frsize è 0), come l'import e il backup.
-func spazioLiberoDi(dir string) (uint64, error) {
-	var s unix.Statfs_t
-	if err := unix.Statfs(dir, &s); err != nil {
-		return 0, err
-	}
-	blocco := uint64(s.Frsize)
-	if blocco == 0 {
-		blocco = uint64(s.Bsize)
-	}
-	return s.Bavail * blocco, nil
-}
+// spazioLiberoDi dà i byte liberi per l'utente nella cartella (disco.SpazioLibero: Bavail × Frsize di
+// statfs, Bsize se Frsize è 0), come l'import e il backup.
+func spazioLiberoDi(dir string) (uint64, error) { return disco.SpazioLibero(dir) }
 
 // rinominaSenzaSovrascrivere dà a da il nome a solo se a non c'è (renameat2 con RENAME_NOREPLACE,
 // in un colpo solo): un nome che c'è già dà un errore con fs.ErrExist e resta com'è. Dove il file
@@ -48,26 +40,13 @@ func apriSenzaCollegamenti(p string, flag int, perm os.FileMode) (*os.File, erro
 
 // bloccaCartella prende il flock esclusivo della cartella senza aspettare: un altro scaricamento
 // nella stessa cartella lo tiene (ErrOccupata). Il kernel lo toglie se il processo muore.
+// L'apertura e il lucchetto sono quelli di disco.BloccaCartella.
 func bloccaCartella(p string) (*os.File, error) {
-	f, err := os.OpenFile(p, os.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return nil, err
+	f, err := disco.BloccaCartella(p)
+	if errors.Is(err, disco.ErrOccupata) {
+		return nil, ErrOccupata
 	}
-	rc, err := f.SyscallConn()
-	if err == nil {
-		var errF error
-		if err = rc.Control(func(fd uintptr) { errF = unix.Flock(int(fd), unix.LOCK_EX|unix.LOCK_NB) }); err == nil {
-			err = errF
-		}
-	}
-	if err != nil {
-		_ = f.Close() // lucchetto mai preso: niente da perdere
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, ErrOccupata
-		}
-		return nil, err
-	}
-	return f, nil
+	return f, err
 }
 
 // proprietario dà l'utente che possiede il file.

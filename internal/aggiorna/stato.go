@@ -210,15 +210,15 @@ func scriviStato(file string, s Stato) (err error) {
 	if p := s.problema(); p != "" {
 		return fmt.Errorf("aggiorna: stato da scrivere non valido: %s", p)
 	}
-	disco, _, err := LeggiStato(file)
+	suDisco, _, err := LeggiStato(file)
 	if err != nil {
 		return err
 	}
-	if disco.Massimo != "" {
-		vd, _ := analizzaNome(disco.Massimo) // già controllati
+	if suDisco.Massimo != "" {
+		vd, _ := analizzaNome(suDisco.Massimo) // già controllati
 		vs, _ := analizzaNome(s.Massimo)
 		if s.Massimo == "" || vd.Confronta(vs) > 0 {
-			s.Massimo = disco.Massimo
+			s.Massimo = suDisco.Massimo
 		}
 	}
 	d := statoSuDisco{Formato: FormatoStato, Massimo: s.Massimo, UltimoScambio: scambioSuDisco{

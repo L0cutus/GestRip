@@ -123,8 +123,8 @@ func cartellaDi(cosa, p string) (string, error) {
 // margineSpazio è il margine di spazio libero oltre alle copie (OPS-07, Stefano 31/10/2026).
 const margineSpazio = 1 << 30
 
-// spazioLibero dà i byte liberi per l'utente nella cartella (statfs: Bavail × Bsize). Una
-// variabile per i test.
+// spazioLibero dà i byte liberi per l'utente nella cartella (statfs: Bavail × Frsize, Bsize se
+// Frsize è 0). Una variabile per i test.
 var spazioLibero = spazioLiberoDi
 
 // controllaSpazio rifiuta l'import prima di copiare se nella cartella della destinazione non ci

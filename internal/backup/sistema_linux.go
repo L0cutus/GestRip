@@ -9,21 +9,13 @@ import (
 	"syscall"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/L0cutus/gestrip/internal/disco"
 )
 
-// spazioLiberoDi dà i byte liberi per l'utente nella cartella: Bavail × Frsize di statfs, come
-// spazioLiberoDi dell'import (Bsize se Frsize è 0).
-func spazioLiberoDi(dir string) (uint64, error) {
-	var s unix.Statfs_t
-	if err := unix.Statfs(dir, &s); err != nil {
-		return 0, err
-	}
-	blocco := uint64(s.Frsize)
-	if blocco == 0 {
-		blocco = uint64(s.Bsize)
-	}
-	return s.Bavail * blocco, nil
-}
+// spazioLiberoDi dà i byte liberi per l'utente nella cartella (disco.SpazioLibero: Bavail × Frsize, Bsize se
+// Frsize è 0).
+func spazioLiberoDi(dir string) (uint64, error) { return disco.SpazioLibero(dir) }
 
 // apriSenzaCollegamenti apre p in lettura; un collegamento simbolico è un errore (O_NOFOLLOW): il
 // tar non copia mai un file fuori dalle cartelle dei dati.
@@ -119,26 +111,19 @@ func (sistemaVero) scrivibile(p string) error {
 
 // bloccaCartella apre la cartella e ne prende il flock esclusivo senza aspettare: un altro backup che
 // scrive nella stessa cartella (o la ruota) lo tiene. Il kernel lo toglie se il processo muore.
+// L'apertura e il lucchetto sono quelli di disco.BloccaCartella; un errore dell'apertura torna com'è, uno del
+// lucchetto (disco.ErrLucchetto) con il prefisso del backup.
 func bloccaCartella(p string) (*os.File, error) {
-	f, err := os.OpenFile(p, os.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return nil, err
-	}
-	rc, err := f.SyscallConn()
-	if err == nil {
-		var errF error
-		if err = rc.Control(func(fd uintptr) { errF = unix.Flock(int(fd), unix.LOCK_EX|unix.LOCK_NB) }); err == nil {
-			err = errF
-		}
-	}
-	if err != nil {
-		_ = f.Close() // mai bloccata: niente da perdere
-		if errors.Is(err, unix.EWOULDBLOCK) {
-			return nil, ErrDestinazioneOccupata
-		}
+	f, err := disco.BloccaCartella(p)
+	switch {
+	case err == nil:
+		return f, nil
+	case errors.Is(err, disco.ErrOccupata):
+		return nil, ErrDestinazioneOccupata
+	case errors.Is(err, disco.ErrLucchetto):
 		return nil, fmt.Errorf("backup: lucchetto della destinazione: %w", err)
 	}
-	return f, nil
+	return nil, err
 }
 
 // bloccaFile apre (o crea, 0600, mai attraverso un collegamento) il file del lucchetto dei backup e ne
