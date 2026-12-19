@@ -2,7 +2,9 @@ package modelli
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -17,20 +19,46 @@ func spazioLiberoDi(dir string) (uint64, error) { return disco.SpazioLibero(dir)
 // rinominaSenzaSovrascrivere dà a da il nome a solo se a non c'è (renameat2 con RENAME_NOREPLACE,
 // in un colpo solo): un nome che c'è già dà un errore con fs.ErrExist e resta com'è. Dove il file
 // system non lo sa fare (EINVAL, ENOSYS) si ripiega su link(2) e poi unlink, che non sovrascrive mai
-// nemmeno lui.
+// nemmeno lui: è disco.RinominaConRipiego (slice 222b), lo stesso del backup, con le variabili renameat2 e
+// linkat di questo pacchetto; linkat si ripete su EINTR, come faceva os.Link. Se link non è supportato (EPERM
+// di vfat ed exFAT, EOPNOTSUPP, ENOSYS di FUSE e rete) ErrRinominaNonSupportata con le due cause; un altro
+// errore di link (ENOSPC, EROFS, EACCES, EIO…) torna come *os.LinkError «link», come prima. Se il .parziale
+// non si toglie dopo il link (il modello è già pubblicato) un errore che lo dice.
 func rinominaSenzaSovrascrivere(da, a string) error {
-	err := unix.Renameat2(unix.AT_FDCWD, da, unix.AT_FDCWD, a, unix.RENAME_NOREPLACE)
-	if err == nil {
-		return nil
+	err := disco.RinominaConRipiego(da, a, disco.Chiamate{Renameat2: renameat2, Linkat: linkatSenzaEINTR})
+	var ns *disco.ErroreRinominaNonSupportata
+	var vr *disco.ErroreNomeVecchioRimasto
+	switch {
+	case errors.As(err, &ns) && linkNonSupportato(ns.Collegamento):
+		return fmt.Errorf("%w (renameat2: %w; link: %w)", ErrRinominaNonSupportata, ns.Rinomina, ns.Collegamento)
+	case errors.As(err, &ns):
+		return &os.LinkError{Op: "link", Old: da, New: a, Err: ns.Collegamento}
+	case errors.As(err, &vr):
+		return fmt.Errorf("modelli: modello pubblicato con un collegamento, ma %s non si toglie: %w", filepath.Base(da), vr.Err)
 	}
-	if !errors.Is(err, unix.EINVAL) && !errors.Is(err, unix.ENOSYS) {
-		return &os.LinkError{Op: "rename", Old: da, New: a, Err: err}
-	}
-	if err := os.Link(da, a); err != nil {
-		return err
-	}
-	return os.Remove(da)
+	return err
 }
+
+// linkNonSupportato dice se l'errore di link è quello di un file system che i collegamenti non li sa fare.
+func linkNonSupportato(err error) bool {
+	return errors.Is(err, unix.EPERM) || errors.Is(err, unix.EOPNOTSUPP) || errors.Is(err, unix.ENOSYS)
+}
+
+// linkatSenzaEINTR è linkat ripetuta finché il kernel risponde EINTR.
+func linkatSenzaEINTR(olddirfd int, oldpath string, newdirfd int, newpath string, flags int) error {
+	for {
+		if err := linkat(olddirfd, oldpath, newdirfd, newpath, flags); !errors.Is(err, unix.EINTR) {
+			return err
+		}
+	}
+}
+
+// renameat2 e linkat sono le chiamate di sistema; variabili per i test (un file system senza renameat2 non si
+// provoca altrimenti).
+var (
+	renameat2 = unix.Renameat2
+	linkat    = unix.Linkat
+)
 
 // apriSenzaCollegamenti apre p con i flag dati; un collegamento simbolico come ultimo pezzo del
 // percorso è un errore (O_NOFOLLOW).

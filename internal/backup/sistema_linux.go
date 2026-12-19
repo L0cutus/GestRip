@@ -33,27 +33,21 @@ func apriSenzaCollegamenti(p string) (*os.File, error) {
 // più lo toglie la pulizia della chiavetta. Un file system che non sa fare né l'una né l'altra cosa (FAT
 // senza collegamenti, per esempio sotto FUSE) dà ErrRinominaNonSupportata con un messaggio che lo dice:
 // il backup fallisce invece di rischiare una rinomina che sovrascrive.
+//
+// La logica è quella di disco.RinominaConRipiego (slice 222b), con le variabili renameat2 e linkat di questo
+// pacchetto; gli errori di disco si traducono in quelli del backup, con i testi di sempre.
 func rinominaSenzaSovrascrivere(da, a string) error {
-	err := renameat2(unix.AT_FDCWD, da, unix.AT_FDCWD, a, unix.RENAME_NOREPLACE)
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, unix.EINVAL) && !errors.Is(err, unix.ENOSYS) {
-		return &os.LinkError{Op: "rename", Old: da, New: a, Err: err}
-	}
-	errLink := linkat(unix.AT_FDCWD, da, unix.AT_FDCWD, a, 0)
+	err := disco.RinominaConRipiego(da, a, disco.Chiamate{Renameat2: renameat2, Linkat: linkat})
+	var ns *disco.ErroreRinominaNonSupportata
+	var vr *disco.ErroreNomeVecchioRimasto
 	switch {
-	case errLink == nil:
-	case errors.Is(errLink, unix.EEXIST):
-		return &os.LinkError{Op: "link", Old: da, New: a, Err: errLink} // fs.ErrExist
-	default:
-		return fmt.Errorf("%w (renameat2: %w; link: %w)", ErrRinominaNonSupportata, err, errLink)
-	}
-	if err := os.Remove(da); err != nil {
+	case errors.As(err, &ns):
+		return fmt.Errorf("%w (renameat2: %w; link: %w)", ErrRinominaNonSupportata, ns.Rinomina, ns.Collegamento)
+	case errors.As(err, &vr):
 		// L'archivio c'è con il nome giusto; il vecchio nome resta: lo toglie la pulizia dei .pending.
-		return fmt.Errorf("backup: archivio pubblicato con un collegamento, ma %s non si toglie: %w", filepath.Base(da), err)
+		return fmt.Errorf("backup: archivio pubblicato con un collegamento, ma %s non si toglie: %w", filepath.Base(da), vr.Err)
 	}
-	return nil
+	return err
 }
 
 // renameat2 e linkat sono le chiamate di sistema; variabili per i test (nota 6c: EINVAL di FUSE e CIFS).

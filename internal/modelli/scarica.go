@@ -38,6 +38,11 @@ var (
 	ErrCartella = errors.New("modelli: cartella dei modelli non valida")
 	// ErrInattivo: il server non ha mandato niente per Inattivita.
 	ErrInattivo = errors.New("modelli: il server non manda dati da troppo tempo")
+	// ErrRinominaNonSupportata: il file system della cartella non sa rinominare senza sovrascrivere né fare
+	// collegamenti (slice 222b); lo scaricamento non pubblica invece di rischiare.
+	ErrRinominaNonSupportata = errors.New("modelli: il file system della cartella dei modelli non sa rinominare un " +
+		"file senza rischiare di sovrascriverne un altro (renameat2 RENAME_NOREPLACE e link non supportati, per " +
+		"esempio una condivisione di rete o un file system FUSE): sposta la cartella dei modelli su un disco locale")
 )
 
 // Valori di default di Nuovo.

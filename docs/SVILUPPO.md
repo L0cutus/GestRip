@@ -6376,12 +6376,13 @@ del Go (giro 200a). `TestCoperturaD205`, `TestDifferenzaConIlTipoDelGo`. La rego
      (Ctrl-C, SIGTERM) → `*Interrotto` subito;
   6. **rinvii** solo verso `https` senza credenziali, al più 9: la richiesta dopo il decimo rinvio non parte (`ErrRinvio`, senza altri tentativi): il Range passa;
   7. a file intero **SHA-256 ricalcolato dal disco**: diverso → il .parziale si toglie, `ErrImpronta`; uguale → fsync,
-     rinomina che non sovrascrive (renameat2 `RENAME_NOREPLACE`, ripiego link+unlink come il backup), **poi** 0400 e fsync
-     sul descrittore ancora aperto, fsync della cartella. Fino alla rinomina il .parziale resta 0600: dopo un blackout, o
-     se il file finale è comparso nel frattempo (`ErrFinaleDiverso`, «spostato o tolto l'altro, rilancia»), il giro dopo
-     lo riverifica e lo pubblica senza rete. Un blackout fra la rinomina e il chmod lascia il modello 0600, buono lo
-     stesso (`Verifica` non guarda i permessi). Un .parziale vuoto lasciato da un errore si toglie. `Verifica` apre il
-     file con `O_NONBLOCK` (una FIFO comparsa fra lo stat e l'apertura non lo blocca).
+     rinomina che non sovrascrive (renameat2 `RENAME_NOREPLACE`, ripiego link+unlink come il backup:
+     `disco.RinominaConRipiego` dalla 222b), **poi** 0400 e fsync sul descrittore ancora aperto, fsync della
+     cartella. Fino alla rinomina il .parziale resta 0600: dopo un blackout, o se il file finale è comparso nel
+     frattempo (`ErrFinaleDiverso`, «spostato o tolto l'altro, rilancia»), il giro dopo lo riverifica e lo
+     pubblica senza rete. Un blackout fra la rinomina e il chmod lascia il modello 0600, buono lo stesso (`Verifica`
+     non guarda i permessi). Un .parziale vuoto lasciato da un errore si toglie. `Verifica` apre il file con
+     `O_NONBLOCK` (una FIFO comparsa fra lo stat e l'apertura non lo blocca).
 - **Permessi:** come i media (file 0400, cartella 0700). Sull'apparecchio la cartella la crea l'installer (T5.4) per
   l'utente del servizio, che è anche quello che avvia i sidecar.
 - **Test:** `internal/modelli/catalogo_test.go` (catalogo del repo, voci malformate una per una) e
@@ -7029,7 +7030,8 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   `O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`, flock `LOCK_EX|LOCK_NB`, la richiude se il lucchetto non si prende; occupato →
   `disco.ErrOccupata`; errore dell'apertura com'è, `*os.PathError`; altro errore del flock avvolto in modo che
   risponda a `disco.ErrLucchetto` con il testo dell'errore di sistema); `RinominaSenzaSovrascrivere(da,
-  a)` (renameat2 `RENAME_NOREPLACE`, **senza ripiego**, errore `*os.LinkError`).
+  a)` (renameat2 `RENAME_NOREPLACE`, **senza ripiego**, errore `*os.LinkError`); dalla **222b**
+  `RinominaConRipiego(da, a, c Chiamate)` (vedi sotto, «Secondo taglio»).
 - **Chi lo usa:** con involucri di una riga che tengono nomi, agganci dei test ed errori di ogni pacchetto:
   `spazioLiberoDi` di backup, importer e modelli; `spazioDisponibile` di aggiorna (`disco.Spazio`); `bloccaCartella`
   di backup (occupato → `ErrDestinazioneOccupata`, `disco.ErrLucchetto` con il prefisso «backup: lucchetto
@@ -7037,9 +7039,7 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   aggiorna (toglie l'`*os.LinkError` e traduce ENOTEMPTY in EEXIST, come prima; con `RENAME_NOREPLACE` ENOTEMPTY non
   arriva, la traduzione è solo difensiva). Le variabili d'aggancio
   (`spazioLibero`, `rinominaSenzaSostituire`, `Scaricatore.SpazioLibero`) restano nei pacchetti.
-- **Cosa resta fuori e perché:** la rinomina del backup (ripiego link+unlink della nota 6c, con gli agganci
-  `renameat2`/`linkat` dei test) e quella di modelli (ripiego più povero) → **222b**, che deciderà una variante con
-  ripiego in comune; `bloccaFile` del backup (lucchetto su un file, non su una cartella); `tools/pacchetto` (strumento a
+- **Cosa resta fuori e perché:** `bloccaFile` del backup (lucchetto su un file, non su una cartella); `tools/pacchetto` (strumento a
   parte, con le sue copie); tutte le copie di `sincronizzaCartella`; `tools/banco`. I `sistema_altri.go` dei pacchetti
   restano com'erano: le differenze fuori da Linux sono volute (il backup rifiuta, modelli apre senza lucchetto).
 - **Test:** `internal/disco/disco_linux_test.go` (errore del flock iniettato con la variabile `flock` → `ErrLucchetto`, byte con `Frsize` e ripiego su `Bsize` su uno statfs finto, inode
@@ -7048,6 +7048,30 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   file normale → ENOTDIR, `ErrLucchetto` solo per il flock, rinomina su un file e su una cartella vuota →
   `fs.ErrExist`, rinomina riuscita); `internal/backup/lucchetto_disco_linux_test.go` e
   `internal/aggiorna/rinomina_disco_linux_test.go` (errno nudo EEXIST e ENOENT). I test di prima non cambiano.
+- **Secondo taglio (slice 222b, D-219): la rinomina con ripiego.** `disco.RinominaConRipiego(da, a, c)` è la logica
+  della nota 6c del backup: renameat2 `RENAME_NOREPLACE`; un errore diverso da EINVAL ed ENOSYS → `*os.LinkError`
+  «rename» (link non si tenta); con EINVAL o ENOSYS `link` e poi `os.Remove(da)`. Link su un nome che c'è →
+  `*os.LinkError` «link» con `fs.ErrExist`; link con un altro errore → `*disco.ErroreRinominaNonSupportata`
+  (risponde a `disco.ErrRinominaNonSupportata`, porta le due cause); vecchio nome che non si toglie →
+  `*disco.ErroreNomeVecchioRimasto` (`disco.ErrNomeVecchioRimasto`, con la causa). `c Chiamate` porta
+  `Renameat2` e `Linkat` con la firma di `x/sys/unix` (`unix.Renameat2`, `unix.Linkat`): i pacchetti passano le
+  **loro** variabili `renameat2`/`linkat`, che i test sostituiscono. Link senza `AT_SYMLINK_FOLLOW` (un `da`
+  collegamento simbolico si collega lui, come con renameat2); `disco` non ripete `Linkat` su EINTR. Fuori da Linux
+  rifiuta, come il resto di `disco`.
+  - **Backup:** `rinominaSenzaSovrascrivere` è un involucro che traduce gli errori di `disco` nei suoi, con i
+    testi di prima parola per parola (`ErrRinominaNonSupportata` del backup con «(renameat2: …; link: …)», «backup:
+    archivio pubblicato con un collegamento, ma … non si toglie: …»); nessun test di prima cambia. Come prima, ogni
+    errore di link diverso da EEXIST è `ErrRinominaNonSupportata` e linkat non si ripete su EINTR.
+  - **Modelli:** ora fa davvero il ripiego «come il backup» (prima `os.Link` + `os.Remove` senza errori suoi);
+    l'involucro ripete linkat su EINTR, come faceva `os.Link`. Cambiano solo due messaggi, e solo su un file system
+    senza renameat2: link non supportato (EPERM di vfat ed exFAT, EOPNOTSUPP, ENOSYS di FUSE e rete) →
+    `modelli.ErrRinominaNonSupportata` («…: sposta la cartella dei modelli su un disco locale (renameat2: …; link:
+    …)»); `.parziale` che non si toglie dopo il link → «modelli: modello pubblicato con un collegamento, ma
+    <nome>.parziale non si toglie: …», sempre un errore come prima. Gli altri errori di link (ENOSPC, EDQUOT,
+    EROFS, EACCES, ENOENT, EIO…) restano l'`*os.LinkError` «link» di prima; link su un nome che c'è: invariato
+    (`ErrFinaleDiverso`). La mutazione S30 della 202 ora si uccide (agganci `renameat2`/`linkat` di modelli).
+  - **Test:** `internal/disco/rinomina_linux_test.go`, `internal/backup/rinomina_disco_linux_test.go`,
+    `internal/modelli/rinomina_ripiego_linux_test.go`.
 
 ## Regole del repository pubblico
 
