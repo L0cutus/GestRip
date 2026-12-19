@@ -48,6 +48,14 @@ Perché ogni riga del servizio:
   `systemctl reset-failed`. La 211c deve avere un tempo massimo d'attesa dell'esito.
 - **Vincolo per la T5.4**: il `TimeoutStartSec` di `gestrip.service` deve stare sotto il `TempoAvvio` dell'aiutante
   (15 minuti, `internal/scambio`).
+- **Vincolo per la T5.4 (porte, slice 221, D-218)**: `tailscale serve` punta a `http://127.0.0.1:27101` (faccia
+  interna) e `tailscale funnel` a `http://127.0.0.1:27102` (faccia pubblica), le porte di default di `serve`. Stanno
+  fuori dall'intervallo effimero di Linux (32768-60999), come i sidecar (27301 estrazione e 27302 trascrizione negli
+  esempi; 27303 è di `-candidato`, 27304 del programma BERT della 220); `serve` rifiuta all'avvio una faccia dentro
+  l'intervallo letto da `/proc/sys/net/ipv4/ip_local_port_range`, quindi un intervallo che copre tutto (1024-65535)
+  blocca ogni avvio finché non si restringe. La salute che aspetta l'aiutante è
+  `127.0.0.1:27101` fissa (`scambio.IndirizzoSalute`): se la riga `ExecStart` cambia `-interna`, cambia anche la
+  costante.
 
 Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c) e `/var/lib/gestrip/scambio` (dell'utente
 del servizio, 0700) le crea l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.

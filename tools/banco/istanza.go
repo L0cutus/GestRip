@@ -354,7 +354,7 @@ func cmdSu(args []string) error {
 	// -ascolto-non-locale (anche questo con l'avviso). I lavori automatici non partono da soli
 	// (-senza-lavori-automatici, slice 094): le righe di esecuzioni_lavori non devono dipendere dall'ora del giro.
 	a = append(a, immagineBase, "/gestrip", "serve", "-db", "/data/gestrip.db",
-		"-interna", "0.0.0.0:47101", "-pubblica", "0.0.0.0:47102", "-senza-volume-cifrato", "-ascolto-non-locale",
+		"-interna", "0.0.0.0:27101", "-pubblica", "0.0.0.0:27102", "-senza-volume-cifrato", "-ascolto-non-locale",
 		"-comandi-stampa", cartellaStampaFinta, opzioneSenzaLavori)
 	if err := run(a...); err != nil {
 		return err
@@ -810,7 +810,7 @@ func caddyfile(n nomi) string {
 
 // sitoGo è il sito di Caddy di un Go: le sue due facce dietro lo stesso indirizzo.
 func sitoGo(indirizzo, gox string) string {
-	return fmt.Sprintf("%s {\n    tls internal\n    @pubblica path %s\n    handle @pubblica {\n        reverse_proxy %s:47102\n    }\n    handle {\n        reverse_proxy %s:47101\n    }\n}\n",
+	return fmt.Sprintf("%s {\n    tls internal\n    @pubblica path %s\n    handle @pubblica {\n        reverse_proxy %s:27102\n    }\n    handle {\n        reverse_proxy %s:27101\n    }\n}\n",
 		indirizzo, strings.Join(percorsiPubblici, " "), gox, gox)
 }
 

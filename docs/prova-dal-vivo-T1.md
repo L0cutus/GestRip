@@ -12,8 +12,9 @@ alla fine della slice 017.
 - Una cartella dati su un volume LUKS. Se non c'è, `-senza-volume-cifrato`, e la prova del volume
   si fa a parte.
 - `/etc/gestrip/apparecchio.conf` con `indirizzo_interno = https://<nodo>.ts.net:8443`.
-- `tailscale serve --https=8443 http://127.0.0.1:47101` (faccia interna) e
-  `tailscale funnel --https=443 http://127.0.0.1:47102` (faccia pubblica).
+- `tailscale serve --https=8443 http://127.0.0.1:27101` (faccia interna) e
+  `tailscale funnel --https=443 http://127.0.0.1:27102` (faccia pubblica). Le porte sono quelle
+  di default di `serve` dalla slice 221 (prima 47101 e 47102, dentro l'intervallo effimero).
 - Un telefono nella tailnet, per la PWA e il login sulla 8443, e un telefono fuori dalla tailnet,
   per Funnel.
 
@@ -32,7 +33,7 @@ alla fine della slice 017.
    - un modulo dalla 443 verso la 8443 riceve 403.
 4. **HTTP in chiaro:**
    - `http://<nodo>.ts.net` e la 8443 in http non servono niente;
-   - `ss -ltnp` mostra solo 127.0.0.1:47101 e 47102, più tailscaled.
+   - `ss -ltnp` mostra solo 127.0.0.1:27101 e 27102, più tailscaled.
 5. **Registri:**
    - `journalctl -u tailscaled` durante una richiesta con un token: tailscaled non deve
      registrare il percorso (l'equivalente di «Caddy senza access log»);

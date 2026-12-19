@@ -2591,7 +2591,8 @@ Via del coordinatore del 17/11, tutto approvato:
 - **Corsa vera:** `TestSidecarVero` (`vero_linux_test.go`) parte solo con `GESTRIP_SIDECAR_VERO` e
   `GESTRIP_SIDECAR_VERO_PORTA` (dalla slice 203 sopra 1024 e sotto 32768, fuori dall'intervallo effimero di default come
   le porte dei sidecar; mai le porte di gestrip-switch e llm-switch): mai in `scripts/check` né in CI. Il comando, sotto
-  `systemd-run --user --scope` con limiti, è nella ricevuta 111 (con la porta di allora, sopra 47000: va cambiata).
+  `systemd-run --user --scope` con limiti, è nella ricevuta 111 (porta d'esempio 27391 dalla slice 221; la ricevuta dice
+  perché allora era 47391).
 
 ## Ricetta fissa dell'estrazione (slice 203, D-206)
 
@@ -2651,8 +2652,8 @@ Via del coordinatore del 17/11, tutto approvato:
   32768-60999). Il messaggio dice l'intervallo e gli spazi liberi da 1024 a 65535 che non sono vuoti («scegline una fra
   1024 e 32767 o fra 61000 e 65535»); se non ce n'è nessuno, dice di allargare o spostare `ip_local_port_range`
   (revisione B1). Porte d'esempio: **27301** (estrazione) e **27302** (trascrizione), sopra 1024, sotto 32768, assenti da
-  `/etc/services` e diverse da quelle di GestRip. Le facce di `serve` (47101 e 47102) stanno nell'intervallo effimero di
-  default: non si cambiano qui (in lista del coordinatore).
+  `/etc/services` e diverse da quelle di GestRip. Le facce di `serve` stanno fuori dall'intervallo effimero dalla slice 221
+  (27101 e 27102, sotto).
 - **Test:** `internal/apparecchio/estrazione_test.go` (ricetta e argomenti esatti, righe mancanti, riga libera
   rifiutata, programma relativo/assente/cartella/non eseguibile/collegamento, nome fuori catalogo e catalogo vuoto,
   cartella dei modelli, porte effimere con l'intervallo iniettato e gli estremi del messaggio, lettura dell'intervallo,
@@ -6431,9 +6432,9 @@ solo qui. Chi le usa riceve un avviso «ATTENZIONE … mai sul PC del negozio» 
 - `-senza-volume-cifrato`: salta il controllo del volume cifrato. Per lo sviluppo su un disco in
   chiaro, per il banco (`tools/banco/istanza.go`) e per gli import di prova in tmpfs.
 - `-ascolto-non-locale`: lascia le facce ascoltare fuori da loopback. Serve al banco, dove Caddy
-  raggiunge il Go da un altro container (`0.0.0.0:47101`, `0.0.0.0:47102`). Senza l'opzione si
+  raggiunge il Go da un altro container (`0.0.0.0:27101`, `0.0.0.0:27102`). Senza l'opzione si
   accettano solo un IP scritto in 127.0.0.0/8 o `::1`, oppure `localhost` (nessun nome si
-  risolve; dopo l'apertura `serve` controlla anche l'indirizzo vero). La sola porta (`:47101`)
+  risolve; dopo l'apertura `serve` controlla anche l'indirizzo vero). La sola porta (`:27101`)
   vuol dire tutte le interfacce, quindi è rifiutata.
 
 - `-comandi-stampa <cartella assoluta>` (slice 046): la cartella di `lp`, `lpstat` e `lpoptions`
@@ -6903,7 +6904,7 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
 - **Percorsi fissi nel codice** (costanti di `internal/scambio`; i test li cambiano solo in una struttura non
   esportata, mai da opzioni, argomenti o ambiente; nessun argomento accettato, uscita 2): radice `/opt/gestrip`, stato
   `/var/lib/gestrip-scambio/stato.json`, lucchetto `/var/lib/gestrip-scambio/lucchetto`, richiesta
-  `/var/lib/gestrip/scambio/richiesta.json`. La salute è `http://127.0.0.1:47101/healthz`, la faccia interna di
+  `/var/lib/gestrip/scambio/richiesta.json`. La salute è `http://127.0.0.1:27101/healthz`, la faccia interna di
   default di `serve` (un test in `cmd/gestrip` le tiene uguali): l'indirizzo vero sta nella riga `ExecStart` di
   `gestrip.service`, che l'aiutante non legge; se la T5.4 lo cambia, si cambia anche la costante.
 - **Richiesta** (la scrive la 211c come utente del servizio), JSON formato 1 stretto, al più 4 KiB:
@@ -6986,6 +6987,36 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   l'installazione delle unità e delle cartelle (`/var/lib/gestrip-scambio` root 0755, `/var/lib/gestrip/scambio`
   dell'utente del servizio 0700), il `TimeoutStartSec` di `gestrip.service` sotto `TempoAvvio` e il nome dell'utente
   del servizio.
+
+## Porte di serve fuori dalle effimere (slice 221, D-218)
+
+- **Perché:** le vecchie porte di default, 47101 e 47102, stavano nell'intervallo effimero di Linux (di solito
+  32768-60999): mentre `serve` è fermo (riavvio, scambio della 211b) una connessione in uscita poteva prendersi la
+  porta e `serve` non ripartiva. È lo stesso rischio dei sidecar della 203.
+- **Cosa:** default **27101** (faccia interna, dietro `tailscale serve`) e **27102** (pubblica, dietro `tailscale
+  funnel`), costanti `portaInternaDiDefault` e `portaPubblicaDiDefault` in `cmd/gestrip/main.go`.
+  `scambio.IndirizzoSalute` è `127.0.0.1:27101` (`TestIndirizzoDellaSaluteDelloScambio` li tiene uguali).
+- **Rifiuto all'avvio** (non un avviso): `controllaPorteDelleFacce`, dopo il controllo dell'ascolto locale e prima
+  del volume cifrato, del database e delle facce; vale anche con `-ascolto-non-locale` (il banco). L'intervallo si
+  legge da `/proc/sys/net/ipv4/ip_local_port_range` sotto `radiceSistema` (`apparecchio.IntervalloEffimeroIn`;
+  32768-60999 se non si legge; `opzioniServe.effimere` lo sostituisce nei test). Il messaggio è quello dei sidecar
+  (`apparecchio.ControllaFuoriDalleEffimere`, usata anche dal candidato e dal controllo dei sidecar), con la faccia e
+  l'opzione davanti: «faccia interna (-interna 127.0.0.1:47101): la porta 47101 sta fra le porte effimere del sistema
+  (32768-60999), che il sistema dà alle connessioni in uscita: scegline una fra 1024 e 32767 o fra 61000 e 65535».
+  Un intervallo che copre tutto (1024-65535) blocca ogni avvio. Un nome di servizio si risolve con `net.LookupPort`;
+  un indirizzo che non si scompone lo rifiuta poi l'apertura (l'altra faccia si controlla lo stesso).
+- **Porta vuota e porta 0:** la porta vuota (`-interna 127.0.0.1:`) è rifiutata («manca la porta»): il sistema ne
+  sceglierebbe una effimera a caso. La porta 0 scritta passa, ma **serve solo ai test**: in negozio non va usata
+  (tailscale serve e funnel puntano a una porta fissa).
+- **Sidecar:** una faccia sulla porta di un sidecar del file dell'apparecchio (`conf.Sidecar`) è rifiutata con il
+  nome del sidecar (revisione della 221). La porta di `-candidato` non si confronta: gira in un altro comando.
+- **Banco:** dentro i container il Go ascolta su `0.0.0.0:27101` e `0.0.0.0:27102` e Caddy punta lì
+  (`tools/banco/istanza.go`, `gomanuale.go`, `gotelegram.go`); dall'host non cambia niente.
+- **T5.4:** il vincolo delle porte di `tailscale serve` e `funnel` è in `deploy/README.md`.
+- **Test:** `cmd/gestrip/porte_serve_test.go` (default fuori dall'intervallo, estremi 32767/32768/60999/61000 per
+  le due facce, `-ascolto-non-locale`, intervallo iniettato senza porte possibili, porta vuota, indirizzo non
+  scomponibile, porte dei sidecar, rifiuto prima del volume cifrato, del database e delle facce, `/proc` finto sotto
+  la radice, ripiego e `/proc` vero) e `porte_serve_linux_test.go` (sidecar del file in `serve`).
 
 ## Regole del repository pubblico
 

@@ -33,7 +33,12 @@ var IntervalloEffimeroDiDefault = Intervallo{Primo: 32768, Ultimo: 60999}
 const fileIntervalloEffimero = "/proc/sys/net/ipv4/ip_local_port_range"
 
 // IntervalloEffimero è l'intervallo delle porte effimere del sistema (IntervalloEffimeroDiDefault se non si legge).
-func IntervalloEffimero() Intervallo { return leggiIntervallo(fileIntervalloEffimero) }
+func IntervalloEffimero() Intervallo { return IntervalloEffimeroIn("/") }
+
+// IntervalloEffimeroIn è IntervalloEffimero con /proc sotto radice (la radice finta dei test di serve, slice 221).
+func IntervalloEffimeroIn(radice string) Intervallo {
+	return leggiIntervallo(filepath.Join(radice, fileIntervalloEffimero))
+}
 
 // leggiIntervallo legge «primo ultimo» dal file; un file che manca o sbagliato dà il default.
 func leggiIntervallo(p string) Intervallo {
@@ -78,6 +83,16 @@ func fuoriDalleEffimere(e Intervallo) string {
 			" (ip_local_port_range)"
 	}
 	return testa + "scegline una " + strings.Join(liberi, " o ")
+}
+
+// ControllaFuoriDalleEffimere rifiuta una porta dentro l'intervallo effimero e, estremi compresi, con lo stesso
+// messaggio dei sidecar della 203 (gli spazi liberi, o che non ce n'è nessuno). La porta 0 (il sistema ne sceglie una
+// libera, solo nei test) passa. Serve alle facce di serve (slice 221, D-218).
+func ControllaFuoriDalleEffimere(porta int, e Intervallo) error {
+	if porta != 0 && porta >= e.Primo && porta <= e.Ultimo {
+		return fmt.Errorf("la porta %d %s", porta, fuoriDalleEffimere(e))
+	}
+	return nil
 }
 
 // catalogo dà il catalogo delle regole, o quello incorporato.

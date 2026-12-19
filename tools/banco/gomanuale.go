@@ -137,7 +137,7 @@ func comandoGoManuale(n nomi, gestrip, suffisso, dati, conf string) []string {
 	if conf != "" {
 		a = append(a, "-config", "/conf/apparecchio.conf")
 	}
-	return append(a, "-interna", "0.0.0.0:47101", "-pubblica", "0.0.0.0:47102", "-senza-volume-cifrato", "-ascolto-non-locale",
+	return append(a, "-interna", "0.0.0.0:27101", "-pubblica", "0.0.0.0:27102", "-senza-volume-cifrato", "-ascolto-non-locale",
 		"-comandi-stampa", cartellaStampaFinta, opzioneSenzaLavori)
 }
 

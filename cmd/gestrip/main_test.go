@@ -69,6 +69,8 @@ func TestServeRispondeSuDueFacce(t *testing.T) {
 func TestServeRifiutaLeFacceSullaStessaPorta(t *testing.T) {
 	err := serve(context.Background(), opzioniServe{SenzaVolumeCifrato: true,
 		DB: filepath.Join(t.TempDir(), "g.db"), Interna: "127.0.0.1:47999", Pubblica: "127.0.0.1:47999",
+		// Un intervallo effimero che lascia fuori 47999: il rifiuto deve venire dall'apertura, non dalla slice 221.
+		effimere: &apparecchio.Intervallo{Primo: 61000, Ultimo: 61999},
 	}, nil)
 	if err == nil {
 		t.Error("interna e pubblica sullo stesso indirizzo accettate")

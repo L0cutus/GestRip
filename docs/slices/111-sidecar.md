@@ -91,18 +91,25 @@
 Cercati in sola lettura: `~/sviluppo/llama-cpp-b12503/build/bin/llama-server` (build con il backend CUDA: si tiene
 fuori la GPU con `--device none -ngl 0` e con `CUDA_VISIBLE_DEVICES=` nell'ambiente del figlio, che il test gli dà)
 e `~/ft-gestrip/gestrip-Qwen3.5-0.8B-v3-Q4_0.gguf` (0,5 GB; **non** è il file dei profili di gestrip-switch, che usano
-`~/gestrip-e2b/…`). Porta 47391 (libera al momento della prova; mai 43651, 43653, 43660-43662, 43671).
+`~/gestrip-e2b/…`). Porta 27391.
+
+> **Nota della slice 221 (19/12/2026):** la corsa del 21/11 usò la porta 47391, libera in quel momento. Dalla slice 203
+> `GESTRIP_SIDECAR_VERO_PORTA` deve stare sopra 1024 e sotto 32768, fuori dall'intervallo effimero di default
+> (32768-60999): una porta effimera può andare a una connessione in uscita prima che llama-server la apra. Il comando
+> qui sotto è corretto con 27391 (libera, assente da `/etc/services`, diversa dalle porte di GestRip); l'esito più
+> sotto resta quello della corsa vera, con la porta di allora. La lista «mai 43651, 43653, 43660-43662, 43671» (porte
+> già occupate su pc-fisso, tutte sopra 32768) che accompagnava la 47391 è tolta: sotto 32768 non serve.
 
 ```sh
 # pc-fisso, ~/sviluppo/gestrip-go
 CGO_ENABLED=0 $HOME/sdk/go1.27.3/bin/go test -c -trimpath -tags nodynamic \
   -o to-be-deleted-after-use/slice-111/sidecar.test ./internal/sidecar
 timeout 120 systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p CPUQuota=400% \
-  env -i HOME="$HOME" CUDA_VISIBLE_DEVICES= GESTRIP_SIDECAR_VERO_PORTA=47391 \
+  env -i HOME="$HOME" CUDA_VISIBLE_DEVICES= GESTRIP_SIDECAR_VERO_PORTA=27391 \
   GESTRIP_SIDECAR_VERO="$HOME/sviluppo/llama-cpp-b12503/build/bin/llama-server -m $HOME/ft-gestrip/gestrip-Qwen3.5-0.8B-v3-Q4_0.gguf --host 127.0.0.1 --port {porta} --device none -ngl 0 -t 4 -c 2048 -np 1 --jinja" \
   nice -n 19 to-be-deleted-after-use/slice-111/sidecar.test -test.run '^TestSidecarVero$' -test.v -test.timeout 100s \
   2>&1 | tee to-be-deleted-after-use/slice-111/corsa-vera.log
-pgrep -af 'llama-server.*47391|sidecar.test' || echo "nessun processo rimasto"
+pgrep -af 'llama-server.*27391|sidecar.test' || echo "nessun processo rimasto"
 ```
 
 Il `timeout 120` esterno manda SIGTERM al binario dei test; llama-server muore con lui (Pdeathsig). Cosa fa: avvio fino al 200 di `/health` (tempo scritto), due domande brevi inventate a `/v1/chat/completions`

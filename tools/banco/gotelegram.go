@@ -161,7 +161,7 @@ func comandoGoTelegram(n nomi, gestrip string) []string {
 		"--mount", "type=bind,src=" + filepath.Join(n.dir, "stampa-finta") + ",dst=" + cartellaStampaFinta + ",readonly"}
 	a = append(a, limitiContainer...)
 	return append(a, immagineBase, "/gestrip", "serve", "-db", "/data/gestrip.db", "-config", "/conf/apparecchio.conf",
-		"-interna", "0.0.0.0:47101", "-pubblica", "0.0.0.0:47102", "-senza-volume-cifrato", "-ascolto-non-locale",
+		"-interna", "0.0.0.0:27101", "-pubblica", "0.0.0.0:27102", "-senza-volume-cifrato", "-ascolto-non-locale",
 		"-comandi-stampa", cartellaStampaFinta, opzioneSenzaLavori)
 }
 

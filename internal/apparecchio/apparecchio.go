@@ -235,7 +235,8 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 			e := regole.effimere()
 			effimere = &e
 		}
-		if effimere != nil && s.Porta >= effimere.Primo && s.Porta <= effimere.Ultimo {
+		// s.Controlla ha già rifiutato le porte sotto sidecar.PortaMinima, quindi lo 0 qui non arriva.
+		if effimere != nil && ControllaFuoriDalleEffimere(s.Porta, *effimere) != nil {
 			return Configurazione{}, fmt.Errorf("%s: la porta %d del sidecar %s %s", percorso, s.Porta, s.Nome, fuoriDalleEffimere(*effimere))
 		}
 		for _, altro := range c.Sidecar[:i] {

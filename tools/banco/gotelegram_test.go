@@ -192,7 +192,7 @@ func TestComandoGoTelegram(t *testing.T) {
 		"type=bind,src=/bin/gestrip,dst=/gestrip,readonly",
 		"type=bind,src=" + filepath.Join(n.dir, "go-telegram-data") + ",dst=/data ",
 		"type=bind,src=" + filepath.Join(n.dir, "go-telegram.conf") + ",dst=/conf/apparecchio.conf,readonly",
-		"/gestrip serve -db /data/gestrip.db -config /conf/apparecchio.conf -interna 0.0.0.0:47101 -pubblica 0.0.0.0:47102"} {
+		"/gestrip serve -db /data/gestrip.db -config /conf/apparecchio.conf -interna 0.0.0.0:27101 -pubblica 0.0.0.0:27102"} {
 		if !strings.Contains(s, x) {
 			t.Errorf("comando del Go con Telegram senza %q: %s", x, s)
 		}
@@ -224,7 +224,7 @@ func TestCaddyfileConTelegram(t *testing.T) {
 	}
 	blocco := c[i:]
 	for _, x := range []string{"tls internal", "@pubblica path /r/* /stato/* /foto/* /thumb/* /m/* /privacy /artigiano/* /lotto/* /w/* /g/*\n",
-		"handle @pubblica {\n        reverse_proxy grgo-x-gotg:47102", "handle {\n        reverse_proxy grgo-x-gotg:47101"} {
+		"handle @pubblica {\n        reverse_proxy grgo-x-gotg:27102", "handle {\n        reverse_proxy grgo-x-gotg:27101"} {
 		if !strings.Contains(blocco, x) {
 			t.Errorf("blocco senza %q:\n%s", x, blocco)
 		}

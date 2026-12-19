@@ -49,7 +49,7 @@ const (
 	NomeServizio = "gestrip.service"
 	// IndirizzoSalute è la faccia interna di serve com'è di default (-interna in cmd/gestrip, lo controlla un test).
 	// Fissa: l'indirizzo vero sta nella riga ExecStart dell'unità, che l'aiutante non legge.
-	IndirizzoSalute = "127.0.0.1:47101"
+	IndirizzoSalute = "127.0.0.1:27101"
 )
 
 // Tempi.

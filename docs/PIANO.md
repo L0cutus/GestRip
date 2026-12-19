@@ -770,7 +770,8 @@ il Go, e alla fine si confrontano i risultati.
   l'immagine di `go-baseline`, rete Docker interna e nessuna porta sull'host, con un prefisso dei
   nomi tutto suo (`grgo-`, non `gbg-` che è della skill). Prima di partire si controlla lo spazio
   su disco. Mai la produzione.
-- **Go isolato:** il binario su porte sopra 47000, con una cartella dati temporanea.
+- **Go isolato:** il binario sulle porte 27101 e 27102, fuori dall'intervallo effimero (slice 221, D-218; prima
+  sopra 47000), con una cartella dati temporanea.
 - **Orologio:** lo standalone non si può fermare nel tempo, quindi gli scenari usano date
   relative («oggi meno 10 giorni») e il confronto normalizza le date.
 

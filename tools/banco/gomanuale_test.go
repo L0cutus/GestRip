@@ -301,7 +301,7 @@ func TestCaddyfileConGoManuale(t *testing.T) {
 		}
 		blocco := c[i:]
 		blocco = blocco[:strings.Index(blocco, "\n}\n")]
-		if !strings.Contains(blocco, "reverse_proxy "+x.container+":47101") || !strings.Contains(blocco, "reverse_proxy "+x.container+":47102") {
+		if !strings.Contains(blocco, "reverse_proxy "+x.container+":27101") || !strings.Contains(blocco, "reverse_proxy "+x.container+":27102") {
 			t.Errorf("blocco di %s:\n%s", x.indirizzo, blocco)
 		}
 	}

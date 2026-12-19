@@ -486,7 +486,8 @@ type opzioniServe struct {
 	// catalogo, se c'è, prende il posto del catalogo dei modelli incorporato nella lettura del file dell'apparecchio
 	// (la ricetta dell'estrazione, slice 203). Serve ai test: il catalogo del repo è vuoto (D-198).
 	catalogo *modelli.Catalogo
-	// effimere, se c'è, prende il posto dell'intervallo effimero del sistema nella stessa lettura. Serve ai test.
+	// effimere, se c'è, prende il posto dell'intervallo effimero del sistema nella lettura della configurazione e nel
+	// controllo delle porte delle facce (slice 221). Serve ai test.
 	effimere *apparecchio.Intervallo
 }
 
@@ -537,7 +538,7 @@ const opzioneAscoltoNonLocale = "-ascolto-non-locale"
 // controllaAscoltoLocale accetta solo un indirizzo d'ascolto su loopback: un IP scritto in
 // 127.0.0.0/8 o ::1, oppure il nome localhost, sempre con la porta. Nessun nome si risolve; dopo
 // l'apertura serve guarda anche dove ascolta davvero la faccia (ascoltoLocale). La sola porta
-// (":47101") vuol dire tutte le interfacce: rifiutata.
+// (":27101") vuol dire tutte le interfacce: rifiutata.
 func controllaAscoltoLocale(indirizzo string) error {
 	host, _, err := net.SplitHostPort(indirizzo)
 	if err != nil {
@@ -603,12 +604,56 @@ func pulisciAllAvvio(dati string, registro *slog.Logger) {
 // aspettaPer è l'attesa vera dei lavori; un test la sostituisce per leggere l'intervallo.
 var aspettaPer = clock.Aspetta
 
+// Le porte di default delle due facce (slice 221, D-218): fuori dall'intervallo effimero di default di Linux
+// (32768-60999), come quelle dei sidecar della 203, così una connessione in uscita non se le prende mentre serve è
+// fermo (riavvio, scambio della 211b). tailscale serve punta a 127.0.0.1:27101, tailscale funnel a 127.0.0.1:27102.
+const (
+	portaInternaDiDefault  = 27101
+	portaPubblicaDiDefault = 27102
+)
+
+// controllaPorteDelleFacce rifiuta una faccia la cui porta sta nell'intervallo effimero e (slice 221, D-218): serve
+// non deve dipendere dal fatto che nessuna connessione in uscita abbia preso la sua porta. Rifiuta anche una porta
+// vuota (il sistema ne sceglierebbe una effimera a caso) e la porta di uno dei sidecar del file dell'apparecchio. Un
+// indirizzo che non si scompone lo rifiuta poi l'apertura (l'altra faccia si controlla lo stesso); la porta 0 scritta
+// passa: serve ai test, in negozio non si usa.
+func controllaPorteDelleFacce(interna, pubblica string, e apparecchio.Intervallo, delFile []sidecar.Comando) error {
+	for _, f := range []struct{ nome, opzione, indirizzo string }{
+		{"faccia interna", "-interna", interna}, {"faccia pubblica", "-pubblica", pubblica},
+	} {
+		chi := fmt.Sprintf("%s (%s %s)", f.nome, f.opzione, f.indirizzo)
+		_, p, err := net.SplitHostPort(f.indirizzo)
+		if err != nil {
+			continue
+		}
+		if p == "" {
+			return fmt.Errorf("%s: manca la porta: scrivi HOST:PORTA, per esempio 127.0.0.1:%d", chi, portaInternaDiDefault)
+		}
+		porta, err := net.LookupPort("tcp", p)
+		if err != nil {
+			continue
+		}
+		if err := apparecchio.ControllaFuoriDalleEffimere(porta, e); err != nil {
+			return fmt.Errorf("%s: %w", chi, err)
+		}
+		for _, s := range delFile {
+			if porta != 0 && s.Porta == porta {
+				return fmt.Errorf("%s: la porta %d è quella del sidecar %s nel file dell'apparecchio: cambia una delle due",
+					chi, porta, s.Nome)
+			}
+		}
+	}
+	return nil
+}
+
 // opzioniDiServe registra le opzioni di serve in fs.
 func opzioniDiServe(fs *flag.FlagSet) *opzioniServe {
 	o := &opzioniServe{}
 	fs.StringVar(&o.DB, "db", "/var/lib/gestrip/gestrip.db", "file del database")
-	fs.StringVar(&o.Interna, "interna", "127.0.0.1:47101", "indirizzo della faccia interna (dietro tailscale serve)")
-	fs.StringVar(&o.Pubblica, "pubblica", "127.0.0.1:47102", "indirizzo della faccia pubblica (dietro tailscale funnel)")
+	fs.StringVar(&o.Interna, "interna", fmt.Sprintf("127.0.0.1:%d", portaInternaDiDefault),
+		"indirizzo della faccia interna (dietro tailscale serve); la porta sta fuori dalle effimere del sistema")
+	fs.StringVar(&o.Pubblica, "pubblica", fmt.Sprintf("127.0.0.1:%d", portaPubblicaDiDefault),
+		"indirizzo della faccia pubblica (dietro tailscale funnel); la porta sta fuori dalle effimere del sistema")
 	fs.StringVar(&o.Config, "config", apparecchio.PercorsoConfigurazione, "file di configurazione del PC")
 	fs.BoolVar(&o.SenzaVolumeCifrato, strings.TrimPrefix(apparecchio.OpzioneSenzaVolumeCifrato, "-"), false,
 		"salta il controllo che i dati stiano su un volume cifrato (LUKS): solo per lo sviluppo e il banco, mai sul PC del negozio")
@@ -670,6 +715,21 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 				return fmt.Errorf("%s: %w", f.nome, err)
 			}
 		}
+	}
+	// Una faccia su una porta effimera ferma l'avvio, anche con -ascolto-non-locale (slice 221, D-218): una
+	// connessione in uscita può prendersela mentre serve è fermo e serve non ripartirebbe.
+	var effimere apparecchio.Intervallo
+	if o.effimere != nil {
+		effimere = *o.effimere
+	} else {
+		radice := o.radiceSistema
+		if radice == "" {
+			radice = "/"
+		}
+		effimere = apparecchio.IntervalloEffimeroIn(radice)
+	}
+	if err := controllaPorteDelleFacce(o.Interna, o.Pubblica, effimere, conf.Sidecar); err != nil {
+		return err
 	}
 	if o.SenzaVolumeCifrato {
 		// Un avviso che non si scrive non ferma l'avvio (come le migrazioni qui sotto).

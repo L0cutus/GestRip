@@ -46,8 +46,8 @@ func ControllaPortaCandidato(porta int, effimere Intervallo, delFile []int) erro
 	if err := leggiSidecar(new(sidecar.Comando), "porta", fmt.Sprint(porta)); err != nil {
 		return err
 	}
-	if porta >= effimere.Primo && porta <= effimere.Ultimo {
-		return fmt.Errorf("la porta %d %s", porta, fuoriDalleEffimere(effimere))
+	if err := ControllaFuoriDalleEffimere(porta, effimere); err != nil {
+		return err
 	}
 	for _, p := range delFile {
 		if p == porta {

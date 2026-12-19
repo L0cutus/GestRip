@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 )
 
 // inventario: ACC-18
@@ -121,8 +123,9 @@ func TestServeAscoltoNonLocale(t *testing.T) {
 	var chiesti []string
 	ctx, ferma := context.WithCancel(context.Background())
 	defer ferma()
+	effimere := apparecchio.IntervalloEffimeroDiDefault
 	o2 := opzioniServe{SenzaVolumeCifrato: true, AscoltoNonLocale: true, DB: filepath.Join(t.TempDir(), "g.db"),
-		Interna: "0.0.0.0:47101", Pubblica: ":47102", avvisi: &avvisi,
+		Interna: "0.0.0.0:27101", Pubblica: ":27102", avvisi: &avvisi, effimere: &effimere,
 		ascolta: func(rete, ind string) (net.Listener, error) {
 			chiesti = append(chiesti, ind)
 			return net.Listen(rete, "127.0.0.1:0")
@@ -139,7 +142,7 @@ func TestServeAscoltoNonLocale(t *testing.T) {
 	case err := <-finito:
 		t.Fatalf("con -ascolto-non-locale: %v", err)
 	}
-	if strings.Join(chiesti, " ") != "0.0.0.0:47101 :47102" {
+	if strings.Join(chiesti, " ") != "0.0.0.0:27101 :27102" {
 		t.Errorf("indirizzi chiesti: %q", chiesti)
 	}
 	// La riga di questa opzione, da sola: c'è anche quella del volume cifrato, che dice lo stesso.
