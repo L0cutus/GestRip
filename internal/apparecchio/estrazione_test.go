@@ -80,6 +80,10 @@ func TestRicettaEstrazione(t *testing.T) {
 	if len(c.Sidecar) != 1 || c.CartellaModelli != cartella {
 		t.Fatalf("configurazione: %+v", c)
 	}
+	// Il nome del modello per l'assistente (slice 201e-1) è quello della voce del catalogo, senza righe in più.
+	if c.ModelloEstrazione != "prova-0.8b" || c.Sidecar[0].Nome != SidecarEstrazione {
+		t.Errorf("modello dell'estrazione %q, nome %q", c.ModelloEstrazione, c.Sidecar[0].Nome)
+	}
 	e := c.Sidecar[0]
 	want := []string{"-m", filepath.Join(cartella, "prova-0.8b.gguf"), "--host", "127.0.0.1", "--port", "{porta}",
 		"--device", "none", "-ngl", "0", "-t", "4", "-c", "2048", "-np", "1", "--jinja", "--reasoning", "off",
@@ -444,7 +448,8 @@ func TestSoloForma(t *testing.T) {
 	if ind, err := IndirizzoInterno(p); err != nil || ind != "https://negozio.esempio.ts.net" {
 		t.Errorf("IndirizzoInterno: %q %v", ind, err)
 	}
-	if c, err := LeggiCon(p, Regole{SoloForma: true}); err != nil || len(c.Sidecar) != 0 || c.CartellaModelli != "/srv/modelli" {
+	if c, err := LeggiCon(p, Regole{SoloForma: true}); err != nil || len(c.Sidecar) != 0 || c.CartellaModelli != "/srv/modelli" ||
+		c.ModelloEstrazione != "" {
 		t.Errorf("SoloForma: %+v %v", c, err)
 	}
 	if cartella, err := CartellaModelli(p); err != nil || cartella != "/srv/modelli" {

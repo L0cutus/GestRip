@@ -35,6 +35,12 @@ const chiaveAssistenteProva = "chiave-finta-di-prova"
 // registro del server.
 func facciaConAssistente(t *testing.T, reg *bytes.Buffer) (http.Handler, *db.DB) {
 	t.Helper()
+	return facciaConAssistenteE(t, reg, nil)
+}
+
+// facciaConAssistenteE è facciaConAssistente con le impostazioni passate a prima (se c'è) prima di aprire la faccia.
+func facciaConAssistenteE(t *testing.T, reg *bytes.Buffer, prima func(*assist.Impostazioni)) (http.Handler, *db.DB) {
+	t.Helper()
 	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +60,9 @@ func facciaConAssistente(t *testing.T, reg *bytes.Buffer) (http.Handler, *db.DB)
 	dd.Buste = buste.Nuove(d, o)
 	a := assist.NuoveImpostazioni(d, o)
 	a.Attesa = 2 * time.Second
+	if prima != nil {
+		prima(a)
+	}
 	dd.Assistente = a
 	return mustInterna(t, dd), d
 }
@@ -89,8 +98,8 @@ func TestAssistentePagina(t *testing.T) {
 		`<h2>Trascrizione del parlato</h2> <span id="stt-state" class="badge">Non configurato</span>`,
 		template.HTMLEscapeString(testoEstrazione), "quello che espone `POST /stt`: il clip esce da qui",
 		`<form id="ai-form" action="/settings/assistente/estrazione" method="post"`,
-		`<label for="ai_endpoint">Indirizzo del server</label> <input type="text" id="ai_endpoint" name="ai[endpoint]" placeholder="http://127.0.0.1:11434">`,
-		`<label for="ai_model">Modello</label> <input type="text" id="ai_model" name="ai[model]" placeholder="qwen2.5:7b">`,
+		`<label for="ai_endpoint">Indirizzo del server</label> <input type="text" id="ai_endpoint" name="ai[endpoint]" placeholder="http://127.0.0.1:8080">`,
+		`<label for="ai_model">Modello</label> <input type="text" id="ai_model" name="ai[model]" placeholder="nome del modello addestrato per GestRip">`,
 		`<label for="ai_api_key">Chiave (se il server la chiede)</label> <input type="password" id="ai_api_key" name="ai[api_key]" value="" autocomplete="new-password" placeholder="">`,
 		`<input type="checkbox" name="ai[clear_secret]" value="1"> Cancella la chiave salvata`, "Salva modello",
 		`<button id="ai-test" type="submit" class="pulsante-contorno">✦ Prova il modello</button>`,
@@ -230,7 +239,7 @@ func TestAssistenteRifiuto(t *testing.T) {
 		t.Fatalf("%d", r.codice)
 	}
 	contiene(t, "rifiuto", r.corpo, `name="ai[endpoint]" value="http://modelli.example.invalid"`,
-		`name="ai[model]" placeholder="qwen2.5:7b">`+"\n"+`<p class="field-error">non può essere vuoto</p>`,
+		`name="ai[model]" placeholder="nome del modello addestrato per GestRip">`+"\n"+`<p class="field-error">non può essere vuoto</p>`,
 		`name="ai[api_key]" value="" autocomplete="new-password" placeholder="">`+"\n"+`<p class="field-error">una chiave non viaggia in chiaro verso un host remoto</p>`,
 		`<span id="ai-state" class="badge">Non configurato</span>`, `<span id="stt-state" class="badge badge-ok">Configurato</span>`,
 		`name="stt[endpoint]" value="http://127.0.0.1:8900"`, ">\nPoloni</textarea>")
@@ -254,7 +263,7 @@ func TestAssistenteRifiuto(t *testing.T) {
 	}
 	r = b.vai("POST", "/settings/assistente/trascrizione", moduloAssistente(b, "stt", "endpoint", "", "glossary", "Rossi"), nil)
 	contiene(t, "rifiuto stt", r.corpo, `name="stt[endpoint]" placeholder="http://127.0.0.1:8900">`+"\n"+`<p class="field-error">non può essere vuoto</p>`,
-		">\nRossi</textarea>", `name="ai[model]" placeholder="qwen2.5:7b">`+"\n</div>")
+		">\nRossi</textarea>", `name="ai[model]" placeholder="nome del modello addestrato per GestRip">`+"\n</div>")
 }
 
 // «✦ Prova il modello»: l'esito sotto il pulsante, come lo standalone: la descrizione (al più 80 caratteri), il

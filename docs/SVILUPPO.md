@@ -2576,8 +2576,9 @@ Via del coordinatore del 17/11, tutto approvato:
   insieme. La stessa porta per le due famiglie è rifiutata, e così una porta fra quelle effimere del sistema (slice
   203); una riga sbagliata ferma l'avvio come ogni altra del file. Senza righe `serve` non avvia
   niente. `serve` fa girare un supervisore per sidecar fra i lavori in sottofondo e lo aspetta all'uscita, prima di
-  chiudere il database. **Non collegato all'assistente:** l'estrazione e la trascrizione parlano ancora solo con gli
-  indirizzi delle impostazioni (107); collegarle al sidecar è una scelta aperta (ricevuta 111, Dubbi).
+  chiudere il database. **Collegamento all'assistente:** dalla slice 201e-1 (D-217) il sidecar dell'estrazione è
+  l'AI del negozio dell'assistente (sezione «Assistente e AI del negozio» più sotto); la trascrizione parla ancora solo
+  con l'indirizzo delle impostazioni (107).
 - **Test:** `internal/sidecar/sidecar_linux_test.go` con il **figlio finto** (il binario dei test con
   `sidecar-finto <modo> <porta>`: sano, lento, malato, singhiozzo, muto, mai, sordo, nonno, ambiente, chiacchierone,
   appeso, rinvia, ovunque, cede) e
@@ -2666,6 +2667,48 @@ Via del coordinatore del 17/11, tutto approvato:
   `-cartella`, `-cartella` prima). Catalogo e intervallo effimero di prova si passano con `apparecchio.LeggiCon` e
   `Regole` (in `serve` con i campi dei test `opzioniServe.catalogo` ed `effimere`), mai con una riga del file né
   dalla macchina.
+
+## Assistente e AI del negozio (slice 201e-1, D-217)
+
+- **Priorità (D-197, D-217):** con il sidecar dell'estrazione configurato (righe `sidecar_estrazione_*`) l'estrazione
+  del dettato e «✦ Prova il modello» vanno solo a lui; l'indirizzo della pagina Assistente vale solo senza sidecar
+  («spento» della D-197 = non configurato). Il sidecar in avvio o giù dà `assist.ErrLocaleInAvvio` o
+  `assist.ErrLocaleGiu` (tutti e due `ErrLocaleNonPronto`), con le frasi di `MessaggioDiRifiuto`, **mai** il remoto:
+  nessuna richiesta, nessun audit. `EstrazioneConfigurata` è vera con il sidecar configurato (il riquadro del dettato
+  resta). Sul locale la chiave è sempre vuota (quella remota non ci va mai) e `SoloLocale` è acceso (solo loopback).
+- **Interfaccia per un modello qualsiasi (D-198):** `assist.MotoreLocale` (`Stato() StatoLocale`, `Indirizzo()`,
+  `Modello()`) nel campo `Impostazioni.Locale`; la scelta sta nel punto unico `Impostazioni.estrazione()`, usato da
+  `EstrazioneConfigurata`, `EstraiDettato` e `Prova`. Il contratto è lo stesso per ogni modello: `POST
+  /v1/chat/completions` con la scheda nel formato corto (D-103) e `GET /health` per il supervisore; niente rami per un
+  programma o un modello.
+- **Adattatore:** `cmd/gestrip/motore_locale.go` (`motoreDelSidecar`) avvolge il `*sidecar.Supervisore` dell'estrazione
+  con `apparecchio.Configurazione.ModelloEstrazione` (il nome della voce del catalogo della ricetta fissa, senza righe
+  nuove). `serve` prepara i supervisori prima delle facce, collega quello con `Nome == apparecchio.SidecarEstrazione` e
+  li fa partire con gli altri lavori: `Locale` è già fissato quando le facce servono la prima richiesta. Fasi:
+  `pronto` → pronta; `controllo`, `avvio` e `spento` → in avvio; `attesa`, `arresto` (e una fase sconosciuta) → giù.
+  Perché: `spento` in serve c'è solo fra l'apertura delle facce e la partenza del supervisore (pochi istanti
+  all'accensione) o alla chiusura, e non è un guasto da far chiamare il tecnico; `attesa` segue sempre un avvio fallito
+  o una caduta, con il motivo nella pagina, quindi «giù» anche se il supervisore riprova da solo (la frase del dettato
+  dice prima di riprovare fra qualche minuto).
+- **Pagina:** con il sidecar configurato la spia `#ai-state` dice «Usa l'AI del negozio» (verde da pronta) al posto
+  di «Configurato»/«Non configurato», che varrebbero per il server indicato, non usato; la riga `#ai-local` «AI del
+  negozio: pronta / in avvio / giù» solo con il sidecar configurato, letta
+  all'apertura (link «Aggiorna», niente polling, niente JavaScript), con `sidecar.Stato.UltimoMotivo` tra parentesi
+  quando non è pronta: testi fissi del supervisore (il testo di un `Motivo`, «controllo prima dell'avvio non riuscito»
+  per ogni altro errore del controllo, «porta occupata», «il programma non parte (…)», «il server non è pronto entro 3
+  minuti» con la durata in italiano, «il server è uscito…», «il server non risponde alla salute»), mai percorsi,
+  impronte o PID; si azzera quando il figlio è pronto e non cambia alla chiusura di GestRip. Niente interruttore della trascrizione locale (D-199).
+- **Audit:** `assist.extract` ha `motore: locale|remoto` (etichetta fissa): `locale` è il sidecar dell'estrazione,
+  `remoto` è l'indirizzo della pagina Assistente, anche quando punta a questa macchina (127.0.0.1, localhost).
+- **Testi:** l'introduzione e il testo dell'estrazione dicono dell'AI del negozio e che il server indicato deve servire
+  un modello addestrato per GestRip (D-103, nota 7); i segnaposto non nominano più Ollama né qwen2.5. Banco: deviazioni
+  D-217 su `assistente` (HTTP, passo 2) e `assistente-salva` (browser, `pagina.intro`, `pagina.ai.campi`); lo scenario
+  solo Go `assistente-ai-negozio` guarda che senza sidecar `#ai-local` non ci sia (senza sidecar la spia resta quella
+  di prima). Gli stati pronta, in avvio e giù non si
+  vedono nel banco (catalogo vuoto, D-198): li provano `internal/assist/locale_test.go`,
+  `internal/web/assistente_locale_test.go` e `cmd/gestrip/motore_locale*_test.go` (il llama-server finto risponde
+  anche a `/v1/chat/completions`, 401 con una chiave).
+- **Resta (201e-2):** la seconda serratura del remoto (D-217).
 
 ## Limiti di memoria del servizio per l'installer (slice 203)
 

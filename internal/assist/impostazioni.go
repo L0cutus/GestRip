@@ -68,9 +68,11 @@ type Famiglia struct {
 	ChiaveSalvata, Configurata    bool
 }
 
-// PaginaAssistente sono le due famiglie della pagina (load/1 di AssistLive, con Config.redact/1).
+// PaginaAssistente sono le due famiglie della pagina (load/1 di AssistLive, con Config.redact/1) e, solo con il
+// sidecar dell'estrazione configurato, lo stato dell'AI del negozio letto adesso (slice 201e-1; nil senza sidecar).
 type PaginaAssistente struct {
 	Estrazione, Trascrizione Famiglia
+	Locale                   *StatoLocale
 }
 
 // Impostazioni è la pagina dell'assistente sul database: lettura, salvataggio, prova, e dalla 109 la
@@ -89,16 +91,24 @@ type Impostazioni struct {
 	// (niente richieste, niente audit), così la copia non usa la chiave del negozio verso un fornitore; i sidecar
 	// locali (127.0.0.1, localhost, ::1) restano. La pagina mostra lo stesso quello che è salvato.
 	SoloLocale bool
+	// Locale è l'AI del negozio (slice 201e-1, D-217): il sidecar dell'estrazione, se il file dell'apparecchio lo
+	// configura; nil altrimenti. Si fissa prima che serve apra le facce.
+	Locale MotoreLocale
 }
 
-// estrazione è la configurazione dell'estrazione che il client del modello usa: LeggiEstrazione, senza
-// l'indirizzo se è remoto e SoloLocale è acceso.
-func (i *Impostazioni) estrazione(ctx context.Context) (Configurazione, error) {
+// estrazione è il punto unico della scelta del motore dell'estrazione (D-217). Con il sidecar configurato (Locale) è
+// lui, sempre, con la chiave vuota e solo verso il loopback, anche in avvio o giù (allora con l'errore, e il remoto
+// non si legge nemmeno). Senza sidecar è la configurazione salvata (LeggiEstrazione), senza l'indirizzo se è remoto e
+// SoloLocale è acceso.
+func (i *Impostazioni) estrazione(ctx context.Context) (sceltaEstrazione, error) {
+	if i.Locale != nil {
+		return sceltaLocale(i.Locale), nil
+	}
 	cfg, err := LeggiEstrazione(ctx, i.d.Lettura)
 	if err == nil && i.SoloLocale && !diQuestaMacchina(cfg.Indirizzo) {
 		cfg.Indirizzo = ""
 	}
-	return cfg, err
+	return sceltaEstrazione{cfg: cfg, soloLocale: i.SoloLocale, motore: MotoreRemotoAudit}, err
 }
 
 // trascrizione è estrazione per il trascrittore.
@@ -125,10 +135,15 @@ func (i *Impostazioni) Pagina(ctx context.Context) (PaginaAssistente, error) {
 	if err != nil {
 		return PaginaAssistente{}, err
 	}
-	return PaginaAssistente{
+	p := PaginaAssistente{
 		Estrazione:   Famiglia{Indirizzo: ai.Indirizzo, Modello: ai.Modello, ChiaveSalvata: ai.Chiave != "", Configurata: ai.Usabile()},
 		Trascrizione: Famiglia{Indirizzo: stt.Indirizzo, Glossario: stt.Glossario, ChiaveSalvata: stt.Chiave != "", Configurata: stt.Usabile()},
-	}, nil
+	}
+	if i.Locale != nil {
+		st := i.Locale.Stato()
+		p.Locale = &st
+	}
+	return p, nil
 }
 
 func ptr(s string) *string { return &s }
@@ -301,12 +316,16 @@ func (i *Impostazioni) scrivi(ctx context.Context, tx *sql.Tx, famiglia string, 
 // Prova è il «test» di AssistLive: la FraseDiProva al modello configurato, con il client della 106
 // (Collegamento.Estrai: rifiuti, nuovo tentativo, attesa e audit assist.extract con soli conteggi). Il negozio è
 // vuoto: la frase non nomina clienti né oreficerie e la pagina mostra solo la descrizione, quindi la prova non
-// legge i clienti. Una lettura della configurazione che fallisce è l'errore del database, non un rifiuto.
+// legge i clienti. Una lettura della configurazione che fallisce è l'errore del database, non un rifiuto. Con l'AI del
+// negozio non pronta è ErrLocaleInAvvio o ErrLocaleGiu, senza richieste (né al locale né al remoto) e senza audit.
 func (i *Impostazioni) Prova(ctx context.Context, a audit.Contesto) (Estrazione, error) {
-	cfg, err := i.estrazione(ctx)
+	s, err := i.estrazione(ctx)
 	if err != nil {
 		return Estrazione{}, err
 	}
-	c := Collegamento{Config: cfg, Attesa: i.Attesa, SoloLocale: i.SoloLocale}
+	if s.nonPronto != nil {
+		return Estrazione{}, s.nonPronto
+	}
+	c := s.collegamento(i)
 	return c.Estrai(ctx, FraseDiProva, clock.Locale(i.o.Adesso()), Negozio{}, i.reg, a)
 }

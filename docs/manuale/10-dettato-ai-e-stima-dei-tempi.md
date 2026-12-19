@@ -223,6 +223,13 @@ Un rifiuto scrive il messaggio sotto la casella, in rosso, e non cambia quello c
 - «⚠ Testo troppo lungo: al massimo 5000 caratteri.»
 - «⚠ Il modello non ha risposto con una scheda leggibile, riprova.»
 - «⚠ AI temporaneamente non disponibile, riprova fra qualche minuto.»
+- «⚠ L'AI del negozio si sta avviando: riprova fra un minuto.» (solo sul PC con l'AI del negozio, nei primi minuti
+  dopo l'accensione)
+- «⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico.» (solo sul PC
+  con l'AI del negozio)
+
+Sul PC con l'AI del negozio, quando lei si sta avviando o non risponde, il dettato non viene mandato a nessun
+altro server: resta sul PC del negozio.
 
 Senza il modello configurato la pagina mostra il riquadro «🔒 Dettato AI» con la frase «La compilazione
 automatica della scheda dal testo dettato non è attualmente disponibile. Compila la riparazione usando il
@@ -286,17 +293,36 @@ conserva quel servizio non è in mano a GestRip.
 Dal menu ☰ tocca «Impostazioni» e la scheda «Assistente»: la pagina si chiama «Assistente e dettatura». È solo
 del titolare; un dipendente che ci va torna alla lista con «Operazione riservata al titolare.».
 
-L'installazione parla solo con i servizi scritti in questa pagina: nessun servizio centrale, nessuna quota,
-nessun invio a fornitori esterni se non ne scrivi uno. La configurazione la prepara chi installa il
-programma; qui si cambia solo quando si deve puntare a un server diverso.
+L'installazione parla solo con l'**AI del negozio**, se il PC ce l'ha, e con i servizi scritti in questa
+pagina: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. La
+configurazione la prepara chi installa il programma; qui si cambia solo quando si deve puntare a un server
+diverso.
+
+L'**AI del negozio** è il programma che estrae la scheda dal dettato direttamente sul PC del negozio; la
+prepara chi installa GestRip. Se c'è, la spia del riquadro «Estrazione dal dettato» dice «Usa l'AI del negozio»
+(verde quando è pronta) al posto di «Configurato» o «Non configurato», e il riquadro ha in più la riga «AI del negozio:
+pronta», «AI del negozio: in avvio» o «AI del negozio: giù»: quando non è pronta, tra parentesi c'è l'ultimo
+problema visto (per esempio «porta occupata»). La riga si legge quando apri la pagina; per rileggerla tocca
+«Aggiorna». Dopo l'accensione del PC l'AI del negozio resta «in avvio» per qualche minuto.
+
+Con l'AI del negozio il dettato va solo a lei, anche se più sotto è scritto un altro server: il server
+indicato nella pagina non si usa, neanche quando lei è in avvio o giù. In quei momenti il dettato dà un
+messaggio e si riprova più tardi, oppure si compila la busta a mano. Senza l'AI del negozio la riga non c'è e
+vale il server indicato nella pagina.
 
 ![«Assistente e dettatura» con i due riquadri configurati](img/10-assistente-desktop.png)
 
 *Figura 10.6 — «Assistente e dettatura»: i riquadri «Estrazione dal dettato» e «Trascrizione del parlato» con le spie «Configurato», i campi e i pulsanti «Salva modello», «✦ Prova il modello» e «Salva trascrizione».*
 
-Il riquadro «Estrazione dal dettato» ha una spia «Configurato» o «Non configurato», i campi «Indirizzo del
+Il riquadro «Estrazione dal dettato» ha una spia «Configurato» o «Non configurato» (con l'AI del negozio, «Usa l'AI
+del negozio»), i campi «Indirizzo del
 server», «Modello» e «Chiave (se il server la chiede)», la casella «Cancella la chiave salvata» e i pulsanti
 «Salva modello» e «✦ Prova il modello».
+
+Il server indicato deve servire un **modello addestrato per GestRip**, cioè uno che risponda con la scheda
+nel formato di GestRip: un modello qualsiasi, anche se parla le stesse API di chat, non basta. L'indirizzo è
+quello della base del server, senza il percorso. La chiave del server indicato non viene mai mandata all'AI
+del negozio.
 
 Il riquadro «Trascrizione del parlato» ha la sua spia, i campi «Indirizzo del server» e «Chiave (se il server
 la chiede)», il campo «Parole di questo negozio» (una voce per riga, per esempio marche, cognomi e fornitori),
@@ -326,6 +352,10 @@ misura, preventivo 40 euro.», e mostra l'inizio della descrizione che il modell
 risposto: «…».», con i primi 80 caratteri. Se il modello non ha risposto, la pagina dice «Il modello non è
 configurato: non è stato chiesto niente.», «Il modello ha rifiutato: …» con un codice tecnico interno, oppure
 «Il modello ha risposto qualcosa che non è un oggetto JSON.».
+
+Con l'AI del negozio la prova va a lei; se non è pronta la pagina dice «L'AI del negozio si sta avviando:
+riprova fra un minuto.» oppure «L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così,
+chiama il tecnico.», e non viene chiesto niente a nessun altro server.
 
 ## La raccolta dei dettati (solo il titolare)
 

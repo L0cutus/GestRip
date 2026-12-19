@@ -605,7 +605,7 @@ func TestProva(t *testing.T) {
 		t.Errorf("messaggi %s", msg)
 	}
 	ev := ultimoEvento(t, d, "assist.extract")
-	if ev.Esito != "ok" || ev.Attore != chi.Attore || fmt.Sprint(ev.Dati) != fmt.Sprint(map[string]any{"characters": float64(len([]rune(FraseDiProva)))}) {
+	if ev.Esito != "ok" || ev.Attore != chi.Attore || fmt.Sprint(ev.Dati) != fmt.Sprint(map[string]any{"characters": float64(len([]rune(FraseDiProva))), "motore": MotoreRemotoAudit}) {
 		t.Errorf("audit %+v", ev)
 	}
 	f.Programma(modellofinto.Risposta{Stato: 500}, modellofinto.Risposta{Stato: 500})

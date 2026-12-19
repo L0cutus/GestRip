@@ -114,3 +114,13 @@ func TestGenereAvvio(t *testing.T) {
 		t.Errorf("il genere contiene un percorso")
 	}
 }
+
+// Le durate della pagina sono in italiano (slice 201e-1).
+func TestDurataItaliana(t *testing.T) {
+	for d, want := range map[time.Duration]string{3 * time.Minute: "3 minuti", time.Minute: "1 minuto", 90 * time.Second: "90 secondi",
+		time.Second: "1 secondo", 150 * time.Millisecond: "150 millisecondi", 1500 * time.Millisecond: "1500 millisecondi"} {
+		if got := durataItaliana(d); got != want {
+			t.Errorf("%v: %q, voglio %q", d, got, want)
+		}
+	}
+}

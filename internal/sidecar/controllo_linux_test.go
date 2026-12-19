@@ -34,6 +34,9 @@ func TestControlloPrimaDellAvvioRifiuta(t *testing.T) {
 	if chiamate.Load() < 3 {
 		t.Errorf("controlli %d: uno prima di ogni avvio", chiamate.Load())
 	}
+	if st.UltimoMotivo != "modello non verificato: impronta SHA-256 sbagliata" {
+		t.Errorf("ultimo motivo %q", st.UltimoMotivo)
+	}
 	reg := p.registro.String()
 	if !strings.Contains(reg, "motivo=\"modello non verificato: impronta SHA-256 sbagliata\"") {
 		t.Errorf("registro:\n%s", reg)
@@ -55,6 +58,9 @@ func TestControlloErroreSenzaPercorso(t *testing.T) {
 	}
 	if p.s.Stato().Avvii != 0 {
 		t.Error("il figlio è partito")
+	}
+	if m := p.s.Stato().UltimoMotivo; m != "controllo prima dell'avvio non riuscito" {
+		t.Errorf("ultimo motivo %q: una frase fissa, mai il testo con il percorso", m)
 	}
 }
 

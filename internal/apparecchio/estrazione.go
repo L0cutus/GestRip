@@ -120,7 +120,7 @@ var AmbienteEstrazione = []string{"CUDA_VISIBLE_DEVICES="}
 // controllato) e la cartella dei modelli. Prima di ogni avvio il modello si verifica (con il ricordo in memoria).
 func comandoEstrazione(e estrazioneLetta, v modelli.Voce, cartella string) sidecar.Comando {
 	return sidecar.Comando{
-		Nome:           "estrazione",
+		Nome:           SidecarEstrazione,
 		Programma:      e.programma,
 		Argomenti:      ArgomentiEstrazione(modelli.Percorso(cartella, v)),
 		Porta:          e.porta,

@@ -826,6 +826,20 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			a.SoloLocale = true
 		}
 	}
+	// I supervisori dei sidecar dell'IA si preparano qui, prima delle facce, e partono più sotto con i lavori. Il sidecar
+	// dell'estrazione è l'AI del negozio dell'assistente (slice 201e-1, D-217): configurato, l'estrazione va solo a lui
+	// (chiave vuota, solo loopback) e in avvio o giù dà un errore, mai il remoto della pagina.
+	var supervisori []*sidecar.Supervisore
+	for _, c := range conf.Sidecar {
+		sup, err := sidecar.Nuovo(c, sidecar.Tempi{}, registro.With("lavoro", "sidecar"))
+		if err != nil {
+			return errors.Join(err, li.Close(), lp.Close())
+		}
+		supervisori = append(supervisori, sup)
+		if a, ok := dip.Assistente.(*assist.Impostazioni); ok && c.Nome == apparecchio.SidecarEstrazione {
+			a.Locale = motoreDelSidecar{s: sup, modello: conf.ModelloEstrazione}
+		}
+	}
 	// Il pianificatore dei lavori automatici (Jobs.Scheduler, JOB-02, slice 094) sulla stessa coda (i canali attivi sono
 	// i destinatari, D-16). La pagina «Promemoria e job» (slice 098) lo usa sempre per impostazioni, «Esegui adesso» e
 	// storico, anche con -senza-lavori-automatici: l'opzione ferma solo il giro al minuto, più sotto.
@@ -1003,11 +1017,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// nessuno). Un sidecar che non parte non ferma serve: il supervisore lo riprova con attese crescenti. Per
 	// l'estrazione la verifica del modello (slice 203) gira nel supervisore, prima di ogni avvio: non ritarda serve.
 	// All'arresto il supervisore ferma il figlio e il suo gruppo prima che serve chiuda il database.
-	for _, c := range conf.Sidecar {
-		sup, err := sidecar.Nuovo(c, sidecar.Tempi{}, registro.With("lavoro", "sidecar"))
-		if err != nil {
-			return errors.Join(err, si.Close(), sp.Close())
-		}
+	for _, sup := range supervisori {
 		if o.conSidecar != nil {
 			o.conSidecar(sup)
 		}

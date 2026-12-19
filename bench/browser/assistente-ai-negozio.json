@@ -1,0 +1,30 @@
+{
+  "nome": "assistente-ai-negozio",
+  "inventario": [],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "ai-negozio.riquadro": "1",
+      "ai-negozio.riga": "0"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "ai-negozio.riquadro": "1",
+      "ai-negozio.riga": "0"
+    }
+  },
+  "solo_go": [
+    {
+      "campo": "ai-negozio.riquadro",
+      "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197): solo il Go ha l'AI del negozio; senza il sidecar dell'estrazione (il banco non ne ha: catalogo vuoto, D-198) la pagina Assistente non ha la riga «AI del negozio: pronta / in avvio / giù». Lo standalone non ce l'ha, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "ai-negozio.riga",
+      "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197): solo il Go ha l'AI del negozio; senza il sidecar dell'estrazione (il banco non ne ha: catalogo vuoto, D-198) la pagina Assistente non ha la riga «AI del negozio: pronta / in avvio / giù». Lo standalone non ce l'ha, e lo scenario lì non fa niente"
+    }
+  ]
+}

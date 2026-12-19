@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -19,6 +20,8 @@ import (
 //   - POST /settings/assistente/estrazione è save_ai, POST /settings/assistente/trascrizione è save_stt:
 //     salvato, ritorno alla pagina con «Impostazione salvata.»; rifiutato, la pagina con gli errori sotto i
 //     campi e i valori mandati (mai la chiave), l'altro riquadro com'è salvato;
+//   - con il sidecar dell'estrazione configurato (slice 201e-1, D-217), la riga «AI del negozio: pronta / in avvio /
+//     giù» (#ai-local) letta all'apertura, con «Aggiorna» che riapre la pagina: niente polling, niente JavaScript;
 //   - POST /settings/assistente/prova è test: la frase fissa senza clienti al modello configurato (il client
 //     della 106) e la pagina con l'esito sotto il pulsante (#ai-probe), come lo standalone lo mostra sul posto.
 // Né le chiavi né l'indirizzo vanno nel registro del server; l'audit lo scrive il dominio, con i soli nomi.
@@ -38,10 +41,13 @@ type Assistente interface {
 
 const paginaAssistentePercorso = "/settings/assistente"
 
-// I testi di AssistLive.
+// I testi di AssistLive; l'introduzione e il testo dell'estrazione riscritti dalla slice 201e-1 (D-197, D-217: l'AI del
+// negozio; D-103 e nota 7 di docs/domande-aperte.md: il server indicato deve servire un modello addestrato per GestRip).
 const (
-	introAssistente        = "Questa installazione parla soltanto con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono."
-	testoEstrazione        = "Un server compatibile con le API di chat: Ollama, llama.cpp, vLLM. L'indirizzo è quello della base, senza il percorso."
+	introAssistente        = "Questa installazione parla soltanto con l'AI del negozio, se questo PC ce l'ha, e con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono."
+	testoEstrazione        = "Se questo PC ha l'AI del negozio, il dettato va solo a lei e il server indicato qui non si usa, neanche quando lei è in avvio o non risponde. Altrimenti: un server compatibile con le API di chat (POST /v1/chat/completions) che serva un modello addestrato per GestRip, cioè che risponda con la scheda nel formato di GestRip; un modello qualsiasi non basta. L'indirizzo è quello della base, senza il percorso."
+	segnapostoIndirizzoAI  = "http://127.0.0.1:8080"
+	segnapostoModelloAI    = "nome del modello addestrato per GestRip"
 	testoTrascrizione      = "Il servizio di trascrizione della bottega, quello che espone `POST /stt`: il clip esce da qui e non passa da nessun altro, il glossario viaggia con la richiesta e il modello lo sceglie il server, non questa pagina."
 	segnapostoChiave       = "salvata — lascia vuoto per non cambiarla"
 	msgImpostazioneSalvata = "Impostazione salvata."
@@ -76,9 +82,18 @@ type esitoProva struct {
 	Errore bool
 }
 
+// rigaLocale è la riga «AI del negozio: pronta / in avvio / giù» (slice 201e-1, D-197): solo con il sidecar
+// dell'estrazione configurato, letta all'apertura della pagina; il motivo (testo fisso del supervisore) solo se non è
+// pronta.
+type rigaLocale struct {
+	Fase, Motivo string
+	Pronta       bool
+}
+
 // datiAssistente è la pagina.
 type datiAssistente struct {
 	Intro, TestoEstrazione, TestoTrascrizione, AiutoGlossario string
+	Locale                                                    *rigaLocale
 	Estrazione, Trascrizione                                  riquadroAssistente
 	Prova                                                     *esitoProva
 	Raccolta                                                  *riquadroRaccolta // la raccolta dei dettati (slice 114)
@@ -114,7 +129,7 @@ func riquadroDi(famiglia string, salvata assist.Famiglia, rif *assist.Rifiuto) r
 	}
 	r := riquadroAssistente{Configurata: salvata.Configurata}
 	if famiglia == assist.FamigliaEstrazione {
-		r.Campi = []campoAssistente{campo("endpoint", "Indirizzo del server", "http://127.0.0.1:11434"), campo("model", "Modello", "qwen2.5:7b"), chiave}
+		r.Campi = []campoAssistente{campo("endpoint", "Indirizzo del server", segnapostoIndirizzoAI), campo("model", "Modello", segnapostoModelloAI), chiave}
 	} else {
 		r.Campi = []campoAssistente{campo("endpoint", "Indirizzo del server", "http://127.0.0.1:8900"), chiave}
 		r.Glossario = campo("glossary", "Parole di questo negozio", "Una per riga: marche, cognomi, fornitori.")
@@ -147,6 +162,12 @@ func (f *facciaWeb) mostraAssistenteCon(w http.ResponseWriter, r *http.Request, 
 	}
 	d := datiAssistente{Intro: introAssistente, TestoEstrazione: testoEstrazione, TestoTrascrizione: testoTrascrizione, AiutoGlossario: aiutoGlossario,
 		Prova: prova}
+	if l := p.Locale; l != nil {
+		d.Locale = &rigaLocale{Fase: string(l.Fase), Pronta: l.Fase == assist.LocalePronta}
+		if !d.Locale.Pronta {
+			d.Locale.Motivo = l.Motivo
+		}
+	}
 	var rifAI, rifSTT *assist.Rifiuto
 	switch famiglia {
 	case assist.FamigliaEstrazione:
@@ -222,6 +243,9 @@ func (f *facciaWeb) provaAssistente(w http.ResponseWriter, r *http.Request) {
 		esito.Testo = "Il modello ha risposto: «" + primiGrafemi(e.Proposta.Descrizione, 80) + "»."
 	case errors.Is(err, assist.ErrNonConfigurato):
 		esito = esitoProva{msgProvaNonConfig, true}
+	case errors.Is(err, assist.ErrLocaleNonPronto):
+		// L'AI del negozio in avvio o giù (slice 201e-1): la frase del dettato, senza l'avviso davanti.
+		esito = esitoProva{strings.TrimPrefix(assist.MessaggioDiRifiuto(err), "⚠ "), true}
 	case errors.As(err, &em):
 		esito = esitoProva{"Il modello ha rifiutato: " + em.Motivo + ".", true}
 	case errors.Is(err, assist.ErrRispostaIllegibile):

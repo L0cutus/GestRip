@@ -7801,6 +7801,21 @@ async function messaggioCliente(page, {base, app, vista, dati}, o) {
   o['ricarica.riga'] = await riga();
 }
 
+// assistente-ai-negozio (slice 201e-1, D-197, D-217), solo Go: senza il sidecar dell'estrazione (il banco non ne ha: il catalogo
+// dei modelli è vuoto, D-198, e la ricetta fissa resta ferma) la pagina Assistente non ha la riga «AI del negozio: pronta / in
+// avvio / giù» (#ai-local) e la pagina è quella di sempre (il riquadro dell'estrazione c'è). Lo standalone non ha l'AI del
+// negozio: lì lo scenario non fa niente (restano le osservazioni della pagina). Gli stati pronta, in avvio e giù non si vedono
+// qui: li provano i test Go (internal/web, cmd/gestrip) con il llama-server finto.
+async function assistenteAINegozio(page, {base, app}, o) {
+  page.__app = app;
+  if (app !== 'go') return;
+  fa('pagina');
+  await page.goto(`${base}/settings/assistente`);
+  await pronta(page, app);
+  o['ai-negozio.riquadro'] = String(await page.locator('#ai-form').count());
+  o['ai-negozio.riga'] = String(await page.locator('#ai-local').count());
+}
+
 // I link pubblici della slice 198 (D-189, D-190, D-191), solo Go: lo standalone non spegne il link del lotto, non revoca
 // quello dell'artigiano e fa rinascere il link del cliente revocato; lì lo scenario non fa niente. Gira con i dati sul Go
 // con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO): senza, né il lotto né l'artigiano hanno un link. Le richieste ai link
@@ -8704,7 +8719,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'barra-logo': barraLogo, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'esci-indietro': esciIndietro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
-  'link-pubblici': linkPubblici,
+  'link-pubblici': linkPubblici, 'assistente-ai-negozio': assistenteAINegozio,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
   'messaggio-cliente': null, 'raccolta-esclusioni': null, 'emergenza-evento': null, 'emergenza-riga': null, 'emergenza-scansione': null, 'domanda-foto': null, 'colori-barra': null};

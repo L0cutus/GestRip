@@ -15,10 +15,6 @@ Slice 037c (CI instabile, errori di risorse del processo delle immagini). Nessun
 
 Slice 107 (pagina /settings/assistente). Nessuna blocca il lavoro (coordinatore, 20/11/2026).
 
-7. **Testi dell'estrazione dopo la D-103.** La pagina tiene i testi dello standalone: «Un server compatibile con le API di
-   chat: Ollama, llama.cpp, vLLM» e il segnaposto «qwen2.5:7b» del modello. Con il formato corto della D-103 un modello
-   generico non basta: il server deve servire un modello addestrato per GestRip (o un adattatore). **Raccomandazione:** il
-   coordinatore porta a Stefano una proposta di D per la T5.1 (testi e segnaposto riscritti insieme alla scelta del modello).
 8. **Seconda serratura nel client del modello.** La regola «la chiave non viaggia in chiaro verso un'altra macchina» vale
    solo al salvataggio della pagina (come nello standalone): `Collegamento.Chiedi` (slice 106) manda la chiave a qualunque
    indirizzo letto. Verificato: l'import copia le `assist.ai.*`/`assist.stt.*` così come sono (indirizzi e glossario in
@@ -864,6 +860,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `docs/SVILUPPO.md`, sezione della 171). Da passare alla sessione dello standalone, solo in lista.
 
 ## Risposte già registrate
+
+Voce 7 della slice 107 (testi dell'estrazione dopo la D-103). **Decisa dal coordinatore nella D-217 (19/12/2026),**
+dentro la D-197 di Stefano. **Fatta nella slice 201e-1:** spariti «Ollama, llama.cpp, vLLM», `11434` e «qwen2.5:7b»; il
+testo dice che il server indicato deve servire un modello addestrato per GestRip (un modello qualsiasi non basta) e che,
+se il PC ha l'AI del negozio, il dettato va solo a lei. La voce 8 (seconda serratura) resta aperta per la 201e-2.
 
 Voce 11 della slice 115 (una busta nel cestino tiene il suo dettato raccolto). **Deciso da Stefano il 27/11/2026**
 (piano T4.11, domanda L, come raccomandata). **Fatto nella slice 136:** «🗑 Sposta nel cestino» cancella il dettato della

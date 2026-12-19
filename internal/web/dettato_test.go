@@ -263,7 +263,7 @@ func TestDettatoRiempieIlModulo(t *testing.T) {
 	if n := contaBuste(t, p.d); n != prima {
 		t.Errorf("l'estrazione ha salvato %d buste", n-prima)
 	}
-	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|ok|{"characters":`+strconv.Itoa(len([]rune(dettato)))+`}` {
+	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|ok|{"characters":`+strconv.Itoa(len([]rune(dettato)))+`,"motore":"remoto"}` {
 		t.Errorf("audit %q", a)
 	}
 	// Al modello è andato il formato corto con il giorno del negozio e il dettato.
@@ -405,7 +405,7 @@ func TestDettatoRifiuti(t *testing.T) {
 	if n := contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'assist.extract'`); n != 2 {
 		t.Errorf("righe assist.extract: %d (solo le due che hanno chiesto)", n)
 	}
-	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|error|{"characters":18,"reason":"ai:http:503"}` {
+	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|error|{"characters":18,"motore":"remoto","reason":"ai:http:503"}` {
 		t.Errorf("audit %q", a)
 	}
 	// Gli avvisi delle etichette con la regola di «Genera busta»: il codice simile a un'etichetta ancora nel campo e le
@@ -680,7 +680,7 @@ func TestDettatoBrowserVaVia(t *testing.T) {
 	for contaRighe(t, p.d, `SELECT count(*) FROM eventi_audit WHERE azione = 'assist.extract'`) == 0 && time.Now().Before(fine) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|error|{"characters":18,"reason":"ai:transport::closed"}` {
+	if a := ultimoAuditWeb(t, p.d, "assist.extract"); a != `ai|error|{"characters":18,"motore":"remoto","reason":"ai:transport::closed"}` {
 		t.Errorf("audit %q", a)
 	}
 	if n := len(p.m.Richieste()); n != 1 {

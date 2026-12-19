@@ -525,6 +525,9 @@ func TestFiglioCheNonParteMai(t *testing.T) {
 		!strings.Contains(p.registro.String(), "uscita=\"codice 3\"") {
 		t.Errorf("registro:\n%s", p.registro)
 	}
+	if m := p.s.Stato().UltimoMotivo; m != "il server è uscito durante l'avvio" {
+		t.Errorf("ultimo motivo %q", m)
+	}
 }
 
 func TestProgrammaCheNonCe(t *testing.T) {
@@ -539,6 +542,9 @@ func TestProgrammaCheNonCe(t *testing.T) {
 	if !strings.Contains(reg, "errore=\"non trovato\"") || strings.Contains(reg, c.Programma) {
 		t.Errorf("registro:\n%s", reg)
 	}
+	if m := p.s.Stato().UltimoMotivo; m != "il programma non parte (non trovato)" {
+		t.Errorf("ultimo motivo %q", m)
+	}
 }
 
 // Un figlio che non arriva mai a 200 si ferma dopo il tempo d'avvio e si riprova.
@@ -550,6 +556,7 @@ func TestFiglioMutoOltreLAvvio(t *testing.T) {
 	if !strings.Contains(p.registro.String(), "nessuna risposta di salute entro il tempo d'avvio") {
 		t.Errorf("registro:\n%s", p.registro)
 	}
+	aspettaChe(t, "il motivo del tempo d'avvio", func() bool { return p.s.Stato().UltimoMotivo == "il server non è pronto entro 100 millisecondi" })
 	if st := p.s.Stato(); st.Pid != 0 {
 		p.mu.Lock()
 		p.pids[st.Pid] = true
@@ -569,6 +576,8 @@ func TestFiglioMalatoRiparte(t *testing.T) {
 		t.Errorf("attese %v", st.Attese)
 	}
 	// Dopo esattamente Malato (2) controlli falliti di fila.
+	// Il figlio malato smette di rispondere poco dopo il pronto: il motivo arriva con il riavvio.
+	aspettaChe(t, "il motivo della salute mancata", func() bool { return p.s.Stato().UltimoMotivo == "il server non risponde alla salute" })
 	if !strings.Contains(p.registro.String(), "non risponde alla salute") ||
 		!strings.Contains(p.registro.String(), "controlli_falliti=2") || strings.Contains(p.registro.String(), "controlli_falliti=3") {
 		t.Errorf("registro:\n%s", p.registro)
@@ -594,10 +603,16 @@ func TestPortaOccupata(t *testing.T) {
 	if !strings.Contains(p.registro.String(), "porta occupata") {
 		t.Errorf("registro:\n%s", p.registro)
 	}
+	if m := p.s.Stato().UltimoMotivo; m != "porta occupata" {
+		t.Errorf("ultimo motivo %q", m)
+	}
 	if err := altro.Close(); err != nil {
 		t.Fatal(err)
 	}
 	p.nuovoPronto(t)
+	if m := p.s.Stato().UltimoMotivo; m != "" {
+		t.Errorf("ultimo motivo da pronto %q", m)
+	}
 }
 
 // Alla chiusura il figlio che ignora SIGTERM riceve SIGKILL dopo Arresto.
@@ -823,6 +838,7 @@ func TestFiglioAppesoRiparte(t *testing.T) {
 	if !strings.Contains(p.registro.String(), "nessuna risposta di salute entro il tempo d'avvio") {
 		t.Errorf("registro:\n%s", p.registro)
 	}
+	aspettaChe(t, "il motivo del tempo d'avvio", func() bool { return p.s.Stato().UltimoMotivo == "il server non è pronto entro 150 millisecondi" })
 }
 
 // La chiusura durante una GET di salute appesa non aspetta Risposta: la GET segue il contesto.
@@ -987,5 +1003,16 @@ func TestNiceDelSidecarInServizio(t *testing.T) {
 		if n != base {
 			t.Fatalf("sidecar in servizio: nice %d invece di %d", n, base)
 		}
+	}
+}
+
+// La chiusura di GestRip non è un problema del sidecar: dopo Lavoro, da pronto, nessun motivo (l'uscita del figlio
+// fermato da noi non conta).
+func TestChiusuraSenzaMotivo(t *testing.T) {
+	p := parti(t, finto(t, "sano"), tempiProva)
+	p.nuovoPronto(t)
+	p.ferma(t)
+	if m := p.s.Stato().UltimoMotivo; m != "" {
+		t.Errorf("ultimo motivo dopo la chiusura %q", m)
 	}
 }

@@ -212,6 +212,10 @@ type Stato struct {
 	Avvii int
 	// Attese: le attese prima dei riavvii, nell'ordine (al più le ultime 64).
 	Attese []time.Duration
+	// UltimoMotivo è perché il figlio non è partito o è caduto l'ultima volta, con un testo fisso (il testo di un
+	// Motivo di PrimaDiAvviare, «errore» per ogni altro suo errore, o uno di quelli del supervisore): mai percorsi,
+	// impronte o PID, così la pagina Assistente lo può mostrare (slice 201e-1). Vuoto da quando il figlio è pronto.
+	UltimoMotivo string
 }
 
 // Supervisore tiene in vita un sidecar. Si crea con Nuovo e gira con Lavoro.
@@ -276,6 +280,9 @@ func (s *Supervisore) Stato() Stato {
 	return st
 }
 
+// motivo scrive UltimoMotivo: solo testi fissi.
+func (s *Supervisore) motivo(m string) { s.imposta(func(st *Stato) { st.UltimoMotivo = m }) }
+
 func (s *Supervisore) imposta(f func(*Stato)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -325,6 +332,7 @@ func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 			return false
 		}
 		if err != nil {
+			s.motivo(motivoDelControllo(err))
 			s.registro.Warn("sidecar: controllo prima dell'avvio non superato, non parto", "motivo", motivoDi(err))
 			return false
 		}
@@ -332,12 +340,14 @@ func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 	// Una porta già occupata vuol dire un altro server lì (un sidecar rimasto, un altro servizio):
 	// la salute risponderebbe per lui, quindi il figlio non parte.
 	if err := portaLibera(s.c.Porta); err != nil {
+		s.motivo("porta occupata")
 		s.registro.Warn("sidecar: porta occupata, non parto", "porta", s.c.Porta)
 		return false
 	}
 	f, err := avvia(s.c)
 	if err != nil {
 		// Solo il genere: il testo dell'errore di exec contiene il percorso.
+		s.motivo("il programma non parte (" + genereAvvio(err) + ")")
 		s.registro.Warn("sidecar: il programma non parte", "errore", genereAvvio(err))
 		return false
 	}
@@ -367,6 +377,7 @@ func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 			return false
 		}
 		if inizio.Trascorso() >= s.t.Avvio {
+			s.motivo("il server non è pronto entro " + durataItaliana(s.t.Avvio))
 			s.registro.Warn("sidecar: nessuna risposta di salute entro il tempo d'avvio", "pid", f.pid, "tempo", s.t.Avvio.String())
 			return false
 		}
@@ -376,7 +387,7 @@ func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 		}
 	}
 	pronto := clock.Parti()
-	s.imposta(func(st *Stato) { st.Fase = FasePronto })
+	s.imposta(func(st *Stato) { st.Fase, st.UltimoMotivo = FasePronto, "" })
 	s.registro.Info("sidecar: pronto", "pid", f.pid, "avvio", inizio.Trascorso().Round(time.Millisecond).String())
 	falliti := 0
 	for {
@@ -394,16 +405,18 @@ func (s *Supervisore) giro(ctx context.Context) (stabile bool) {
 		}
 		falliti++
 		if falliti >= s.t.Malato {
+			s.motivo("il server non risponde alla salute")
 			s.registro.Warn("sidecar: non risponde alla salute, lo riavvio", "pid", f.pid, "controlli_falliti", falliti)
 			return pronto.Trascorso() >= s.t.Stabile
 		}
 	}
 }
 
-// uscitaDa scrive nel registro il figlio uscito da solo (non quando si chiude GestRip).
+// uscitaDa scrive nel registro il figlio uscito da solo (non quando si chiude GestRip), e il motivo nello stato.
 func (s *Supervisore) uscitaDa(f *figlio, quando string) {
 	select {
 	case <-f.uscito:
+		s.motivo("il server è uscito" + suffisso(quando))
 		s.registro.Warn("sidecar: il figlio è uscito"+suffisso(quando), "pid", f.pid, "uscita", f.esito())
 	default:
 	}
@@ -453,6 +466,33 @@ func portaLibera(porta int) error {
 		return err
 	}
 	return l.Close()
+}
+
+// motivoDelControllo è motivoDi per la pagina (UltimoMotivo): un errore che non è un Motivo diventa una frase che dice
+// cosa non è andato, sempre senza il testo dell'errore.
+func motivoDelControllo(err error) string {
+	if m, ok := errors.AsType[Motivo](err); ok {
+		return string(m)
+	}
+	return "controllo prima dell'avvio non riuscito"
+}
+
+// durataItaliana scrive una durata per la pagina: minuti se interi, poi secondi, poi millisecondi («3 minuti», «90
+// secondi», «150 millisecondi»).
+func durataItaliana(d time.Duration) string {
+	conta := func(n int64, uno, tanti string) string {
+		if n == 1 {
+			return "1 " + uno
+		}
+		return strconv.FormatInt(n, 10) + " " + tanti
+	}
+	switch {
+	case d >= time.Minute && d%time.Minute == 0:
+		return conta(int64(d/time.Minute), "minuto", "minuti")
+	case d >= time.Second && d%time.Second == 0:
+		return conta(int64(d/time.Second), "secondo", "secondi")
+	}
+	return conta(d.Milliseconds(), "millisecondo", "millisecondi")
 }
 
 // motivoDi è il testo di un Motivo (anche dentro un errore avvolto), altrimenti «errore».

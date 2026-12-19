@@ -507,7 +507,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"},
 		"emergenza-evento": {"ACC-05", "EME-01", "EME-02", "EME-14", "EME-21", "EME-22"},
 		"emergenza-riga":   {"EME-05", "EME-07", "EME-22"}, "emergenza-scansione": {"EME-08", "EME-09", "EME-10", "EME-22"},
-		"esci-indietro": {"ACC-03", "ACC-04"}, "link-pubblici": {"ORE-14", "ART-23", "CLI-32"}}
+		"esci-indietro": {"ACC-03", "ACC-04"}, "link-pubblici": {"ORE-14", "ART-23", "CLI-32"}, "assistente-ai-negozio": nil}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}
@@ -1112,6 +1112,17 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"D-194 provider-posta[0] chiaro.messaggio=Provider salvato./(nessuno)",
 		"D-194 provider-posta[0] chiaro.errori.security=(nessuno)/«Nessuna» vale solo per un server su questo PC (localhost): per un server esterno scegli STARTTLS o TLS diretto.",
 		"D-194 provider-posta[0] registro.outgoing-provider-configured=4/3")
+	// D-217 (slice 201e-1): l'introduzione della pagina Assistente (l'AI del negozio) e i segnaposto dell'estrazione (niente
+	// più Ollama e qwen2.5).
+	for p := range 2 {
+		deviazioniAttese = append(deviazioniAttese,
+			fmt.Sprintf("D-217 assistente-salva[%d] pagina.intro=%s/%s", p,
+				"Questa installazione parla soltanto con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+				"Questa installazione parla soltanto con l'AI del negozio, se questo PC ce l'ha, e con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono."),
+			fmt.Sprintf("D-217 assistente-salva[%d] pagina.ai.campi=%s/%s", p,
+				"ai[endpoint]:text:http://127.0.0.1:11434 | ai[model]:text:qwen2.5:7b | ai[api_key]:password: | ai[clear_secret]:checkbox:-",
+				"ai[endpoint]:text:http://127.0.0.1:8080 | ai[model]:text:nome del modello addestrato per GestRip | ai[api_key]:password: | ai[clear_secret]:checkbox:-"))
+	}
 	if !slices.Equal(browser, deviazioniAttese) {
 		t.Errorf("deviazioni del browser:\n%q\nattese\n%q", browser, deviazioniAttese)
 	}

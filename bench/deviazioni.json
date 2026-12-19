@@ -5104,5 +5104,81 @@
     "standalone": "presente",
     "go": "assente",
     "motivo": "D-205 (slice 200): la Content-Security-Policy non lascia applicare un <style> scritto nella pagina, così la stampa dell'informativa (@page, @media print) sta nell'asset privacy.css (atteso_go: la pagina lo collega)"
+  },
+  {
+    "id": "D-217",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "visibile:.max-w-prose@1",
+    "standalone": "Questa installazione parla soltanto con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "go": "Questa installazione parla soltanto con l'AI del negozio, se questo PC ce l'ha, e con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197 di Stefano del 14/12/2026): l'introduzione della pagina Assistente dice che si usa l'AI del negozio, se il PC ce l'ha; lo standalone non ha l'AI del negozio"
+  },
+  {
+    "id": "D-217",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "visibile:.admin-card@1/p@1",
+    "standalone": "Un server compatibile con le API di chat: Ollama, llama.cpp, vLLM. L'indirizzo è quello della base, senza il percorso.",
+    "go": "Se questo PC ha l'AI del negozio, il dettato va solo a lei e il server indicato qui non si usa, neanche quando lei è in avvio o non risponde. Altrimenti: un server compatibile con le API di chat (POST /v1/chat/completions) che serva un modello addestrato per GestRip, cioè che risponda con la scheda nel formato di GestRip; un modello qualsiasi non basta. L'indirizzo è quello della base, senza il percorso.",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197 e D-103): il testo dell'estrazione non nomina più Ollama, llama.cpp e vLLM ma dice che il server indicato deve servire un modello addestrato per GestRip (formato corto, nota 7 di docs/domande-aperte.md) e che con l'AI del negozio il server indicato non si usa"
+  },
+  {
+    "id": "D-217",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "attributo:ai_endpoint:placeholder",
+    "standalone": "http://127.0.0.1:11434",
+    "go": "http://127.0.0.1:8080",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-103): i segnaposto dell'estrazione non suggeriscono più Ollama (porta 11434) e qwen2.5:7b, un modello generico che non parla il formato corto di GestRip"
+  },
+  {
+    "id": "D-217",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "attributo:ai_model:placeholder",
+    "standalone": "qwen2.5:7b",
+    "go": "nome del modello addestrato per GestRip",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-103): i segnaposto dell'estrazione non suggeriscono più Ollama (porta 11434) e qwen2.5:7b, un modello generico che non parla il formato corto di GestRip"
+  },
+  {
+    "id": "D-217",
+    "livello": "browser",
+    "scenario": "assistente-salva",
+    "passo": 0,
+    "campo": "pagina.intro",
+    "standalone": "Questa installazione parla soltanto con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "go": "Questa installazione parla soltanto con l'AI del negozio, se questo PC ce l'ha, e con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197 di Stefano del 14/12/2026): l'introduzione della pagina Assistente dice che si usa l'AI del negozio, se il PC ce l'ha; lo standalone non ha l'AI del negozio"
+  },
+  {
+    "id": "D-217",
+    "livello": "browser",
+    "scenario": "assistente-salva",
+    "passo": 0,
+    "campo": "pagina.ai.campi",
+    "standalone": "ai[endpoint]:text:http://127.0.0.1:11434 | ai[model]:text:qwen2.5:7b | ai[api_key]:password: | ai[clear_secret]:checkbox:-",
+    "go": "ai[endpoint]:text:http://127.0.0.1:8080 | ai[model]:text:nome del modello addestrato per GestRip | ai[api_key]:password: | ai[clear_secret]:checkbox:-",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-103): i segnaposto dell'estrazione non suggeriscono più Ollama (porta 11434) e qwen2.5:7b, un modello generico che non parla il formato corto di GestRip"
+  },
+  {
+    "id": "D-217",
+    "livello": "browser",
+    "scenario": "assistente-salva",
+    "passo": 1,
+    "campo": "pagina.intro",
+    "standalone": "Questa installazione parla soltanto con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "go": "Questa installazione parla soltanto con l'AI del negozio, se questo PC ce l'ha, e con i modelli che indichi qui: nessun servizio centrale, nessuna quota, nessun invio a fornitori esterni se non ne scrivi uno. Finché non c'è niente, la pagina di accettazione non mostra né il riquadro del dettato né il microfono.",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-197 di Stefano del 14/12/2026): l'introduzione della pagina Assistente dice che si usa l'AI del negozio, se il PC ce l'ha; lo standalone non ha l'AI del negozio"
+  },
+  {
+    "id": "D-217",
+    "livello": "browser",
+    "scenario": "assistente-salva",
+    "passo": 1,
+    "campo": "pagina.ai.campi",
+    "standalone": "ai[endpoint]:text:http://127.0.0.1:11434 | ai[model]:text:qwen2.5:7b | ai[api_key]:password: | ai[clear_secret]:checkbox:-",
+    "go": "ai[endpoint]:text:http://127.0.0.1:8080 | ai[model]:text:nome del modello addestrato per GestRip | ai[api_key]:password: | ai[clear_secret]:checkbox:-",
+    "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-103): i segnaposto dell'estrazione non suggeriscono più Ollama (porta 11434) e qwen2.5:7b, un modello generico che non parla il formato corto di GestRip"
   }
 ]

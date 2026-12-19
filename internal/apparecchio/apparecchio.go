@@ -47,6 +47,10 @@ const (
 	famigliaTrascrizione = "trascrizione"
 )
 
+// SidecarEstrazione è il Nome del sidecar.Comando dell'estrazione in Configurazione.Sidecar: serve lo cerca per
+// collegarlo all'assistente (slice 201e-1).
+const SidecarEstrazione = famigliaEstrazione
+
 // massimoFile: la configurazione è di poche righe; un file più grande è un errore. Sta sotto il
 // limite di una riga di bufio.Scanner, quindi nessuna riga si tronca.
 const massimoFile = 16 << 10
@@ -92,6 +96,10 @@ type Configurazione struct {
 	// Le porte stanno fuori dall'intervallo effimero del sistema. Il figlio non riceve l'ambiente di
 	// GestRip.
 	Sidecar []sidecar.Comando
+	// ModelloEstrazione è il nome della voce del catalogo della ricetta dell'estrazione (sidecar_estrazione_modello),
+	// quello che l'assistente mette nelle richieste all'AI del negozio (slice 201e-1); vuoto senza il sidecar
+	// dell'estrazione (e con Regole.SoloForma, come Sidecar).
+	ModelloEstrazione string
 	// CartellaModelli è la riga modelli_cartella (vuota se manca: allora vale modelli.CartellaDiDefault).
 	CartellaModelli string
 	// ChiavettaBackup è il punto di montaggio della chiavetta dei backup notturni (slice 124): un percorso
@@ -124,7 +132,7 @@ func Leggi(percorso string) (Configurazione, error) { return LeggiCon(percorso, 
 func LeggiCon(percorso string, regole Regole) (Configurazione, error) {
 	c, err := leggiConSidecar(percorso, regole)
 	if err == nil && regole.SoloForma {
-		c.Sidecar = nil
+		c.Sidecar, c.ModelloEstrazione = nil, ""
 	}
 	return c, err
 }
@@ -208,6 +216,7 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 			return Configurazione{}, fmt.Errorf("%s: %w", percorso, err)
 		}
 		c.Sidecar = append(c.Sidecar, s)
+		c.ModelloEstrazione = estrazione.modello
 	}
 	if s := trascrizione; s != nil {
 		f := famigliaTrascrizione

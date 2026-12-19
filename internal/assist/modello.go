@@ -85,6 +85,10 @@ func MessaggioDiRifiuto(err error) string {
 		return "⚠ Il modello non ha risposto con una scheda leggibile, riprova."
 	case errors.As(err, &em):
 		return "⚠ AI temporaneamente non disponibile, riprova fra qualche minuto."
+	case errors.Is(err, ErrLocaleInAvvio):
+		return "⚠ L'AI del negozio si sta avviando: riprova fra un minuto."
+	case errors.Is(err, ErrLocaleNonPronto):
+		return "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico."
 	}
 	return ""
 }
@@ -100,6 +104,9 @@ type Collegamento struct {
 	Attesa time.Duration // in tutto, nuovo tentativo compreso; 0 = AttesaModello
 	// SoloLocale: la connessione va solo a un indirizzo IP di loopback (trasportoSoloLocale, slice 131).
 	SoloLocale bool
+	// Motore è l'etichetta fissa del campo «motore» della riga assist.extract (MotoreLocaleAudit o MotoreRemotoAudit,
+	// slice 201e-1); vuota, il campo non c'è.
+	Motore string
 }
 
 // trasportoModello è la rete vera: senza proxy dall'ambiente, come hackney dello standalone, e senza
@@ -200,6 +207,9 @@ func (m *Collegamento) Estrai(ctx context.Context, dettato string, oggi time.Tim
 	}
 	p, err := Estrai(chiedi, testo, oggi, negozio)
 	dati := map[string]any{"characters": caratteri}
+	if m.Motore != "" {
+		dati["motore"] = m.Motore
+	}
 	if err != nil {
 		var em ErrModello
 		switch {

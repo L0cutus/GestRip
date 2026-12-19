@@ -24,6 +24,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/sidecar"
+	"github.com/L0cutus/gestrip/internal/web"
 )
 
 // argSidecarFinto: con «sidecar-finto <porta>» il binario dei test fa da sidecar (/health 200); a
@@ -42,6 +43,16 @@ func sidecarFinto(porta string) int {
 	go func() { <-term; time.Sleep(300 * time.Millisecond); os.Exit(0) }()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
+	// L'estrazione dell'AI del negozio (slice 201e-1): una scheda nel formato corto, solo senza chiave (una richiesta con
+	// Authorization ha 401, così un test vede la chiave remota arrivata al locale).
+	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"model":"finto-del-sidecar","choices":[{"message":{"role":"assistant","content":"{\"d\": \"anello del sidecar\"}"}}]}`)
+	})
 	_ = http.Serve(l, mux)
 	return 9
 }
@@ -131,6 +142,12 @@ func portaLiberaServe(t *testing.T) int {
 // della faccia interna e la funzione che ferma serve e ne dà l'esito.
 func serveConSidecar(t *testing.T, conf string, cat *modelli.Catalogo) ([]*sidecar.Supervisore, string, func() error) {
 	t.Helper()
+	return serveConSidecarE(t, conf, cat, nil)
+}
+
+// serveConSidecarE è serveConSidecar che dà anche le dipendenze della faccia interna a conDip (se c'è).
+func serveConSidecarE(t *testing.T, conf string, cat *modelli.Catalogo, conDip func(web.Dipendenze)) ([]*sidecar.Supervisore, string, func() error) {
+	t.Helper()
 	ctx, ferma := context.WithCancel(context.Background())
 	pronto := make(chan string, 1)
 	finito := make(chan error, 1)
@@ -138,7 +155,8 @@ func serveConSidecar(t *testing.T, conf string, cat *modelli.Catalogo) ([]*sidec
 	go func() {
 		finito <- serve(ctx, opzioniServe{SenzaVolumeCifrato: true, DB: filepath.Join(t.TempDir(), "gestrip.db"),
 			Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", Config: configurazione(t, conf),
-			catalogo: cat, effimere: &effimereDiProva, conSidecar: func(s *sidecar.Supervisore) { sup = append(sup, s) }},
+			catalogo: cat, effimere: &effimereDiProva, conSidecar: func(s *sidecar.Supervisore) { sup = append(sup, s) },
+			conDipendenze: conDip},
 			func(i, _ net.Addr) { pronto <- i.String() })
 	}()
 	var interna string
