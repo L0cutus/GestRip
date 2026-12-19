@@ -45,8 +45,8 @@ var dimensioneBlocco = 1 << 20
 
 // ErrInstallataSenzaFsync: la versione è in releases/<versione> per intero (rinomina riuscita), ma l'fsync di releases
 // è fallito, quindi dopo un blackout la rinomina potrebbe non esserci. Chi chiama (211b) non deve scambiare current
-// verso una versione che potrebbe sparire: si ferma e lo segnala; un nuovo Installa della stessa versione si rifiuta
-// (la versione è già in releases), quindi si rifà l'fsync o si toglie la cartella a mano.
+// verso una versione che potrebbe sparire: rifà l'fsync una volta con SincronizzaReleases e, se cade ancora, si ferma e
+// lo segnala; un nuovo Installa della stessa versione si rifiuta (la versione è già in releases).
 var ErrInstallataSenzaFsync = errors.New("aggiorna: versione installata ma fsync di releases fallito")
 
 // Agganci per i test; nel programma sono le funzioni vere.
@@ -184,6 +184,15 @@ func Installa(radice, sorgente string, r pacchetto.Risultato, programma, fileSta
 	rinominata = true
 	if err := sincronizzaCartella(releases); err != nil {
 		return fmt.Errorf("%w: %s: %w", ErrInstallataSenzaFsync, releases, err)
+	}
+	return nil
+}
+
+// SincronizzaReleases rifà l'fsync di radice/releases: è il nuovo tentativo dell'aiutante della 211b dopo
+// ErrInstallataSenzaFsync (la rinomina c'è già, manca solo la garanzia che sopravviva a un blackout).
+func SincronizzaReleases(radice string) error {
+	if err := sincronizzaCartella(filepath.Join(radice, CartellaReleases)); err != nil {
+		return fmt.Errorf("aggiorna: fsync di %s: %w", CartellaReleases, err)
 	}
 	return nil
 }

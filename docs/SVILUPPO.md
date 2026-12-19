@@ -6821,7 +6821,9 @@ su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); 
   dà la versione di `current`; `ErrNessunaCorrente` se manca, un errore se non è un collegamento o non punta
   esattamente a `releases/<versione>`.
 - **Stato** (`LeggiStato`, `AggiornaMassimo`, `RegistraScambio`; la scrittura dello stato intero non è esportata): JSON formato 1, sempre con tutti i campi,
-  `{"formato":1,"massimo":"1.3.0","ultimo_scambio":{"esito":"riuscito","da":"1.2.0","a":"1.3.0","quando":"…RFC 3339…","messaggio":""}}`;
+  `{"formato":1,"massimo":"1.3.0","ultimo_scambio":{"esito":"riuscito","id":"<32 cifre esadecimali>","da":"1.2.0","a":"1.3.0","quando":"…RFC 3339…","messaggio":""}}`
+  (il campo `id`, l'id della richiesta, l'ha aggiunto la 211b dentro il formato 1: nessuna macchina aveva ancora
+  scritto uno stato; con un esito è obbligatorio e valido, `aggiorna.IdValido`, senza esito è "");
   `massimo` è "" o una versione, `esito` è "", `riuscito` o `fallito` (con "" gli altri campi sono vuoti). Letto stretto
   come il giornale e il manifest (`encoding/json/v2`): vuoto, `null`, campi sconosciuti, ripetuti, con maiuscole
   diverse, mancanti o `null`, dati dopo, UTF-8 non valido, più di 64 KiB, valori non validi, non un file normale →
@@ -6848,6 +6850,99 @@ su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); 
   `PulisciTemporanee`, `Installa`, `AggiornaMassimo`, `Scambia`, `RegistraScambio`. **Alla 211c:** il comando `gestrip aggiorna` (verifica,
   `Ammissibile` con il massimo letto dallo stato, `FuoriOrario` con la regola vera, giornale della 210, backup,
   eccezione di `serve`).
+
+## Aiutante dello scambio (slice 211b, D-214)
+
+`gestrip scambio` (`internal/scambio`, unità in `deploy/`): l'aiutante root che installa e attiva una versione nuova.
+Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path` vede la richiesta. Gira il binario
+**vecchio** (`/opt/gestrip/current/bin/gestrip scambio`): la versione nuova non si autorizza da sola (D-204).
+
+- **Percorsi fissi nel codice** (costanti di `internal/scambio`; i test li cambiano solo in una struttura non
+  esportata, mai da opzioni, argomenti o ambiente; nessun argomento accettato, uscita 2): radice `/opt/gestrip`, stato
+  `/var/lib/gestrip-scambio/stato.json`, lucchetto `/var/lib/gestrip-scambio/lucchetto`, richiesta
+  `/var/lib/gestrip/scambio/richiesta.json`. La salute è `http://127.0.0.1:47101/healthz`, la faccia interna di
+  default di `serve` (un test in `cmd/gestrip` le tiene uguali): l'indirizzo vero sta nella riga `ExecStart` di
+  `gestrip.service`, che l'aiutante non legge; se la T5.4 lo cambia, si cambia anche la costante.
+- **Richiesta** (la scrive la 211c come utente del servizio), JSON formato 1 stretto, al più 4 KiB:
+  `{"formato":1,"id":"<32 cifre esadecimali minuscole>","versione":"1.3.0","sorgente":"/cartella/assoluta/pulita"}`.
+  Campi sconosciuti, ripetuti, con maiuscole diverse, mancanti o `null`, dati dopo, UTF-8 non valido → illeggibile.
+- **Utente del servizio**: il proprietario della cartella della richiesta (aperta con `O_DIRECTORY|O_NOFOLLOW`, fstat
+  sul descrittore: non root, non scrivibile da gruppo e altri), con il **gruppo principale preso dal database degli
+  utenti** (`/etc/passwd`, non dalla cartella), che non deve essere root. Il PIANO non dà ancora il nome dell'utente di
+  sistema: **domanda per la T5.4** (con il nome, il codice lo può fissare e confrontare con il proprietario).
+- **Lettura**: la richiesta si apre relativa al descrittore della cartella con `O_NOFOLLOW|O_NONBLOCK`, fstat sul
+  descrittore (file normale, stesso proprietario, non scrivibile da gruppo e altri, non oltre il tetto), si legge una
+  volta sola e poi si **toglie sempre** con `unlinkat` sul descrittore (mai per percorso), anche se illeggibile o se la
+  cartella ha proprietario o permessi sbagliati, e anche quando il lucchetto non si apre. Restano solo due casi: la
+  cartella è un collegamento simbolico (non si apre e non si tocca) e il lucchetto è preso da un altro aiutante (la
+  richiesta aspetta il giro dopo). Il motivo è il **tetto di avvii di systemd**: con `PathExists=` una richiesta
+  rimasta fa riscattare l'unità a ogni uscita, e dopo il tetto (`StartLimitBurst` del servizio, `TriggerLimitBurst`
+  della path) la path resta ferma anche per le richieste buone, fino a un `systemctl reset-failed`. Richiesta assente →
+  uscita 0, niente. Illeggibile → uscita 1 e **nessun esito** (non c'è un id di cui fidarsi).
+- **Per la 211c**: deve avere un **tempo massimo d'attesa dell'esito** col suo id (una richiesta illeggibile, un
+  aiutante ucciso o una path ferma non rispondono mai) e trattarlo come «fallito».
+- **Passi**: root (euid 0) → lucchetto `flock` senza attesa → `PulisciTemporanee` → richiesta → `Corrente` (il «da»)
+  → `pacchetto.VerificaConChiaviDelProgramma(sorgente, versione del programma)` da root → versione della richiesta
+  uguale a quella del manifest (ridondante con `Installa`, tenuto per il messaggio) → `aggiorna.Installa` con quel
+  risultato → `releases/<v>/bin/gestrip versione` **come utente del servizio** (nessun gruppo supplementare, ambiente
+  vuoto, cartella `/`, stdin da `/dev/null`, gruppo di processi suo con `Pdeathsig`, uscita al più 256 byte, 10 s poi
+  SIGKILL al gruppo; deve stampare esattamente `V\n`; con uid o gid 0 non si lancia) → `systemctl --no-ask-password
+  stop gestrip.service` (percorso fisso `/usr/bin/systemctl`, solo `PATH` nell'ambiente, 3 minuti per comando) →
+  `Scambia` → `start --no-block` → **attesa della nuova** → `AggiornaMassimo` → esito.
+- **Attesa della nuova**, un solo tempo massimo, `TempoAvvio` = 15 minuti (la migrazione all'avvio ci sta dentro): ogni
+  2 s `systemctl show -p ActiveState -p MainPID`; con `active` e un processo, `/healthz` (5 s a prova) deve dare 200
+  con corpo esatto `ok` e poi `/proc/<MainPID>/exe` deve essere **lo stesso file** (dispositivo e inode, `os.SameFile`)
+  di `releases/<v>/bin/gestrip`: un altro processo dell'utente del servizio potrebbe aver preso la porta mentre
+  `gestrip` era fermo. `failed` o un processo che non è il binario nuovo → subito «non risponde». Se al tempo massimo il
+  servizio è ancora `activating`, il messaggio lo dice e il servizio si ferma lo stesso. **Vincolo per la T5.4**: il
+  `TimeoutStartSec` di `gestrip.service` deve stare sotto `TempoAvvio`, così quando l'aiutante ferma, systemd ha già
+  rinunciato all'avvio e non si uccide `serve` a metà di una migrazione che systemd aspetta ancora.
+- **Manifest firmato = manifest confrontato.** La 208 legge `manifest.json` una volta sola, controlla la firma su quei
+  byte e decodifica il `Risultato` dagli stessi byte; `Installa` confronta dimensioni e impronte solo con
+  `r.Manifest`, mai con il file sul disco. Già così nella 208/211a, nessuna correzione; un test cambia manifest
+  (rifirmato, quindi valido) e un file fra verifica e copia: rifiuto, niente installato, servizio mai toccato.
+- **`ErrInstallataSenzaFsync`**: un solo nuovo fsync di `releases/` (`aggiorna.SincronizzaReleases`); se cade ancora,
+  «fallito» senza toccare il servizio.
+- **Versione mai diventata corrente**: se il giro fallisce dopo `Installa` ma prima che `current` passi alla nuova
+  (`versione` sbagliata, fermata o scambio falliti, fsync, segnale), `releases/<v>` si toglie con
+  `aggiorna.TogliVersione` (mai quella a cui punta `current`, mai un collegamento: prima una rinomina atomica in
+  `releases/<v>.tmp-<cifre>` con fsync, poi la rimozione senza seguire collegamenti; un resto lo toglie
+  `PulisciTemporanee`). Altrimenti `MassimoInstallato` la conterebbe e un utente del servizio compromesso potrebbe
+  «bruciare» ogni versione firmata.
+- **Esiti** (sempre `aggiorna.RegistraScambio` con l'id della richiesta; il giornale lo scrive solo l'utente del
+  servizio, l'aiutante non lo tocca). Nello stato (0644, leggibile da tutti) va il motivo con i rifiuti del pacchetto e
+  i messaggi dell'aiutante; un errore di sistema (con i suoi percorsi interni) diventa «errore di sistema (dettagli nel
+  giornale di systemd)», e l'errore intero va su stderr.
+  - riuscito → `AggiornaMassimo(v)` e «riuscito» (se il massimo non si scrive: «riuscito» col messaggio e uscita 1);
+  - ogni rifiuto prima della fermata → «fallito», **zero chiamate** al servizio;
+  - fermata fallita → niente scambio, si prova ad avviare la vecchia, «fallito»;
+  - scambio fallito → si rilegge `current`: se punta ancora alla vecchia si riavvia la vecchia, «fallito»; se punta
+    già alla nuova (`Scambia` fallisce anche dopo `RENAME_EXCHANGE`, togliendo il collegamento vecchio o nell'fsync
+    della radice) si va avanti con la nuova come nel giro normale e l'esito è «riuscito» con la nota dell'errore;
+  - **la nuova non parte o non risponde** → si ferma la nuova, `current` **resta sulla nuova**, «fallito» (D-214
+    risposta 5: la vecchia sui dati già migrati è vietata);
+  - **segnale** (SIGTERM, SIGINT, SIGHUP: `systemctl stop` dell'aiutante, il suo `TimeoutStartSec`) fra la fermata e
+    la fine dell'attesa → si avvia la versione a cui punta `current` e si registra «fallito: interrotto». **SIGKILL e
+    OOM restano scoperti**: il servizio può restare fermo senza esito fino al riavvio della macchina, quando
+    `gestrip.service`, abilitato, riparte con la versione di `current`.
+- **«La nuova non risponde» fino alla 212**: niente `systemctl disable`, quindi il servizio resta fermo **solo fino al
+  primo riavvio della macchina**, quando riparte la versione di `current` (la nuova). Il legame è con la 211c: scrive
+  «fallita senza ritorno» nel giornale prima di ogni altra cosa, e `serve` legge il giornale prima di configurazione e
+  database (`cmd/gestrip/main.go`, avvio di `serve`), quindi non parte e non migra finché un tecnico non risolve. Il
+  ritorno controllato alla versione precedente con il suo database è della 212.
+- **Formato dello stato**: il campo `id` è entrato nel formato 1 perché nessuna macchina aveva ancora scritto uno
+  stato. **Regola per il futuro**: un campo nuovo obbligatorio cambia il numero del formato.
+- **Unità** in `deploy/` (non installate; motivi riga per riga in `deploy/README.md`, un test ne controlla le righe
+  chiave e i percorsi).
+- **In lista per la 211c**: la richiesta (`scambio.CodificaRichiesta`), l'attesa dell'esito col suo id e con il tempo
+  massimo, il giornale, l'eccezione di `serve` (D-215); e l'eccezione della D-207 deve leggere anche l'esito in
+  `stato.json` e non valere se è «fallito» (buco del blackout fra lo scambio e la scrittura del giornale).
+- **In lista per la 212**: il ritorno automatico; un binario vecchio rimesso dal ritorno non legge uno stato scritto
+  in un formato più nuovo (con la regola qui sopra): il ritorno deve tenerne conto.
+- **Resta** alla 217 la prova vera su una macchina di prova (systemd, protezioni, versione rotta); alla T5.4
+  l'installazione delle unità e delle cartelle (`/var/lib/gestrip-scambio` root 0755, `/var/lib/gestrip/scambio`
+  dell'utente del servizio 0700), il `TimeoutStartSec` di `gestrip.service` sotto `TempoAvvio` e il nome dell'utente
+  del servizio.
 
 ## Regole del repository pubblico
 

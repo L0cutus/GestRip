@@ -139,3 +139,56 @@ func Corrente(radice string) (versione.V, error) {
 	}
 	return pv, nil
 }
+
+// ErrVersioneCorrente: TogliVersione non toglie la versione a cui punta current.
+var ErrVersioneCorrente = errors.New("aggiorna: è la versione corrente: non si toglie")
+
+// rinominaVersioneDaTogliere sposta releases/<v> sul nome temporaneo (un aggancio per i test).
+var rinominaVersioneDaTogliere = func(da, a string) error { return rinominaSenzaSostituire(da, a) }
+
+// TogliVersione toglie releases/<versione> installata da un Installa il cui scambio non è mai avvenuto (slice 211b):
+// altrimenti MassimoInstallato la conterebbe e ogni versione fino a lei resterebbe «non più nuova». Mai la versione a
+// cui punta current (ErrVersioneCorrente; current illeggibile: errore, non si toglie niente), mai un collegamento
+// simbolico o un file. Prima la cartella si rinomina, in modo atomico, in releases/<versione>.tmp-<cifre> (un nome di
+// PulisciTemporanee: da lì non conta più come versione) con fsync di releases, poi si toglie il contenuto senza mai
+// seguire collegamenti (os.RemoveAll); se la rimozione si interrompe, il resto lo toglie PulisciTemporanee.
+func TogliVersione(radice, v string) error {
+	if _, ok := analizzaNome(v); !ok {
+		return rifiuta("«%s» non è una versione valida", visibile(v))
+	}
+	c, err := Corrente(radice)
+	switch {
+	case err == nil && c.String() == v:
+		return ErrVersioneCorrente
+	case err != nil && !errors.Is(err, ErrNessunaCorrente):
+		return err
+	}
+	releases := filepath.Join(radice, CartellaReleases)
+	p := filepath.Join(releases, v)
+	st, err := os.Lstat(p)
+	if err != nil {
+		return fmt.Errorf("aggiorna: %w", err)
+	}
+	if !st.IsDir() {
+		return rifiuta("%s/%s non è una cartella: non la tolgo", CartellaReleases, v)
+	}
+	var caso [8]byte
+	if _, err := rand.Read(caso[:]); err != nil {
+		return fmt.Errorf("aggiorna: %w", err)
+	}
+	n := uint64(0)
+	for _, b := range caso {
+		n = n<<8 | uint64(b)
+	}
+	tmp := filepath.Join(releases, fmt.Sprintf("%s%s%d", v, suffissoTemporanea, n))
+	if err := rinominaVersioneDaTogliere(p, tmp); err != nil {
+		return fmt.Errorf("aggiorna: %s/%s non si sposta per toglierla: %w", CartellaReleases, v, err)
+	}
+	if err := sincronizzaCartella(releases); err != nil {
+		return fmt.Errorf("aggiorna: fsync di %s dopo aver tolto %s: %w", CartellaReleases, v, err)
+	}
+	if err := os.RemoveAll(tmp); err != nil {
+		return fmt.Errorf("aggiorna: %s/%s spostata ma non tolta del tutto (la finisce PulisciTemporanee): %w", CartellaReleases, v, err)
+	}
+	return nil
+}

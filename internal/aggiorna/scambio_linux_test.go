@@ -154,3 +154,70 @@ func TestCorrenteCheEsceDaReleases(t *testing.T) {
 		})
 	}
 }
+
+// TogliVersione (slice 211b): toglie una versione non corrente, mai la corrente, un collegamento o un file.
+func TestTogliVersione(t *testing.T) {
+	radice := radiceDiProva(t)
+	for _, v := range []string{"1.0.0", "1.3.0"} {
+		if err := os.MkdirAll(filepath.Join(radice, CartellaReleases, v, "bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(radice, CartellaReleases, v, "bin", "gestrip"), []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Un collegamento dentro la versione non si segue.
+	fuori := t.TempDir()
+	if err := os.Symlink(fuori, filepath.Join(radice, CartellaReleases, "1.3.0", "fuori")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fuori, "intatto"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Scambia(radice, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := TogliVersione(radice, "1.0.0"); !errors.Is(err, ErrVersioneCorrente) {
+		t.Fatalf("tolta la corrente: %v", err)
+	}
+	if err := TogliVersione(radice, "1.3.0"); err != nil {
+		t.Fatal(err)
+	}
+	voci, _ := os.ReadDir(filepath.Join(radice, CartellaReleases))
+	if len(voci) != 1 || voci[0].Name() != "1.0.0" {
+		t.Fatalf("releases %v", voci)
+	}
+	if _, err := os.Stat(filepath.Join(fuori, "intatto")); err != nil {
+		t.Fatal("seguito un collegamento")
+	}
+	if m, err := MassimoInstallato(radice, filepath.Join(radice, "stato.json")); err != nil || m != "1.0.0" {
+		t.Fatalf("massimo %q %v", m, err)
+	}
+	// Un collegamento al posto della versione e una versione che non c'è.
+	if err := os.Symlink("1.0.0", filepath.Join(radice, CartellaReleases, "1.4.0")); err != nil {
+		t.Fatal(err)
+	}
+	rifiutoCon(t, TogliVersione(radice, "1.4.0"), "non è una cartella")
+	if err := TogliVersione(radice, "1.5.0"); err == nil {
+		t.Fatal("tolta una versione che non c'è")
+	}
+	rifiutoCon(t, TogliVersione(radice, "../x"), "non è una versione valida")
+	// Rinomina che fallisce: la versione resta dov'era.
+	if err := os.Mkdir(filepath.Join(radice, CartellaReleases, "1.6.0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	conAggancio(t, &rinominaVersioneDaTogliere, func(string, string) error { return errors.New("finto") })
+	if err := TogliVersione(radice, "1.6.0"); err == nil {
+		t.Fatal("errore perso")
+	}
+	if _, err := os.Stat(filepath.Join(radice, CartellaReleases, "1.6.0")); err != nil {
+		t.Fatal(err)
+	}
+	// current illeggibile: non si toglie niente.
+	_ = os.Remove(filepath.Join(radice, NomeCorrente))
+	_ = os.Symlink("/altrove", filepath.Join(radice, NomeCorrente))
+	conAggancio(t, &rinominaVersioneDaTogliere, rinominaSenzaSostituire)
+	if err := TogliVersione(radice, "1.6.0"); err == nil {
+		t.Fatal("tolta con current illeggibile")
+	}
+}

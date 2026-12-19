@@ -10,7 +10,9 @@ import (
 	"time"
 )
 
-const statoBuono = `{"formato":1,"massimo":"1.3.0","ultimo_scambio":{"esito":"riuscito","da":"1.2.0","a":"1.3.0","quando":"2026-12-18T02:00:00Z","messaggio":""}}`
+const idDiProva = "0123456789abcdef0123456789abcdef"
+
+const statoBuono = `{"formato":1,"massimo":"1.3.0","ultimo_scambio":{"esito":"riuscito","id":"0123456789abcdef0123456789abcdef","da":"1.2.0","a":"1.3.0","quando":"2026-12-18T02:00:00Z","messaggio":""}}`
 
 func fileStato(t *testing.T, contenuto string) string {
 	t.Helper()
@@ -27,7 +29,7 @@ func TestStatoBuonoEAssente(t *testing.T) {
 		t.Fatal(presente, err)
 	}
 	quando := time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)
-	if s.Massimo != "1.3.0" || s.UltimoScambio.Esito != EsitoRiuscito || s.UltimoScambio.Da != "1.2.0" ||
+	if s.Massimo != "1.3.0" || s.UltimoScambio.Esito != EsitoRiuscito || s.UltimoScambio.Id != idDiProva || s.UltimoScambio.Da != "1.2.0" ||
 		s.UltimoScambio.A != "1.3.0" || !s.UltimoScambio.Quando.Equal(quando) {
 		t.Fatalf("%+v", s)
 	}
@@ -64,6 +66,12 @@ func TestStatoIlleggibile(t *testing.T) {
 		"nessuno con dati":      strings.Replace(statoBuono, `"riuscito"`, `""`, 1),
 		"UTF-8 non valido":      strings.Replace(statoBuono, `"messaggio":""`, "\"messaggio\":\"\xff\"", 1),
 		"troppo grande":         statoBuono + strings.Repeat(" ", DimensioneMassimaStato),
+		"nessuno solo con id":   `{"formato":1,"massimo":"","ultimo_scambio":{"esito":"","id":"0123456789abcdef0123456789abcdef","da":"","a":"","quando":"","messaggio":""}}`,
+		"id mancante":           strings.Replace(statoBuono, `"id":"0123456789abcdef0123456789abcdef",`, ``, 1),
+		"id null":               strings.Replace(statoBuono, `"id":"0123456789abcdef0123456789abcdef"`, `"id":null`, 1),
+		"id vuoto con esito":    strings.Replace(statoBuono, `"id":"0123456789abcdef0123456789abcdef"`, `"id":""`, 1),
+		"id maiuscolo":          strings.Replace(statoBuono, `"id":"0123456789abcdef0123456789abcdef"`, `"id":"0123456789ABCDEF0123456789abcdef"`, 1),
+		"id corto":              strings.Replace(statoBuono, `"id":"0123456789abcdef0123456789abcdef"`, `"id":"0123456789abcdef0123456789abcde"`, 1),
 		"a scambiata con nulla": strings.Replace(statoBuono, `"a":"1.3.0"`, `"a":""`, 1),
 	}
 	for nome, c := range casi {
@@ -113,13 +121,13 @@ func TestScriviStatoInterno(t *testing.T) {
 	})
 	dir := t.TempDir()
 	p := filepath.Join(dir, "stato.json")
-	s := Stato{Massimo: "1.3.0-beta.2", UltimoScambio: Scambio{Esito: EsitoFallito, Da: "1.2.0", A: "1.3.0-beta.2",
+	s := Stato{Massimo: "1.3.0-beta.2", UltimoScambio: Scambio{Esito: EsitoFallito, Id: idDiProva, Da: "1.2.0", A: "1.3.0-beta.2",
 		Quando: time.Date(2026, 12, 18, 3, 4, 5, 0, time.FixedZone("x", 3600)), Messaggio: "non risponde"}}
 	if err := scriviStato(p, s); err != nil {
 		t.Fatal(err)
 	}
 	letto, presente, err := LeggiStato(p)
-	if err != nil || !presente || letto.Massimo != s.Massimo || letto.UltimoScambio.Messaggio != "non risponde" ||
+	if err != nil || !presente || letto.Massimo != s.Massimo || letto.UltimoScambio.Messaggio != "non risponde" || letto.UltimoScambio.Id != idDiProva ||
 		!letto.UltimoScambio.Quando.Equal(s.UltimoScambio.Quando) {
 		t.Fatal(letto, err)
 	}
@@ -177,7 +185,7 @@ func TestAggiornaMassimo(t *testing.T) {
 	}
 	// L'esito dell'ultimo scambio resta.
 	s, _, _ := LeggiStato(p)
-	s.UltimoScambio = Scambio{Esito: EsitoRiuscito, Da: "1.3.0", A: "1.10.0", Quando: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)}
+	s.UltimoScambio = Scambio{Esito: EsitoRiuscito, Id: idDiProva, Da: "1.3.0", A: "1.10.0", Quando: time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)}
 	if err := scriviStato(p, s); err != nil {
 		t.Fatal(err)
 	}

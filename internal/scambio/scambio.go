@@ -1,0 +1,177 @@
+// Package scambio è l'aiutante root dell'aggiornamento, `gestrip scambio` (slice 211b, D-214).
+//
+// Lo lancia gestrip-scambio.service (oneshot, root) quando gestrip-scambio.path vede il file di richiesta scritto
+// dall'utente del servizio (211c). Gira il binario VECCHIO, /opt/gestrip/current/bin/gestrip: la versione nuova non si
+// autorizza da sola (D-204). Rifà da root la verifica completa del pacchetto, lo installa con internal/aggiorna,
+// controlla che il binario nuovo dica la sua versione (girando come utente del servizio, mai come root), ferma il
+// servizio, scambia current, lo riavvia e aspetta /healthz; registra l'esito con l'id della richiesta nel file di
+// stato. Non scrive il giornale (lo scrive solo l'utente del servizio). Regole in docs/SVILUPPO.md, «Aiutante dello
+// scambio (slice 211b, D-214)».
+//
+// Percorsi fissi nel codice: un binario root non prende percorsi da opzioni, argomenti o variabili d'ambiente. Solo i
+// test li cambiano, nella struttura ambiente (non esportata).
+package scambio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/pacchetto"
+)
+
+// Percorsi e nomi fissi (le unità in deploy/ usano gli stessi: lo controlla un test).
+const (
+	// Radice è la cartella dell'aggiornamento: releases/<versione> e current.
+	Radice = "/opt/gestrip"
+	// Programma è il binario che lancia l'unità: quello della versione corrente.
+	Programma = Radice + "/" + aggiorna.NomeCorrente + "/bin/gestrip"
+	// CartellaStato è la cartella di root dell'aiutante: stato e lucchetto.
+	CartellaStato = "/var/lib/gestrip-scambio"
+	// FileStato è il file di stato dell'aggiornamento (internal/aggiorna).
+	FileStato = CartellaStato + "/stato.json"
+	// NomeLucchetto è il file del lucchetto (flock) in CartellaStato.
+	NomeLucchetto = "lucchetto"
+	// CartellaRichiesta è la cartella della richiesta, di proprietà dell'utente del servizio: il suo proprietario È
+	// l'utente del servizio per l'aiutante.
+	CartellaRichiesta = "/var/lib/gestrip/scambio"
+	// NomeRichiesta è il file di richiesta in CartellaRichiesta.
+	NomeRichiesta = "richiesta.json"
+	// FileRichiesta è il percorso intero della richiesta (quello che guarda gestrip-scambio.path).
+	FileRichiesta = CartellaRichiesta + "/" + NomeRichiesta
+	// Systemctl è il programma che ferma e avvia il servizio.
+	Systemctl = "/usr/bin/systemctl"
+	// NomeServizio è il servizio di gestrip serve (PIANO, decisione del 30/10/2026).
+	NomeServizio = "gestrip.service"
+	// IndirizzoSalute è la faccia interna di serve com'è di default (-interna in cmd/gestrip, lo controlla un test).
+	// Fissa: l'indirizzo vero sta nella riga ExecStart dell'unità, che l'aiutante non legge.
+	IndirizzoSalute = "127.0.0.1:47101"
+)
+
+// Tempi.
+const (
+	// TempoVersione è il tempo massimo di `gestrip versione` del binario nuovo; poi si uccide il suo gruppo.
+	TempoVersione = 10 * time.Second
+	// TempoSystemctl è il tempo massimo di un comando systemctl (stop, start --no-block, show).
+	TempoSystemctl = 3 * time.Minute
+	// TempoAvvio è l'unico tempo massimo dell'attesa della versione nuova dopo `start --no-block`: servizio attivo,
+	// /healthz «ok» e processo principale che è il binario nuovo. Comprende la migrazione del database all'avvio.
+	// Vincolo per la T5.4: il TimeoutStartSec di gestrip.service deve stare sotto questo tempo, così systemd ha già
+	// rinunciato all'avvio quando l'aiutante lo ferma.
+	TempoAvvio = 15 * time.Minute
+	// IntervalloAvvio è la pausa fra due controlli durante l'attesa.
+	IntervalloAvvio = 2 * time.Second
+	// TempoProvaSalute è il tempo massimo di una singola richiesta a /healthz.
+	TempoProvaSalute = 5 * time.Second
+	// MassimoUscitaVersione è il tetto dei byte letti dall'uscita di `gestrip versione`.
+	MassimoUscitaVersione = 256
+)
+
+// Utente è l'utente del servizio: il proprietario della cartella della richiesta.
+type Utente struct {
+	Uid, Gid uint32
+}
+
+// StatoServizio è quello che systemd dice di gestrip.service: ActiveState e MainPID (0 se non c'è).
+type StatoServizio struct {
+	Attivo string
+	PID    int
+}
+
+// Servizio ferma, avvia (senza aspettare) e interroga gestrip.service (quello vero è systemctl).
+type Servizio interface {
+	Ferma(ctx context.Context) error
+	Avvia(ctx context.Context) error
+	Stato(ctx context.Context) (StatoServizio, error)
+}
+
+// Salute prova una volta se il servizio risponde (quella vera è GET /healthz con 200 e corpo esatto «ok»).
+type Salute interface {
+	Prova(ctx context.Context) error
+}
+
+// ControlloVersione lancia `binario versione` come utente e controlla che stampi esattamente attesa.
+type ControlloVersione interface {
+	Controlla(ctx context.Context, binario, attesa string, u Utente) error
+}
+
+// ErrOccupato: un altro aiutante tiene il lucchetto; non si fa niente (la richiesta resta per il prossimo giro).
+var ErrOccupato = errors.New("scambio: un altro aiutante è già al lavoro (lucchetto preso)")
+
+// ErrNonRoot: l'aiutante gira solo da root.
+var ErrNonRoot = errors.New("scambio: l'aiutante gira solo da root (lo lancia gestrip-scambio.service)")
+
+// errAssente: nessuna richiesta (la unit path può scattare a vuoto).
+var errAssente = errors.New("nessuna richiesta")
+
+// ambiente è tutto quello che l'aiutante usa da fuori: nel programma i percorsi fissi e le funzioni vere, nei test
+// cartelle temporanee e finti.
+type ambiente struct {
+	radice, fileStato, cartellaStato, cartellaRichiesta string
+	// programma è la versione di questo binario (versione.Versione).
+	programma string
+
+	èRoot    func() bool
+	verifica func(cartella, corrente string) (pacchetto.Risultato, error)
+	// dopoVerifica si chiama fra la verifica e la copia (nil nel programma).
+	dopoVerifica        func()
+	installa            func(radice, sorgente string, r pacchetto.Risultato, programma, fileStato string) error
+	sincronizzaReleases func(radice string) error
+	scambia             func(radice, v string) error
+	aggiornaMassimo     func(file, v string) error
+	registra            func(file string, s aggiorna.Scambio) error
+	togliVersione       func(radice, v string) error
+	versione            ControlloVersione
+	servizio            Servizio
+	salute              Salute
+	// stessoBinario dice se il processo pid esegue il file binario (quello vero confronta /proc/<pid>/exe).
+	stessoBinario func(pid int, binario string) error
+	// tempoAvvio e intervalloAvvio: l'attesa della versione nuova (TempoAvvio e IntervalloAvvio nel programma).
+	tempoAvvio, intervalloAvvio time.Duration
+	adesso                      func() time.Time
+	// fstat legge i dati di un descrittore (un aggancio per i test del proprietario, che non possono fare chown).
+	fstat func(fd int, st *statoFile) error
+	// gidDi dà il gruppo principale dell'utente uid dal database degli utenti (non dalla cartella).
+	gidDi func(uid uint32) (uint32, error)
+	// dopoAperturaCartella si chiama appena aperta la cartella della richiesta (nil nel programma).
+	dopoAperturaCartella func()
+}
+
+// Comando è `gestrip scambio`: nessun argomento. Uscite: 0 niente da fare o scambio riuscito, 1 rifiuto, scambio
+// fallito o errore, 2 uso sbagliato. I messaggi vanno su stderr (nel giornale di systemd).
+func Comando(args []string, stderr io.Writer, programma string) int {
+	if len(args) != 0 {
+		_, _ = fmt.Fprintln(stderr, "uso: gestrip scambio   (senza argomenti: lo lancia gestrip-scambio.service da root)")
+		return 2
+	}
+	a, err := ambienteVero(programma)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, "gestrip:", err)
+		return 1
+	}
+	esito, err := a.esegui(context.Background())
+	return uscita(esito, err, stderr)
+}
+
+// uscita traduce il risultato di esegui in codice d'uscita e riga per stderr.
+func uscita(esito string, err error, stderr io.Writer) int {
+	switch {
+	case err != nil:
+		_, _ = fmt.Fprintln(stderr, "gestrip: scambio:", err)
+		return 1
+	case esito == "":
+		_, _ = fmt.Fprintln(stderr, "gestrip: scambio: nessuna richiesta, niente da fare")
+	default:
+		_, _ = fmt.Fprintln(stderr, "gestrip: scambio:", esito)
+	}
+	return 0
+}
+
+// binarioDi è il binario della versione v nella radice.
+func binarioDi(radice, v string) string {
+	return filepath.Join(radice, aggiorna.CartellaReleases, v, "bin", "gestrip")
+}

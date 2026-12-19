@@ -54,6 +54,9 @@
 // versione stampa la versione del programma, messa al build con -ldflags -X (internal/versione; senza: «sviluppo»).
 // verifica-pacchetto CARTELLA (slice 208, D-209) verifica firma, versione e file di un pacchetto di aggiornamento senza
 // installare né scrivere niente: uscita 0 buono, 1 rifiutato, 2 uso sbagliato (pacchetto.go).
+//
+// scambio (slice 211b, D-214) è l'aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service (deploy/),
+// senza argomenti e con i percorsi fissi nel codice (internal/scambio).
 package main
 
 import (
@@ -92,6 +95,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/printing"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
+	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
 	"github.com/L0cutus/gestrip/internal/sidecar"
 	"github.com/L0cutus/gestrip/internal/uscita"
@@ -381,6 +385,8 @@ func main() {
 			fmt.Fprintln(os.Stderr, messaggioVerificaPacchetto(err))
 			os.Exit(1)
 		}
+	case "scambio":
+		os.Exit(scambio.Comando(os.Args[2:], os.Stderr, versione.Versione))
 	case "giornale":
 		o, err := opzioniDiGiornale(os.Args[2:])
 		if err != nil {
@@ -419,6 +425,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip giornale risolvi -conferma RISOLTO [-nota \"COSA HAI FATTO\"] [-db FILE]   (sblocca a mano dopo i controlli)")
 	fmt.Fprintln(os.Stderr, "     gestrip versione   (la versione del programma)")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
+	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	os.Exit(2)
 }

@@ -44,7 +44,7 @@ func TestGiroNaturaleNonAbbassaIlMassimo(t *testing.T) {
 	if err := Scambia(radice, "1.3.0"); err != nil {
 		t.Fatal(err)
 	}
-	letto.UltimoScambio = Scambio{Esito: EsitoRiuscito, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)}
+	letto.UltimoScambio = Scambio{Esito: EsitoRiuscito, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC)}
 	if err := RegistraScambio(stato, letto.UltimoScambio); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestGiroNaturaleNonAbbassaIlMassimo(t *testing.T) {
 
 func TestRegistraScambio(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "stato.json")
-	sc := Scambio{Esito: EsitoFallito, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC), Messaggio: "non risponde"}
+	sc := Scambio{Esito: EsitoFallito, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC), Messaggio: "non risponde"}
 	if err := RegistraScambio(p, sc); err != nil {
 		t.Fatal(err)
 	}
@@ -71,8 +71,13 @@ func TestRegistraScambio(t *testing.T) {
 	if err != nil || !presente || s.Massimo != "" || s.UltimoScambio.Messaggio != "non risponde" {
 		t.Fatalf("%+v %v", s, err)
 	}
-	if err := RegistraScambio(p, Scambio{Esito: EsitoRiuscito, A: "x", Quando: sc.Quando}); err == nil {
+	if err := RegistraScambio(p, Scambio{Esito: EsitoRiuscito, Id: idDiProva, A: "x", Quando: sc.Quando}); err == nil {
 		t.Fatal("registrato uno scambio non valido")
+	}
+	senzaId := sc
+	senzaId.Id = ""
+	if err := RegistraScambio(p, senzaId); err == nil {
+		t.Fatal("registrato uno scambio senza l'id della richiesta")
 	}
 	brutto := fileStato(t, "null")
 	if err := RegistraScambio(brutto, sc); !errors.Is(err, ErrStatoIlleggibile) {
@@ -436,5 +441,28 @@ func TestFasciaInMinutiInteri(t *testing.T) {
 	}
 	if fuori, _ := FuoriOrario(roma(2026, 12, 14, 20, 0, 0), r); fuori {
 		t.Fatal("regola non valida usata")
+	}
+}
+
+// SincronizzaReleases (slice 211b) rifà l'fsync proprio di releases, e un errore si vede.
+func TestSincronizzaReleases(t *testing.T) {
+	radice := radiceDiProva(t)
+	var visti []string
+	conAggancio(t, &sincronizza, func(f *os.File) error {
+		visti = append(visti, f.Name())
+		return errors.New("disco stanco")
+	})
+	if err := SincronizzaReleases(radice); err == nil || !strings.Contains(err.Error(), "disco stanco") {
+		t.Fatalf("errore dell'fsync perso: %v", err)
+	}
+	if len(visti) != 1 || visti[0] != filepath.Join(radice, CartellaReleases) {
+		t.Fatalf("fsync su %v", visti)
+	}
+	conAggancio(t, &sincronizza, func(f *os.File) error { return f.Sync() })
+	if err := SincronizzaReleases(radice); err != nil {
+		t.Fatal(err)
+	}
+	if err := SincronizzaReleases(t.TempDir()); err == nil {
+		t.Fatal("fsync di un releases che non c'è riuscito")
 	}
 }

@@ -1,0 +1,53 @@
+# deploy/
+
+Unità systemd dell'aiutante dello scambio (slice 211b, D-214). **Non sono installate da nessuno**: le copierà in
+`/etc/systemd/system/` l'installazione del sistema (T5.4). Un test (`internal/scambio/deploy_test.go`) controlla le
+righe chiave e che i percorsi siano gli stessi delle costanti del codice. Regole in `docs/SVILUPPO.md`, «Aiutante dello
+scambio (slice 211b, D-214)».
+
+- `gestrip-scambio.path`: guarda `/var/lib/gestrip/scambio/richiesta.json` con `PathExists=` e avvia il servizio.
+- `gestrip-scambio.service`: oneshot, root, `ExecStart=/opt/gestrip/current/bin/gestrip scambio`.
+
+Perché ogni riga del servizio:
+
+- `Type=oneshot`, `User=root`: un giro e via; root serve per scrivere in `/opt/gestrip`, fermare e avviare
+  `gestrip.service` e lanciare il binario nuovo come utente del servizio.
+- `ExecStart` fisso, senza argomenti né `Environment=`: un binario root non prende percorsi da fuori.
+- `TimeoutStartSec=1h`: la copia (fino a 16 GiB), fermata (3 minuti al più), `start --no-block` e l'attesa della
+  nuova (`TempoAvvio`, 15 minuti), un'eventuale fermata. Un oneshot senza tetto resterebbe appeso per sempre. Allo
+  scadere systemd manda SIGTERM: l'aiutante avvia la versione di `current` e registra «fallito: interrotto».
+- `UMask=0077`: file nuovi solo di root; l'aiutante mette a mano i permessi che servono (0755/0644 per la versione,
+  0644 per lo stato, che la 211c legge).
+- `LimitCORE=0`: niente core dump.
+- `NoNewPrivileges=yes`: l'aiutante non guadagna privilegi con exec; il passaggio all'utente del servizio per
+  `gestrip versione` è una perdita di privilegi e funziona lo stesso, `systemctl` parla con systemd via D-Bus senza
+  setuid.
+- `PrivateTmp=yes`, `ProtectHome=yes`: l'aiutante non ha niente da fare in `/tmp` né nelle home; un pacchetto lì non
+  si vede (la cartella sorgente deve stare altrove, di norma sotto `/var/lib/gestrip`).
+- `ProtectSystem=strict` con `ReadWritePaths=` solo `/opt/gestrip` (versioni e `current`), `/var/lib/gestrip-scambio`
+  (stato e lucchetto) e `/var/lib/gestrip/scambio` (per togliere la richiesta). Il resto è in sola lettura, compreso
+  `/run`: il collegamento al socket di systemd per `systemctl` funziona lo stesso (un socket non è un file che si
+  scrive), e `--no-ask-password` evita gli agenti delle password.
+- `PrivateDevices=yes`: un `/dev` minimo (`/dev/null` per lo stdin di `versione` c'è); niente dischi né altri
+  dispositivi. Non tocca D-Bus né il cambio d'utente.
+- `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectControlGroups=yes`: `/proc/sys`, `/sys` e i cgroup
+  in sola lettura, niente moduli. `systemctl` chiede a systemd via D-Bus, non scrive i cgroup; `/proc/<pid>/exe` per
+  il controllo del processo resta leggibile.
+- `RestrictSUIDSGID=yes`: non si possono creare file setuid/setgid; l'aiutante mette solo 0755 e 0644. Non impedisce
+  di *perdere* privilegi (il cambio d'utente di `versione` è setuid/setgid all'indietro, permesso).
+- `LockPersonality=yes`, `SystemCallArchitectures=native`: niente cambi di personalità né chiamate di sistema di
+  un'altra architettura; il binario è nativo.
+- Volutamente **non** ci sono `PrivateNetwork=` (la salute è su `127.0.0.1` dell'host), `PrivateUsers=` (il cambio
+  d'utente vero di `versione`) e `DynamicUser=`. `CapabilityBoundingSet=`, `RestrictAddressFamilies=`,
+  `SystemCallFilter=` e `RestrictNamespaces=` non sono vietati ma si aggiungono solo dopo la prova sulla macchina vera
+  (217, T5.4): servono il cambio d'utente, la lettura della cartella del pacchetto dell'utente del servizio, D-Bus su
+  socket Unix e TCP su loopback.
+- **Tetto di avvii**: `PathExists=` fa riscattare l'unità finché la richiesta c'è; l'aiutante la toglie sempre (tranne
+  con la cartella che è un collegamento o con il lucchetto preso), perché dopo il tetto di systemd (`StartLimitBurst`
+  del servizio, `TriggerLimitBurst` della path) la path resta ferma anche per le richieste buone fino a
+  `systemctl reset-failed`. La 211c deve avere un tempo massimo d'attesa dell'esito.
+- **Vincolo per la T5.4**: il `TimeoutStartSec` di `gestrip.service` deve stare sotto il `TempoAvvio` dell'aiutante
+  (15 minuti, `internal/scambio`).
+
+Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c) e `/var/lib/gestrip/scambio` (dell'utente
+del servizio, 0700) le crea l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.

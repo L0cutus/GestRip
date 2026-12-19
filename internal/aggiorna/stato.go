@@ -13,6 +13,15 @@ import (
 	"time"
 )
 
+// LunghezzaId è il numero di cifre esadecimali minuscole dell'id di una richiesta di scambio (16 byte casuali).
+const LunghezzaId = 32
+
+// IdValido dice se id è scritto come l'id di una richiesta di scambio: esattamente LunghezzaId cifre esadecimali
+// minuscole.
+func IdValido(id string) bool {
+	return len(id) == LunghezzaId && soloCifre(id, "0123456789abcdef")
+}
+
 // FormatoStato è il solo formato del file di stato che questo programma conosce.
 const FormatoStato = 1
 
@@ -38,10 +47,11 @@ type Stato struct {
 	UltimoScambio Scambio
 }
 
-// Scambio è l'esito di uno scambio di current. Con Esito "" tutti gli altri campi sono vuoti; altrimenti A è una
-// versione, Da è una versione o "" (nessuna corrente prima) e Quando non è zero.
+// Scambio è l'esito di uno scambio di current. Con Esito "" tutti gli altri campi sono vuoti; altrimenti Id è l'id
+// della richiesta (IdValido), A è una versione, Da è una versione o "" (nessuna corrente prima) e Quando non è zero.
 type Scambio struct {
 	Esito     string
+	Id        string // id della richiesta a cui risponde (slice 211b): così chi l'ha scritta riconosce il suo esito
 	Da, A     string
 	Quando    time.Time
 	Messaggio string
@@ -56,6 +66,7 @@ type statoSuDisco struct {
 
 type scambioSuDisco struct {
 	Esito     string `json:"esito"`
+	Id        string `json:"id"`
 	Da        string `json:"da"`
 	A         string `json:"a"`
 	Quando    string `json:"quando"` // RFC 3339 in UTC, "" senza esito
@@ -71,6 +82,7 @@ type statoGrezzo struct {
 
 type scambioGrezzo struct {
 	Esito     *string `json:"esito"`
+	Id        *string `json:"id"`
 	Da        *string `json:"da"`
 	A         *string `json:"a"`
 	Quando    *string `json:"quando"`
@@ -131,13 +143,13 @@ func decodificaStato(b []byte) (Stato, error) {
 		return Stato{}, illeggibile("manca un campo")
 	}
 	u := g.UltimoScambio
-	if u.Esito == nil || u.Da == nil || u.A == nil || u.Quando == nil || u.Messaggio == nil {
+	if u.Esito == nil || u.Id == nil || u.Da == nil || u.A == nil || u.Quando == nil || u.Messaggio == nil {
 		return Stato{}, illeggibile("manca un campo dell'ultimo scambio")
 	}
 	if *g.Formato != FormatoStato {
 		return Stato{}, illeggibile(fmt.Sprintf("formato %d sconosciuto (atteso %d)", *g.Formato, FormatoStato))
 	}
-	s := Stato{Massimo: *g.Massimo, UltimoScambio: Scambio{Esito: *u.Esito, Da: *u.Da, A: *u.A, Messaggio: *u.Messaggio}}
+	s := Stato{Massimo: *g.Massimo, UltimoScambio: Scambio{Esito: *u.Esito, Id: *u.Id, Da: *u.Da, A: *u.A, Messaggio: *u.Messaggio}}
 	if *u.Quando != "" {
 		q, err := time.Parse(time.RFC3339Nano, *u.Quando)
 		if err != nil {
@@ -161,13 +173,16 @@ func (s Stato) problema() string {
 	u := s.UltimoScambio
 	switch u.Esito {
 	case "":
-		if u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" {
+		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" {
 			return "ultimo scambio senza esito ma con dati"
 		}
 		return ""
 	case EsitoRiuscito, EsitoFallito:
 	default:
 		return "esito dell'ultimo scambio sconosciuto"
+	}
+	if !IdValido(u.Id) {
+		return "id della richiesta dell'ultimo scambio non valido"
 	}
 	if _, ok := analizzaNome(u.A); !ok {
 		return "versione d'arrivo dell'ultimo scambio non valida"
@@ -207,7 +222,7 @@ func scriviStato(file string, s Stato) (err error) {
 		}
 	}
 	d := statoSuDisco{Formato: FormatoStato, Massimo: s.Massimo, UltimoScambio: scambioSuDisco{
-		Esito: s.UltimoScambio.Esito, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio}}
+		Esito: s.UltimoScambio.Esito, Id: s.UltimoScambio.Id, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio}}
 	if !s.UltimoScambio.Quando.IsZero() {
 		d.UltimoScambio.Quando = s.UltimoScambio.Quando.UTC().Format(time.RFC3339Nano)
 	}

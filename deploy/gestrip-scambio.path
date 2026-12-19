@@ -1,0 +1,13 @@
+# gestrip-scambio.path (slice 211b, D-214): quando l'utente del servizio scrive la richiesta di scambio, avvia
+# l'aiutante root gestrip-scambio.service. Non installato da questa slice: lo installa la T5.4.
+[Unit]
+Description=GestRip: richiesta di scambio della versione
+
+[Path]
+# PathExists e non PathChanged: una richiesta lasciata lì (anche scritta prima dell'avvio della macchina) fa partire
+# l'aiutante, che la toglie sempre dopo averla letta; se restasse, systemd riscatterebbe fino al suo tetto di avvii.
+PathExists=/var/lib/gestrip/scambio/richiesta.json
+Unit=gestrip-scambio.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,29 @@
+# gestrip-scambio.service (slice 211b, D-214): l'aiutante root che verifica, installa e scambia una versione nuova.
+# Lo avvia gestrip-scambio.path. Non installato da questa slice: lo installa la T5.4. Motivi riga per riga in
+# deploy/README.md.
+[Unit]
+Description=GestRip: aiutante root dello scambio di versione
+# Nessun Requires/After su gestrip.service: è l'aiutante che lo ferma e lo riavvia.
+
+[Service]
+Type=oneshot
+User=root
+# Il binario VECCHIO (quello corrente) verifica il nuovo: la versione nuova non si autorizza da sola (D-204). Nessun
+# argomento: i percorsi sono fissi nel codice.
+ExecStart=/opt/gestrip/current/bin/gestrip scambio
+# La copia può durare (fino a 16 GiB), più fermata, avvio e attesa della nuova (TempoAvvio, 15 minuti).
+TimeoutStartSec=1h
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio /var/lib/gestrip/scambio
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
