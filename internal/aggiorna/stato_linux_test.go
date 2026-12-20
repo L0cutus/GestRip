@@ -286,3 +286,44 @@ func TestDatiNuoviFuoriPosto(t *testing.T) {
 		})
 	}
 }
+
+// Il campo facoltativo riferimento (slice 214, D-224): l'id dell'aggiornamento di un torna-indietro, scritto dall'aiutante
+// solo dopo averlo controllato, così un tentativo fallito pulito si può rifare. Assente = ""; mai scritto vuoto; un id
+// valido e diverso da quello dello scambio; mai senza esito.
+func TestRiferimentoDelTornaIndietro(t *testing.T) {
+	const rif = "ffeeddccbbaa99887766554433221100"
+	quando := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
+	for _, e := range []string{EsitoFallito, EsitoFallitoPrima, EsitoRitornoInCorso, EsitoRitornato} {
+		p := filepath.Join(t.TempDir(), "stato.json")
+		if err := RegistraScambio(p, Scambio{Esito: e, Id: idDiProva, Da: "1.3.0", A: "1.2.0", Quando: quando, Riferimento: rif}); err != nil {
+			t.Fatalf("%s: %v", e, err)
+		}
+		s, _, err := LeggiStato(p)
+		if err != nil || s.UltimoScambio.Riferimento != rif {
+			t.Fatalf("%s: %+v %v", e, s, err)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "stato.json")
+	if err := RegistraScambio(p, Scambio{Esito: EsitoRiuscito, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: quando}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); strings.Contains(string(b), "riferimento") {
+		t.Fatalf("campo vuoto scritto: %s", b)
+	}
+	for nome, r := range map[string]string{"non valido": "xyz", "uguale all'id": idDiProva} {
+		if err := RegistraScambio(filepath.Join(t.TempDir(), "s.json"), Scambio{Esito: EsitoFallito, Id: idDiProva,
+			A: "1.2.0", Quando: quando, Riferimento: r}); err == nil {
+			t.Errorf("%s: scritto", nome)
+		}
+	}
+	for nome, c := range map[string]string{
+		"vuoto":      strings.Replace(statoBuono, `"messaggio":""`, `"messaggio":"","riferimento":""`, 1),
+		"non valido": strings.Replace(statoBuono, `"messaggio":""`, `"messaggio":"","riferimento":"xyz"`, 1),
+		"senza esito": `{"formato":1,"massimo":"","ultimo_scambio":{"esito":"","id":"","da":"","a":"","quando":"",` +
+			`"messaggio":"","riferimento":"` + rif + `"}}`,
+	} {
+		if _, _, err := LeggiStato(fileStato(t, c)); !errors.Is(err, ErrStatoIlleggibile) {
+			t.Errorf("%s: atteso illeggibile, avuto %v", nome, err)
+		}
+	}
+}

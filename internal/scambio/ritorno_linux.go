@@ -167,9 +167,7 @@ func (e *erroreRitorno) Unwrap() error { return e.err }
 
 // rimettiIlDatabase, a servizio fermo: il database di adesso e i suoi -wal, -shm, -journal vanno da parte con una
 // rinomina a gestrip.db.dopo-<id>-<UTC> (stessi suffissi, così il gruppo si apre ancora come un database; mai
-// cancellati), poi la copia di prima va al posto del database, poi fsync delle due cartelle. Prima tutti i controlli
-// (copia: la stessa controllata dopo averla fatta, stesso dispositivo, inode e dimensione; database e vicini: file
-// normali dell'utente del servizio). Se una rinomina fallisce, quelle già fatte si disfano in ordine inverso. Dà il
+// cancellati), poi la copia di prima va al posto del database, poi fsync delle due cartelle (scambiaIlDatabase). Dà il
 // nome dei dati messi da parte (relativo alla cartella dei dati), anche con un errore se qualcosa è rimasto lì (le
 // rinomine non disfatte, o la copia già al suo posto ma senza fsync).
 func (a *ambiente) rimettiIlDatabase(g *giro) (string, error) {
@@ -178,57 +176,82 @@ func (a *ambiente) rimettiIlDatabase(g *giro) (string, error) {
 	if err != nil {
 		return "", &erroreRitorno{err: err}
 	}
-	defer func() { _ = unix.Close(dfd) }() // le scritture si chiudono con l'fsync qui sotto
+	defer func() { _ = unix.Close(dfd) }() // le scritture si chiudono con l'fsync in scambiaIlDatabase
 	cfd, err := a.apriCopia(dfd, g.ric.Id, u)
 	if err != nil {
 		return "", &erroreRitorno{err: err}
 	}
 	defer func() { _ = unix.Close(cfd) }()
+	dopo := NomeDatabase + ".dopo-" + g.ric.Id + "-" + a.adesso().UTC().Format("20060102T150405Z")
+	if err := a.scambiaIlDatabase(u, dfd, cfd, g.copia, dfd, dopo); err != nil {
+		var er *erroreRitorno
+		if errors.As(err, &er) && er.toccato {
+			return dopo, err
+		}
+		return "", err
+	}
+	return dopo, nil
+}
+
+// scambiaIlDatabase, a servizio fermo: il database della cartella dfd e i suoi -wal, -shm, -journal vanno da parte
+// con rinomine nella cartella dest con il nome base (più gli stessi suffissi; dest può essere dfd stessa), poi la copia
+// (gestrip.db nella cartella cfd) va al posto del database, poi fsync delle cartelle. Prima tutti i controlli (copia:
+// la stessa controllata prima, stesso dispositivo, inode e dimensione; database e vicini: file normali dell'utente del
+// servizio). Se una rinomina fallisce, quelle già fatte si disfano in ordine inverso. L'errore è sempre un
+// *erroreRitorno: toccato se la cartella dei dati non è più com'era.
+func (a *ambiente) scambiaIlDatabase(u Utente, dfd, cfd int, copia infoFile, dest int, base string) error {
 	c, err := a.controllaCopiaIn(cfd, u)
 	if err != nil {
-		return "", &erroreRitorno{err: err}
+		return &erroreRitorno{err: err}
 	}
-	if c.dev != g.copia.dev || c.ino != g.copia.ino || c.dimensione != g.copia.dimensione {
-		return "", &erroreRitorno{err: pubblico("la copia del database non è più quella controllata dopo averla fatta " +
+	if c.dev != copia.dev || c.ino != copia.ino || c.dimensione != copia.dimensione {
+		return &erroreRitorno{err: pubblico("la copia del database non è più quella controllata dopo averla fatta " +
 			"(file o dimensione cambiati): non la rimetto")}
 	}
 	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
 	if err != nil {
-		return "", &erroreRitorno{err: err}
+		return &erroreRitorno{err: err}
 	}
 	if !db.presente {
-		return "", &erroreRitorno{err: pubblico("il database della versione nuova non c'è")}
+		return &erroreRitorno{err: pubblico("il database attuale non c'è")}
 	}
 	daSpostare := []string{""}
 	for _, s := range accanto {
 		v, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
 		if err != nil {
-			return "", &erroreRitorno{err: err}
+			return &erroreRitorno{err: err}
 		}
 		if v.presente {
 			daSpostare = append(daSpostare, s)
 		}
 	}
-	dopo := NomeDatabase + ".dopo-" + g.ric.Id + "-" + a.adesso().UTC().Format("20060102T150405Z")
+	// sincronizza fa l'fsync della cartella dei dati e, se è un'altra, di quella dove vanno i dati messi da parte.
+	sincronizza := func() error {
+		err := a.fsyncCartella(dfd)
+		if dest != dfd {
+			err = errors.Join(err, a.fsyncCartella(dest))
+		}
+		return err
+	}
 	var fatti []string
-	// disfa rimette i nomi spostati; se non riesce, dà anche il nome dei dati messi da parte (qualcosa è rimasto lì).
-	disfa := func(causa error) (string, error) {
+	// disfa rimette i nomi spostati; se non riesce, l'errore dice che la cartella non è più com'era.
+	disfa := func(causa error) error {
 		var errD error
 		for i := len(fatti) - 1; i >= 0; i-- {
-			if err := a.rinominaIn(dfd, dopo+fatti[i], dfd, NomeDatabase+fatti[i]); err != nil {
+			if err := a.rinominaIn(dest, base+fatti[i], dfd, NomeDatabase+fatti[i]); err != nil {
 				errD = errors.Join(errD, fmt.Errorf("%s non rimesso al suo posto: %w", NomeDatabase+fatti[i], err))
 			}
 		}
 		if errD == nil && len(fatti) > 0 {
-			errD = a.fsyncCartella(dfd)
+			errD = sincronizza()
 		}
 		if errD != nil {
-			return dopo, &erroreRitorno{err: errors.Join(causa, errD), toccato: true}
+			return &erroreRitorno{err: errors.Join(causa, errD), toccato: true}
 		}
-		return "", &erroreRitorno{err: causa}
+		return &erroreRitorno{err: causa}
 	}
 	for _, s := range daSpostare {
-		if err := a.rinominaIn(dfd, NomeDatabase+s, dfd, dopo+s); err != nil {
+		if err := a.rinominaIn(dfd, NomeDatabase+s, dest, base+s); err != nil {
 			return disfa(fmt.Errorf("%s messo da parte: %w", NomeDatabase+s, err))
 		}
 		fatti = append(fatti, s)
@@ -236,12 +259,12 @@ func (a *ambiente) rimettiIlDatabase(g *giro) (string, error) {
 	if err := a.rinominaIn(cfd, NomeDatabase, dfd, NomeDatabase); err != nil {
 		return disfa(fmt.Errorf("copia di prima al posto del database: %w", err))
 	}
-	// Durevole prima di toccare current: senza, un blackout potrebbe riportare il database della nuova sotto la
-	// vecchia (D-204).
-	if err := errors.Join(a.fsyncCartella(dfd), a.fsyncCartella(cfd)); err != nil {
-		return dopo, &erroreRitorno{err: fmt.Errorf("fsync dopo le rinomine: %w", err), toccato: true, copiaAlPosto: true}
+	// Durevole prima di toccare current: senza, un blackout potrebbe riportare il database lasciato sotto la versione
+	// di prima (D-204).
+	if err := errors.Join(sincronizza(), a.fsyncCartella(cfd)); err != nil {
+		return &erroreRitorno{err: fmt.Errorf("fsync dopo le rinomine: %w", err), toccato: true, copiaAlPosto: true}
 	}
-	return dopo, nil
+	return nil
 }
 
 // fsyncDescrittore è l'fsync di una cartella aperta (a.fsyncCartella nel programma).

@@ -60,6 +60,10 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	default:
 		g.da = corrente.String()
 	}
+	// gestrip torna-indietro (slice 214, D-224): niente pacchetto, niente installazione.
+	if ric.Tipo == TipoTornaIndietro {
+		return a.tornaIndietro(ctx, g)
+	}
 
 	// La verifica completa da root. Il Risultato porta il manifest decodificato dagli stessi byte di cui si è
 	// controllata la firma, letti una volta sola: la copia confronta con quello, mai con il manifest sul disco.
@@ -94,7 +98,7 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	}
 	g.installata = true
 	binario := binarioDi(a.radice, ric.Versione)
-	if err := a.versione.Controlla(ctx, binario, ric.Versione, utente); err != nil {
+	if err := a.versione.Controlla(ctx, binario, ric.Versione, "", utente); err != nil {
 		return g.fallito(err, "il binario nuovo non dice la sua versione, servizio non toccato")
 	}
 	// La copia del database la fa il binario della versione di prima: senza current non c'è (nel programma non
@@ -305,11 +309,16 @@ type giro struct {
 	copia infoFile
 	// datiNuovi: il percorso dei dati della nuova messi da parte dal ritorno ("" prima); va in ogni esito dopo.
 	datiNuovi string
+	// riferimento: nel torna-indietro (slice 214), l'id dell'aggiornamento da disfare, solo dopo averlo controllato;
+	// va in ogni esito dopo (aggiorna.Scambio.Riferimento).
+	riferimento string
+	// saltati: le voci dell'archivio media non collegate dal torna-indietro (non file normali dell'utente del servizio).
+	saltati int
 }
 
 func (g *giro) registra(esito, messaggio string) error {
 	err := g.a.registra(g.a.fileStato, aggiorna.Scambio{Esito: esito, Id: g.ric.Id, Da: g.da, A: g.ric.Versione,
-		Quando: g.a.adesso(), Messaggio: messaggio, DatiNuovi: g.datiNuovi})
+		Quando: g.a.adesso(), Messaggio: messaggio, DatiNuovi: g.datiNuovi, Riferimento: g.riferimento})
 	if err != nil {
 		return fmt.Errorf("esito non registrato: %w", err)
 	}

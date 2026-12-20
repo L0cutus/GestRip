@@ -55,6 +55,9 @@
 // verifica-pacchetto CARTELLA (slice 208, D-209) verifica firma, versione e file di un pacchetto di aggiornamento senza
 // installare né scrivere niente: uscita 0 buono, 1 rifiutato, 2 uso sbagliato (pacchetto.go).
 //
+// torna-indietro [-conferma TORNA-INDIETRO] (slice 214, D-224) rimette la versione di prima dell'ultimo aggiornamento
+// riuscito con il database di prima; quello scritto dopo va da parte (torna_indietro.go).
+//
 // scambio (slice 211b, D-214) è l'aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service (deploy/),
 // senza argomenti e con i percorsi fissi nel codice (internal/scambio).
 package main
@@ -409,6 +412,19 @@ func main() {
 			stop()
 			os.Exit(codiceAggiorna(err))
 		}
+	case "torna-indietro":
+		conferma, data, err := opzioniTornaIndietro(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		ctx, stop := contestoDiAggiorna()
+		defer stop()
+		if err := ambienteVeroAggiorna(versione.Versione).tornaIndietro(ctx, conferma, data, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			stop()
+			os.Exit(codiceAggiorna(err))
+		}
 	case "giornale":
 		o, err := opzioniDiGiornale(os.Args[2:])
 		if err != nil {
@@ -448,6 +464,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip versione   (la versione del programma)")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
 	fmt.Fprintln(os.Stderr, "     gestrip aggiorna CARTELLA   (aggiorna GestRip col pacchetto: come utente del servizio, fuori orario, dopo un backup verificato sulla chiavetta)")
+	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma TORNA-INDIETRO]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	os.Exit(2)

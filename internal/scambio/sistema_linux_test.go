@@ -2,6 +2,7 @@ package scambio
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -39,6 +40,12 @@ func TestControlloVersioneVero(t *testing.T) {
 		{"altra versione", `echo 1.2.0`, false},
 		{"senza a capo", `printf 1.3.0`, false},
 		{"righe in più", `echo 1.3.0; echo altro`, false},
+		// Dalla 214 `versione` dice anche cosa sa fare, una riga «sa: …» per capacità.
+		{"con le capacità", `echo 1.3.0; echo "sa: torna-indietro-1"`, true},
+		{"capacità vuota", `echo 1.3.0; echo "sa: "`, false},
+		{"capacità con spazi", `echo 1.3.0; echo "sa: torna indietro"`, false},
+		{"riga vuota dopo", `echo 1.3.0; echo`, false},
+		{"capacità prima della versione", `echo "sa: torna-indietro-1"; echo 1.3.0`, false},
 		{"spazi", `echo " 1.3.0"`, false},
 		{"esce con errore", `echo 1.3.0; exit 1`, false},
 		{"uscita enorme", `i=0; while [ $i -lt 2000 ]; do echo 1.3.0; i=$((i+1)); done`, false},
@@ -46,11 +53,40 @@ func TestControlloVersioneVero(t *testing.T) {
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
-			err := versioneDiProva.Controlla(context.Background(), copione(t, c.corpo), "1.3.0", utenteDiProva)
+			err := versioneDiProva.Controlla(context.Background(), copione(t, c.corpo), "1.3.0", "", utenteDiProva)
 			if (err == nil) != c.buono {
 				t.Fatalf("buono atteso %v, errore %v", c.buono, err)
 			}
 		})
+	}
+}
+
+// La capacità richiesta (slice 214, D-224: la versione di prima deve saper tornare indietro): senza la riga
+// «sa: torna-indietro-1» ErrSenzaCapacita; con un'altra versione o un'uscita rotta un errore qualsiasi.
+func TestControlloVersioneCapacita(t *testing.T) {
+	casi := []struct {
+		nome, corpo string
+		buono       bool
+		senza       bool
+	}{
+		{"la sa", `echo 1.0.0; echo "sa: torna-indietro-1"`, true, false},
+		{"la sa fra altre", `echo 1.0.0; echo "sa: altro-2"; echo "sa: torna-indietro-1"`, true, false},
+		{"versione di prima della 214", `echo 1.0.0`, false, true},
+		{"un'altra capacità", `echo 1.0.0; echo "sa: torna-indietro-2"`, false, true},
+		{"altra versione", `echo 1.1.0; echo "sa: torna-indietro-1"`, false, false},
+		{"esce con errore", `echo 1.0.0; echo "sa: torna-indietro-1"; exit 1`, false, false},
+	}
+	for _, c := range casi {
+		t.Run(c.nome, func(t *testing.T) {
+			err := versioneDiProva.Controlla(context.Background(), copione(t, c.corpo), "1.0.0", CapacitaTornaIndietro,
+				utenteDiProva)
+			if (err == nil) != c.buono || errors.Is(err, ErrSenzaCapacita) != c.senza {
+				t.Fatalf("buono %v, senza capacità %v; errore %v", c.buono, c.senza, err)
+			}
+		})
+	}
+	if UscitaVersione("1.0.0") != "1.0.0\nsa: torna-indietro-1\n" {
+		t.Fatalf("UscitaVersione %q", UscitaVersione("1.0.0"))
 	}
 }
 
@@ -60,7 +96,7 @@ func TestControlloVersioneTempoScaduto(t *testing.T) {
 	inizio := time.Now()
 	breve := versioneDiProva
 	breve.tempo = 500 * time.Millisecond
-	err := breve.Controlla(context.Background(), bin, "1.3.0", utenteDiProva)
+	err := breve.Controlla(context.Background(), bin, "1.3.0", "", utenteDiProva)
 	if err == nil || !strings.Contains(err.Error(), "tempo") {
 		t.Fatalf("atteso tempo scaduto, avuto %v", err)
 	}
@@ -87,7 +123,7 @@ func TestControlloVersioneTempoScaduto(t *testing.T) {
 func TestControlloVersioneMaiDaRoot(t *testing.T) {
 	bin := copione(t, "echo 1.3.0")
 	for _, u := range []Utente{{0, 1000}, {1000, 0}} {
-		if err := (versioneVera{tempo: time.Second}).Controlla(context.Background(), bin, "1.3.0", u); err == nil {
+		if err := (versioneVera{tempo: time.Second}).Controlla(context.Background(), bin, "1.3.0", "", u); err == nil {
 			t.Fatalf("controllo lanciato con %+v", u)
 		}
 	}

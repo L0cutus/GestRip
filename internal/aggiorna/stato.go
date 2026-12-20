@@ -75,6 +75,10 @@ type Scambio struct {
 	// DatiNuovi è il percorso assoluto dei dati della nuova messi da parte dal ritorno (slice 212), "" se nessuno.
 	// Facoltativo nel file: si scrive solo se non è vuoto, e c'è solo con «ritorno-in-corso», «ritornato» e «fallito».
 	DatiNuovi string
+	// Riferimento è l'id dell'aggiornamento di un torna-indietro (slice 214, D-224), "" altrimenti: l'aiutante lo scrive
+	// solo dopo aver controllato che quell'aggiornamento è l'ultimo, così un tentativo fallito pulito si può rifare.
+	// Facoltativo nel file: si scrive solo se non è vuoto (uno stato senza torna-indietro resta uguale byte per byte).
+	Riferimento string
 }
 
 // statoSuDisco e scambioSuDisco sono la forma JSON; tutti i campi sono sempre scritti.
@@ -85,13 +89,14 @@ type statoSuDisco struct {
 }
 
 type scambioSuDisco struct {
-	Esito     string `json:"esito"`
-	Id        string `json:"id"`
-	Da        string `json:"da"`
-	A         string `json:"a"`
-	Quando    string `json:"quando"` // RFC 3339 in UTC, "" senza esito
-	Messaggio string `json:"messaggio"`
-	DatiNuovi string `json:"dati_nuovi,omitempty"`
+	Esito       string `json:"esito"`
+	Id          string `json:"id"`
+	Da          string `json:"da"`
+	A           string `json:"a"`
+	Quando      string `json:"quando"` // RFC 3339 in UTC, "" senza esito
+	Messaggio   string `json:"messaggio"`
+	DatiNuovi   string `json:"dati_nuovi,omitempty"`
+	Riferimento string `json:"riferimento,omitempty"`
 }
 
 // statoGrezzo e scambioGrezzo hanno i campi a puntatore: un campo assente o null resta nil e rende illeggibile.
@@ -110,6 +115,8 @@ type scambioGrezzo struct {
 	Messaggio *string `json:"messaggio"`
 	// DatiNuovi è facoltativo (assente = ""): con null o con un valore fuori posto lo stato è illeggibile.
 	DatiNuovi *string `json:"dati_nuovi"`
+	// Riferimento è facoltativo come dati_nuovi (slice 214): vuoto o non valido rende illeggibile.
+	Riferimento *string `json:"riferimento"`
 }
 
 func illeggibile(motivo string) error { return fmt.Errorf("%w: %s", ErrStatoIlleggibile, motivo) }
@@ -179,6 +186,12 @@ func decodificaStato(b []byte) (Stato, error) {
 		}
 		s.UltimoScambio.DatiNuovi = *u.DatiNuovi
 	}
+	if u.Riferimento != nil {
+		if *u.Riferimento == "" {
+			return Stato{}, illeggibile("riferimento vuoto")
+		}
+		s.UltimoScambio.Riferimento = *u.Riferimento
+	}
 	if *u.Quando != "" {
 		q, err := time.Parse(time.RFC3339Nano, *u.Quando)
 		if err != nil {
@@ -202,7 +215,8 @@ func (s Stato) problema() string {
 	u := s.UltimoScambio
 	switch u.Esito {
 	case "":
-		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" || u.DatiNuovi != "" {
+		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" || u.DatiNuovi != "" ||
+			u.Riferimento != "" {
 			return "ultimo scambio senza esito ma con dati"
 		}
 		return ""
@@ -220,6 +234,9 @@ func (s Stato) problema() string {
 	}
 	if !IdValido(u.Id) {
 		return "id della richiesta dell'ultimo scambio non valido"
+	}
+	if u.Riferimento != "" && (!IdValido(u.Riferimento) || u.Riferimento == u.Id) {
+		return "riferimento dell'ultimo scambio non valido"
 	}
 	if _, ok := analizzaNome(u.A); !ok {
 		return "versione d'arrivo dell'ultimo scambio non valida"
@@ -260,7 +277,7 @@ func scriviStato(file string, s Stato) (err error) {
 	}
 	d := statoSuDisco{Formato: FormatoStato, Massimo: s.Massimo, UltimoScambio: scambioSuDisco{
 		Esito: s.UltimoScambio.Esito, Id: s.UltimoScambio.Id, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio,
-		DatiNuovi: s.UltimoScambio.DatiNuovi}}
+		DatiNuovi: s.UltimoScambio.DatiNuovi, Riferimento: s.UltimoScambio.Riferimento}}
 	if !s.UltimoScambio.Quando.IsZero() {
 		d.UltimoScambio.Quando = s.UltimoScambio.Quando.UTC().Format(time.RFC3339Nano)
 	}

@@ -216,12 +216,16 @@ func (s saluteFinta) Prova(ctx context.Context) error {
 
 type versioneFinta struct{ p *prova }
 
-func (v versioneFinta) Controlla(_ context.Context, binario, attesa string, u Utente) error {
+func (v versioneFinta) Controlla(_ context.Context, binario, attesa, capacita string, u Utente) error {
 	if u != v.p.utente {
 		v.p.versioneV = append(v.p.versioneV, "utente sbagliato")
 	}
-	v.p.versioneV = append(v.p.versioneV, binario+" "+attesa)
-	return v.p.passo("versione")
+	if capacita == "" {
+		v.p.versioneV = append(v.p.versioneV, binario+" "+attesa)
+		return v.p.passo("versione")
+	}
+	v.p.versioneV = append(v.p.versioneV, binario+" "+attesa+" "+capacita)
+	return v.p.passo("versione " + capacita)
 }
 
 // nuovaProva prepara radice (releases/1.0.0 corrente), cartella di stato, cartella della richiesta e un pacchetto

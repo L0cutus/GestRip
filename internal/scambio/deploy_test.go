@@ -75,9 +75,11 @@ func TestUnitàDiDeploy(t *testing.T) {
 		"ReadWritePaths="+Radice+" "+CartellaStato+" "+CartellaDati,
 		"TimeoutStartSec=105min",
 		// Verificato (212): né l'aiutante né `gestrip copia-per-il-ritorno` (db.Apri del solo database, VACUUM INTO,
-		// rinnovo della chiave nella tabella segreti del database) toccano secrets/, media/ o cache/.
+		// rinnovo della chiave nella tabella segreti del database) toccano secrets/ o cache/. media/ non è più in sola
+		// lettura dalla 214: il torna-indietro ne fa collegamenti fissi, e link() da un montaggio in sola lettura (il
+		// bind mount di ReadOnlyPaths) dà EXDEV anche sullo stesso disco.
 		"InaccessiblePaths=-"+CartellaDati+"/secrets",
-		"ReadOnlyPaths=-"+CartellaDati+"/media -"+CartellaDati+"/cache",
+		"ReadOnlyPaths=-"+CartellaDati+"/cache",
 		"UMask=0077",
 		"LimitCORE=0",
 		"PrivateDevices=yes",
@@ -96,6 +98,10 @@ func TestUnitàDiDeploy(t *testing.T) {
 	for _, r := range serv {
 		if strings.HasPrefix(r, "ExecStart=") && r != "ExecStart="+Programma+" scambio" {
 			t.Errorf("ExecStart in più: %q", r)
+		}
+		// Nessun montaggio sopra l'archivio media (214): farebbe fallire i collegamenti fissi del torna-indietro.
+		if !strings.HasPrefix(r, "#") && strings.Contains(r, CartellaDati+"/"+CartellaMedia) {
+			t.Errorf("riga che monta l'archivio media: %q", r)
 		}
 	}
 }

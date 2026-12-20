@@ -117,11 +117,14 @@ func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato stri
 	let := giornale.Leggi(filepath.Dir(db))
 	if ok, perché := eccezioneDellAggiornamento(let, programma, fileStato); ok {
 		chi := "la versione nuova"
-		if let.Reg.A != programma {
+		switch {
+		case let.Reg.Operazione == operazioneTornaIndietro && let.Reg.Da == programma:
+			chi = "la versione attuale"
+		case let.Reg.A != programma || let.Reg.Operazione == operazioneTornaIndietro:
 			chi = "la versione di prima"
 		}
 		_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: %s al passo «%s»: parto, sono %s (%s)\n",
-			cosaEra(let.Reg), passoAvvio, chi, perché)
+			cosaEra(let.Reg), visibile(let.Reg.Passi[let.Reg.Passo-1]), chi, perché)
 		return nil
 	}
 	if let.Stato.Fermo() {
@@ -165,13 +168,18 @@ func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato stri
 //     (database mai toccato).
 //     Con «fallito», un altro id, file assente o illeggibile non vale: mai la vecchia sui dati già cambiati (D-204).
 //
-// Il secondo valore dice perché vale, per la riga negli avvisi.
+// Con l'operazione «torna-indietro» (slice 214, D-224) vale eccezioneDelTornaIndietro; le regole dell'aggiornamento
+// restano queste. Il secondo valore dice perché vale, per la riga negli avvisi.
 func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato string) (bool, string) {
 	r := let.Reg
 	if let.Stato != giornale.InCorso || !giornale.AggiornamentoInCorso(filepath.Dir(let.Percorso)) || r == nil ||
-		r.Operazione != operazioneAggiornamento || r.Passo < 1 ||
-		r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passoAvvio || (r.A != programma && r.Da != programma) ||
-		!aggiorna.IdValido(r.Id) {
+		r.Passo < 1 || r.Passo > len(r.Passi) || !aggiorna.IdValido(r.Id) {
+		return false, ""
+	}
+	if r.Operazione == operazioneTornaIndietro {
+		return eccezioneDelTornaIndietro(r, programma, fileStato)
+	}
+	if r.Operazione != operazioneAggiornamento || r.Passi[r.Passo-1] != passoAvvio || (r.A != programma && r.Da != programma) {
 		return false, ""
 	}
 	s, presente, err := aggiorna.LeggiStato(fileStato)
@@ -197,6 +205,33 @@ func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato strin
 		return false, ""
 	}
 	return true, "l'aiutante non ha scritto un esito di fallimento per questo aggiornamento"
+}
+
+// eccezioneDelTornaIndietro è l'eccezione della D-207 per gestrip torna-indietro (slice 214, D-224), con le condizioni
+// comuni già controllate (in corso, lucchetto dell'aggiornamento tenuto, passo valido, id valido): parte solo la
+// versione di prima (arrivo del giornale = questo programma), solo al passo «ritorno e controllo» e solo se il file di
+// stato per QUELL'id dice «ritorno-in-corso» o «ritornato» (database di prima già rimesso). La versione attuale (Da)
+// per quell'id riparte SOLO se il file di stato dice esplicitamente «fallito-prima» (l'aiutante non ha toccato né
+// database né current e la riavvia lui, D-224 corretta); con ogni altro esito, stato assente, illeggibile o di un
+// altro id resta ferma: dallo stop dell'aiutante il database può essere già quello di prima.
+func eccezioneDelTornaIndietro(r *giornale.Registrazione, programma, fileStato string) (bool, string) {
+	if r.Passi[r.Passo-1] != passoRitorno || r.A == r.Da || (r.A != programma && r.Da != programma) {
+		return false, ""
+	}
+	s, presente, err := aggiorna.LeggiStato(fileStato)
+	if err != nil || !presente || s.UltimoScambio.Id != r.Id {
+		return false, ""
+	}
+	e := s.UltimoScambio.Esito
+	switch {
+	case r.Da == programma && e == aggiorna.EsitoFallitoPrima:
+		return true, "torna-indietro non fatto: l'aiutante non ha toccato niente e mi riavvia («fallito-prima»)"
+	case r.A == programma && e == aggiorna.EsitoRitornoInCorso:
+		return true, "torna-indietro: l'aiutante ha rimesso il database di prima e mi sta controllando («ritorno-in-corso»)"
+	case r.A == programma && e == aggiorna.EsitoRitornato:
+		return true, "torna-indietro: l'aiutante ha rimesso il database di prima («ritornato»)"
+	}
+	return false, ""
 }
 
 // messaggioFermo è il testo per il titolare del negozio quando serve non parte per il giornale: cosa era in corso, a

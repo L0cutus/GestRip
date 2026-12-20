@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -61,6 +62,11 @@ func ambienteVero(programma string) (*ambiente, error) {
 		adesso:              clock.Sistema{}.Adesso,
 		fstat:               unix.Fstat,
 		gidDi:               gidDalDatabase,
+		registro:            os.Stderr,
+		collega:             collegaSenzaSeguire,
+		chown: func(fd int, u Utente) error {
+			return unix.Fchown(fd, int(u.Uid), int(u.Gid))
+		},
 	}, nil
 }
 
@@ -420,7 +426,7 @@ func credenziale(u Utente) *syscall.Credential {
 	return &syscall.Credential{Uid: u.Uid, Gid: u.Gid, Groups: []uint32{}}
 }
 
-func (v versioneVera) Controlla(ctx context.Context, binario, attesa string, u Utente) error {
+func (v versioneVera) Controlla(ctx context.Context, binario, attesa, capacita string, u Utente) error {
 	if u.Uid == 0 || u.Gid == 0 {
 		return errors.New("il binario nuovo non gira mai come root")
 	}
@@ -432,13 +438,39 @@ func (v versioneVera) Controlla(ctx context.Context, binario, attesa string, u U
 	err := cmd.Run()
 	switch {
 	case ctx.Err() != nil:
-		return fmt.Errorf("`versione` del binario nuovo: tempo massimo di %v scaduto", v.tempo)
+		return fmt.Errorf("`versione` del binario %s: tempo massimo di %v scaduto", attesa, v.tempo)
 	case err != nil:
-		return fmt.Errorf("`versione` del binario nuovo: %w", err)
-	case uscita.troppa || uscita.b.String() != attesa+"\n":
-		return fmt.Errorf("`versione` del binario nuovo stampa %q invece di %q", uscita.b.String(), attesa)
+		return fmt.Errorf("`versione` del binario %s: %w", attesa, err)
+	case uscita.troppa:
+		return fmt.Errorf("`versione` del binario %s: uscita troppo lunga", attesa)
+	}
+	ver, sa, ok := leggiUscitaVersione(uscita.b.String())
+	if !ok || ver != attesa {
+		return fmt.Errorf("`versione` del binario stampa %q invece di %q", uscita.b.String(), attesa)
+	}
+	if capacita != "" && !slices.Contains(sa, capacita) {
+		return fmt.Errorf("%w: il programma %s non dice «%s%s»", ErrSenzaCapacita, attesa, PrefissoCapacita, capacita)
 	}
 	return nil
+}
+
+// leggiUscitaVersione legge l'uscita di `gestrip versione` (UscitaVersione): la prima riga è la versione, ogni altra
+// è «sa: <nome>» con il nome fatto di minuscole, cifre e trattini; tutto finisce con un a capo, niente righe vuote.
+func leggiUscitaVersione(s string) (string, []string, bool) {
+	corpo, ok := strings.CutSuffix(s, "\n")
+	if !ok {
+		return "", nil, false
+	}
+	righe := strings.Split(corpo, "\n")
+	var sa []string
+	for _, r := range righe[1:] {
+		nome, ok := strings.CutPrefix(r, PrefissoCapacita)
+		if !ok || nome == "" || strings.Trim(nome, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+			return "", nil, false
+		}
+		sa = append(sa, nome)
+	}
+	return righe[0], sa, true
 }
 
 // comando costruisce `binario versione`: ambiente vuoto, cartella «/», stdin da /dev/null, stderr scartato, gruppo di

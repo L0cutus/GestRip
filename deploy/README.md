@@ -34,9 +34,16 @@ Perché ogni riga del servizio:
   `ReadWritePaths=` sul solo file sarebbe un montaggio, e un punto di montaggio non si rinomina: EBUSY); e la copia
   la fa un figlio dell'aiutante (stesso spazio dei montaggi) che scrive in `scambio-prima/` e apre il database in WAL
   (crea `-wal` e `-shm` accanto). Root non apre mai SQLite. Dentro la cartella dei dati `InaccessiblePaths=-/var/lib/gestrip/secrets` e
-  `ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache`: né l'aiutante né la copia del database li usano
-  (la copia apre solo `gestrip.db` e scrive solo in `scambio-prima/`; la chiave che rinnova è nella tabella `segreti`
-  del database, non in `secrets/`); il `-` iniziale tollera una cartella che non c'è. Il resto è in sola lettura, compreso
+  `ReadOnlyPaths=-/var/lib/gestrip/cache`: né l'aiutante né la copia del database li usano (la copia apre solo
+  `gestrip.db` e scrive solo in `scambio-prima/`; la chiave che rinnova è nella tabella `segreti` del database, non in
+  `secrets/`); il `-` iniziale tollera una cartella che non c'è. **`/var/lib/gestrip/media` non è più in sola lettura
+  (214):** `gestrip torna-indietro` mette da parte l'archivio media con collegamenti fissi in
+  `messi-da-parte/<data>-<id>/media/`, e `link()` da un montaggio in sola lettura (quello che `ReadOnlyPaths` fa con
+  un bind mount) fallisce con EXDEV anche sullo stesso disco. Si perde la garanzia del kernel che un aiutante
+  compromesso o sbagliato non scriva nei media; resta quella del codice (dentro media solo lettura dei nomi, `fstatat`
+  senza seguire e `linkat` senza `AT_SYMLINK_FOLLOW`, mai aperture per scrittura né creazioni; un test confronta
+  l'archivio prima e dopo) ed è accettabile perché l'aiutante gira già da root con tutta la cartella dei dati
+  scrivibile (database compreso), quindi la sola lettura su media non proteggeva i dati più importanti. Il resto è in sola lettura, compreso
   `/run`: il collegamento al socket di systemd per `systemctl` funziona lo stesso (un socket non è un file che si
   scrive), e `--no-ask-password` evita gli agenti delle password.
 - `PrivateDevices=yes`: un `/dev` minimo (`/dev/null` per lo stdin di `versione` c'è); niente dischi né altri

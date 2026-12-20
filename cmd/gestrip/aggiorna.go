@@ -476,48 +476,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 // avvenuto («fallito», «fallito-prima») o il ritorno della 212 ha rimesso database e current («ritornato»; l'aiutante
 // cambia current solo dopo il database).
 func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta string, out io.Writer) error {
-	trascorso := a.cronometro()
-	var sc aggiorna.Scambio
-	var ultimoErr error  // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
-	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
-	for {
-		s, presente, err := aggiorna.LeggiStato(a.fileStato)
-		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
-			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222).
-			if s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso {
-				sc = s.UltimoScambio
-				break
-			}
-			datiNuovi = s.UltimoScambio.DatiNuovi
-		}
-		if err != nil {
-			ultimoErr = err
-		}
-		if trascorso() >= a.attesa {
-			// Per prima cosa il giornale; solo dopo si toglie la richiesta.
-			errF := op.Fine(giornale.EsitoFallitaSenzaRitorno, "nessun esito dall'aiutante dello scambio entro "+durata(a.attesa))
-			// Una richiesta mai letta non deve far partire uno scambio più tardi, a giornale già chiuso.
-			errT := a.togliRichiesta(fileRichiesta)
-			if errors.Is(errT, fs.ErrNotExist) {
-				errT = nil
-			}
-			lettura := ""
-			if ultimoErr != nil {
-				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
-			}
-			if datiNuovi != "" {
-				lettura += "; l'aiutante aveva già rimesso il database di prima (tutti devono rifare il login), i dati " +
-					"scritti dalla versione nuova sono in " + visibile(datiNuovi) + ": non cancellarli"
-			}
-			return fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo finché il tecnico non "+
-				"controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
-		}
-		if !a.aspetta(ctx, a.intervallo) {
-			// Solo SIGTERM arriva qui (SIGHUP e SIGINT sono ignorati): il giornale resta senza esito, quindi
-			// «interrotta» appena il lucchetto è libero, e GestRip al prossimo avvio si ferma (non si indovina).
-			return fermo("attesa dell'esito interrotta: il giornale resta senza esito e GestRip non riparte finché il " +
-				"tecnico non controlla (gestrip giornale stato)")
-		}
+	sc, err := a.attendiEsito(ctx, op, id, fileRichiesta, "i dati scritti dalla versione nuova sono in ")
+	if err != nil {
+		return err
 	}
 	if sc.Esito == aggiorna.EsitoRiuscito {
 		if err := op.Fine(giornale.EsitoRiuscita, ""); err != nil {
@@ -549,6 +510,55 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito, GestRip è rimasto "+
 		"alla versione %s: %s. Se GestRip non risponde, riavvialo (sudo systemctl restart %s)", a.programma, visibile(motivo),
 		scambio.NomeServizio)}
+}
+
+// attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa
+// (gestrip aggiorna e gestrip torna-indietro). «ritorno-in-corso» non è un esito: si aspetta. Senza esito entro il tempo
+// «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta (uscita 3); un SIGTERM
+// lascia il giornale senza esito (uscita 3). dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
+// rimasto.
+func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta, dove string) (aggiorna.Scambio, error) {
+	trascorso := a.cronometro()
+	var ultimoErr error  // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
+	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
+	for {
+		s, presente, err := aggiorna.LeggiStato(a.fileStato)
+		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
+			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222).
+			if s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso {
+				return s.UltimoScambio, nil
+			}
+			datiNuovi = s.UltimoScambio.DatiNuovi
+		}
+		if err != nil {
+			ultimoErr = err
+		}
+		if trascorso() >= a.attesa {
+			// Per prima cosa il giornale; solo dopo si toglie la richiesta.
+			errF := op.Fine(giornale.EsitoFallitaSenzaRitorno, "nessun esito dall'aiutante dello scambio entro "+durata(a.attesa))
+			// Una richiesta mai letta non deve far partire uno scambio più tardi, a giornale già chiuso.
+			errT := a.togliRichiesta(fileRichiesta)
+			if errors.Is(errT, fs.ErrNotExist) {
+				errT = nil
+			}
+			lettura := ""
+			if ultimoErr != nil {
+				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
+			}
+			if datiNuovi != "" {
+				lettura += "; l'aiutante aveva già rimesso il database di prima (tutti devono rifare il login), " + dove +
+					visibile(datiNuovi) + ": non cancellarli"
+			}
+			return aggiorna.Scambio{}, fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo "+
+				"finché il tecnico non controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
+		}
+		if !a.aspetta(ctx, a.intervallo) {
+			// Solo SIGTERM arriva qui (SIGHUP e SIGINT sono ignorati): il giornale resta senza esito, quindi
+			// «interrotta» appena il lucchetto è libero, e GestRip al prossimo avvio si ferma (non si indovina).
+			return aggiorna.Scambio{}, fermo("attesa dell'esito interrotta: il giornale resta senza esito e GestRip non " +
+				"riparte finché il tecnico non controlla (gestrip giornale stato)")
+		}
+	}
 }
 
 // datiMessiDaParte è la frase sui dati della nuova messi da parte dal ritorno ("" se non ce ne sono).

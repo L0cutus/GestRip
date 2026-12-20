@@ -37,7 +37,7 @@ func TestVerificaPacchettoProcessoVero(t *testing.T) {
 			t.Errorf("%q: uscita %d, stderr %q", args, codice, e)
 		}
 	}
-	if out, _, codice := esegui("versione"); codice != 0 || out != "sviluppo\n" {
+	if out, _, codice := esegui("versione"); codice != 0 || out != "sviluppo\nsa: torna-indietro-1\n" {
 		t.Errorf("versione: uscita %d, stdout %q", codice, out)
 	}
 	if _, _, codice := esegui("versione", "x"); codice != 2 {

@@ -323,7 +323,7 @@ func TestProgrammaVero(t *testing.T) {
 	if g.codice != 1 || g.errore != "gestrip: pacchetto rifiutato: nessuna chiave di firma nel programma: aggiornamenti disattivati\n" {
 		t.Fatalf("gestrip verifica-pacchetto: %+v", g)
 	}
-	if v := lanciaConPty(t, gestrip, opzioniLancio{}, "versione"); v.codice != 0 || v.out != "1.0.0\n" {
+	if v := lanciaConPty(t, gestrip, opzioniLancio{}, "versione"); v.codice != 0 || v.out != "1.0.0\nsa: torna-indietro-1\n" {
 		t.Fatalf("gestrip versione: %+v", v)
 	}
 }

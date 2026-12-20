@@ -7147,7 +7147,7 @@ voce OPS-22 in parte (la prova vera è della 217).
   backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
   65 minuti. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.»; «Aggiornamento
   riuscito: GestRip ora è alla versione …». (Dalla 212: «… al più 110 minuti …».)
-- **Fuori:** ritorno automatico (212), canale e download (213: fatti, sezione «Aggiornamenti da internet»), torna-indietro (214), procedura guidata (215), systemd
+- **Fuori:** ritorno automatico (212), canale e download (213: fatti, sezione «Aggiornamenti da internet»), torna-indietro (214: fatto, sezione «Torna indietro dalla console»), procedura guidata (215), systemd
   e blackout veri (217), utente di sistema, unità e `TimeoutStartSec` (T5.4), pagina di blocco nel browser, fasce
   diverse per giorno.
 - **Test:** `cmd/gestrip/aggiorna_linux_test.go` (giro riuscito con la nuova che parte durante l'attesa, esiti
@@ -7223,7 +7223,7 @@ messi da parte con una rinomina, mai cancellati.
   quello della 211b. aggiorna prende il percorso dal campo, non dal testo del messaggio. Un
   programma di prima della 212 legge uno stato con questi esiti come **illeggibile**: aggiorna rifiuta e l'eccezione di
   `serve` non vale, cioè il verso prudente; non capita col ritorno, perché chi rilegge è la versione dell'aiutante (la
-  vecchia, che ha già la 212), ma capiterebbe tornando a mano (214) a una versione di prima della 212: va scritto lì.
+  vecchia, che ha già la 212), ma capiterebbe tornando a mano (214) a una versione di prima della 212: la 214 lo esclude (la versione di prima deve dire «sa: torna-indietro-1», quindi ha anche la 212).
 - **Eccezione di `serve` per la vecchia** (D-220 stretta, `eccezioneDellAggiornamento`): con il giornale «in corso» la
   versione di prima parte solo se valgono tutte: le condizioni di sempre (stato `InCorso` e lucchetto
   dell'aggiornamento tenuto, operazione «aggiornamento», passo «avvio e controllo», id valido), **`Da` del giornale =
@@ -7252,8 +7252,9 @@ messi da parte con una rinomina, mai cancellati.
   sessioni, CSRF e galleria non valgono più e i link di clienti e artigiani sì. Si fa sulla copia al momento della
   copia (dall'utente del servizio, root non apre SQLite): se la copia non si usa, non cambia niente.
 - **Permessi dell'unità**: dentro la cartella dei dati `InaccessiblePaths=-/var/lib/gestrip/secrets` e
-  `ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache` (verificato: né l'aiutante né la copia li usano; la
-  chiave rinnovata è nella tabella `segreti` del database). `ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio
+  `ReadOnlyPaths=-/var/lib/gestrip/cache` (verificato: né l'aiutante né la copia li usano; la chiave rinnovata è nella
+  tabella `segreti` del database). Fino alla 214 c'era anche `-/var/lib/gestrip/media`: tolto perché il torna-indietro
+  ne fa collegamenti fissi (sezione «Torna indietro dalla console»). `ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio
   /var/lib/gestrip` (prima
   `/var/lib/gestrip/scambio`). Minimo: le rinomine del database cambiano le voci della cartella dei dati, quindi la
   vogliono scrivibile (un `ReadWritePaths` sul solo file è un montaggio, e un punto di montaggio non si rinomina); e il
@@ -7270,7 +7271,7 @@ messi da parte con una rinomina, mai cancellati.
 - **Bootstrap**: sa tornare indietro solo un aiutante che contiene già la 212 (l'aiutante è il binario **vecchio**).
   Un aggiornamento da una versione di prima della 212 si comporta come la 211b (la nuova che non risponde resta
   ferma, «fallita senza ritorno»); la prima installazione vera deve partire da una versione con la 212.
-- **Fuori**: `gestrip torna-indietro` (214), `Restart=` e installazione delle unità (T5.4), prova vera (217), pulizia
+- **Fuori**: `gestrip torna-indietro` (214: fatto, sezione «Torna indietro dalla console (slice 214, D-224)»), `Restart=` e installazione delle unità (T5.4), prova vera (217), pulizia
   automatica di `gestrip.db.dopo-*` e `scambio-prima/*` (216, domande 7 e 8 del piano). Le copie in `scambio-prima/`
   restano anche dopo un giro riuscito.
 - **Test**: `internal/scambio/ritorno_linux_test.go` (ritorno riuscito con `-wal`, `-shm` e `-journal` e la sequenza
@@ -7415,6 +7416,168 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   il firewall della T5.4 deve lasciare uscire `serve` verso il server degli aggiornamenti (https, porta
   dell'indirizzo); una versione scaricata resta su disco se poi l'indirizzo si toglie dal file (il lavoro non parte
   più e non la pulisce).
+
+## Torna indietro dalla console (slice 214, D-224)
+
+`gestrip torna-indietro [-conferma TORNA-INDIETRO]` (`cmd/gestrip/torna_indietro.go`, lato root in
+`internal/scambio/torna_indietro_linux.go`): rimette la versione di prima dell'**ultimo** aggiornamento riuscito con
+il database com'era prima di quell'aggiornamento, cioè la copia `/var/lib/gestrip/scambio-prima/<id>/gestrip.db` che
+l'aiutante fa in ogni giro (212), con la chiave del server già rinnovata (D-171): tutti rifanno il login, i link dati
+a clienti e artigiani prima dell'aggiornamento restano validi, quelli dati dopo no. Quello scritto dopo l'aggiornamento
+va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo fallito pulito si può riprovare
+(sotto, «Riprova»).
+
+- **Comando**: come `gestrip aggiorna` (utente del servizio, percorsi fissi, nessuna opzione `-db`). Senza `-conferma`
+  fa i controlli che dicono cosa si disferebbe (sotto, fino alla copia) e mostra: versione attuale → di prima, data
+  dell'aggiornamento, «quello scritto dopo il … va da parte in /var/lib/gestrip/messi-da-parte/…», ripristini e import
+  fatti dopo che finiscono da parte anche loro, «tutti devono rifare il login», «i link dati a clienti e artigiani dopo
+  il … non funzioneranno più»; uscita 0, niente toccato (anche a negozio aperto: l'orario conta solo per farlo). Con
+  `-conferma` e una parola diversa da `TORNA-INDIETRO` (anche vuota o minuscola): niente, uscita 1. Uscite come
+  aggiorna: 0 riuscito, 1 rifiuto o niente cambiato, 2 uso sbagliato, 3 senza ritorno pulito (GestRip fermo sul
+  giornale, serve il tecnico).
+- **Rifiuti che non toccano niente** (uscita 1, prima del giornale): quelli di aggiorna (root, segreti nell'ambiente,
+  cartella dello scambio e cartella dei dati, `current` ≠ binario lanciato, chiavetta dei backup non configurata o non
+  utilizzabile, database assente, copia isolata, negozio aperto, richiesta già presente, lucchetti occupati) **più**
+  (`aggiornamentoDaDisfare`): il giornale non ferma; la sua ultima operazione è un «aggiornamento» con esito
+  «riuscita», A = questo programma e un id (o la catena della riprova, sotto); `stato.json` dice «riuscito» per
+  quell'id, con gli stessi Da e A (o l'esito di un tentativo pulito, sotto);
+  `releases/<da>` è una cartella vera; la copia `scambio-prima/<id>/gestrip.db` passa i controlli della 212 (cartelle
+  vere, file normale di chi lancia, nessun permesso per gruppo e altri, non vuota, niente `-wal`/`-journal` accanto,
+  nessun collegamento). Dopo aver preso i lucchetti (giornale, aggiornamento, backup) l'aggiornamento da disfare si
+  rilegge: se è cambiato, rifiuto.
+- **Ordine** (come aggiorna, D-220): backup verificato sulla chiavetta (stesso `backup.Giro` con verifica completa,
+  passo 1); giornale `torna-indietro`, da = attuale, a = di prima, id nuovo = quello della richiesta, passi «backup a
+  caldo verificato» e «ritorno e controllo»; ricontrollo dell'orario dopo il backup («rimandato: negozio aperto, nulla
+  cambiato», fallita con ritorno pulito); passo 2 scritto **prima** della richiesta; SIGHUP e SIGINT ignorati; richiesta;
+  attesa dell'esito con lo stesso tempo massimo (110 minuti, «ritorno-in-corso» non è un esito).
+- **Richiesta**: il formato 1 con un campo nuovo, `tipo`:
+  `{"formato":1,"tipo":"torna-indietro","id":"<id>","versione":"<di prima>","riferimento":"<id dell'aggiornamento>"}`
+  (niente `sorgente`). Senza `tipo` è l'aggiornamento della 211b, uguale byte per byte. Il parser resta stretto
+  (4 KiB, campi sconosciuti o dell'altra forma rifiutati, `tipo` sconosciuto, `"aggiornamento"` esplicito compreso,
+  rifiutato, riferimento uguale all'id rifiutato).
+- **Aiutante** (il binario corrente, cioè l'attuale), in quest'ordine:
+  1. controlli da root, tutti prima di toccare il servizio («fallito», zero chiamate al servizio): c'è `current` (il
+     «da» del giro); `stato.json` ha come ultimo esito quello del riferimento, «riuscito», con A = `current` e Da =
+     la versione della richiesta (è **l'eccezione al «mai una versione più vecchia»**, solo per questo tipo e solo
+     verso il «da» di quell'id; per l'aggiornamento resta `Installa`/`Ammissibile`), oppure l'esito di un tentativo
+     pulito con quel riferimento (sotto, «Riprova»); da qui il riferimento va in ogni esito del giro (campo
+     facoltativo `riferimento` di `stato.json`); `releases/<di prima>` cartella
+     vera; cartella dei dati, database e vicini dell'utente del servizio; la copia (come la 212, poi dispositivo,
+     inode e dimensione ricordati); l'archivio media, se c'è, cartella vera dell'utente del servizio sullo **stesso
+     dispositivo** della cartella dei dati (`st_dev`); `messi-da-parte/`, se c'è, cartella vera dell'utente 0700.
+     Il giornale non lo legge (è dell'utente del servizio). Niente verifica della firma: la versione di prima è già
+     installata e verificata alla 211b;
+  2. **la versione di prima deve contenere la 214**: `releases/<di prima>/bin/gestrip versione` come utente del
+     servizio (come per la nuova nella 211b) deve dare la versione nella prima riga e la riga `sa: torna-indietro-1`;
+     senza → «fallito» con «il ritorno a questa versione si fa a mano con il tecnico», servizio non toccato;
+  3. stop dell'attuale (se non riesce: «fallito-prima», si riavvia l'attuale);
+  4. **media da tenere**: crea `messi-da-parte/` (se manca) e `messi-da-parte/<AAAAMMGG-hhmmss>-<id>/` (UTC, id del
+     torna-indietro) e dentro `media/` con le sottocartelle dell'archivio; collegamenti fissi (`linkat` senza
+     `AT_SYMLINK_FOLLOW`, mai copie) dei soli file normali dell'utente del servizio; collegamenti simbolici, file di
+     altri, FIFO e altri tipi si saltano con una riga nel registro dell'aiutante (giornale di systemd) e si contano: il
+     numero va nel messaggio dell'esito («N voci dell'archivio media saltate …»); dopo ogni
+     collegamento si controlla che il nome nuovo sia lo stesso inode visto. Dentro `media/` l'aiutante non apre niente
+     per scrittura e non crea né cambia niente (un test confronta elenco, dimensioni, mtime e inode prima e dopo).
+     Le cartelle nuove le crea root 0700 e le dà all'utente del servizio con `fchown` sul descrittore (aperte con
+     `O_NOFOLLOW`, controllate dopo l'apertura). Un collegamento che fallisce (anche EXDEV) o un archivio cambiato →
+     «fallito-prima»: database e `current` non toccati, l'attuale riparte, la cartella con i collegamenti già fatti
+     **resta** (nessuna cancellazione) e il messaggio la nomina;
+  5. **prima il database** (`scambiaIlDatabase`, lo stesso codice di `rimettiIlDatabase` della 212): `gestrip.db`,
+     `-wal`, `-shm`, `-journal` in `messi-da-parte/<…>/gestrip.db` (stessi suffissi) con rinomine `RENAME_NOREPLACE`
+     verso il **descrittore** della cartella aperto nel passo dei media, mai riaperta per nome (se
+     `messi-da-parte/<nome>` non è più quella cartella, stesso dispositivo e inode, rifiuto: «fallito-prima»),
+     la copia al posto del database, fsync delle tre cartelle; disfa se a metà. Non disfatto o fsync mancato →
+     «fallito» con `dati_nuovi`, servizio fermo; disfatto → «fallito-prima», l'attuale riparte;
+  6. **poi `current`** alla versione di prima (`Scambia`; se non riesce e `current` è ancora l'attuale: «fallito»
+     con `dati_nuovi`, servizio fermo; se dà errore ma `current` è già sulla versione di prima si va avanti e
+     l'errore va in nota nei messaggi di «ritorno-in-corso» e «ritornato», come nell'aggiornamento);
+  7. «ritorno-in-corso» con `dati_nuovi` = la cartella messa da parte, poi start e lo stesso controllo della 212
+     (attivo, `/healthz` «ok», `/proc/<pid>/exe` = binario di prima) → «ritornato» (uscita 0 dell'aiutante).
+  Dallo stop a «ritorno-in-corso» nessun segnale ferma i passi (`context.WithoutCancel`, un test lo fa cadere se si
+  toglie); un segnale durante il controllo lo tronca e la versione di prima si ferma, come quando non risponde.
+  **La versione di prima non risponde** (o segnale durante il controllo): stop, «fallito» con `dati_nuovi`, database
+  di prima e `current` sulla versione di prima, servizio fermo; nessun ritorno automatico all'attuale (214b). Il
+  massimo non cambia, `releases/<attuale>` resta.
+- **Dove va da parte** (domanda 7a del piano): `/var/lib/gestrip/messi-da-parte/<AAAAMMGG-hhmmss>-<id>/` con
+  `gestrip.db` (e i vicini che c'erano) e `media/`. Il nome `gestrip.db.dopo-…` del ritorno automatico (212) non
+  cambia. La pulizia a 90 giorni è della 216. **Avvertenza**: un ripristino o un import fatti dopo l'aggiornamento
+  sono nel database di adesso, quindi finiscono anche loro da parte (niente si perde, ma per riaverli serve il
+  tecnico).
+- **Dall'esito al giornale** (`aspettaEsitoTornaIndietro`): «ritornato» con `current` sulla versione di prima →
+  «riuscita», uscita 0 («Torna indietro riuscito … Tutti devono rifare il login … sono in …, non cancellarli»);
+  `current` ancora sull'attuale e nessun `dati_nuovi` («fallito» di un rifiuto, «fallito-prima») → «fallita con
+  ritorno pulito», uscita 1; tutto il resto (`current` sulla versione di prima senza «ritornato», `current`
+  illeggibile, database già rimesso) → «fallita senza ritorno» per prima cosa, uscita 3, con il percorso dei dati messi
+  da parte. Attesa scaduta e SIGTERM come aggiorna. Dopo un torna-indietro riuscito l'ultima operazione del giornale è
+  «torna-indietro»: un secondo torna-indietro si rifiuta (un passo solo).
+- **Riprova** (revisione della 214): dopo un tentativo chiuso «fallita con ritorno pulito» (orario ricontrollato dopo
+  il backup, backup fallito, rifiuto dell'aiutante, «fallito-prima») si può rifare il torna-indietro. Il comando
+  accetta come ultimo aggiornamento da disfare anche la catena: ultima operazione del giornale un «torna-indietro»
+  «fallita con ritorno pulito» da questo programma, e nello storico del giornale (`giornale.Storico`, dal più
+  recente) solo altri torna-indietro uguali (stesse versioni, stesso esito) e poi l'aggiornamento riuscito verso
+  questo programma dalla stessa versione di prima; qualsiasi altra operazione o esito in mezzo, o uno storico
+  illeggibile, è un rifiuto. Lo stato può dire ancora «riuscito» per l'aggiornamento (l'aiutante non è stato
+  chiamato) o «fallito»/«fallito-prima» con `riferimento` = quell'aggiornamento, da questo programma alla versione di
+  prima e senza `dati_nuovi`. L'aiutante accetta lo stesso esito solo con quel riferimento, senza `dati_nuovi` e con
+  `current` ancora sull'attuale; con `dati_nuovi` o con `current` spostato rifiuta (serve il tecnico). Il campo
+  `riferimento` di `stato.json` è facoltativo come `dati_nuovi` (formato 1 invariato: uno stato senza torna-indietro
+  resta uguale byte per byte; vuoto, non valido o uguale all'id rende lo stato illeggibile). Un rifiuto
+  dell'aiutante **prima** del controllo dello stato (nessuna `current`, stato illeggibile o di un altro aggiornamento)
+  scrive «fallito» senza riferimento: da lì la riprova non passa più e serve il tecnico.
+- **Eccezione di `serve`** (`eccezioneDelTornaIndietro` accanto a `eccezioneDellAggiornamento`): con il giornale
+  «torna-indietro» in corso parte solo la versione di prima (A del giornale = questo programma), con il lucchetto
+  dell'aggiornamento tenuto, id valido, passo «ritorno e controllo» e `stato.json` per quell'id «ritorno-in-corso» o
+  «ritornato». L'attuale (Da) per quell'id riparte **solo** se `stato.json` di quell'id dice esplicitamente
+  «fallito-prima» (database e `current` mai toccati, la riavvia l'aiutante; D-224 corretta); con «ritorno-in-corso»,
+  «ritornato», «fallito», «riuscito», stato assente, illeggibile o di un altro id resta ferma. Con «fallito-prima» il
+  comando chiude il giornale «fallita con ritorno pulito» e dice che l'aiutante ha già riavviato GestRip (se non
+  risponde, `sudo systemctl restart gestrip.service`) e che si può riprovare. Le regole dell'aggiornamento non
+  cambiano. La riga negli avvisi dice il passo vero del giornale e chi parte (versione attuale o di prima).
+- **Accettato** (come per aggiorna): l'aiutante non controlla orario, backup né giornale (li controlla il comando,
+  come utente del servizio). Una richiesta scritta a mano da un utente del servizio compromesso fa il torna-indietro
+  senza giornale aperto: la versione di prima non trova il giornale «torna-indietro» e non parte, quindi il negozio si
+  ferma; ma non dà root (l'aiutante rifà da root tutti i controlli su stato, `releases`, copia e media) e non perde dati
+  (tutto va in `messi-da-parte/`).
+- **`gestrip versione`** stampa dalla 214 la versione e poi le capacità, una riga `sa: <nome>` ciascuna
+  (`scambio.UscitaVersione`; oggi solo `sa: torna-indietro-1`). Chi legge l'uscita: l'aiutante (prima riga = versione,
+  dopo solo righe `sa: …` fatte di minuscole, cifre e trattini, tutto con l'a capo finale) e i test di `cmd/gestrip` e
+  `tools/pacchetto`, aggiornati. Un aiutante di prima della 214 vuole esattamente `V\n` e rifiuterebbe una versione
+  nuova con la 214 («non dice la sua versione»): vedi bootstrap.
+- **Bootstrap**: si torna indietro solo **verso** una versione che contiene già la 214 (l'eccezione di `serve` per il
+  torna-indietro sta nella versione di prima, che deve ripartire sul giornale aperto); verso una versione più vecchia
+  la 214 rifiuta e il ritorno si fa a mano con il tecnico. E un aggiornamento **da** una versione di prima della 214
+  **a** una con la 214 non passa (l'aiutante vecchio vuole `versione` di una riga sola): la prima installazione vera
+  (217, T5.4) parte già da una versione con la 214, come per la 212.
+- **Unità**: in `gestrip-scambio.service` `ReadOnlyPaths=-/var/lib/gestrip/cache` (prima anche
+  `-/var/lib/gestrip/media`): un montaggio in sola lettura sopra media fa fallire `link()` con EXDEV anche sullo stesso
+  disco. Restano `InaccessiblePaths=-/var/lib/gestrip/secrets` e `ReadWritePaths` com'era. Si perde la garanzia del
+  kernel che l'aiutante non scriva nei media; resta quella del codice (sopra) ed è accettabile perché l'aiutante gira
+  già da root con tutta la cartella dei dati scrivibile, database compreso. Motivi in `deploy/README.md`; il test
+  dell'unità vieta ogni riga che monti l'archivio media. Il `TimeoutStartSec=105min` basta (stop, collegamenti,
+  rinomine, attesa della vecchia 15 minuti, stop).
+- **213**: il controllo da internet confronta già con `aggiorna.MassimoInstallato`, che dopo un torna-indietro resta la
+  versione lasciata (stato e `releases/`): non la ripropone, né una fra le due; un test lo tiene.
+- **Fuori**: la procedura nell'app (215), la pulizia a 90 giorni di `messi-da-parte/` (216), la prova vera (217), i
+  comandi della console che non guardano il giornale (lista della 212).
+- **In lista**: (214b) ritorno automatico all'attuale con i suoi dati se la vecchia non risponde; oggi «fallita senza
+  ritorno» e il tecnico. (217) da provare sul vero: `fchown`/`fchmod` veri delle cartelle nuove e il controllo
+  «creata da root» di `creaCartella` con uid diversi (i test girano senza root, con un `chown` finto).
+- **Test**: `internal/scambio/torna_indietro_linux_test.go` (riuscito con `-wal`/`-shm`/`-journal` e media in
+  sottocartelle con gli stessi inode, collegamenti simbolici e FIFO saltati e nel registro, archivio media identico;
+  senza media; versione di prima senza la 214; 23 rifiuti prima della fermata fra copia assente/alterata/collegamenti,
+  stato, `releases`, media su un altro dispositivo, `messi-da-parte`; collegamento che fallisce a metà con EXDEV e
+  EPERM; fermata fallita; rinomine fallite con e senza disfare; vecchia che non risponde; scambio rotto; segnale
+  durante i passi con la vecchia fermata; errore di `Scambia` dopo lo scambio in nota; voci saltate contate nel
+  messaggio; cartella messa da parte sostituita fra media e database; riprova dopo «fallito» e «fallito-prima» e
+  rifiuti con `dati_nuovi`, `current` spostato, altro riferimento; due tentativi falliti puliti e poi il terzo
+  riuscito; «mai più vecchia» ancora valido per l'aggiornamento), `richiesta_torna_linux_test.go`,
+  `sistema_linux_test.go` (capacità di `versione`), `deploy_test.go`; `cmd/gestrip/torna_indietro_linux_test.go`
+  (anteprima, parola sbagliata, opzioni, giro riuscito con ordine e eccezione durante l'attesa, esiti e uscite, 29
+  rifiuti, orario dopo il backup, tabella dell'eccezione con tutte le combinazioni compresa l'attuale con
+  «fallito-prima», `serve` vero, cartella media, riprova dopo orario, backup fallito, rifiuto, «fallito-prima» e
+  catene di due e tre tentativi, riprova rifiutata con `dati_nuovi`, `current` spostato, riferimento sbagliato o
+  assente e catene con altro in mezzo); `internal/aggiornamenti/torna_indietro_linux_test.go`;
+  `internal/aggiorna/stato_linux_test.go` (campo `riferimento`); `internal/giornale/storico_test.go`.
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

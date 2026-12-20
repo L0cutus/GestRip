@@ -536,6 +536,70 @@ func Risolvi(l *Lucchetto, o clock.Orologio, nota string) (Risoluzione, error) {
 	return r, nil
 }
 
+// Storico dà le operazioni conservate nello storico della cartella dei dati (giornale-storico-AAAAMMGG-hhmmss[-N].json,
+// scritti da Inizia e da Risolvi), dalla più recente alla più vecchia: per nome, cioè per il timbro dell'archiviazione
+// e poi per il numero (crescono con il tempo; la data di chiusura no: un giornale archiviato da Risolvi non ne ha).
+// Un file storico illeggibile o non valido è un errore: chi cerca una catena di operazioni si deve fermare. Non scrive
+// niente.
+func Storico(dati string) ([]Registrazione, error) {
+	voci, err := os.ReadDir(dati)
+	if err != nil {
+		return nil, fmt.Errorf("giornale: storico: %w", err)
+	}
+	type voce struct {
+		reg    Registrazione
+		timbro string
+		n      int
+	}
+	var tutte []voce
+	for _, v := range voci {
+		timbro, n, ok := nomeStorico(v.Name())
+		if !ok {
+			continue
+		}
+		r, problema, err := leggiFile(filepath.Join(dati, v.Name()))
+		if err != nil || problema != "" {
+			return nil, fmt.Errorf("giornale: storico %s illeggibile: %v%s", v.Name(), err, problema)
+		}
+		tutte = append(tutte, voce{reg: *r, timbro: timbro, n: n})
+	}
+	sort.Slice(tutte, func(i, j int) bool {
+		if tutte[i].timbro != tutte[j].timbro {
+			return tutte[i].timbro > tutte[j].timbro
+		}
+		return tutte[i].n > tutte[j].n
+	})
+	regs := make([]Registrazione, len(tutte))
+	for i, x := range tutte {
+		regs[i] = x.reg
+	}
+	return regs, nil
+}
+
+// nomeStorico legge un nome di storico: il timbro AAAAMMGG-hhmmss e il numero (1 senza suffisso).
+func nomeStorico(nome string) (string, int, bool) {
+	resto, ok := strings.CutPrefix(nome, prefissoStorico)
+	if !ok {
+		return "", 0, false
+	}
+	resto, ok = strings.CutSuffix(resto, ".json")
+	if !ok || len(resto) < 15 {
+		return "", 0, false
+	}
+	timbro, suffisso := resto[:15], resto[15:]
+	if _, err := time.Parse("20060102-150405", timbro); err != nil {
+		return "", 0, false
+	}
+	if suffisso == "" {
+		return timbro, 1, true
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(suffisso, "-"))
+	if !strings.HasPrefix(suffisso, "-") || err != nil || n < 2 {
+		return "", 0, false
+	}
+	return timbro, n, true
+}
+
 // conservaStorico fa un collegamento fisso del giornale con il primo nome di storico libero e rende durevole la
 // cartella. Il collegamento non sovrascrive mai (EEXIST) e non copia: lo storico è il giornale di prima.
 func conservaStorico(dati, timbro string) (string, error) {

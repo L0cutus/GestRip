@@ -20,6 +20,8 @@ func (a *ambiente) controllaSpazio(Utente) error            { return errSoloLinu
 func (a *ambiente) copiaPrima(context.Context, *giro) error { return errSoloLinux }
 func (a *ambiente) rimettiIlDatabase(*giro) (string, error) { return "", errSoloLinux }
 
+func (a *ambiente) tornaIndietro(context.Context, *giro) (string, error) { return "", errSoloLinux }
+
 // erroreRitorno c'è anche qui perché flusso.go lo usa.
 type erroreRitorno struct {
 	err                   error

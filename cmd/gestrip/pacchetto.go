@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/pacchetto"
+	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
 // errUsoVersione e errUsoVerificaPacchetto: argomenti sbagliati, main esce con 2.
@@ -19,12 +20,14 @@ var (
 	errUsoVerificaPacchetto = errors.New("uso: gestrip verifica-pacchetto CARTELLA   (una cartella sola; se il nome comincia con «-» scrivi ./-NOME)")
 )
 
-// comandoVersione stampa la versione del programma («sviluppo» se compilato senza -ldflags).
+// comandoVersione stampa la versione del programma («sviluppo» se compilato senza -ldflags) e, dalla 214, le righe
+// «sa: …» delle capacità (scambio.UscitaVersione): l'aiutante dello scambio vuole la versione nella prima riga e
+// accetta solo righe «sa: …» dopo; per il torna-indietro vuole «sa: torna-indietro-1» dalla versione di prima.
 func comandoVersione(args []string, out io.Writer, v string) error {
 	if len(args) != 0 {
 		return errUsoVersione
 	}
-	_, err := fmt.Fprintln(out, v)
+	_, err := io.WriteString(out, scambio.UscitaVersione(v))
 	return err
 }
 

@@ -45,6 +45,11 @@ const (
 	NomeDatabase = "gestrip.db"
 	// CartellaCopie è la cartella, dentro CartellaDati, delle copie del database di prima: CartellaCopie/<id>/gestrip.db.
 	CartellaCopie = "scambio-prima"
+	// CartellaMessiDaParte è la cartella, dentro CartellaDati, dei dati messi da parte da gestrip torna-indietro
+	// (slice 214, D-224): CartellaMessiDaParte/<AAAAMMGG-hhmmss>-<id>/ con gestrip.db (e vicini) e media/.
+	CartellaMessiDaParte = "messi-da-parte"
+	// CartellaMedia è l'archivio media dentro CartellaDati (media.Cartella in internal/media: lo controlla un test).
+	CartellaMedia = "media"
 	// ComandoCopia è il sottocomando del binario VECCHIO che fa la copia del database di prima, come utente del
 	// servizio (cmd/gestrip, `gestrip copia-per-il-ritorno ID`).
 	ComandoCopia = "copia-per-il-ritorno"
@@ -122,10 +127,31 @@ type CopiaDelDatabase interface {
 	Copia(ctx context.Context, binario, id string, u Utente) error
 }
 
-// ControlloVersione lancia `binario versione` come utente e controlla che stampi esattamente attesa.
+// ControlloVersione lancia `binario versione` come utente e controlla che la prima riga sia esattamente attesa (le
+// righe dopo sono solo «sa: …», UscitaVersione); con capacita non vuota vuole anche la riga «sa: capacita», e senza dà
+// un errore che avvolge ErrSenzaCapacita.
 type ControlloVersione interface {
-	Controlla(ctx context.Context, binario, attesa string, u Utente) error
+	Controlla(ctx context.Context, binario, attesa, capacita string, u Utente) error
 }
+
+// Le capacità che `gestrip versione` dichiara, una riga «sa: <nome>» ciascuna dopo quella della versione (slice 214,
+// D-224). Il nome porta un numero: se un giorno il modo di tornare indietro cambia, cambia il numero.
+const (
+	// PrefissoCapacita apre le righe delle capacità.
+	PrefissoCapacita = "sa: "
+	// CapacitaTornaIndietro: il programma sa ripartire come versione di prima di un torna-indietro (eccezione di serve
+	// per l'operazione «torna-indietro») e il suo aiutante sa farlo.
+	CapacitaTornaIndietro = "torna-indietro-1"
+)
+
+// UscitaVersione è l'uscita di `gestrip versione` per la versione v: la versione e poi le capacità.
+func UscitaVersione(v string) string {
+	return v + "\n" + PrefissoCapacita + CapacitaTornaIndietro + "\n"
+}
+
+// ErrSenzaCapacita: il binario dice la versione giusta ma non la capacità richiesta (per esempio una versione di prima
+// della 214 per il torna-indietro).
+var ErrSenzaCapacita = errors.New("il programma di quella versione non dichiara la capacità richiesta")
 
 // ErrOccupato: un altro aiutante tiene il lucchetto; non si fa niente (la richiesta resta per il prossimo giro).
 var ErrOccupato = errors.New("scambio: un altro aiutante è già al lavoro (lucchetto preso)")
@@ -180,6 +206,15 @@ type ambiente struct {
 	gidDi func(uid uint32) (uint32, error)
 	// dopoAperturaCartella si chiama appena aperta la cartella della richiesta (nil nel programma).
 	dopoAperturaCartella func()
+	// Il torna-indietro (slice 214). registro è il registro dell'aiutante (stderr, nel giornale di systemd): ci vanno le
+	// voci dei media saltate. collega fa un collegamento fisso fra due cartelle aperte senza seguire collegamenti
+	// simbolici (linkat senza AT_SYMLINK_FOLLOW). chown dà all'utente del servizio una cartella creata da root
+	// (fchown sul descrittore).
+	registro io.Writer
+	collega  func(dfdDa int, da string, dfdA int, a string) error
+	chown    func(fd int, u Utente) error
+	// dopoIMedia si chiama dopo i collegamenti dei media, prima del database (nil nel programma).
+	dopoIMedia func()
 }
 
 // Comando è `gestrip scambio`: nessun argomento. Uscite: 0 niente da fare o scambio riuscito, 1 rifiuto, scambio

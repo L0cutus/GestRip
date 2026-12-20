@@ -101,7 +101,7 @@ func TestComandoVerificaPacchetto(t *testing.T) {
 		t.Errorf("./-x: %q %v", c, err)
 	}
 	out.Reset()
-	if err := comandoVersione(nil, &out, "1.3.0-beta.2"); err != nil || out.String() != "1.3.0-beta.2\n" {
+	if err := comandoVersione(nil, &out, "1.3.0-beta.2"); err != nil || out.String() != "1.3.0-beta.2\nsa: torna-indietro-1\n" {
 		t.Fatalf("versione: %v %q", err, out.String())
 	}
 	if err := comandoVersione([]string{"x"}, &out, "1.3.0"); !errors.Is(err, errUsoVersione) {

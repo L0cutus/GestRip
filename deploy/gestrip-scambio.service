@@ -22,10 +22,12 @@ ProtectHome=yes
 ProtectSystem=strict
 # /var/lib/gestrip intera (212): il ritorno rinomina il database nella sua cartella e la copia ci scrive.
 ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio /var/lib/gestrip
-# Dentro la cartella dei dati: i segreti mai (né l'aiutante né la copia del database li leggono), media e cache solo in
-# lettura. Il «-» iniziale: una cartella che non c'è non fa fallire l'avvio.
+# Dentro la cartella dei dati: i segreti mai (né l'aiutante né la copia del database li leggono), la cache solo in
+# lettura. Il «-» iniziale: una cartella che non c'è non fa fallire l'avvio. L'archivio media NON è in sola lettura
+# (214): gestrip torna-indietro ne fa collegamenti fissi in messi-da-parte/, e un montaggio in sola lettura sopra media
+# fa fallire link() con EXDEV anche sullo stesso disco. L'aiutante dentro media non apre per scrittura e non crea niente.
 InaccessiblePaths=-/var/lib/gestrip/secrets
-ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache
+ReadOnlyPaths=-/var/lib/gestrip/cache
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
