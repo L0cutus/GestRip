@@ -144,6 +144,7 @@ func TestAssistenteSoloTitolare(t *testing.T) {
 		{"POST", "/settings/assistente/estrazione", moduloAssistente(b, "ai", "endpoint", "http://127.0.0.1:1", "model", "x")},
 		{"POST", "/settings/assistente/trascrizione", moduloAssistente(b, "stt", "endpoint", "http://127.0.0.1:1")},
 		{"POST", "/settings/assistente/prova", moduloAssistente(b, "ai")},
+		{"POST", "/settings/assistente/conferma", url.Values{"_csrf_token": {b.token}, "famiglia": {"ai"}, "endpoint": {s.URL}}},
 	} {
 		r := b.vai(x.metodo, x.percorso, x.form, nil)
 		if !redirectA(r, "/") {
@@ -343,6 +344,9 @@ func (a assistenteGuasto) TrascrizioneConfigurata(context.Context) (bool, error)
 func (assistenteGuasto) EstraiDettato(context.Context, string, func(context.Context) (assist.Negozio, error), audit.Contesto) (assist.Estrazione, error) {
 	return assist.Estrazione{}, errGuasto
 }
+func (assistenteGuasto) Conferma(context.Context, string, string, audit.Contesto) error {
+	return errGuasto
+}
 func (assistenteGuasto) Trascrivi(context.Context, []byte, string, audit.Contesto) (assist.Trascrizione, error) {
 	return assist.Trascrizione{}, errGuasto
 }
@@ -362,7 +366,7 @@ func TestAssistenteSenzaDipendenza(t *testing.T) {
 		}
 		b.vai("GET", "/", nil, nil)
 		for _, x := range []struct{ metodo, percorso string }{{"GET", paginaAssistentePercorso}, {"POST", "/settings/assistente/estrazione"},
-			{"POST", "/settings/assistente/trascrizione"}, {"POST", "/settings/assistente/prova"}} {
+			{"POST", "/settings/assistente/trascrizione"}, {"POST", "/settings/assistente/prova"}, {"POST", "/settings/assistente/conferma"}} {
 			if g, ok := a.(assistenteGuasto); ok && g.soloProva && x.percorso != "/settings/assistente/prova" {
 				continue
 			}

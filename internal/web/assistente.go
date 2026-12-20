@@ -23,7 +23,10 @@ import (
 //   - con il sidecar dell'estrazione configurato (slice 201e-1, D-217), la riga «AI del negozio: pronta / in avvio /
 //     giù» (#ai-local) letta all'apertura, con «Aggiorna» che riapre la pagina: niente polling, niente JavaScript;
 //   - POST /settings/assistente/prova è test: la frase fissa senza clienti al modello configurato (il client
-//     della 106) e la pagina con l'esito sotto il pulsante (#ai-probe), come lo standalone lo mostra sul posto.
+//     della 106) e la pagina con l'esito sotto il pulsante (#ai-probe), come lo standalone lo mostra sul posto;
+//   - solo Go (slice 201e-2, D-221): sotto la spia di una famiglia con un indirizzo remoto non confermato il testo
+//     fisso e il pulsante «Conferma l'indirizzo» (POST /settings/assistente/conferma, con la famiglia e l'indirizzo che
+//     la pagina mostrava), e con la chiave che andrebbe in chiaro a un'altra macchina il testo della serratura.
 // Né le chiavi né l'indirizzo vanno nel registro del server; l'audit lo scrive il dominio, con i soli nomi.
 
 // Assistente è la pagina dell'assistente vista dal web (assist.Impostazioni).
@@ -31,6 +34,8 @@ type Assistente interface {
 	Pagina(ctx context.Context) (assist.PaginaAssistente, error)
 	Salva(ctx context.Context, famiglia string, m assist.Modulo, a audit.Contesto) (*assist.Rifiuto, error)
 	Prova(ctx context.Context, a audit.Contesto) (assist.Estrazione, error)
+	// La conferma di un indirizzo remoto (slice 201e-2, D-221).
+	Conferma(ctx context.Context, famiglia, indirizzo string, a audit.Contesto) error
 	// Il «Dettato AI» della busta nuova (slice 108, dettato.go).
 	EstrazioneConfigurata(ctx context.Context) (bool, error)
 	EstraiDettato(ctx context.Context, dettato string, negozio func(context.Context) (assist.Negozio, error), a audit.Contesto) (assist.Estrazione, error)
@@ -56,6 +61,10 @@ const (
 	// La prova non arriva mai ai limiti del testo (la frase è fissa): sono «Prova non riuscita: #{inspect(reason)}.».
 	msgProvaCorta = "Prova non riuscita: :text_too_short."
 	msgProvaLunga = "Prova non riuscita: :text_too_long."
+	// I testi della seconda serratura e della conferma (slice 201e-2, D-221), vicino alla spia della famiglia.
+	msgIndirizzoConfermato = "Indirizzo confermato."
+	msgRemotoDaConfermare  = "Indirizzo remoto importato: non viene usato finché non lo confermi."
+	msgRemotoInChiaro      = "La chiave verrebbe inviata in chiaro (http) a un altro computer: questo servizio resta spento finché non usi https o un indirizzo di questo computer."
 )
 
 // aiutoGlossario è la riga sotto il glossario, con Glossary.cap/0.
@@ -74,6 +83,15 @@ type riquadroAssistente struct {
 	Configurata bool
 	Campi       []campoAssistente // indirizzo, modello o chiave (il glossario è a parte)
 	Glossario   campoAssistente
+	// Remoto è il paragrafo della slice 201e-2 sotto la spia: nil se non c'è niente da dire.
+	Remoto *rigaRemoto
+}
+
+// rigaRemoto è il testo sotto la spia di una famiglia con un indirizzo remoto non confermato (con il pulsante, che
+// rimanda l'indirizzo salvato) o bloccato dalla seconda serratura (senza pulsante).
+type rigaRemoto struct {
+	Famiglia, Testo, Indirizzo string
+	Conferma                   bool
 }
 
 // esitoProva è il paragrafo #ai-probe: il testo e se è un errore.
@@ -107,6 +125,7 @@ func (f *facciaWeb) registraAssistente(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "POST /settings/assistente/estrazione", soloTitolare, f.salvaEstrazione)     // ridisegna dopo un rifiuto
 	f.rottaConGuscio(mux, "POST /settings/assistente/trascrizione", soloTitolare, f.salvaTrascrizione) // ridisegna dopo un rifiuto
 	f.rottaConGuscio(mux, "POST /settings/assistente/prova", soloTitolare, f.provaAssistente)          // l'esito sta nella pagina
+	f.rottaConGuscio(mux, "POST /settings/assistente/conferma", soloTitolare, f.confermaAssistente)    // slice 201e-2
 	f.registraRaccolta(mux)
 }
 
@@ -128,6 +147,12 @@ func riquadroDi(famiglia string, salvata assist.Famiglia, rif *assist.Rifiuto) r
 		chiave.Segnaposto = segnapostoChiave
 	}
 	r := riquadroAssistente{Configurata: salvata.Configurata}
+	switch salvata.Remoto {
+	case assist.RemotoDaConfermare:
+		r.Remoto = &rigaRemoto{Famiglia: famiglia, Testo: msgRemotoDaConfermare, Indirizzo: salvata.Indirizzo, Conferma: true}
+	case assist.RemotoInChiaro:
+		r.Remoto = &rigaRemoto{Famiglia: famiglia, Testo: msgRemotoInChiaro}
+	}
 	if famiglia == assist.FamigliaEstrazione {
 		r.Campi = []campoAssistente{campo("endpoint", "Indirizzo del server", segnapostoIndirizzoAI), campo("model", "Modello", segnapostoModelloAI), chiave}
 	} else {
@@ -260,4 +285,29 @@ func (f *facciaWeb) provaAssistente(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.mostraAssistente(w, r, "", nil, &esito)
+}
+
+// confermaAssistente è «Conferma l'indirizzo» (slice 201e-2, D-221): la famiglia e l'indirizzo che la pagina mostrava.
+// Confermato, ritorno alla pagina con «Indirizzo confermato.» (D-221); niente da confermare (già confermato, cambiato nel
+// frattempo, di questa macchina, bloccato dalla serratura, famiglia sconosciuta), ritorno alla pagina com'è ora.
+// L'indirizzo non va mai nel registro del server.
+func (f *facciaWeb) confermaAssistente(w http.ResponseWriter, r *http.Request) {
+	if f.assistente == nil {
+		Errore(w, r)
+		return
+	}
+	famiglia, _ := ultimo(r, "famiglia")
+	indirizzo, _ := ultimo(r, "endpoint")
+	err := f.assistente.Conferma(r.Context(), famiglia, indirizzo, contestoDi(r))
+	switch {
+	case err == nil:
+		st := statoDi(r)
+		st.dati.Info, st.cambiata = msgIndirizzoConfermato, true
+		f.vaiA(w, r, paginaAssistentePercorso)
+	case errors.Is(err, assist.ErrNienteDaConfermare), errors.Is(err, assist.ErrFamiglia):
+		f.vaiA(w, r, paginaAssistentePercorso)
+	default:
+		f.registro.Error("indirizzo dell'assistente non confermato")
+		Errore(w, r)
+	}
 }

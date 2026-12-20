@@ -5142,6 +5142,24 @@
     "motivo": "D-217 (coordinatore, 19/12/2026, slice 201e-1, su D-103): i segnaposto dell'estrazione non suggeriscono più Ollama (porta 11434) e qwen2.5:7b, un modello generico che non parla il formato corto di GestRip"
   },
   {
+    "id": "D-221",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "visibile:ai-remote-text",
+    "standalone": "(assente)",
+    "go": "Indirizzo remoto importato: non viene usato finché non lo confermi.",
+    "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo; con i dati sintetici l'estrazione ha l'indirizzo https://modello-importato.invalid senza modello (non configurata nelle due app), e il Go mostra sotto la spia il testo fisso e il pulsante «Conferma l'indirizzo». Lo standalone non ha la conferma"
+  },
+  {
+    "id": "D-221",
+    "scenario": "assistente",
+    "passo": 2,
+    "campo": "visibile:ai-confirm",
+    "standalone": "(assente)",
+    "go": "Conferma l'indirizzo",
+    "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo; con i dati sintetici l'estrazione ha l'indirizzo https://modello-importato.invalid senza modello (non configurata nelle due app), e il Go mostra sotto la spia il testo fisso e il pulsante «Conferma l'indirizzo». Lo standalone non ha la conferma"
+  },
+  {
     "id": "D-217",
     "livello": "browser",
     "scenario": "assistente-salva",

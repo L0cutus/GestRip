@@ -33,6 +33,8 @@
         "visibile:.max-w-prose@1",
         "visibile:.admin-card@1/h2",
         "visibile:.admin-card@1/span@1",
+        "visibile:ai-remote-text",
+        "visibile:ai-confirm",
         "visibile:.admin-card@1/p@1",
         "visibile:ai-form/label@1",
         "visibile:ai-form/label@2",
@@ -118,6 +120,11 @@
         "visibile:.admin-card@2/p@2": "Una voce per riga, fino a 2000 caratteri una volta unite. Più voci non vuol dire meglio: ogni voce attira a sé anche parole che non sono lei.",
         "visibile:stt-form/button": "Salva trascrizione",
         "conteggio:Configurato": "0"
+      },
+      "atteso_dati": {
+        "sintetici-import": {
+          "attributo:ai_endpoint:value": "https://modello-importato.invalid"
+        }
       }
     }
   ]

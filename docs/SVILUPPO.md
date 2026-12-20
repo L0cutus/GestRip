@@ -2709,7 +2709,58 @@ Via del coordinatore del 17/11, tutto approvato:
   vedono nel banco (catalogo vuoto, D-198): li provano `internal/assist/locale_test.go`,
   `internal/web/assistente_locale_test.go` e `cmd/gestrip/motore_locale*_test.go` (il llama-server finto risponde
   anche a `/v1/chat/completions`, 401 con una chiave).
-- **Resta (201e-2):** la seconda serratura del remoto (D-217).
+
+## Seconda serratura e conferma degli indirizzi remoti (slice 201e-2, D-221)
+
+Solo Go (nota 8 di `docs/domande-aperte.md`, ora fra le risposte). Lo standalone controlla gli indirizzi dell'assistente
+solo al salvataggio della pagina; l'import copia `assist.ai.*` e `assist.stt.*` come sono. Un database sorgente ritoccato
+a mano potrebbe quindi portare nel Go una chiave con un indirizzo `http` remoto, o un indirizzo che il titolare non ha mai
+scelto in questa installazione.
+
+- **Dove:** `internal/assist/remoto.go`. `Impostazioni.indirizzoInUso`, chiamato da `estrazione()` e `trascrizione()`,
+  svuota l'indirizzo (famiglia non configurata: niente richieste, niente audit). Da lì seguono `EstrazioneConfigurata`,
+  `TrascrizioneConfigurata`, `Prova`, `EstraiDettato` e `Trascrivi`, quindi il riquadro del dettato e il microfono
+  spariscono come con `SoloLocale`. Con il sidecar dell'estrazione (201e-1) non cambia niente: il remoto
+  dell'estrazione non si legge e la pagina non chiede la conferma dell'estrazione.
+- **(A) Seconda serratura**, come quella dell'SMTP della 069: una famiglia con la chiave e un indirizzo `http` verso un
+  altro computer (`inChiaroAltrove`) non si usa, anche se è confermata. Serve `https` o un indirizzo di questa macchina.
+- **(B) Conferma:** un indirizzo remoto (host che non è 127.0.0.1, localhost o ::1; `https` compreso; anche un indirizzo
+  senza schema o senza host) si usa solo se è uguale, a parte gli spazi ai bordi e gli a capo (`normaleIndirizzo`), a quello in
+  `assist.<famiglia>.remoto_confermato` (`assist.ChiaveConferma`). La conferma la scrivono:
+  - `Salva`, nella stessa transazione, **solo** quando l'indirizzo cambia con uno remoto (`confermaDelSalvataggio`).
+    «Cambia» vuol dire diverso dopo `normaleIndirizzo`, la stessa forma del confronto con la conferma: il browser toglie
+    spazi ai bordi e a capo (anche in mezzo) da una casella di una riga, quindi un indirizzo importato con un `\n`,
+    risalvato senza toccarlo, non si conferma da solo (revisione della 201e-2).
+    Risalvare il modulo con l'indirizzo invariato non conferma; un indirizzo nuovo di questa macchina toglie la conferma
+    vecchia. La riga `assist.provider_configured` resta quella di prima (il suo `configured` guarda i soli campi);
+  - il pulsante «Conferma l'indirizzo» (`Impostazioni.Conferma`, `POST /settings/assistente/conferma`, solo titolare,
+    con il CSRF): manda la famiglia e l'indirizzo che la pagina mostrava, e conferma solo se è ancora quello salvato,
+    remoto, non confermato e non fermato da (A). Altrimenti `ErrNienteDaConfermare` e ritorno alla pagina senza
+    scrivere. Riuscito: «Indirizzo confermato.» (D-221) e la riga `assist.remote_confirmed` (risorsa `assist_provider`, id la
+    famiglia, dati `{"family": …}`): mai l'indirizzo.
+- **Pagina:** sotto la spia della famiglia, `#ai-remote` o `#stt-remote` (un `div` con il testo in uno `span`, così il
+  primo paragrafo del riquadro resta il testo della famiglia). Non confermato: «Indirizzo remoto importato: non viene
+  usato finché non lo confermi.» e il pulsante (`#ai-confirm`, `#stt-confirm`). Fermato da (A), in rosso e senza
+  pulsante: «La chiave verrebbe inviata in chiaro (http) a un altro computer: questo servizio resta spento finché non usi
+  https o un indirizzo di questo computer.». La spia dice «Non configurato» in tutti e due i casi. `SoloLocale` non
+  cambia la pagina.
+- **Limite voluto (perimetro D-221):** la serratura A riguarda solo la chiave. Un indirizzo `http` remoto **senza**
+  chiave si può confermare, e da lì dettati e audio viaggiano in chiaro verso quel computer.
+- **Import:** le due chiavi `remoto_confermato` sono in `importer.ChiaviSoloGo`: una riga così nella sorgente ferma
+  l'import (`settings/chiave_solo_go`, senza il valore nel report).
+- **Banco:** il passo `assistente-remoto` della catena (`tools/banco/assistente_remoto.go`, nello standalone prima della
+  copia, subito prima dei lavori spenti) scrive con `Settings.put/3` `assist.ai.endpoint =
+  https://modello-importato.invalid`, senza modello. Il nome `.invalid` non si risolve: nessuna uscita in rete. Si è scelta
+  l'estrazione senza modello e non la trascrizione perché così le due app mostrano lo stesso: estrazione «Non
+  configurato» nelle due (lo standalone vuole indirizzo e modello), «🔒 Dettato AI» e niente microfono nella busta nuova,
+  la prova «non configurato». Con la trascrizione lo standalone direbbe «Configurato» e, dopo `assistente-salva`, mostrerebbe
+  il microfono, il Go no. Restano diversi solo `#ai-remote-text` e `#ai-confirm` nello scenario HTTP `assistente` (D-221
+  in `bench/deviazioni.json`); l'indirizzo importato entra in `atteso_dati` di `assistente` e di `assistente-salva`. Lo
+  scenario browser solo Go `assistente-conferma` (prima degli scenari in fondo) sul PC tocca «Conferma l'indirizzo» e
+  guarda il messaggio «Indirizzo confermato.», il riquadro sparito, spia ancora «Non configurato» (manca il modello) e una riga
+  `assist.remote_confirmed` in più; sul telefono, dopo, il riquadro non c'è. `assistente-salva` poi salva il modello
+  finto (indirizzo cambiato: confermato) e il suo ripristino resta sul modello finto, che serve agli scenari del dettato
+  dopo di lui.
 
 ## Limiti di memoria del servizio per l'installer (slice 203)
 

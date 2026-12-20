@@ -1208,6 +1208,10 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 /* La raccolta dei dettati (slice 114): i pulsanti dell'interruttore staccati dal testo, la conferma senza JavaScript. */
 #training form { margin-top: .75rem; }
 .assistente-conferma { margin-top: 1rem; padding: .75rem; border: 1px solid #d97706; border-radius: .5rem; }
+/* L'indirizzo remoto da confermare o bloccato (slice 201e-2): sotto la spia, il pulsante a capo. */
+.assistente-remoto { margin: .5rem 0; padding: .5rem .75rem; border: 1px solid #d97706; border-radius: .5rem; font-size: .875rem; }
+.assistente-remoto.text-error { color: #dc2626; border-color: #dc2626; }
+.assistente-remoto form { margin-top: .5rem; }
 
 /* Il banner rosso dei backup del titolare (slice 126): sotto la barra, sopra i messaggi della pagina. */
 .allarme-backup { margin: .75rem 1rem; padding: .75rem 1rem; border: 2px solid #dc2626; border-radius: .5rem; background: #fef2f2; color: #991b1b; }

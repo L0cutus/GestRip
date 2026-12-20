@@ -206,7 +206,7 @@ func TestScenarioUtentiSuiDueDati(t *testing.T) {
 					!strings.HasPrefix(q.Percorso, "/?") && q.Percorso != "/" && !strings.HasPrefix(q.Percorso, "/repairs/") && !strings.HasPrefix(q.Percorso, "/cerca?")) &&
 				(s.Nome != "anagrafiche" && s.Nome != "anagrafiche-dipendente" || q.Percorso != "/settings/anagrafiche") &&
 				(s.Nome != "negozio" && s.Nome != "negozio-operativita" || q.Percorso != "/settings/shop") &&
-				(s.Nome != "assistente-raccolta" || q.Percorso != "/settings/assistente") &&
+				(s.Nome != "assistente-raccolta" && s.Nome != "assistente" || q.Percorso != "/settings/assistente") && // assistente: l'indirizzo remoto importato (slice 201e-2)
 				(s.Nome != "lotti" && s.Nome != "lotti-dipendente" || q.Percorso != "/ready-lots") &&
 				(s.Nome != "lotto-pagina" || q.Percorso != "/ready-lots/1") &&
 				(s.Nome != "lotti-storico" || q.Percorso != "/ready-lots/history" && q.Percorso != "/ready-lots/history/1") &&

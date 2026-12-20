@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/db"
@@ -259,6 +260,30 @@ func TestChiaviSoloGoNellaSorgente(t *testing.T) {
 	}
 }
 
+// La conferma di un indirizzo remoto dell'assistente (slice 201e-2, D-221) è solo del Go: una riga con quel nome nella
+// sorgente non si copia (l'import si ferma con settings/chiave_solo_go, senza il valore nel report), così un indirizzo
+// remoto importato non arriva già confermato.
+func TestConfermaRemotoNonSiImporta(t *testing.T) {
+	for _, k := range []string{assist.ChiaveConfermaEstrazione, assist.ChiaveConfermaTrascrizione} {
+		dir, o := preparaImport(t, func(c *sql.DB) {
+			esegui(c, `INSERT INTO settings (key, value, updated_at) VALUES (?, 'https://indirizzo-da-non-copiare.invalid', '2026-01-01T00:00:00.000000Z')`, k)
+		})
+		r := controllaBloccato(t, dir, o, importa(t, o))
+		var trovata bool
+		for _, v := range r.Differenze {
+			if v.Codice == "settings/chiave_solo_go" && v.Tabella == "settings" && v.Chiave == k && v.Id != nil {
+				trovata = true
+			}
+		}
+		if !trovata {
+			t.Errorf("%s: differenze %+v", k, r.Differenze)
+		}
+		if _, b := leggiReport(t, o.Report); bytes.Contains(b, []byte("indirizzo-da-non-copiare")) {
+			t.Errorf("%s: il report contiene il valore", k)
+		}
+	}
+}
+
 // ChiaviSoloGo nomina tutte le chiavi di impostazioni che il Go scrive da sé, e solo i file che
 // conosce toccano impostazioni: un file nuovo che la legge o la scrive deve aggiungere qui la sua
 // chiave (o dire che è dello standalone).
@@ -299,6 +324,10 @@ func TestChiaviSoloGoComplete(t *testing.T) {
 	// solleciti e del briefing (dello standalone) e jobs.giorni_apertura (solo Go, già qui sopra): nessuna chiave nuova.
 	// assist/impostazioni.go (slice 107) scrive le assist.ai.* e assist.stt.* dello standalone (assist/config.go le legge): nessuna
 	// chiave nuova.
+	// assist/remoto.go (slice 201e-2, D-221) legge e scrive assist.ai.remoto_confermato e assist.stt.remoto_confermato, solo Go.
+	if ChiaviSoloGo[assist.ChiaveConfermaEstrazione] == "" || ChiaviSoloGo[assist.ChiaveConfermaTrascrizione] == "" {
+		t.Errorf("manca %s o %s (slice 201e-2)", assist.ChiaveConfermaEstrazione, assist.ChiaveConfermaTrascrizione)
+	}
 	// buste/raccolta.go (slice 113) legge e scrive assist.training.collect e assist.training.remaining dello standalone:
 	// nessuna chiave nuova.
 	// buste/raccolta_scheda.go e buste/scheda.go (slice 115) leggono solo se assist.training.remaining dello standalone c'è:
@@ -319,7 +348,7 @@ func TestChiaviSoloGoComplete(t *testing.T) {
 	if ChiaviSoloGo[db.ChiaveIsolamento] == "" {
 		t.Errorf("manca %s (slice 130)", db.ChiaveIsolamento)
 	}
-	conosciuti := []string{"internal/assist/impostazioni.go", "internal/audit/conservazione.go", "internal/backup/avvisi.go", "internal/backup/conferma.go", "internal/backup/notturno.go", "internal/backup/ora.go", "internal/backup/remoto.go", "internal/buste/cestino_durata.go", "internal/buste/conservazione_foto.go", "internal/buste/etichette_qr.go", "internal/buste/modelli.go", "internal/buste/pagina_cliente.go",
+	conosciuti := []string{"internal/assist/impostazioni.go", "internal/assist/remoto.go", "internal/audit/conservazione.go", "internal/backup/avvisi.go", "internal/backup/conferma.go", "internal/backup/notturno.go", "internal/backup/ora.go", "internal/backup/remoto.go", "internal/buste/cestino_durata.go", "internal/buste/conservazione_foto.go", "internal/buste/etichette_qr.go", "internal/buste/modelli.go", "internal/buste/pagina_cliente.go",
 		"internal/buste/raccolta.go", "internal/buste/raccolta_scheda.go", "internal/buste/scheda.go", "internal/db/ripristino.go",
 		"internal/jobs/config.go", "internal/jobs/pagina.go", "internal/uscita/config_smtp.go", "internal/uscita/config_telegram.go", "internal/uscita/pagina_smtp.go", "internal/uscita/pagina_telegram.go"}
 	re := regexp.MustCompile(`(?i)(FROM|INTO|UPDATE)\s+impostazioni\b`)

@@ -61,11 +61,13 @@ type Rifiuto struct {
 	Valori map[string]string
 }
 
-// Famiglia è quello che la pagina mostra di una famiglia: i valori salvati (mai la chiave: solo se c'è) e se è
-// configurata (usable?/1).
+// Famiglia è quello che la pagina mostra di una famiglia: i valori salvati (mai la chiave: solo se c'è), se è
+// configurata (usable?/1 e, dalla slice 201e-2, né bloccata dalla serratura A né remota da confermare) e lo stato
+// dell'indirizzo remoto (remoto.go).
 type Famiglia struct {
 	Indirizzo, Modello, Glossario string
 	ChiaveSalvata, Configurata    bool
+	Remoto                        StatoRemoto
 }
 
 // PaginaAssistente sono le due famiglie della pagina (load/1 di AssistLive, con Config.redact/1) e, solo con il
@@ -99,25 +101,45 @@ type Impostazioni struct {
 // estrazione è il punto unico della scelta del motore dell'estrazione (D-217). Con il sidecar configurato (Locale) è
 // lui, sempre, con la chiave vuota e solo verso il loopback, anche in avvio o giù (allora con l'errore, e il remoto
 // non si legge nemmeno). Senza sidecar è la configurazione salvata (LeggiEstrazione), senza l'indirizzo se è remoto e
-// SoloLocale è acceso.
+// SoloLocale è acceso, o se la seconda serratura o la conferma mancante lo fermano (indirizzoInUso, slice 201e-2).
 func (i *Impostazioni) estrazione(ctx context.Context) (sceltaEstrazione, error) {
 	if i.Locale != nil {
 		return sceltaLocale(i.Locale), nil
 	}
 	cfg, err := LeggiEstrazione(ctx, i.d.Lettura)
-	if err == nil && i.SoloLocale && !diQuestaMacchina(cfg.Indirizzo) {
-		cfg.Indirizzo = ""
+	if err != nil {
+		return sceltaEstrazione{}, err
 	}
-	return sceltaEstrazione{cfg: cfg, soloLocale: i.SoloLocale, motore: MotoreRemotoAudit}, err
+	if cfg.Indirizzo, err = i.indirizzoInUso(ctx, FamigliaEstrazione, cfg.Indirizzo, cfg.Chiave); err != nil {
+		return sceltaEstrazione{}, err
+	}
+	return sceltaEstrazione{cfg: cfg, soloLocale: i.SoloLocale, motore: MotoreRemotoAudit}, nil
 }
 
 // trascrizione è estrazione per il trascrittore.
 func (i *Impostazioni) trascrizione(ctx context.Context) (ConfigTrascrizione, error) {
 	cfg, err := LeggiTrascrizione(ctx, i.d.Lettura)
-	if err == nil && i.SoloLocale && !diQuestaMacchina(cfg.Indirizzo) {
-		cfg.Indirizzo = ""
+	if err != nil {
+		return ConfigTrascrizione{}, err
 	}
-	return cfg, err
+	if cfg.Indirizzo, err = i.indirizzoInUso(ctx, FamigliaTrascrizione, cfg.Indirizzo, cfg.Chiave); err != nil {
+		return ConfigTrascrizione{}, err
+	}
+	return cfg, nil
+}
+
+// indirizzoInUso è l'indirizzo salvato di una famiglia come lo usano estrazione e trascrizione: "" (non configurata:
+// niente richieste, niente audit) se SoloLocale è acceso e non è di questa macchina, se la chiave andrebbe in chiaro a
+// un'altra macchina (serratura A) o se è remoto e non confermato (B).
+func (i *Impostazioni) indirizzoInUso(ctx context.Context, famiglia, indirizzo, chiave string) (string, error) {
+	if i.SoloLocale && !diQuestaMacchina(indirizzo) {
+		return "", nil
+	}
+	st, err := statoRemotoDi(ctx, i.d.Lettura, famiglia, indirizzo, chiave)
+	if err != nil || st != RemotoNo {
+		return "", err
+	}
+	return indirizzo, nil
 }
 
 // NuoveImpostazioni dà la pagina dell'assistente sul database d.
@@ -139,6 +161,18 @@ func (i *Impostazioni) Pagina(ctx context.Context) (PaginaAssistente, error) {
 		Estrazione:   Famiglia{Indirizzo: ai.Indirizzo, Modello: ai.Modello, ChiaveSalvata: ai.Chiave != "", Configurata: ai.Usabile()},
 		Trascrizione: Famiglia{Indirizzo: stt.Indirizzo, Glossario: stt.Glossario, ChiaveSalvata: stt.Chiave != "", Configurata: stt.Usabile()},
 	}
+	// La seconda serratura e la conferma (slice 201e-2). Con il sidecar l'indirizzo dell'estrazione non si usa: niente
+	// da dire né da confermare. SoloLocale non cambia la pagina: mostra quello che è salvato.
+	if i.Locale == nil {
+		if p.Estrazione.Remoto, err = statoRemotoDi(ctx, i.d.Lettura, FamigliaEstrazione, ai.Indirizzo, ai.Chiave); err != nil {
+			return PaginaAssistente{}, err
+		}
+		p.Estrazione.Configurata = p.Estrazione.Configurata && p.Estrazione.Remoto == RemotoNo
+	}
+	if p.Trascrizione.Remoto, err = statoRemotoDi(ctx, i.d.Lettura, FamigliaTrascrizione, stt.Indirizzo, stt.Chiave); err != nil {
+		return PaginaAssistente{}, err
+	}
+	p.Trascrizione.Configurata = p.Trascrizione.Configurata && p.Trascrizione.Remoto == RemotoNo
 	if i.Locale != nil {
 		st := i.Locale.Stato()
 		p.Locale = &st
@@ -172,7 +206,9 @@ func usabile(famiglia string, v map[string]*string) bool {
 // il glossario cambiato portato alla forma salvata o rifiutato se la forma a una riga supera MassimoGlossario, e
 // le lunghezze massime dei campi cambiati. Valido: in una transazione i campi della famiglia (nil = "") in
 // impostazioni, la chiave in segreti_provider (nil la toglie), e assist.provider_configured con la famiglia, i
-// nomi dei campi cambiati e se è configurata; mai un valore. Rifiutato: niente scritto e il *Rifiuto.
+// nomi dei campi cambiati e se è configurata; mai un valore. Rifiutato: niente scritto e il *Rifiuto. Solo Go (slice
+// 201e-2, D-221): con l'indirizzo cambiato in uno remoto, nella stessa transazione, la conferma del titolare
+// (confermaDelSalvataggio); con l'indirizzo invariato la conferma resta com'è.
 func (i *Impostazioni) Salva(ctx context.Context, famiglia string, m Modulo, a audit.Contesto) (*Rifiuto, error) {
 	campi := CampiDi(famiglia)
 	if campi == nil {
@@ -285,6 +321,9 @@ func (i *Impostazioni) Salva(ctx context.Context, famiglia string, m Modulo, a a
 // scrivi è write/4: i campi della famiglia, la chiave e la riga di audit, nella transazione tx.
 func (i *Impostazioni) scrivi(ctx context.Context, tx *sql.Tx, famiglia string, prima, dopo map[string]*string, a audit.Contesto) error {
 	ora := i.o.Adesso().UTC().Format(db.FormatoIstante)
+	if err := confermaDelSalvataggio(ctx, tx, famiglia, prima[campoIndirizzo], dopo[campoIndirizzo], ora); err != nil {
+		return err
+	}
 	cambiate := []string{}
 	for _, campo := range CampiDi(famiglia) {
 		if !uguali(prima[campo], dopo[campo]) {

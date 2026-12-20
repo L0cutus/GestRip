@@ -40,6 +40,8 @@ type dockerFinto struct {
 	outToken     string // in suDiProva: la riga del passo dei token riuscito
 	errToken     error
 	outLavori    string // in suDiProva: la riga del passo dei lavori spenti riuscito
+	outRemoto    string // in suDiProva: la riga del passo dell'indirizzo remoto dell'assistente riuscito (slice 201e-2)
+	errRemoto    error
 	outLogo      string // in suDiProva: la riga del passo del logo riuscito
 	errLogo      error
 	errLavori    error
@@ -181,6 +183,8 @@ func (f *dockerFinto) installa(t *testing.T) {
 			return f.outToken, f.errToken
 		case passoLavori:
 			return f.outLavori, f.errLavori
+		case passoAssistenteRemoto:
+			return f.outRemoto, f.errRemoto
 		case passoLogo:
 			if src, ro := montaggio(a, "/catena/logo.png"); src != p.logo || !ro {
 				t.Errorf("il passo del logo monta %q ro=%v: %v", src, ro, a)
@@ -268,7 +272,7 @@ func suDiProva(t *testing.T) (*dockerFinto, string) {
 		outEmergenza: rigaEmergenza(esitoEmergenzaBuono), outModifiche: rigaModifiche(esitoModificheBuono),
 		outStati: rigaStati(esitoStatiBuono), outLink: rigaLink(esitoLinkBuono), outFoto: rigaFoto(esitoFotoBuono),
 		outNumeri: rigaNumeri(esitoNumeriBuono), outHome: rigaHome(esitoHomeBuono), outToken: "GR_TOKEN:ok\n", outLavori: "GR_LAVORI:ok\n",
-		outLogo: rigaLogo(esitoLogoBuono)}
+		outLogo: rigaLogo(esitoLogoBuono), outRemoto: "GR_ASSISTENTE:ok\n"}
 	f.installa(t)
 	return f, bin
 }
@@ -290,7 +294,7 @@ func TestSuConLaCatena(t *testing.T) {
 	}
 	// La catena finisce tutta (anche l'import Go) prima che parta un container che resta acceso.
 	// Il bot finto parte prima del Go con Telegram, che lo legge subito all'avvio.
-	voluti := []string{"boot", "dipendente", "cattura", "importsa", "vendita", "emergenza", "modifiche", "stati", "link", "foto", "numeri", "home", "token", "logo", "lavori", "decifra", "importgo", "raccolta", "app", "caddy", "go", "bot", "gotg", "modello"}
+	voluti := []string{"boot", "dipendente", "cattura", "importsa", "vendita", "emergenza", "modifiche", "stati", "link", "foto", "numeri", "home", "token", "logo", "assistente-remoto", "lavori", "decifra", "importgo", "raccolta", "app", "caddy", "go", "bot", "gotg", "modello"}
 	if strings.Join(f.passi, " ") != strings.Join(voluti, " ") {
 		t.Errorf("passi = %v, voluti %v", f.passi, voluti)
 	}
@@ -535,8 +539,15 @@ func TestSuLaCatenaSiFerma(t *testing.T) {
 		"token con errore": {func(f *dockerFinto) {
 			f.outToken, f.errToken = "GR_TOKEN:errore [{:errore, \"2/26\", \"nil\"}]\n", errors.New("exit status 1")
 		}, "token", false},
-		"lavori senza GR_LAVORI": {func(f *dockerFinto) { f.outLavori = "fatto\n" }, "lavori", false},
-		"logo senza GR_LOGO":     {func(f *dockerFinto) { f.outLogo = "fatto\n" }, "logo", false},
+		"lavori senza GR_LAVORI":         {func(f *dockerFinto) { f.outLavori = "fatto\n" }, "lavori", false},
+		"assistente senza GR_ASSISTENTE": {func(f *dockerFinto) { f.outRemoto = "fatto\n" }, "assistente-remoto", false},
+		"assistente con errore": {func(f *dockerFinto) {
+			f.outRemoto, f.errRemoto = "GR_ASSISTENTE:errore {{:ok, %{}}, nil, nil, false}\n", errors.New("exit status 1")
+		}, "assistente-remoto", false},
+		"assistente riuscito ma container con errore": {func(f *dockerFinto) {
+			f.errRemoto = errors.New("exit status 1")
+		}, "assistente-remoto", false},
+		"logo senza GR_LOGO": {func(f *dockerFinto) { f.outLogo = "fatto\n" }, "logo", false},
 		"logo con errore": {func(f *dockerFinto) {
 			f.outLogo = rigaLogo(`{"esito":"errore","motivo":"{:error, :invalid_image}"}`)
 			f.errLogo = errors.New("exit status 1")
@@ -595,7 +606,7 @@ func TestSuLaCatenaSiFerma(t *testing.T) {
 		}, "importgo", true},
 	}
 	// Dove conta, l'errore dice perché.
-	messaggi := map[string]string{"lavori senza GR_LAVORI": "0 righe GR_LAVORI", "logo senza GR_LOGO": "0 righe GR_LOGO", "logo con errore": ":invalid_image",
+	messaggi := map[string]string{"lavori senza GR_LAVORI": "0 righe GR_LAVORI", "assistente senza GR_ASSISTENTE": "0 righe GR_ASSISTENTE", "logo senza GR_LOGO": "0 righe GR_LOGO", "logo con errore": ":invalid_image",
 		"import Go senza il logo": "immagini del negozio lette 0", "import Go con le immagini del negozio scritte diverse": "lette 3, scritte 2", "lavori con errore": ":overdue", "vendita senza GR_VENDITA": "0 righe GR_VENDITA",
 		"vendita con due file in più nei media": "2 file in più", "vendita con errore": "invalid_image",
 		"registro senza GR_EMERGENZA": "0 righe GR_EMERGENZA", "registro con errore": ":not_found",

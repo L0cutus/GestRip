@@ -664,6 +664,11 @@ var ChiaviSoloGo = map[string]string{
 		"D-12): finché c'è, serve tiene spenti canali, lavori, backup e copia remota e la faccia pubblica è in manutenzione; lo " +
 		"standalone isola la copia con la rete Docker (state.json) e non ha la chiave; una riga così nella sorgente isolerebbe a " +
 		"torto il negozio importato",
+	"assist.ai.remoto_confermato": "l'indirizzo remoto dell'estrazione confermato dal titolare in questa installazione " +
+		"(assist.ChiaveConfermaEstrazione, slice 201e-2, D-221): lo standalone non ha la conferma; una riga così nella sorgente " +
+		"farebbe usare senza conferma un indirizzo remoto importato",
+	"assist.stt.remoto_confermato": "l'indirizzo remoto della trascrizione confermato dal titolare in questa installazione " +
+		"(assist.ChiaveConfermaTrascrizione, slice 201e-2, D-221): solo Go come quella dell'estrazione",
 	"jobs.giorni_apertura": "i giorni di apertura dei lavori automatici (jobs.ChiaveGiorniApertura, slice 094, D-17): lo standalone " +
 		"non ha giorni di apertura e fa girare i lavori tutti i giorni; una riga così nella sorgente sceglierebbe i giorni al posto " +
 		"del titolare",

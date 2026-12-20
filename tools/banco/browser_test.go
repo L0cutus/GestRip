@@ -507,7 +507,7 @@ func TestScenariBrowserDelRepo(t *testing.T) {
 		"vendite-elimina": {"VEN-18"}, "garanzia-pubblica": {"VEN-21", "VEN-22", "VEN-23", "VEN-26"},
 		"emergenza-evento": {"ACC-05", "EME-01", "EME-02", "EME-14", "EME-21", "EME-22"},
 		"emergenza-riga":   {"EME-05", "EME-07", "EME-22"}, "emergenza-scansione": {"EME-08", "EME-09", "EME-10", "EME-22"},
-		"esci-indietro": {"ACC-03", "ACC-04"}, "link-pubblici": {"ORE-14", "ART-23", "CLI-32"}, "assistente-ai-negozio": nil}
+		"esci-indietro": {"ACC-03", "ACC-04"}, "link-pubblici": {"ORE-14", "ART-23", "CLI-32"}, "assistente-ai-negozio": nil, "assistente-conferma": nil}
 	if len(per) != len(voci) {
 		t.Errorf("scenari browser = %d, attesi %d", len(per), len(voci))
 	}

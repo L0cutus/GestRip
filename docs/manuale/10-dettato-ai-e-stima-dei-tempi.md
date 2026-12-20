@@ -342,6 +342,18 @@ Gli errori sotto i campi sono: «non può essere vuoto», «deve cominciare con 
 Una chiave si può usare con «http://» solo se il servizio sta sulla stessa macchina («127.0.0.1»,
 «localhost»); verso un'altra macchina serve «https://».
 
+Un indirizzo che porta a un altro computer GestRip lo usa solo se il titolare l'ha confermato; quelli di questo
+computer («127.0.0.1», «localhost») non chiedono niente. Se scrivi un indirizzo nuovo e premi «Salva modello» o «Salva
+trascrizione», è già confermato. Un indirizzo arrivato con l'importazione dal vecchio programma invece no: sotto la spia
+compare «Indirizzo remoto importato: non viene usato finché non lo confermi.» con il pulsante «Conferma l'indirizzo».
+Risalvare il modulo senza cambiare l'indirizzo non basta: serve il pulsante, e dopo la pagina dice «Indirizzo
+confermato.». Finché non lo tocchi, la spia dice «Non
+configurato» e nella busta nuova non ci sono né il riquadro del dettato né il microfono.
+
+Se il servizio ha una chiave e un indirizzo «http://» verso un altro computer (può succedere solo con dati importati),
+sotto la spia c'è in rosso «La chiave verrebbe inviata in chiaro (http) a un altro computer: questo servizio resta spento
+finché non usi https o un indirizzo di questo computer.». Qui il pulsante non c'è: correggi l'indirizzo e salva.
+
 La chiave non si rivede mai: la casella resta vuota con il segno «salvata — lascia vuoto per non cambiarla».
 Lasciarla vuota conserva la chiave salvata; «Cancella la chiave salvata» la toglie.
 

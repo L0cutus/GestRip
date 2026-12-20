@@ -215,6 +215,7 @@ var tabellaPermessi = []rigaPermesso{
 	{"evento save_ai (AssistLive)", "POST /settings/assistente/estrazione", soloTitolare, "ADM-11", ""},
 	{"evento save_stt (AssistLive)", "POST /settings/assistente/trascrizione", soloTitolare, "ADM-11", ""},
 	{"evento test (AssistLive)", "POST /settings/assistente/prova", soloTitolare, "ADM-11", ""},
+	{"nessuna rotta (D-221: conferma di un indirizzo remoto importato, slice 201e-2)", "POST /settings/assistente/conferma", soloTitolare, "D-221", ""},
 	// La raccolta dei dettati della stessa pagina (slice 114): gli eventi training_on, training_off, training_refill,
 	// training_exclude e training_exclude_customer di AssistLive, del titolare.
 	{"evento training_on (AssistLive)", "POST /settings/assistente/raccolta/accendi", soloTitolare, "RIP-H-49", ""},

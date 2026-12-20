@@ -72,6 +72,7 @@
   "atteso_dati": {
     "sintetici-import": {
       "desktop": {
+        "pagina.ai.valori": "{\"endpoint\":\"https://modello-importato.invalid\",\"model\":\"\",\"api_key\":\"\"}",
         "salva-ai.messaggio": "Impostazione salvata.",
         "salva-ai.stato": "Configurato",
         "salva-ai.segnaposto": "\"\"",
@@ -96,6 +97,9 @@
         "ripristino.segnaposti": "\"\" | \"\"",
         "registro.assist-provider-configured": "6",
         "registro.assist-extract": "2"
+      },
+      "telefono": {
+        "pagina.ai.valori": "{\"endpoint\":\"https://modello-importato.invalid\",\"model\":\"\",\"api_key\":\"\"}"
       }
     }
   },

@@ -13,17 +13,6 @@ Slice 037c (CI instabile, errori di risorse del processo delle immagini). Nessun
    circa 2,5 s su 8. **Raccomandazione:** tenerlo così.
    Va rivista alla T5 con la misura della CPU sull'apparecchio (Stefano, 01/11/2026).
 
-Slice 107 (pagina /settings/assistente). Nessuna blocca il lavoro (coordinatore, 20/11/2026).
-
-8. **Seconda serratura nel client del modello.** La regola «la chiave non viaggia in chiaro verso un'altra macchina» vale
-   solo al salvataggio della pagina (come nello standalone): `Collegamento.Chiedi` (slice 106) manda la chiave a qualunque
-   indirizzo letto. Verificato: l'import copia le `assist.ai.*`/`assist.stt.*` così come sono (indirizzi e glossario in
-   `impostazioni`, le due chiavi in `segreti_provider`, `importer.righeDi`), senza la validazione del salvataggio; nello
-   standalone erano già passate dalla sua, ma un database sorgente ritoccato a mano porterebbe nel Go una chiave con un
-   indirizzo `http` remoto, e il client la manderebbe. **Raccomandazione:** come la seconda serratura dell'SMTP (069), il
-   client tratta come non configurata un'estrazione con chiave e indirizzo `http` fuori da questa macchina. In lista, non
-   fatta.
-
 Slice 108 (revisione della nuova busta con il dettato). Nessuna blocca il lavoro (coordinatore, 20/11/2026).
 
 9. **Test instabili sotto carico: `TestPaginaClienteMostra` e `TestStimaNegozioGuasto` (`internal/web`).** Visti cadere dal
@@ -864,7 +853,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
 Voce 7 della slice 107 (testi dell'estrazione dopo la D-103). **Decisa dal coordinatore nella D-217 (19/12/2026),**
 dentro la D-197 di Stefano. **Fatta nella slice 201e-1:** spariti «Ollama, llama.cpp, vLLM», `11434` e «qwen2.5:7b»; il
 testo dice che il server indicato deve servire un modello addestrato per GestRip (un modello qualsiasi non basta) e che,
-se il PC ha l'AI del negozio, il dettato va solo a lei. La voce 8 (seconda serratura) resta aperta per la 201e-2.
+se il PC ha l'AI del negozio, il dettato va solo a lei. La voce 8 (seconda serratura) è fatta nella 201e-2: qui sotto.
+
+Voce 8 della slice 107 (seconda serratura nel client del modello). **Decisa dal coordinatore nella D-221 (20/12/2026),**
+dentro la D-217. **Fatta nella slice 201e-2:** estrazione, prova, dettato, trascrizione e microfono trattano come non
+configurata una famiglia con la chiave e un indirizzo `http` verso un altro computer (come la seconda serratura dell'SMTP
+della 069: niente richieste, niente audit), e usano un indirizzo remoto (anche `https`) solo se il titolare l'ha confermato
+in questa installazione: cambiandolo con «Salva» o con il pulsante «Conferma l'indirizzo» della pagina Assistente (audit
+`assist.remote_confirmed` con la sola famiglia). La conferma non si importa (`importer.ChiaviSoloGo`).
 
 Voce 11 della slice 115 (una busta nel cestino tiene il suo dettato raccolto). **Deciso da Stefano il 27/11/2026**
 (piano T4.11, domanda L, come raccomandata). **Fatto nella slice 136:** «🗑 Sposta nel cestino» cancella il dettato della

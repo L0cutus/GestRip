@@ -148,7 +148,7 @@ const (
 // toglie: prima quelli che usano gli altri.
 func suffissiContainer() []string {
 	return []string{"-browser", "-manuale", suffissoSFTPFinto, suffissoGoBackup, suffissoGoIsolata, "-" + passoBackupManuale, "-" + passoRipristinoMan, "-dopo", "-" + passoAspetto, "-banco", "-attendi", "-modello", "-gotg", "-bot", "-go", "-caddy", "-app",
-		"-" + passoImportGo, "-" + passoDecifra, "-" + passoLavori, "-" + passoLogo, "-" + passoToken, "-" + passoHome, "-" + passoNumeri, "-" + passoFoto, "-" + passoLink, "-" + passoStati, "-" + passoModifiche, "-" + passoEmergenza, "-" + passoVendita, "-" + passoImportSA, "-" + passoCattura, "-dipendente", "-boot"}
+		"-" + passoImportGo, "-" + passoDecifra, "-" + passoLavori, "-" + passoAssistenteRemoto, "-" + passoLogo, "-" + passoToken, "-" + passoHome, "-" + passoNumeri, "-" + passoFoto, "-" + passoLink, "-" + passoStati, "-" + passoModifiche, "-" + passoEmergenza, "-" + passoVendita, "-" + passoImportSA, "-" + passoCattura, "-dipendente", "-boot"}
 }
 
 func passoSenzaRete(n nomi, nome string) []string {
@@ -650,6 +650,10 @@ func catenaStandalone(n nomi, img string, env []string) (sorgenteGo, error) {
 	}
 	logo, err := logoNelloStandalone(n, img, env, p)
 	if err != nil {
+		return sorgenteGo{}, err
+	}
+	// L'indirizzo remoto dell'estrazione, che il Go riceve con l'import senza conferma (slice 201e-2, assistente_remoto.go).
+	if err := assistenteRemotoStandalone(n, img, env); err != nil {
 		return sorgenteGo{}, err
 	}
 	// Per ultimo, prima della copia: il Go riceve con l'import le stesse impostazioni (slice 100, lavori.go).

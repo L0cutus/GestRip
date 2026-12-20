@@ -1,0 +1,80 @@
+{
+  "nome": "assistente-conferma",
+  "inventario": [],
+  "atteso": {
+    "desktop": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.testo": "(nessuno)",
+      "pagina.pulsante": "(nessuno)",
+      "pagina.trascrizione": "(nessuno)",
+      "pagina.stato": "Non configurato"
+    },
+    "telefono": {
+      "pagina.errori-js": "(nessuno)",
+      "pagina.risposte-errore": "(nessuno)",
+      "pagina.fuori-origine": "0",
+      "pagina.testo": "(nessuno)",
+      "pagina.pulsante": "(nessuno)",
+      "pagina.trascrizione": "(nessuno)",
+      "pagina.stato": "Non configurato"
+    }
+  },
+  "atteso_dati": {
+    "sintetici-import": {
+      "desktop": {
+        "pagina.testo": "Indirizzo remoto importato: non viene usato finché non lo confermi.",
+        "pagina.pulsante": "Conferma l'indirizzo",
+        "conferma.messaggio": "Indirizzo confermato.",
+        "conferma.testo": "(nessuno)",
+        "conferma.pulsante": "(nessuno)",
+        "conferma.stato": "Non configurato",
+        "conferma.indirizzo": "https://modello-importato.invalid",
+        "conferma.registro": "1"
+      }
+    }
+  },
+  "solo_go": [
+    {
+      "campo": "pagina.testo",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "pagina.pulsante",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "pagina.trascrizione",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "pagina.stato",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.messaggio",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.testo",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.pulsante",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.stato",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.indirizzo",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    },
+    {
+      "campo": "conferma.registro",
+      "motivo": "D-221 (coordinatore, 20/12/2026, slice 201e-2, nota 8 di docs/domande-aperte.md): solo il Go chiede al titolare di confermare un indirizzo remoto importato prima di usarlo (pulsante «Conferma l'indirizzo», audit assist.remote_confirmed senza l'indirizzo). Lo standalone non ha la conferma, e lo scenario lì non fa niente"
+    }
+  ]
+}

@@ -7816,6 +7816,39 @@ async function assistenteAINegozio(page, {base, app}, o) {
   o['ai-negozio.riga'] = String(await page.locator('#ai-local').count());
 }
 
+// assistente-conferma (slice 201e-2, D-221), solo Go: con i dati l'estrazione ha l'indirizzo remoto importato
+// https://modello-importato.invalid senza modello (tools/banco/assistente_remoto.go), che il Go non usa finché il titolare
+// non lo conferma. Sul PC (la prima vista) la pagina Assistente mostra sotto la spia #ai-remote con il testo fisso e
+// «Conferma l'indirizzo»; il tocco torna alla pagina con «Indirizzo confermato.», il riquadro sparisce, la spia resta «Non
+// configurato» (manca il modello: niente cambia per il dettato) e il registro ha una riga assist.remote_confirmed in più. Sul
+// telefono, dopo, il riquadro non c'è più. Senza i dati non c'è niente da confermare. Lo standalone non ha la conferma: lì lo
+// scenario non fa niente. Nessuna richiesta esce (il nome .invalid non si risolve, e la conferma non chiede niente).
+async function assistenteConferma(page, {base, app, vista, dati}, o) {
+  page.__app = app;
+  if (app !== 'go') return;
+  const apri = async () => { await page.goto(`${base}/settings/assistente`); await pronta(page, app); };
+  const leggiSe = async sel => ((await page.locator(sel).count()) ? testo(await page.locator(sel).first().innerText()) : NESSUNO);
+  fa('pagina');
+  await apri();
+  o['pagina.testo'] = await leggiSe('#ai-remote-text');
+  o['pagina.pulsante'] = await leggiSe('#ai-confirm');
+  o['pagina.trascrizione'] = await leggiSe('#stt-remote-text');
+  o['pagina.stato'] = await leggiSe('#ai-state');
+  if (vista !== 'desktop' || !dati) return;
+  fa('conferma');
+  const prima = await contaRegistro(page, base, 'assist.remote_confirmed');
+  await apri();
+  await page.locator('#ai-confirm').click();
+  await page.waitForFunction(() => /Indirizzo confermato/.test(document.body ? document.body.innerText : ''));
+  await pronta(page, app);
+  o['conferma.messaggio'] = await messaggio(page);
+  o['conferma.testo'] = await leggiSe('#ai-remote-text');
+  o['conferma.pulsante'] = await leggiSe('#ai-confirm');
+  o['conferma.stato'] = await leggiSe('#ai-state');
+  o['conferma.indirizzo'] = await page.locator('#ai_endpoint').inputValue();
+  o['conferma.registro'] = String(await contaRegistro(page, base, 'assist.remote_confirmed') - prima);
+}
+
 // I link pubblici della slice 198 (D-189, D-190, D-191), solo Go: lo standalone non spegne il link del lotto, non revoca
 // quello dell'artigiano e fa rinascere il link del cliente revocato; lì lo scenario non fa niente. Gira con i dati sul Go
 // con l'indirizzo pubblico (SUL_GO_CON_INDIRIZZO): senza, né il lotto né l'artigiano hanno un link. Le richieste ai link
@@ -8719,7 +8752,7 @@ const SCENARI = {visualizzatore, conferme, caricamento, coda, sfondo, schede, te
   'stima-negozio': stimaNegozio, 'operativita-negozio': operativitaNegozio, 'barra-logo': barraLogo, 'lotti-apertura': lottiApertura, 'lotti-buste': lottiBuste, 'lotti-invio': lottiInvio, 'lotti-reinvio': lottiReinvio,
   'sessioni-consegna': sessioniConsegna, 'sessioni-rientro': sessioniRientro, 'esci-indietro': esciIndietro, 'storico-correzioni': storicoCorrezioni, cestino, 'cestino-durata': cestinoDurata, 'conservazione-foto': conservazioneFoto,
   'consegne-solleciti': consegneSolleciti, 'sollecito-artigiano': sollecitoArtigiano, 'raccolta-interruttore': raccoltaInterruttore,
-  'link-pubblici': linkPubblici, 'assistente-ai-negozio': assistenteAINegozio,
+  'link-pubblici': linkPubblici, 'assistente-ai-negozio': assistenteAINegozio, 'assistente-conferma': assistenteConferma,
   // lettore-qr gira dopo gli altri, con i suoi Chromium (lettore, sopra); assistente per ultimo (IN_FONDO, sotto)
   'lettore-qr': null, 'assistente-salva': null, 'dettato-clip': null, 'dettato-lotto': null, 'dettato-microfono': null, 'dettato-nuova': null,
   'messaggio-cliente': null, 'raccolta-esclusioni': null, 'emergenza-evento': null, 'emergenza-riga': null, 'emergenza-scansione': null, 'domanda-foto': null, 'colori-barra': null};

@@ -3,7 +3,10 @@ AssistLive dello standalone senza LiveView, parte configurazione: il riquadro «
 indirizzo, modello, chiave; «✦ Prova il modello» con l'esito in #ai-probe; con il sidecar dell'estrazione la riga
 #ai-local «AI del negozio: pronta / in avvio / giù» e la spia #ai-state «Usa l'AI del negozio» al posto di
 «Configurato»/«Non configurato», che varrebbero per il server indicato, non usato: slice 201e-1) e «Trascrizione del parlato» (#stt-form:
-indirizzo, chiave, glossario); la raccolta dei dettati (#training, slice 114, raccolta_pagina.go). Le chiavi non si scrivono mai
+indirizzo, chiave, glossario); solo Go (slice 201e-2, D-221), sotto la spia di una famiglia #ai-remote o #stt-remote: un
+indirizzo remoto non confermato con il pulsante «Conferma l'indirizzo» (#ai-confirm, #stt-confirm), o la chiave che andrebbe in
+chiaro a un altro computer (senza pulsante). Il testo sta in uno span e non in un paragrafo, così il primo paragrafo del
+riquadro resta il testo della famiglia; la raccolta dei dettati (#training, slice 114, raccolta_pagina.go). Le chiavi non si scrivono mai
 nella pagina: la casella è sempre value="" con il segnaposto «salvata — …» se ce n'è una (vuoto altrimenti). Come gli
 input di core_components: senza valore niente attributo value; il glossario comincia con un a capo. Le classi
 admin-card e max-w-prose sono quelle dello standalone, per i localizzatori del banco. I moduli hanno
@@ -18,7 +21,11 @@ dopo «OK»; senza JavaScript la conferma la disegna il server (#training-confir
 {{with .Dati}}<p class="provider-intro max-w-prose">{{.Intro}}</p>
 {{with .Estrazione}}<section id="ai-card" class="provider-riquadro admin-card">
 <div class="provider-testa"><h2>Estrazione dal dettato</h2> {{with $.Dati.Locale}}<span id="ai-state" class="badge{{if .Pronta}} badge-ok{{end}}">Usa l'AI del negozio</span>{{else}}<span id="ai-state" class="badge{{if .Configurata}} badge-ok{{end}}">{{if .Configurata}}Configurato{{else}}Non configurato{{end}}</span>{{end}}</div>
-{{with $.Dati.Locale}}<p id="ai-local" class="sotto">AI del negozio: <strong id="ai-local-state" class="badge{{if .Pronta}} badge-ok{{end}}">{{.Fase}}</strong>{{with .Motivo}} <span id="ai-local-reason">(ultimo problema: {{.}})</span>{{end}} · <a id="ai-local-refresh" href="/settings/assistente">Aggiorna</a></p>
+{{with .Remoto}}<div id="{{.Famiglia}}-remote" class="assistente-remoto{{if not .Conferma}} text-error{{end}}"><span id="{{.Famiglia}}-remote-text">{{.Testo}}</span>{{if .Conferma}}
+<form id="{{.Famiglia}}-confirm-form" action="/settings/assistente/conferma" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}"><input name="famiglia" type="hidden" value="{{.Famiglia}}"><input name="endpoint" type="hidden" value="{{.Indirizzo}}"><button id="{{.Famiglia}}-confirm" type="submit" class="pulsante-contorno">Conferma l'indirizzo</button>
+</form>{{end}}</div>
+{{end}}{{with $.Dati.Locale}}<p id="ai-local" class="sotto">AI del negozio: <strong id="ai-local-state" class="badge{{if .Pronta}} badge-ok{{end}}">{{.Fase}}</strong>{{with .Motivo}} <span id="ai-local-reason">(ultimo problema: {{.}})</span>{{end}} · <a id="ai-local-refresh" href="/settings/assistente">Aggiorna</a></p>
 {{end}}<p class="sotto">{{$.Dati.TestoEstrazione}}</p>
 <form id="ai-form" action="/settings/assistente/estrazione" method="post" class="provider-modulo" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
@@ -32,7 +39,11 @@ dopo «OK»; senza JavaScript la conferma la disegna il server (#training-confir
 {{end}}</section>
 {{end}}{{with .Trascrizione}}<section id="stt-card" class="provider-riquadro admin-card">
 <div class="provider-testa"><h2>Trascrizione del parlato</h2> <span id="stt-state" class="badge{{if .Configurata}} badge-ok{{end}}">{{if .Configurata}}Configurato{{else}}Non configurato{{end}}</span></div>
-<p class="sotto">{{$.Dati.TestoTrascrizione}}</p>
+{{with .Remoto}}<div id="{{.Famiglia}}-remote" class="assistente-remoto{{if not .Conferma}} text-error{{end}}"><span id="{{.Famiglia}}-remote-text">{{.Testo}}</span>{{if .Conferma}}
+<form id="{{.Famiglia}}-confirm-form" action="/settings/assistente/conferma" method="post" data-invio-unico>
+<input name="_csrf_token" type="hidden" value="{{$.Token}}"><input name="famiglia" type="hidden" value="{{.Famiglia}}"><input name="endpoint" type="hidden" value="{{.Indirizzo}}"><button id="{{.Famiglia}}-confirm" type="submit" class="pulsante-contorno">Conferma l'indirizzo</button>
+</form>{{end}}</div>
+{{end}}<p class="sotto">{{$.Dati.TestoTrascrizione}}</p>
 <form id="stt-form" action="/settings/assistente/trascrizione" method="post" class="provider-modulo" data-invio-unico>
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 {{range .Campi}}{{template "campoAssistente" .}}{{end}}<label class="provider-spunta"><input type="checkbox" name="stt[clear_secret]" value="1"> Cancella la chiave salvata</label>
