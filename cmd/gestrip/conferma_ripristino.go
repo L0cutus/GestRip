@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -80,9 +81,18 @@ func confermaRipristino(ctx context.Context, o opzioniConfermaRipristino, out io
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
 	}
+	if err := rifiutaRoot(); err != nil {
+		return err
+	}
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai insieme a un aggiornamento (slice 211c, D-220): solo il lucchetto delle operazioni, il giornale non si tocca.
+	lo, err := prendiLucchettoOperazioni(filepath.Dir(o.DB))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err

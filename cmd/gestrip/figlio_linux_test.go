@@ -51,6 +51,18 @@ func TestMain(m *testing.M) {
 	if dati := os.Getenv("GESTRIP_TEST_TIENI_GIORNALE"); dati != "" {
 		os.Exit(tieniGiornale(dati))
 	}
+	// Dopo i figli speciali qui sopra (alcuni controllano il loro ambiente esatto). Nessun test né figlio prende il
+	// lucchetto delle operazioni nella cartella dei dati vera (/var/lib/gestrip): un figlio usa la cartella temporanea
+	// del processo dei test (GESTRIP_TEST_DATI_MACCHINA) o, senza, una cartella che non c'è (niente lucchetto).
+	if d := os.Getenv("GESTRIP_TEST_DATI_MACCHINA"); d != "" {
+		datiDellaMacchina = d
+	} else {
+		datiDellaMacchina = filepath.Join(os.TempDir(), "gestrip-test-dati-macchina-assente")
+	}
+	// Il figlio dei segnali di gestrip aggiorna (slice 211c).
+	if os.Getenv("GESTRIP_TEST_AGGIORNA_SEGNALI") == "1" {
+		os.Exit(figlioSegnaliAggiorna())
+	}
 	if os.Getenv("GESTRIP_TEST_FIGLIO") == "1" {
 		if os.Getenv("GESTRIP_TEST_IMPORT_FERMO") == "1" {
 			importDeiTest = func(ctx context.Context, tab string) {
@@ -69,7 +81,20 @@ func TestMain(m *testing.M) {
 		main()
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	// Il processo dei test: una cartella temporanea sua, passata ai figli nell'ambiente e tolta alla fine.
+	temporanea, err := os.MkdirTemp("", "gestrip-dati-macchina-")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cartella dei dati della macchina per i test:", err)
+		os.Exit(1)
+	}
+	if err := os.Setenv("GESTRIP_TEST_DATI_MACCHINA", temporanea); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	datiDellaMacchina = temporanea
+	codice := m.Run()
+	_ = os.RemoveAll(temporanea) // cartella dei test: solo il file del lucchetto
+	os.Exit(codice)
 }
 
 // inventario: OPS-13

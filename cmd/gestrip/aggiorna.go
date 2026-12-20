@@ -1,0 +1,595 @@
+package main
+
+// gestrip aggiorna (slice 211c, D-220; T5.3, voce OPS-22): l'aggiornamento lanciato dal tecnico dalla console, come
+// utente del servizio (mai root, D-214). Controlla il pacchetto, l'orario (D-215), fa un backup a caldo verificato
+// sulla chiavetta, scrive la richiesta per l'aiutante root della 211b (gestrip scambio) e ne aspetta l'esito, tenendo
+// il giornale delle operazioni (210) dall'inizio alla fine. Regole e ordine dei passi in docs/SVILUPPO.md,
+// «gestrip aggiorna (slice 211c, D-220)».
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/signal"
+	"os/user"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
+	"github.com/L0cutus/gestrip/internal/backup"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/jobs"
+	"github.com/L0cutus/gestrip/internal/media"
+	"github.com/L0cutus/gestrip/internal/pacchetto"
+	"github.com/L0cutus/gestrip/internal/scambio"
+	"github.com/L0cutus/gestrip/internal/segreti"
+)
+
+// Il giornale di un aggiornamento: nome dell'operazione e passi. Il passo «avvio e controllo» si scrive PRIMA della
+// richiesta: da lì in poi l'aiutante può fermare la versione vecchia e avviare la nuova in ogni momento, e la nuova
+// parte solo grazie all'eccezione della D-207 (giornale.go, eccezioneDellAggiornamento), che vuole proprio questo passo.
+const (
+	operazioneAggiornamento = "aggiornamento"
+	passoBackup             = "backup a caldo verificato"
+	passoAvvio              = "avvio e controllo"
+)
+
+var passiAggiornamento = []string{passoBackup, passoAvvio}
+
+// fasceDiApertura è l'orario di apertura del negozio per gestrip aggiorna (D-215, Stefano 18/12): 06:30–21:00, uguale
+// per tutti i giorni aperti. Si installa fuori da queste fasce: dalle 21:00 alle 06:30 nei giorni aperti, a qualsiasi
+// ora nei giorni chiusi. Fisso nel codice, nessuna impostazione (D-215). La fascia non attraversa la mezzanotte,
+// quindi la «coda oltre la mezzanotte» di aggiorna.FuoriOrario (D-214) qui non ha effetto.
+var fasceDiApertura = []aggiorna.Fascia{{Da: 6*time.Hour + 30*time.Minute, A: 21 * time.Hour}}
+
+// tempoAttesaEsito è il tempo massimo d'attesa dell'esito dell'aiutante: poco più di un'ora. L'aiutante gira in
+// gestrip-scambio.service con TimeoutStartSec=1h (deploy/), che contiene tutto il suo lavoro: TempoAvvio (15 min)
+// dell'attesa della versione nuova più TempoSystemctl (3 min) per ognuna delle chiamate a systemctl, più verifica e
+// copia del pacchetto. Dopo un'ora systemd l'ha già fermato: 5 minuti in più coprono l'avvio della unit path e la
+// scrittura dell'esito. Una richiesta illeggibile si toglie senza esito (211b): senza questo tetto si aspetterebbe
+// per sempre.
+const tempoAttesaEsito = time.Hour + 5*time.Minute
+
+// intervalloAttesaEsito è la pausa fra due letture del file di stato durante l'attesa.
+const intervalloAttesaEsito = 2 * time.Second
+
+// Codici d'uscita di gestrip aggiorna (oltre a 0 riuscito e 2 uso sbagliato).
+const (
+	// uscitaNienteCambiato: rifiuto o fallimento con GestRip rimasto sulla versione di prima.
+	uscitaNienteCambiato = 1
+	// uscitaFermo: fallito dopo lo scambio, esito mai arrivato o attesa interrotta: GestRip resta fermo sul giornale
+	// e serve il tecnico (gestrip giornale stato).
+	uscitaFermo = 3
+)
+
+// erroreAggiorna è un errore di gestrip aggiorna con il suo codice d'uscita.
+type erroreAggiorna struct {
+	codice int
+	err    error
+}
+
+func (e *erroreAggiorna) Error() string { return e.err.Error() }
+func (e *erroreAggiorna) Unwrap() error { return e.err }
+
+// codiceAggiorna è il codice d'uscita per l'errore di gestrip aggiorna (1 se non è un erroreAggiorna).
+func codiceAggiorna(err error) int {
+	var e *erroreAggiorna
+	if errors.As(err, &e) {
+		return e.codice
+	}
+	return uscitaNienteCambiato
+}
+
+func fermo(formato string, a ...any) error {
+	return &erroreAggiorna{codice: uscitaFermo, err: fmt.Errorf(formato, a...)}
+}
+
+// errUsoAggiorna: argomenti sbagliati, main esce con 2.
+var errUsoAggiorna = errors.New("uso: gestrip aggiorna CARTELLA   (la cartella del pacchetto di aggiornamento; se il nome " +
+	"comincia con «-» scrivi ./-NOME)")
+
+// errRoot: un comando che scrive il giornale delle operazioni o il suo lucchetto lanciato da root (D-214, D-220 G).
+var errRoot = errors.New("questo comando non si lancia come root (né con sudo): lancialo come utente del servizio di " +
+	"GestRip, il proprietario della cartella dei dati, così il giornale delle operazioni e il suo lucchetto restano suoi")
+
+// errChiavettaNonConfigurata: senza chiavetta dei backup niente aggiornamento (D-220 K).
+var errChiavettaNonConfigurata = errors.New("la chiavetta dei backup non è configurata (backup_chiavetta nel file di " +
+	"configurazione del PC): prima di aggiornare serve un backup verificato sulla chiavetta. Non ho toccato niente")
+
+// uidEffettivo è l'utente effettivo del processo (un aggancio per i test: nessun test gira da root).
+var uidEffettivo = os.Geteuid
+
+// rifiutaRoot rifiuta root (restore, conferma-ripristino, import, giornale risolvi, aggiorna).
+func rifiutaRoot() error {
+	if uidEffettivo() == 0 {
+		return errRoot
+	}
+	return nil
+}
+
+// cartellaDaAggiornare legge l'unico argomento di aggiorna: una cartella, non un'opzione.
+func cartellaDaAggiornare(args []string) (string, error) {
+	if len(args) != 1 || strings.TrimSpace(args[0]) == "" || strings.HasPrefix(args[0], "-") {
+		return "", errUsoAggiorna
+	}
+	return args[0], nil
+}
+
+// ambienteAggiorna è tutto quello che aggiorna usa da fuori: nel programma i percorsi fissi e le funzioni vere, nei
+// test cartelle temporanee e finti. Nessun percorso viene da opzioni o variabili d'ambiente: il giornale deve essere
+// quello che legge serve, la richiesta quella che guarda gestrip-scambio.path.
+type ambienteAggiorna struct {
+	db, config                           string
+	radice, fileStato, cartellaRichiesta string
+	// programma è la versione di questo binario (versione.Versione): la versione «da».
+	programma string
+
+	uid      func() int
+	verifica func(cartella, corrente string) (pacchetto.Risultato, error)
+	orologio clock.Orologio
+	// backup fa il backup a caldo verificato sulla chiavetta, con il lucchetto dei backup già preso.
+	backup        func(ctx context.Context, l *backup.Lucchetto, d *db.DB, chiavetta string, out io.Writer) error
+	nuovoId       func() (string, error)
+	ignoraSegnali func()
+	// attesa e intervallo: tempoAttesaEsito e intervalloAttesaEsito nel programma. aspetta è clock.Aspetta.
+	attesa, intervallo time.Duration
+	aspetta            func(ctx context.Context, d time.Duration) bool
+	// cronometro fa partire un cronometro monotono e ne dà il tempo trascorso (clock.Parti): la scadenza dell'attesa
+	// non dipende dall'ora del sistema.
+	cronometro func() func() time.Duration
+	// controllaChiavetta è backup.ControllaChiavetta (montata, dispositivo diverso dai dati, scrivibile).
+	controllaChiavetta func(cartella, dati string) error
+	// gidDi è il gruppo principale dell'utente uid secondo il database degli utenti (come l'aiutante della 211b).
+	gidDi func(uid uint32) (uint32, error)
+	// correnteDopoLoScambio legge current dopo un esito «fallito» (aggiorna.Corrente); togliRichiesta toglie la
+	// richiesta rimasta dopo l'attesa scaduta (os.Remove). Agganci per i test sull'ordine.
+	correnteDopoLoScambio func(radice string) (string, error)
+	togliRichiesta        func(file string) error
+}
+
+// ambienteVeroAggiorna è l'ambiente di produzione.
+func ambienteVeroAggiorna(programma string) *ambienteAggiorna {
+	return &ambienteAggiorna{
+		db: dbDiDefault, config: apparecchio.PercorsoConfigurazione,
+		radice: scambio.Radice, fileStato: scambio.FileStato, cartellaRichiesta: scambio.CartellaRichiesta,
+		programma: programma, uid: uidEffettivo, verifica: pacchetto.VerificaConChiaviDelProgramma,
+		orologio: clock.Sistema{}, backup: backupDellAggiornamento, nuovoId: idCasuale,
+		ignoraSegnali: func() { signal.Ignore(syscall.SIGHUP, syscall.SIGINT) },
+		attesa:        tempoAttesaEsito, intervallo: intervalloAttesaEsito, aspetta: clock.Aspetta,
+		cronometro:         func() func() time.Duration { return clock.Parti().Trascorso },
+		controllaChiavetta: backup.ControllaChiavetta, gidDi: gidDalDatabaseUtenti,
+		correnteDopoLoScambio: func(radice string) (string, error) {
+			c, err := aggiorna.Corrente(radice)
+			return c.String(), err
+		},
+		togliRichiesta: os.Remove,
+	}
+}
+
+// contestoDiAggiorna è il contesto del comando: SIGINT, SIGHUP e SIGTERM lo chiudono, quindi fermano aggiorna prima
+// della richiesta di scambio. Da lì ignoraSegnali toglie SIGINT e SIGHUP (D-220 E): resta solo SIGTERM.
+func contestoDiAggiorna() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+}
+
+// gidDalDatabaseUtenti è il gruppo principale dell'utente uid secondo il database degli utenti (/etc/passwd), come
+// fa l'aiutante della 211b.
+func gidDalDatabaseUtenti(uid uint32) (uint32, error) {
+	u, err := user.LookupId(strconv.FormatUint(uint64(uid), 10))
+	if err != nil {
+		return 0, err
+	}
+	g, err := strconv.ParseUint(u.Gid, 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("gruppo %q non numerico", u.Gid)
+	}
+	return uint32(g), nil
+}
+
+// idCasuale è l'id della richiesta: 16 byte casuali in esadecimale minuscolo (aggiorna.IdValido).
+func idCasuale() (string, error) {
+	var b [aggiorna.LunghezzaId / 2]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+// backupDellAggiornamento è il giro dei backup di sempre (backup.Giro, lo stesso del comando gestrip backup e del
+// notturno) sulla chiavetta configurata, con la verifica completa. Senza copia remota: serve il backup locale
+// verificato prima dello scambio, la copia remota la fa il notturno. Riuscito con un errore dopo (la rotazione): il
+// backup è buono e si va avanti, con l'avviso.
+func backupDellAggiornamento(ctx context.Context, l *backup.Lucchetto, d *db.DB, chiavetta string, out io.Writer) error {
+	g := backup.Giro{Lucchetto: l, DB: d, Archivio: media.Nuovo(media.CartellaDi(d.Percorso())), Chiavetta: chiavetta,
+		Registro: orologioRegistro, Verifica: verificaArchivio,
+		Dire: func(riga string) error { _, err := io.WriteString(out, riga); return err }}
+	eg, err := g.Esegui(ctx)
+	switch {
+	case !eg.Riuscito && err == nil:
+		return errors.New("backup non verificato")
+	case !eg.Riuscito:
+		return err
+	case err != nil:
+		_, _ = fmt.Fprintf(out, "ATTENZIONE: il backup è verificato, ma dopo qualcosa non è andato: %v\n", err)
+	}
+	return nil
+}
+
+// regolaDellOrario è la regola di aggiorna.FuoriOrario: i giorni di apertura della D-17 (jobs.giorni_apertura,
+// letti con jobs.LeggiConfig) e le fasce fisse. Con la riga dei giorni assente, vuota o illeggibile per aggiorna
+// sono aperti tutti i giorni (D-220 H: si installa solo di notte); il ripiego martedì–sabato dei lavori non cambia.
+func regolaDellOrario(ctx context.Context, d *db.DB) (aggiorna.Regola, error) {
+	c, err := jobs.LeggiConfig(ctx, d.Lettura)
+	if err != nil {
+		return aggiorna.Regola{}, fmt.Errorf("giorni di apertura: %w", err)
+	}
+	r := aggiorna.Regola{Fasce: fasceDiApertura}
+	for g := range r.Giorni {
+		r.Giorni[g] = !c.GiorniLetti() || c.Aperto(time.Weekday(g))
+	}
+	return r, nil
+}
+
+// fuoriOrario è il rifiuto per il negozio aperto.
+func fuoriOrario(motivo string) string {
+	return motivo + ": si aggiorna dalle 21:00 alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura"
+}
+
+// controllaCartellaRichiesta fa gli stessi controlli dell'aiutante della 211b (utenteDellaCartella in
+// internal/scambio), così una richiesta che l'aiutante scarterebbe senza esito non si scrive nemmeno: la cartella della
+// richiesta c'è, è una cartella vera (non un collegamento), non è scrivibile da gruppo e altri, è di chi lancia
+// aggiorna (per l'aiutante è l'utente del servizio) e il gruppo principale di quell'utente non è root.
+func (a *ambienteAggiorna) controllaCartellaRichiesta() error {
+	fi, err := os.Lstat(a.cartellaRichiesta)
+	if err != nil {
+		return fmt.Errorf("la cartella dello scambio %s non c'è o non si legge (la prepara l'installazione): %w", a.cartellaRichiesta, err)
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !fi.IsDir() || !ok {
+		return fmt.Errorf("%s non è una cartella vera (forse un collegamento): non la uso", a.cartellaRichiesta)
+	}
+	if int64(st.Uid) != int64(a.uid()) {
+		return fmt.Errorf("gestrip aggiorna va lanciato dall'utente del servizio, il proprietario di %s (uid %d); "+
+			"tu sei l'uid %d. Non ho toccato niente", a.cartellaRichiesta, st.Uid, a.uid())
+	}
+	if fi.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("la cartella dello scambio %s deve essere dell'utente del servizio e non scrivibile da gruppo e "+
+			"altri (permessi %v): l'aiutante scarterebbe la richiesta. Non ho toccato niente", a.cartellaRichiesta, fi.Mode().Perm())
+	}
+	gid, err := a.gidDi(st.Uid)
+	if err != nil {
+		return fmt.Errorf("gruppo dell'utente del servizio (uid %d): %w. Non ho toccato niente", st.Uid, err)
+	}
+	if gid == 0 {
+		return fmt.Errorf("l'utente del servizio (uid %d) ha il gruppo root: l'aiutante scarterebbe la richiesta. Non ho "+
+			"toccato niente", st.Uid)
+	}
+	return nil
+}
+
+// esegui è gestrip aggiorna. Ordine (D-220):
+//
+//  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio (i controlli
+//     dell'aiutante), current diversa dal binario lanciato, pacchetto (verifica completa con le chiavi del programma),
+//     ammissibilità con il massimo mai installato, chiavetta non configurata o non utilizzabile, database, copia
+//     isolata, orario (D-215), richiesta già presente;
+//  2. lucchetto del giornale (tenuto fino alla fine, attesa compresa), lucchetto dell'aggiornamento (solo aggiorna,
+//     lo sonda l'eccezione di serve), lucchetto dei backup: occupati → rifiuto;
+//  3. giornale: Inizia con l'id della richiesta; passo 1, backup a caldo verificato; lucchetto dei backup e
+//     database lasciati;
+//  4. di nuovo l'orario: con il negozio aperto si chiude «fallita con ritorno pulito» senza richiesta (il backup
+//     resta);
+//  5. passo 2, «avvio e controllo»; da qui SIGHUP e SIGINT sono ignorati; la richiesta per l'aiutante;
+//  6. attesa dell'esito con l'id, al più a.attesa; esito → giornale (riuscita, fallita con o senza ritorno).
+func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.Writer) (err error) {
+	if a.uid() == 0 {
+		return errRoot
+	}
+	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
+		return err
+	}
+	if err := a.controllaCartellaRichiesta(); err != nil {
+		return err
+	}
+	// Il binario lanciato deve essere quello della versione corrente: la versione «da» del giornale e il confronto
+	// dopo un «fallito» la danno per tale.
+	corrente, err := aggiorna.Corrente(a.radice)
+	if err != nil {
+		return fmt.Errorf("non riesco a leggere la versione corrente in %s: %w. Non ho toccato niente", a.radice, err)
+	}
+	if corrente.String() != a.programma {
+		return fmt.Errorf("questo programma è la versione %s, ma la versione corrente è %s: lancia il gestrip di %s "+
+			"(%s/bin/gestrip aggiorna …). Non ho toccato niente", a.programma, corrente, filepath.Join(a.radice, aggiorna.NomeCorrente),
+			filepath.Join(a.radice, aggiorna.NomeCorrente))
+	}
+	sorgente, err := filepath.Abs(cartella)
+	if err != nil {
+		return err
+	}
+	r, err := a.verifica(sorgente, a.programma)
+	if err != nil {
+		return err
+	}
+	massimo, err := aggiorna.MassimoInstallato(a.radice, a.fileStato)
+	if err != nil {
+		return fmt.Errorf("non riesco a sapere la versione più alta già installata, niente aggiornamento: %w", err)
+	}
+	if err := aggiorna.Ammissibile(a.programma, massimo, r.Manifest); err != nil {
+		return err
+	}
+	v := r.Versione.String()
+	conf, err := apparecchio.Leggi(a.config)
+	if err != nil {
+		return fmt.Errorf("configurazione del PC: %w", err)
+	}
+	if strings.TrimSpace(conf.ChiavettaBackup) == "" {
+		return errChiavettaNonConfigurata
+	}
+	if err := a.controllaChiavetta(conf.ChiavettaBackup, filepath.Dir(a.db)); err != nil {
+		return fmt.Errorf("la chiavetta dei backup non si può usare: %w. Non ho toccato niente", err)
+	}
+	if err := databaseEsistente(a.db); err != nil {
+		return err
+	}
+	d, err := db.Apri(a.db)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
+	if err := rifiutaCopiaIsolata(ctx, d); err != nil {
+		return err
+	}
+	regola, err := regolaDellOrario(ctx, d)
+	if err != nil {
+		return err
+	}
+	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
+		return fmt.Errorf("adesso non si aggiorna: %s. Non ho toccato niente", fuoriOrario(motivo))
+	}
+	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
+	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("c'è già una richiesta di scambio in %s (un altro aggiornamento la sta aspettando, o è rimasta): "+
+			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
+	}
+
+	dati := filepath.Dir(a.db)
+	lg, err := giornale.Prendi(dati)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, lg.Rilascia()) }() // dopo Fine: il lucchetto tiene tutto il giro
+	// Il lucchetto dell'aggiornamento: solo aggiorna lo tiene, ed è quello che sonda l'eccezione di serve. Preso dopo
+	// quello del giornale, lasciato prima (i defer vanno all'indietro).
+	la, err := giornale.PrendiAggiornamento(dati)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, la.Rilascia()) }()
+	lb, err := backup.PrendiLucchetto(dati)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lb.Rilascia() }() // già rilasciato dopo il backup; la seconda volta non fa niente
+	id, err := a.nuovoId()
+	if err != nil {
+		return fmt.Errorf("id della richiesta: %w", err)
+	}
+	op, err := giornale.IniziaConId(lg, a.orologio, operazioneAggiornamento, a.programma, v, id, passiAggiornamento)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(out, "Aggiornamento da %s a %s: comincio dal backup sulla chiavetta.\n", a.programma, v)
+
+	// Passo 1: il backup a caldo verificato. Niente è ancora cambiato: ogni fallimento qui è «con ritorno pulito».
+	if err := op.Passo(1); err != nil {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del backup", err)
+	}
+	errB := a.backup(ctx, lb, d, conf.ChiavettaBackup, out)
+	errB = errors.Join(errB, lb.Rilascia())
+	if errC := d.Chiudi(); errC != nil && errB == nil {
+		errB = fmt.Errorf("chiusura del database dopo il backup: %w", errC)
+	}
+	if errB != nil {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "backup non riuscito, niente aggiornato", errB)
+	}
+	_, _ = fmt.Fprintln(out, "Backup verificato.")
+
+	// Di nuovo l'orario (D-220 J): il backup può durare. Il backup fatto resta.
+	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "rimandato: negozio aperto, nulla cambiato (il backup fatto resta; "+
+			"si può riprovare a negozio chiuso)", errors.New(fuoriOrario(motivo)))
+	}
+	if err := ctx.Err(); err != nil {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
+	}
+
+	// Passo 2: da qui l'aiutante può fermare la vecchia e avviare la nuova in ogni momento.
+	if err := op.Passo(2); err != nil {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo dell'avvio, niente richiesta", err)
+	}
+	a.ignoraSegnali()
+	// Un SIGINT o un SIGHUP arrivato prima di ignoraSegnali, o un SIGTERM, ha già chiuso il contesto: niente richiesta.
+	if err := ctx.Err(); err != nil {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
+	}
+	ric := scambio.Richiesta{Id: id, Versione: v, Sorgente: sorgente}
+	scritta, errR := scriviRichiesta(a.cartellaRichiesta, ric)
+	if !scritta {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "richiesta di scambio non scritta, niente aggiornato", errR)
+	}
+	if errR != nil {
+		_, _ = fmt.Fprintf(out, "ATTENZIONE: la richiesta è scritta ma non resa durevole (%v): aspetto lo stesso.\n", errR)
+	}
+	_, _ = fmt.Fprintf(out, "Richiesta di scambio scritta: l'aiutante installa %s, ferma GestRip, lo riavvia con la "+
+		"versione nuova e controlla che risponda.\n"+
+		"Aspetto il suo esito, al più %s. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.\n",
+		v, durata(a.attesa))
+	return a.aspettaEsito(ctx, op, id, fileRichiesta, out)
+}
+
+// aspettaEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa, e
+// lo scrive nel giornale. «fallito» o niente esito: «fallita senza ritorno» va nel giornale per prima cosa, prima di
+// ogni altra azione (D-220 C): dopo un riavvio la versione nuova si ferma sul giornale senza migrare. Solo se current
+// punta ancora alla versione di prima (lo scambio non è avvenuto) l'esito è «fallita con ritorno pulito».
+func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta string, out io.Writer) error {
+	trascorso := a.cronometro()
+	var sc aggiorna.Scambio
+	var ultimoErr error // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
+	for {
+		s, presente, err := aggiorna.LeggiStato(a.fileStato)
+		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
+			sc = s.UltimoScambio
+			break
+		}
+		if err != nil {
+			ultimoErr = err
+		}
+		if trascorso() >= a.attesa {
+			// Per prima cosa il giornale; solo dopo si toglie la richiesta.
+			errF := op.Fine(giornale.EsitoFallitaSenzaRitorno, "nessun esito dall'aiutante dello scambio entro "+durata(a.attesa))
+			// Una richiesta mai letta non deve far partire uno scambio più tardi, a giornale già chiuso.
+			errT := a.togliRichiesta(fileRichiesta)
+			if errors.Is(errT, fs.ErrNotExist) {
+				errT = nil
+			}
+			lettura := ""
+			if ultimoErr != nil {
+				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
+			}
+			return fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo finché il tecnico non "+
+				"controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
+		}
+		if !a.aspetta(ctx, a.intervallo) {
+			// Solo SIGTERM arriva qui (SIGHUP e SIGINT sono ignorati): il giornale resta senza esito, quindi
+			// «interrotta» appena il lucchetto è libero, e GestRip al prossimo avvio si ferma (non si indovina).
+			return fermo("attesa dell'esito interrotta: il giornale resta senza esito e GestRip non riparte finché il " +
+				"tecnico non controlla (gestrip giornale stato)")
+		}
+	}
+	if sc.Esito == aggiorna.EsitoRiuscito {
+		if err := op.Fine(giornale.EsitoRiuscita, ""); err != nil {
+			return fermo("l'aiutante dice «riuscito», ma il giornale non si scrive: %w", err)
+		}
+		_, _ = fmt.Fprintf(out, "Aggiornamento riuscito: GestRip ora è alla versione %s e risponde.\n", sc.A)
+		return nil
+	}
+	motivo := "l'aiutante dello scambio dice «" + sc.Esito + "»: " + sc.Messaggio
+	c, errC := a.correnteDopoLoScambio(a.radice)
+	if errC != nil || c != a.programma {
+		if err := op.Fine(giornale.EsitoFallitaSenzaRitorno, motivo); err != nil {
+			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
+		}
+		return fermo("aggiornamento non riuscito dopo il cambio di versione: %s. GestRip resta fermo con «fallita senza "+
+			"ritorno» finché il tecnico non controlla (gestrip giornale stato)", visibile(motivo))
+	}
+	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
+		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
+	}
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito, GestRip è rimasto "+
+		"alla versione %s: %s. Se GestRip non risponde, riavvialo (sudo systemctl restart %s)", a.programma, visibile(motivo),
+		scambio.NomeServizio)}
+}
+
+// chiudi scrive l'esito e dà l'errore per chi ha lanciato il comando (uscita 1 con ritorno pulito, 3 senza).
+func (a *ambienteAggiorna) chiudi(op *giornale.Operazione, e giornale.Esito, motivo string, causa error) error {
+	testo := motivo
+	if causa != nil {
+		testo += ": " + causa.Error()
+	}
+	if err := op.Fine(e, testo); err != nil {
+		return fermo("%s; e il giornale non si scrive (%v): GestRip non riparte finché il tecnico non controlla "+
+			"(gestrip giornale stato)", testo, err)
+	}
+	if e != giornale.EsitoFallitaConRitorno {
+		return fermo("%s", testo)
+	}
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: errors.New(testo)}
+}
+
+func nota(err error) string {
+	if err == nil {
+		return ""
+	}
+	return " (inoltre: " + err.Error() + ")"
+}
+
+// durata scrive una durata in minuti («65 minuti»).
+func durata(d time.Duration) string {
+	if d < time.Minute {
+		return d.String()
+	}
+	return fmt.Sprintf("%d minuti", int(d/time.Minute))
+}
+
+// scriviRichiesta scrive la richiesta in cartella/richiesta.json: temporaneo nella stessa cartella (0600, quindi non
+// scrivibile da gruppo e altri come vuole l'aiutante), fsync, collegamento fisso sul nome della richiesta (mai sopra
+// una richiesta che c'è già) e fsync della cartella. scritta dice se la richiesta è comparsa: da quel momento
+// l'aiutante può partire, anche se dopo qualcosa fallisce (l'fsync della cartella).
+func scriviRichiesta(cartella string, r scambio.Richiesta) (scritta bool, err error) {
+	b, err := scambio.CodificaRichiesta(r)
+	if err != nil {
+		return false, err
+	}
+	f, err := os.CreateTemp(cartella, ".richiesta-*.tmp")
+	if err != nil {
+		return false, fmt.Errorf("richiesta di scambio: %w", err)
+	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }() // il temporaneo non serve più in nessun caso: la richiesta è il collegamento
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if errC := f.Close(); err == nil {
+		err = errC
+	}
+	if err != nil {
+		return false, fmt.Errorf("richiesta di scambio: %w", err)
+	}
+	if err := os.Link(tmp, filepath.Join(cartella, scambio.NomeRichiesta)); err != nil {
+		return false, fmt.Errorf("richiesta di scambio: %w", err)
+	}
+	if err := sincronizzaCartella(cartella); err != nil {
+		return true, fmt.Errorf("richiesta di scambio (fsync della cartella): %w", err)
+	}
+	return true, nil
+}
+
+// prendiLucchettoOperazioni prende il lucchetto del giornale delle operazioni nella cartella dei dati dati, per
+// restore, conferma-ripristino e import (D-220, punto 9): solo il lucchetto, niente giornale. Con una cartella che non
+// c'è non prende niente (nil, nil): su quella cartella non c'è nessuna installazione e nessun aggiornamento da
+// escludere. Occupato: un rifiuto che lo dice.
+func prendiLucchettoOperazioni(dati string) (*giornale.Lucchetto, error) {
+	if _, err := os.Stat(dati); errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	l, err := giornale.Prendi(dati)
+	if errors.Is(err, giornale.ErrOccupato) {
+		return nil, fmt.Errorf("%w (lucchetto delle operazioni in %s): non ho fatto niente", err, dati)
+	}
+	return l, err
+}
+
+// datiDellaMacchina è la cartella dei dati di serve e di aggiorna: restore prende lì il lucchetto delle operazioni
+// (la sua cartella nuova non c'è ancora). Un aggancio per i test.
+var datiDellaMacchina = filepath.Dir(dbDiDefault)
+
+// messaggioAggiorna è la riga per stderr: un rifiuto del pacchetto con le sue parole, il resto com'è.
+func messaggioAggiorna(err error) string {
+	var r *pacchetto.Rifiuto
+	if errors.As(err, &r) {
+		return "pacchetto rifiutato: " + r.Messaggio + ". Non ho toccato niente"
+	}
+	return err.Error()
+}

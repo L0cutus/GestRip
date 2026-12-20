@@ -30,7 +30,13 @@ func bloccaFile(p string) (*os.File, error) {
 // nessuno lo tiene. Lo prende e lo lascia subito; nel dubbio (un errore diverso da «occupato») dice di no, e
 // l'operazione senza esito resta «interrotta», che ferma lo stesso.
 func lucchettoTenuto(dati string) bool {
-	f, err := os.OpenFile(dati+string(os.PathSeparator)+NomeLucchetto, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	return fileTenuto(dati + string(os.PathSeparator) + NomeLucchetto)
+}
+
+// fileTenuto dice se un processo vivo tiene il flock del file p (lucchettoTenuto, AggiornamentoInCorso). Non crea
+// niente; nel dubbio dice di no.
+func fileTenuto(p string) bool {
+	f, err := os.OpenFile(p, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return false
 	}

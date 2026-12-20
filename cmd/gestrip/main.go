@@ -387,6 +387,19 @@ func main() {
 		}
 	case "scambio":
 		os.Exit(scambio.Comando(os.Args[2:], os.Stderr, versione.Versione))
+	case "aggiorna":
+		cartella, err := cartellaDaAggiornare(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		ctx, stop := contestoDiAggiorna()
+		defer stop()
+		if err := ambienteVeroAggiorna(versione.Versione).esegui(ctx, cartella, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", messaggioAggiorna(err))
+			stop()
+			os.Exit(codiceAggiorna(err))
+		}
 	case "giornale":
 		o, err := opzioniDiGiornale(os.Args[2:])
 		if err != nil {
@@ -425,6 +438,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip giornale risolvi -conferma RISOLTO [-nota \"COSA HAI FATTO\"] [-db FILE]   (sblocca a mano dopo i controlli)")
 	fmt.Fprintln(os.Stderr, "     gestrip versione   (la versione del programma)")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
+	fmt.Fprintln(os.Stderr, "     gestrip aggiorna CARTELLA   (aggiorna GestRip col pacchetto: come utente del servizio, fuori orario, dopo un backup verificato sulla chiavetta)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	os.Exit(2)
@@ -489,6 +503,9 @@ type opzioniServe struct {
 	// effimere, se c'è, prende il posto dell'intervallo effimero del sistema nella lettura della configurazione e nel
 	// controllo delle porte delle facce (slice 221). Serve ai test.
 	effimere *apparecchio.Intervallo
+	// versione e fileStatoScambio sostituiscono nei test versione.Versione e scambio.FileStato per il giornale
+	// (eccezione dell'aggiornamento, slice 211c); vuoti: quelli veri.
+	versione, fileStatoScambio string
 }
 
 // avvioDeiTest è inAvvio per il processo figlio dei test (figlio_linux_test.go); nil fuori dai test.
@@ -681,7 +698,16 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// Il giornale delle operazioni (slice 210, D-207): un aggiornamento interrotto, fallito senza ritorno pulito o un
 	// giornale rovinato fermano l'avvio prima di toccare qualsiasi cosa, con un messaggio per il titolare. Senza
 	// giornale non cambia niente; riuscita e fallita con ritorno pulito danno solo una riga negli avvisi.
-	if err := controllaGiornale(o.DB, avvisi); err != nil {
+	// La versione nuova avviata dall'aiutante durante gestrip aggiorna parte con il giornale «in corso» solo
+	// nell'eccezione della D-207 (slice 211c, eccezioneDellAggiornamento).
+	programma, fileStato := versione.Versione, scambio.FileStato
+	if o.versione != "" {
+		programma = o.versione
+	}
+	if o.fileStatoScambio != "" {
+		fileStato = o.fileStatoScambio
+	}
+	if err := controllaGiornaleCon(o.DB, avvisi, programma, fileStato); err != nil {
 		return err
 	}
 	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca
@@ -1311,6 +1337,17 @@ func importa(ctx context.Context, o opzioniImport, avvisi io.Writer) (importer.E
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return importer.Esito{}, err
 	}
+	// Mai da root e mai insieme a un aggiornamento (slice 211c, D-220): il lucchetto delle operazioni della cartella dei
+	// dati della macchina, come restore; solo il lucchetto (il giornale non si tocca). Non nella cartella della
+	// destinazione: un import rifiutato non deve lasciarci niente.
+	if err := rifiutaRoot(); err != nil {
+		return importer.Esito{}, err
+	}
+	lo, err := prendiLucchettoOperazioni(datiDellaMacchina)
+	if err != nil {
+		return importer.Esito{}, err
+	}
+	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
 	if o.SenzaVolumeCifrato {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: controllo del volume cifrato spento (%s): i dati stanno in chiaro; "+
 			"solo per lo sviluppo e il banco, mai sul PC del negozio\n", apparecchio.OpzioneSenzaVolumeCifrato)

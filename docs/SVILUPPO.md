@@ -6620,8 +6620,10 @@ Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e nien
   operazione era iniziata); `stato` e l'avvio di `serve` lo segnalano, nessuno lo toglie da solo. Se la rinomina
   riesce ma l'fsync della cartella fallisce, `Inizia`/`Passo`/`Fine` danno errore e il giornale può già dire il
   passo nuovo: senza esito resta «interrotta», che ferma. `Inizia` archivia sempre il giornale chiuso (riuscita,
-  fallita con ritorno pulito, risolta a mano) nello storico, come `risolvi`, prima di sostituirlo. In questa slice l'API (`Inizia`, `Passo`, `Fine`) la usano solo i
-  test; `restore`, backup e import non prendono ancora il lucchetto (211, 214).
+  fallita con ritorno pulito, risolta a mano) nello storico, come `risolvi`, prima di sostituirlo. L'API (`Inizia`, `Passo`, `Fine`) la usa
+  `gestrip aggiorna` (211c). **Correzione della D-207 (D-220 F):** `restore`, `conferma-ripristino` e `import`
+  prendono solo il lucchetto (211c); il backup a mano e il notturno **non** lo prendono (hanno il loro lucchetto dei
+  backup, e il notturno gira dentro `serve`).
 - **Stati** (`giornale.Stato`, `Stato.Fermo()`):
 
   | Stato | Quando | Ferma l'avvio |
@@ -6980,7 +6982,7 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
 - **Unità** in `deploy/` (non installate; motivi riga per riga in `deploy/README.md`, un test ne controlla le righe
   chiave e i percorsi).
 - **In lista per la 211c**: la richiesta (`scambio.CodificaRichiesta`), l'attesa dell'esito col suo id e con il tempo
-  massimo, il giornale, l'eccezione di `serve` (D-215); e l'eccezione della D-207 deve leggere anche l'esito in
+  massimo, il giornale, l'eccezione di `serve` (D-214); e l'eccezione della D-207 deve leggere anche l'esito in
   `stato.json` e non valere se è «fallito» (buco del blackout fra lo scambio e la scrittura del giornale).
 - **In lista per la 212**: il ritorno automatico; un binario vecchio rimesso dal ritorno non legge uno stato scritto
   in un formato più nuovo (con la regola qui sopra): il ritorno deve tenerne conto.
@@ -6988,6 +6990,106 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   l'installazione delle unità e delle cartelle (`/var/lib/gestrip-scambio` root 0755, `/var/lib/gestrip/scambio`
   dell'utente del servizio 0700), il `TimeoutStartSec` di `gestrip.service` sotto `TempoAvvio` e il nome dell'utente
   del servizio.
+
+## gestrip aggiorna (slice 211c, D-220)
+
+`gestrip aggiorna CARTELLA` (`cmd/gestrip/aggiorna.go`): l'aggiornamento lanciato dal tecnico dalla console, **come
+utente del servizio** (D-214). Usa il giornale (210), il backup di sempre (124) e l'aiutante root (211b). Chiude la
+voce OPS-22 in parte (la prova vera è della 217).
+
+- **Percorsi fissi** (nessuna opzione `-db`/`-config`: il giornale deve essere quello che legge `serve`, la richiesta
+  quella che guarda `gestrip-scambio.path`): database `/var/lib/gestrip/gestrip.db` (giornale e lucchetti nella sua
+  cartella), configurazione `/etc/gestrip/apparecchio.conf`, radice, stato e richiesta dalle costanti di
+  `internal/scambio`. I test li cambiano nella struttura `ambienteAggiorna`.
+- **Orario (D-215):** `aggiorna.Regola{Giorni, Fasce: [{06:30, 21:00}]}` = orario di **apertura**; si installa
+  21:00–06:30 nei giorni aperti e a qualsiasi ora nei giorni chiusi. I giorni sono quelli della D-17
+  (`jobs.giorni_apertura`, letti con `jobs.LeggiConfig`). Se la riga manca, è vuota o illeggibile
+  (`Config.GiorniLetti()` falso) **per aggiorna sono aperti tutti i giorni** (si installa solo di notte); il ripiego
+  martedì–sabato dei lavori automatici non cambia. La fascia non attraversa la mezzanotte: la coda oltre la
+  mezzanotte della D-214 (211a) qui non ha effetto. Nessuna impostazione nuova.
+- **Ordine dei passi:**
+  1. rifiuti che non toccano niente: root (euid 0); segreti nell'ambiente; la cartella
+     `/var/lib/gestrip/scambio` con gli stessi controlli dell'aiutante della 211b: cartella vera (non un
+     collegamento), **di chi lancia il comando** (l'aiutante prende come utente del servizio il proprietario di quella
+     cartella), non scrivibile da gruppo e altri, gruppo principale dell'utente (dal database degli utenti) diverso da
+     root; `current` deve essere la versione del binario lanciato («lancia il gestrip di /opt/gestrip/current»;
+     `current` illeggibile → rifiuto); verifica completa del pacchetto
+     (`pacchetto.VerificaConChiaviDelProgramma`: oggi le chiavi del programma sono vuote, quindi ogni pacchetto vero
+     si rifiuta; i test usano la chiave finta); `aggiorna.Ammissibile` con `MassimoInstallato(scambio.Radice,
+     scambio.FileStato)`; chiavetta dei backup non configurata, o configurata ma non utilizzabile
+     (`backup.ControllaChiavetta`: non montata, stesso dispositivo dei dati, non scrivibile); database assente; copia isolata (come il backup);
+     negozio aperto; una richiesta già presente;
+  2. lucchetto del giornale (tenuto **per tutto il giro, attesa compresa**), poi il **lucchetto dell'aggiornamento**
+     `.lucchetto-aggiornamento` (`giornale.PrendiAggiornamento`, tenuto solo da aggiorna, lasciato per primo), poi
+     lucchetto dei backup: occupati → rifiuto, prima di `Inizia`;
+  3. `giornale.IniziaConId` (operazione «aggiornamento», da = versione del programma, a = versione del pacchetto,
+     passi «backup a caldo verificato», «avvio e controllo», **id = l'id della richiesta**); passo 1: `backup.Giro`
+     sulla chiavetta configurata con la verifica completa (senza copia remota); poi lucchetto dei backup e database
+     lasciati;
+  4. **ricontrollo dell'orario**: se nel frattempo il negozio è aperto, niente richiesta, il backup resta, giornale
+     «fallita con ritorno pulito» (niente è cambiato: è l'esito onesto fra i tre esistenti, e non ferma `serve`). Il
+     testo, a schermo e nell'errore del giornale, comincia con **«rimandato: negozio aperto, nulla cambiato»** (il
+     backup fatto resta; si può riprovare a negozio chiuso): non deve sembrare un guasto (coordinatore, D-220);
+  5. passo 2, «avvio e controllo», scritto **prima** della richiesta (da lì l'aiutante può avviare la nuova in ogni
+     momento); da qui **SIGHUP e SIGINT sono ignorati** (Ctrl-C, terminale chiuso) e lo dice a schermo; SIGTERM no.
+     Subito dopo si ricontrolla il contesto: se è già chiuso (un segnale arrivato prima), niente richiesta e «fallita
+     con ritorno pulito»;
+  6. richiesta `{"formato":1,"id","versione","sorgente"}` (`scambio.CodificaRichiesta`): temporaneo 0600 nella
+     cartella, fsync, collegamento fisso su `richiesta.json` (mai sopra una che c'è), fsync della cartella;
+  7. attesa dell'esito con **quell'id** in `stato.json`, ogni 2 s, al più **65 minuti** misurati con l'orologio
+     monotono (`clock.Parti`, come l'attesa della 211b: un cambio dell'ora di sistema non la allunga né la accorcia;
+     `tempoAttesaEsito`:
+     `TimeoutStartSec=1h` di `gestrip-scambio.service` contiene `TempoAvvio` 15 min e i `TempoSystemctl` 3 min per
+     chiamata; 5 minuti in più per la unit path e la scrittura dell'esito). Un esito con un altro id non conta.
+- **Dall'esito al giornale:**
+  - «riuscito» → «riuscita», uscita 0;
+  - «fallito» con `current` sulla versione di prima → «fallita con ritorno pulito», uscita 1 (il messaggio suggerisce
+    di riavviare il servizio se non risponde: vedi i dubbi della ricevuta);
+  - «fallito» con `current` sulla nuova (anche «interrotto») o `current` illeggibile → **«fallita senza ritorno» per
+    prima cosa**, prima di ogni altra azione, uscita 3: dopo un riavvio la nuova si ferma sul giornale senza migrare;
+    resta così fino alla 212 (nessun ritorno automatico);
+  - nessun esito entro il tempo → «fallita senza ritorno», uscita 3, con l'ultimo errore di lettura del file di stato
+    nel messaggio; **dopo** il giornale la richiesta rimasta (mai letta) si toglie, così non fa partire uno scambio
+    più tardi;
+  - SIGTERM durante l'attesa → nessun esito scritto: il giornale diventa «interrotta» e ferma `serve`, uscita 3.
+- **Codici d'uscita:** 0 riuscito; 1 rifiuto o fallimento con GestRip sulla versione di prima; 2 uso sbagliato; 3
+  fallito dopo lo scambio, esito mancante o attesa interrotta: GestRip fermo, serve il tecnico (`gestrip giornale
+  stato`).
+- **Eccezione della D-207 per `serve`** (`eccezioneDellAggiornamento` in `cmd/gestrip/giornale.go`): con il giornale
+  «in corso» `serve` parte solo se insieme: stato `InCorso` **e lucchetto dell'aggiornamento tenuto**
+  (`giornale.AggiornamentoInCorso`: il lucchetto delle operazioni da solo non basta, perché lo tengono anche restore,
+  import, conferma-ripristino e risolvi; senza questo, dopo un aggiorna ucciso un restore in corso farebbe passare
+  `serve`); operazione «aggiornamento»; passo corrente «avvio e
+  controllo»; versione di arrivo = `versione.Versione` del binario; id valido nel giornale; `stato.json` per quell'id
+  non dice «fallito» (assente → vale; illeggibile o senza permessi → non vale; «fallito» con un altro id → non conta).
+  Dopo un blackout il giornale è «interrotta» (lucchetto libero) e l'eccezione non vale. Una riga negli avvisi dice
+  che è partita per l'eccezione.
+- **Campo `id` del giornale:** facoltativo, 32 cifre esadecimali minuscole, entrato nel formato 1 (nessuna macchina ha
+  ancora un giornale); con una risoluzione a mano è illeggibile.
+- **Lucchetto del giornale su altri comandi** (solo il lucchetto, mai `Inizia`, nessun rifiuto per un giornale fermo):
+  `restore` e `import` nella cartella dei dati della macchina (`/var/lib/gestrip`: la cartella nuova del ripristino non
+  c'è ancora, e un import rifiutato non deve lasciare niente accanto alla destinazione), `conferma-ripristino` nella
+  cartella di `-db`. Nei test `datiDellaMacchina` è una cartella temporanea (`TestMain` di `cmd/gestrip`, passata ai
+  figli con `GESTRIP_TEST_DATI_MACCHINA`): nessun test tocca `/var/lib/gestrip`. Una cartella che non c'è: niente lucchetto (non c'è niente da escludere).
+  Occupato → «un'altra operazione sul programma … è in corso adesso … non ho fatto niente». Backup a mano e notturno
+  non lo prendono (correzione della D-207).
+- **Root rifiutato** (giornale e lucchetto sono dell'utente del servizio): `aggiorna`, `giornale risolvi`, `restore`,
+  `conferma-ripristino`, `import` («questo comando non si lancia come root (né con sudo)…»). `giornale stato` resta
+  libero (sola lettura).
+- **Messaggi** principali: «adesso non si aggiorna: il negozio è aperto (martedì 06:30–21:00): si aggiorna dalle 21:00
+  alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura. Non ho toccato niente»; «la chiavetta dei
+  backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
+  65 minuti. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.»; «Aggiornamento
+  riuscito: GestRip ora è alla versione …».
+- **Fuori:** ritorno automatico (212), canale e download (213), torna-indietro (214), procedura guidata (215), systemd
+  e blackout veri (217), utente di sistema, unità e `TimeoutStartSec` (T5.4), pagina di blocco nel browser, fasce
+  diverse per giorno.
+- **Test:** `cmd/gestrip/aggiorna_linux_test.go` (giro riuscito con la nuova che parte durante l'attesa, esiti
+  fallito con current vecchia/nuova/interrotto/illeggibile e `serve` che non parte, attesa scaduta, 13 rifiuti prima
+  del giornale, backup fallito finto e vero su una chiavetta non montata, ricontrollo dell'orario, richiesta non
+  scritta, regola dell'orario con giorni chiusi e ora legale, tabella dell'eccezione, `serve` vero con l'eccezione,
+  root, lucchetto occupato, SIGHUP/SIGINT ignorati in un processo figlio); `internal/giornale/id_test.go`;
+  `internal/jobs/giorni_letti_test.go`.
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

@@ -14,8 +14,10 @@
 // Un temporaneo rimasto (blackout fra la scrittura e la rinomina) non si usa mai: il giornale valido resta quello
 // che c'era. Leggi lo segnala in Lettura.Temporanei e nessuno lo toglie da solo (lo toglie il tecnico, se vuole).
 //
-// Ordine dei lucchetti: questo viene prima di tutti gli altri (backup, media). In questa slice lo prende solo
-// gestrip giornale risolvi; restore, backup e import non lo prendono ancora (211 e 214).
+// Ordine dei lucchetti: questo viene prima di tutti gli altri (backup, media). Lo prendono gestrip giornale risolvi e
+// gestrip aggiorna (che scrive il giornale), e restore, conferma-ripristino e import (solo il lucchetto, slice 211c);
+// il backup a mano e il notturno no (D-220, correzione della D-207). gestrip aggiorna tiene in più il lucchetto
+// dell'aggiornamento (PrendiAggiornamento), preso dopo questo e lasciato prima.
 package giornale
 
 import (
@@ -133,6 +135,11 @@ type Registrazione struct {
 	Finita  *time.Time   `json:"finita,omitempty"`
 	Errore  string       `json:"errore,omitempty"`
 	Risolta *Risoluzione `json:"risolta_a_mano,omitempty"`
+	// Id è facoltativo (slice 211c, D-220): l'id della richiesta di scambio di gestrip aggiorna, 32 cifre esadecimali
+	// minuscole come aggiorna.IdValido. Entra nel formato 1 senza cambiarne il numero perché nessuna macchina aveva
+	// ancora scritto un giornale; è facoltativo, quindi un giornale senza id resta valido. L'eccezione di serve
+	// (D-207/D-220) lo confronta con l'id dell'esito nel file di stato dell'aiutante.
+	Id string `json:"id,omitempty"`
 }
 
 // Risoluzione è lo sblocco a mano scritto da Risolvi.
@@ -244,8 +251,11 @@ func valida(r *Registrazione) string {
 	if r.Formato != FormatoAttuale {
 		return fmt.Sprintf("formato %d sconosciuto (atteso %d)", r.Formato, FormatoAttuale)
 	}
+	if r.Id != "" && !idValido(r.Id) {
+		return "id non valido (servono 32 cifre esadecimali minuscole)"
+	}
 	if r.Risolta != nil {
-		if r.Operazione != "" || r.Da != "" || r.A != "" || len(r.Passi) > 0 || r.Iniziata != nil || r.Passo != 0 ||
+		if r.Id != "" || r.Operazione != "" || r.Da != "" || r.A != "" || len(r.Passi) > 0 || r.Iniziata != nil || r.Passo != 0 ||
 			r.Esito != "" || r.Finita != nil || r.Errore != "" {
 			return "risoluzione a mano insieme a un'operazione"
 		}
@@ -345,6 +355,44 @@ func (l *Lucchetto) Rilascia() error {
 	return f.Close()
 }
 
+// NomeLucchettoAggiornamento è il file del lucchetto dell'aggiornamento, nella cartella dei dati (slice 211c, D-220).
+const NomeLucchettoAggiornamento = ".lucchetto-aggiornamento"
+
+// LucchettoAggiornamento è il lucchetto tenuto SOLO da gestrip aggiorna, per tutto il suo giro, insieme a quello
+// delle operazioni (preso prima, lasciato dopo). Il lucchetto delle operazioni lo tengono anche restore, import,
+// conferma-ripristino e risolvi: l'eccezione di serve (cmd/gestrip) sonda questo, così un'operazione di un altro
+// comando non passa per un aggiornamento vivo. Non serve a scrivere il giornale.
+type LucchettoAggiornamento struct{ f *os.File }
+
+// PrendiAggiornamento prende il lucchetto dell'aggiornamento di dati senza aspettare: tenuto → ErrOccupato.
+func PrendiAggiornamento(dati string) (*LucchettoAggiornamento, error) {
+	assoluta, err := filepath.Abs(dati)
+	if err != nil {
+		return nil, fmt.Errorf("giornale: lucchetto dell'aggiornamento: %w", err)
+	}
+	f, err := bloccaFile(filepath.Join(assoluta, NomeLucchettoAggiornamento))
+	if err != nil {
+		return nil, err
+	}
+	return &LucchettoAggiornamento{f: f}, nil
+}
+
+// Rilascia lascia il lucchetto dell'aggiornamento. Una seconda volta, o su nil, non fa niente.
+func (l *LucchettoAggiornamento) Rilascia() error {
+	if l == nil || l.f == nil {
+		return nil
+	}
+	f := l.f
+	l.f = nil
+	return f.Close()
+}
+
+// AggiornamentoInCorso dice se un processo vivo tiene il lucchetto dell'aggiornamento di dati. Non crea niente; nel
+// dubbio dice di no.
+func AggiornamentoInCorso(dati string) bool {
+	return fileTenuto(filepath.Join(dati, NomeLucchettoAggiornamento))
+}
+
 // Operazione è un'operazione scritta nel giornale da Inizia.
 type Operazione struct {
 	l        *Lucchetto
@@ -361,8 +409,17 @@ type Operazione struct {
 // fallisce, Inizia dà errore ma giornale.json può già dire l'intenzione: alla lettura dopo sarà «interrotta», che
 // ferma finché il tecnico non risolve (non si indovina). Lo stesso vale per Passo e Fine.
 func Inizia(l *Lucchetto, o clock.Orologio, operazione, da, a string, passi []string) (*Operazione, error) {
+	return IniziaConId(l, o, operazione, da, a, "", passi)
+}
+
+// IniziaConId è Inizia con l'id facoltativo dell'operazione ("" nessuno; altrimenti 32 cifre esadecimali minuscole):
+// gestrip aggiorna (slice 211c) ci scrive l'id della sua richiesta di scambio.
+func IniziaConId(l *Lucchetto, o clock.Orologio, operazione, da, a, id string, passi []string) (*Operazione, error) {
 	if !l.preso() {
 		return nil, errSenzaLucchetto
+	}
+	if id != "" && !idValido(id) {
+		return nil, errors.New("giornale: id dell'operazione non valido (servono 32 cifre esadecimali minuscole)")
 	}
 	if strings.TrimSpace(operazione) == "" || len(passi) == 0 {
 		return nil, errors.New("giornale: un'operazione vuole un nome e almeno un passo")
@@ -383,7 +440,7 @@ func Inizia(l *Lucchetto, o clock.Orologio, operazione, da, a string, passi []st
 		}
 	}
 	op := &Operazione{l: l, orologio: o, reg: Registrazione{Formato: FormatoAttuale, Operazione: operazione, Da: da, A: a,
-		Passi: append([]string(nil), passi...), Iniziata: &inizio}}
+		Passi: append([]string(nil), passi...), Iniziata: &inizio, Id: id}}
 	if err := scriviAtomico(l.dati, op.reg); err != nil {
 		return nil, err
 	}
@@ -560,6 +617,22 @@ var (
 	rinomina   = os.Rename
 	scriviDati = func(f *os.File, b []byte) error { _, err := f.Write(b); return err }
 )
+
+// lunghezzaId è la lunghezza dell'id di un'operazione (come aggiorna.LunghezzaId: il giornale non dipende da aggiorna).
+const lunghezzaId = 32
+
+// idValido: esattamente lunghezzaId cifre esadecimali minuscole.
+func idValido(id string) bool {
+	if len(id) != lunghezzaId {
+		return false
+	}
+	for _, c := range []byte(id) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
 
 // tipoDi dice in parole che cosa è un nome che non è un file normale.
 func tipoDi(m os.FileMode) string {

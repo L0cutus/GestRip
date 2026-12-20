@@ -44,7 +44,7 @@
      Deve stampare V. Il binario nuovo non gira mai come root.
   6. `systemctl --no-ask-password stop gestrip.service`, poi `aggiorna.Scambia`, poi `start --no-block`. Segue
      un'unica attesa `TempoAvvio` (15 min) su tre condizioni: `systemctl show -p ActiveState -p MainPID`, `/healthz`
-     su `127.0.0.1:47101` che risponde esattamente `ok`, e `/proc/<MainPID>/exe` uguale a `releases/<v>/bin/gestrip`
+     su `127.0.0.1:27101` che risponde esattamente `ok`, e `/proc/<MainPID>/exe` uguale a `releases/<v>/bin/gestrip`
      (`os.SameFile`). Così un processo dell'utente del servizio che occupa la porta non basta.
   7. Esiti con l'id della richiesta, scritti con `RegistraScambio` (campo `id` nuovo in `Scambio`). Se tutto va bene
      si chiama `AggiornaMassimo` e l'esito è «riuscito».

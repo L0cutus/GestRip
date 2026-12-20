@@ -15,8 +15,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/scambio"
+	"github.com/L0cutus/gestrip/internal/versione"
 )
 
 // dbDiDefault è il database di sempre (lo stesso default di -db degli altri comandi).
@@ -77,6 +80,10 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 	if o.Conferma != parolaRisolto {
 		return errConfermaGiornale
 	}
+	// Giornale e lucchetto sono dell'utente del servizio (D-220 G): root li renderebbe suoi e serve non li leggerebbe.
+	if err := rifiutaRoot(); err != nil {
+		return err
+	}
 	l, err := giornale.Prendi(dati)
 	if err != nil {
 		return err
@@ -100,7 +107,19 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 // titolare (serve non parte); con uno che non ferma scrive al più una riga su avvisi; senza giornale non fa niente
 // e non scrive niente. Non crea file.
 func controllaGiornale(db string, avvisi io.Writer) error {
+	return controllaGiornaleCon(db, avvisi, versione.Versione, scambio.FileStato)
+}
+
+// controllaGiornaleCon è controllaGiornale con la versione di questo programma e il file di stato dell'aiutante
+// dello scambio dati (i test li cambiano). Un giornale «in corso» non ferma solo nell'eccezione della D-207 per
+// l'aggiornamento (eccezioneDellAggiornamento).
+func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato string) error {
 	let := giornale.Leggi(filepath.Dir(db))
+	if ok, perché := eccezioneDellAggiornamento(let, programma, fileStato); ok {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: %s al passo «%s»: parto, sono la versione nuova (%s)\n",
+			cosaEra(let.Reg), passoAvvio, perché)
+		return nil
+	}
 	if let.Stato.Fermo() {
 		return messaggioFermo(let, db)
 	}
@@ -123,6 +142,37 @@ func controllaGiornale(db string, avvisi io.Writer) error {
 			valeCosa(let))
 	}
 	return nil
+}
+
+// eccezioneDellAggiornamento è l'eccezione della D-207 per serve (D-214, D-220 punto 8): la versione nuova che
+// l'aiutante dello scambio avvia mentre gestrip aggiorna aspetta parte anche con il giornale «in corso», ma solo se
+// valgono tutte insieme:
+//   - stato InCorso e il lucchetto dell'aggiornamento tenuto da un processo vivo (giornale.AggiornamentoInCorso): il
+//     lucchetto delle operazioni da solo non basta, lo tengono anche restore, import, conferma-ripristino e risolvi
+//     (dopo un aggiorna ucciso non devono far passare serve); dopo un blackout il giornale è «interrotta» e
+//     l'eccezione non vale (risposta B);
+//   - operazione «aggiornamento», passo corrente «avvio e controllo», versione di arrivo uguale a questo programma;
+//   - un id valido nel giornale e il file di stato dell'aiutante che per QUELL'id non dice «fallito» (risposta A):
+//     file assente → vale; illeggibile (anche senza permessi) → non vale; «fallito» con un altro id → non conta.
+//
+// Il secondo valore dice perché vale, per la riga negli avvisi.
+func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato string) (bool, string) {
+	r := let.Reg
+	if let.Stato != giornale.InCorso || !giornale.AggiornamentoInCorso(filepath.Dir(let.Percorso)) || r == nil ||
+		r.Operazione != operazioneAggiornamento || r.Passo < 1 ||
+		r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passoAvvio || r.A != programma || !aggiorna.IdValido(r.Id) {
+		return false, ""
+	}
+	s, presente, err := aggiorna.LeggiStato(fileStato)
+	switch {
+	case err != nil:
+		return false, ""
+	case !presente:
+		return true, "nessun esito dell'aiutante ancora scritto"
+	case s.UltimoScambio.Id == r.Id && s.UltimoScambio.Esito == aggiorna.EsitoFallito:
+		return false, ""
+	}
+	return true, "l'aiutante non ha scritto «fallito» per questo aggiornamento"
 }
 
 // messaggioFermo è il testo per il titolare del negozio quando serve non parte per il giornale: cosa era in corso, a

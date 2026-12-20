@@ -47,9 +47,11 @@ const MassimoGiorni = 365
 // chiavi dello standalone (jobs.<lavoro>_enabled, jobs.<lavoro>_hour, jobs.overdue_days e
 // briefing_alert_fuori_bottega_giorni). La soglia dei solleciti la legge il loro lavoro (096).
 type Config struct {
-	attivo        map[string]bool
-	ora           map[string]time.Duration
-	aperto        [7]bool // per time.Weekday
+	attivo map[string]bool
+	ora    map[string]time.Duration
+	aperto [7]bool // per time.Weekday
+	// giorniLetti: aperto viene dalla riga di ChiaveGiorniApertura letta per intero, non dal ripiego martedì–sabato.
+	giorniLetti   bool
 	giorniRitardi int
 	// giorniBriefing vale solo con briefingLetto: lo zero è una soglia (la sezione tolta).
 	giorniBriefing int
@@ -64,6 +66,11 @@ func (c Config) Ora(nome string) time.Duration { return c.ora[nome] }
 
 // Aperto dice se il negozio è aperto nel giorno della settimana g (D-17).
 func (c Config) Aperto(g time.Weekday) bool { return g >= 0 && int(g) < len(c.aperto) && c.aperto[g] }
+
+// GiorniLetti dice se i giorni di apertura vengono dalla riga di ChiaveGiorniApertura letta per intero; false con la
+// riga assente, vuota o illeggibile, quando vale il ripiego martedì–sabato dei lavori. Serve a gestrip aggiorna (slice
+// 211c, D-220): senza giorni letti per lui sono aperti tutti i giorni, il ripiego dei lavori non cambia.
+func (c Config) GiorniLetti() bool { return c.giorniLetti }
 
 // GiorniRitardi è la soglia dei ritardi (overdue_days): una busta è in ritardo se la data promessa è al
 // più oggi meno questi giorni. Il valore zero di Config (mai letto) vale la predefinita.
@@ -105,7 +112,7 @@ func LeggiConfig(ctx context.Context, q db.Interrogatore) (Config, error) {
 	}
 	if ok {
 		if g, letti := leggiGiorni(v); letti {
-			c.aperto = g
+			c.aperto, c.giorniLetti = g, true
 		}
 	}
 	v, ok, err = impostazione(ctx, q, ChiaveGiorniRitardi)

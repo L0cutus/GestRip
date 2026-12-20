@@ -90,6 +90,16 @@ func ripristina(ctx context.Context, o opzioniRipristino, out io.Writer, in io.R
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
 	}
+	// Mai da root e mai insieme a un aggiornamento (slice 211c, D-220): solo il lucchetto delle operazioni della
+	// cartella dei dati della macchina, il giornale non si tocca.
+	if err := rifiutaRoot(); err != nil {
+		return err
+	}
+	lo, err := prendiLucchettoOperazioni(datiDellaMacchina)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
 	cartella, err := filepath.Abs(o.Cartella)
 	if err != nil {
 		return err
