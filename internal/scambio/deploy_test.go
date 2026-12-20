@@ -69,7 +69,15 @@ func TestUnitàDiDeploy(t *testing.T) {
 		"PrivateTmp=yes",
 		"ProtectHome=yes",
 		"ProtectSystem=strict",
-		"ReadWritePaths="+Radice+" "+CartellaStato+" "+CartellaRichiesta,
+		// La cartella dei dati intera (212): rinominare il database e i suoi vicini vuole la cartella scrivibile, e la
+		// copia (figlio dell'aiutante, stesso spazio dei montaggi) scrive in scambio-prima/ e nei -wal/-shm. Contiene
+		// la cartella della richiesta.
+		"ReadWritePaths="+Radice+" "+CartellaStato+" "+CartellaDati,
+		"TimeoutStartSec=105min",
+		// Verificato (212): né l'aiutante né `gestrip copia-per-il-ritorno` (db.Apri del solo database, VACUUM INTO,
+		// rinnovo della chiave nella tabella segreti del database) toccano secrets/, media/ o cache/.
+		"InaccessiblePaths=-"+CartellaDati+"/secrets",
+		"ReadOnlyPaths=-"+CartellaDati+"/media -"+CartellaDati+"/cache",
 		"UMask=0077",
 		"LimitCORE=0",
 		"PrivateDevices=yes",
@@ -89,5 +97,16 @@ func TestUnitàDiDeploy(t *testing.T) {
 		if strings.HasPrefix(r, "ExecStart=") && r != "ExecStart="+Programma+" scambio" {
 			t.Errorf("ExecStart in più: %q", r)
 		}
+	}
+}
+
+// I tempi del giro (212): il tetto dell'unità contiene la copia del database e le due attese (nuova e vecchia) con le
+// chiamate a systemctl; la cartella della richiesta sta dentro quella dei dati (coperta da ReadWritePaths).
+func TestTempiERicopertura(t *testing.T) {
+	if TempoMassimoAiutante < TempoCopiaDatabase+2*TempoAvvio+6*TempoSystemctl {
+		t.Fatalf("TempoMassimoAiutante %v troppo corto", TempoMassimoAiutante)
+	}
+	if !strings.HasPrefix(CartellaRichiesta, CartellaDati+"/") {
+		t.Fatal("la cartella della richiesta non sta in quella dei dati")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"sync/atomic"
 	"syscall"
 
@@ -14,14 +15,16 @@ import (
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
-// esegui è un giro dell'aiutante. Dà l'esito registrato (aggiorna.EsitoRiuscito o aggiorna.EsitoFallito) oppure ""
-// se non ha registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto); l'errore dice perché
-// non è andata (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito).
+// esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
+// registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto); l'errore dice perché non è
+// andata (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con
+// «ritornato»).
 //
 // Ordine: root, lucchetto, pulizia delle temporanee, richiesta (letta e tolta), current, verifica da root, versione
-// della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, poi e solo poi il servizio:
-// ferma, scambia, avvia senza aspettare, attesa della nuova, massimo, esito. Ogni rifiuto prima della fermata non
-// tocca il servizio.
+// della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, database e spazio per la sua
+// copia, poi e solo poi il servizio: ferma, copia del database di prima (binario vecchio, utente del servizio),
+// scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
+// (ritorno). Ogni rifiuto prima della fermata non tocca il servizio.
 func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	if !a.èRoot() {
 		return "", ErrNonRoot
@@ -45,7 +48,7 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	g := &giro{a: a, ric: ric}
+	g := &giro{a: a, ric: ric, utente: utente}
 	if errPulizia != nil {
 		return g.fallito(errPulizia, "pulizia delle temporanee non riuscita, niente installato")
 	}
@@ -90,6 +93,14 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	if err := a.versione.Controlla(ctx, binario, ric.Versione, utente); err != nil {
 		return g.fallito(err, "il binario nuovo non dice la sua versione, servizio non toccato")
 	}
+	// La copia del database la fa il binario della versione di prima: senza current non c'è (nel programma non
+	// succede, l'aiutante gira proprio da current).
+	if g.da == "" {
+		return g.fallito(pubblico("nessuna versione corrente"), "niente copia del database possibile, servizio non toccato")
+	}
+	if err := a.controllaSpazio(utente); err != nil {
+		return g.fallito(err, "controllo del database e dello spazio per la sua copia non riuscito, servizio non toccato")
+	}
 	return a.finestraDelServizio(ctx, g, binario)
 }
 
@@ -118,7 +129,16 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 		return g.interrotto(ctx, err)
 	}
 	if err != nil {
-		return g.fallito(errors.Join(err, a.servizio.Avvia(ctx)), "fermata del servizio non riuscita, niente scambio, riavviata la vecchia")
+		return g.fallitoPrima(ctx, err, "fermata del servizio non riuscita, niente scambio, riavviata la vecchia")
+	}
+	// La copia del database di prima, SEMPRE (l'aiutante non sa se la nuova migrerà), a servizio fermo e prima di
+	// cambiare current: è quella che il ritorno rimette al suo posto.
+	err = a.copiaPrima(ctx, g)
+	if interrotto.Load() {
+		return g.interrotto(ctx, err)
+	}
+	if err != nil {
+		return g.fallitoPrima(ctx, err, "copia del database di prima non riuscita o non valida, niente scambio, riavviata la vecchia")
 	}
 	var nota string
 	if err := a.scambia(a.radice, v); err != nil {
@@ -128,7 +148,7 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 			if interrotto.Load() {
 				return g.interrotto(ctx, err)
 			}
-			return g.fallito(errors.Join(err, a.servizio.Avvia(ctx)), "scambio di current non riuscito, riavviata la vecchia")
+			return g.fallitoPrima(ctx, err, "scambio di current non riuscito, riavviata la vecchia")
 		}
 		nota = "current scambiato ma con un errore: " + testoPerStato(err)
 	}
@@ -138,19 +158,19 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	err = a.servizio.Avvia(ctx)
 	ultimo := StatoServizio{}
 	if err == nil {
-		ultimo, err = a.aspettaLaNuova(ctx, binario)
+		ultimo, err = a.aspettaLaVersione(ctx, binario)
 	}
 	if interrotto.Load() {
 		return g.interrotto(ctx, err)
 	}
 	if err != nil {
-		// D-214 risposta 5: la vecchia sui dati già migrati è vietata. Si ferma la nuova e current resta su di lei; il
-		// ritorno è della 212.
-		motivo := "la versione nuova non risponde: servizio fermato, current sulla nuova (ritorno della 212)"
+		// D-214 risposta 5: la vecchia sui dati già migrati è vietata; si torna alla vecchia solo con il database di
+		// prima (ritorno, D-222).
+		motivo := "la versione nuova non risponde"
 		if ultimo.Attivo == "activating" {
-			motivo = "la versione nuova era ancora in avvio dopo il tempo massimo: servizio fermato, current sulla nuova (ritorno della 212)"
+			motivo = "la versione nuova era ancora in avvio dopo il tempo massimo"
 		}
-		return g.fallito(errors.Join(err, a.servizio.Ferma(context.WithoutCancel(ctx))), motivo)
+		return a.ritorno(ctx, g, err, motivo, &interrotto)
 	}
 	messaggio := nota
 	errMassimo := a.aggiornaMassimo(a.fileStato, v)
@@ -161,11 +181,84 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	return aggiorna.EsitoRiuscito, errors.Join(errMassimo, g.registra(aggiorna.EsitoRiuscito, messaggio))
 }
 
-// aspettaLaNuova aspetta, al più a.tempoAvvio, che gestrip.service sia attivo con un processo principale, che
-// /healthz risponda «ok» e che quel processo esegua proprio il binario nuovo (un altro processo potrebbe aver preso
-// la porta mentre il servizio era fermo). Un servizio «failed» o un processo che non è il binario nuovo si rifiutano
-// subito. Dà l'ultimo stato visto.
-func (a *ambiente) aspettaLaNuova(ctx context.Context, binario string) (StatoServizio, error) {
+// ritorno (slice 212, D-222): la nuova non risponde. Ordine: si ferma la nuova; PRIMA il database (quello di adesso
+// e i suoi vicini da parte, la copia di prima al suo posto, fsync), POI current alla vecchia; «ritorno-in-corso»
+// scritto PRIMA di avviare la vecchia (l'eccezione di serve per la vecchia lo accetta, D-220/D-222; gestrip aggiorna
+// non lo prende come esito e continua ad aspettare); avvio e lo stesso controllo della nuova sul binario vecchio;
+// «ritornato» solo dopo che la vecchia ha risposto. Se la vecchia non risponde si ferma e l'esito diventa «fallito».
+// Se un passo prima dell'avvio non riesce, current resta sulla nuova, il servizio fermo e l'esito «fallito» dice fin
+// dove si è arrivati (con current sulla nuova gestrip aggiorna scrive «fallita senza ritorno» e serve non riparte).
+// Ogni esito dopo lo spostamento dei dati porta il loro percorso (Scambio.DatiNuovi).
+//
+// I passi fino all'avvio non si interrompono con un segnale (pochi secondi; un SIGKILL resta scoperto, come nella
+// 211b); un segnale durante l'attesa della vecchia la tronca: «fallito» con la vecchia lasciata avviata sul suo
+// database.
+func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo string, interrotto *atomic.Bool) (string, error) {
+	fermo := context.WithoutCancel(ctx)
+	// La nuova è stata corrente: releases/<v> resta installata (fallito non deve toglierla).
+	g.installata = false
+	if err := a.servizio.Ferma(fermo); err != nil {
+		return g.fallito(errors.Join(causa, err), motivo+"; fermata della nuova non riuscita: niente ritorno, database non "+
+			"toccato, current sulla nuova")
+	}
+	dopo, err := a.rimettiIlDatabase(g)
+	dati := ""
+	if dopo != "" {
+		g.datiNuovi = filepath.Join(a.cartellaDati, dopo)
+		dati = "; i dati della versione nuova sono in " + g.datiNuovi
+	}
+	if err != nil {
+		var er *erroreRitorno
+		switch {
+		case errors.As(err, &er) && er.copiaAlPosto:
+			return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito: database di prima al suo posto ma non "+
+				"reso durevole, servizio fermo, current sulla nuova"+dati)
+		case errors.As(err, &er) && er.toccato:
+			return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito a metà: la cartella dei dati non è più "+
+				"com'era (dettagli nel giornale di systemd), servizio fermo, current sulla nuova"+dati)
+		}
+		return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito, database della nuova lasciato com'era, "+
+			"servizio fermo, current sulla nuova")
+	}
+	if err := a.scambia(a.radice, g.da); err != nil {
+		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != g.da {
+			return g.fallito(errors.Join(causa, err), motivo+"; database di prima rimesso al suo posto ma current non è "+
+				"tornato alla versione "+g.da+": servizio fermo"+dati)
+		}
+	}
+	if err := g.registra(aggiorna.EsitoRitornoInCorso, motivo+": database di prima rimesso e current sulla versione "+g.da+
+		", che si avvia e si controlla adesso"+dati); err != nil {
+		// Senza l'esito la vecchia non passerebbe il giornale: non la si avvia, gestrip aggiorna non vede esito.
+		return "", errors.Join(causa, err)
+	}
+	err = a.servizio.Avvia(fermo)
+	if err == nil {
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da))
+	}
+	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
+	if interrotto.Load() {
+		esito, errG := g.fallito(err, motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
+			"di prima, lasciata avviata"+dati)
+		return esito, errors.Join(causa, errG)
+	}
+	if err != nil {
+		errF := a.servizio.Ferma(fermo)
+		esito, errG := g.fallito(errors.Join(err, errF), motivo+"; "+fatto+" ma la versione di prima non risponde: "+
+			"servizio fermato"+dati)
+		return esito, errors.Join(causa, errG)
+	}
+	messaggio := motivo + ": ritorno alla versione " + g.da + " con il database di prima (tutti i login annullati)" + dati
+	if err := g.registra(aggiorna.EsitoRitornato, messaggio); err != nil {
+		return aggiorna.EsitoRitornoInCorso, errors.Join(causa, err)
+	}
+	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
+}
+
+// aspettaLaVersione aspetta, al più a.tempoAvvio, che gestrip.service sia attivo con un processo principale, che
+// /healthz risponda «ok» e che quel processo esegua proprio il binario dato (la nuova nel giro, la vecchia dopo il
+// ritorno: un altro processo potrebbe aver preso la porta mentre il servizio era fermo). Un servizio «failed» o un
+// processo che non è quel binario si rifiutano subito. Dà l'ultimo stato visto.
+func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string) (StatoServizio, error) {
 	partenza := clock.Parti()
 	var ultimo StatoServizio
 	for {
@@ -180,7 +273,7 @@ func (a *ambiente) aspettaLaNuova(ctx context.Context, binario string) (StatoSer
 			default:
 				if err = a.salute.Prova(ctx); err == nil {
 					if err := a.stessoBinario(st.PID, binario); err != nil {
-						return st, fmt.Errorf("il processo del servizio non è il binario nuovo: %w", err)
+						return st, fmt.Errorf("il processo del servizio non è il binario atteso: %w", err)
 					}
 					return st, nil
 				}
@@ -200,13 +293,19 @@ type giro struct {
 	a   *ambiente
 	ric Richiesta
 	da  string
-	// installata: releases/<v> l'ha creata questo giro.
+	// utente è l'utente del servizio (il proprietario della cartella della richiesta).
+	utente Utente
+	// installata: releases/<v> l'ha creata questo giro e non è mai diventata corrente.
 	installata bool
+	// copia: la copia del database di prima come l'ha controllata copiaPrima (il ritorno la vuole uguale).
+	copia infoFile
+	// datiNuovi: il percorso dei dati della nuova messi da parte dal ritorno ("" prima); va in ogni esito dopo.
+	datiNuovi string
 }
 
 func (g *giro) registra(esito, messaggio string) error {
 	err := g.a.registra(g.a.fileStato, aggiorna.Scambio{Esito: esito, Id: g.ric.Id, Da: g.da, A: g.ric.Versione,
-		Quando: g.a.adesso(), Messaggio: messaggio})
+		Quando: g.a.adesso(), Messaggio: messaggio, DatiNuovi: g.datiNuovi})
 	if err != nil {
 		return fmt.Errorf("esito non registrato: %w", err)
 	}
@@ -217,6 +316,24 @@ func (g *giro) registra(esito, messaggio string) error {
 // MassimoInstallato la conterebbe e bloccherebbe ogni versione fino a lei), registra «fallito» con il motivo e una
 // forma ridotta della causa (lo stato è leggibile da tutti), e dà l'errore intero.
 func (g *giro) fallito(causa error, motivo string) (string, error) {
+	return g.chiudi(aggiorna.EsitoFallito, causa, motivo)
+}
+
+// fallitoPrima: fallito dopo la fermata e prima dello scambio di current (fermata, copia del database o scambio non
+// riusciti, segnale). Il database non è mai stato toccato: si registra «fallito-prima» PRIMA di riavviare la vecchia,
+// perché la sua eccezione di serve lo vuole (D-220, D-222); se poi l'avvio non riesce, lo si aggiunge al messaggio.
+func (g *giro) fallitoPrima(ctx context.Context, causa error, motivo string) (string, error) {
+	esito, err := g.chiudi(aggiorna.EsitoFallitoPrima, causa, motivo)
+	if errA := g.a.servizio.Avvia(context.WithoutCancel(ctx)); errA != nil {
+		err = errors.Join(err, fmt.Errorf("avvio della versione di prima non riuscito: %w", errA))
+		errR := g.registra(aggiorna.EsitoFallitoPrima, motivo+"; avvio della versione di prima non riuscito: "+testoPerStato(errA))
+		err = errors.Join(err, errR)
+	}
+	return esito, err
+}
+
+// chiudi è fallito con l'esito dato.
+func (g *giro) chiudi(esitoFallito string, causa error, motivo string) (string, error) {
 	if g.installata {
 		v := g.ric.Versione
 		if c, err := aggiorna.Corrente(g.a.radice); err != nil || c.String() != v {
@@ -230,19 +347,24 @@ func (g *giro) fallito(causa error, motivo string) (string, error) {
 		messaggio = motivo + ": " + testoPerStato(causa)
 		completo = motivo + ": " + causa.Error()
 	}
-	return aggiorna.EsitoFallito, errors.Join(errors.New(completo), g.registra(aggiorna.EsitoFallito, messaggio))
+	return esitoFallito, errors.Join(errors.New(completo), g.registra(esitoFallito, messaggio))
 }
 
-// interrotto: un segnale nella finestra del servizio. Si avvia la versione di current (senza il contesto annullato)
-// e si registra «fallito: interrotto».
+// interrotto: un segnale nella finestra del servizio. Si avvia la versione di current (senza il contesto annullato).
+// Se current è ancora sulla versione di prima (segnale prima dello scambio) è «fallito-prima», scritto prima
+// dell'avvio; altrimenti si avvia la nuova e si registra «fallito: interrotto» (come nella 211b).
 func (g *giro) interrotto(ctx context.Context, causa error) (string, error) {
 	ctx = context.WithoutCancel(ctx)
 	quale := "nessuna"
 	if c, err := aggiorna.Corrente(g.a.radice); err == nil {
 		quale = c.String()
 	}
+	motivo := "interrotto da un segnale: avviata la versione di current (" + quale + ")"
+	if quale == g.da {
+		return g.fallitoPrima(ctx, causa, motivo)
+	}
 	causa = errors.Join(causa, g.a.servizio.Avvia(ctx))
-	return g.fallito(causa, "interrotto da un segnale: avviata la versione di current ("+quale+")")
+	return g.fallito(causa, motivo)
 }
 
 // erroreDiPubblico è un errore scritto dall'aiutante stesso, senza percorsi interni: va nello stato com'è.

@@ -294,4 +294,34 @@ func TestAmbienteVeroHaIPercorsiFissi(t *testing.T) {
 	if a.èRoot() != (os.Geteuid() == 0) {
 		t.Fatal("controllo di root")
 	}
+	if c, ok := a.copiaDB.(copiaVera); a.cartellaDati != CartellaDati || !ok || c.tempo != TempoCopiaDatabase ||
+		c.senzaCambioUtente || a.spazioLibero == nil || a.rinominaIn == nil || a.fsyncCartella == nil {
+		t.Fatalf("ritorno: %+v", a)
+	}
+}
+
+// La copia del database lanciata davvero (212): argomenti, ambiente vuoto, cartella «/», errore con l'uscita del
+// figlio, tempo massimo, mai da root.
+func TestCopiaVera(t *testing.T) {
+	t.Setenv("GESTRIP_PROVA_AMBIENTE", "sporco")
+	c := copiaVera{tempo: 5 * time.Second, senzaCambioUtente: true}
+	giusto := `[ "$1" = ` + ComandoCopia + ` ] && [ "$2" = 00112233445566778899aabbccddeeff ] && [ $# -eq 2 ] && ` +
+		`[ -z "$GESTRIP_PROVA_AMBIENTE$HOME" ] && [ "$(pwd)" = / ]`
+	if err := c.Copia(context.Background(), copione(t, giusto), "00112233445566778899aabbccddeeff", utenteDiProva); err != nil {
+		t.Fatal(err)
+	}
+	err := c.Copia(context.Background(), copione(t, "echo disco pieno >&2; exit 1"), "00112233445566778899aabbccddeeff", utenteDiProva)
+	if err == nil || !strings.Contains(err.Error(), "disco pieno") {
+		t.Fatalf("errore del figlio: %v", err)
+	}
+	breve := copiaVera{tempo: 200 * time.Millisecond, senzaCambioUtente: true}
+	if err := breve.Copia(context.Background(), copione(t, "exec /bin/sleep 30"), "00112233445566778899aabbccddeeff",
+		utenteDiProva); err == nil || !strings.Contains(err.Error(), "tempo massimo") {
+		t.Fatalf("tempo scaduto: %v", err)
+	}
+	for _, u := range []Utente{{Uid: 0, Gid: 5}, {Uid: 5, Gid: 0}} {
+		if err := c.Copia(context.Background(), copione(t, "exit 0"), "x", u); err == nil {
+			t.Fatalf("copia da root %+v", u)
+		}
+	}
 }

@@ -55,6 +55,10 @@ func nuovaProvaAggiorna(t *testing.T) *provaAggiorna {
 	t.Helper()
 	p := &provaAggiorna{t: t, db: databaseVuoto(t), radice: t.TempDir(), orologio: clock.NuovoFinto(oraChiusa)}
 	p.dati = filepath.Dir(p.db)
+	// Come l'installazione: la cartella dei dati dell'utente del servizio, non scrivibile da gruppo e altri (212).
+	if err := os.Chmod(p.dati, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Join(p.radice, aggiorna.CartellaReleases, "1.4.0"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -358,6 +362,31 @@ func TestAggiornaRifiutiPrimaDelGiornale(t *testing.T) {
 			}
 			return nil
 		}, "non scrivibile da gruppo e altri"},
+		// La cartella dei dati (212): l'aiutante vuole anche lei dell'utente del servizio e non scrivibile da gruppo e
+		// altri, se no il ritorno non si potrebbe fare; il rifiuto arriva prima del backup.
+		{"cartella dei dati scrivibile dal gruppo", func(t *testing.T, p *provaAggiorna) func() {
+			if err := os.Chmod(p.dati, 0o770); err != nil {
+				t.Fatal(err)
+			}
+			return func() { _ = os.Chmod(p.dati, 0o700) }
+		}, "cartella dei dati"},
+		{"cartella dei dati collegamento", func(t *testing.T, p *provaAggiorna) func() {
+			altra := filepath.Join(t.TempDir(), "dati")
+			if err := os.Symlink(p.dati, altra); err != nil {
+				t.Fatal(err)
+			}
+			p.a.db = filepath.Join(altra, filepath.Base(p.db))
+			return nil
+		}, "cartella dei dati"},
+		// Una cartella dei dati di un altro utente (qui /usr, di root e non scrivibile da altri: i test non possono
+		// fare chown); se i test girano da root il caso non ha senso.
+		{"cartella dei dati di un altro utente", func(t *testing.T, p *provaAggiorna) func() {
+			if os.Geteuid() == 0 {
+				t.Skip("da root /usr è di chi lancia")
+			}
+			p.a.db = "/usr/gestrip.db"
+			return nil
+		}, "cartella dei dati"},
 		{"utente del servizio con il gruppo root", func(t *testing.T, p *provaAggiorna) func() {
 			p.a.gidDi = func(uint32) (uint32, error) { return 0, nil }
 			return nil
@@ -617,10 +646,74 @@ func TestEccezioneDellAggiornamento(t *testing.T) {
 		{nome: "lucchetto del giornale tenuto da un altro comando", altroComando: true, stato: func(t *testing.T, f string) {
 			registraEsito(t, f, aggiorna.EsitoRiuscito, idAggiorna, "riuscito")
 		}},
+		// La nuova con gli esiti della 212 per il suo id: mai (il database è quello di prima o non è mai stata avviata).
+		{nome: "nuova, ritornato con lo stesso id", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
+		{nome: "nuova, fallito-prima con lo stesso id", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoFallitoPrima, idAggiorna, "fermata")
+		}},
+		// La vecchia (D-220 stretta, D-222): solo con «ritornato» o «fallito-prima» per QUELL'id.
+		// «ritorno-in-corso» (D-222, aggiunta): la vecchia sì (database già quello di prima), la nuova no.
+		{nome: "vecchia, ritorno-in-corso con lo stesso id", programma: "1.4.0", vale: true, stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornoInCorso, idAggiorna, "ritorno")
+		}},
+		{nome: "nuova, ritorno-in-corso con lo stesso id", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornoInCorso, idAggiorna, "ritorno")
+		}},
+		{nome: "vecchia, ritorno-in-corso con un altro id", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornoInCorso, altroId, "ritorno")
+		}},
+		{nome: "vecchia, ritornato con lo stesso id", programma: "1.4.0", vale: true, stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
+		{nome: "vecchia, fallito-prima con lo stesso id", programma: "1.4.0", vale: true, stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoFallitoPrima, idAggiorna, "fermata")
+		}},
+		{nome: "vecchia, stato assente", programma: "1.4.0"},
+		{nome: "vecchia, stato illeggibile", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			if err := os.WriteFile(f, []byte(`{"formato":1`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{nome: "vecchia, stato senza permessi", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+			if err := os.Chmod(f, 0); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{nome: "vecchia, fallito con lo stesso id", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoFallito, idAggiorna, "non risponde")
+		}},
+		{nome: "vecchia, riuscito con lo stesso id", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRiuscito, idAggiorna, "riuscito")
+		}},
+		{nome: "vecchia, ritornato con un altro id", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, altroId, "vecchio")
+		}},
+		{nome: "vecchia, fallito-prima con un altro id", programma: "1.4.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoFallitoPrima, altroId, "vecchio")
+		}},
+		{nome: "vecchia, ritornato ma passo del backup", programma: "1.4.0", passo: 1, stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
+		{nome: "vecchia, ritornato ma interrotta (blackout)", programma: "1.4.0", rilascia: true, stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
+		{nome: "vecchia, ritornato ma senza id nel giornale", programma: "1.4.0", id: "-", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
+		{nome: "vecchia, ritornato ma altra operazione", programma: "1.4.0", operazione: "ritorno indietro",
+			stato: func(t *testing.T, f string) { registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno") }},
+		{nome: "vecchia, ritornato ma lucchetto tenuto da un altro comando", programma: "1.4.0", altroComando: true,
+			stato: func(t *testing.T, f string) { registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno") }},
+		{nome: "terza versione, ritornato con lo stesso id", programma: "1.3.0", stato: func(t *testing.T, f string) {
+			registraEsito(t, f, aggiorna.EsitoRitornato, idAggiorna, "ritorno")
+		}},
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
-			if c.nome == "stato senza permessi" && os.Geteuid() == 0 {
+			if strings.HasSuffix(c.nome, "stato senza permessi") && os.Geteuid() == 0 {
 				t.Skip("da root i permessi non contano")
 			}
 			dati := t.TempDir()
@@ -676,7 +769,11 @@ func TestEccezioneDellAggiornamento(t *testing.T) {
 			if (err == nil) != c.vale {
 				t.Fatalf("vale %v, errore %v", c.vale, err)
 			}
-			if c.vale && !strings.Contains(avvisi.String(), "parto, sono la versione nuova") {
+			chi := "parto, sono la versione nuova"
+			if programma == "1.4.0" {
+				chi = "parto, sono la versione di prima"
+			}
+			if c.vale && !strings.Contains(avvisi.String(), chi) {
 				t.Errorf("avvisi %q", avvisi.String())
 			}
 			if vale, _ := eccezioneDellAggiornamento(giornale.Leggi(dati), programma, fileStato); vale != c.vale {
@@ -689,6 +786,38 @@ func TestEccezioneDellAggiornamento(t *testing.T) {
 // serve vero con l'eccezione: parte con il giornale «in corso» al passo «avvio e controllo»; con «fallito» per quell'id
 // nel file di stato non parte.
 func TestServeEccezioneDellAggiornamento(t *testing.T) {
+	// La vecchia, dopo il ritorno (212): parte con «ritornato» per quell'id, non con «fallito».
+	for _, esito := range []string{aggiorna.EsitoRitornato, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoFallitoPrima,
+		aggiorna.EsitoFallito} {
+		t.Run("vecchia "+esito, func(t *testing.T) {
+			dati := t.TempDir()
+			fileStato := filepath.Join(t.TempDir(), "stato.json")
+			registraEsito(t, fileStato, esito, idAggiorna, "prova")
+			l, err := giornale.Prendi(dati)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = l.Rilascia() }()
+			o, err := giornale.IniziaConId(l, clock.NuovoFinto(oraChiusa), operazioneAggiornamento, "1.4.0", "1.5.0", idAggiorna, passiAggiornamento)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := o.Passo(2); err != nil {
+				t.Fatal(err)
+			}
+			la, err := giornale.PrendiAggiornamento(dati)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = la.Rilascia() }()
+			var avvisi bytes.Buffer
+			err = avviaServe(t, opzioniServe{DB: filepath.Join(dati, "gestrip.db"), SenzaVolumeCifrato: true, avvisi: &avvisi,
+				versione: "1.4.0", fileStatoScambio: fileStato})
+			if (err != nil) != (esito == aggiorna.EsitoFallito) {
+				t.Fatalf("errore %v\n%s", err, avvisi.String())
+			}
+		})
+	}
 	for _, fallito := range []bool{false, true} {
 		t.Run(map[bool]string{false: "parte", true: "fallito"}[fallito], func(t *testing.T) {
 			dati := t.TempDir()
@@ -995,5 +1124,145 @@ func TestAggiornaFallitoCorrenteNonLetta(t *testing.T) {
 	}
 	if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaSenzaRitorno {
 		t.Errorf("giornale %v", let.Stato)
+	}
+}
+
+// gestrip aggiorna con gli esiti della 212: «ritornato» e «fallito-prima» con current sulla versione di prima →
+// «fallita con ritorno pulito», uscita 1, e la vecchia riparte; «ritornato» dice dove sono i dati della nuova e che i
+// login sono annullati. Con current sulla nuova (incoerente) resta «fallita senza ritorno», uscita 3.
+func TestAggiornaEsitiDelRitorno(t *testing.T) {
+	const dopo = "/var/lib/gestrip/gestrip.db.dopo-" + idAggiorna + "-20261219T023000Z"
+	casi := []struct {
+		nome, esito, messaggio string
+		torna                  bool
+		codice                 int
+		stato                  giornale.Stato
+		attesi                 []string
+	}{
+		{"ritornato", aggiorna.EsitoRitornato, "la versione nuova non risponde: ritorno alla versione 1.4.0 con il database di " +
+			"prima (tutti i login annullati); i dati della versione nuova sono in " + dopo, true, 1, giornale.FallitaConRitorno,
+			[]string{dopo, "login", "tornato da solo alla versione 1.4.0"}},
+		{"fallito-prima", aggiorna.EsitoFallitoPrima, "fermata del servizio non riuscita, niente scambio, riavviata la vecchia",
+			true, 1, giornale.FallitaConRitorno, []string{"rimasto alla versione 1.4.0", "fermata"}},
+		{"ritornato con current sulla nuova", aggiorna.EsitoRitornato, "incoerente", false, 3, giornale.FallitaSenzaRitorno,
+			[]string{"fallita senza ritorno"}},
+	}
+	for _, c := range casi {
+		t.Run(c.nome, func(t *testing.T) {
+			p := nuovaProvaAggiorna(t)
+			p.aiutante = func(t *testing.T, p *provaAggiorna) {
+				p.leggiRichiesta(t)
+				p.scambia(t, "1.5.0")
+				if c.torna {
+					p.scambia(t, "1.4.0")
+				}
+				dati := ""
+				if c.esito == aggiorna.EsitoRitornato {
+					dati = dopo
+				}
+				registraConDati(t, p.fileStato, c.esito, c.messaggio, dati)
+			}
+			_, err := p.esegui()
+			if err == nil || codiceAggiorna(err) != c.codice {
+				t.Fatalf("errore %v, codice %d", err, codiceAggiorna(err))
+			}
+			for _, a := range c.attesi {
+				if !strings.Contains(err.Error(), a) {
+					t.Errorf("il messaggio non contiene %q: %v", a, err)
+				}
+			}
+			let := giornale.Leggi(p.dati)
+			if let.Stato != c.stato || !strings.Contains(let.Reg.Errore, c.esito) {
+				t.Fatalf("giornale %v %+v", let.Stato, let.Reg)
+			}
+			errVecchia := controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato)
+			if (errVecchia == nil) != c.torna {
+				t.Errorf("vecchia: %v", errVecchia)
+			}
+		})
+	}
+}
+
+// registraConDati registra un esito con i dati della nuova messi da parte.
+func registraConDati(t *testing.T, file, esito, messaggio, dati string) {
+	t.Helper()
+	if err := aggiorna.RegistraScambio(file, aggiorna.Scambio{Esito: esito, Id: idAggiorna, Da: "1.4.0", A: "1.5.0",
+		Quando: oraChiusa, Messaggio: messaggio, DatiNuovi: dati}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const datiNuoviDiProva = "/var/lib/gestrip/gestrip.db.dopo-" + idAggiorna + "-20261219T023000Z"
+
+// «ritorno-in-corso» non chiude l'attesa: aggiorna aspetta «ritornato» (o «fallito»). E «fallito» dopo un ritorno vero
+// (la vecchia caduta subito dopo): con current sulla vecchia «fallita con ritorno pulito», e il messaggio dice comunque
+// dove sono i dati nuovi (campo dati_nuovi, non il testo) e che va rifatto il login.
+func TestAggiornaRitornoInCorsoPoiEsito(t *testing.T) {
+	for _, finale := range []string{aggiorna.EsitoRitornato, aggiorna.EsitoFallito} {
+		t.Run(finale, func(t *testing.T) {
+			p := nuovaProvaAggiorna(t)
+			giro := 0
+			p.a.aspetta = func(context.Context, time.Duration) bool {
+				p.eventi = append(p.eventi, "aspetta")
+				p.trascorso += time.Minute
+				giro++
+				switch giro {
+				case 1:
+					p.leggiRichiesta(t)
+					p.scambia(t, "1.5.0")
+					p.scambia(t, "1.4.0")
+					registraConDati(t, p.fileStato, aggiorna.EsitoRitornoInCorso, "in corso", datiNuoviDiProva)
+				case 2:
+					// Ancora in corso: il giornale non deve essere chiuso.
+					if let := giornale.Leggi(p.dati); let.Stato != giornale.InCorso {
+						t.Errorf("giornale chiuso su «ritorno-in-corso»: %v", let.Stato)
+					}
+				case 3:
+					// Messaggio senza il percorso: deve venire dal campo.
+					registraConDati(t, p.fileStato, finale, "la versione di prima non risponde", datiNuoviDiProva)
+				}
+				return giro < 50
+			}
+			_, err := p.esegui()
+			if err == nil || codiceAggiorna(err) != 1 || !strings.Contains(err.Error(), datiNuoviDiProva) ||
+				!strings.Contains(err.Error(), "login") {
+				t.Fatalf("errore %v, codice %d", err, codiceAggiorna(err))
+			}
+			if giro != 3 {
+				t.Fatalf("giri d'attesa %d", giro)
+			}
+			if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaConRitorno {
+				t.Fatalf("giornale %v", let.Stato)
+			}
+			if err := controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato); err != nil {
+				t.Fatalf("la vecchia non riparte: %v", err)
+			}
+		})
+	}
+}
+
+// «ritorno-in-corso» rimasto lì (aiutante morto): la vecchia parte (database già quello di prima, lucchetti ancora
+// tenuti da aggiorna); allo scadere aggiorna fa come con l'attesa scaduta: «fallita senza ritorno», uscita 3, e dice
+// dove sono i dati nuovi.
+func TestAggiornaRitornoInCorsoRimasto(t *testing.T) {
+	p := nuovaProvaAggiorna(t)
+	vecchiaParte := errors.New("non controllata")
+	p.aiutante = func(t *testing.T, p *provaAggiorna) {
+		p.leggiRichiesta(t)
+		p.scambia(t, "1.5.0")
+		p.scambia(t, "1.4.0")
+		registraConDati(t, p.fileStato, aggiorna.EsitoRitornoInCorso, "in corso", datiNuoviDiProva)
+		vecchiaParte = controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato)
+	}
+	_, err := p.esegui()
+	if vecchiaParte != nil {
+		t.Fatalf("la vecchia non parte con «ritorno-in-corso»: %v", vecchiaParte)
+	}
+	if err == nil || codiceAggiorna(err) != 3 || !strings.Contains(err.Error(), "nessun esito") ||
+		!strings.Contains(err.Error(), datiNuoviDiProva) {
+		t.Fatalf("errore %v, codice %d", err, codiceAggiorna(err))
+	}
+	if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaSenzaRitorno {
+		t.Fatalf("giornale %v", let.Stato)
 	}
 }

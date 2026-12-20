@@ -4,9 +4,11 @@
 // dall'utente del servizio (211c). Gira il binario VECCHIO, /opt/gestrip/current/bin/gestrip: la versione nuova non si
 // autorizza da sola (D-204). Rifà da root la verifica completa del pacchetto, lo installa con internal/aggiorna,
 // controlla che il binario nuovo dica la sua versione (girando come utente del servizio, mai come root), ferma il
-// servizio, scambia current, lo riavvia e aspetta /healthz; registra l'esito con l'id della richiesta nel file di
-// stato. Non scrive il giornale (lo scrive solo l'utente del servizio). Regole in docs/SVILUPPO.md, «Aiutante dello
-// scambio (slice 211b, D-214)».
+// servizio, fa fare la copia del database al binario vecchio (come utente del servizio), scambia current, lo riavvia e
+// aspetta /healthz; se la nuova non risponde, la ferma, rimette il database di prima e current sulla vecchia e
+// controlla che la vecchia risponda (ritorno automatico, slice 212). Registra l'esito con l'id della richiesta nel
+// file di stato. Non scrive il giornale (lo scrive solo l'utente del servizio). Regole in docs/SVILUPPO.md, «Aiutante
+// dello scambio (slice 211b, D-214)» e «Ritorno automatico (slice 212, D-222)».
 //
 // Percorsi fissi nel codice: un binario root non prende percorsi da opzioni, argomenti o variabili d'ambiente. Solo i
 // test li cambiano, nella struttura ambiente (non esportata).
@@ -36,9 +38,19 @@ const (
 	FileStato = CartellaStato + "/stato.json"
 	// NomeLucchetto è il file del lucchetto (flock) in CartellaStato.
 	NomeLucchetto = "lucchetto"
+	// CartellaDati è la cartella dei dati di serve, dell'utente del servizio: il database, il giornale, la richiesta
+	// e le copie per il ritorno (slice 212). È la cartella di dbDiDefault in cmd/gestrip (lo controlla un test).
+	CartellaDati = "/var/lib/gestrip"
+	// NomeDatabase è il file del database in CartellaDati.
+	NomeDatabase = "gestrip.db"
+	// CartellaCopie è la cartella, dentro CartellaDati, delle copie del database di prima: CartellaCopie/<id>/gestrip.db.
+	CartellaCopie = "scambio-prima"
+	// ComandoCopia è il sottocomando del binario VECCHIO che fa la copia del database di prima, come utente del
+	// servizio (cmd/gestrip, `gestrip copia-per-il-ritorno ID`).
+	ComandoCopia = "copia-per-il-ritorno"
 	// CartellaRichiesta è la cartella della richiesta, di proprietà dell'utente del servizio: il suo proprietario È
 	// l'utente del servizio per l'aiutante.
-	CartellaRichiesta = "/var/lib/gestrip/scambio"
+	CartellaRichiesta = CartellaDati + "/scambio"
 	// NomeRichiesta è il file di richiesta in CartellaRichiesta.
 	NomeRichiesta = "richiesta.json"
 	// FileRichiesta è il percorso intero della richiesta (quello che guarda gestrip-scambio.path).
@@ -69,6 +81,16 @@ const (
 	TempoProvaSalute = 5 * time.Second
 	// MassimoUscitaVersione è il tetto dei byte letti dall'uscita di `gestrip versione`.
 	MassimoUscitaVersione = 256
+	// TempoCopiaDatabase è il tempo massimo della copia del database di prima (VACUUM INTO, rinnovo della chiave,
+	// verifica); poi si uccide il gruppo del figlio.
+	TempoCopiaDatabase = 15 * time.Minute
+	// MargineSpazio è lo spazio libero che deve restare nella cartella dei dati oltre alla copia del database.
+	MargineSpazio = 64 << 20
+	// TempoMassimoAiutante è il TimeoutStartSec di gestrip-scambio.service (deploy/, lo controlla un test): la copia
+	// del pacchetto e tutto il giro della 211b (era 1 ora) più la copia del database (TempoCopiaDatabase), il ritorno
+	// (fermata della nuova, avvio della vecchia e una fermata se non risponde: 3 TempoSystemctl) e l'attesa della
+	// vecchia (TempoAvvio), arrotondato a 1 ora e 45 minuti. Quello d'attesa di gestrip aggiorna deve stare sopra.
+	TempoMassimoAiutante = 105 * time.Minute
 )
 
 // Utente è l'utente del servizio: il proprietario della cartella della richiesta.
@@ -94,6 +116,12 @@ type Salute interface {
 	Prova(ctx context.Context) error
 }
 
+// CopiaDelDatabase fa la copia del database di prima con il binario VECCHIO, come utente del servizio: quella vera
+// lancia `binario copia-per-il-ritorno id` (ComandoCopia).
+type CopiaDelDatabase interface {
+	Copia(ctx context.Context, binario, id string, u Utente) error
+}
+
 // ControlloVersione lancia `binario versione` come utente e controlla che stampi esattamente attesa.
 type ControlloVersione interface {
 	Controlla(ctx context.Context, binario, attesa string, u Utente) error
@@ -112,6 +140,8 @@ var errAssente = errors.New("nessuna richiesta")
 // cartelle temporanee e finti.
 type ambiente struct {
 	radice, fileStato, cartellaStato, cartellaRichiesta string
+	// cartellaDati è la cartella del database (CartellaDati nel programma).
+	cartellaDati string
 	// programma è la versione di questo binario (versione.Versione).
 	programma string
 
@@ -126,8 +156,16 @@ type ambiente struct {
 	registra            func(file string, s aggiorna.Scambio) error
 	togliVersione       func(radice, v string) error
 	versione            ControlloVersione
-	servizio            Servizio
-	salute              Salute
+	copiaDB             CopiaDelDatabase
+	// spazioLibero dà i byte liberi nella cartella (disco.SpazioLibero nel programma).
+	spazioLibero func(dir string) (uint64, error)
+	// rinominaIn rinomina da (relativo alla cartella aperta dfdDa) in a (relativo a dfdA) senza mai sovrascrivere
+	// (renameat2 RENAME_NOREPLACE nel programma; un aggancio per i guasti a metà nei test).
+	rinominaIn func(dfdDa int, da string, dfdA int, a string) error
+	// fsyncCartella è l'fsync di una cartella aperta (un aggancio per i guasti nei test).
+	fsyncCartella func(fd int) error
+	servizio      Servizio
+	salute        Salute
 	// stessoBinario dice se il processo pid esegue il file binario (quello vero confronta /proc/<pid>/exe).
 	stessoBinario func(pid int, binario string) error
 	// tempoAvvio e intervalloAvvio: l'attesa della versione nuova (TempoAvvio e IntervalloAvvio nel programma).
@@ -169,6 +207,14 @@ func uscita(esito string, err error, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "gestrip: scambio:", esito)
 	}
 	return 0
+}
+
+// infoFile è quello che root guarda di un file dell'utente del servizio.
+type infoFile struct {
+	presente   bool
+	dimensione int64
+	// dispositivo e inode: la copia controllata deve essere la stessa rimessa al posto del database.
+	dev, ino uint64
 }
 
 // binarioDi è il binario della versione v nella radice.

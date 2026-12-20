@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+	"unicode/utf8"
 )
 
 // LunghezzaId è il numero di cifre esadecimali minuscole dell'id di una richiesta di scambio (16 byte casuali).
@@ -29,9 +30,25 @@ const FormatoStato = 1
 const DimensioneMassimaStato = 64 << 10
 
 // Esiti dell'ultimo scambio; "" vuol dire nessuno scambio registrato.
+//
+// Quelli della 212 (D-222) entrano nel formato 1 (con il campo facoltativo dati_nuovi): un programma di prima della 212 legge uno stato con
+// uno di questi esiti come illeggibile (si ferma: aggiorna rifiuta, l'eccezione di serve non vale), che è il verso
+// prudente. Regole in docs/SVILUPPO.md, «Ritorno automatico (slice 212, D-222)».
 const (
 	EsitoRiuscito = "riuscito"
-	EsitoFallito  = "fallito"
+	// EsitoFallito: fallito senza altre garanzie; con questo esito la versione di prima non riparte con l'eccezione
+	// di serve (D-220, D-222).
+	EsitoFallito = "fallito"
+	// EsitoRitornoInCorso: esito di transizione del ritorno. Database di prima rimesso e current sulla versione di
+	// prima, che sta per essere avviata e controllata; poi «ritornato» o «fallito». gestrip aggiorna non lo prende come
+	// esito e continua ad aspettare; l'eccezione di serve per la versione di prima lo accetta.
+	EsitoRitornoInCorso = "ritorno-in-corso"
+	// EsitoRitornato: la nuova non rispondeva; il database di prima è rimesso al suo posto, current punta di nuovo alla
+	// versione di prima, che ha risposto; i dati della nuova sono messi da parte (Scambio.DatiNuovi).
+	EsitoRitornato = "ritornato"
+	// EsitoFallitoPrima: fallito prima dello scambio di current, con il servizio già fermato; il database non è mai
+	// stato toccato e l'aiutante riavvia la versione di prima.
+	EsitoFallitoPrima = "fallito-prima"
 )
 
 // ErrStatoIlleggibile: il file di stato c'è ma non è uno stato valido (troncato, vuoto, null, JSON non valido, campi
@@ -55,6 +72,9 @@ type Scambio struct {
 	Da, A     string
 	Quando    time.Time
 	Messaggio string
+	// DatiNuovi è il percorso assoluto dei dati della nuova messi da parte dal ritorno (slice 212), "" se nessuno.
+	// Facoltativo nel file: si scrive solo se non è vuoto, e c'è solo con «ritorno-in-corso», «ritornato» e «fallito».
+	DatiNuovi string
 }
 
 // statoSuDisco e scambioSuDisco sono la forma JSON; tutti i campi sono sempre scritti.
@@ -71,6 +91,7 @@ type scambioSuDisco struct {
 	A         string `json:"a"`
 	Quando    string `json:"quando"` // RFC 3339 in UTC, "" senza esito
 	Messaggio string `json:"messaggio"`
+	DatiNuovi string `json:"dati_nuovi,omitempty"`
 }
 
 // statoGrezzo e scambioGrezzo hanno i campi a puntatore: un campo assente o null resta nil e rende illeggibile.
@@ -87,6 +108,8 @@ type scambioGrezzo struct {
 	A         *string `json:"a"`
 	Quando    *string `json:"quando"`
 	Messaggio *string `json:"messaggio"`
+	// DatiNuovi è facoltativo (assente = ""): con null o con un valore fuori posto lo stato è illeggibile.
+	DatiNuovi *string `json:"dati_nuovi"`
 }
 
 func illeggibile(motivo string) error { return fmt.Errorf("%w: %s", ErrStatoIlleggibile, motivo) }
@@ -150,6 +173,12 @@ func decodificaStato(b []byte) (Stato, error) {
 		return Stato{}, illeggibile(fmt.Sprintf("formato %d sconosciuto (atteso %d)", *g.Formato, FormatoStato))
 	}
 	s := Stato{Massimo: *g.Massimo, UltimoScambio: Scambio{Esito: *u.Esito, Id: *u.Id, Da: *u.Da, A: *u.A, Messaggio: *u.Messaggio}}
+	if u.DatiNuovi != nil {
+		if *u.DatiNuovi == "" {
+			return Stato{}, illeggibile("dati_nuovi vuoto")
+		}
+		s.UltimoScambio.DatiNuovi = *u.DatiNuovi
+	}
 	if *u.Quando != "" {
 		q, err := time.Parse(time.RFC3339Nano, *u.Quando)
 		if err != nil {
@@ -173,13 +202,21 @@ func (s Stato) problema() string {
 	u := s.UltimoScambio
 	switch u.Esito {
 	case "":
-		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" {
+		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" || u.DatiNuovi != "" {
 			return "ultimo scambio senza esito ma con dati"
 		}
 		return ""
-	case EsitoRiuscito, EsitoFallito:
+	case EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima:
 	default:
 		return "esito dell'ultimo scambio sconosciuto"
+	}
+	if u.DatiNuovi != "" {
+		if u.Esito != EsitoRitornoInCorso && u.Esito != EsitoRitornato && u.Esito != EsitoFallito {
+			return "dati_nuovi con un esito che non è del ritorno"
+		}
+		if !filepath.IsAbs(u.DatiNuovi) || filepath.Clean(u.DatiNuovi) != u.DatiNuovi || !utf8.ValidString(u.DatiNuovi) {
+			return "dati_nuovi non è un percorso assoluto pulito"
+		}
 	}
 	if !IdValido(u.Id) {
 		return "id della richiesta dell'ultimo scambio non valido"
@@ -222,7 +259,8 @@ func scriviStato(file string, s Stato) (err error) {
 		}
 	}
 	d := statoSuDisco{Formato: FormatoStato, Massimo: s.Massimo, UltimoScambio: scambioSuDisco{
-		Esito: s.UltimoScambio.Esito, Id: s.UltimoScambio.Id, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio}}
+		Esito: s.UltimoScambio.Esito, Id: s.UltimoScambio.Id, Da: s.UltimoScambio.Da, A: s.UltimoScambio.A, Messaggio: s.UltimoScambio.Messaggio,
+		DatiNuovi: s.UltimoScambio.DatiNuovi}}
 	if !s.UltimoScambio.Quando.IsZero() {
 		d.UltimoScambio.Quando = s.UltimoScambio.Quando.UTC().Format(time.RFC3339Nano)
 	}

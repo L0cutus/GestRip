@@ -387,6 +387,14 @@ func main() {
 		}
 	case "scambio":
 		os.Exit(scambio.Comando(os.Args[2:], os.Stderr, versione.Versione))
+	case scambio.ComandoCopia: // la lancia l'aiutante dello scambio (slice 212), non il tecnico
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := comandoCopiaPerIlRitorno(ctx, os.Args[2:], datiDellaMacchina, clock.Sistema{}); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			stop()
+			os.Exit(1)
+		}
 	case "aggiorna":
 		cartella, err := cartellaDaAggiornare(os.Args[2:])
 		if err != nil {

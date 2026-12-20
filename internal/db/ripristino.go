@@ -137,15 +137,8 @@ func IsolaRipristino(ctx context.Context, d *DB, o clock.Orologio, iso Isolament
 			return Isolamento{}, fmt.Errorf("svuotamento di %s: %w", t, err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO segreti (nome, valore, creato_il)
-		SELECT ?, valore, creato_il FROM segreti WHERE nome = 'chiave_server'`, NomeChiaveServerDelBackup); err != nil {
-		return Isolamento{}, fmt.Errorf("chiave del server del backup: %w", err)
-	}
-	k := make([]byte, LunghezzaChiaveServer)
-	_, _ = rand.Read(k) // crypto/rand.Read non fallisce
-	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO segreti (nome, valore, creato_il) VALUES ('chiave_server', ?, ?)`,
-		k, adesso); err != nil {
-		return Isolamento{}, fmt.Errorf("rinnovo della chiave del server: %w", err)
+	if err := rinnovaChiaveTenendoQuellaDelBackup(ctx, tx, adesso); err != nil {
+		return Isolamento{}, err
 	}
 	iso.Formato, iso.RipristinatoIl, iso.Spento = FormatoIsolamento, adesso, spento
 	j, err := json.Marshal(iso)
@@ -160,4 +153,23 @@ func IsolaRipristino(ctx context.Context, d *DB, o clock.Orologio, iso Isolament
 		return Isolamento{}, err
 	}
 	return iso, nil
+}
+
+// rinnovaChiaveTenendoQuellaDelBackup è il rinnovo della chiave del server di un ripristino, dentro la transazione tx:
+// la chiave di adesso resta in segreti come NomeChiaveServerDelBackup (se c'è già, da un ripristino di prima, resta
+// quella: è la più vecchia) e al suo posto va una chiave nuova. Sessioni, moduli e gettoni della galleria firmati
+// prima non valgono più (tutti i login annullati, D-171); i link di clienti e artigiani sì (SottoChiaviDiServe). La
+// usano IsolaRipristino e la copia per il ritorno automatico (CopiaPerIlRitorno, slice 212).
+func rinnovaChiaveTenendoQuellaDelBackup(ctx context.Context, tx *sql.Tx, adesso string) error {
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO segreti (nome, valore, creato_il)
+		SELECT ?, valore, creato_il FROM segreti WHERE nome = 'chiave_server'`, NomeChiaveServerDelBackup); err != nil {
+		return fmt.Errorf("chiave del server del backup: %w", err)
+	}
+	k := make([]byte, LunghezzaChiaveServer)
+	_, _ = rand.Read(k) // crypto/rand.Read non fallisce
+	if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO segreti (nome, valore, creato_il) VALUES ('chiave_server', ?, ?)`,
+		k, adesso); err != nil {
+		return fmt.Errorf("rinnovo della chiave del server: %w", err)
+	}
+	return nil
 }

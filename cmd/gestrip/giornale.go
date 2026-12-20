@@ -116,8 +116,12 @@ func controllaGiornale(db string, avvisi io.Writer) error {
 func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato string) error {
 	let := giornale.Leggi(filepath.Dir(db))
 	if ok, perché := eccezioneDellAggiornamento(let, programma, fileStato); ok {
-		_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: %s al passo «%s»: parto, sono la versione nuova (%s)\n",
-			cosaEra(let.Reg), passoAvvio, perché)
+		chi := "la versione nuova"
+		if let.Reg.A != programma {
+			chi = "la versione di prima"
+		}
+		_, _ = fmt.Fprintf(avvisi, "gestrip: giornale delle operazioni: %s al passo «%s»: parto, sono %s (%s)\n",
+			cosaEra(let.Reg), passoAvvio, chi, perché)
 		return nil
 	}
 	if let.Stato.Fermo() {
@@ -151,28 +155,48 @@ func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato stri
 //     lucchetto delle operazioni da solo non basta, lo tengono anche restore, import, conferma-ripristino e risolvi
 //     (dopo un aggiorna ucciso non devono far passare serve); dopo un blackout il giornale è «interrotta» e
 //     l'eccezione non vale (risposta B);
-//   - operazione «aggiornamento», passo corrente «avvio e controllo», versione di arrivo uguale a questo programma;
-//   - un id valido nel giornale e il file di stato dell'aiutante che per QUELL'id non dice «fallito» (risposta A):
-//     file assente → vale; illeggibile (anche senza permessi) → non vale; «fallito» con un altro id → non conta.
+//   - operazione «aggiornamento», passo corrente «avvio e controllo», un id valido nel giornale;
+//   - la versione nuova (arrivo = questo programma): il file di stato dell'aiutante per QUELL'id non dice niente o
+//     dice «riuscito» (risposta A; dalla 212 anche «ritornato» e «fallito-prima» la fermano: il database è quello di
+//     prima o non è mai stata avviata): file assente → vale; illeggibile (anche senza permessi) → non vale; un esito
+//     con un altro id → non conta;
+//   - la versione di prima (partenza = questo programma, slice 212, D-220 stretta, D-222): il file di stato per
+//     QUELL'id dice esplicitamente «ritorno-in-corso» o «ritornato» (database di prima rimesso) o «fallito-prima»
+//     (database mai toccato).
+//     Con «fallito», un altro id, file assente o illeggibile non vale: mai la vecchia sui dati già cambiati (D-204).
 //
 // Il secondo valore dice perché vale, per la riga negli avvisi.
 func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato string) (bool, string) {
 	r := let.Reg
 	if let.Stato != giornale.InCorso || !giornale.AggiornamentoInCorso(filepath.Dir(let.Percorso)) || r == nil ||
 		r.Operazione != operazioneAggiornamento || r.Passo < 1 ||
-		r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passoAvvio || r.A != programma || !aggiorna.IdValido(r.Id) {
+		r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passoAvvio || (r.A != programma && r.Da != programma) ||
+		!aggiorna.IdValido(r.Id) {
 		return false, ""
 	}
 	s, presente, err := aggiorna.LeggiStato(fileStato)
-	switch {
-	case err != nil:
-		return false, ""
-	case !presente:
-		return true, "nessun esito dell'aiutante ancora scritto"
-	case s.UltimoScambio.Id == r.Id && s.UltimoScambio.Esito == aggiorna.EsitoFallito:
+	if err != nil {
 		return false, ""
 	}
-	return true, "l'aiutante non ha scritto «fallito» per questo aggiornamento"
+	suo := presente && s.UltimoScambio.Id == r.Id
+	if r.A != programma { // la versione di prima
+		switch {
+		case suo && s.UltimoScambio.Esito == aggiorna.EsitoRitornoInCorso:
+			return true, "l'aiutante ha rimesso il database di prima e mi sta controllando («ritorno-in-corso»)"
+		case suo && s.UltimoScambio.Esito == aggiorna.EsitoRitornato:
+			return true, "l'aiutante ha rimesso il database di prima («ritornato»)"
+		case suo && s.UltimoScambio.Esito == aggiorna.EsitoFallitoPrima:
+			return true, "l'aiutante si è fermato prima dello scambio, database mai toccato («fallito-prima»)"
+		}
+		return false, ""
+	}
+	switch {
+	case !presente:
+		return true, "nessun esito dell'aiutante ancora scritto"
+	case suo && s.UltimoScambio.Esito != aggiorna.EsitoRiuscito:
+		return false, ""
+	}
+	return true, "l'aiutante non ha scritto un esito di fallimento per questo aggiornamento"
 }
 
 // messaggioFermo è il testo per il titolare del negozio quando serve non parte per il giornale: cosa era in corso, a

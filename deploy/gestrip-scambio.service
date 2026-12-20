@@ -11,15 +11,21 @@ User=root
 # Il binario VECCHIO (quello corrente) verifica il nuovo: la versione nuova non si autorizza da sola (D-204). Nessun
 # argomento: i percorsi sono fissi nel codice.
 ExecStart=/opt/gestrip/current/bin/gestrip scambio
-# La copia può durare (fino a 16 GiB), più fermata, avvio e attesa della nuova (TempoAvvio, 15 minuti).
-TimeoutStartSec=1h
+# La copia può durare (fino a 16 GiB), più fermata, copia del database (15 minuti al più), avvio e attesa della nuova
+# (TempoAvvio, 15 minuti) e, se non risponde, il ritorno con l'attesa della vecchia (altri 15): scambio.TempoMassimoAiutante.
+TimeoutStartSec=105min
 UMask=0077
 LimitCORE=0
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
-ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio /var/lib/gestrip/scambio
+# /var/lib/gestrip intera (212): il ritorno rinomina il database nella sua cartella e la copia ci scrive.
+ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio /var/lib/gestrip
+# Dentro la cartella dei dati: i segreti mai (né l'aiutante né la copia del database li leggono), media e cache solo in
+# lettura. Il «-» iniziale: una cartella che non c'è non fa fallire l'avvio.
+InaccessiblePaths=-/var/lib/gestrip/secrets
+ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

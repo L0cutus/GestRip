@@ -207,3 +207,82 @@ func TestAggiornaMassimo(t *testing.T) {
 		t.Fatal("stato illeggibile riscritto")
 	}
 }
+
+// Gli esiti della 212: «ritornato» e «fallito-prima» si scrivono e si rileggono nel formato 1; un esito sconosciuto
+// resta illeggibile.
+func TestEsitiDelRitorno(t *testing.T) {
+	for _, e := range []string{EsitoRitornato, EsitoFallitoPrima} {
+		p := filepath.Join(t.TempDir(), "stato.json")
+		sc := Scambio{Esito: e, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC),
+			Messaggio: "prova"}
+		if err := RegistraScambio(p, sc); err != nil {
+			t.Fatalf("%s: %v", e, err)
+		}
+		s, presente, err := LeggiStato(p)
+		if err != nil || !presente || s.UltimoScambio.Esito != e {
+			t.Fatalf("%s: %+v %v %v", e, s, presente, err)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil || !strings.Contains(string(b), `"formato":1,`) {
+			t.Fatalf("%s: %s %v", e, b, err)
+		}
+	}
+	if EsitoRitornato == EsitoFallito || EsitoFallitoPrima == EsitoFallito || EsitoRitornato == EsitoFallitoPrima {
+		t.Fatal("esiti non distinti")
+	}
+}
+
+// «ritorno-in-corso» (D-222, aggiunta) e il campo facoltativo dati_nuovi: il percorso dei dati della nuova messi da
+// parte, solo con gli esiti del ritorno e «fallito», assoluto e pulito; senza valore non si scrive (uno stato senza
+// ritorno resta uguale byte per byte a quello della 211b).
+func TestRitornoInCorsoEDatiNuovi(t *testing.T) {
+	const dati = "/var/lib/gestrip/gestrip.db.dopo-0123456789abcdef0123456789abcdef-20261220T020000Z"
+	quando := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
+	for _, e := range []string{EsitoRitornoInCorso, EsitoRitornato, EsitoFallito} {
+		p := filepath.Join(t.TempDir(), "stato.json")
+		if err := RegistraScambio(p, Scambio{Esito: e, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: quando, DatiNuovi: dati}); err != nil {
+			t.Fatalf("%s: %v", e, err)
+		}
+		s, _, err := LeggiStato(p)
+		if err != nil || s.UltimoScambio.Esito != e || s.UltimoScambio.DatiNuovi != dati {
+			t.Fatalf("%s: %+v %v", e, s, err)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "stato.json")
+	if err := RegistraScambio(p, Scambio{Esito: EsitoRiuscito, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: quando}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); strings.Contains(string(b), "dati_nuovi") {
+		t.Fatalf("campo vuoto scritto: %s", b)
+	}
+	for nome, sc := range map[string]Scambio{
+		"con riuscito":      {Esito: EsitoRiuscito, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
+		"con fallito-prima": {Esito: EsitoFallitoPrima, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
+		"relativo":          {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "gestrip.db.dopo"},
+		"non pulito":        {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "/var/lib/../x"},
+	} {
+		if err := RegistraScambio(filepath.Join(t.TempDir(), "s.json"), sc); err == nil {
+			t.Errorf("%s: scritto", nome)
+		}
+	}
+	letto := fileStato(t, strings.Replace(statoBuono, `"messaggio":""`, `"messaggio":"","dati_nuovi":"`+dati+`"`, 1))
+	if _, _, err := LeggiStato(letto); !errors.Is(err, ErrStatoIlleggibile) {
+		t.Fatalf("dati_nuovi con «riuscito» letto: %v", err)
+	}
+}
+
+// dati_nuovi fuori posto nel file: vuoto (si scrive solo se c'è) o con nessuno scambio registrato. Illeggibile.
+func TestDatiNuoviFuoriPosto(t *testing.T) {
+	casi := map[string]string{
+		"vuoto": strings.Replace(statoBuono, `"messaggio":""`, `"messaggio":"","dati_nuovi":""`, 1),
+		"senza esito": `{"formato":1,"massimo":"","ultimo_scambio":{"esito":"","id":"","da":"","a":"","quando":"",` +
+			`"messaggio":"","dati_nuovi":"/var/lib/gestrip/gestrip.db.dopo"}}`,
+	}
+	for nome, c := range casi {
+		t.Run(nome, func(t *testing.T) {
+			if _, _, err := LeggiStato(fileStato(t, c)); !errors.Is(err, ErrStatoIlleggibile) {
+				t.Fatalf("atteso illeggibile, avuto %v", err)
+			}
+		})
+	}
+}

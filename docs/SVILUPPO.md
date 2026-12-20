@@ -7017,17 +7017,18 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   - scambio fallito → si rilegge `current`: se punta ancora alla vecchia si riavvia la vecchia, «fallito»; se punta
     già alla nuova (`Scambia` fallisce anche dopo `RENAME_EXCHANGE`, togliendo il collegamento vecchio o nell'fsync
     della radice) si va avanti con la nuova come nel giro normale e l'esito è «riuscito» con la nota dell'errore;
-  - **la nuova non parte o non risponde** → si ferma la nuova, `current` **resta sulla nuova**, «fallito» (D-214
-    risposta 5: la vecchia sui dati già migrati è vietata);
+  - **la nuova non parte o non risponde** → dalla 212 il **ritorno automatico** (sezione «Ritorno automatico (slice
+    212, D-222)»): la vecchia torna solo con il database di prima (D-214 risposta 5: la vecchia sui dati già migrati
+    è vietata); fermata, copia del database o scambio falliti prima dello scambio danno «fallito-prima»;
   - **segnale** (SIGTERM, SIGINT, SIGHUP: `systemctl stop` dell'aiutante, il suo `TimeoutStartSec`) fra la fermata e
     la fine dell'attesa → si avvia la versione a cui punta `current` e si registra «fallito: interrotto». **SIGKILL e
     OOM restano scoperti**: il servizio può restare fermo senza esito fino al riavvio della macchina, quando
     `gestrip.service`, abilitato, riparte con la versione di `current`.
-- **«La nuova non risponde» fino alla 212**: niente `systemctl disable`, quindi il servizio resta fermo **solo fino al
-  primo riavvio della macchina**, quando riparte la versione di `current` (la nuova). Il legame è con la 211c: scrive
-  «fallita senza ritorno» nel giornale prima di ogni altra cosa, e `serve` legge il giornale prima di configurazione e
-  database (`cmd/gestrip/main.go`, avvio di `serve`), quindi non parte e non migra finché un tecnico non risolve. Il
-  ritorno controllato alla versione precedente con il suo database è della 212.
+- **«La nuova non risponde» nella 211b** (superato dalla 212, che fa il ritorno): la 211b fermava la nuova e lasciava
+  `current` su di lei. Resta vero per i ritorni che non riescono: niente `systemctl disable`, quindi il servizio resta
+  fermo **solo fino al primo riavvio della macchina**, quando riparte la versione di `current`; la 211c scrive «fallita
+  senza ritorno» nel giornale prima di ogni altra cosa, e `serve` legge il giornale prima di configurazione e database
+  (`cmd/gestrip/main.go`, avvio di `serve`), quindi non parte e non migra finché un tecnico non risolve.
 - **Formato dello stato**: il campo `id` è entrato nel formato 1 perché nessuna macchina aveva ancora scritto uno
   stato. **Regola per il futuro**: un campo nuovo obbligatorio cambia il numero del formato.
 - **Unità** in `deploy/` (non installate; motivi riga per riga in `deploy/README.md`, un test ne controlla le righe
@@ -7035,8 +7036,8 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
 - **In lista per la 211c**: la richiesta (`scambio.CodificaRichiesta`), l'attesa dell'esito col suo id e con il tempo
   massimo, il giornale, l'eccezione di `serve` (D-214); e l'eccezione della D-207 deve leggere anche l'esito in
   `stato.json` e non valere se è «fallito» (buco del blackout fra lo scambio e la scrittura del giornale).
-- **In lista per la 212**: il ritorno automatico; un binario vecchio rimesso dal ritorno non legge uno stato scritto
-  in un formato più nuovo (con la regola qui sopra): il ritorno deve tenerne conto.
+- **In lista per la 212** (fatto, vedi «Ritorno automatico»): il ritorno automatico; un binario vecchio rimesso dal
+  ritorno non legge uno stato scritto in un formato più nuovo (con la regola qui sopra): il ritorno deve tenerne conto.
 - **Resta** alla 217 la prova vera su una macchina di prova (systemd, protezioni, versione rotta); alla T5.4
   l'installazione delle unità e delle cartelle (`/var/lib/gestrip-scambio` root 0755, `/var/lib/gestrip/scambio`
   dell'utente del servizio 0700), il `TimeoutStartSec` di `gestrip.service` sotto `TempoAvvio` e il nome dell'utente
@@ -7087,18 +7088,20 @@ voce OPS-22 in parte (la prova vera è della 217).
      con ritorno pulito»;
   6. richiesta `{"formato":1,"id","versione","sorgente"}` (`scambio.CodificaRichiesta`): temporaneo 0600 nella
      cartella, fsync, collegamento fisso su `richiesta.json` (mai sopra una che c'è), fsync della cartella;
-  7. attesa dell'esito con **quell'id** in `stato.json`, ogni 2 s, al più **65 minuti** misurati con l'orologio
-     monotono (`clock.Parti`, come l'attesa della 211b: un cambio dell'ora di sistema non la allunga né la accorcia;
-     `tempoAttesaEsito`:
-     `TimeoutStartSec=1h` di `gestrip-scambio.service` contiene `TempoAvvio` 15 min e i `TempoSystemctl` 3 min per
-     chiamata; 5 minuti in più per la unit path e la scrittura dell'esito). Un esito con un altro id non conta.
+  7. attesa dell'esito con **quell'id** in `stato.json`, ogni 2 s, al più **110 minuti** (dalla 212; 65 nella 211c)
+     misurati con l'orologio monotono (`clock.Parti`, come l'attesa della 211b: un cambio dell'ora di sistema non la
+     allunga né la accorcia; `tempoAttesaEsito`: `TimeoutStartSec=105min` di `gestrip-scambio.service`
+     (`scambio.TempoMassimoAiutante`) contiene copia del database, le due attese da 15 min (nuova e, nel ritorno,
+     vecchia) e i `TempoSystemctl` 3 min per chiamata; 5 minuti in più per la unit path e la scrittura dell'esito; un
+     test lo tiene sopra il tetto). Un esito con un altro id non conta.
 - **Dall'esito al giornale:**
   - «riuscito» → «riuscita», uscita 0;
-  - «fallito» con `current` sulla versione di prima → «fallita con ritorno pulito», uscita 1 (il messaggio suggerisce
-    di riavviare il servizio se non risponde: vedi i dubbi della ricevuta);
-  - «fallito» con `current` sulla nuova (anche «interrotto») o `current` illeggibile → **«fallita senza ritorno» per
-    prima cosa**, prima di ogni altra azione, uscita 3: dopo un riavvio la nuova si ferma sul giornale senza migrare;
-    resta così fino alla 212 (nessun ritorno automatico);
+  - «fallito», «fallito-prima» o «ritornato» (212) con `current` sulla versione di prima → «fallita con ritorno
+    pulito», uscita 1 (il messaggio suggerisce di riavviare il servizio se non risponde; con «ritornato» dice dove
+    sono i dati della nuova e che tutti devono rifare il login);
+  - un esito che non è «riuscito» con `current` sulla nuova (anche «interrotto» o un ritorno non riuscito) o `current`
+    illeggibile → **«fallita senza ritorno» per prima cosa**, prima di ogni altra azione, uscita 3: dopo un riavvio la
+    nuova si ferma sul giornale senza migrare;
   - nessun esito entro il tempo → «fallita senza ritorno», uscita 3, con l'ultimo errore di lettura del file di stato
     nel messaggio; **dopo** il giornale la richiesta rimasta (mai letta) si toglie, così non fa partire uno scambio
     più tardi;
@@ -7113,6 +7116,8 @@ voce OPS-22 in parte (la prova vera è della 217).
   `serve`); operazione «aggiornamento»; passo corrente «avvio e
   controllo»; versione di arrivo = `versione.Versione` del binario; id valido nel giornale; `stato.json` per quell'id
   non dice «fallito» (assente → vale; illeggibile o senza permessi → non vale; «fallito» con un altro id → non conta).
+  Dalla 212 la nuova non passa neanche con «ritorno-in-corso», «ritornato» o «fallito-prima» per quell'id, e c'è l'eccezione della
+  **vecchia** (sezione «Ritorno automatico»).
   Dopo un blackout il giornale è «interrotta» (lucchetto libero) e l'eccezione non vale. Una riga negli avvisi dice
   che è partita per l'eccezione.
 - **Campo `id` del giornale:** facoltativo, 32 cifre esadecimali minuscole, entrato nel formato 1 (nessuna macchina ha
@@ -7131,7 +7136,7 @@ voce OPS-22 in parte (la prova vera è della 217).
   alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura. Non ho toccato niente»; «la chiavetta dei
   backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
   65 minuti. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.»; «Aggiornamento
-  riuscito: GestRip ora è alla versione …».
+  riuscito: GestRip ora è alla versione …». (Dalla 212: «… al più 110 minuti …».)
 - **Fuori:** ritorno automatico (212), canale e download (213), torna-indietro (214), procedura guidata (215), systemd
   e blackout veri (217), utente di sistema, unità e `TimeoutStartSec` (T5.4), pagina di blocco nel browser, fasce
   diverse per giorno.
@@ -7141,6 +7146,135 @@ voce OPS-22 in parte (la prova vera è della 217).
   scritta, regola dell'orario con giorni chiusi e ora legale, tabella dell'eccezione, `serve` vero con l'eccezione,
   root, lucchetto occupato, SIGHUP/SIGINT ignorati in un processo figlio); `internal/giornale/id_test.go`;
   `internal/jobs/giorni_letti_test.go`.
+
+## Ritorno automatico (slice 212, D-222)
+
+Se la versione nuova non risponde, l'aiutante dello scambio (211b) rimette **la versione di prima con il database di
+prima**: mai la vecchia sui dati già cambiati (D-204, D-214 risposta 5). I dati scritti dalla nuova restano su disco,
+messi da parte con una rinomina, mai cancellati.
+
+- **Copia del database di prima, sempre** (anche senza migrazioni: l'aiutante non sa se la nuova migrerà), a servizio
+  fermo, dopo la fermata e prima di `Scambia`. La fa il binario **vecchio** (`releases/<da>/bin/gestrip`, mai il
+  nuovo) come utente del servizio, come `versione`: `gestrip copia-per-il-ritorno ID` (`scambio.ComandoCopia`,
+  `cmd/gestrip/copia_ritorno.go`; ambiente vuoto, cartella `/`, gruppo di processi suo, `TempoCopiaDatabase` 15
+  minuti, stderr con un tetto nell'errore). Il sottocomando rifiuta root, vuole un id valido e il database file
+  normale (non lo crea), crea `/var/lib/gestrip/scambio-prima/` e `scambio-prima/<id>/` (0700; quella dell'id non deve
+  esistere) e chiama `db.CopiaPerIlRitorno`: `VACUUM INTO` (`CopiaACaldo`, file 0600 creato in modo esclusivo), poi
+  sulla copia la chiave del server rinnovata (sotto, D-171), journal **DELETE** (un file solo, niente `-wal` da portare
+  con lei; `serve` la rimette in WAL), `quick_check` e stesso numero di migrazioni dell'originale, fsync del file e
+  delle cartelle. **Root non apre mai SQLite.**
+- **Prima della fermata** (`controllaSpazio`, rifiuto con «fallito» e servizio mai toccato): la cartella dei dati
+  dell'utente del servizio (aperta `O_DIRECTORY|O_NOFOLLOW`, proprietario, non scrivibile da gruppo e altri), il
+  database file normale suo (un collegamento simbolico si rifiuta), e spazio libero (`disco.SpazioLibero`) per
+  database + `-wal` + `MargineSpazio` (64 MiB). Lo spazio per la copia della migrazione della nuova (`backupPrima`) non
+  si conta: se manca, la nuova non migra e non parte, e il ritorno sono solo rinomine.
+- **Dopo la copia** root la controlla senza aprirla: `scambio-prima/<id>/gestrip.db` file normale dell'utente del
+  servizio, nessun permesso per gruppo e altri (anche 0640 si rifiuta), non vuoto, nessun `-wal` o `-journal` accanto
+  (un collegamento lì ha il suo messaggio). Se no, «fallito-prima». Dispositivo, inode e dimensione della copia
+  controllata si ricordano: il ritorno la rimette solo se è ancora la stessa, altrimenti «fallito» («non è più quella
+  controllata»), database della nuova lasciato com'è.
+- **Ordine del ritorno** (`ritorno` in `internal/scambio/flusso.go`, `rimettiIlDatabase` in `ritorno_linux.go`):
+  1. stop della nuova (se non riesce: niente ritorno, database non toccato, «fallito», `current` sulla nuova);
+  2. **prima il database**: ricontrolli (copia, database e `-wal`, `-shm`, `-journal` file normali dell'utente del
+     servizio, mai collegamenti); il database e i vicini presenti vanno da parte con rinomine a
+     `gestrip.db.dopo-<id>-<UTC>` (+ `-wal`, `-shm`, `-journal`: il gruppo si apre ancora come un database); poi la
+     copia va al posto di `gestrip.db`; poi fsync della cartella dei dati e di quella della copia. Tutte rinomine
+     `renameat2 RENAME_NOREPLACE` relative alle cartelle aperte con `O_NOFOLLOW` (una rinomina non segue mai un
+     collegamento: al peggio sposta il collegamento). Se una rinomina fallisce, quelle fatte si disfano in ordine
+     inverso; se anche il disfare non riesce, o se l'fsync dopo le rinomine non riesce, l'esito porta comunque il
+     percorso dei dati messi da parte. Il `-wal` va via **prima** che la copia entri: un `-wal` della nuova accanto
+     alla copia verrebbe applicato a lei;
+  3. **poi `current`** alla vecchia (`Scambia`, che non guarda le versioni); se non riesce, «fallito» con il database
+     di prima già al posto, servizio fermo;
+  4. «**ritorno-in-corso**» in `stato.json` **prima** di avviare la vecchia (esito di transizione: l'eccezione di
+     `serve` per la vecchia lo accetta, gestrip aggiorna no e continua ad aspettare; D-222, aggiunta del coordinatore);
+  5. start e lo stesso controllo della nuova (`aspettaLaVersione`: attivo, `/healthz` «ok», `/proc/<pid>/exe` = binario
+     **vecchio**); solo dopo che la vecchia ha risposto, «**ritornato**». Se la vecchia non risponde: stop e «fallito»
+     («ritorno fatto … ma la versione di prima non risponde»), con database di prima e `current` sulla vecchia.
+  I passi 1-4 non si fermano per un segnale (pochi secondi, `context.WithoutCancel`; un test lo fa cadere se si
+  toglie); un segnale durante il passo 5 lo tronca: «fallito» («interrotto da un segnale durante il controllo della
+  versione di prima, lasciata avviata»). `releases/<nuova>` resta installata (è stata corrente); il massimo non cambia.
+  Ogni esito scritto dopo lo spostamento dei dati porta il loro percorso nel campo `dati_nuovi`.
+- **Esiti nuovi** in `stato.json` (`aggiorna.EsitoRitornoInCorso`, `aggiorna.EsitoRitornato`,
+  `aggiorna.EsitoFallitoPrima`):
+  - «**ritorno-in-corso**»: database di prima rimesso, `current` sulla vecchia, che si sta avviando e controllando; se
+    resta lì (aiutante morto) la vecchia parte lo stesso (il database è quello di prima) e aggiorna, allo scadere,
+    fa come con l'attesa scaduta («fallita senza ritorno», uscita 3), dicendo dove sono i dati nuovi;
+  - «**ritornato**»: come sopra e la vecchia ha risposto; dati della nuova in
+    `/var/lib/gestrip/gestrip.db.dopo-<id>-<UTC>`;
+  - «**fallito-prima**»: fallito dopo la fermata e prima dello scambio (fermata, copia del database, scambio con
+    `current` ancora sulla vecchia, segnale): database mai toccato; scritto **prima** di riavviare la vecchia, e se
+    l'avvio non riesce lo si aggiunge al messaggio. I rifiuti prima della fermata restano «fallito» (il servizio non è
+    mai stato fermato);
+  - «fallito»: tutto il resto (anche un ritorno non riuscito).
+  **Formato di stato.json**: il formato resta 1 (nessuna macchina ha ancora uno stato); un solo campo nuovo,
+  **facoltativo**, `dati_nuovi` (percorso assoluto pulito dei dati della nuova messi da parte): si scrive solo se non è
+  vuoto e solo con «ritorno-in-corso», «ritornato» o «fallito», quindi uno stato senza ritorno è uguale byte per byte a
+  quello della 211b. aggiorna prende il percorso dal campo, non dal testo del messaggio. Un
+  programma di prima della 212 legge uno stato con questi esiti come **illeggibile**: aggiorna rifiuta e l'eccezione di
+  `serve` non vale, cioè il verso prudente; non capita col ritorno, perché chi rilegge è la versione dell'aiutante (la
+  vecchia, che ha già la 212), ma capiterebbe tornando a mano (214) a una versione di prima della 212: va scritto lì.
+- **Eccezione di `serve` per la vecchia** (D-220 stretta, `eccezioneDellAggiornamento`): con il giornale «in corso» la
+  versione di prima parte solo se valgono tutte: le condizioni di sempre (stato `InCorso` e lucchetto
+  dell'aggiornamento tenuto, operazione «aggiornamento», passo «avvio e controllo», id valido), **`Da` del giornale =
+  questo programma**, e `stato.json` per **quell'id** dice esplicitamente «ritorno-in-corso», «ritornato» o
+  «fallito-prima». Con «fallito»,
+  «riuscito», un altro id, stato assente, illeggibile o senza permessi non parte. La nuova, per il suo id, passa solo
+  senza esito o con «riuscito». Riga negli avvisi: «parto, sono la versione di prima (…)».
+- **gestrip aggiorna**: «ritorno-in-corso» non è un esito, si aspetta. «ritornato», «fallito-prima» e «fallito» con
+  `current` sulla versione di prima → «fallita con ritorno pulito», uscita 1; se l'esito ha `dati_nuovi` (anche
+  «fallito» con la vecchia caduta subito dopo il ritorno) il messaggio dice dove sono i dati della nuova (non
+  cancellarli) e che tutti devono rifare il login. Con `current` sulla nuova resta «fallita senza ritorno» per prima
+  cosa, uscita 3 (con i dati nuovi nel messaggio, se ci sono). La corsa della prima versione (aggiorna chiudeva su
+  «ritornato» scritto prima del controllo della vecchia) è chiusa da «ritorno-in-corso».
+- **Cartella dei dati**: l'aiutante la vuole dell'utente del servizio e non scrivibile da gruppo e altri; gestrip
+  aggiorna fa lo stesso controllo subito dopo quello della cartella dello scambio, **prima del backup**
+  (`controllaCartellaDati`), così il rifiuto arriva prima di toccare qualcosa. Requisito per la T5.4 in
+  `deploy/README.md`.
+- **Regola per le migrazioni**: una migrazione tocca **solo il database**, mai file fuori (media, `secrets/`,
+  configurazione, cache): il ritorno rimette solo il database, quindi un cambiamento fuori non tornerebbe indietro.
+  Oggi è vero: le migrazioni sono file `.sql` incorporati eseguiti in una transazione, e `controllaIstruzioni` vieta
+  `ATTACH`, `DETACH`, `VACUUM` e `PRAGMA`; l'unico file fuori è la copia `gestrip.db.prima-di-NNNN-*` di
+  `backupPrima`, accanto al database, che il ritorno lascia dov'è.
+- **Login annullati (D-171)**: il ritorno è un ripristino; nella copia la chiave del server si rinnova con lo stesso
+  meccanismo del ripristino isolato (`rinnovaChiaveTenendoQuellaDelBackup`, condivisa con `IsolaRipristino`): la
+  chiave di prima resta come chiave del backup (o resta quella più vecchia di un ripristino precedente), così
+  sessioni, CSRF e galleria non valgono più e i link di clienti e artigiani sì. Si fa sulla copia al momento della
+  copia (dall'utente del servizio, root non apre SQLite): se la copia non si usa, non cambia niente.
+- **Permessi dell'unità**: dentro la cartella dei dati `InaccessiblePaths=-/var/lib/gestrip/secrets` e
+  `ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache` (verificato: né l'aiutante né la copia li usano; la
+  chiave rinnovata è nella tabella `segreti` del database). `ReadWritePaths=/opt/gestrip /var/lib/gestrip-scambio
+  /var/lib/gestrip` (prima
+  `/var/lib/gestrip/scambio`). Minimo: le rinomine del database cambiano le voci della cartella dei dati, quindi la
+  vogliono scrivibile (un `ReadWritePaths` sul solo file è un montaggio, e un punto di montaggio non si rinomina); e il
+  figlio della copia, nello stesso spazio dei montaggi, scrive in `scambio-prima/` e crea `-wal`/`-shm` accanto al
+  database aprendolo in WAL. `TimeoutStartSec=105min` (`scambio.TempoMassimoAiutante`: l'ora della 211b + 15 min di
+  copia del database + 15 min d'attesa della vecchia + 3 chiamate a systemctl, arrotondato; con «ritorno-in-corso»
+  aggiorna aspetta anche l'attesa della vecchia, che ci sta dentro); `tempoAttesaEsito` di
+  aggiorna 110 minuti. Due test li tengono coerenti.
+- **Blackout (per la 217)**: uno spegnimento fra la rinomina del database e `Scambia` lascia `current` sulla nuova con
+  il database di prima: al riavvio la nuova ripartirebbe sul database vecchio e lo rimigrerebbe, ma il giornale
+  («interrotta», aggiorna è morto anche lui) la ferma prima del database. Uno spegnimento dopo `Scambia` e prima di
+  «ritornato» lascia la vecchia sul suo database con il giornale «interrotta»: ferma anche lei finché il tecnico non
+  risolve. SIGKILL e OOM dell'aiutante restano scoperti come nella 211b.
+- **Bootstrap**: sa tornare indietro solo un aiutante che contiene già la 212 (l'aiutante è il binario **vecchio**).
+  Un aggiornamento da una versione di prima della 212 si comporta come la 211b (la nuova che non risponde resta
+  ferma, «fallita senza ritorno»); la prima installazione vera deve partire da una versione con la 212.
+- **Fuori**: `gestrip torna-indietro` (214), `Restart=` e installazione delle unità (T5.4), prova vera (217), pulizia
+  automatica di `gestrip.db.dopo-*` e `scambio-prima/*` (216, domande 7 e 8 del piano). Le copie in `scambio-prima/`
+  restano anche dopo un giro riuscito.
+- **Test**: `internal/scambio/ritorno_linux_test.go` (ritorno riuscito con `-wal`, `-shm` e `-journal` e la sequenza
+  «ritorno-in-corso» → «ritornato», rinomine non disfatte, fsync fallito, copia cambiata dopo il controllo, segnale
+  durante il ritorno, vecchia che non risponde,
+  spazio insufficiente o non misurabile, rinomina che fallisce a metà in tre punti con le rinomine disfatte, copia
+  sempre anche nel giro riuscito, collegamenti simbolici al posto del database prima della fermata, della copia, del
+  database o del `-wal` al momento del ritorno, copia leggibile da altri, fermata della nuova rotta, scambio verso la
+  vecchia rotto); `flusso_linux_test.go` (fallito-prima scritto prima dell'avvio); `sistema_linux_test.go`
+  (`copiaVera` con uno script: argomenti, ambiente, errore, tempo, mai root); `deploy_test.go` (righe dell'unità,
+  tempi); `internal/db/ritorno_test.go`; `internal/aggiorna/stato_linux_test.go` (esiti nuovi);
+  `cmd/gestrip/copia_ritorno_linux_test.go` (sottocomando e rifiuti); `aggiorna_linux_test.go` (eccezione: tutte le
+  combinazioni per la vecchia e la nuova, `serve` vero per la vecchia; aggiorna con i nuovi esiti); `scambio_test.go`
+  (percorso del database e attesa sopra il tetto dell'aiutante).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

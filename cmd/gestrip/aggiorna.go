@@ -53,13 +53,14 @@ var passiAggiornamento = []string{passoBackup, passoAvvio}
 // quindi la «coda oltre la mezzanotte» di aggiorna.FuoriOrario (D-214) qui non ha effetto.
 var fasceDiApertura = []aggiorna.Fascia{{Da: 6*time.Hour + 30*time.Minute, A: 21 * time.Hour}}
 
-// tempoAttesaEsito è il tempo massimo d'attesa dell'esito dell'aiutante: poco più di un'ora. L'aiutante gira in
-// gestrip-scambio.service con TimeoutStartSec=1h (deploy/), che contiene tutto il suo lavoro: TempoAvvio (15 min)
-// dell'attesa della versione nuova più TempoSystemctl (3 min) per ognuna delle chiamate a systemctl, più verifica e
-// copia del pacchetto. Dopo un'ora systemd l'ha già fermato: 5 minuti in più coprono l'avvio della unit path e la
-// scrittura dell'esito. Una richiesta illeggibile si toglie senza esito (211b): senza questo tetto si aspetterebbe
-// per sempre.
-const tempoAttesaEsito = time.Hour + 5*time.Minute
+// tempoAttesaEsito è il tempo massimo d'attesa dell'esito dell'aiutante: 1 ora e 50 minuti. L'aiutante gira in
+// gestrip-scambio.service con TimeoutStartSec=105min (scambio.TempoMassimoAiutante, deploy/), che contiene tutto il
+// suo lavoro: verifica e copia del pacchetto, copia del database di prima, TempoAvvio (15 min) dell'attesa della
+// nuova e, con il ritorno della 212, altri 15 per la vecchia, più TempoSystemctl (3 min) per ogni chiamata a
+// systemctl. Dopo quel tetto systemd l'ha già fermato: 5 minuti in più coprono l'avvio della unit path e la scrittura
+// dell'esito (un test lo tiene sopra il tetto). Una richiesta illeggibile si toglie senza esito (211b): senza questo
+// tetto si aspetterebbe per sempre. Con il ritorno «ritornato» arriva prima dell'attesa della vecchia.
+const tempoAttesaEsito = 110 * time.Minute
 
 // intervalloAttesaEsito è la pausa fra due letture del file di stato durante l'attesa.
 const intervalloAttesaEsito = 2 * time.Second
@@ -278,6 +279,24 @@ func (a *ambienteAggiorna) controllaCartellaRichiesta() error {
 	return nil
 }
 
+// controllaCartellaDati fa i controlli dell'aiutante sulla cartella del database (slice 212, controllaSpazio e
+// apriCartellaDellUtente in internal/scambio): cartella vera (non un collegamento), di chi lancia aggiorna, non
+// scrivibile da gruppo e altri. Senza, l'aiutante rifiuterebbe dopo il backup e il ritorno non si potrebbe fare.
+func (a *ambienteAggiorna) controllaCartellaDati() error {
+	dati := filepath.Dir(a.db)
+	fi, err := os.Lstat(dati)
+	if err != nil {
+		return fmt.Errorf("la cartella dei dati %s non c'è o non si legge: %w. Non ho toccato niente", dati, err)
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !fi.IsDir() || !ok || int64(st.Uid) != int64(a.uid()) || fi.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("la cartella dei dati %s deve essere una cartella vera (non un collegamento) dell'utente del "+
+			"servizio, non scrivibile da gruppo e altri (permessi %v): l'aiutante non potrebbe tornare indietro. Non ho "+
+			"toccato niente", dati, fi.Mode().Perm())
+	}
+	return nil
+}
+
 // esegui è gestrip aggiorna. Ordine (D-220):
 //
 //  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio (i controlli
@@ -300,6 +319,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return err
 	}
 	if err := a.controllaCartellaRichiesta(); err != nil {
+		return err
+	}
+	if err := a.controllaCartellaDati(); err != nil {
 		return err
 	}
 	// Il binario lanciato deve essere quello della versione corrente: la versione «da» del giornale e il confronto
@@ -431,26 +453,34 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if errR != nil {
 		_, _ = fmt.Fprintf(out, "ATTENZIONE: la richiesta è scritta ma non resa durevole (%v): aspetto lo stesso.\n", errR)
 	}
-	_, _ = fmt.Fprintf(out, "Richiesta di scambio scritta: l'aiutante installa %s, ferma GestRip, lo riavvia con la "+
-		"versione nuova e controlla che risponda.\n"+
+	_, _ = fmt.Fprintf(out, "Richiesta di scambio scritta: l'aiutante installa %s, ferma GestRip, fa una copia del "+
+		"database, lo riavvia con la versione nuova e controlla che risponda (se non risponde, torna da solo alla "+
+		"versione di prima con il database di prima).\n"+
 		"Aspetto il suo esito, al più %s. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.\n",
 		v, durata(a.attesa))
 	return a.aspettaEsito(ctx, op, id, fileRichiesta, out)
 }
 
 // aspettaEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa, e
-// lo scrive nel giornale. «fallito» o niente esito: «fallita senza ritorno» va nel giornale per prima cosa, prima di
-// ogni altra azione (D-220 C): dopo un riavvio la versione nuova si ferma sul giornale senza migrare. Solo se current
-// punta ancora alla versione di prima (lo scambio non è avvenuto) l'esito è «fallita con ritorno pulito».
+// lo scrive nel giornale. Un esito che non è «riuscito», o niente esito: «fallita senza ritorno» va nel giornale per
+// prima cosa, prima di ogni altra azione (D-220 C): dopo un riavvio la versione nuova si ferma sul giornale senza
+// migrare. Solo se current punta alla versione di prima l'esito è «fallita con ritorno pulito»: lo scambio non è
+// avvenuto («fallito», «fallito-prima») o il ritorno della 212 ha rimesso database e current («ritornato»; l'aiutante
+// cambia current solo dopo il database).
 func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta string, out io.Writer) error {
 	trascorso := a.cronometro()
 	var sc aggiorna.Scambio
-	var ultimoErr error // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
+	var ultimoErr error  // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
+	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
 	for {
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
-			sc = s.UltimoScambio
-			break
+			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222).
+			if s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso {
+				sc = s.UltimoScambio
+				break
+			}
+			datiNuovi = s.UltimoScambio.DatiNuovi
 		}
 		if err != nil {
 			ultimoErr = err
@@ -466,6 +496,10 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 			lettura := ""
 			if ultimoErr != nil {
 				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
+			}
+			if datiNuovi != "" {
+				lettura += "; l'aiutante aveva già rimesso il database di prima (tutti devono rifare il login), i dati " +
+					"scritti dalla versione nuova sono in " + visibile(datiNuovi) + ": non cancellarli"
 			}
 			return fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo finché il tecnico non "+
 				"controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
@@ -490,15 +524,32 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 		if err := op.Fine(giornale.EsitoFallitaSenzaRitorno, motivo); err != nil {
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
 		}
-		return fermo("aggiornamento non riuscito dopo il cambio di versione: %s. GestRip resta fermo con «fallita senza "+
-			"ritorno» finché il tecnico non controlla (gestrip giornale stato)", visibile(motivo))
+		return fermo("aggiornamento non riuscito dopo il cambio di versione: %s.%s GestRip resta fermo con «fallita senza "+
+			"ritorno» finché il tecnico non controlla (gestrip giornale stato)", visibile(motivo), datiMessiDaParte(sc))
 	}
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
 	}
+	if sc.DatiNuovi != "" {
+		// Il ritorno ha rimesso il database di prima («ritornato», o «fallito» se poi la vecchia non ha risposto):
+		// dove sono i dati della nuova e i login annullati (D-171) li dice il campo, non il testo.
+		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito: la versione "+
+			"%s non rispondeva e GestRip è tornato da solo alla versione %s con il database di prima (%s).%s Se GestRip "+
+			"non risponde, riavvialo (sudo systemctl restart %s)", sc.A, a.programma, visibile(motivo),
+			datiMessiDaParte(sc), scambio.NomeServizio)}
+	}
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito, GestRip è rimasto "+
 		"alla versione %s: %s. Se GestRip non risponde, riavvialo (sudo systemctl restart %s)", a.programma, visibile(motivo),
 		scambio.NomeServizio)}
+}
+
+// datiMessiDaParte è la frase sui dati della nuova messi da parte dal ritorno ("" se non ce ne sono).
+func datiMessiDaParte(sc aggiorna.Scambio) string {
+	if sc.DatiNuovi == "" {
+		return ""
+	}
+	return " Tutti devono rifare il login. Le scritture fatte dalla versione nuova non sono perse: sono in " +
+		visibile(sc.DatiNuovi) + ", non cancellarle."
 }
 
 // chiudi scrive l'esito e dà l'errore per chi ha lanciato il comando (uscita 1 con ritorno pulito, 3 senza).

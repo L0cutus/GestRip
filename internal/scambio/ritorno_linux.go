@@ -1,0 +1,297 @@
+//go:build linux
+
+package scambio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// Il lato root della copia del database e del ritorno automatico (slice 212, D-222). Root non apre mai SQLite: la
+// copia la fa il binario vecchio come utente del servizio (copiaVera); root controlla i file con fstat su descrittori
+// aperti con O_NOFOLLOW (O_PATH per i file), sposta solo con rinomine relative a cartelle aperte senza seguire
+// collegamenti (renameat2 RENAME_NOREPLACE: mai sopra un nome che c'è) e vuole tutto dell'utente del servizio, come
+// la cartella della richiesta della 211b. Una rinomina non segue mai un collegamento simbolico: al peggio sposta il
+// collegamento stesso, mai il file a cui punta.
+
+// apriCartellaDellUtente apre la cartella nome (relativa a dfd, o assoluta con unix.AT_FDCWD) senza seguire
+// collegamenti e controlla che sia una cartella dell'utente del servizio non scrivibile da gruppo e altri.
+func (a *ambiente) apriCartellaDellUtente(dfd int, nome string, u Utente) (int, error) {
+	fd, err := unix.Openat(dfd, nome, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, fmt.Errorf("cartella %s: %w", nome, err)
+	}
+	var st statoFile
+	if err := a.fstat(fd, &st); err != nil {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("cartella %s: %w", nome, err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Uid != u.Uid || st.Mode&0o022 != 0 {
+		_ = unix.Close(fd)
+		return -1, pubblico(fmt.Sprintf("la cartella %s non è dell'utente del servizio o è scrivibile da gruppo e altri",
+			filepath.Base(nome)))
+	}
+	return fd, nil
+}
+
+// fileDellUtente guarda il file nome nella cartella dfd senza seguirlo: assente → presente false, nessun errore;
+// altrimenti deve essere un file normale dell'utente del servizio senza i bit di permesso in vietati.
+func (a *ambiente) fileDellUtente(dfd int, nome string, u Utente, vietati uint32) (infoFile, error) {
+	fd, err := unix.Openat(dfd, nome, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if errors.Is(err, unix.ENOENT) {
+		return infoFile{}, nil
+	}
+	if err != nil {
+		return infoFile{}, fmt.Errorf("%s: %w", nome, err)
+	}
+	defer func() { _ = unix.Close(fd) }() // solo un O_PATH
+	var st statoFile
+	if err := a.fstat(fd, &st); err != nil {
+		return infoFile{}, fmt.Errorf("%s: %w", nome, err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || st.Uid != u.Uid || st.Mode&vietati != 0 {
+		return infoFile{}, pubblico(fmt.Sprintf("%s non è un file normale dell'utente del servizio con i permessi giusti "+
+			"(un collegamento simbolico non va)", nome))
+	}
+	return infoFile{presente: true, dimensione: st.Size, dev: uint64(st.Dev), ino: st.Ino}, nil
+}
+
+// accanto sono i file che SQLite tiene accanto al database: vanno con lui (un -wal o un -journal rimasti accanto alla
+// copia rimessa verrebbero applicati a lei).
+var accanto = []string{"-wal", "-shm", "-journal"}
+
+// controllaSpazio, prima di fermare il servizio: il database deve essere un file normale dell'utente del servizio
+// nella sua cartella, e nella cartella deve esserci posto per la copia (database più -wal) più MargineSpazio.
+func (a *ambiente) controllaSpazio(u Utente) error {
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
+	if err != nil {
+		return err
+	}
+	if !db.presente {
+		return pubblico("il database non c'è")
+	}
+	wal, err := a.fileDellUtente(dfd, NomeDatabase+"-wal", u, 0o022)
+	if err != nil {
+		return err
+	}
+	libero, err := a.spazioLibero(a.cartellaDati)
+	if err != nil {
+		return fmt.Errorf("spazio libero: %w", err)
+	}
+	if serve := uint64(db.dimensione+wal.dimensione) + MargineSpazio; libero < serve {
+		return pubblico(fmt.Sprintf("spazio libero insufficiente per la copia del database: servono %d MiB, liberi %d MiB",
+			(serve+(1<<20)-1)>>20, libero>>20))
+	}
+	return nil
+}
+
+// apriCopia apre la cartella della copia del giro (CartellaCopie/<id>) dentro la cartella dei dati già aperta.
+func (a *ambiente) apriCopia(dfd int, id string, u Utente) (int, error) {
+	pfd, err := a.apriCartellaDellUtente(dfd, CartellaCopie, u)
+	if err != nil {
+		return -1, err
+	}
+	defer func() { _ = unix.Close(pfd) }() // solo lettura
+	return a.apriCartellaDellUtente(pfd, id, u)
+}
+
+// controllaCopiaIn: nella cartella della copia c'è gestrip.db, file normale dell'utente del servizio, senza permessi
+// per gruppo e altri (0600 o meno), non vuoto, e nessun -wal o -journal (la copia è un file solo, journal DELETE).
+// Dà dispositivo, inode e dimensione della copia.
+func (a *ambiente) controllaCopiaIn(cfd int, u Utente) (infoFile, error) {
+	c, err := a.fileDellUtente(cfd, NomeDatabase, u, 0o077)
+	if err != nil {
+		return infoFile{}, err
+	}
+	if !c.presente || c.dimensione == 0 {
+		return infoFile{}, pubblico("la copia del database non c'è o è vuota")
+	}
+	for _, s := range []string{"-wal", "-journal"} {
+		v, err := a.fileDellUtente(cfd, NomeDatabase+s, u, 0o077)
+		switch {
+		case err != nil:
+			return infoFile{}, errors.Join(pubblico("accanto alla copia del database c'è un "+s+" che non è un file "+
+				"normale dell'utente del servizio (per esempio un collegamento simbolico): la copia non si usa"), err)
+		case v.presente:
+			return infoFile{}, pubblico("accanto alla copia del database c'è un " + s + ": la copia deve essere un file solo")
+		}
+	}
+	return c, nil
+}
+
+// copiaPrima fa fare la copia del database al binario vecchio, come utente del servizio, e la controlla da root.
+func (a *ambiente) copiaPrima(ctx context.Context, g *giro) error {
+	if err := a.copiaDB.Copia(ctx, binarioDi(a.radice, g.da), g.ric.Id, g.utente); err != nil {
+		return err
+	}
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, g.utente)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	cfd, err := a.apriCopia(dfd, g.ric.Id, g.utente)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(cfd) }() // solo lettura
+	c, err := a.controllaCopiaIn(cfd, g.utente)
+	if err != nil {
+		return err
+	}
+	g.copia = c
+	return nil
+}
+
+// erroreRitorno dice a che punto si è fermato il ritorno del database: toccato vuol dire che la cartella dei dati NON
+// è più com'era (una rinomina non disfatta, o la copia già al posto del database).
+type erroreRitorno struct {
+	err     error
+	toccato bool
+	// copiaAlPosto: la copia è già al posto del database, manca solo l'fsync.
+	copiaAlPosto bool
+}
+
+func (e *erroreRitorno) Error() string { return e.err.Error() }
+func (e *erroreRitorno) Unwrap() error { return e.err }
+
+// rimettiIlDatabase, a servizio fermo: il database di adesso e i suoi -wal, -shm, -journal vanno da parte con una
+// rinomina a gestrip.db.dopo-<id>-<UTC> (stessi suffissi, così il gruppo si apre ancora come un database; mai
+// cancellati), poi la copia di prima va al posto del database, poi fsync delle due cartelle. Prima tutti i controlli
+// (copia: la stessa controllata dopo averla fatta, stesso dispositivo, inode e dimensione; database e vicini: file
+// normali dell'utente del servizio). Se una rinomina fallisce, quelle già fatte si disfano in ordine inverso. Dà il
+// nome dei dati messi da parte (relativo alla cartella dei dati), anche con un errore se qualcosa è rimasto lì (le
+// rinomine non disfatte, o la copia già al suo posto ma senza fsync).
+func (a *ambiente) rimettiIlDatabase(g *giro) (string, error) {
+	u := g.utente
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return "", &erroreRitorno{err: err}
+	}
+	defer func() { _ = unix.Close(dfd) }() // le scritture si chiudono con l'fsync qui sotto
+	cfd, err := a.apriCopia(dfd, g.ric.Id, u)
+	if err != nil {
+		return "", &erroreRitorno{err: err}
+	}
+	defer func() { _ = unix.Close(cfd) }()
+	c, err := a.controllaCopiaIn(cfd, u)
+	if err != nil {
+		return "", &erroreRitorno{err: err}
+	}
+	if c.dev != g.copia.dev || c.ino != g.copia.ino || c.dimensione != g.copia.dimensione {
+		return "", &erroreRitorno{err: pubblico("la copia del database non è più quella controllata dopo averla fatta " +
+			"(file o dimensione cambiati): non la rimetto")}
+	}
+	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
+	if err != nil {
+		return "", &erroreRitorno{err: err}
+	}
+	if !db.presente {
+		return "", &erroreRitorno{err: pubblico("il database della versione nuova non c'è")}
+	}
+	daSpostare := []string{""}
+	for _, s := range accanto {
+		v, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
+		if err != nil {
+			return "", &erroreRitorno{err: err}
+		}
+		if v.presente {
+			daSpostare = append(daSpostare, s)
+		}
+	}
+	dopo := NomeDatabase + ".dopo-" + g.ric.Id + "-" + a.adesso().UTC().Format("20060102T150405Z")
+	var fatti []string
+	// disfa rimette i nomi spostati; se non riesce, dà anche il nome dei dati messi da parte (qualcosa è rimasto lì).
+	disfa := func(causa error) (string, error) {
+		var errD error
+		for i := len(fatti) - 1; i >= 0; i-- {
+			if err := a.rinominaIn(dfd, dopo+fatti[i], dfd, NomeDatabase+fatti[i]); err != nil {
+				errD = errors.Join(errD, fmt.Errorf("%s non rimesso al suo posto: %w", NomeDatabase+fatti[i], err))
+			}
+		}
+		if errD == nil && len(fatti) > 0 {
+			errD = a.fsyncCartella(dfd)
+		}
+		if errD != nil {
+			return dopo, &erroreRitorno{err: errors.Join(causa, errD), toccato: true}
+		}
+		return "", &erroreRitorno{err: causa}
+	}
+	for _, s := range daSpostare {
+		if err := a.rinominaIn(dfd, NomeDatabase+s, dfd, dopo+s); err != nil {
+			return disfa(fmt.Errorf("%s messo da parte: %w", NomeDatabase+s, err))
+		}
+		fatti = append(fatti, s)
+	}
+	if err := a.rinominaIn(cfd, NomeDatabase, dfd, NomeDatabase); err != nil {
+		return disfa(fmt.Errorf("copia di prima al posto del database: %w", err))
+	}
+	// Durevole prima di toccare current: senza, un blackout potrebbe riportare il database della nuova sotto la
+	// vecchia (D-204).
+	if err := errors.Join(a.fsyncCartella(dfd), a.fsyncCartella(cfd)); err != nil {
+		return dopo, &erroreRitorno{err: fmt.Errorf("fsync dopo le rinomine: %w", err), toccato: true, copiaAlPosto: true}
+	}
+	return dopo, nil
+}
+
+// fsyncDescrittore è l'fsync di una cartella aperta (a.fsyncCartella nel programma).
+func fsyncDescrittore(fd int) error {
+	if err := unix.Fsync(fd); err != nil {
+		return fmt.Errorf("fsync: %w", err)
+	}
+	return nil
+}
+
+// rinominaSenzaSovrascrivereIn è renameat2 con RENAME_NOREPLACE fra due cartelle aperte.
+func rinominaSenzaSovrascrivereIn(dfdDa int, da string, dfdA int, a string) error {
+	if err := unix.Renameat2(dfdDa, da, dfdA, a, unix.RENAME_NOREPLACE); err != nil {
+		return fmt.Errorf("rinomina di %s in %s: %w", da, a, err)
+	}
+	return nil
+}
+
+// copiaVera lancia `binario copia-per-il-ritorno id` come utente del servizio, mai come root, come `versione`:
+// ambiente vuoto, cartella «/», stdin da /dev/null, gruppo di processi suo, tempo massimo; stderr (con un tetto) va
+// nell'errore, quindi nel giornale di systemd.
+type copiaVera struct {
+	tempo time.Duration
+	// senzaCambioUtente: solo i test (che non sono root) non cambiano utente.
+	senzaCambioUtente bool
+}
+
+func (c copiaVera) Copia(ctx context.Context, binario, id string, u Utente) error {
+	if u.Uid == 0 || u.Gid == 0 {
+		return errors.New("la copia del database non gira mai come root")
+	}
+	ctx, annulla := context.WithTimeout(ctx, c.tempo)
+	defer annulla()
+	cmd := exec.CommandContext(ctx, binario, ComandoCopia, id)
+	cmd.Env = []string{}
+	cmd.Dir = "/"
+	cmd.Stdin = nil
+	var uscita limitato
+	cmd.Stdout = &uscita
+	cmd.Stderr = &uscita
+	figlioNelSuoGruppo(cmd)
+	if !c.senzaCambioUtente {
+		cmd.SysProcAttr.Credential = credenziale(u)
+	}
+	err := cmd.Run()
+	switch {
+	case ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return fmt.Errorf("copia del database: tempo massimo di %v scaduto", c.tempo)
+	case err != nil:
+		return fmt.Errorf("copia del database (%s %s): %w: %s", ComandoCopia, id, err, uscita.b.String())
+	}
+	return nil
+}

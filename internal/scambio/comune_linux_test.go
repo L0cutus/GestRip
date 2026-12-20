@@ -100,15 +100,21 @@ type prova struct {
 	priv      minisign.PrivateKey
 	utente    Utente
 	versioneV []string // binari e versioni passati al controllo della versione
-	// errori finti per passo; panico: il passo in cui simulare un blackout.
-	errori map[string]error
-	panico string
+	// errori finti per passo; erroriUnaVolta: solo alla prima chiamata del passo (poi tolti); panico: il passo in
+	// cui simulare un blackout.
+	errori         map[string]error
+	erroriUnaVolta map[string]error
+	panico         string
 	// stati: quello che dice il servizio finto, uno per chiamata (l'ultimo resta); di base attivo con un processo.
 	stati []StatoServizio
 	// saluteKo: quante prove della salute falliscono prima di riuscire.
 	saluteKo int
 	// segnaleIn: il passo in cui l'aiutante riceve un SIGTERM (il finto aspetta poi la fine del contesto).
 	segnaleIn string
+	// copiaFatta, se c'è, scrive la copia al posto del finto (per i collegamenti simbolici e simili).
+	copiaFatta func(percorso string) error
+	// libero: i byte liberi che dice lo spazio finto.
+	libero uint64
 }
 
 var errFinto = errors.New("guasto finto")
@@ -119,6 +125,10 @@ func (p *prova) passo(nome string) error {
 	p.chiamate = append(p.chiamate, nome)
 	if p.panico == nome {
 		panic(blackout{})
+	}
+	if err := p.erroriUnaVolta[nome]; err != nil {
+		delete(p.erroriUnaVolta, nome)
+		return err
 	}
 	return p.errori[nome]
 }
@@ -160,6 +170,33 @@ func (s servizioFinto) Stato(ctx context.Context) (StatoServizio, error) {
 	return st, nil
 }
 
+// copiaFinta fa la copia del database di prima come la farebbe `gestrip copia-per-il-ritorno`: la cartella
+// scambio-prima/<id> 0700 e dentro gestrip.db 0600 con il contenuto di prima (il test gira come «utente del servizio»).
+type copiaFinta struct{ p *prova }
+
+func (c copiaFinta) Copia(ctx context.Context, binario, id string, u Utente) error {
+	if u != c.p.utente || binario != binarioDi(c.p.a.radice, "1.0.0") || id != idDiProva {
+		c.p.versioneV = append(c.p.versioneV, "copia con utente o binario sbagliati")
+	}
+	if err := c.p.passoCtx(ctx, "copiadb"); err != nil {
+		return err
+	}
+	dir := filepath.Join(c.p.a.cartellaDati, CartellaCopie, id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if c.p.copiaFatta != nil {
+		return c.p.copiaFatta(filepath.Join(dir, NomeDatabase))
+	}
+	return os.WriteFile(filepath.Join(dir, NomeDatabase), []byte(contenutoDiPrima), 0o600)
+}
+
+const (
+	contenutoDiPrima = "database di prima"
+	contenutoNuovo   = "database della nuova"
+	walNuovo         = "wal della nuova"
+)
+
 type saluteFinta struct{ p *prova }
 
 func (s saluteFinta) Prova(ctx context.Context) error {
@@ -196,17 +233,28 @@ func nuovaProva(t *testing.T) *prova {
 			t.Fatal(err)
 		}
 	}
+	// La cartella dei dati dell'utente del servizio, con il database della versione di prima e il suo -wal.
+	dati := filepath.Join(base, "dati")
+	if err := os.Mkdir(dati, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for nome, c := range map[string]string{NomeDatabase: contenutoNuovo, NomeDatabase + "-wal": walNuovo} {
+		if err := os.WriteFile(filepath.Join(dati, nome), []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := os.Symlink("releases/1.0.0", filepath.Join(radice, "current")); err != nil {
 		t.Fatal(err)
 	}
 	// Gruppo diverso dall'uid e dal gruppo della cartella: deve venire dal database degli utenti (qui finto).
-	p := &prova{errori: map[string]error{}, utente: Utente{Uid: uint32(os.Getuid()), Gid: uint32(os.Getgid()) + 7000}}
+	p := &prova{errori: map[string]error{}, erroriUnaVolta: map[string]error{}, libero: 1 << 40, utente: Utente{Uid: uint32(os.Getuid()), Gid: uint32(os.Getgid()) + 7000}}
 	p.sorgente, p.pub, p.priv = pacchettoFirmato(t, "1.3.0")
 	p.a = &ambiente{
 		radice:            radice,
 		fileStato:         filepath.Join(base, "stato", "stato.json"),
 		cartellaStato:     filepath.Join(base, "stato"),
 		cartellaRichiesta: filepath.Join(base, "richiesta"),
+		cartellaDati:      dati,
 		programma:         "1.0.0",
 		èRoot:             func() bool { return true },
 		verifica: func(c, corrente string) (pacchetto.Risultato, error) {
@@ -252,11 +300,23 @@ func nuovaProva(t *testing.T) *prova {
 			return aggiorna.TogliVersione(radice, v)
 		},
 		stessoBinario: func(pid int, binario string) error {
-			if pid != 4242 || binario != binarioDi(radice, "1.3.0") {
+			if pid != 4242 || (binario != binarioDi(radice, "1.3.0") && binario != binarioDi(radice, "1.0.0")) {
 				return errors.New("processo o binario inattesi")
+			}
+			// Il binario giusto per la versione a cui punta current: la nuova nel giro, la vecchia dopo il ritorno.
+			if c, err := aggiorna.Corrente(radice); err != nil || binario != binarioDi(radice, c.String()) {
+				return errors.New("binario che non è quello di current")
 			}
 			return p.passo("binario")
 		},
+		spazioLibero: func(dir string) (uint64, error) {
+			if dir != dati {
+				return 0, errors.New("spazio chiesto per un'altra cartella")
+			}
+			return p.libero, p.errori["spazio"]
+		},
+		rinominaIn:      rinominaSenzaSovrascrivereIn,
+		fsyncCartella:   fsyncDescrittore,
 		tempoAvvio:      300 * time.Millisecond,
 		intervalloAvvio: time.Millisecond,
 		adesso:          func() time.Time { return time.Date(2026, 12, 19, 2, 30, 0, 0, time.UTC) },
@@ -274,6 +334,7 @@ func nuovaProva(t *testing.T) *prova {
 	p.a.versione = versioneFinta{p}
 	p.a.servizio = servizioFinto{p}
 	p.a.salute = saluteFinta{p}
+	p.a.copiaDB = copiaFinta{p}
 	return p
 }
 
@@ -369,14 +430,20 @@ func (p *prova) stato(t *testing.T) (aggiorna.Stato, bool) {
 // contiene atteso.
 func (p *prova) fallitoCon(t *testing.T, esito string, err error, atteso string) {
 	t.Helper()
-	if esito != aggiorna.EsitoFallito || err == nil {
-		t.Fatalf("atteso «fallito» con errore, avuto %q %v", esito, err)
+	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, atteso)
+}
+
+// esitoCon è fallitoCon per un esito qualsiasi (con errore).
+func (p *prova) esitoCon(t *testing.T, voluto, esito string, err error, atteso string) {
+	t.Helper()
+	if esito != voluto || err == nil {
+		t.Fatalf("atteso «%s» con errore, avuto %q %v", voluto, esito, err)
 	}
 	s, presente := p.stato(t)
 	u := s.UltimoScambio
-	if !presente || u.Esito != aggiorna.EsitoFallito || u.Id != idDiProva || u.A == "" ||
+	if !presente || u.Esito != voluto || u.Id != idDiProva || u.A == "" ||
 		!strings.Contains(u.Messaggio, atteso) || u.Quando.IsZero() {
-		t.Fatalf("esito registrato %+v, atteso fallito con %q", u, atteso)
+		t.Fatalf("esito registrato %+v, atteso %s con %q", u, voluto, atteso)
 	}
 	if !strings.Contains(err.Error(), atteso) {
 		t.Fatalf("errore %v, atteso che contenga %q", err, atteso)

@@ -13,9 +13,12 @@ Perché ogni riga del servizio:
 - `Type=oneshot`, `User=root`: un giro e via; root serve per scrivere in `/opt/gestrip`, fermare e avviare
   `gestrip.service` e lanciare il binario nuovo come utente del servizio.
 - `ExecStart` fisso, senza argomenti né `Environment=`: un binario root non prende percorsi da fuori.
-- `TimeoutStartSec=1h`: la copia (fino a 16 GiB), fermata (3 minuti al più), `start --no-block` e l'attesa della
-  nuova (`TempoAvvio`, 15 minuti), un'eventuale fermata. Un oneshot senza tetto resterebbe appeso per sempre. Allo
-  scadere systemd manda SIGTERM: l'aiutante avvia la versione di `current` e registra «fallito: interrotto».
+- `TimeoutStartSec=105min` (`scambio.TempoMassimoAiutante`, slice 212): la copia (fino a 16 GiB), fermata (3 minuti
+  al più), copia del database di prima (`TempoCopiaDatabase`, 15 minuti al più), `start --no-block` e l'attesa della
+  nuova (`TempoAvvio`, 15 minuti) e, se la nuova non risponde, il ritorno: fermata, rinomine, avvio e attesa della
+  vecchia (altri 15 minuti), un'eventuale fermata. Un oneshot senza tetto resterebbe appeso per sempre. Allo scadere
+  systemd manda SIGTERM: prima dello scambio l'aiutante avvia la vecchia e registra «fallito-prima»; dopo, avvia la
+  versione di `current` e registra «fallito: interrotto»; durante l'attesa della vecchia l'esito resta «ritornato».
 - `UMask=0077`: file nuovi solo di root; l'aiutante mette a mano i permessi che servono (0755/0644 per la versione,
   0644 per lo stato, che la 211c legge).
 - `LimitCORE=0`: niente core dump.
@@ -25,7 +28,15 @@ Perché ogni riga del servizio:
 - `PrivateTmp=yes`, `ProtectHome=yes`: l'aiutante non ha niente da fare in `/tmp` né nelle home; un pacchetto lì non
   si vede (la cartella sorgente deve stare altrove, di norma sotto `/var/lib/gestrip`).
 - `ProtectSystem=strict` con `ReadWritePaths=` solo `/opt/gestrip` (versioni e `current`), `/var/lib/gestrip-scambio`
-  (stato e lucchetto) e `/var/lib/gestrip/scambio` (per togliere la richiesta). Il resto è in sola lettura, compreso
+  (stato e lucchetto) e `/var/lib/gestrip` (dalla 212; prima solo `/var/lib/gestrip/scambio`, per togliere la
+  richiesta). La cartella dei dati intera è il minimo per il ritorno: rinominare `gestrip.db`, `-wal`, `-shm` e
+  `-journal` e portare la copia al posto del database cambia le voci della cartella, quindi la vuole scrivibile (un
+  `ReadWritePaths=` sul solo file sarebbe un montaggio, e un punto di montaggio non si rinomina: EBUSY); e la copia
+  la fa un figlio dell'aiutante (stesso spazio dei montaggi) che scrive in `scambio-prima/` e apre il database in WAL
+  (crea `-wal` e `-shm` accanto). Root non apre mai SQLite. Dentro la cartella dei dati `InaccessiblePaths=-/var/lib/gestrip/secrets` e
+  `ReadOnlyPaths=-/var/lib/gestrip/media -/var/lib/gestrip/cache`: né l'aiutante né la copia del database li usano
+  (la copia apre solo `gestrip.db` e scrive solo in `scambio-prima/`; la chiave che rinnova è nella tabella `segreti`
+  del database, non in `secrets/`); il `-` iniziale tollera una cartella che non c'è. Il resto è in sola lettura, compreso
   `/run`: il collegamento al socket di systemd per `systemctl` funziona lo stesso (un socket non è un file che si
   scrive), e `--no-ask-password` evita gli agenti delle password.
 - `PrivateDevices=yes`: un `/dev` minimo (`/dev/null` per lo stdin di `versione` c'è); niente dischi né altri
@@ -57,5 +68,7 @@ Perché ogni riga del servizio:
   `127.0.0.1:27101` fissa (`scambio.IndirizzoSalute`): se la riga `ExecStart` cambia `-interna`, cambia anche la
   costante.
 
-Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c) e `/var/lib/gestrip/scambio` (dell'utente
-del servizio, 0700) le crea l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.
+Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c), `/var/lib/gestrip` (dell'utente del
+servizio, non scrivibile da gruppo e altri: dalla 212 l'aiutante lo controlla prima della copia e del ritorno, e
+`gestrip aggiorna` prima del backup) e `/var/lib/gestrip/scambio` (dell'utente del servizio, 0700) le crea
+l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.

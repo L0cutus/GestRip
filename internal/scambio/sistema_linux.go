@@ -22,6 +22,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/disco"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
@@ -34,6 +35,7 @@ func ambienteVero(programma string) (*ambiente, error) {
 		fileStato:           FileStato,
 		cartellaStato:       CartellaStato,
 		cartellaRichiesta:   CartellaRichiesta,
+		cartellaDati:        CartellaDati,
 		programma:           programma,
 		èRoot:               func() bool { return os.Geteuid() == 0 },
 		verifica:            pacchetto.VerificaConChiaviDelProgramma,
@@ -44,6 +46,10 @@ func ambienteVero(programma string) (*ambiente, error) {
 		registra:            aggiorna.RegistraScambio,
 		togliVersione:       aggiorna.TogliVersione,
 		versione:            versioneVera{tempo: TempoVersione},
+		copiaDB:             copiaVera{tempo: TempoCopiaDatabase},
+		spazioLibero:        disco.SpazioLibero,
+		rinominaIn:          rinominaSenzaSovrascrivereIn,
+		fsyncCartella:       fsyncDescrittore,
 		servizio:            servizioVero(),
 		salute:              saluteVera(),
 		stessoBinario:       stessoBinarioVero,
