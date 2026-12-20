@@ -35,7 +35,7 @@ func TestGiroNaturaleNonAbbassaIlMassimo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := Installa(radice, src, ris, "1.2.0", stato); err != nil {
+	if err := Installa(radice, src, ris, "1.2.0", "stabile", stato); err != nil {
 		t.Fatal(err)
 	}
 	if err := AggiornaMassimo(stato, "1.3.0"); err != nil {
@@ -113,7 +113,7 @@ func TestInstallaControllaAmmissione(t *testing.T) {
 			if c.prepara != nil {
 				c.prepara(t, radice, stato)
 			}
-			rifiutoCon(t, Installa(radice, src, ris, c.programma, stato), c.atteso)
+			rifiutoCon(t, Installa(radice, src, ris, c.programma, "stabile", stato), c.atteso)
 			if _, err := os.Lstat(filepath.Join(radice, CartellaReleases, "1.3.0")); err == nil {
 				t.Fatal("installata lo stesso")
 			}
@@ -126,10 +126,21 @@ func TestInstallaControllaAmmissione(t *testing.T) {
 		if err := os.WriteFile(stato, []byte("{"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := Installa(radice, src, ris, "1.0.0", stato); !errors.Is(err, ErrStatoIlleggibile) {
+		if err := Installa(radice, src, ris, "1.0.0", "stabile", stato); !errors.Is(err, ErrStatoIlleggibile) {
 			t.Fatal(err)
 		}
 		releasesVuota(t, radice)
+	})
+	// Il canale della macchina (slice 213): una beta su una macchina stabile no, su una beta sì.
+	t.Run("canale della macchina", func(t *testing.T) {
+		src, ris := pacchettoVerificato(t, "1.3.0-beta.1", fileDiBase)
+		radice := radiceDiProva(t)
+		stato := filepath.Join(radice, "stato.json")
+		rifiutoCon(t, Installa(radice, src, ris, "1.2.0", "stabile", stato), "la macchina è sul canale stabile")
+		releasesVuota(t, radice)
+		if err := Installa(radice, src, ris, "1.2.0", "beta", stato); err != nil {
+			t.Fatal(err)
+		}
 	})
 }
 

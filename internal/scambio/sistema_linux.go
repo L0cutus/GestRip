@@ -21,9 +21,11 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/disco"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
+	"github.com/L0cutus/gestrip/internal/versione"
 )
 
 type statoFile = unix.Stat_t
@@ -39,6 +41,7 @@ func ambienteVero(programma string) (*ambiente, error) {
 		programma:           programma,
 		èRoot:               func() bool { return os.Geteuid() == 0 },
 		verifica:            pacchetto.VerificaConChiaviDelProgramma,
+		canale:              canaleDellaMacchina,
 		installa:            aggiorna.Installa,
 		sincronizzaReleases: aggiorna.SincronizzaReleases,
 		scambia:             aggiorna.Scambia,
@@ -59,6 +62,58 @@ func ambienteVero(programma string) (*ambiente, error) {
 		fstat:               unix.Fstat,
 		gidDi:               gidDalDatabase,
 	}, nil
+}
+
+// canaleDellaMacchina è il canale degli aggiornamenti scritto nel file dell'apparecchio (percorso fisso), con il file e
+// la cartella di root (canaleDa).
+func canaleDellaMacchina() (string, error) { return canaleDa(apparecchio.PercorsoConfigurazione, 0) }
+
+// canaleDa legge il canale degli aggiornamenti dal file dell'apparecchio percorso, per l'aiutante root (slice 213,
+// D-223): come fanno sshd e sudo con i loro file, la cartella e il file devono essere dell'utente uid (root nel
+// programma) e non scrivibili da gruppo e altri, il file un file normale e non un collegamento; altrimenti rifiuto con
+// il motivo. Il file si legge poi solo nella forma (l'aiutante non avvia sidecar). Un file (o una cartella) che manca
+// vale stabile, il canale più stretto.
+func canaleDa(percorso string, uid uint32) (string, error) {
+	controlla := func(p string, cartella bool) (bool, error) {
+		fi, err := os.Lstat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		switch {
+		case fi.Mode()&os.ModeSymlink != 0:
+			return false, fmt.Errorf("%s è un link: deve essere il file (o la cartella) stesso", p)
+		case cartella && !fi.IsDir(), !cartella && !fi.Mode().IsRegular():
+			return false, fmt.Errorf("%s non è una cartella o un file normale", p)
+		case !ok:
+			return false, fmt.Errorf("%s: proprietario illeggibile", p)
+		case st.Uid != uid:
+			return false, fmt.Errorf("%s non è di root (proprietario %d): sudo chown root:root %s", p, st.Uid, p)
+		case fi.Mode().Perm()&0o022 != 0:
+			return false, fmt.Errorf("%s è scrivibile dal gruppo o dagli altri (permessi %04o): sudo chmod go-w %s", p, fi.Mode().Perm(), p)
+		}
+		return true, nil
+	}
+	for _, x := range []struct {
+		p        string
+		cartella bool
+	}{{filepath.Dir(percorso), true}, {percorso, false}} {
+		c, err := controlla(x.p, x.cartella)
+		if err != nil {
+			return "", err
+		}
+		if !c {
+			return versione.CanaleStabile, nil
+		}
+	}
+	c, err := apparecchio.LeggiCon(percorso, apparecchio.Regole{SoloForma: true})
+	if err != nil {
+		return "", err
+	}
+	return c.Canale(), nil
 }
 
 // prendiLucchetto prende il flock esclusivo su cartellaStato/lucchetto senza aspettare: un altro aiutante al lavoro

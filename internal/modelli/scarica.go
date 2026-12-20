@@ -71,6 +71,10 @@ type Scaricatore struct {
 	Inattivita time.Duration
 	// Avanzamento, se c'è, riceve i byte scritti e il totale dopo ogni blocco.
 	Avanzamento func(fatti, totale int64)
+	// SenzaRinvii rifiuta ogni rinvio (redirect), anche verso https: lo usano gli aggiornamenti da internet (slice
+	// 213), che scaricano solo dall'indirizzo scritto nell'indice firmato. Falso (i modelli): i rinvii https si
+	// seguono come sempre.
+	SenzaRinvii bool
 	// ritocca, nei test, cambia il trasporto del client di default (il certificato di httptest).
 	ritocca func(*http.Transport)
 }
@@ -425,6 +429,11 @@ func controllaRinvio(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+// nessunRinvio è il CheckRedirect di SenzaRinvii: nessun rinvio si segue.
+func nessunRinvio(req *http.Request, _ []*http.Request) error {
+	return fmt.Errorf("%w: il server rinvia a un altro indirizzo e qui non si seguono rinvii", ErrRinvio)
+}
+
 // cliente dà il client di uno Scarica (uno per chiamata, le connessioni inattive si chiudono alla
 // fine): quello dato (copiato) o uno nuovo, sempre con il controllo dei rinvii e senza un timeout
 // totale (un modello grande può volere ore; c'è Inattivita).
@@ -443,6 +452,9 @@ func (s *Scaricatore) cliente() *http.Client {
 		c.Transport = tr
 	}
 	c.CheckRedirect = controllaRinvio
+	if s.SenzaRinvii {
+		c.CheckRedirect = nessunRinvio
+	}
 	c.Timeout = 0
 	return &c
 }

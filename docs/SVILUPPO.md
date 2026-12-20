@@ -6459,6 +6459,15 @@ dal database e dal backup (`internal/apparecchio`). Righe `chiave = valore`, com
   può mostrare.
 - `backup_chiavetta = /punto/di/montaggio`: la chiavetta del backup notturno (slice 124; percorso assoluto e pulito,
   non la radice). Senza la riga il backup notturno non è configurato.
+- `aggiornamenti_canale = stabile|beta` e `aggiornamenti_indirizzo = https://host[:porta][/percorso]`: il canale e il
+  server degli aggiornamenti da internet (slice 213, sezione «Aggiornamenti da internet»). Senza il canale vale
+  `stabile`; senza l'indirizzo (nessun valore predefinito) il controllo è spento e non c'è nessuna connessione. Esempio,
+  da scrivere solo quando il server c'è:
+
+  ```
+  # aggiornamenti_canale = stabile
+  # aggiornamenti_indirizzo = https://server-degli-aggiornamenti.example/gestrip
+  ```
 - `sidecar_estrazione_modello`, `sidecar_estrazione_programma`, `sidecar_estrazione_porta`, `sidecar_estrazione_salute`
   e `modelli_cartella` (la ricetta fissa dell'estrazione, slice 203), `sidecar_trascrizione`, `sidecar_trascrizione_porta`,
   `sidecar_trascrizione_salute` (riga libera, slice 111): i sidecar dell'IA che `serve` avvia (sezioni «Sidecar
@@ -6931,9 +6940,10 @@ su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); 
   passi chi chiama. `AggiornaMassimo` alza il massimo solo con una versione più alta e con una uguale o più vecchia non
   scrive niente; `RegistraScambio(file, Scambio)` cambia solo l'esito dell'ultimo scambio. Senza lucchetto (l'aiutante
   gira una volta alla volta).
-- **`Ammissibile(programma, massimo, manifest)`**: versioni valide (programma `sviluppo` rifiutato) e canale del
-  manifest coerente con la sua versione; poi il canale: finché la 213 non porta il canale della macchina, un programma
-  stabile accetta solo pacchetti stabili, un programma beta entrambi; poi il pacchetto deve essere strettamente più
+- **`Ammissibile(programma, massimo, canale, manifest)`**: canale della macchina valido, versioni valide (programma
+  `sviluppo` rifiutato) e canale del manifest coerente con la sua versione; poi il canale **della macchina** (dalla 213,
+  `aggiornamenti_canale` del file dell'apparecchio, al posto della regola provvisoria della 211a che guardava il canale
+  del programma): una macchina stabile accetta solo pacchetti stabili, una beta tutti; poi il pacchetto deve essere strettamente più
   nuovo del programma e del massimo mai installato (così una versione tolta con il ritorno non si reinstalla: serve
   una versione nuova); infine `bin/gestrip` con `eseguibile: true`.
 - **`FuoriOrario(adesso, Regola)`**: funzione pura, l'orario arriva da fuori. `Regola` ha i giorni d'apertura
@@ -7137,7 +7147,7 @@ voce OPS-22 in parte (la prova vera è della 217).
   backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
   65 minuti. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.»; «Aggiornamento
   riuscito: GestRip ora è alla versione …». (Dalla 212: «… al più 110 minuti …».)
-- **Fuori:** ritorno automatico (212), canale e download (213), torna-indietro (214), procedura guidata (215), systemd
+- **Fuori:** ritorno automatico (212), canale e download (213: fatti, sezione «Aggiornamenti da internet»), torna-indietro (214), procedura guidata (215), systemd
   e blackout veri (217), utente di sistema, unità e `TimeoutStartSec` (T5.4), pagina di blocco nel browser, fasce
   diverse per giorno.
 - **Test:** `cmd/gestrip/aggiorna_linux_test.go` (giro riuscito con la nuova che parte durante l'attesa, esiti
@@ -7275,6 +7285,136 @@ messi da parte con una rinomina, mai cancellati.
   `cmd/gestrip/copia_ritorno_linux_test.go` (sottocomando e rifiuti); `aggiorna_linux_test.go` (eccezione: tutte le
   combinazioni per la vecchia e la nuova, `serve` vero per la vecchia; aggiorna con i nuovi esiti); `scambio_test.go`
   (percorso del database e attesa sopra il tetto dell'aiutante).
+
+## Aggiornamenti da internet (slice 213, D-223)
+
+GestRip controlla una volta al giorno se sul server c'è una versione nuova, la scarica, la verifica e lo dice al
+titolare con un banner; **non la installa** (D-202: l'installazione resta `gestrip aggiorna` dalla console; il pulsante
+«Aggiorna stanotte», la prenotazione e l'esecuzione notturna sono la 213b). Codice in `internal/aggiornamenti`, il
+lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
+
+- **Chiavi di `apparecchio.conf`** (sezione «Configurazione della macchina»): `aggiornamenti_canale` (`stabile` o
+  `beta`, predefinito `stabile`; un altro valore, anche `Beta`, ferma la lettura con un messaggio che dice i due
+  ammessi) e `aggiornamenti_indirizzo` (`apparecchio.ControllaIndirizzoAggiornamenti`: solo `https`, un host o un IP,
+  porta facoltativa, percorso facoltativo fatto di pezzi `[A-Za-z0-9_-][A-Za-z0-9._-]*`, niente utente, `?`, `#`, `%`
+  o `\`; la barra finale si toglie). **Nessun indirizzo predefinito**: vuoto vuol dire controllo spento, nessun lavoro e
+  nessuna connessione. Sono proprietà della macchina: fuori dal database e dal backup.
+- **Il canale della macchina vale per tutte le installazioni** (`aggiorna.Ammissibile`, sezione 211a): `gestrip
+  aggiorna` da chiavetta lo legge dal file dell'apparecchio prima dell'ammissione; l'aiutante della 211b lo rilegge da
+  root dal percorso fisso (`scambio.canaleDa`: come sshd e sudo, `/etc/gestrip` e `apparecchio.conf` devono essere di
+  root, non scrivibili da gruppo e altri, il file un file normale e non un link; poi `apparecchio.LeggiCon` nella sola
+  forma; file o cartella che mancano = stabile; file rifiutato o illeggibile = «fallito» prima di copiare, con il
+  motivo, senza fidarsi della richiesta). **Limite:** `gestrip aggiorna -config X` legge il canale da X, l'aiutante
+  sempre da `/etc/gestrip/apparecchio.conf`: se i due dicono cose diverse vince il più stretto, perché l'aiutante rifà
+  l'ammissione (verso prudente, «fallito» dopo il backup). I download della 213 lo usano per l'indice e per
+  l'ammissione. Il canale del programma non conta più: un programma beta su una macchina tornata stabile aspetta la
+  stabile.
+- **Indice per canale** sul server: `<indirizzo>/<canale>/indice.json` e `indice.json.minisig`, firmato con le stesse
+  chiavi dei pacchetti (`pacchetto.VerificaFirmaConChiaviDelProgramma`: Ed25519 prehashed, forma canonica, key id
+  noto; con le chiavi vuote fino alla D-201 ogni indice si rifiuta). Formato 1, JSON stretto come il manifest (un solo
+  oggetto, tutti i campi, nessuno sconosciuto o ripetuto):
+
+  ```
+  {"formato":1,"canale":"stabile","versione":"1.3.0","pacchetto":"gestrip-1.3.0.tar",
+   "dimensione":48234496,"sha256":"<64 cifre esadecimali minuscole>"}
+  ```
+
+  Commento fidato **vincolante** `gestrip-indice <canale> <versione>` (diverso da quello del manifest: la firma di un
+  manifest non vale come indice). Controlli, in quest'ordine: firma sui byte letti, JSON, formato, `canale` uguale a
+  quello del percorso (cioè della macchina), versione valida, commento fidato, nessuna beta nell'indice del canale
+  stabile (l'indice del canale beta può indicare anche una stabile), `pacchetto` esattamente `gestrip-<versione>.tar`,
+  `dimensione` da 1 byte a `MassimoPacchetto` (2 GiB), `sha256`. Tetti: indice e firma al più 4 KiB ciascuno
+  (`Content-Length` più grande o corpo più lungo: rifiuto), 30 s per richiesta.
+- **Niente indietro pilotato dal server:** una versione non strettamente più nuova del programma, del massimo mai
+  installato (`aggiorna.MassimoInstallato` sullo stato dell'aiutante) o di quella già pronta si ignora senza
+  scaricare. **Versione ritirata:** se l'indice indica una versione più vecchia di quella pronta, la pronta si toglie
+  (cartella e banner), con una riga `updates.withdrawn` nell'audit (una per versione) e una nel registro; poi la
+  versione dell'indice si scarica se è ancora più nuova di programma e massimo. Con la stessa versione non cambia
+  niente.
+- **Rinvii:** **nessun rinvio si segue**, né per l'indice né per il pacchetto, nemmeno verso lo stesso host in https
+  (scelta più prudente della sola regola «mai verso http»: il pacchetto si scarica solo dall'indirizzo che dice la
+  configurazione più il nome dell'indice firmato). Per lo scaricatore dei modelli c'è l'opzione nuova
+  `modelli.Scaricatore.SenzaRinvii`; i modelli continuano a seguire i rinvii https come prima.
+- **Contenitore:** un **tar semplice** della cartella del pacchetto (quella che `tools/pacchetto crea` produce e
+  `gestrip aggiorna` accetta: `manifest.json`, la firma e i file), senza compressione: niente bombe di decompressione,
+  i byte estratti non superano il tar, che ha già la SHA-256 dell'indice. Estrazione (`estraiTar`, solo libreria
+  standard, dentro un `os.Root`): solo cartelle e file normali (collegamenti simbolici o fisici, dispositivi, FIFO e
+  ogni altro tipo: rifiuto), percorsi relativi e puliti (niente `/` iniziale, `..`, `./`, `//`, `\`, controllo, UTF-8
+  non valido, tetti di lunghezza della 208), ogni nome una volta, al più 10002 voci, ogni file al più 4 GiB e tutti al
+  più la dimensione del tar; file nuovi (`O_EXCL`) 0600, 0700 se nel tar hanno un bit x, cartelle 0700. Poi la verifica
+  completa di `gestrip aggiorna` (`pacchetto.Verifica` con inventario esatto e impronte, versione uguale a quella
+  dell'indice, `Ammissibile` con il canale della macchina). **Requisito per lo strumento che preparerà il tar (per la
+  217):** voci con i nomi relativi senza `./` davanti (`bin/gestrip`, non `./bin/gestrip`, e niente voce `.`) e senza
+  intestazioni pax globali: `git archive` (che ne scrive una) e `tar -C dir .` (che scrive `./…`) così come sono non
+  vanno bene; per esempio `tar -C dir -cf p.tar --format=ustar $(cd dir && ls -A)` o `archive/tar` in Go.
+- **Cartella dei download:** `<cartella del database>/aggiornamenti`, in negozio `/var/lib/gestrip/aggiornamenti`
+  (utente del servizio, 0700, controllata come la cartella dei modelli: cartella vera, dell'utente del processo, non
+  scrivibile da gruppo e altri; flock sulla cartella per tutto il controllo). Dentro: `scaricamento/` (la cartella
+  dello scaricatore dei modelli: `gestrip-<v>.tar.parziale` mentre scarica) e `<versione>/`, **il pacchetto pronto**,
+  che si passa così com'è a `gestrip aggiorna`. Si tiene **solo l'ultima versione valida**: una nuova pronta toglie la
+  vecchia; una versione installata intanto (massimo salito) si toglie al controllo dopo; le temporanee
+  `.estrazione-<v>-<casuale>` e i tar si tolgono sempre. Un download **non valido** (SHA-256 sbagliata, risposta che
+  non torna, pacchetto rifiutato) si cancella; uno **interrotto** (rete caduta, server giù, stop di `serve`) lascia il
+  `.parziale` e il controllo dopo riprende con `Range`.
+- **Lucchetto della cartella dei download** (`aggiornamenti.BloccaCartella`, flock sulla cartella, senza aspettare): lo
+  tiene il controllo per tutto il giro, e `gestrip aggiorna` quando la sorgente sta sotto quella cartella (percorsi
+  risolti dai link), preso prima della verifica e tenuto fino alla fine, attesa dell'esito compresa (come gli altri
+  suoi lucchetti; occupato: rifiuto «la cartella dei download … è in uso», niente toccato). Con il lucchetto occupato
+  il controllo salta il giro senza richieste né pulizie e riprova al tentativo dopo. **La 213b userà lo stesso
+  lucchetto** per la prenotazione e l'installazione notturna. L'aiutante root non lo prende (la sua copia misurata in
+  `releases/` è già al sicuro dalla pulizia).
+- **Spazio:** prima di scaricare lo scaricatore vuole libera la parte che manca più il margine, e il margine qui è il
+  tar intero più `aggiorna.MargineSpazio` (64 MiB, quello della 212), perché poi il tar si estrae accanto; prima
+  dell'estrazione si ricontrolla (tar più 64 MiB). Disco pieno: nessuna richiesta del pacchetto, niente resta.
+- **Quando:** un lavoro in sottofondo di `serve` (come il backup notturno, non il pianificatore della 094: quello ha i
+  tre lavori del negozio nel CHECK di `esecuzioni_lavori` e i canali della D-16, che qui non c'entrano). All'avvio
+  `Riprendi` (nessuna connessione): la versione già scaricata più alta (solo cartelle vere: una voce collegamento si
+  toglie, il link e non quello a cui punta), se ancora più nuova di programma e massimo, si riverifica per intero e
+  torna pronta, il resto si toglie. Poi un giro al minuto; il controllo è dovuto una volta al giorno dal **minuto
+  della macchina** in poi e **solo fra le 07:00 e le 19:59** (ora di Roma, tutti i giorni). Un rifiuto (indice o
+  pacchetto non validi, rinvio, impronta o lunghezza che non tornano: `controlloChiuso`) chiude il giorno; solo rete,
+  server giù, disco e cartella occupata si ritentano, al più 3 volte al giorno a 30 minuti di distanza, e un tentativo
+  che cadrebbe dopo le 19:59 salta al giorno dopo. Lo stato sta in memoria: dopo un riavvio di `serve` nella fascia e
+  passato il minuto si controlla di nuovo (una richiesta in più); un riavvio fuori fascia (per esempio alle 23:00 o
+  alle 06:00) aspetta il minuto del giorno, quindi mai dentro la finestra d'installazione della D-215. Non parte
+  senza `aggiornamenti_indirizzo`, con il programma di sviluppo, **senza chiavi fidate nel programma** (oggi, fino
+  alla D-201: nessuna richiesta, una riga Info «controllo spento: nessuna chiave di firma»), con
+  `-senza-lavori-automatici` (sviluppo e banco) e nella copia isolata. Lo stop di `serve` ferma richieste e download (contesto dei lavori); `serve` aspetta il lavoro.
+- **Minuto della macchina** (`MinutoDellaMacchina`): HMAC-SHA256 con chiave l'identificativo della macchina su
+  un'etichetta fissa, ridotto alla fascia **07:00–19:59** (ora di Roma). L'identificativo è uno che l'installazione ha
+  già: `/etc/machine-id` (systemd, creato con il sistema), poi `/var/lib/dbus/machine-id`, poi il nome della macchina;
+  senza niente, le 13:00. Niente di nuovo da scrivere o da mostrare; l'HMAC non lascia risalire al `machine-id` (come
+  gli id per applicazione di systemd). Stessa macchina, stesso minuto; le macchine dei colleghi sparse sulla fascia.
+  La fascia sta fuori dalla finestra d'installazione della D-215 (21:00–06:30 nei giorni d'apertura): la versione è
+  già scaricata quando la finestra si apre. Nei giorni di chiusura il minuto resta quello.
+- **Avviso:** banner solo per il titolare, sulle pagine interne dove c'è quello dei backup (non su Backup e firma),
+  sul modello di `AllarmeBackup`, in HTML semplice (si vede senza JavaScript): «⬆ C'è un aggiornamento di GestRip — La
+  versione 1.3.0 (canale stabile) è già scaricata e controllata. Per installarla chiama il tecnico.» (`id="update-ready"`;
+  il canale è quello della versione). Legge la versione pronta in memoria, mai il disco. Nell'audit una riga
+  `updates.ready` (attore `scheduler`, risorsa `update`, id la versione, dati versione e canale) **una volta per
+  versione**: prima di scriverla si guarda se l'audit ne ha già una (vale anche dopo un riavvio). Nessun Telegram né
+  email (risposta S2: solo banner per ora).
+- **Registro del server:** esito di ogni controllo; il motivo di un rifiuto per intero (contiene al più l'indirizzo
+  del server e le versioni, niente dati del negozio).
+- **Test:** `internal/aggiornamenti` con chiave finta in memoria e server finto `httptest` TLS (indice e pacchetto
+  validi → pronto e un annuncio; firma sbagliata di indice e pacchetto; commento fidato sbagliato; canale dell'indice
+  diverso dal percorso; macchina stabile con una beta; versione vecchia o uguale a programma e massimo; indice e firma
+  oltre il tetto; pacchetto oltre il tetto e server che manda più byte; disco pieno con l'aggancio dello spazio;
+  download interrotto e ripreso con `Range`; SHA-256 sbagliata; rinvio di indice e pacchetto; indirizzo vuoto senza
+  richieste; nessuna richiesta senza chiavi; cartella sotto lucchetto; versione ritirata; http rifiutato; pulizia delle versioni vecchie e dei download falliti; `Riprendi`; cartella non sicura;
+  estrazione con i casi cattivi; minuto stabile e sparso; turni del giorno; annuncio una volta per versione su un
+  database vero); `internal/apparecchio` (chiavi nuove), `internal/aggiorna` e `internal/scambio` (canale della
+  macchina; `canaleDa` vero con proprietario, permessi e link di file e cartella), `cmd/gestrip` (`gestrip aggiorna`
+  con il canale e con il lucchetto dei download tenuto fino all'esito o occupato; il controllo di `serve` spento senza
+  indirizzo, in sviluppo o senza chiavi), `internal/web` (banner per ruolo e canale).
+- **Fuori:** pulsante «Aggiorna stanotte», prenotazione ed esecuzione notturna (213b); pagina «Aggiornamenti» con
+  versione, canale ed esito (216); chiave vera (D-201); indirizzo vero del server (S1); lo strumento che prepara tar,
+  indice e firma dell'indice per il server (`tools/pacchetto` oggi fa solo la cartella: in lista); Telegram/email.
+- **In lista:** un indice vecchio rigiocato dal server (o da chi sta in mezzo con un certificato valido) può nascondere
+  gli aggiornamenti: l'indice non ha una data e il programma non ricorda l'ultimo visto (limite accettato nella D-223);
+  il firewall della T5.4 deve lasciare uscire `serve` verso il server degli aggiornamenti (https, porta
+  dell'indirizzo); una versione scaricata resta su disco se poi l'indirizzo si toglie dal file (il lavoro non parte
+  più e non la pulisce).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

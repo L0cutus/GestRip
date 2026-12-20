@@ -118,6 +118,10 @@ func VerificaConChiaviDelProgramma(cartella, corrente string) (Risultato, error)
 	return Verifica(cartella, copiaChiaviDelProgramma(), corrente)
 }
 
+// CiSonoChiaviDelProgramma dice se il programma ha almeno una chiave fidata (fino alla D-201 no: allora il controllo
+// degli aggiornamenti da internet non parte, slice 213).
+func CiSonoChiaviDelProgramma() bool { return len(chiaviFidate) > 0 }
+
 // copiaChiaviDelProgramma è una copia di chiaviFidate.
 func copiaChiaviDelProgramma() []minisign.PublicKey { return copiaChiavi(chiaviFidate) }
 
@@ -153,7 +157,7 @@ func verificaDa(apri func() (cartellaPacchetto, func(), error), chiavi []minisig
 
 var errNessunaChiave = &Rifiuto{Messaggio: "nessuna chiave di firma nel programma: aggiornamenti disattivati"}
 
-const firmaNonValida = "firma non valida: manifest.json o la sua firma sono stati cambiati"
+const firmaNonValida = "firma non valida: %s o la sua firma sono stati cambiati"
 
 // verifica fa i controlli nell'ordine del commento del pacchetto, sulla cartella data.
 func verifica(c cartellaPacchetto, chiavi []minisign.PublicKey, corrente versione.V) (Risultato, error) {
@@ -167,7 +171,7 @@ func verifica(c cartellaPacchetto, chiavi []minisign.PublicKey, corrente version
 	if err != nil {
 		return Risultato{}, err
 	}
-	firma, err := controllaFirma(byteMan, byteFirma, chiavi)
+	firma, err := controllaFirma(byteMan, byteFirma, chiavi, NomeManifest)
 	if err != nil {
 		return Risultato{}, err
 	}
@@ -219,16 +223,37 @@ func leggiFisso(c cartellaPacchetto, nome string, limite int64) ([]byte, error) 
 	return nil, rifiuta("non riesco a leggere %s nella cartella del pacchetto", nome)
 }
 
+// VerificaFirma controlla la firma minisign di un altro file firmato con le chiavi dei pacchetti (l'indice degli
+// aggiornamenti da internet, slice 213) con le stesse regole del manifest: solo Ed25519 prehashed, forma canonica,
+// key id di una delle chiavi date. Dà il commento fidato, che chi chiama deve confrontare con il contenuto (per il
+// manifest lo fa verifica). nome è il file firmato, per i messaggi (la firma è nome+".minisig"). Ogni rifiuto è un
+// *Rifiuto; senza chiavi si rifiuta tutto. Vincolo: il programma usa SOLO VerificaFirmaConChiaviDelProgramma.
+func VerificaFirma(dati, firma []byte, chiavi []minisign.PublicKey, nome string) (string, error) {
+	if len(chiavi) == 0 {
+		return "", errNessunaChiave
+	}
+	s, err := controllaFirma(dati, firma, chiavi, nome)
+	if err != nil {
+		return "", err
+	}
+	return s.TrustedComment, nil
+}
+
+// VerificaFirmaConChiaviDelProgramma è VerificaFirma con le chiavi del programma (una copia).
+func VerificaFirmaConChiaviDelProgramma(dati, firma []byte, nome string) (string, error) {
+	return VerificaFirma(dati, firma, copiaChiaviDelProgramma(), nome)
+}
+
 // controllaFirma accetta solo una firma minisign Ed25519 prehashed, scritta nella forma canonica, fatta da una delle
-// chiavi date sui byte del manifest.
-func controllaFirma(byteMan, byteFirma []byte, chiavi []minisign.PublicKey) (minisign.Signature, error) {
+// chiavi date sui byte del file nome (manifest.json per i pacchetti).
+func controllaFirma(byteMan, byteFirma []byte, chiavi []minisign.PublicKey, nome string) (minisign.Signature, error) {
 	var s minisign.Signature
 	if err := s.UnmarshalText(byteFirma); err != nil {
-		return s, rifiuta("%s non è una firma minisign nella forma attesa", NomeFirma)
+		return s, rifiuta("%s.minisig non è una firma minisign nella forma attesa", nome)
 	}
 	// Byte per byte la forma che scrive minisign: niente \r, righe spezzate o righe in più che il parser tollera.
 	if canonica, err := s.MarshalText(); err != nil || !bytes.Equal(canonica, byteFirma) {
-		return s, rifiuta("%s non è una firma minisign nella forma attesa", NomeFirma)
+		return s, rifiuta("%s.minisig non è una firma minisign nella forma attesa", nome)
 	}
 	switch s.Algorithm {
 	case minisign.HashEdDSA:
@@ -249,7 +274,7 @@ func controllaFirma(byteMan, byteFirma []byte, chiavi []minisign.PublicKey) (min
 		}
 	}
 	if conosciuta {
-		return s, rifiuta(firmaNonValida)
+		return s, rifiuta(firmaNonValida, nome)
 	}
 	return s, rifiuta("firma fatta con una chiave che il programma non conosce (key id %016X)", s.KeyID)
 }

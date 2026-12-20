@@ -414,14 +414,21 @@ func TestAggiornaRifiutiPrimaDelGiornale(t *testing.T) {
 			}
 			return nil
 		}, "più alta già installata"},
-		{"programma stabile e pacchetto beta", func(t *testing.T, p *provaAggiorna) func() {
+		// Il canale della macchina (slice 213): senza la riga vale stabile, e una beta non passa.
+		{"macchina stabile e pacchetto beta", func(t *testing.T, p *provaAggiorna) func() {
 			var pub minisign.PublicKey
 			p.pacchetto, pub = pacchettoFinto(t, "1.5.0-beta.1", "beta")
 			p.a.verifica = func(c, corrente string) (pacchetto.Risultato, error) {
 				return pacchetto.Verifica(c, []minisign.PublicKey{pub}, corrente)
 			}
 			return nil
-		}, "beta"},
+		}, "la macchina è sul canale stabile"},
+		{"canale della macchina sconosciuto", func(t *testing.T, p *provaAggiorna) func() {
+			if err := os.WriteFile(p.config, []byte("backup_chiavetta = /mnt/chiavetta-inventata\naggiornamenti_canale = nightly\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return nil
+		}, "aggiornamenti_canale"},
 		{"chiavi del programma vuote", func(t *testing.T, p *provaAggiorna) func() {
 			p.a.verifica = pacchetto.VerificaConChiaviDelProgramma
 			return nil

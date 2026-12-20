@@ -148,8 +148,11 @@ type ambiente struct {
 	èRoot    func() bool
 	verifica func(cartella, corrente string) (pacchetto.Risultato, error)
 	// dopoVerifica si chiama fra la verifica e la copia (nil nel programma).
-	dopoVerifica        func()
-	installa            func(radice, sorgente string, r pacchetto.Risultato, programma, fileStato string) error
+	dopoVerifica func()
+	// canale è il canale degli aggiornamenti della macchina, riletto da root dal file dell'apparecchio (slice 213,
+	// D-223: l'ammissione si rifà senza fidarsi di chi ha scritto la richiesta).
+	canale              func() (string, error)
+	installa            func(radice, sorgente string, r pacchetto.Risultato, programma, canale, fileStato string) error
 	sincronizzaReleases func(radice string) error
 	scambia             func(radice, v string) error
 	aggiornaMassimo     func(file, v string) error

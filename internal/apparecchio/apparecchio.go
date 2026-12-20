@@ -23,6 +23,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/sidecar"
+	"github.com/L0cutus/gestrip/internal/versione"
 )
 
 // PercorsoConfigurazione è il file di configurazione dell'apparecchio.
@@ -37,6 +38,9 @@ const (
 	chiaveIndirizzoPubblico = "indirizzo_pubblico"
 	chiaveChiavettaBackup   = "backup_chiavetta"
 	chiaveCartellaModelli   = "modelli_cartella"
+	// Aggiornamenti da internet (slice 213, D-223).
+	chiaveCanaleAggiornamenti    = "aggiornamenti_canale"
+	chiaveIndirizzoAggiornamenti = "aggiornamenti_indirizzo"
 )
 
 // Famiglie dei sidecar dell'IA (PIANO §1.8, slice 111). L'estrazione ha la ricetta fissa (slice 203, D-206): il nome
@@ -110,6 +114,25 @@ type Configurazione struct {
 	//
 	//	backup_chiavetta = /media/gestrip-backup
 	ChiavettaBackup string
+	// CanaleAggiornamenti è la riga aggiornamenti_canale (slice 213, D-223): «stabile» o «beta», "" se manca (allora
+	// vale stabile: lo dice Canale). Una proprietà della macchina, come la chiavetta: non viaggia con il backup.
+	//
+	//	aggiornamenti_canale = stabile
+	CanaleAggiornamenti string
+	// IndirizzoAggiornamenti è la riga aggiornamenti_indirizzo: la radice https del server degli aggiornamenti, senza
+	// barra finale (l'indice di un canale sta in <indirizzo>/<canale>/indice.json). Nessun valore predefinito: vuoto
+	// vuol dire controllo spento e nessuna connessione.
+	//
+	//	aggiornamenti_indirizzo = https://host[:porta][/percorso]
+	IndirizzoAggiornamenti string
+}
+
+// Canale è il canale degli aggiornamenti della macchina: quello della riga aggiornamenti_canale, stabile se manca.
+func (c Configurazione) Canale() string {
+	if c.CanaleAggiornamenti == "" {
+		return versione.CanaleStabile
+	}
+	return c.CanaleAggiornamenti
 }
 
 // Leggi legge il file di configurazione: righe «chiave = valore», righe vuote e commenti con #.
@@ -188,6 +211,18 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 					"senza barra finale, non la radice", percorso, n, k)
 			}
 			c.CartellaModelli = v
+		case chiaveCanaleAggiornamenti:
+			if v != versione.CanaleStabile && v != versione.CanaleBeta {
+				return Configurazione{}, fmt.Errorf("%s, riga %d: %s vuole «%s» o «%s», non %q", percorso, n, k,
+					versione.CanaleStabile, versione.CanaleBeta, v)
+			}
+			c.CanaleAggiornamenti = v
+		case chiaveIndirizzoAggiornamenti:
+			s, err := ControllaIndirizzoAggiornamenti(v)
+			if err != nil {
+				return Configurazione{}, fmt.Errorf("%s, riga %d: %w", percorso, n, err)
+			}
+			c.IndirizzoAggiornamenti = s
 		default:
 			f, campo, ok := chiaveSidecar(k)
 			if !ok {
@@ -445,6 +480,36 @@ var reNomeHost = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([
 // senza barra finale e senza la porta 443, come lo standalone. Dove punti lo decide il titolare,
 // che configura l'apparecchio.
 func ControllaIndirizzo(s string) (string, error) { return controlla(s, "interna") }
+
+// reSegmentoAggiornamenti è un pezzo del percorso dell'indirizzo degli aggiornamenti: niente «.» o «..», niente
+// codifiche %, niente caratteri che cambiano senso in un URL.
+var reSegmentoAggiornamenti = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$`)
+
+// ControllaIndirizzoAggiornamenti controlla la radice del server degli aggiornamenti (slice 213): https, un host (nome
+// o IP), la porta facoltativa, un percorso facoltativo di pezzi semplici; niente utente, domanda o frammento. Dà
+// l'indirizzo senza barra finale.
+func ControllaIndirizzoAggiornamenti(s string) (string, error) {
+	sbagliato := errors.New("aggiornamenti_indirizzo deve essere https://host[:porta][/percorso], senza utente, «?» o «#»")
+	s = strings.TrimSuffix(s, "/")
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		u.RawPath != "" || strings.ContainsAny(s, "?#%\\") {
+		return "", sbagliato
+	}
+	radice, err := controlla("https://"+u.Host, "degli aggiornamenti")
+	if err != nil {
+		return "", sbagliato
+	}
+	if u.Path == "" {
+		return radice, nil
+	}
+	for _, pezzo := range strings.Split(strings.TrimPrefix(u.Path, "/"), "/") {
+		if !reSegmentoAggiornamenti.MatchString(pezzo) {
+			return "", sbagliato
+		}
+	}
+	return radice + u.Path, nil
+}
 
 // controlla è ControllaIndirizzo per una faccia: l'errore la nomina.
 func controlla(s, faccia string) (string, error) {

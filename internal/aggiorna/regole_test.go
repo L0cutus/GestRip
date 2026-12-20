@@ -22,44 +22,53 @@ func manifestCon(ver string, file ...pacchetto.VoceFile) pacchetto.Manifest {
 
 func TestAmmissibile(t *testing.T) {
 	casi := []struct {
-		programma, massimo, pacchetto, atteso string // atteso "" = ammesso
+		canale, programma, massimo, pacchetto, atteso string // atteso "" = ammesso
 	}{
-		// Stabile → stabile.
-		{"1.2.0", "", "1.3.0", ""},
-		{"1.2.0", "1.2.0", "1.3.0", ""},
-		{"1.2.0", "1.2.9", "1.3.0", ""},
-		{"1.2.0", "", "1.2.0", "il programma è già questa versione (1.2.0)"},
-		{"1.2.0", "", "1.1.0", "il pacchetto 1.1.0 è più vecchio del programma 1.2.0"},
-		{"1.2.0", "1.3.0", "1.3.0", "il pacchetto 1.3.0 non è più nuovo della versione più alta già installata (1.3.0)"},
-		{"1.2.0", "1.4.0", "1.3.0", "il pacchetto 1.3.0 non è più nuovo della versione più alta già installata (1.4.0)"},
-		{"1.2.0", "1.3.0-beta.2", "1.3.0", ""},
-		// Stabile → beta: mai, finché la 213 non porta il canale della macchina.
-		{"1.2.0", "", "1.3.0-beta.1", "il programma è sul canale stabile: il pacchetto 1.3.0-beta.1 è una beta e non si installa"},
-		{"1.2.0", "1.4.0", "1.3.0-beta.1", "il programma è sul canale stabile"},
-		// Beta → beta e beta → stabile.
-		{"1.3.0-beta.1", "", "1.3.0-beta.2", ""},
-		{"1.3.0-beta.1", "", "1.3.0", ""},
-		{"1.3.0-beta.1", "1.3.0-beta.1", "1.3.0-beta.2", ""},
-		{"1.3.0-beta.2", "", "1.3.0-beta.2", "il programma è già questa versione (1.3.0-beta.2)"},
-		{"1.3.0-beta.2", "", "1.3.0-beta.1", "più vecchio del programma"},
-		{"1.3.0-beta.1", "1.3.0-beta.5", "1.3.0-beta.3", "non è più nuovo della versione più alta già installata (1.3.0-beta.5)"},
-		{"1.3.0-beta.1", "1.3.0", "1.3.0", "non è più nuovo della versione più alta già installata (1.3.0)"},
+		// Macchina stabile: solo pacchetti stabili.
+		{"stabile", "1.2.0", "", "1.3.0", ""},
+		{"stabile", "1.2.0", "1.2.0", "1.3.0", ""},
+		{"stabile", "1.2.0", "1.2.9", "1.3.0", ""},
+		{"stabile", "1.2.0", "", "1.2.0", "il programma è già questa versione (1.2.0)"},
+		{"stabile", "1.2.0", "", "1.1.0", "il pacchetto 1.1.0 è più vecchio del programma 1.2.0"},
+		{"stabile", "1.2.0", "1.3.0", "1.3.0", "il pacchetto 1.3.0 non è più nuovo della versione più alta già installata (1.3.0)"},
+		{"stabile", "1.2.0", "1.4.0", "1.3.0", "il pacchetto 1.3.0 non è più nuovo della versione più alta già installata (1.4.0)"},
+		{"stabile", "1.2.0", "1.3.0-beta.2", "1.3.0", ""},
+		{"stabile", "1.2.0", "", "1.3.0-beta.1", "la macchina è sul canale stabile: il pacchetto 1.3.0-beta.1 è una beta e non si installa"},
+		{"stabile", "1.2.0", "1.4.0", "1.3.0-beta.1", "la macchina è sul canale stabile"},
+		// Un programma beta su una macchina tornata stabile: solo la stabile.
+		{"stabile", "1.3.0-beta.1", "", "1.3.0-beta.2", "la macchina è sul canale stabile"},
+		{"stabile", "1.3.0-beta.1", "", "1.3.0", ""},
+		// Macchina beta: beta e stabili, anche da un programma stabile.
+		{"beta", "1.2.0", "", "1.3.0-beta.1", ""},
+		{"beta", "1.2.0", "", "1.3.0", ""},
+		{"beta", "1.3.0-beta.1", "", "1.3.0-beta.2", ""},
+		{"beta", "1.3.0-beta.1", "", "1.3.0", ""},
+		{"beta", "1.3.0-beta.1", "1.3.0-beta.1", "1.3.0-beta.2", ""},
+		{"beta", "1.3.0-beta.2", "", "1.3.0-beta.2", "il programma è già questa versione (1.3.0-beta.2)"},
+		{"beta", "1.3.0-beta.2", "", "1.3.0-beta.1", "più vecchio del programma"},
+		{"beta", "1.3.0-beta.1", "1.3.0-beta.5", "1.3.0-beta.3", "non è più nuovo della versione più alta già installata (1.3.0-beta.5)"},
+		{"beta", "1.3.0-beta.1", "1.3.0", "1.3.0", "non è più nuovo della versione più alta già installata (1.3.0)"},
+		{"beta", "1.3.0", "", "1.3.0-beta.9", "più vecchio del programma"},
+		// Canale della macchina sconosciuto: niente aggiornamenti.
+		{"", "1.2.0", "", "1.3.0", "il canale della macchina «» non è valido"},
+		{"nightly", "1.2.0", "", "1.3.0", "il canale della macchina «nightly» non è valido"},
 		// Programma e massimo non validi.
-		{"sviluppo", "", "1.3.0", "programma di sviluppo: niente aggiornamenti"},
-		{"1.2", "", "1.3.0", "la versione del programma «1.2» non è valida"},
-		{"1.2.0", "boh", "1.3.0", "la versione più alta già installata «boh» non è valida"},
-		{"1.2.0", "", "1.3", "la versione del pacchetto «1.3» non è valida"},
+		{"stabile", "sviluppo", "", "1.3.0", "programma di sviluppo: niente aggiornamenti"},
+		{"stabile", "1.2", "", "1.3.0", "la versione del programma «1.2» non è valida"},
+		{"stabile", "1.2.0", "boh", "1.3.0", "la versione più alta già installata «boh» non è valida"},
+		{"stabile", "1.2.0", "", "1.3", "la versione del pacchetto «1.3» non è valida"},
 	}
 	for _, c := range casi {
-		err := Ammissibile(c.programma, c.massimo, manifestCon(c.pacchetto))
+		err := Ammissibile(c.programma, c.massimo, c.canale, manifestCon(c.pacchetto))
+		chi := c.canale + ":" + c.programma + "/" + c.massimo + "/" + c.pacchetto
 		if c.atteso == "" {
 			if err != nil {
-				t.Errorf("%s/%s/%s: rifiutato: %v", c.programma, c.massimo, c.pacchetto, err)
+				t.Errorf("%s: rifiutato: %v", chi, err)
 			}
 			continue
 		}
 		if err == nil {
-			t.Errorf("%s/%s/%s: ammesso, atteso %q", c.programma, c.massimo, c.pacchetto, c.atteso)
+			t.Errorf("%s: ammesso, atteso %q", chi, c.atteso)
 			continue
 		}
 		rifiutoCon(t, err, c.atteso)
@@ -69,7 +78,7 @@ func TestAmmissibile(t *testing.T) {
 func TestAmmissibileCanaleDelManifest(t *testing.T) {
 	m := manifestCon("1.3.0")
 	m.Canale = "beta"
-	rifiutoCon(t, Ammissibile("1.3.0-beta.1", "", m), "il canale del manifest «beta» non corrisponde alla versione 1.3.0")
+	rifiutoCon(t, Ammissibile("1.3.0-beta.1", "", "beta", m), "il canale del manifest «beta» non corrisponde alla versione 1.3.0")
 }
 
 func TestAmmissibileServeGestrip(t *testing.T) {
@@ -80,7 +89,7 @@ func TestAmmissibileServeGestrip(t *testing.T) {
 	}
 	for nome, file := range casi {
 		t.Run(nome, func(t *testing.T) {
-			rifiutoCon(t, Ammissibile("1.2.0", "", manifestCon("1.3.0", file...)),
+			rifiutoCon(t, Ammissibile("1.2.0", "", "stabile", manifestCon("1.3.0", file...)),
 				"il pacchetto non contiene il programma bin/gestrip eseguibile")
 		})
 	}

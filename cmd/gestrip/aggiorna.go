@@ -339,6 +339,13 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return err
 	}
+	// Una versione scaricata da internet (slice 213): il lucchetto della cartella dei download, tenuto fino alla fine
+	// (attesa dell'esito compresa), così il lavoro dei download non la pulisce mentre la si verifica e installa.
+	if ld, err := bloccaSeDownload(sorgente, cartellaDownload(filepath.Dir(a.db))); err != nil {
+		return err
+	} else if ld != nil {
+		defer func() { _ = ld.Close() }() // solo il lucchetto
+	}
 	r, err := a.verifica(sorgente, a.programma)
 	if err != nil {
 		return err
@@ -347,14 +354,15 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return fmt.Errorf("non riesco a sapere la versione più alta già installata, niente aggiornamento: %w", err)
 	}
-	if err := aggiorna.Ammissibile(a.programma, massimo, r.Manifest); err != nil {
-		return err
-	}
-	v := r.Versione.String()
+	// Il file dell'apparecchio si legge prima dell'ammissione: dà il canale della macchina (slice 213, D-223).
 	conf, err := apparecchio.Leggi(a.config)
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}
+	if err := aggiorna.Ammissibile(a.programma, massimo, conf.Canale(), r.Manifest); err != nil {
+		return err
+	}
+	v := r.Versione.String()
 	if strings.TrimSpace(conf.ChiavettaBackup) == "" {
 		return errChiavettaNonConfigurata
 	}

@@ -89,7 +89,7 @@ func pacchettoVerificato(t *testing.T, ver string, file []fileDiProva) (string, 
 // scrive).
 func installa(t *testing.T, radice, sorgente string, r pacchetto.Risultato) error {
 	t.Helper()
-	return Installa(radice, sorgente, r, "1.0.0", filepath.Join(radice, "stato.json"))
+	return Installa(radice, sorgente, r, "1.0.0", "stabile", filepath.Join(radice, "stato.json"))
 }
 
 // radiceDiProva fa le veci di /opt/gestrip.

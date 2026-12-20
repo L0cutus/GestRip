@@ -73,7 +73,7 @@ func rifiuta(formato string, a ...any) error {
 // Installa copia il pacchetto verificato r, che sta nella cartella sorgente, in radice/releases/<versione>.
 //
 // Non si fida di chi chiama: controlla che r sia coerente e nei tetti della 208, poi rifà l'ammissione (Ammissibile)
-// con la versione del programma data e con il massimo di MassimoInstallato (stato in fileStato e versioni già in
+// con la versione del programma e il canale della macchina dati e con il massimo di MassimoInstallato (stato in fileStato e versioni già in
 // releases), prima di copiare qualsiasi cosa. Chi la usa da root (211b) deve anche rifare da sé pacchetto.Verifica
 // sulla cartella: r non deve arrivare da un processo meno fidato.
 //
@@ -86,7 +86,7 @@ func rifiuta(formato string, a ...any) error {
 // temporanea si toglie (se il processo muore resta: la toglie PulisciTemporanee). I rifiuti sono *pacchetto.Rifiuto;
 // gli altri errori (disco, permessi, stato illeggibile) sono errori comuni; ErrInstallataSenzaFsync se fallisce solo
 // l'fsync finale.
-func Installa(radice, sorgente string, r pacchetto.Risultato, programma, fileStato string) (err error) {
+func Installa(radice, sorgente string, r pacchetto.Risultato, programma, canale, fileStato string) (err error) {
 	v := r.Versione.String()
 	if r.Manifest.Versione != v {
 		return fmt.Errorf("aggiorna: risultato della verifica incoerente (versione %s, manifest %q)", v, visibile(r.Manifest.Versione))
@@ -103,7 +103,7 @@ func Installa(radice, sorgente string, r pacchetto.Risultato, programma, fileSta
 	if err != nil {
 		return err
 	}
-	if err := Ammissibile(programma, massimo, r.Manifest); err != nil {
+	if err := Ammissibile(programma, massimo, canale, r.Manifest); err != nil {
 		return err
 	}
 	dest := filepath.Join(releases, v)

@@ -21,7 +21,7 @@
 {{end}}{{if .Guscio.Interna}}<link rel="stylesheet" href="{{asset "temi.css"}}">
 {{template "scriptTema" .}}{{end}}</head>
 <body>
-{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
+{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
 {{end}}{{if .Errore}}<div role="alert" class="flash flash-errore">{{.Errore}}</div>
 {{end}}{{with .Telegram}}{{template "popupTelegram" .}}{{end}}{{end}}
 {{/* Il banner del registro di emergenza aperto (slice 180, EME-21), Layouts.emergency_banner/1 dello standalone: in
@@ -45,6 +45,14 @@ dell'h1 della pagina. Riceve allarmeVista. */}}
 {{range .Voci}}<li>{{.}}</li>
 {{end}}</ul>
 <p><a href="/settings/backup">Apri Impostazioni → Backup</a></p>
+</aside>
+{{end}}
+{{/* Il banner «c'è un aggiornamento» (slice 213, D-223): solo il titolare, sulle pagine interne del banner dei backup,
+finché una versione scaricata e verificata è pronta. HTML semplice, senza JavaScript; come il banner dei backup, fuori
+dalle classi .flash e senza role="alert". Riceve aggiornamentoVista. */}}
+{{define "aggiornamentoPronto"}}<aside id="update-ready" class="aggiornamento-pronto" aria-labelledby="update-ready-title">
+<p id="update-ready-title" class="aggiornamento-pronto-titolo">⬆ C'è un aggiornamento di GestRip</p>
+<p>La versione {{.Versione}} (canale {{.Canale}}) è già scaricata e controllata. Per installarla chiama il tecnico.</p>
 </aside>
 {{end}}
 {{/* Il banner della copia isolata (slice 131, D-118 (d)): tutto il personale, le pagine interne, finché serve non

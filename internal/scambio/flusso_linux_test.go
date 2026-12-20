@@ -264,7 +264,7 @@ func TestSegnaleNellaFinestraDelServizio(t *testing.T) {
 func TestMessaggioRidottoNelloStato(t *testing.T) {
 	p := nuovaProva(t)
 	p.richiedi(t, "1.3.0")
-	p.a.installa = func(string, string, pacchetto.Risultato, string, string) error {
+	p.a.installa = func(string, string, pacchetto.Risultato, string, string, string) error {
 		return &fs.PathError{Op: "open", Path: "/opt/gestrip/releases/interno-riservato", Err: syscall.EACCES}
 	}
 	esito, err := p.a.esegui(context.Background())
@@ -388,8 +388,8 @@ func TestErrInstallataSenzaFsync(t *testing.T) {
 			p := nuovaProva(t)
 			p.richiedi(t, "1.3.0")
 			vera := p.a.installa
-			p.a.installa = func(radice, sorgente string, r pacchetto.Risultato, programma, fileStato string) error {
-				if err := vera(radice, sorgente, r, programma, fileStato); err != nil {
+			p.a.installa = func(radice, sorgente string, r pacchetto.Risultato, programma, canale, fileStato string) error {
+				if err := vera(radice, sorgente, r, programma, canale, fileStato); err != nil {
 					return err
 				}
 				return fmt.Errorf("%w: finto", aggiorna.ErrInstallataSenzaFsync)

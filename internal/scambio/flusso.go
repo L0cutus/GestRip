@@ -72,10 +72,14 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		return g.fallito(pubblico(fmt.Sprintf("la richiesta dice %s, il manifest firmato %s", ric.Versione, v)),
 			"versione della richiesta diversa da quella del manifest")
 	}
+	canale, err := a.canale()
+	if err != nil {
+		return g.fallito(err, "canale della macchina illeggibile nel file dell'apparecchio, niente installato")
+	}
 	if a.dopoVerifica != nil {
 		a.dopoVerifica()
 	}
-	err = a.installa(a.radice, ric.Sorgente, r, a.programma, a.fileStato)
+	err = a.installa(a.radice, ric.Sorgente, r, a.programma, canale, a.fileStato)
 	if errors.Is(err, aggiorna.ErrInstallataSenzaFsync) {
 		g.installata = true
 		// Un solo nuovo tentativo: se cade ancora, current non si scambia verso una versione che un blackout potrebbe

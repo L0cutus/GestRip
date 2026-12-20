@@ -22,16 +22,23 @@ func visibile(s string) string {
 }
 
 // Ammissibile dice se un pacchetto verificato si può installare sul programma alla versione programma, dato il
-// massimo mai installato (dal file di stato, "" se nessuno). Le regole, in quest'ordine:
+// massimo mai installato (dal file di stato, "" se nessuno) e il canale della macchina (aggiornamenti_canale del file
+// dell'apparecchio, slice 213, D-223). Le regole, in quest'ordine:
 //
-//  1. programma, massimo e pacchetto sono versioni valide, e il canale del manifest è quello della sua versione;
-//  2. canale: finché la 213 non porta il canale della macchina, un programma stabile accetta solo pacchetti stabili,
-//     un programma beta accetta entrambi;
+//  1. il canale della macchina è stabile o beta; programma, massimo e pacchetto sono versioni valide, e il canale del
+//     manifest è quello della sua versione (il commento firmato lo lega già al manifest: pacchetto.Verifica);
+//  2. canale: una macchina stabile accetta solo pacchetti stabili, una beta accetta tutti (il canale del programma
+//     non conta: un programma beta su una macchina tornata stabile aspetta la stabile);
 //  3. il pacchetto è strettamente più nuovo del programma (lo controlla già la 208) e del massimo mai installato;
 //  4. il manifest contiene bin/gestrip eseguibile.
 //
-// Un rifiuto è un *pacchetto.Rifiuto con il motivo in italiano.
-func Ammissibile(programma, massimo string, m pacchetto.Manifest) error {
+// Vale per `gestrip aggiorna` da chiavetta, per l'aiutante della 211b e per i download della 213. Un rifiuto è un
+// *pacchetto.Rifiuto con il motivo in italiano.
+func Ammissibile(programma, massimo, canale string, m pacchetto.Manifest) error {
+	if canale != versione.CanaleStabile && canale != versione.CanaleBeta {
+		return rifiuta("il canale della macchina «%s» non è valido (%s o %s): niente aggiornamenti", visibile(canale),
+			versione.CanaleStabile, versione.CanaleBeta)
+	}
 	if programma == versione.Sviluppo {
 		return rifiuta("programma di sviluppo: niente aggiornamenti")
 	}
@@ -52,8 +59,8 @@ func Ammissibile(programma, massimo string, m pacchetto.Manifest) error {
 	if m.Canale != vk.Canale() {
 		return rifiuta("il canale del manifest «%s» non corrisponde alla versione %s", visibile(m.Canale), vk)
 	}
-	if vp.Canale() == versione.CanaleStabile && vk.Canale() == versione.CanaleBeta {
-		return rifiuta("il programma è sul canale stabile: il pacchetto %s è una beta e non si installa", vk)
+	if canale == versione.CanaleStabile && vk.Canale() == versione.CanaleBeta {
+		return rifiuta("la macchina è sul canale stabile: il pacchetto %s è una beta e non si installa", vk)
 	}
 	switch vk.Confronta(vp) {
 	case 0:

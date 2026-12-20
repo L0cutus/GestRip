@@ -246,6 +246,9 @@ type guscio struct {
 	// AllarmeBackup è il banner rosso dei backup (slice 126, risposta H): solo per il titolare, solo sulle pagine
 	// interne, nil senza problemi. Non sulle pagine di senzaAllarmeDelModello (Backup e firma).
 	AllarmeBackup *allarmeVista
+	// Aggiornamento è il banner «c'è un aggiornamento» (slice 213, D-223): solo per il titolare, sulle pagine interne
+	// del banner dei backup, nil senza una versione pronta.
+	Aggiornamento *aggiornamentoVista
 	// CopiaIsolata è il banner della copia ripristinata ancora isolata (slice 131, D-118 (d)): per tutto il
 	// personale, sulle pagine interne, finché serve non riparte; nil fuori da una copia isolata.
 	CopiaIsolata *copiaIsolataVista
@@ -322,6 +325,7 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 	}
 	if titolare && !senzaAllarmeDelModello[nome] {
 		g.AllarmeBackup = f.allarmeBackup(r)
+		g.Aggiornamento = f.bannerAggiornamento()
 	}
 	if utente != 0 {
 		g.CopiaIsolata = f.bannerCopiaIsolata(r, nome, titolare)

@@ -78,6 +78,7 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -685,7 +686,7 @@ func opzioniDiServe(fs *flag.FlagSet) *opzioniServe {
 	fs.BoolVar(&o.AscoltoNonLocale, strings.TrimPrefix(opzioneAscoltoNonLocale, "-"), false,
 		"lascia le facce ascoltare fuori da loopback: solo per lo sviluppo e il banco, mai sul PC del negozio")
 	fs.BoolVar(&o.SenzaLavoriAutomatici, strings.TrimPrefix(opzioneSenzaLavoriAutomatici, "-"), false,
-		"non fa partire i lavori automatici (ritardi, solleciti, briefing, backup notturno, avvisi dei backup): solo per lo sviluppo e il banco")
+		"non fa partire i lavori automatici (ritardi, solleciti, briefing, backup notturno, avvisi dei backup, controllo degli aggiornamenti): solo per lo sviluppo e il banco")
 	fs.StringVar(&o.ComandiStampa, "comandi-stampa", "",
 		"cartella assoluta di lp, lpstat e lpoptions (vuota: "+printing.CartellaComandi+"): solo per lo sviluppo e il banco, con comandi finti")
 	return o
@@ -996,6 +997,20 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if o.conBackup != nil {
 		o.conBackup(notturno)
 	}
+	// Il controllo degli aggiornamenti da internet (slice 213, D-223): solo con aggiornamenti_indirizzo nel file
+	// dell'apparecchio, mai nella copia isolata né con -senza-lavori-automatici (sviluppo e banco: nessuna
+	// connessione). Il banner del titolare legge la versione pronta in memoria.
+	var aggiornamentiDaInternet *aggiornamenti.Controllore
+	motivoSpento := "lavori automatici spenti o copia isolata"
+	if !isolata && !o.SenzaLavoriAutomatici {
+		aggiornamentiDaInternet, motivoSpento = controlloAggiornamentiCon(conf, filepath.Dir(o.DB), versione.Versione, d,
+			registro.With("lavoro", "aggiornamenti"))
+	}
+	if aggiornamentiDaInternet != nil {
+		dip.Aggiornamento = prontoDelControllo{aggiornamentiDaInternet}
+	} else {
+		registro.Info("aggiornamenti da internet: controllo spento: " + motivoSpento)
+	}
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")
 	if a, ok := di.Assistente.(*assist.Impostazioni); ok {
@@ -1085,7 +1100,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		// Copia isolata: né pianificatore, né backup notturno, né avvisi dei backup (l'avviso è già scritto sopra).
 	case o.SenzaLavoriAutomatici:
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: lavori automatici spenti (%s): ritardi, solleciti, briefing, "+
-			"backup notturno e avvisi dei backup al negozio non partono da soli e il banner dei backup non segnala backup "+
+			"backup notturno, avvisi dei backup al negozio e controllo degli aggiornamenti non partono da soli e il banner dei backup non segnala backup "+
 			"mancanti o vecchi; solo per lo sviluppo e il banco, mai sul PC del negozio\n", opzioneSenzaLavoriAutomatici)
 	default:
 		aspettaLavori := o.aspettaLavori
@@ -1106,6 +1121,14 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		}
 		avvisiBackup := backup.NuoviAvvisi(notturno, coda).ConRegistro(registro.With("lavoro", "avvisi_backup"))
 		lavori.Go(func() { avvisiBackup.Lavoro(ctxLavori, aspettaAvvisi) })
+		// Il controllo degli aggiornamenti, una volta al giorno al minuto della macchina (slice 213).
+		if aggiornamentiDaInternet != nil {
+			minuto := aggiornamenti.MinutoDellaMacchina(aggiornamenti.IdentificativoMacchina())
+			lavori.Go(func() {
+				aggiornamentiDaInternet.Lavoro(ctxLavori, func(ctx context.Context, d time.Duration) bool { return aspettaPer(ctx, d) },
+					clock.Sistema{}, minuto)
+			})
+		}
 	}
 	// I sidecar dell'IA (PIANO §1.8, slice 111), solo quelli scritti nel file dell'apparecchio (di default
 	// nessuno). Un sidecar che non parte non ferma serve: il supervisore lo riprova con attese crescenti. Per

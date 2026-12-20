@@ -42,7 +42,11 @@ var fileDelPacchetto = []fileDiProva{
 // firmaManifest scrive manifest e firma nella cartella con la chiave data, per i file dati (letti dal disco).
 func firmaManifest(t *testing.T, dir, ver string, file []fileDiProva, priv minisign.PrivateKey) {
 	t.Helper()
-	m := pacchetto.Manifest{Formato: 1, Versione: ver, Canale: "stabile", Creato: "2026-12-19T10:00:00Z"}
+	canale := "stabile"
+	if strings.Contains(ver, "-beta.") {
+		canale = "beta"
+	}
+	m := pacchetto.Manifest{Formato: 1, Versione: ver, Canale: canale, Creato: "2026-12-19T10:00:00Z"}
 	for _, f := range file {
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f.percorso)))
 		if err != nil {
@@ -60,7 +64,7 @@ func firmaManifest(t *testing.T, dir, ver string, file []fileDiProva, priv minis
 	if _, err := io.Copy(io.Discard, r); err != nil {
 		t.Fatal(err)
 	}
-	firma := r.SignWithComments(priv, "gestrip "+ver+" stabile", "firma di prova")
+	firma := r.SignWithComments(priv, "gestrip "+ver+" "+canale, "firma di prova")
 	// Riscrittura sullo stesso inode (niente remove+create: un inode liberato torna subito su ext4).
 	if err := os.WriteFile(filepath.Join(dir, pacchetto.NomeManifest), b, 0o644); err != nil {
 		t.Fatal(err)
@@ -263,11 +267,12 @@ func nuovaProva(t *testing.T) *prova {
 			}
 			return pacchetto.Verifica(c, []minisign.PublicKey{p.pub}, corrente)
 		},
-		installa: func(radice, sorgente string, r pacchetto.Risultato, programma, fileStato string) error {
+		canale: func() (string, error) { return "beta", nil },
+		installa: func(radice, sorgente string, r pacchetto.Risultato, programma, canale, fileStato string) error {
 			if err := p.passo("copia"); err != nil {
 				return err
 			}
-			return aggiorna.Installa(radice, sorgente, r, programma, fileStato)
+			return aggiorna.Installa(radice, sorgente, r, programma, canale, fileStato)
 		},
 		sincronizzaReleases: func(radice string) error {
 			if err := p.passo("fsync releases"); err != nil {

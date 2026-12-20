@@ -666,6 +666,33 @@ dove cadono meglio (coordinatore, 07/11/2026).
    maiuscole comprese (confronto esatto, coordinatore 18/12). **Parte (2) fatta nella slice 220 (18/12/2026, D-212):**
    `tools/bert-ner/servi.py` serve BERT v5 nel formato corto; misura «promuovibile sul banco, da confermare su dettati
    nuovi non generati» (ricevuta 220). Il collegamento al supervisore è una slice a parte.
+46. **Annuncio dell'aggiornamento pronto che non si ritenta (mutazioni della 213, 20/12/2026).** Se la riga d'audit
+   «versione pronta» non si scrive (`Annuncia` fallisce), il commento in `internal/aggiornamenti` dice «si riprova al
+   prossimo controllo», ma `Controlla` con la versione già pronta esce prima di chiamare l'annuncio: il nuovo tentativo
+   arriva solo con `Riprendi`, cioè al riavvio di `serve`. Il banner c'è lo stesso; manca solo la riga d'audit fino al
+   riavvio. In lista (coordinatore, 20/12): correggere il commento o ritentare l'annuncio anche nel controllo.
+47. **Rinvio durante la ripresa di un download dell'aggiornamento (mutazioni della 213, 20/12/2026).** Lo scaricatore
+   di `internal/modelli`, usato con `SenzaRinvii`, tratta un rinvio arrivato durante una ripresa (`Range`) come
+   un'interruzione: il file `.parziale` resta su disco e il controllo del giorno si chiude come rifiuto. Il giorno dopo
+   si riprova; il `.parziale` lo ritrova la ripresa o lo toglie la verifica SHA-256. In lista (coordinatore, 20/12):
+   togliere il `.parziale` anche in questo caso.
+48. **Scenario browser `tentativi`: un tentativo contato ma mai inviato (banco s213b, 20/12/2026).** Nella vista del
+   telefono il Go ha dato 4 tentativi al posto di 5, con le attese «rispettate» e nessun invio dopo il fermo; nel giro
+   s213a, con lo stesso codice della coda, lo scenario era verde. La 213 non tocca la coda delle foto.
+   - **Misurato** (prove in `to-be-deleted-after-use/slice-213/esito-s213b/`, fuori dal repo): i 503 li fabbrica la
+     rotta di Playwright e non arrivano al Go; la vista dura 134,5 s come quella del desktop, una pagina ogni 2,07 s,
+     tutte 200; nessun POST di foto di altre buste (non è la voce 31).
+   - **Ragionato:** si è perso il **quinto** tentativo (con uno mancante in mezzo le attese non sarebbero
+     «rispettate»), e l'app considerava già la foto ferma (dopo-fermo 0). `reserve()` in `app.js` scrive `tries+1` nella
+     coda IndexedDB **prima** dell'invio; se il banco cambia pagina in quel momento, l'invio muore e il ritorno
+     indietro di `finish()` non fa in tempo a scriversi (lo dichiara il commento). Gara di tempi casuale: per chi usa il
+     programma, in un caso raro «Riprova» compare un tentativo prima.
+   - **Due strade:** (a) **solo nel banco**: contare anche gli invii interrotti (`request`/`requestfailed` sulle POST
+     della busta) e prendere `errore.tentativi` da `tries` della coda, letto come fa `vociInCoda`; (b) **nel
+     programma**: incrementare `tries` in `finish()` quando arriva una risposta, non in `reserve()`.
+   - **Raccomandazione del coordinatore (20/12):** lasciare il programma com'è, perché contare in `reserve()` evita
+     tentativi senza fine quando l'invio muore sempre, e sistemare solo il banco in una slice piccola. **Decide
+     Stefano.** Fino ad allora lo scenario `tentativi` è in lista come instabile.
 
 ## Note per lo standalone
 
