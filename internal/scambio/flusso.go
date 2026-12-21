@@ -314,6 +314,12 @@ type giro struct {
 	riferimento string
 	// saltati: le voci dell'archivio media non collegate dal torna-indietro (non file normali dell'utente del servizio).
 	saltati int
+	// attuale: nel torna-indietro, il database dell'attuale come l'hanno visto i controlli (dispositivo e inode): il
+	// rientro (slice 214b) lo rimette al suo posto solo se in messi-da-parte c'è ancora lui.
+	attuale infoFile
+	// messo: nel torna-indietro, gestrip.db e i vicini dell'attuale come sono arrivati nella cartella messa da parte
+	// (suffisso → dispositivo e inode); il rientro rimette esattamente questi.
+	messo map[string]infoFile
 }
 
 func (g *giro) registra(esito, messaggio string) error {

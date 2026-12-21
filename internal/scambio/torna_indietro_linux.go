@@ -38,10 +38,17 @@ const profonditaMassimaMedia = 32
 // collegamenti dei media, PRIMA il database (scambiaIlDatabase), POI current alla versione di prima,
 // «ritorno-in-corso», avvio e controllo della versione di prima, «ritornato». Nessun segnale interrompe i passi dallo
 // stop a «ritorno-in-corso»; un segnale durante il controllo lo tronca e la versione di prima si ferma, come quando
-// non risponde («fallito»).
+// non risponde («fallito»). Se invece la versione di prima non risponde (senza segnale) e si ferma, il rientro
+// all'attuale con i suoi dati (rientro, slice 214b).
 func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	prima := g.ric.Versione
 	media, err := a.controllaTornaIndietro(ctx, g)
+	var dr rifiutoDopoIlRientro
+	if errors.As(err, &dr) {
+		// Slice 214b (D-225, decisione 3): niente in stato.json, «rientrato» resta con il suo riferimento (l'eccezione
+		// di serve per l'attuale dipende da lui).
+		return "", fmt.Errorf("torna-indietro rifiutato, servizio non toccato e stato non scritto: %w", err)
+	}
 	if err != nil {
 		motivo := "torna-indietro rifiutato, servizio non toccato"
 		if errors.Is(err, ErrSenzaCapacita) {
@@ -98,6 +105,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 			"versione "+g.da+"; i collegamenti dei media restano in "+cartella+" (non è stato cancellato niente)"+saltati)
 	}
 	g.datiNuovi = cartella
+	g.messo = a.gruppoMesso(cfd, g.utente)
 	nota := ""
 	if err := a.scambia(a.radice, prima); err != nil {
 		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != prima {
@@ -117,15 +125,19 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima))
 	}
 	fatto := "torna-indietro fatto (versione " + prima + ", database di prima, tutti i login annullati)"
-	if interrotto.Load() || err != nil {
+	if segnale := interrotto.Load(); segnale || err != nil {
 		// Un segnale tronca il controllo: la versione di prima si ferma come quando non risponde, così lo stato dopo
 		// un «fallito» è sempre lo stesso (servizio fermo, database di prima, current sulla versione di prima).
 		perché := " ma la versione di prima non risponde"
-		if interrotto.Load() {
+		if segnale {
 			perché = " ma interrotto da un segnale durante il controllo della versione di prima"
 		}
 		errF := a.servizio.Ferma(fermo)
-		return g.fallito(errors.Join(err, errF), fatto+perché+": servizio fermato"+dati+nota)
+		if !segnale && errF == nil {
+			// Non risponde e si è fermata: si torna all'attuale con i suoi dati (slice 214b, D-225).
+			return a.rientro(ctx, g, cfd, err, fatto, cartella, saltati, nota, &interrotto)
+		}
+		return g.fallito(errors.Join(err, errF), fatto+perché+": "+esitoFermata(errF)+dati+nota)
 	}
 	if err := g.registra(aggiorna.EsitoRitornato, "torna-indietro alla versione "+prima+" con il database di prima "+
 		"dell'aggiornamento (tutti i login annullati)"+dati+nota); err != nil {
@@ -133,6 +145,12 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	}
 	return aggiorna.EsitoRitornato, nil
 }
+
+// rifiutoDopoIlRientro è il rifiuto di un torna-indietro dopo «rientrato» o «rientro-in-corso» con lo stesso
+// riferimento (slice 214b): tornaIndietro non scrive niente in stato.json.
+type rifiutoDopoIlRientro string
+
+func (e rifiutoDopoIlRientro) Error() string { return string(e) }
 
 // infoMedia è l'archivio media come l'hanno visto i controlli prima dello stop.
 type infoMedia struct {
@@ -158,6 +176,13 @@ func (a *ambiente) controllaTornaIndietro(ctx context.Context, g *giro) (infoMed
 	riprova := presente && u0.Riferimento == ric.Riferimento && u0.Id != ric.Riferimento &&
 		(u0.Esito == aggiorna.EsitoFallito || u0.Esito == aggiorna.EsitoFallitoPrima)
 	switch {
+	case presente && u0.Riferimento == ric.Riferimento &&
+		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso):
+		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
+		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
+		return infoMedia{}, rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
+			" è già tornato alla versione attuale («" + u0.Esito + "», database provato dalla versione di prima in " +
+			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve il tecnico")
 	case riprova && u0.DatiNuovi != "":
 		return infoMedia{}, pubblico("il tentativo di prima ha già messo da parte dei dati (" + u0.DatiNuovi + "): non " +
 			"riprovo, serve il tecnico")
@@ -196,6 +221,7 @@ func (a *ambiente) controllaTornaIndietro(ctx context.Context, g *giro) (infoMed
 	if !db.presente {
 		return infoMedia{}, pubblico("il database non c'è")
 	}
+	g.attuale = db
 	for _, v := range accanto {
 		if _, err := a.fileDellUtente(dfd, NomeDatabase+v, u, 0o022); err != nil {
 			return infoMedia{}, err

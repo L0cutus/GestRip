@@ -78,8 +78,8 @@ type aggiornamentoFatto struct {
 //     1, backup a caldo verificato;
 //  4. di nuovo l'orario;
 //  5. passo 2, «ritorno e controllo»; SIGHUP e SIGINT ignorati; la richiesta per l'aiutante;
-//  6. attesa dell'esito: «ritornato» → riuscita (0); niente cambiato → fallita con ritorno pulito (1); il resto
-//     → fallita senza ritorno per prima cosa (3).
+//  6. attesa dell'esito: «ritornato» → riuscita (0); niente cambiato o «rientrato» (slice 214b) → fallita con
+//     ritorno pulito (1); il resto → fallita senza ritorno per prima cosa (3).
 func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, data bool, out io.Writer) (err error) {
 	if a.uid() == 0 {
 		return errRoot
@@ -226,9 +226,11 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 
 // aspettaEsitoTornaIndietro aspetta l'esito (attendiEsito) e lo scrive nel giornale. «ritornato» con current sulla
 // versione di prima → riuscita. Niente cambiato (current ancora su questo programma e nessun dato messo da parte:
-// rifiuto dell'aiutante, «fallito-prima») → fallita con ritorno pulito, uscita 1. Tutto il resto (current sulla versione
-// di prima senza «ritornato», current illeggibile, database già rimesso) → «fallita senza ritorno» per prima cosa,
-// uscita 3: GestRip resta fermo finché il tecnico non controlla (niente ritorno automatico all'attuale: 214b).
+// rifiuto dell'aiutante, «fallito-prima») → fallita con ritorno pulito, uscita 1. «rientrato» con current su questo
+// programma (slice 214b, D-225: la versione di prima non rispondeva, l'aiutante ha rimesso questa versione con i suoi
+// dati) → fallita con ritorno pulito, uscita 1, senza riprova. Tutto il resto (current sulla versione di prima senza
+// «ritornato», current illeggibile, database già rimesso, rientro non riuscito) → «fallita senza ritorno» per prima
+// cosa, uscita 3: GestRip resta fermo finché il tecnico non controlla.
 func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *giornale.Operazione, id, fileRichiesta string,
 	rif aggiornamentoFatto, out io.Writer) error {
 	sc, err := a.attendiEsito(ctx, op, id, fileRichiesta, "i dati scritti dopo l'aggiornamento (database e media) sono in ")
@@ -246,6 +248,18 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 		return nil
 	}
 	motivo := "l'aiutante dello scambio dice «" + sc.Esito + "»: " + sc.Messaggio
+	if sc.Esito == aggiorna.EsitoRientrato && errC == nil && c == a.programma {
+		// Slice 214b (D-225): la versione di prima non rispondeva, l'aiutante ha rimesso questa versione con i suoi dati.
+		if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
+			return fermo("%s; e il giornale non si scrive: %w", motivo, err)
+		}
+		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("torna-indietro non riuscito: la versione "+
+			"di prima %s non risponde. GestRip è di nuovo sulla versione %s con i suoi dati, come prima del "+
+			"torna-indietro: nessun login da rifare. Il torna-indietro non si riprova: serve il tecnico. Il database "+
+			"provato dalla versione di prima è in %s e i collegamenti dei media in %s: non cancellarli (%s)", rif.da,
+			a.programma, visibile(filepath.Join(sc.DatiNuovi, scambio.CartellaPrimaProvata)), visibile(sc.DatiNuovi),
+			visibile(motivo))}
+	}
 	if errC != nil || c != a.programma || sc.DatiNuovi != "" {
 		if err := op.Fine(giornale.EsitoFallitaSenzaRitorno, motivo); err != nil {
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
@@ -304,6 +318,13 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 		return aggiornamentoFatto{}, fmt.Errorf("non riesco a leggere il file di stato dell'aiutante: %w. Non ho toccato niente", err)
 	}
 	u := s.UltimoScambio
+	if presente && u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoRientrato || u.Esito == aggiorna.EsitoRientroInCorso) {
+		// Slice 214b (D-225): dopo il rientro la copia non c'è più e la versione di prima non ha risposto.
+		return aggiornamentoFatto{}, fmt.Errorf("il torna-indietro di prima da %s è già tornato alla versione attuale "+
+			"(«%s»: la versione %s non rispondeva; il database provato da lei è in %s): il torna-indietro non si riprova, "+
+			"serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(r.Da),
+			visibile(filepath.Join(u.DatiNuovi, scambio.CartellaPrimaProvata)))
+	}
 	riuscito := u.Id == r.Id && u.Esito == aggiorna.EsitoRiuscito && u.A == r.A && u.Da == r.Da
 	riprova := u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoFallito || u.Esito == aggiorna.EsitoFallitoPrima) &&
 		u.DatiNuovi == "" && u.Da == r.A && u.A == r.Da

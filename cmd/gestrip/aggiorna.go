@@ -513,7 +513,7 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 }
 
 // attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa
-// (gestrip aggiorna e gestrip torna-indietro). «ritorno-in-corso» non è un esito: si aspetta. Senza esito entro il tempo
+// (gestrip aggiorna e gestrip torna-indietro). «ritorno-in-corso» e «rientro-in-corso» non sono esiti: si aspetta. Senza esito entro il tempo
 // «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta (uscita 3); un SIGTERM
 // lascia il giornale senza esito (uscita 3). dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
 // rimasto.
@@ -521,14 +521,20 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	trascorso := a.cronometro()
 	var ultimoErr error  // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
 	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
+	var rientro string   // da un «rientro-in-corso» rimasto (slice 214b), per lo stesso messaggio
 	for {
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
-			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222).
-			if s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso {
+			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222). Nemmeno
+			// «rientro-in-corso»: sta rimettendo e controllando l'attuale (slice 214b, D-225).
+			switch s.UltimoScambio.Esito {
+			case aggiorna.EsitoRitornoInCorso:
+				datiNuovi, rientro = s.UltimoScambio.DatiNuovi, ""
+			case aggiorna.EsitoRientroInCorso:
+				datiNuovi, rientro = "", s.UltimoScambio.DatiNuovi
+			default:
 				return s.UltimoScambio, nil
 			}
-			datiNuovi = s.UltimoScambio.DatiNuovi
 		}
 		if err != nil {
 			ultimoErr = err
@@ -548,6 +554,11 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 			if datiNuovi != "" {
 				lettura += "; l'aiutante aveva già rimesso il database di prima (tutti devono rifare il login), " + dove +
 					visibile(datiNuovi) + ": non cancellarli"
+			}
+			if rientro != "" {
+				lettura += "; la versione di prima non rispondeva e l'aiutante stava rimettendo la versione attuale con i " +
+					"suoi dati, che erano in " + visibile(rientro) + " (il database provato dalla versione di prima va in " +
+					visibile(filepath.Join(rientro, scambio.CartellaPrimaProvata)) + "): non cancellare niente"
 			}
 			return aggiorna.Scambio{}, fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo "+
 				"finché il tecnico non controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))

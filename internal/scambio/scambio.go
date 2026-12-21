@@ -48,6 +48,10 @@ const (
 	// CartellaMessiDaParte è la cartella, dentro CartellaDati, dei dati messi da parte da gestrip torna-indietro
 	// (slice 214, D-224): CartellaMessiDaParte/<AAAAMMGG-hhmmss>-<id>/ con gestrip.db (e vicini) e media/.
 	CartellaMessiDaParte = "messi-da-parte"
+	// CartellaPrimaProvata è la cartella, dentro CartellaMessiDaParte/<…>/, del database provato dalla versione di
+	// prima quando non risponde e l'aiutante rimette l'attuale (rientro, slice 214b, D-225): gestrip.db e i vicini che
+	// c'erano. Non torna mai in CartellaCopie: è stato aperto (e magari migrato) e non è più la copia intatta.
+	CartellaPrimaProvata = "prima-provata"
 	// CartellaMedia è l'archivio media dentro CartellaDati (media.Cartella in internal/media: lo controlla un test).
 	CartellaMedia = "media"
 	// ComandoCopia è il sottocomando del binario VECCHIO che fa la copia del database di prima, come utente del

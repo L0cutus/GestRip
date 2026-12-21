@@ -212,8 +212,10 @@ func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato strin
 // versione di prima (arrivo del giornale = questo programma), solo al passo «ritorno e controllo» e solo se il file di
 // stato per QUELL'id dice «ritorno-in-corso» o «ritornato» (database di prima già rimesso). La versione attuale (Da)
 // per quell'id riparte SOLO se il file di stato dice esplicitamente «fallito-prima» (l'aiutante non ha toccato né
-// database né current e la riavvia lui, D-224 corretta); con ogni altro esito, stato assente, illeggibile o di un
-// altro id resta ferma: dallo stop dell'aiutante il database può essere già quello di prima.
+// database né current e la riavvia lui, D-224 corretta) o «rientro-in-corso»/«rientrato» (slice 214b, D-225: la
+// versione di prima non rispondeva, l'aiutante ha rimesso il database dell'attuale e current e la avvia lui); con ogni
+// altro esito, stato assente, illeggibile o di un altro id resta ferma: dallo stop dell'aiutante il database può
+// essere già quello di prima. La versione di prima non parte mai con gli esiti del rientro.
 func eccezioneDelTornaIndietro(r *giornale.Registrazione, programma, fileStato string) (bool, string) {
 	if r.Passi[r.Passo-1] != passoRitorno || r.A == r.Da || (r.A != programma && r.Da != programma) {
 		return false, ""
@@ -226,6 +228,11 @@ func eccezioneDelTornaIndietro(r *giornale.Registrazione, programma, fileStato s
 	switch {
 	case r.Da == programma && e == aggiorna.EsitoFallitoPrima:
 		return true, "torna-indietro non fatto: l'aiutante non ha toccato niente e mi riavvia («fallito-prima»)"
+	case r.Da == programma && e == aggiorna.EsitoRientroInCorso:
+		return true, "torna-indietro: la versione di prima non risponde, l'aiutante ha rimesso i miei dati e mi sta " +
+			"controllando («rientro-in-corso»)"
+	case r.Da == programma && e == aggiorna.EsitoRientrato:
+		return true, "torna-indietro: la versione di prima non risponde, l'aiutante ha rimesso i miei dati («rientrato»)"
 	case r.A == programma && e == aggiorna.EsitoRitornoInCorso:
 		return true, "torna-indietro: l'aiutante ha rimesso il database di prima e mi sta controllando («ritorno-in-corso»)"
 	case r.A == programma && e == aggiorna.EsitoRitornato:

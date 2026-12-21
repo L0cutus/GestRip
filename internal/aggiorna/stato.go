@@ -49,6 +49,16 @@ const (
 	// EsitoFallitoPrima: fallito prima dello scambio di current, con il servizio già fermato; il database non è mai
 	// stato toccato e l'aiutante riavvia la versione di prima.
 	EsitoFallitoPrima = "fallito-prima"
+	// EsitoRientroInCorso: esito di transizione del rientro del torna-indietro (slice 214b, D-225). La versione di
+	// prima non rispondeva ed è ferma; l'aiutante sta rimettendo il database dell'attuale (Scambio.DatiNuovi, con il
+	// riferimento) e current sull'attuale, che poi avvia e controlla; poi «rientrato» o «fallito». gestrip
+	// torna-indietro non lo prende come esito e continua ad aspettare; l'eccezione di serve per la versione attuale
+	// lo accetta, per quella di prima mai.
+	EsitoRientroInCorso = "rientro-in-corso"
+	// EsitoRientrato: la versione di prima non rispondeva; il database dell'attuale è di nuovo al suo posto, current
+	// punta di nuovo all'attuale, che ha risposto. Il database provato dalla versione di prima è in
+	// Scambio.DatiNuovi/prima-provata. Il torna-indietro non si riprova.
+	EsitoRientrato = "rientrato"
 )
 
 // ErrStatoIlleggibile: il file di stato c'è ma non è uno stato valido (troncato, vuoto, null, JSON non valido, campi
@@ -220,12 +230,14 @@ func (s Stato) problema() string {
 			return "ultimo scambio senza esito ma con dati"
 		}
 		return ""
-	case EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima:
+	case EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima, EsitoRientroInCorso,
+		EsitoRientrato:
 	default:
 		return "esito dell'ultimo scambio sconosciuto"
 	}
 	if u.DatiNuovi != "" {
-		if u.Esito != EsitoRitornoInCorso && u.Esito != EsitoRitornato && u.Esito != EsitoFallito {
+		if u.Esito != EsitoRitornoInCorso && u.Esito != EsitoRitornato && u.Esito != EsitoFallito &&
+			u.Esito != EsitoRientroInCorso && u.Esito != EsitoRientrato {
 			return "dati_nuovi con un esito che non è del ritorno"
 		}
 		if !filepath.IsAbs(u.DatiNuovi) || filepath.Clean(u.DatiNuovi) != u.DatiNuovi || !utf8.ValidString(u.DatiNuovi) {

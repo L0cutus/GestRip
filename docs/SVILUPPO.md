@@ -7217,9 +7217,12 @@ messi da parte con una rinomina, mai cancellati.
     l'avvio non riesce lo si aggiunge al messaggio. I rifiuti prima della fermata restano «fallito» (il servizio non è
     mai stato fermato);
   - «fallito»: tutto il resto (anche un ritorno non riuscito).
+  Dalla 214b il torna-indietro ha altri due esiti, «rientro-in-corso» e «rientrato» (sezione «Torna indietro dalla
+  console (slice 214, D-224)», paragrafo «La versione di prima non risponde»); il ritorno della 212 non li usa.
   **Formato di stato.json**: il formato resta 1 (nessuna macchina ha ancora uno stato); un solo campo nuovo,
   **facoltativo**, `dati_nuovi` (percorso assoluto pulito dei dati della nuova messi da parte): si scrive solo se non è
-  vuoto e solo con «ritorno-in-corso», «ritornato» o «fallito», quindi uno stato senza ritorno è uguale byte per byte a
+  vuoto e solo con «ritorno-in-corso», «ritornato» o «fallito» (dalla 214b anche con «rientro-in-corso» e
+  «rientrato»), quindi uno stato senza ritorno è uguale byte per byte a
   quello della 211b. aggiorna prende il percorso dal campo, non dal testo del messaggio. Un
   programma di prima della 212 legge uno stato con questi esiti come **illeggibile**: aggiorna rifiuta e l'eccezione di
   `serve` non vale, cioè il verso prudente; non capita col ritorno, perché chi rilegge è la versione dell'aiutante (la
@@ -7449,7 +7452,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   passo 1); giornale `torna-indietro`, da = attuale, a = di prima, id nuovo = quello della richiesta, passi «backup a
   caldo verificato» e «ritorno e controllo»; ricontrollo dell'orario dopo il backup («rimandato: negozio aperto, nulla
   cambiato», fallita con ritorno pulito); passo 2 scritto **prima** della richiesta; SIGHUP e SIGINT ignorati; richiesta;
-  attesa dell'esito con lo stesso tempo massimo (110 minuti, «ritorno-in-corso» non è un esito).
+  attesa dell'esito con lo stesso tempo massimo (110 minuti; «ritorno-in-corso» e «rientro-in-corso» non sono esiti:
+  si aspetta).
 - **Richiesta**: il formato 1 con un campo nuovo, `tipo`:
   `{"formato":1,"tipo":"torna-indietro","id":"<id>","versione":"<di prima>","riferimento":"<id dell'aggiornamento>"}`
   (niente `sorgente`). Senza `tipo` è l'aggiornamento della 211b, uguale byte per byte. Il parser resta stretto
@@ -7495,9 +7499,67 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
      (attivo, `/healthz` «ok», `/proc/<pid>/exe` = binario di prima) → «ritornato» (uscita 0 dell'aiutante).
   Dallo stop a «ritorno-in-corso» nessun segnale ferma i passi (`context.WithoutCancel`, un test lo fa cadere se si
   toglie); un segnale durante il controllo lo tronca e la versione di prima si ferma, come quando non risponde.
-  **La versione di prima non risponde** (o segnale durante il controllo): stop, «fallito» con `dati_nuovi`, database
-  di prima e `current` sulla versione di prima, servizio fermo; nessun ritorno automatico all'attuale (214b). Il
-  massimo non cambia, `releases/<attuale>` resta.
+  **Segnale durante il controllo della versione di prima**: stop, «fallito» con `dati_nuovi`, database di prima e
+  `current` sulla versione di prima, servizio fermo, niente rientro. Il massimo non cambia, `releases/<attuale>` resta.
+- **La versione di prima non risponde** (slice 214b, D-225; `internal/scambio/rientro_linux.go`): se l'avvio fallisce
+  o il controllo dà errore (non per un segnale) e la sua fermata riesce, l'aiutante torna da solo all'attuale con i
+  **suoi** dati (se la fermata non riesce: «fallito» come sopra, servizio da controllare). Passi:
+  1. «**rientro-in-corso**» con `dati_nuovi` (la cartella messa da parte) e `riferimento`, subito dopo la fermata e
+     **prima** di ogni rinomina: deroga voluta all'ordine della 212, perché la versione di prima deve perdere
+     l'eccezione di «ritorno-in-corso» prima che il database dell'attuale torni al suo posto. Se l'esito non si
+     scrive: niente rientro, «fallito» come sopra;
+  2. il database (`rimettiLAttuale`, funzione nuova: `scambiaIlDatabase` e il ritorno della 212 non cambiano).
+     Controlli: `messi-da-parte/<…>` è ancora la cartella aperta nel passo dei media; `gestrip.db` della cartella dei
+     dati è ancora la copia rimessa (dispositivo e inode ricordati nei controlli; il contenuto può essere cambiato,
+     la versione di prima l'ha aperto); in `messi-da-parte/<…>/` ci sono **esattamente** `gestrip.db` e i vicini
+     spostati dal torna-indietro (dispositivo e inode letti nei controlli e subito dopo lo spostamento, ricordati nel
+     giro: un vicino cambiato, sparito o comparso è un rifiuto); tutti file normali dell'utente del servizio; i
+     vicini del provato (li ha creati la versione di prima) si ricordano adesso e, come ogni file, dopo la rinomina il
+     nome nuovo deve essere proprio il file controllato.
+     Poi `messi-da-parte/<…>/prima-provata/` (creata da root 0700 e data all'utente del servizio, come le altre); il
+     gruppo **provato** dalla versione di prima (`gestrip.db` e i vicini che ci sono) va lì; il gruppo
+     **dell'attuale** torna nella cartella dei dati attraverso il descrittore già aperto, prima i vicini e
+     `gestrip.db` per ultimo; rinomine `RENAME_NOREPLACE`, disfatte in ordine inverso se una fallisce, fermandosi al
+     **primo** errore del disfa (il disco resta un prefisso della sequenza, mai i due gruppi mescolati); fsync delle tre
+     cartelle (dati, cartella messa da parte, `prima-provata`). Il database provato **non torna mai** in
+     `scambio-prima/<rif>`: è stato aperto e magari migrato, non è più la copia intatta (D-225; misurato: una copia
+     aperta da `serve` e chiusa in ordine torna un file solo e passerebbe i controlli della copia, quindi non sono
+     loro a escluderla);
+  3. `current` all'attuale (`Scambia`, con la regola della 214 per l'errore che arriva dopo lo scambio: si va avanti
+     e l'errore va in nota);
+  4. avvio e lo stesso controllo, con lo stesso `TempoAvvio` (15 minuti), sul binario dell'attuale → «**rientrato**»
+     (`dati_nuovi` = la cartella messa da parte, che contiene `prima-provata/` e i collegamenti dei media).
+  Nessun login da rifare: il database è quello dell'attuale com'era prima del torna-indietro. L'archivio media non si
+  tocca, i suoi collegamenti in `messi-da-parte/<…>/media/` restano. Dalla fermata della versione di prima alle
+  rinomine nessun segnale ferma i passi (`context.WithoutCancel`); un segnale arrivato fin lì lascia l'attuale **non
+  avviata** («fallito» subito: «rientro fatto, attuale non avviata per il segnale», database e `current`
+  dell'attuale, servizio fermo); uno durante il controllo dell'attuale lo tronca. Nei messaggi con il database
+  dell'attuale nella cartella dei dati non c'è «tutti i login annullati»; se una fermata non riesce il messaggio dice
+  «fermata del servizio non riuscita» e non «servizio fermato» (vale anche per la fermata della versione di prima
+  nella 214). Se anche il rientro non va:
+  - controlli o rinomine disfatte: «fallito» con `dati_nuovi` come sopra (database provato e `current` sulla versione
+    di prima, servizio fermo; una `prima-provata/` vuota può restare);
+  - disfa non riuscito: «fallito» con un messaggio che dice a quale rimessa si è fermato il disfa (file, gruppo, da
+    dove a dove) e in quale cartella sta ogni file dei due gruppi, `current` sulla versione di prima, servizio fermo;
+  - fsync dopo le rinomine non riuscito: «fallito», database dell'attuale al suo posto ma non durevole, `current` non
+    toccato (sulla versione di prima), servizio fermo;
+  - `Scambia` non riuscito con `current` ancora sulla versione di prima: «fallito» che dice dove sono i due database,
+    servizio fermo;
+  - l'attuale non risponde (o segnale durante il suo controllo): la si ferma, «fallito» con il database e `current`
+    dell'attuale.
+- **Esiti del torna-indietro** in `stato.json` (tutti con `riferimento` dopo il controllo dello stato):
+  - «fallito» senza `dati_nuovi`: rifiuto prima della fermata, servizio non toccato (si può riprovare);
+  - «fallito-prima»: fermata, collegamenti dei media o database non riusciti con niente cambiato, l'attuale riparte
+    (si può riprovare);
+  - «ritorno-in-corso» (transizione) e «ritornato»: database di prima e versione di prima, che risponde;
+  - «rientro-in-corso» (transizione, 214b): la versione di prima non rispondeva ed è ferma, l'aiutante sta rimettendo
+    l'attuale con i suoi dati;
+  - «rientrato» (214b): GestRip di nuovo sull'attuale con i suoi dati, database provato in
+    `messi-da-parte/<…>/prima-provata/`; non si riprova;
+  - «fallito» con `dati_nuovi`: tutto il resto (rinomine non disfatte, `current` non scambiato, rientro non riuscito):
+    servizio fermo, serve il tecnico.
+  Costanti in `internal/aggiorna` (`EsitoRientroInCorso`, `EsitoRientrato`), ammesse con `dati_nuovi`; formato 1
+  invariato.
 - **Dove va da parte** (domanda 7a del piano): `/var/lib/gestrip/messi-da-parte/<AAAAMMGG-hhmmss>-<id>/` con
   `gestrip.db` (e i vicini che c'erano) e `media/`. Il nome `gestrip.db.dopo-…` del ritorno automatico (212) non
   cambia. La pulizia a 90 giorni è della 216. **Avvertenza**: un ripristino o un import fatti dopo l'aggiornamento
@@ -7506,7 +7568,10 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
 - **Dall'esito al giornale** (`aspettaEsitoTornaIndietro`): «ritornato» con `current` sulla versione di prima →
   «riuscita», uscita 0 («Torna indietro riuscito … Tutti devono rifare il login … sono in …, non cancellarli»);
   `current` ancora sull'attuale e nessun `dati_nuovi` («fallito» di un rifiuto, «fallito-prima») → «fallita con
-  ritorno pulito», uscita 1; tutto il resto (`current` sulla versione di prima senza «ritornato», `current`
+  ritorno pulito», uscita 1; «rientrato» con `current` sull'attuale (214b) → «fallita con ritorno pulito», uscita 1,
+  con il testo: la versione di prima non risponde, GestRip è di nuovo sulla versione attuale con i suoi dati, nessun
+  login da rifare, il torna-indietro non si riprova (serve il tecnico), il database provato è in
+  `…/prima-provata` (i collegamenti dei media nella cartella messa da parte); tutto il resto (`current` sulla versione di prima senza «ritornato», `current`
   illeggibile, database già rimesso) → «fallita senza ritorno» per prima cosa, uscita 3, con il percorso dei dati messi
   da parte. Attesa scaduta e SIGTERM come aggiorna. Dopo un torna-indietro riuscito l'ultima operazione del giornale è
   «torna-indietro»: un secondo torna-indietro si rifiuta (un passo solo).
@@ -7523,12 +7588,19 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   `riferimento` di `stato.json` è facoltativo come `dati_nuovi` (formato 1 invariato: uno stato senza torna-indietro
   resta uguale byte per byte; vuoto, non valido o uguale all'id rende lo stato illeggibile). Un rifiuto
   dell'aiutante **prima** del controllo dello stato (nessuna `current`, stato illeggibile o di un altro aggiornamento)
-  scrive «fallito» senza riferimento: da lì la riprova non passa più e serve il tecnico.
+  scrive «fallito» senza riferimento: da lì la riprova non passa più e serve il tecnico. Dopo «rientrato» (o
+  «rientro-in-corso» rimasto) con quel riferimento la riprova si rifiuta sia nel comando (`aggiornamentoDaDisfare`,
+  anche nell'anteprima, con un messaggio che lo dice) sia nell'aiutante (prima di toccare il servizio): la copia non
+  c'è più e la versione di prima non ha risposto (214b). Questo rifiuto **non scrive niente** in `stato.json` (né
+  l'aiutante né il comando): «rientrato» resta con il suo riferimento, perché l'eccezione di `serve` per l'attuale
+  dipende da lui (D-225, decisione 3); l'aiutante esce con l'errore e senza esito. Gli altri rifiuti non cambiano.
 - **Eccezione di `serve`** (`eccezioneDelTornaIndietro` accanto a `eccezioneDellAggiornamento`): con il giornale
   «torna-indietro» in corso parte solo la versione di prima (A del giornale = questo programma), con il lucchetto
   dell'aggiornamento tenuto, id valido, passo «ritorno e controllo» e `stato.json` per quell'id «ritorno-in-corso» o
   «ritornato». L'attuale (Da) per quell'id riparte **solo** se `stato.json` di quell'id dice esplicitamente
-  «fallito-prima» (database e `current` mai toccati, la riavvia l'aiutante; D-224 corretta); con «ritorno-in-corso»,
+  «fallito-prima» (database e `current` mai toccati, la riavvia l'aiutante; D-224 corretta) oppure, dalla 214b,
+  «rientro-in-corso» o «rientrato» (la versione di prima non rispondeva, l'aiutante ha rimesso il database
+  dell'attuale e `current`; la versione di prima non parte mai con questi due); con «ritorno-in-corso»,
   «ritornato», «fallito», «riuscito», stato assente, illeggibile o di un altro id resta ferma. Con «fallito-prima» il
   comando chiude il giornale «fallita con ritorno pulito» e dice che l'aiutante ha già riavviato GestRip (se non
   risponde, `sudo systemctl restart gestrip.service`) e che si può riprovare. Le regole dell'aggiornamento non
@@ -7554,13 +7626,20 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   kernel che l'aiutante non scriva nei media; resta quella del codice (sopra) ed è accettabile perché l'aiutante gira
   già da root con tutta la cartella dei dati scrivibile, database compreso. Motivi in `deploy/README.md`; il test
   dell'unità vieta ogni riga che monti l'archivio media. Il `TimeoutStartSec=105min` basta (stop, collegamenti,
-  rinomine, attesa della vecchia 15 minuti, stop).
+  rinomine, attesa della vecchia 15 minuti, stop; con il rientro della 214b rinomine, avvio e attesa dell'attuale
+  altri 15 minuti, stop: due `TempoAvvio` e sei chiamate a systemctl, come il giro dell'aggiornamento senza la copia
+  del pacchetto e del database).
 - **213**: il controllo da internet confronta già con `aggiorna.MassimoInstallato`, che dopo un torna-indietro resta la
   versione lasciata (stato e `releases/`): non la ripropone, né una fra le due; un test lo tiene.
 - **Fuori**: la procedura nell'app (215), la pulizia a 90 giorni di `messi-da-parte/` (216), la prova vera (217), i
   comandi della console che non guardano il giornale (lista della 212).
-- **In lista**: (214b) ritorno automatico all'attuale con i suoi dati se la vecchia non risponde; oggi «fallita senza
-  ritorno» e il tecnico. (217) da provare sul vero: `fchown`/`fchmod` veri delle cartelle nuove e il controllo
+- **In lista**: (214b, fatto) ritorno automatico all'attuale con i suoi dati se la versione di prima non risponde.
+  (216) la pulizia a 90 giorni di `messi-da-parte/` deve tenere conto di `prima-provata/`. (Slice futura, D-225) un
+  rifiuto dell'aiutante dopo «rientrato» non scrive niente in `stato.json` (l'eccezione di `serve` dipende da
+  quell'esito): con una richiesta di riprova scritta a mano, che il comando non manda mai perché rifiuta prima, un
+  comando in attesa arriverebbe al tetto dei 110 minuti; serve un rifiuto che il comando veda subito senza toccare
+  `stato.json`, per esempio in un file a parte. (Voce 49) `controllaCopiaIn` accetta una copia con l'intestazione in
+  WAL. (217) da provare sul vero: `fchown`/`fchmod` veri delle cartelle nuove e il controllo
   «creata da root» di `creaCartella` con uid diversi (i test girano senza root, con un `chown` finto).
 - **Test**: `internal/scambio/torna_indietro_linux_test.go` (riuscito con `-wal`/`-shm`/`-journal` e media in
   sottocartelle con gli stessi inode, collegamenti simbolici e FIFO saltati e nel registro, archivio media identico;
@@ -7577,7 +7656,20 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   «fallito-prima», `serve` vero, cartella media, riprova dopo orario, backup fallito, rifiuto, «fallito-prima» e
   catene di due e tre tentativi, riprova rifiutata con `dati_nuovi`, `current` spostato, riferimento sbagliato o
   assente e catene con altro in mezzo); `internal/aggiornamenti/torna_indietro_linux_test.go`;
-  `internal/aggiorna/stato_linux_test.go` (campo `riferimento`); `internal/giornale/storico_test.go`.
+  `internal/aggiorna/stato_linux_test.go` (campo `riferimento`); `internal/giornale/storico_test.go`. Dalla 214b:
+  `internal/scambio/rientro_linux_test.go` (rientro riuscito con stessi inode del database dell'attuale e dei vicini,
+  provato in `prima-provata`, ordine delle rinomine, media invariati, `scambio-prima/<rif>` senza database; senza
+  vicini; attuale che non risponde; fermata della versione di prima rotta; rinomine che falliscono in sette punti con
+  e senza disfa, confrontando il messaggio con il disco; fsync rotto; `Scambia` rotto prima e dopo lo scambio; inode
+  sostituiti della copia e del database dell'attuale e vicini sostituiti o comparsi dei due gruppi; disfa fermato
+  alla prima rimessa rotta, a metà e all'ultima, con il disco confrontato con il messaggio; fermate non riuscite nel
+  messaggio; segnali nel controllo della versione di prima, nella sua fermata (attuale non avviata) e nel controllo
+  dell'attuale; esiti non scritti; riprova rifiutata dopo «rientrato» e «rientro-in-corso» con `stato.json` uguale
+  byte per byte),
+  `cmd/gestrip/rientro_linux_test.go` (uscita 1 e testo, eccezione di `serve` a ogni passo del rientro, riprova
+  rifiutata nell'anteprima e con la conferma con `stato.json` invariato e l'eccezione per l'attuale che vale ancora, «rientro-in-corso» che non chiude l'attesa, altri esiti con uscita 3,
+  tabella dell'eccezione con i due esiti nuovi), `internal/aggiorna/stato_rientro_linux_test.go`;
+  `TestTornaIndietroVecchiaNonRisponde` ora fa il rientro (con l'attuale che non risponde).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

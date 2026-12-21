@@ -693,6 +693,17 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - **Raccomandazione del coordinatore (20/12):** lasciare il programma com'è, perché contare in `reserve()` evita
      tentativi senza fine quando l'invio muore sempre, e sistemare solo il banco in una slice piccola. **Decide
      Stefano.** Fino ad allora lo scenario `tentativi` è in lista come instabile.
+49. **`controllaCopiaIn` accetta una copia del database già aperta e chiusa da un `serve` (prova della 214b,
+   21/12/2026).** Il controllo della copia in `scambio-prima/<id>` (212) guarda proprietario, permessi, dimensione e
+   l'assenza di `-wal`/`-journal` accanto, ma non la modalità del journal nell'intestazione né il contenuto.
+   - **Misurato** (test con SQLite vero, `db.Apri` + `Migra` + una scrittura + `Chiudi`, prove in
+     `to-be-deleted-after-use/slice-214b/`, fuori dal repo): la copia appena fatta passa (giusto); aperta da serve, con
+     `-wal`/`-shm` accanto, è rifiutata; **dopo una chiusura ordinata resta solo `gestrip.db` con l'intestazione in WAL
+     (byte 18-19) e già scritta, e il controllo la accetta**; con il processo morto di colpo è rifiutata.
+   - **Oggi non fa danni:** la 214b non rimette mai il database provato dalla versione di prima in `scambio-prima` (va in
+     `messi-da-parte/<…>/prima-provata/`, D-225) e la riprova è rifiutata per esito.
+   - **Proposta (coordinatore, 21/12):** rifiutare in `controllaCopiaIn` una copia con l'intestazione in WAL, fuori
+     perimetro perché tocca il codice della 212: in una slice di pulizia o nella 217. In lista.
 
 ## Note per lo standalone
 

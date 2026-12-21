@@ -584,18 +584,20 @@ func TestTornaIndietroRinomine(t *testing.T) {
 	}
 }
 
-// La versione di prima non risponde: si ferma, «fallito» con i dati messi da parte; database di prima e current sulla
-// versione di prima restano (niente ritorno automatico all'attuale: 214b).
+// La versione di prima non risponde e nemmeno l'attuale dopo il rientro (slice 214b, D-225): la versione di prima si
+// ferma, «rientro-in-corso», il database dell'attuale torna al suo posto e quello provato va in prima-provata, current
+// torna all'attuale, che non risponde e si ferma: «fallito» con i dati messi da parte, database e current dell'attuale.
 func TestTornaIndietroVecchiaNonRisponde(t *testing.T) {
 	p := nuovaProvaTorna(t)
 	p.errori["salute"] = errFinto
 	esito, err := p.a.esegui(context.Background())
-	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "la versione di prima non risponde")
+	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "ma la versione 1.3.0 non risponde")
 	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, []string{"versione " + CapacitaTornaIndietro, "ferma", "scambia",
-		"esito", "avvia", "stato", "salute", "ferma", "esito"}) {
+		"esito", "avvia", "stato", "salute", "ferma", "esito", "scambia", "avvia", "stato", "salute", "ferma", "esito"}) {
 		t.Fatalf("chiamate %v", got)
 	}
-	if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, p.messa(NomeDatabase)) != contenutoNuovo {
+	if p.corrente(t) != "1.3.0" || p.leggi(t, NomeDatabase) != contenutoNuovo || p.leggi(t, NomeDatabase+"-wal") != walNuovo ||
+		p.leggi(t, filepath.Join(cartellaMessaAtteso, CartellaPrimaProvata, NomeDatabase)) != contenutoDiPrima {
 		t.Fatal("stato dopo il torna-indietro")
 	}
 	s, _ := p.stato(t)
