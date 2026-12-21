@@ -21,7 +21,7 @@
 {{end}}{{if .Guscio.Interna}}<link rel="stylesheet" href="{{asset "temi.css"}}">
 {{template "scriptTema" .}}{{end}}</head>
 <body>
-{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
+{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{with .Guscio.MessiDaParte}}{{template "messiDaParte" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
 {{end}}{{if .Errore}}<div role="alert" class="flash flash-errore">{{.Errore}}</div>
 {{end}}{{with .Telegram}}{{template "popupTelegram" .}}{{end}}{{end}}
 {{/* Il banner del registro di emergenza aperto (slice 180, EME-21), Layouts.emergency_banner/1 dello standalone: in
@@ -53,6 +53,16 @@ dalle classi .flash e senza role="alert". Riceve aggiornamentoVista. */}}
 {{define "aggiornamentoPronto"}}<aside id="update-ready" class="aggiornamento-pronto" aria-labelledby="update-ready-title">
 <p id="update-ready-title" class="aggiornamento-pronto-titolo">⬆ C'è un aggiornamento di GestRip</p>
 <p>La versione {{.Versione}} (canale {{.Canale}}) è già scaricata e controllata. Per installarla chiama il tecnico.</p>
+</aside>
+{{end}}
+{{/* Il banner dei dati messi da parte vicini alla cancellazione (slice 216a, D-226): solo il titolare, sulle pagine
+interne del banner dei backup, dal 76° giorno (14 giorni prima dei 90). Nessun pulsante: si chiama il tecnico. Come gli
+altri banner, fuori dalle classi .flash e senza role="alert". Riceve []messaDaParteVista. */}}
+{{define "messiDaParte"}}<aside id="set-aside-expiring" class="messi-da-parte" aria-labelledby="set-aside-expiring-title">
+<p id="set-aside-expiring-title" class="messi-da-parte-titolo">⚠ Dati messi da parte da un aggiornamento: cancellazione vicina</p>
+<ul>
+{{range .}}<li>I dati{{if .Versione}} della versione {{.Versione}}{{end}} in {{.Cosa}} saranno cancellati il {{.Data}}. Se servono, chiama il tecnico prima del {{.Data}}.</li>
+{{end}}</ul>
 </aside>
 {{end}}
 {{/* Il banner della copia isolata (slice 131, D-118 (d)): tutto il personale, le pagine interne, finché serve non

@@ -98,6 +98,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/media"
 	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/printing"
+	"github.com/L0cutus/gestrip/internal/pulizia"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
@@ -507,6 +508,9 @@ type opzioniServe struct {
 	// aspettaAvvisi è l'attesa degli avvisi dell'allarme dei backup (prima AttesaAvvisiDopoAvvio, poi
 	// OgniQuantoAvvisi); nil: aspettaPer sull'orologio vero. Serve ai test (slice 127).
 	aspettaAvvisi func(context.Context, time.Duration) bool
+	// aspettaResti è l'attesa fra due giri della pulizia dei resti degli aggiornamenti (pulizia.OgniQuanto); nil:
+	// aspettaPer sull'orologio vero. Serve ai test (slice 216a).
+	aspettaResti func(context.Context, time.Duration) bool
 	// provider sono i provider della coda in uscita, per canale (slice 068); nil: quelli di serve
 	// (providerDiServe: SMTP dalla slice 069, il bot Telegram dalla 071). I test ne passano uno finto.
 	provider map[string]uscita.Provider
@@ -1028,6 +1032,13 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	} else {
 		registro.Info("aggiornamenti da internet: controllo spento: " + motivoSpento)
 	}
+	// La pulizia dei resti degli aggiornamenti (slice 216a, D-226): stesse condizioni dei lavori automatici; il banner
+	// del titolare legge in memoria i dati messi da parte vicini ai 90 giorni.
+	var resti *pulizia.Pulitore
+	if !isolata && !o.SenzaLavoriAutomatici {
+		resti = puliziaDeiResti(conf, o.DB, d, registro.With("lavoro", "pulizia_aggiornamenti"))
+		dip.MessiDaParte = messiDellaPulizia{resti}
+	}
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")
 	if a, ok := di.Assistente.(*assist.Impostazioni); ok {
@@ -1138,6 +1149,13 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		}
 		avvisiBackup := backup.NuoviAvvisi(notturno, coda).ConRegistro(registro.With("lavoro", "avvisi_backup"))
 		lavori.Go(func() { avvisiBackup.Lavoro(ctxLavori, aspettaAvvisi) })
+		if resti != nil {
+			aspettaResti := o.aspettaResti
+			if aspettaResti == nil {
+				aspettaResti = func(ctx context.Context, d time.Duration) bool { return aspettaPer(ctx, d) }
+			}
+			lavori.Go(func() { resti.Lavoro(ctxLavori, aspettaResti, clock.Sistema{}) })
+		}
 		// Il controllo degli aggiornamenti, una volta al giorno al minuto della macchina (slice 213).
 		if aggiornamentiDaInternet != nil {
 			minuto := aggiornamenti.MinutoDellaMacchina(aggiornamenti.IdentificativoMacchina())

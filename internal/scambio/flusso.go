@@ -20,7 +20,7 @@ import (
 // andata (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con
 // «ritornato»).
 //
-// Ordine: root, lucchetto, pulizia delle temporanee, richiesta (letta e tolta), current, verifica da root, versione
+// Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta), current, verifica da root, versione
 // della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, database e spazio per la sua
 // copia, poi e solo poi il servizio: ferma, copia del database di prima (binario vecchio, utente del servizio),
 // scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
@@ -40,6 +40,9 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	defer libera()
 
 	_, errPulizia := aggiorna.PulisciTemporanee(a.radice)
+	if errPulizia == nil {
+		a.potaLeVersioni()
+	}
 	ric, utente, err := a.leggiRichiesta()
 	switch {
 	case errors.Is(err, errAssente):
@@ -413,4 +416,22 @@ func unisci(a, b string) string {
 		return b
 	}
 	return a + "; " + b
+}
+
+// potaLeVersioni toglie da releases le versioni vecchie (slice 216a, D-226: aggiorna.PotaVersioni). Ogni versione tolta
+// e ogni errore sono una riga nel registro dell'aiutante (il giornale di systemd); un errore non ferma il giro.
+func (a *ambiente) potaLeVersioni() {
+	if a.potaVersioni == nil {
+		return
+	}
+	tolte, err := a.potaVersioni(a.radice, a.fileStato)
+	if a.registro == nil {
+		return
+	}
+	for _, v := range tolte {
+		_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: potatura: tolta la versione vecchia %s/%s\n", aggiorna.CartellaReleases, v)
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: potatura delle versioni non riuscita (il giro va avanti): %v\n", err)
+	}
 }

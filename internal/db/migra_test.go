@@ -115,6 +115,11 @@ func TestMigraFaIlBackupPrima(t *testing.T) {
 	if len(b) != 1 || b[0] != atteso {
 		t.Fatalf("backup = %v, atteso %s", b, atteso)
 	}
+	// Slice 216a: la pulizia di serve legge proprio questo nome.
+	if m, q, ok := LeggiNomePrimaDi(filepath.Base(b[0]), "gestrip.db"); !ok || m != 2 ||
+		q.Format(FormatoTimbroPrimaDi) != "20261030T091507.000Z" {
+		t.Fatalf("nome della copia non letto: %d %v %v", m, q, ok)
+	}
 	// Il backup è il database com'era prima: versione 1, senza la tabella b.
 	c, err := Apri(b[0])
 	if err != nil {
@@ -426,5 +431,29 @@ func chiudi(t *testing.T, d *DB) {
 	t.Helper()
 	if err := d.Chiudi(); err != nil {
 		t.Errorf("chiusura: %v", err)
+	}
+}
+
+// Slice 216a: nomi simili ma non validi non sono copie di backupPrima.
+func TestLeggiNomePrimaDiStretto(t *testing.T) {
+	for _, n := range []string{"gestrip.db.prima-di-002-20261030T091507.000Z", "gestrip.db.prima-di-0002-20261030T091507Z",
+		"gestrip.db.prima-di-0002-20261030T091507.000Z-wal", "altro.db.prima-di-0002-20261030T091507.000Z",
+		"gestrip.db.prima-di-00a2-20261030T091507.000Z", "gestrip.db.prima-di-0002-20261330T091507.000Z",
+		"gestrip.db.prima-di-0002_20261030T091507.000Z"} {
+		if _, _, ok := LeggiNomePrimaDi(n, "gestrip.db"); ok {
+			t.Errorf("%q letto come copia prima della migrazione", n)
+		}
+	}
+}
+
+// Slice 216a: numero della migrazione e ora UTC lette dal nome.
+func TestLeggiNomePrimaDiNumeroEOra(t *testing.T) {
+	m, q, ok := LeggiNomePrimaDi("gestrip.db.prima-di-0123-20261030T091507.250Z", "gestrip.db")
+	if !ok || m != 123 || !q.Equal(time.Date(2026, 10, 30, 9, 15, 7, 250e6, time.UTC)) {
+		t.Fatalf("%d %v %v", m, q, ok)
+	}
+	// Il parse di Go accetta «.+50» per i millesimi: solo la riscrittura uguale lo scarta.
+	if _, _, ok := LeggiNomePrimaDi("gestrip.db.prima-di-0123-20261030T091507.+50Z", "gestrip.db"); ok {
+		t.Fatal("forma alternativa dei millesimi letta come copia")
 	}
 }

@@ -27,7 +27,8 @@ Perché ogni riga del servizio:
   setuid.
 - `PrivateTmp=yes`, `ProtectHome=yes`: l'aiutante non ha niente da fare in `/tmp` né nelle home; un pacchetto lì non
   si vede (la cartella sorgente deve stare altrove, di norma sotto `/var/lib/gestrip`).
-- `ProtectSystem=strict` con `ReadWritePaths=` solo `/opt/gestrip` (versioni e `current`), `/var/lib/gestrip-scambio`
+- `ProtectSystem=strict` con `ReadWritePaths=` solo `/opt/gestrip` (versioni e `current`; dalla 216a l'aiutante a inizio
+  giro toglie anche le versioni vecchie, `aggiorna.PotaVersioni`: nessun permesso in più), `/var/lib/gestrip-scambio`
   (stato e lucchetto) e `/var/lib/gestrip` (dalla 212; prima solo `/var/lib/gestrip/scambio`, per togliere la
   richiesta). La cartella dei dati intera è il minimo per il ritorno: rinominare `gestrip.db`, `-wal`, `-shm` e
   `-journal` e portare la copia al posto del database cambia le voci della cartella, quindi la vuole scrivibile (un

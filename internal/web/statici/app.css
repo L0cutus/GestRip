@@ -1222,6 +1222,9 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 .aggiornamento-pronto { margin: .75rem 1rem; padding: .75rem 1rem; border: 2px solid #2563eb; border-radius: .5rem; background: #eff6ff; color: #1e3a8a; }
 .aggiornamento-pronto p { margin: 0; }
 .aggiornamento-pronto .aggiornamento-pronto-titolo { margin-bottom: .25rem; font-weight: bold; }
+.messi-da-parte { margin: .75rem 1rem; padding: .75rem 1rem; border: 2px solid #b45309; border-radius: .5rem; background: #fffbeb; color: #78350f; }
+.messi-da-parte p, .messi-da-parte ul { margin: 0; }
+.messi-da-parte .messi-da-parte-titolo { margin-bottom: .25rem; font-weight: bold; }
 .backup-stato-ok { padding: .75rem 1rem; border: 1px solid #15803d; border-radius: .5rem; background: #f0fdf4; color: #14532d; }
 .copia-isolata { margin: .75rem 1rem; padding: .75rem 1rem; border: 2px solid #d97706; border-radius: .5rem; background: #fffbeb; color: #78350f; }
 .copia-isolata-titolo { margin: 0 0 .25rem; font-weight: bold; }

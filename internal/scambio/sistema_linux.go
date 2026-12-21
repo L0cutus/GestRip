@@ -49,6 +49,7 @@ func ambienteVero(programma string) (*ambiente, error) {
 		aggiornaMassimo:     aggiorna.AggiornaMassimo,
 		registra:            aggiorna.RegistraScambio,
 		togliVersione:       aggiorna.TogliVersione,
+		potaVersioni:        aggiorna.PotaVersioni,
 		versione:            versioneVera{tempo: TempoVersione},
 		copiaDB:             copiaVera{tempo: TempoCopiaDatabase},
 		spazioLibero:        disco.SpazioLibero,

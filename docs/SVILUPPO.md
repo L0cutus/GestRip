@@ -7275,8 +7275,9 @@ messi da parte con una rinomina, mai cancellati.
   Un aggiornamento da una versione di prima della 212 si comporta come la 211b (la nuova che non risponde resta
   ferma, «fallita senza ritorno»); la prima installazione vera deve partire da una versione con la 212.
 - **Fuori**: `gestrip torna-indietro` (214: fatto, sezione «Torna indietro dalla console (slice 214, D-224)»), `Restart=` e installazione delle unità (T5.4), prova vera (217), pulizia
-  automatica di `gestrip.db.dopo-*` e `scambio-prima/*` (216, domande 7 e 8 del piano). Le copie in `scambio-prima/`
-  restano anche dopo un giro riuscito.
+  automatica di `gestrip.db.dopo-*` e `scambio-prima/*` (216a: fatta, sezione «Pulizia dei resti degli aggiornamenti
+  (slice 216a, D-226)»). Le copie in `scambio-prima/` restano anche dopo un giro riuscito, fino alla pulizia (le
+  ultime 3).
 - **Test**: `internal/scambio/ritorno_linux_test.go` (ritorno riuscito con `-wal`, `-shm` e `-journal` e la sequenza
   «ritorno-in-corso» → «ritornato», rinomine non disfatte, fsync fallito, copia cambiata dopo il controllo, segnale
   durante il ritorno, vecchia che non risponde,
@@ -7412,13 +7413,13 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   con il canale e con il lucchetto dei download tenuto fino all'esito o occupato; il controllo di `serve` spento senza
   indirizzo, in sviluppo o senza chiavi), `internal/web` (banner per ruolo e canale).
 - **Fuori:** pulsante «Aggiorna stanotte», prenotazione ed esecuzione notturna (213b); pagina «Aggiornamenti» con
-  versione, canale ed esito (216); chiave vera (D-201); indirizzo vero del server (S1); lo strumento che prepara tar,
+  versione, canale ed esito (216b); chiave vera (D-201); indirizzo vero del server (S1); lo strumento che prepara tar,
   indice e firma dell'indice per il server (`tools/pacchetto` oggi fa solo la cartella: in lista); Telegram/email.
 - **In lista:** un indice vecchio rigiocato dal server (o da chi sta in mezzo con un certificato valido) può nascondere
   gli aggiornamenti: l'indice non ha una data e il programma non ricorda l'ultimo visto (limite accettato nella D-223);
   il firewall della T5.4 deve lasciare uscire `serve` verso il server degli aggiornamenti (https, porta
-  dell'indirizzo); una versione scaricata resta su disco se poi l'indirizzo si toglie dal file (il lavoro non parte
-  più e non la pulisce).
+  dell'indirizzo); una versione scaricata restava su disco se poi l'indirizzo si toglieva dal file (il lavoro non
+  parte più e non la pulisce): dalla 216a la svuota la pulizia dei resti, all'avvio di `serve` e ogni giorno.
 
 ## Torna indietro dalla console (slice 214, D-224)
 
@@ -7562,7 +7563,7 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   invariato.
 - **Dove va da parte** (domanda 7a del piano): `/var/lib/gestrip/messi-da-parte/<AAAAMMGG-hhmmss>-<id>/` con
   `gestrip.db` (e i vicini che c'erano) e `media/`. Il nome `gestrip.db.dopo-…` del ritorno automatico (212) non
-  cambia. La pulizia a 90 giorni è della 216. **Avvertenza**: un ripristino o un import fatti dopo l'aggiornamento
+  cambia. La pulizia a 90 giorni è della 216a (sezione «Pulizia dei resti degli aggiornamenti (slice 216a, D-226)»). **Avvertenza**: un ripristino o un import fatti dopo l'aggiornamento
   sono nel database di adesso, quindi finiscono anche loro da parte (niente si perde, ma per riaverli serve il
   tecnico).
 - **Dall'esito al giornale** (`aspettaEsitoTornaIndietro`): «ritornato» con `current` sulla versione di prima →
@@ -7631,10 +7632,11 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   del pacchetto e del database).
 - **213**: il controllo da internet confronta già con `aggiorna.MassimoInstallato`, che dopo un torna-indietro resta la
   versione lasciata (stato e `releases/`): non la ripropone, né una fra le due; un test lo tiene.
-- **Fuori**: la procedura nell'app (215), la pulizia a 90 giorni di `messi-da-parte/` (216), la prova vera (217), i
+- **Fuori**: la procedura nell'app (215), la pulizia a 90 giorni di `messi-da-parte/` (216a: fatta), la prova vera (217), i
   comandi della console che non guardano il giornale (lista della 212).
 - **In lista**: (214b, fatto) ritorno automatico all'attuale con i suoi dati se la versione di prima non risponde.
-  (216) la pulizia a 90 giorni di `messi-da-parte/` deve tenere conto di `prima-provata/`. (Slice futura, D-225) un
+  (216a, fatto) la pulizia a 90 giorni di `messi-da-parte/` tiene conto di `prima-provata/` (si cancella con la sua
+  cartella). (Slice futura, D-225) un
   rifiuto dell'aiutante dopo «rientrato» non scrive niente in `stato.json` (l'eccezione di `serve` dipende da
   quell'esito): con una richiesta di riprova scritta a mano, che il comando non manda mai perché rifiuta prima, un
   comando in attesa arriverebbe al tetto dei 110 minuti; serve un rifiuto che il comando veda subito senza toccare
@@ -7670,6 +7672,110 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   rifiutata nell'anteprima e con la conferma con `stato.json` invariato e l'eccezione per l'attuale che vale ancora, «rientro-in-corso» che non chiude l'attesa, altri esiti con uscita 3,
   tabella dell'eccezione con i due esiti nuovi), `internal/aggiorna/stato_rientro_linux_test.go`;
   `TestTornaIndietroVecchiaNonRisponde` ora fa il rientro (con l'attuale che non risponde).
+
+## Pulizia dei resti degli aggiornamenti (slice 216a, D-226)
+
+Quello che aggiornamenti, ritorni, torna-indietro, rientri e download lasciano sul disco non si accumula più per
+sempre. Regole di Stefano (D-203): le scritture messe da parte si tengono **90 giorni** e poi si cancellano con
+avviso; si tengono le **ultime 3** copie del database fatte prima delle migrazioni; si tengono le **ultime 3**
+versioni. La pagina «Aggiornamenti» è la 216b.
+
+- **Chi fa cosa.** Le versioni in `/opt/gestrip/releases` (di root) le pota l'**aiutante root** dello scambio
+  (`aggiorna.PotaVersioni`, chiamata in `esegui` subito dopo `PulisciTemporanee` e prima di leggere la richiesta,
+  quindi prima di `Installa`). Tutto il resto, nella cartella dei dati, lo fa **`serve`** come utente del servizio con
+  un lavoro in sottofondo (`internal/pulizia`, `cmd/gestrip/aggiornamenti.go` `puliziaDeiResti`), con le stesse
+  condizioni dei lavori automatici (mai nella copia isolata né con `-senza-lavori-automatici`).
+- **Versioni (aiutante).** Restano sempre: `current`; il `Da` e l'`A` dell'ultimo scambio in `stato.json` (il `Da`
+  dell'ultimo aggiornamento riuscito serve al torna-indietro; dopo un torna-indietro fallito pulito l'`A` è la
+  versione verso cui si riprova); **ogni versione più nuova della corrente** (toglierla abbasserebbe il pavimento di
+  `MassimoInstallato`). Poi le più alte fra le più vecchie della corrente finché le tenute sono 3 in tutto
+  (`aggiorna.VersioniDaTenere`, la corrente compresa); le altre si tolgono una alla volta con `TogliVersione`
+  (rinomina atomica in `releases/<v>.tmp-<cifre>`, fsync di `releases`, rimozione: un giro interrotto lo finisce
+  `PulisciTemporanee`). `stato.json` illeggibile o assente, `current` mancante o illeggibile: niente potatura. Solo
+  cartelle vere con il nome esattamente di una versione; un collegamento o un altro nome non si tocca. Un errore è
+  una riga nel registro dell'aiutante (giornale di systemd) e il giro va avanti. Nessun campo nuovo in `stato.json`.
+- **Il lavoro di `serve`.** All'avvio: svuota i download se l'indirizzo è vuoto (sotto) e rilegge i dati messi da
+  parte per il banner (senza lucchetti, senza cancellare; scrive gli avvisi dovuti). Poi un giro al minuto; la pulizia è dovuta **una volta al
+  giorno fra le 07:00 e le 19:59** (ora di Roma, fuori dalla finestra d'installazione della D-215, come il controllo
+  della 213: non tiene il lucchetto del giornale quando il tecnico aggiorna). Stato in memoria: dopo un riavvio nella
+  fascia rigira (innocuo). Con il **lucchetto del giornale occupato** il giorno non si perde: al più 6 riprove a 10
+  minuti l'una dall'altra (`RiproveOccupato`, `AttesaRiprova`), sempre dentro la fascia, poi il giorno si salta. Il
+  giro **si salta per quel giorno** (riga Info con il motivo) se il giornale ferma (in corso, interrotto, fallito
+  senza ritorno, illeggibile), se c'è `scambio/richiesta.json` (o non si riesce a guardare) o se `stato.json` è illeggibile. Altrimenti, **tenendo il
+  lucchetto del giornale**:
+  1. le temporanee `.pulizia-<16 cifre esadecimali>` rimaste nella cartella dei dati, in `scambio-prima/` e in
+     `messi-da-parte/`;
+  2. `scambio-prima/<id>`: le **ultime 3** (ordine dall'ora d'inizio dell'operazione con quell'id nel giornale e nel
+     suo storico; senza, dalla data di modifica della cartella) più, sempre, quella dell'**ultimo aggiornamento
+     riuscito** del giornale (il torna-indietro la vuole, anche dietro i tentativi falliti puliti) e quelle degli id
+     dell'ultimo scambio di `stato.json` (`id` e `riferimento`). Storico del giornale illeggibile: `scambio-prima` non
+     si tocca quel giorno;
+  3. `gestrip.db.prima-di-NNNN-<UTC>` (copie di `backupPrima`): le **ultime 3** per ora nel nome;
+  4. `messi-da-parte/<AAAAMMGG-hhmmss>-<id>/` (con `media/` e `prima-provata/`, anche vuota) e i gruppi
+     `gestrip.db.dopo-<id>-<UTC>` (con `-wal`, `-shm`, `-journal`; anche i vicini rimasti senza il database): si
+     cancellano solo quando sono passati **tutti e due**: 90 giorni compiuti dall'ora nel **nome** (mai dalla data di
+     modifica) e 14 giorni dal **primo avviso** (sotto): data di cancellazione = max(nome + 90 giorni, primo avviso +
+     14 giorni). Così l'avviso resta visibile almeno 14 giorni anche dopo un PC spento per settimane o con una data nel
+     nome già vecchia (orologio indietro): al primo giro si scrive l'avviso e si cancella 14 giorni dopo. Il primo
+     avviso è la prima riga `aggiornamenti.messi_da_parte_in_scadenza` di quella voce che c'è nell'audit (ora del giro
+     nel campo `notice_at`); se non si trova (per esempio tolta dalla conservazione dell'audit, o audit che non si
+     scrive) la voce **non si cancella mai** in quel giro: l'avviso si riscrive e diventa il nuovo primo avviso. Nel
+     gruppo dopo-… prima il database, poi i vicini. Con `stato.json` **assente** (come illeggibile) questa parte non
+     gira (né avvisi né cancellazioni): non si saprebbe quali `dati_nuovi` tenere; `scambio-prima` e `prima-di` sì.
+  **Mai** i `dati_nuovi` di `stato.json` con esito «fallito», «ritorno-in-corso» o «rientro-in-corso» (serve il
+  tecnico o l'aiutante sta ancora lavorando): confronto sul nome finale, quindi né la cartella né il gruppo. Con
+  «ritornato» e «rientrato» vale la regola dei 90 giorni.
+- **Come si cancella.** Solo nomi esatti (riconoscimento stretto: `scambio.LeggiNomeDopo`,
+  `scambio.LeggiNomeMessiDaParte`, `db.LeggiNomePrimaDi`, `aggiorna.IdValido`; un nome simile ma non valido resta).
+  Le cartelle si aprono con `O_DIRECTORY|O_NOFOLLOW` e tutto è relativo ai loro descrittori: `fstatat` senza seguire
+  (una voce che non è una cartella vera o un file normale, per esempio un collegamento simbolico, non si tocca; una
+  `scambio-prima` o `messi-da-parte` che è un collegamento non si apre: errore nel registro e niente toccato dentro),
+  rinomina `renameat2 RENAME_NOREPLACE` in `.pulizia-<16 cifre>` nella stessa cartella, fsync della cartella, poi
+  rimozione ricorsiva con `unlinkat` (un collegamento dentro si toglie lui, mai quello a cui punta). Uno stop a metà
+  lascia solo una temporanea, che non sembra più valida a nessuno e si toglie al giro dopo. Un errore su una voce non
+  ferma le altre. Una voce con un nome valido che non è una cartella vera o un file normale (per esempio un
+  collegamento simbolico) non si tocca mai e dà **una** riga Warn nel registro con il solo nome relativo, una volta per
+  nome finché `serve` resta acceso (in memoria: dopo un riavvio la riga torna una volta, che basta perché il tecnico
+  la veda senza riempire il registro ogni giorno).
+- **Formati dei nomi** (costanti comuni): `scambio.PrefissoDopo`, `scambio.FormatoTimbroDopo`,
+  `scambio.FormatoTimbroMessiDaParte` (usata ora anche dal torna-indietro), `scambio.SuffissiVicini`,
+  `db.PrefissoPrimaDi`, `db.FormatoTimbroPrimaDi` (usate da `backupPrima`). Il codice del ritorno della 212 non è
+  cambiato: un test controlla che il nome che scrive (e la sua lista dei vicini) si legga con queste costanti.
+- **Download senza indirizzo.** Con `aggiornamenti_indirizzo` vuoto, all'avvio di `serve` e a ogni giro del giorno,
+  la cartella dei download (`<dati>/aggiornamenti`) si svuota tenendo il suo lucchetto
+  (`aggiornamenti.BloccaCartella`; occupato: niente, si riprova; cartella assente: niente). Resta la cartella. Con
+  l'indirizzo la pulizia la lascia al controllo della 213.
+- **Avviso dei 90 giorni.** Banner **solo per il titolare**, sulle pagine interne di quello dei backup
+  (`id="set-aside-expiring"`). Compare quando il primo avviso è scritto: al primo giro (o alla lettura all'avvio di
+  `serve`) da **nome + 76 giorni compiuti** in poi, oppure più tardi se il PC era spento. Per ogni voce cartella o
+  file, versione (dal giornale: il `Da` di un torna-indietro, l'`A` di un aggiornamento; omessa se non si trova),
+  data della cancellazione e «chiama il tecnico prima del <data>». La data mostrata è quella vera della cancellazione,
+  max(nome + 90 giorni, primo avviso + 14 giorni), scritta come giorno di Roma (gg/mm/aaaa); la cancellazione avviene
+  al primo giro da quell'istante. Nessun pulsante «tieni ancora». Legge la lista in memoria (`InScadenza`), mai il
+  disco; i dati protetti non compaiono (non hanno una data).
+- **Audit** (attore `scheduler`, risorsa `update`): `aggiornamenti.pulizia` una riga per tipo cancellato
+  (`scambio_prima`, `prima_di_migrazione`, `messi_da_parte`, `dopo_ritorno`, `temporanea`) con `count` e, per i dati
+  messi da parte, i nomi (ora e id casuale: niente dati del negozio); `aggiornamenti.messi_da_parte_in_scadenza` una
+  volta per voce (id = il nome, dati tipo, versione, `notice_at` e data di cancellazione), guardando l'audit prima di
+  scriverla (riscritta solo se la prima non c'è più);
+  `aggiornamenti.download_svuotati` con quante voci. Nessuna lista delle azioni da aggiornare (non c'è).
+- **Foto e dati messi da parte**: le foto cancellate dal programma (scadenza o cestino) dopo un torna-indietro restano
+  leggibili attraverso i collegamenti fissi in `messi-da-parte/…/media/` finché quella cartella non si cancella, al
+  più 90 giorni (un test lo documenta).
+- **Fuori**: pagina «Aggiornamenti» (216b); prova vera sul disco del negozio (217).
+- **Test**: `internal/aggiorna/pota_linux_test.go` (tre tenute, Da tenuto, mai più nuove della corrente con il
+  massimo invariato, A della riprova, stato illeggibile/assente e senza `current`, collegamenti e nomi strani, errore
+  che non ferma e temporanea tolta al giro dopo); `internal/scambio/pota_linux_test.go` (giro dell'aiutante che pota
+  prima di installare, errore nel registro); `internal/scambio/nomi_linux_test.go`; `internal/db/migra_test.go`
+  (nome di `backupPrima`); `internal/pulizia/pulizia_linux_test.go` (ultime 3 di `scambio-prima` dal giornale e dalla
+  data di modifica con quella da disfare tenuta, ultime 3 copie prima delle migrazioni, 89 giorni no e 90 sì dal nome,
+  `dati_nuovi` protetti per ogni esito, collegamenti simbolici al posto di cartelle e file, giro saltato per lucchetto,
+  giornale in corso, interrotto, fallito senza ritorno, richiesta e stato illeggibile, stop a metà e ripresa, foto
+  cancellata leggibile, banner dal 76° giorno, audit, download con e senza indirizzo e con il lucchetto occupato,
+  lavoro una volta al giorno nella fascia; dalla revisione: PC spento dal 75° al 96° giorno, data nel nome già
+  vecchia, riga del primo avviso mancante, stato assente, riprove con il lucchetto occupato, una riga sola per un
+  collegamento con nome valido, id e riferimento dello stato fuori dalle ultime 3 copie); `internal/web/aggiornamento_test.go` (banner solo titolare);
+  `cmd/gestrip/pulizia_resti_linux_test.go` (`serve` che svuota i download senza indirizzo, operazioni del giornale).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
@@ -14,7 +15,10 @@ import (
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
+	"github.com/L0cutus/gestrip/internal/pulizia"
+	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/versione"
+	"github.com/L0cutus/gestrip/internal/web"
 )
 
 // ciSonoChiavi dice se il programma ha chiavi fidate; variabile per i test.
@@ -77,4 +81,28 @@ func bloccaSeDownload(sorgente, cart string) (*os.File, error) {
 		return nil, fmt.Errorf("%w. Non ho toccato niente", err)
 	}
 	return l, nil
+}
+
+// puliziaDeiResti è la pulizia dei resti degli aggiornamenti di serve (slice 216a, D-226) nella cartella del database
+// percorso: scambio-prima, copie prima delle migrazioni, dati messi da parte a 90 giorni e, senza
+// aggiornamenti_indirizzo, la cartella dei download. Audit nel database d (nil: nessuna riga).
+func puliziaDeiResti(conf apparecchio.Configurazione, percorso string, d *db.DB, registro *slog.Logger) *pulizia.Pulitore {
+	dati := filepath.Dir(percorso)
+	p := &pulizia.Pulitore{Dati: dati, Database: filepath.Base(percorso), FileStato: scambio.FileStato,
+		Download: cartellaDownload(dati), SenzaIndirizzo: conf.IndirizzoAggiornamenti == "", Registro: registro}
+	if d != nil {
+		p.DB, p.Audit = d, audit.Nuovo(d, clock.Sistema{})
+	}
+	return p
+}
+
+// messiDellaPulizia adatta la pulizia all'interfaccia del banner della faccia (web.MessiDaParteInScadenza).
+type messiDellaPulizia struct{ p *pulizia.Pulitore }
+
+func (m messiDellaPulizia) InScadenza(adesso time.Time) []web.MessaDaParte {
+	var r []web.MessaDaParte
+	for _, v := range m.p.InScadenza(adesso) {
+		r = append(r, web.MessaDaParte{Cosa: v.Nome, Versione: v.Versione, Cancellazione: v.Cancellazione()})
+	}
+	return r
 }

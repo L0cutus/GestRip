@@ -371,7 +371,7 @@ func (a *ambiente) mettiDaParteIMedia(g *giro, visto infoMedia) (string, int, er
 		return "", -1, err
 	}
 	defer func() { _ = unix.Close(pfd) }()
-	nome := a.adesso().UTC().Format("20060102-150405") + "-" + g.ric.Id
+	nome := a.adesso().UTC().Format(FormatoTimbroMessiDaParte) + "-" + g.ric.Id
 	cfd, err := a.creaCartella(pfd, nome, u)
 	if err != nil {
 		return "", -1, err

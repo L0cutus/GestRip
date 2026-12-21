@@ -308,6 +308,8 @@ func nuovaProva(t *testing.T) *prova {
 			}
 			return aggiorna.TogliVersione(radice, v)
 		},
+		// La potatura vera, fuori dal registro delle chiamate (i giri dei test hanno al più tre versioni).
+		potaVersioni: aggiorna.PotaVersioni,
 		stessoBinario: func(pid int, binario string) error {
 			if pid != 4242 || (binario != binarioDi(radice, "1.3.0") && binario != binarioDi(radice, "1.0.0")) {
 				return errors.New("processo o binario inattesi")

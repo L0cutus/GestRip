@@ -188,8 +188,10 @@ type ambiente struct {
 	aggiornaMassimo     func(file, v string) error
 	registra            func(file string, s aggiorna.Scambio) error
 	togliVersione       func(radice, v string) error
-	versione            ControlloVersione
-	copiaDB             CopiaDelDatabase
+	// potaVersioni toglie da releases le versioni vecchie a inizio giro (aggiorna.PotaVersioni, slice 216a).
+	potaVersioni func(radice, fileStato string) ([]string, error)
+	versione     ControlloVersione
+	copiaDB      CopiaDelDatabase
 	// spazioLibero dà i byte liberi nella cartella (disco.SpazioLibero nel programma).
 	spazioLibero func(dir string) (uint64, error)
 	// rinominaIn rinomina da (relativo alla cartella aperta dfdDa) in a (relativo a dfdA) senza mai sovrascrivere

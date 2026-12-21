@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
 )
@@ -256,12 +257,39 @@ func (d *DB) applica(ctx context.Context, m migrazione, o clock.Orologio) error 
 	return tx.Commit()
 }
 
+// Nome della copia di backupPrima accanto al database: <database>.prima-di-NNNN-<AAAAMMGGThhmmss.mmmZ> (UTC). La
+// pulizia di serve (internal/pulizia, slice 216a) lo riconosce con queste costanti e tiene le ultime 3 copie.
+const (
+	PrefissoPrimaDi      = ".prima-di-"
+	FormatoTimbroPrimaDi = "20060102T150405.000Z"
+)
+
+// LeggiNomePrimaDi legge in modo stretto il nome di una copia di backupPrima del database base (il nome del file, per
+// esempio gestrip.db): numero della migrazione (4 cifre) e ora UTC, che riscritta deve dare gli stessi byte.
+func LeggiNomePrimaDi(nome, base string) (migrazione int, quando time.Time, ok bool) {
+	resto, ok := strings.CutPrefix(nome, base+PrefissoPrimaDi)
+	if !ok || len(resto) != 4+1+len(FormatoTimbroPrimaDi) || resto[4] != '-' {
+		return 0, time.Time{}, false
+	}
+	for _, c := range resto[:4] {
+		if c < '0' || c > '9' {
+			return 0, time.Time{}, false
+		}
+		migrazione = migrazione*10 + int(c-'0')
+	}
+	quando, err := time.ParseInLocation(FormatoTimbroPrimaDi, resto[5:], time.UTC)
+	if err != nil || quando.Format(FormatoTimbroPrimaDi) != resto[5:] {
+		return 0, time.Time{}, false
+	}
+	return migrazione, quando, true
+}
+
 // backupPrima copia il database a caldo accanto al file, prima della migrazione versione, e
 // controlla la copia (integrità e numero di migrazioni registrate). Se qualcosa non va toglie la
 // copia, che ha creato lei, e non migra. È il segnaposto del backup prima dell'aggiornamento
 // (T5.2, OPS-20).
 func (d *DB) backupPrima(ctx context.Context, versione, registrate int, o clock.Orologio) (err error) {
-	dest := fmt.Sprintf("%s.prima-di-%04d-%s", d.percorso, versione, o.Adesso().UTC().Format("20060102T150405.000Z"))
+	dest := fmt.Sprintf("%s%s%04d-%s", d.percorso, PrefissoPrimaDi, versione, o.Adesso().UTC().Format(FormatoTimbroPrimaDi))
 	if err := d.CopiaACaldo(ctx, dest); err != nil {
 		return fmt.Errorf("backup prima della migrazione %04d non riuscito, non migro: %w", versione, err)
 	}
