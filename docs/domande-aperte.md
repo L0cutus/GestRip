@@ -714,6 +714,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    giornale e `secrets/` vengono cercati nella cartella del collegamento e non in quella vera, e la guardia potrebbe
    lasciar passare. Vale anche per conferma-ripristino. In lista (coordinatore, 21/12): per la 217 o una slice di pulizia
    (risolvere il percorso o rifiutare un `-db` che è un collegamento).
+52. **Copia di prima: intervallo fra il controllo e l'apertura (revisione della 215a, 21/12/2026).** La pagina «Torna
+   alla versione di prima» controlla `scambio-prima/<id>/gestrip.db` con `Lstat` (`controllaCopiaDiPrima`) e poi la
+   apre per i conteggi: nel frattempo il file potrebbe essere sostituito, e SQLite segue i collegamenti simbolici. Lì
+   scrivono solo l'utente del servizio e root, e la copia si apre in sola lettura (`mode=ro&immutable=1`): al massimo si
+   contano i numeri di un altro database. In lista (coordinatore, 21/12), nessuna correzione.
 
 ## Note per lo standalone
 

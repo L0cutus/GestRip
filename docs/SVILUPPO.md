@@ -7841,6 +7841,40 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
   (normale, root, cartella illeggibile, utente sconosciuto); lucchetto tenuto durante il lavoro di invito
   (aggancio `inInvito`); rifiuti di esporta-dettati senza percorsi).
 
+## Torna alla versione di prima: la pagina del titolare (slice 215a, D-228)
+
+Prima metà della procedura guidata della D-13: la pagina **guarda soltanto**. Il ritorno lo fa ancora il tecnico con
+`gestrip torna-indietro -conferma TORNA-INDIETRO`; il pulsante con la parola scritta arriva con la **215b**, insieme ad
+«Aggiorna stanotte» (213b) e alla T5.4, perché l'aiutante ferma GestRip e chi aspetta l'esito e chiude il giornale deve
+stare fuori da `serve` (un meccanismo solo per tutte e due).
+
+- **Rotta:** `GET /settings/aggiornamenti/torna-indietro`, solo titolare (`rottaConGuscio` + `soloTitolare`); la
+  pagina «Aggiornamenti» della 216b la collegherà. Fino ad allora apre la scheda «Backup» del menu (D-228).
+- **Cosa mostra** (`cmd/gestrip/torna_indietro_pagina.go`, `anteprimaDiServe`, con gli stessi controlli della console
+  senza `-conferma`: `aggiornamentoDaDisfare`, versione corrente uguale al programma): versione di adesso e di prima;
+  «aggiornamento iniziato il …» (`Registrazione.Iniziata` del giornale, un po' prima della copia vera); «cosa si
+  perde»; dove finiranno le cose messe da parte (`<dati>/messi-da-parte/`: ora e codice della cartella non si
+  conoscono prima, perché sono quelli della richiesta del torna-indietro); gli avvisi della D-171 con data **e ora**
+  come la console; se adesso si può fare (finestra con il margine) e il comando per il tecnico con il motivo.
+  Quando non c'è niente da disfare, o nella copia isolata, un messaggio e mai un 500.
+- **Cosa si perde** (`internal/tornaindietro`, `ContaPerdite`): righe di adesso e della copia
+  `scambio-prima/<id>/gestrip.db` per buste, vendite, foto (buste + vendite), righe del registro di emergenza, clienti
+  e consegne agli artigiani (`backup.ContaRighe`, lo stesso conto dei backup), più gli eventi di `eventi_audit` con id
+  maggiore del `max(id)` della copia (così si vedono anche i cambi di stato). La copia si apre con
+  `mode=ro&immutable=1`: con il solo `mode=ro` una copia con l'intestazione WAL senza `-wal` accanto fa nascere `-wal` e
+  `-shm` (misurato; voce 49). Il database di adesso si legge dal collegamento in sola lettura di `serve`.
+- **Tempo massimo** `TempoMassimoConteggi` = 5 s: i conteggi si fanno solo quando la pagina si apre, con un contesto che
+  arriva a ogni query; se scade la pagina dice «conteggi scaduti» e mostra il resto.
+- **Sola lettura:** niente scritto sul disco o nel database, nessuna `richiesta.json`, nessuna riga d'audit (D-228 T6).
+  Leggere il giornale prende un attimo il suo flock: se proprio in quel momento parte `gestrip aggiorna`, il comando
+  dice «un'altra operazione» e non tocca niente.
+- **Margine prima dell'apertura** (`internal/aggiorna/finestra.go`, `FinestraDiScambio`, `MargineApertura` = 125
+  minuti = 110 di attesa dell'esito + 15 del rientro): uno scambio parte solo a negozio chiuso **e** se il negozio non
+  apre prima di adesso+margine, in tempo vero (la notte del cambio d'ora conta l'ora che c'è davvero). Con l'orario
+  standard, nei giorni aperti dalle 21:00 alle 04:25 (04:25:00 sì, 04:25:01 no). Vale in `gestrip aggiorna` e
+  `gestrip torna-indietro`, all'avvio e dopo il backup; il rifiuto dice da quando si potrà rifare. «Aggiorna stanotte»
+  (213b) dovrà partire in questa finestra (02:00 sì, 04:30 no).
+
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 
 - **Perché:** le vecchie porte di default, 47101 e 47102, stavano nell'intervallo effimero di Linux (di solito

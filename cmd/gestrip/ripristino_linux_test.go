@@ -257,6 +257,10 @@ func TestServeCopiaIsolata(t *testing.T) {
 		if a.dip.CopiaRemota != nil {
 			t.Errorf("giro %d: copia remota nella pagina della copia isolata", giro)
 		}
+		// Slice 215a: niente anteprima del torna-indietro nella copia isolata.
+		if a.dip.TornaIndietro != nil {
+			t.Errorf("giro %d: anteprima del torna-indietro nella copia isolata", giro)
+		}
 		// L'ora del backup dalla pagina (slice 133b): si salva, resta dopo il riavvio e non fa partire niente.
 		if giro == 1 {
 			if es, err := a.notturno.SalvaOra(context.Background(), "23:00", audit.Contesto{Attore: "titolare@esempio.it"}); err != nil || !es.Cambiata || es.Acceso {

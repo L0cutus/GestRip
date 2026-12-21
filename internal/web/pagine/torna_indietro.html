@@ -1,0 +1,44 @@
+{{/* Impostazioni → Aggiornamenti → Torna alla versione di prima (slice 215a, solo Go, OPS-20, D-228). Solo il titolare,
+in sola lettura: versioni, inizio dell'aggiornamento, cosa finirebbe messo da parte, cartella prevista, avvisi della
+D-171, finestra oraria e comando per il tecnico. Nessun modulo: il pulsante e la parola di conferma arrivano con la 215b.
+Riceve datiTornaIndietro. */}}
+{{define "torna_indietro"}}{{template "testa" .}}<main class="gs-page">
+{{template "schede" .}}<h1>Torna alla versione di prima</h1>
+{{with .Dati}}{{if .NonDisponibile}}<p id="rollback-unavailable" class="sotto">Su questa copia il ritorno alla versione di prima non si guarda da qui: chiedi al tecnico.</p>
+{{else}}<dl class="backup-dati">
+<dt>Versione di adesso</dt><dd id="rollback-now">{{.Adesso}}</dd>
+{{if not .Niente}}<dt>Versione di prima</dt><dd id="rollback-previous">{{.DiPrima}}</dd>
+<dt>Aggiornamento iniziato il</dt><dd id="rollback-started">{{.Iniziato}}</dd>
+{{end}}</dl>
+{{if .Niente}}<p id="rollback-nothing" class="sotto"><strong>Adesso non c'è un aggiornamento da disfare.</strong> Motivo, per il tecnico: {{.Niente}}.</p>
+{{else}}<p class="sotto">Tornando indietro, GestRip torna alla versione {{.DiPrima}} con i dati com'erano all'inizio dell'aggiornamento del {{.Iniziato}}.</p>
+<section id="rollback-loss" aria-labelledby="rollback-loss-title" class="promemoria-lavoro">
+<h2 id="rollback-loss-title">Cosa è stato scritto dopo l'aggiornamento</h2>
+{{if .Scaduti}}<p id="rollback-counts-timeout" class="sotto">I conteggi ci hanno messo troppo e si sono fermati, per non rallentare il programma. Riprova più tardi, magari a negozio chiuso.</p>
+{{else if .NonRiusciti}}<p id="rollback-counts-failed" class="sotto">I conteggi non sono riusciti: la copia di prima o il database non si leggono. Chiedi al tecnico.</p>
+{{else}}<table class="backup-tabella">
+<thead><tr><th scope="col">Cosa</th><th scope="col">Adesso</th><th scope="col">Prima dell'aggiornamento</th><th scope="col">Differenza</th></tr></thead>
+<tbody>
+{{range .Voci}}<tr><th scope="row">{{.Cosa}}</th><td>{{.Adesso}}</td><td>{{.Prima}}</td><td>{{.Differenza}}</td></tr>
+{{end}}</tbody>
+</table>
+<p class="sotto">Azioni registrate dopo l'aggiornamento (comprese quelle che non cambiano i conteggi, come i cambi di stato delle buste): <strong id="rollback-events">{{.EventiDopo}}</strong>.</p>
+{{end}}<p>Questi dati non si buttano: vengono messi da parte e un tecnico li può recuperare. Vanno in una cartella nuova dentro <code id="rollback-folder">{{.MessiDaParte}}/</code>, con un nome come <code>AAAAMMGG-hhmmss-…</code>: la data, l'ora e il codice si sanno solo quando il ritorno parte.</p>
+</section>
+<section id="rollback-warnings" aria-labelledby="rollback-warnings-title" class="promemoria-lavoro">
+<h2 id="rollback-warnings-title">Da sapere</h2>
+<ul>
+<li>Dopo il ritorno tutti, titolare compreso, devono rifare il login.</li>
+<li>I link dati a clienti e artigiani dopo il {{.Iniziato}} non funzioneranno più; quelli dati prima sì.</li>
+<li>Prima del ritorno si fa un backup verificato sulla chiavetta; GestRip resta fermo per qualche minuto.</li>
+</ul>
+</section>
+<section id="rollback-when" aria-labelledby="rollback-when-title" class="promemoria-lavoro">
+<h2 id="rollback-when-title">Quando si può fare</h2>
+{{if .SiPuo}}<p id="rollback-window-yes">Adesso si potrebbe fare ({{.Motivo}}).</p>
+{{else}}<p id="rollback-window-no">Adesso non si può fare: {{.Motivo}}.{{with .Dalle}} Si potrà fare {{.}}.{{end}}</p>
+{{end}}<p class="sotto">Si fa solo a negozio chiuso e almeno {{.Margine}} prima dell'apertura, perché se qualcosa va storto c'è il tempo di rimettere tutto com'era.</p>
+<p>Oggi il ritorno lo fa il tecnico dalla console, con il comando <code id="rollback-command">{{.Comando}}</code>. Da qui si guarda soltanto: non cambia niente.</p>
+</section>
+{{end}}{{end}}{{end}}</main>
+{{template "coda" .}}{{end}}

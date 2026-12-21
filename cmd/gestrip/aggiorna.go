@@ -256,9 +256,34 @@ func regolaDellOrario(ctx context.Context, d *db.DB) (aggiorna.Regola, error) {
 	return r, nil
 }
 
-// fuoriOrario è il rifiuto per il negozio aperto.
-func fuoriOrario(motivo string) string {
-	return motivo + ": si aggiorna dalle 21:00 alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura"
+// fuoriOrario è il rifiuto per il negozio aperto o che apre fra poco.
+func fuoriOrario(f aggiorna.Finestra) string { return testoFinestra(f, "aggiorna") }
+
+// testoFinestra è il rifiuto di aggiorna e torna-indietro fuori dalla finestra (slice 215a, T2): il motivo, da quando
+// si potrà rifare e la regola, con l'ultimo avvio della notte (l'apertura meno aggiorna.MargineApertura).
+func testoFinestra(f aggiorna.Finestra, verbo string) string {
+	s := f.Motivo
+	if !f.Dalle.IsZero() {
+		s += "; si potrà rifare " + aggiorna.FraseDalle(f.Dalle)
+	}
+	fa := fasceDiApertura[0]
+	return fmt.Sprintf("%s: si %s dalle %s alle %s nei giorni di apertura, e nei giorni di chiusura fino a %s prima "+
+		"dell'apertura del giorno dopo (l'attesa dell'esito e il rientro devono finire prima delle %s)", s, verbo,
+		orarioDelGiorno(fa.A), orarioDelGiorno(fa.Da-aggiorna.MargineApertura), aggiorna.TestoDurata(aggiorna.MargineApertura),
+		orarioDelGiorno(fa.Da))
+}
+
+// rimandato è il motivo nel giornale quando il negozio è aperto, o apre fra poco, dopo il backup.
+func rimandato(f aggiorna.Finestra) string {
+	if !f.Apre.IsZero() {
+		return "rimandato: il negozio apre fra poco, nulla cambiato (il backup fatto resta; si può riprovare a negozio chiuso)"
+	}
+	return "rimandato: negozio aperto, nulla cambiato (il backup fatto resta; si può riprovare a negozio chiuso)"
+}
+
+// orarioDelGiorno è «hh:mm» di una distanza dalla mezzanotte.
+func orarioDelGiorno(d time.Duration) string {
+	return fmt.Sprintf("%02d:%02d", int(d/time.Hour), int(d%time.Hour/time.Minute))
 }
 
 // controllaCartellaRichiesta fa gli stessi controlli dell'aiutante della 211b (utenteDellaCartella in
@@ -398,8 +423,8 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return err
 	}
-	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
-		return fmt.Errorf("adesso non si aggiorna: %s. Non ho toccato niente", fuoriOrario(motivo))
+	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+		return fmt.Errorf("adesso non si aggiorna: %s. Non ho toccato niente", fuoriOrario(f))
 	}
 	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
 	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
@@ -450,9 +475,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	_, _ = fmt.Fprintln(out, "Backup verificato.")
 
 	// Di nuovo l'orario (D-220 J): il backup può durare. Il backup fatto resta.
-	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
-		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "rimandato: negozio aperto, nulla cambiato (il backup fatto resta; "+
-			"si può riprovare a negozio chiuso)", errors.New(fuoriOrario(motivo)))
+	// Dalla slice 215a (T2) anche con il margine prima dell'apertura.
+	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, rimandato(f), errors.New(fuoriOrario(f)))
 	}
 	if err := ctx.Err(); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)

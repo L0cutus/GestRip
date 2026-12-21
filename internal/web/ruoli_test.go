@@ -241,6 +241,8 @@ var tabellaPermessi = []rigaPermesso{
 	// La conferma del ripristino (slice 131, D-12, D-118): solo Go, lo standalone rifà il ripristino con --live.
 	{"nessuna rotta (OPS-19: pagina della conferma del ripristino)", "GET /settings/backup/ripristino", soloTitolare, "OPS-19", ""},
 	{"nessuna rotta (OPS-19: conferma del ripristino)", "POST /settings/backup/ripristino", soloTitolare, "OPS-19", ""},
+	// La pagina «Torna alla versione di prima» (slice 215a, D-228): solo Go, del titolare, sola lettura.
+	{"nessuna rotta (OPS-20: pagina «Torna alla versione di prima»)", "GET /settings/aggiornamenti/torna-indietro", soloTitolare, "OPS-20", ""},
 	{"live /settings/templates", "GET /settings/templates", soloTitolare, "ADM-13", ""},
 	{"evento save (TemplatesLive)", "POST /settings/templates", soloTitolare, "CLI-38", ""},
 	{"evento restore (TemplatesLive)", "POST /settings/templates/ripristina", soloTitolare, "CLI-38", ""},

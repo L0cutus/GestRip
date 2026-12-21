@@ -141,8 +141,8 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if err != nil {
 		return err
 	}
-	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
-		return fmt.Errorf("adesso non si torna indietro: %s. Non ho toccato niente", fuoriOrarioTorna(motivo))
+	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+		return fmt.Errorf("adesso non si torna indietro: %s. Non ho toccato niente", fuoriOrarioTorna(f))
 	}
 	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
 	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
@@ -193,9 +193,8 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "backup non riuscito, niente cambiato", errB)
 	}
 	_, _ = fmt.Fprintln(out, "Backup verificato.")
-	if fuori, motivo := aggiorna.FuoriOrario(a.orologio.Adesso(), regola); !fuori {
-		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "rimandato: negozio aperto, nulla cambiato (il backup fatto "+
-			"resta; si può riprovare a negozio chiuso)", errors.New(fuoriOrarioTorna(motivo)))
+	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+		return a.chiudi(op, giornale.EsitoFallitaConRitorno, rimandato(f), errors.New(fuoriOrarioTorna(f)))
 	}
 	if err := ctx.Err(); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
@@ -437,7 +436,5 @@ func anteprimaTornaIndietro(programma string, rif aggiornamentoFatto, dati strin
 	return b.String()
 }
 
-// fuoriOrarioTorna è il rifiuto per il negozio aperto.
-func fuoriOrarioTorna(motivo string) string {
-	return motivo + ": si torna indietro dalle 21:00 alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura"
-}
+// fuoriOrarioTorna è il rifiuto per il negozio aperto o che apre fra poco (slice 215a, T2: con il margine).
+func fuoriOrarioTorna(f aggiorna.Finestra) string { return testoFinestra(f, "torna indietro") }

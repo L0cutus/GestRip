@@ -108,6 +108,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
 	"github.com/L0cutus/gestrip/internal/sidecar"
+	"github.com/L0cutus/gestrip/internal/tornaindietro"
 	"github.com/L0cutus/gestrip/internal/uscita"
 	"github.com/L0cutus/gestrip/internal/vendite"
 	"github.com/L0cutus/gestrip/internal/versione"
@@ -1048,6 +1049,13 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if !isolata && !o.SenzaLavoriAutomatici {
 		resti = puliziaDeiResti(conf, o.DB, d, registro.With("lavoro", "pulizia_aggiornamenti"))
 		dip.MessiDaParte = messiDellaPulizia{resti}
+	}
+	// La pagina «Torna alla versione di prima» del titolare (slice 215a, D-228): l'anteprima con i percorsi fissi di
+	// gestrip torna-indietro e il database di serve, calcolata solo quando la pagina si apre. Non nella copia isolata.
+	if !isolata {
+		amb := ambienteVeroAggiorna(versione.Versione)
+		amb.db = o.DB
+		dip.TornaIndietro = anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}
 	}
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")

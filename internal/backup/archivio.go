@@ -270,6 +270,10 @@ func fotografa(ctx context.Context, copia string) (Fotografia, error) {
 	return fotografaCon(ctx, c)
 }
 
+// ContaRighe è fotografaCon per chi confronta due database (la pagina «Torna alla versione di prima», slice 215a):
+// migrazioni e righe per tabella, registro delle attività escluso, sullo stesso conto dei backup.
+func ContaRighe(ctx context.Context, c *sql.DB) (Fotografia, error) { return fotografaCon(ctx, c) }
+
 // fotografaCon è fotografa su un collegamento già aperto (la verifica della 121 apre il database
 // estratto a modo suo).
 func fotografaCon(ctx context.Context, c *sql.DB) (Fotografia, error) {
