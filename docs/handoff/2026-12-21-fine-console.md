@@ -1,7 +1,7 @@
 # Ripresa: giro del 21/12, 214b, 216a e console fatte (3 su 5), prossima la 215 alla sessione nuova
 
 > **Giro del 21/12** (via dell'Orchestratore, tetto 5, solo Opus). Fatte: **214b** (`825bc48`, D-225), **216a**
-> (`5ab0740`, D-226) e **console** (`docs/slices/console-giornale.md`, **D-227**: i comandi della console rispettano il
+> (`5ab0740`, D-226) e **console** (`947a5b4`, `docs/slices/console-giornale.md`, **D-227**: i comandi della console rispettano il
 > giornale). **3 di 5.** La sessione si è rinnovata qui per il contesto (~300k), su richiesta del coordinatore.
 > **Prossima la 215** (procedura guidata nell'app per aggiornare e tornare indietro, **rischio alto**: piano
 > `~/Condivisi/GestRip-Go/piano-T5.1-T5.3-bozza.md`; in lista per lei i 110 minuti di attesa vicino all'apertura e la
@@ -21,7 +21,7 @@ Prima leggi `docs/SVILUPPO.md` («Modo di lavorare: via per tappa», con la rego
 storico.
 
 ## Stato al 21/12
-- **console** (ricevuta `docs/slices/console-giornale.md`, **D-227**, supera la D-220 F solo per il backup a mano):
+- **console** (`947a5b4`, ricevuta `docs/slices/console-giornale.md`, **D-227**, supera la D-220 F solo per il backup a mano):
   guardia comune (`cmd/gestrip/guardia_console.go`: root rifiutato con il proprietario della cartella dei dati nel
   messaggio, lucchetto del giornale esclusivo tenuto fino alla fine, rifiuto con giornale fermo o richiesta presente,
   uscita 1) per reset-link, primo-titolare, invito, esporta-dettati, backup, backup-remoto, prova-backup, chiave-backup,
