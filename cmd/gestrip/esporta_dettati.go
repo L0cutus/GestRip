@@ -13,6 +13,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/segreti"
 )
 
@@ -52,6 +53,12 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 	if fi, err := os.Stat(o.DB); err != nil || !fi.Mode().IsRegular() {
 		return errors.New("database non trovato: lo crea «gestrip serve»")
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		var pe *fs.PathError
@@ -76,6 +83,22 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 // messaggioEsportazione è il testo di un errore dell'esportazione, come i Mix.raise dello standalone; per ErrFileTenuto
 // (D-112) un testo suo, di soli numeri.
 func messaggioEsportazione(err error) string {
+	// Un rifiuto della guardia della console (slice console) com'è, ma senza percorsi (né la cartella del lucchetto né
+	// il -db nel comando del giornale): qui su stderr non va nessun percorso.
+	if rifiutoDellaConsole(err) {
+		testo := err.Error()
+		var f *giornaleFermoConsole
+		var r *richiestaConsole
+		switch {
+		case errors.Is(err, giornale.ErrOccupato):
+			testo = giornale.ErrOccupato.Error() + ". Non ho fatto niente"
+		case errors.As(err, &f):
+			testo = (&giornaleFermoConsole{stato: f.stato, db: dbDiDefault}).Error()
+		case errors.As(err, &r):
+			testo = (&richiestaConsole{db: dbDiDefault}).Error()
+		}
+		return "Esportazione non fatta: " + strings.TrimSuffix(testo, ".") + "."
+	}
 	if errors.Is(err, buste.ErrFileEsistente) {
 		return "Il file esiste già: l'esportazione non sovrascrive."
 	}

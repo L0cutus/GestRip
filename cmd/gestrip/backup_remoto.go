@@ -97,6 +97,12 @@ func chiaveSFTP(o opzioniChiaveSFTP, out io.Writer) (err error) {
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il lucchetto dei backup
 	l, err := backup.PrendiLucchetto(filepath.Dir(o.DB))
 	if err != nil {
 		return err
@@ -123,6 +129,12 @@ func backupRemoto(ctx context.Context, o opzioniBackupRemoto, out io.Writer, oro
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err

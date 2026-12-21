@@ -14,10 +14,12 @@
 // Un temporaneo rimasto (blackout fra la scrittura e la rinomina) non si usa mai: il giornale valido resta quello
 // che c'era. Leggi lo segnala in Lettura.Temporanei e nessuno lo toglie da solo (lo toglie il tecnico, se vuole).
 //
-// Ordine dei lucchetti: questo viene prima di tutti gli altri (backup, media). Lo prendono gestrip giornale risolvi e
-// gestrip aggiorna (che scrive il giornale), e restore, conferma-ripristino e import (solo il lucchetto, slice 211c);
-// il backup a mano e il notturno no (D-220, correzione della D-207). gestrip aggiorna tiene in più il lucchetto
-// dell'aggiornamento (PrendiAggiornamento), preso dopo questo e lasciato prima.
+// Ordine dei lucchetti: questo viene prima di tutti gli altri (backup, media). Lo prendono gestrip giornale risolvi,
+// gestrip aggiorna e torna-indietro (che scrivono il giornale), restore, conferma-ripristino e import (solo il
+// lucchetto, slice 211c), la pulizia dei resti di serve (216a) e, dalla slice console (D-227), i comandi della console
+// che scrivono nella cartella dei dati, backup a mano compreso (supera la D-220 F per il backup a mano); il backup
+// notturno ed «Esegui adesso» dentro serve no. gestrip aggiorna tiene in più il lucchetto dell'aggiornamento
+// (PrendiAggiornamento), preso dopo questo e lasciato prima.
 package giornale
 
 import (
@@ -303,7 +305,8 @@ func temporanei(dati string) []string {
 }
 
 // ErrOccupato: un'altra operazione tiene il lucchetto, in questo processo o in un altro.
-var ErrOccupato = errors.New("un'altra operazione sul programma (aggiornamento o risoluzione del giornale) è in corso adesso: " +
+var ErrOccupato = errors.New("un'altra operazione sul programma (aggiornamento, ritorno, torna-indietro, ripristino, import, " +
+	"risoluzione del giornale, pulizia dei resti o un comando della console come backup o invito) è in corso adesso: " +
 	"riprova quando ha finito")
 
 // ErrNienteDaRisolvere: Risolvi su un giornale che non ferma.

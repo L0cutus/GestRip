@@ -105,7 +105,8 @@ banco (`b0cb9887…`, copre i file nuovi). Dopo il banco sono cambiati solo test
 ## In lista
 - **(Revisione 8, D-222)** i comandi della console che non guardano il giornale (backup, prova-backup, backup-remoto,
   reset-link, invito, primo-titolare, esporta-dettati) aprono e scrivono il database anche con il giornale fermo o
-  durante il ritorno; nessuno crea un database vuoto. Slice a parte prima del cutover, forse con la 214.
+  durante il ritorno; nessuno crea un database vuoto. Slice a parte prima del cutover, forse con la 214. **Fatto**
+  nella slice console (D-227): `docs/SVILUPPO.md`, «Comandi della console e giornale (slice console, D-227)».
 - **(T5.4)** database in una sottocartella sua, per stringere `ReadWritePaths`; `Restart=` di `gestrip.service`.
 - **(215)** con 110 minuti di attesa un aggiornamento iniziato poco prima delle 06:30 può finire a negozio quasi
   aperto.

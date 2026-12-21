@@ -100,9 +100,21 @@ func fermo(formato string, a ...any) error {
 var errUsoAggiorna = errors.New("uso: gestrip aggiorna CARTELLA   (la cartella del pacchetto di aggiornamento; se il nome " +
 	"comincia con «-» scrivi ./-NOME)")
 
-// errRoot: un comando che scrive il giornale delle operazioni o il suo lucchetto lanciato da root (D-214, D-220 G).
-var errRoot = errors.New("questo comando non si lancia come root (né con sudo): lancialo come utente del servizio di " +
-	"GestRip, il proprietario della cartella dei dati, così il giornale delle operazioni e il suo lucchetto restano suoi")
+// errRoot: un comando che scrive nella cartella dei dati (database, secrets, giornale delle operazioni, lucchetti)
+// lanciato da root (D-214, D-220 G, D-227). Il nome dell'utente del servizio non è ancora deciso (T5.4): qui il
+// segnaposto; i comandi della console (guardiaConsole) danno lo stesso testo con il proprietario vero della cartella
+// dei dati, se non è root.
+var errRoot = errors.New(testoRoot(segnapostoUtente))
+
+// segnapostoUtente sta al posto del nome dell'utente del servizio quando non si sa.
+const segnapostoUtente = "<utente del servizio>"
+
+// testoRoot è il testo del rifiuto di root con utente nel comando da dare.
+func testoRoot(utente string) string {
+	return "questo comando non si lancia come root (né con sudo): lancialo come utente del servizio di GestRip, il " +
+		"proprietario della cartella dei dati (sudo -u " + utente + " gestrip …), così database, secrets, giornale delle " +
+		"operazioni e lucchetti restano suoi"
+}
 
 // errChiavettaNonConfigurata: senza chiavetta dei backup niente aggiornamento (D-220 K).
 var errChiavettaNonConfigurata = errors.New("la chiavetta dei backup non è configurata (backup_chiavetta nel file di " +
@@ -111,7 +123,9 @@ var errChiavettaNonConfigurata = errors.New("la chiavetta dei backup non è conf
 // uidEffettivo è l'utente effettivo del processo (un aggancio per i test: nessun test gira da root).
 var uidEffettivo = os.Geteuid
 
-// rifiutaRoot rifiuta root (restore, conferma-ripristino, import, giornale risolvi, aggiorna).
+// rifiutaRoot rifiuta root: restore, conferma-ripristino, import, giornale risolvi, aggiorna, torna-indietro, la copia
+// per il ritorno e, dalla slice console (D-227, guardiaConsole), reset-link, primo-titolare, invito, esporta-dettati,
+// backup, backup-remoto, prova-backup, verifica-backup, chiave-backup e chiave-sftp.
 func rifiutaRoot() error {
 	if uidEffettivo() == 0 {
 		return errRoot

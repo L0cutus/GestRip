@@ -6683,7 +6683,9 @@ Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e nien
   fallita con ritorno pulito, risolta a mano) nello storico, come `risolvi`, prima di sostituirlo. L'API (`Inizia`, `Passo`, `Fine`) la usa
   `gestrip aggiorna` (211c). **Correzione della D-207 (D-220 F):** `restore`, `conferma-ripristino` e `import`
   prendono solo il lucchetto (211c); il backup a mano e il notturno **non** lo prendono (hanno il loro lucchetto dei
-  backup, e il notturno gira dentro `serve`).
+  backup, e il notturno gira dentro `serve`). **Dalla slice console (D-227)** la D-220 F vale solo per il notturno ed
+  «Esegui adesso» dentro `serve`: il backup a mano e gli altri comandi della console che scrivono nella cartella dei
+  dati prendono il lucchetto e rifiutano un giornale fermo (sezione «Comandi della console e giornale»).
 - **Stati** (`giornale.Stato`, `Stato.Fermo()`):
 
   | Stato | Quando | Ferma l'avvio |
@@ -7137,11 +7139,15 @@ voce OPS-22 in parte (la prova vera è della 217).
   c'è ancora, e un import rifiutato non deve lasciare niente accanto alla destinazione), `conferma-ripristino` nella
   cartella di `-db`. Nei test `datiDellaMacchina` è una cartella temporanea (`TestMain` di `cmd/gestrip`, passata ai
   figli con `GESTRIP_TEST_DATI_MACCHINA`): nessun test tocca `/var/lib/gestrip`. Una cartella che non c'è: niente lucchetto (non c'è niente da escludere).
-  Occupato → «un'altra operazione sul programma … è in corso adesso … non ho fatto niente». Backup a mano e notturno
-  non lo prendono (correzione della D-207).
+  Occupato → «un'altra operazione sul programma … è in corso adesso … non ho fatto niente». Il notturno non lo prende
+  (correzione della D-207); il backup a mano sì **dalla slice console (D-227)**, con reset-link, primo-titolare,
+  invito, esporta-dettati, backup-remoto, prova-backup, chiave-backup, chiave-sftp e verifica-backup, che in più
+  (tranne verifica-backup) rifiutano un giornale fermo: sezione «Comandi della console e giornale (slice console,
+  D-227)».
 - **Root rifiutato** (giornale e lucchetto sono dell'utente del servizio): `aggiorna`, `giornale risolvi`, `restore`,
-  `conferma-ripristino`, `import` («questo comando non si lancia come root (né con sudo)…»). `giornale stato` resta
-  libero (sola lettura).
+  `conferma-ripristino`, `import` («questo comando non si lancia come root (né con sudo)…»); dalla slice console
+  (D-227) anche i comandi della console che scrivono nella cartella dei dati e `verifica-backup`, e il messaggio dice
+  come lanciarli: `sudo -u <utente del servizio> gestrip …`. `giornale stato` resta libero (sola lettura).
 - **Messaggi** principali: «adesso non si aggiorna: il negozio è aperto (martedì 06:30–21:00): si aggiorna dalle 21:00
   alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura. Non ho toccato niente»; «la chiavetta dei
   backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
@@ -7633,7 +7639,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
 - **213**: il controllo da internet confronta già con `aggiorna.MassimoInstallato`, che dopo un torna-indietro resta la
   versione lasciata (stato e `releases/`): non la ripropone, né una fra le due; un test lo tiene.
 - **Fuori**: la procedura nell'app (215), la pulizia a 90 giorni di `messi-da-parte/` (216a: fatta), la prova vera (217), i
-  comandi della console che non guardano il giornale (lista della 212).
+  comandi della console che non guardano il giornale (lista della 212; fatto nella slice console, sezione «Comandi
+  della console e giornale (slice console, D-227)»).
 - **In lista**: (214b, fatto) ritorno automatico all'attuale con i suoi dati se la versione di prima non risponde.
   (216a, fatto) la pulizia a 90 giorni di `messi-da-parte/` tiene conto di `prima-provata/` (si cancella con la sua
   cartella). (Slice futura, D-225) un
@@ -7776,6 +7783,63 @@ versioni. La pagina «Aggiornamenti» è la 216b.
   vecchia, riga del primo avviso mancante, stato assente, riprove con il lucchetto occupato, una riga sola per un
   collegamento con nome valido, id e riferimento dello stato fuori dalle ultime 3 copie); `internal/web/aggiornamento_test.go` (banner solo titolare);
   `cmd/gestrip/pulizia_resti_linux_test.go` (`serve` che svuota i download senza indirizzo, operazioni del giornale).
+
+## Comandi della console e giornale (slice console, D-227)
+
+I comandi della console che scrivono nella cartella dei dati rispettano il giornale delle operazioni come restore,
+conferma-ripristino, import, aggiorna e torna-indietro: prima potevano girare durante un aggiornamento, un ritorno o
+un torna-indietro e scrivere in un database poi messo da parte (lista della 212). Supera la D-220 F **solo per il
+backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non cambiano.
+
+- **Guardia comune** `guardiaConsole` (`cmd/gestrip/guardia_console.go`), in quest'ordine: rifiuto di root (`errRoot`,
+  aggancio `uidEffettivo`); lucchetto del giornale **esclusivo** nella cartella di `-db` (`prendiLucchettoOperazioni`,
+  come conferma-ripristino; una cartella che non c'è: niente lucchetto, e il comando si ferma poi sul database che
+  manca); `giornale.Leggi`; rifiuto se il giornale ferma (`Stato.Fermo()`, la nozione di `serve` e della pulizia: in
+  corso, interrotta, fallita senza ritorno, illeggibile) o se c'è `scambio/richiesta.json` nella cartella dei dati (o
+  non si riesce a guardare). Il lucchetto resta tenuto fino alla fine del comando. Con il lucchetto preso da noi un
+  giornale senza esito si legge «in corso» (Leggi vede il lucchetto tenuto): la guardia lo dice «interrotta», perché
+  un'altra operazione in corso avrebbe tenuto il lucchetto (rifiuto «occupato»).
+- **Chi la usa:** guardia completa per `reset-link`, `primo-titolare`, `invito`, `esporta-dettati`, `backup`,
+  `backup-remoto` (anche `-togli`), `prova-backup` (`-chiavetta` e `-remota`), `chiave-backup`, `chiave-sftp`.
+  `verifica-backup` solo root e lucchetto: passa con il giornale fermo e con una richiesta rimasta (è lo strumento del
+  tecnico per scegliere il backup da ripristinare; non apre il database). La guardia viene dopo i controlli che non
+  toccano niente (segreti nell'ambiente, indirizzo del link, database esistente) e prima di aprire il database.
+- **Restano liberi:** `versione`, `verifica-pacchetto`, `giornale stato`, `verifica-modello`, `modelli`.
+- **Ordine dei lucchetti:** prima il giornale, poi quello dei backup (come aggiorna), mai il contrario; il giornale si
+  lascia per ultimo. Con tutti e due tenuti da altri il rifiuto è quello del giornale.
+- **Uscite:** 1 per tutti i rifiuti; 2 resta per l'uso sbagliato. Testi: root «questo comando non si lancia come root
+  (né con sudo): lancialo come utente del servizio di GestRip, il proprietario della cartella dei dati (sudo -u NOME
+  gestrip …), così database, secrets, giornale delle operazioni e lucchetti restano suoi», dove NOME è il
+  **proprietario vero della cartella dei dati** (`Lstat` → uid → `user.LookupId`; agganci `proprietarioDi` e
+  `cercaUtente`) se non è root; se è root, se la cartella non si legge o l'utente non si trova, il segnaposto
+  `<utente del servizio>` (il nome non è ancora deciso: T5.4). Gli altri comandi che rifiutano root (restore, import,
+  aggiorna…) danno sempre il segnaposto (`errRoot`). Root si rifiuta **prima** di creare il file del lucchetto;
+  occupato «un'altra operazione sul programma (aggiornamento,
+  ritorno, torna-indietro, ripristino, import, risoluzione del giornale, pulizia dei resti o un comando della console
+  come backup o invito) è in corso adesso: riprova quando ha finito (lucchetto delle operazioni in …): non ho fatto
+  niente»; giornale fermo «GestRip è fermo per il giornale delle operazioni (<stato>): prima va risolto (gestrip
+  giornale stato). Non ho fatto niente.»; richiesta «c'è una richiesta di scambio (o non si riesce a guardare se c'è):
+  un'operazione la sta aspettando o è rimasta; controlla con gestrip giornale stato. Non ho fatto niente». In questi
+  due il comando è quello esatto (`comandoStato`, come il messaggio di `serve`): con un `-db` non predefinito
+  «gestrip giornale stato -db FILE». `esporta-dettati` li dice dopo «Esportazione non fatta:» e senza percorsi (né la
+  cartella del lucchetto né il `-db`: su stderr non va nessun percorso).
+- **Con `serve` acceso** non cambia niente: `serve` non tiene il lucchetto del giornale; il database è SQLite in WAL
+  con `busy_timeout`. La pulizia dei resti della 216a, se trova il lucchetto tenuto da un comando della console,
+  riprova già (al più 6 volte a 10 minuti). Un aggiornamento o un torna-indietro lanciato durante un backup a mano si
+  rifiuta con «occupato».
+- **Fuori:** backup notturno nella finestra d'installazione; azioni dalle pagine web; `serve` lanciato da root;
+  `modelli` e `verifica-modello -candidato`; controllo della copia isolata (resta quello della 130); prova vera (217).
+- **In lista (T5.4):** l'installer e il tecnico non lanciano mai questi comandi da root, compreso `primo-titolare`
+  all'installazione: `sudo -u <utente del servizio> gestrip …`, con il nome dell'utente del servizio deciso nella T5.4.
+- **Test:** `cmd/gestrip/console_linux_test.go` (per ognuno dei nove comandi: root, lucchetto occupato, giornale in
+  corso, interrotto, fallito senza ritorno, illeggibile, richiesta presente → errore, uscita vuota, cartella dei dati e
+  destinazioni identiche byte per byte, lucchetto di nuovo libero, con root nessun file del lucchetto creato (cade se
+  il lucchetto si prende prima del controllo di root), comando del giornale con il `-db` vero; nessun giornale, riuscita, fallita con ritorno
+  pulito, risolta a mano → passa; verifica-backup con il giornale fermo e la richiesta passa, da root e con il
+  lucchetto tenuto no; ordine dei lucchetti; aggiorna e pulizia «occupato» durante un backup a mano bloccato sulla
+  verifica; backup e invito con un altro collegamento aperto sul database; proprietario nel messaggio di root
+  (normale, root, cartella illeggibile, utente sconosciuto); lucchetto tenuto durante il lavoro di invito
+  (aggancio `inInvito`); rifiuti di esporta-dettati senza percorsi).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

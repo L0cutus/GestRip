@@ -44,6 +44,11 @@
 // con un modello del catalogo, gli manda il banco e dice se il candidato è promuovibile: uscita 0 promuovibile, 3 non
 // promuovibile, 1 corsa interrotta, server che non parte, memoria insufficiente o modello non verificato (candidato.go).
 //
+// reset-link, primo-titolare, invito, esporta-dettati, chiave-backup, backup, chiave-sftp, backup-remoto, prova-backup e
+// verifica-backup (slice console, D-227) non si lanciano da root e prendono il lucchetto del giornale delle operazioni
+// nella cartella di -db; tutti tranne verifica-backup rifiutano anche un giornale fermo e una richiesta di scambio
+// (guardia_console.go).
+//
 // esporta-dettati (slice 117) scrive in un file nuovo, del solo proprietario, i dettati raccolti per l'addestramento con
 // nomi e telefoni inventati, poi cancella le righe lette; stampa solo numeri.
 //
@@ -468,6 +473,11 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma TORNA-INDIETRO]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
+	fmt.Fprintln(os.Stderr, "")
+	fmt.Fprintln(os.Stderr, "reset-link, primo-titolare, invito, esporta-dettati, chiave-backup, backup, chiave-sftp, backup-remoto e prova-backup")
+	fmt.Fprintln(os.Stderr, "si lanciano come utente del servizio (sudo -u <utente del servizio> gestrip …, mai da root) e non partono durante")
+	fmt.Fprintln(os.Stderr, "un'altra operazione (aggiornamento, ritorno, ripristino…), con il giornale delle operazioni fermo o con una richiesta")
+	fmt.Fprintln(os.Stderr, "di scambio (gestrip giornale stato); verifica-backup parte anche con il giornale fermo.")
 	os.Exit(2)
 }
 
@@ -1236,6 +1246,12 @@ func resetLink(ctx context.Context, o opzioniReset, out io.Writer) (err error) {
 	if fi, err := os.Stat(o.DB); err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("database %s non trovato: lo crea «gestrip serve»", o.DB)
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err
@@ -1276,6 +1292,12 @@ func invito(ctx context.Context, o opzioniInvito, out io.Writer) (err error) {
 	if fi, err := os.Stat(o.DB); err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("database %s non trovato: lo crea «gestrip serve»", o.DB)
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err
@@ -1317,11 +1339,17 @@ func invito(ctx context.Context, o opzioniInvito, out io.Writer) (err error) {
 		}
 		testa = fmt.Sprintf("Account %s aggiunto come %s.\n", inv.Email, ruolo)
 	}
+	if inInvito != nil {
+		inInvito()
+	}
 	_, err = fmt.Fprintf(out, "%sLink d'invito, valido fino alle %s (%d minuti) e una sola volta:\n%s/invito/%s\n"+
 		"Attenzione: un nuovo link dalla pagina utenti annulla questo link.\n",
 		testa, clock.Timbro(inv.Scade), int(accounts.DurataInvito.Minutes()), base, inv.Token)
 	return err
 }
+
+// inInvito, se c'è, si chiama in invito dopo il lavoro sul database, con i lucchetti ancora tenuti. Serve ai test.
+var inInvito func()
 
 type opzioniPrimo struct {
 	DB, Config, URL string
@@ -1344,6 +1372,12 @@ func primoTitolare(ctx context.Context, o opzioniPrimo, out io.Writer) (err erro
 	if fi, err := os.Stat(o.DB); err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("database %s non trovato: lo crea «gestrip serve»", o.DB)
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err

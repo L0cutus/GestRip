@@ -31,7 +31,9 @@ import (
 // nel registro delle prove, come «a mano». Dalla slice 128 backup -chiavetta fa anche la copia remota, se
 // configurata (backup_remoto.go). Dalla slice 129c prova-backup -remota fa a mano la prova mensile della copia
 // remota (backup.ProvaRemota: download dell'ultima copia e verifica completa) e la scrive nel registro delle prove
-// remote, come «a mano».
+// remote, come «a mano». Dalla slice console (D-227, guardia_console.go) tutti questi comandi rifiutano root e prendono
+// prima il lucchetto del giornale delle operazioni, poi quello dei backup; tutti tranne verifica-backup rifiutano anche
+// il giornale fermo e una richiesta di scambio (supera la D-220 F per il backup a mano; il notturno non cambia).
 
 // opzioniChiave è il database, accanto al quale sta secrets/.
 type opzioniChiave struct{ DB string }
@@ -155,6 +157,12 @@ func chiaveBackup(o opzioniChiave, out io.Writer, orologio clock.Orologio) error
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // a comando finito: la chiave è scritta e mostrata
 	c, err := backup.CreaChiave(filepath.Dir(o.DB), orologio.Adesso())
 	if err != nil {
 		return err
@@ -199,6 +207,12 @@ func faiBackup(ctx context.Context, o opzioniBackup, out io.Writer) (err error) 
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database e il lucchetto dei backup
 	l, err := backup.PrendiLucchetto(filepath.Dir(o.DB))
 	if err != nil {
 		return err
@@ -240,6 +254,13 @@ func verificaBackup(ctx context.Context, o opzioniVerificaBackup, out io.Writer)
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root né durante un'operazione del giornale, ma anche con il giornale fermo o una richiesta rimasta: è lo
+	// strumento del tecnico per scegliere il backup da ripristinare (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, true)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il lucchetto dei backup
 	// Mai insieme a un backup (slice 124): la verifica estrae il database nel volume dei dati e ne conta lo
 	// spazio, come il backup; e la pulizia delle cartelle temporanee non deve togliere la sua.
 	l, err := backup.PrendiLucchetto(filepath.Dir(o.DB))
@@ -274,6 +295,12 @@ func provaBackup(ctx context.Context, o opzioniProvaBackup, out io.Writer) (err 
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
+	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
+	lg, err := guardiaConsole(o.DB, false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database e il lucchetto dei backup
 	l, err := backup.PrendiLucchetto(filepath.Dir(o.DB))
 	if err != nil {
 		return err
