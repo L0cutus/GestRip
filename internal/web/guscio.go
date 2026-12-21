@@ -146,14 +146,16 @@ var schedeImpostazioni = []schedaImpostazioni{
 }
 
 // schedeSoloGo sono le schede che lo standalone non ha, dopo le sue: la stampa diretta (slice 046,
-// D-08 e D-09) e il backup (slice 126, OPS-28: lo standalone lo fa fuori dal pacchetto).
+// D-08 e D-09), il backup (slice 126, OPS-28: lo standalone lo fa fuori dal pacchetto) e gli aggiornamenti (slice
+// 216b, D-226).
 var schedeSoloGo = []schedaImpostazioni{
 	{"stampanti", "Stampanti", "/settings/stampanti", "GET /settings/stampanti"},
 	{"backup", "Backup", "/settings/backup", "GET /settings/backup"},
+	{"aggiornamenti", "Aggiornamenti", "/settings/aggiornamenti", "GET /settings/aggiornamenti"},
 }
 
 // schedaDelModello dice quale scheda è aperta per ogni pagina delle impostazioni.
-var schedaDelModello = map[string]string{"negozio": "shop", "utenti": "utenti", "stampanti": "stampanti", "testi": "templates", "provider": "providers", "assistente": "assistente", "promemoria": "promemoria", "backup": "backup", "ripristino": "backup", "torna_indietro": "backup", "cestino_durata": "cestino", "conservazione_foto": "retention-foto"}
+var schedaDelModello = map[string]string{"negozio": "shop", "utenti": "utenti", "stampanti": "stampanti", "testi": "templates", "provider": "providers", "assistente": "assistente", "promemoria": "promemoria", "backup": "backup", "ripristino": "backup", "aggiornamenti": "aggiornamenti", "torna_indietro": "aggiornamenti", "cestino_durata": "cestino", "conservazione_foto": "retention-foto"}
 
 // varianteDelModello: la pagina iniziale ha il menu della bottega (variant="workshop" di
 // WorkshopLive), le altre quello dell'app.

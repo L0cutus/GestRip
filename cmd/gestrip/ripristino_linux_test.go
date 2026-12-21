@@ -261,6 +261,14 @@ func TestServeCopiaIsolata(t *testing.T) {
 		if a.dip.TornaIndietro != nil {
 			t.Errorf("giro %d: anteprima del torna-indietro nella copia isolata", giro)
 		}
+		// Slice 216b: la pagina «Aggiornamenti» c'è anche nella copia isolata, con il controllo spento per la copia
+		// isolata, senza pulizia e senza il link al torna-indietro.
+		if pa, ok := a.dip.Aggiornamenti.(paginaAggiornamentiDiServe); !ok || !pa.isolata || pa.controllo != nil || pa.pulizia != nil ||
+			pa.spento != spentoPerLaPagina(motivoCopiaIsolata) {
+			t.Errorf("giro %d: pagina degli aggiornamenti nella copia isolata: %#v", giro, a.dip.Aggiornamenti)
+		} else if st := pa.Stato(context.Background()); st.DaDisfare || st.ControlloSpento == "" {
+			t.Errorf("giro %d: stato della pagina nella copia isolata: %+v", giro, st)
+		}
 		// L'ora del backup dalla pagina (slice 133b): si salva, resta dopo il riavvio e non fa partire niente.
 		if giro == 1 {
 			if es, err := a.notturno.SalvaOra(context.Background(), "23:00", audit.Contesto{Attore: "titolare@esempio.it"}); err != nil || !es.Cambiata || es.Acceso {

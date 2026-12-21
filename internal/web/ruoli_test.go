@@ -242,6 +242,8 @@ var tabellaPermessi = []rigaPermesso{
 	{"nessuna rotta (OPS-19: pagina della conferma del ripristino)", "GET /settings/backup/ripristino", soloTitolare, "OPS-19", ""},
 	{"nessuna rotta (OPS-19: conferma del ripristino)", "POST /settings/backup/ripristino", soloTitolare, "OPS-19", ""},
 	// La pagina «Torna alla versione di prima» (slice 215a, D-228): solo Go, del titolare, sola lettura.
+	// La pagina «Aggiornamenti» (slice 216b, D-226): solo Go, del titolare, sola lettura.
+	{"nessuna rotta (OPS-20: pagina «Aggiornamenti»)", "GET /settings/aggiornamenti", soloTitolare, "OPS-20", ""},
 	{"nessuna rotta (OPS-20: pagina «Torna alla versione di prima»)", "GET /settings/aggiornamenti/torna-indietro", soloTitolare, "OPS-20", ""},
 	{"live /settings/templates", "GET /settings/templates", soloTitolare, "ADM-13", ""},
 	{"evento save (TemplatesLive)", "POST /settings/templates", soloTitolare, "CLI-38", ""},

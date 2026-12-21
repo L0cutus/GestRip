@@ -144,7 +144,8 @@ type Controllore struct {
 	nuovoScaricatore func() *modelli.Scaricatore
 	mu               sync.Mutex // un controllo alla volta
 	pronto           atomic.Pointer[Pronto]
-	annunciata       string // la versione già annunciata da questo processo
+	annunciata       string                          // la versione già annunciata da questo processo
+	ultimo           atomic.Pointer[UltimoControllo] // l'ultimo controllo del lavoro (Ultimo)
 }
 
 // Nuovo è il controllore di produzione: chiavi del programma, stato dell'aiutante della 211b, scaricatore dei modelli.

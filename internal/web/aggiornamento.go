@@ -37,10 +37,12 @@ type MessiDaParteInScadenza interface {
 }
 
 // MessaDaParte è una voce del banner: Cosa è la cartella o il file (relativo alla cartella dei dati), Versione la
-// versione di cui sono i dati ("" se non si sa), Cancellazione il giorno in cui si cancella.
+// versione di cui sono i dati ("" se non si sa), Cancellazione il giorno in cui si cancella. NonPrima (solo per la
+// pagina «Aggiornamenti», slice 216b) è il giorno prima del quale non si cancella anche senza avviso (zero se non si sa).
 type MessaDaParte struct {
 	Cosa, Versione string
 	Cancellazione  time.Time
+	NonPrima       time.Time
 }
 
 // messaDaParteVista è una riga del banner, con la data già scritta (ora di Roma).

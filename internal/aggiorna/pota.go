@@ -75,3 +75,25 @@ func PotaVersioni(radice, fileStato string) ([]string, error) {
 	}
 	return tolte, errors.Join(errs...)
 }
+
+// VersioniInstallate sono le versioni tenute in radice/releases, dalla più vecchia (slice 216b, la pagina
+// «Aggiornamenti»), riconosciute come la potatura: solo cartelle vere con il nome esattamente di una versione. Non
+// tocca niente; errore se releases non si legge.
+func VersioniInstallate(radice string) ([]string, error) {
+	voci, err := os.ReadDir(filepath.Join(radice, CartellaReleases))
+	if err != nil {
+		return nil, fmt.Errorf("aggiorna: %w", err)
+	}
+	var vv []versione.V
+	for _, e := range voci {
+		if pv, ok := analizzaNome(e.Name()); ok && e.Type() == os.ModeDir {
+			vv = append(vv, pv)
+		}
+	}
+	slices.SortFunc(vv, func(a, b versione.V) int { return a.Confronta(b) })
+	r := make([]string, 0, len(vv))
+	for _, v := range vv {
+		r = append(r, v.String())
+	}
+	return r, nil
+}

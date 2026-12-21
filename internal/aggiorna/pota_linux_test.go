@@ -211,3 +211,28 @@ func TestPotaVersioniReleasesIlleggibile(t *testing.T) {
 		t.Fatalf("tolte %v, errore %v", tolte, err)
 	}
 }
+
+// Slice 216b: le versioni tenute in releases per la pagina «Aggiornamenti», dalla più vecchia, con il riconoscimento
+// della potatura (solo cartelle vere con il nome esatto di una versione: né collegamenti né altri nomi). Senza
+// releases: errore.
+func TestVersioniInstallate(t *testing.T) {
+	r := conVersioni(t, "1.10.0", "1.2.0", "1.4.0-beta.1")
+	if err := os.Symlink(t.TempDir(), filepath.Join(r, CartellaReleases, "1.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"1.1", "v1.1.0", "1.1.0.tmp-123"} {
+		if err := os.Mkdir(filepath.Join(r, CartellaReleases, n), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(r, CartellaReleases, "1.3.0"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v, err := VersioniInstallate(r)
+	if err != nil || !slices.Equal(v, []string{"1.2.0", "1.4.0-beta.1", "1.10.0"}) {
+		t.Fatalf("%v %v", v, err)
+	}
+	if _, err := VersioniInstallate(t.TempDir()); err == nil {
+		t.Fatal("senza releases nessun errore")
+	}
+}

@@ -1,0 +1,38 @@
+{{/* Impostazioni → Aggiornamenti (slice 216b, solo Go, D-226). Solo il titolare, in sola lettura: versione, canale,
+server solo «impostato», controllo giornaliero, ultimo controllo, versione nuova, ultimo esito del giornale e dello
+stato dell'aiutante, versioni tenute, spazio di copie e dati messi da parte con la data di cancellazione, link al
+torna-indietro solo con un aggiornamento da disfare. Nessun modulo né pulsante. Riceve datiAggiornamenti. */}}
+{{define "aggiornamenti"}}{{template "testa" .}}<main class="gs-page">
+{{template "schede" .}}<h1>Aggiornamenti</h1>
+{{with .Dati}}{{if .NonDisponibile}}<p id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi al tecnico.</p>
+{{else}}<dl class="backup-dati">
+<dt>Versione di adesso</dt><dd id="updates-version">{{.Versione}}</dd>
+<dt>Canale</dt><dd id="updates-channel">{{.Canale}}</dd>
+<dt>Server degli aggiornamenti</dt><dd id="updates-server">{{if .Indirizzo}}impostato{{else}}non impostato{{end}}</dd>
+<dt>Controllo giornaliero</dt><dd id="updates-check">{{if .Spento}}spento: {{.Spento}}{{else}}acceso{{end}}</dd>
+<dt>Ultimo controllo</dt><dd id="updates-last-check">{{.UltimoControllo}}</dd>
+<dt>Versione nuova</dt><dd id="updates-available">{{if .Disponibile}}{{.Disponibile}} (canale {{.CanaleDisponibile}}), già scaricata e controllata. Per installarla chiama il tecnico.{{else}}nessuna{{end}}</dd>
+<dt>Ultima operazione del giornale</dt><dd id="updates-journal">{{.Giornale}}</dd>
+<dt>Ultimo scambio dell'aiutante</dt><dd id="updates-state">{{.Stato}}</dd>
+<dt>Versioni tenute</dt><dd id="updates-releases">{{.Versioni}}</dd>
+</dl>
+{{if .DaDisfare}}<p><a id="updates-rollback" href="{{.RottaTornaIndietro}}">Torna alla versione di prima</a>: cosa cambierebbe e come si fa.</p>
+{{else if .DaDisfareProblema}}<p id="updates-rollback-problem" class="sotto">Torna alla versione di prima: {{.DaDisfareProblema}}.</p>
+{{end}}<section id="updates-space" aria-labelledby="updates-space-title" class="promemoria-lavoro">
+<h2 id="updates-space-title">Spazio occupato da copie e dati messi da parte</h2>
+{{if .SpazioProblema}}<p id="updates-space-problem" class="sotto">{{.SpazioProblema}}</p>
+{{else}}<dl class="backup-dati">
+<dt>Copie del database di prima degli aggiornamenti</dt><dd id="updates-copies-swap">{{.CopieScambio}}</dd>
+<dt>Copie del database di prima delle migrazioni</dt><dd id="updates-copies-migration">{{.CopieMigrazione}}</dd>
+</dl>
+<h3>Dati messi da parte</h3>
+{{if .NessunGruppo}}<p id="updates-set-aside-none" class="sotto">Nessuno.</p>
+{{else}}<ul id="updates-set-aside">
+{{range .Gruppi}}<li><code>{{.Cosa}}</code>{{with .Versione}} (della versione {{.}}){{end}}: {{.Dimensione}}{{with .Condivisi}}, {{.}}{{end}}; {{.Quando}}.</li>
+{{end}}</ul>
+{{end}}{{with .Regole}}<p class="sotto">Le copie si tengono le ultime {{.CopieDaTenere}}; i dati messi da parte {{.GiorniConservazione}} giorni, con un avviso {{.GiorniAvviso}} giorni prima. Se servono, chiama il tecnico.</p>
+{{else}}<p class="sotto">La pulizia automatica qui è spenta: niente si cancella da solo.</p>
+{{end}}{{end}}</section>
+<p class="sotto">Da qui si guarda soltanto: non cambia niente.</p>
+{{end}}{{end}}</main>
+{{template "coda" .}}{{end}}

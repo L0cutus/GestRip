@@ -184,3 +184,34 @@ func TestAnnuncioUnaVoltaPerVersione(t *testing.T) {
 		t.Fatalf("%q %q", attore, dati)
 	}
 }
+
+// Slice 216b: l'ultimo controllo del lavoro resta in memoria per la pagina «Aggiornamenti» (ora ed esito in tre
+// categorie, senza il motivo, che può contenere l'indirizzo del server); prima del primo controllo non c'è.
+func TestUltimoControlloInMemoria(t *testing.T) {
+	quando := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC) // le 12:00 di Roma, nella fascia
+	for _, c := range []struct {
+		indirizzo string
+		esito     string
+	}{
+		{"", ControlloFatto},
+		{"http://aggiornamenti.esempio.invalid", ControlloNonRiuscito},
+	} {
+		co := &Controllore{Indirizzo: c.indirizzo, Canale: "stabile", Programma: "1.2.0", Cartella: filepath.Join(t.TempDir(), "assente")}
+		if _, ok := co.Ultimo(); ok {
+			t.Fatal("ultimo controllo prima del lavoro")
+		}
+		giri := 0
+		co.Lavoro(context.Background(), func(context.Context, time.Duration) bool { giri++; return giri == 1 },
+			clock.NuovoFinto(quando), 7*time.Hour)
+		u, ok := co.Ultimo()
+		if !ok || !u.Quando.Equal(quando) || u.Esito != c.esito || u.Pronta != "" {
+			t.Errorf("%q: %+v %v", c.indirizzo, u, ok)
+		}
+	}
+	for err, atteso := range map[error]string{nil: ControlloFatto, fmt.Errorf("x: %w", ErrRifiutato): ControlloRifiutato,
+		errors.New("rete"): ControlloNonRiuscito} {
+		if e := esitoDelControllo(err); e != atteso {
+			t.Errorf("%v: %q", err, e)
+		}
+	}
+}

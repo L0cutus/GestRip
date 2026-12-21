@@ -15,7 +15,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/modelli"
 )
 
@@ -846,4 +848,16 @@ func TestParzialeRifiutatoAllaRipresa(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	p.vociSono(t, NomeScaricamento)
+}
+
+// Slice 216b (revisione): il lavoro ricorda anche la versione pronta trovata dall'ultimo controllo.
+func TestUltimoControlloConVersionePronta(t *testing.T) {
+	p := nuovaProva(t, "stabile")
+	p.s.pubblica(t, p.k, "stabile", "1.3.0")
+	quando := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	giri := 0
+	p.c.Lavoro(bg, func(context.Context, time.Duration) bool { giri++; return giri == 1 }, clock.NuovoFinto(quando), 7*time.Hour)
+	if u, ok := p.c.Ultimo(); !ok || u.Esito != ControlloFatto || u.Pronta != "1.3.0" || !u.Quando.Equal(quando) {
+		t.Fatalf("%+v %v", u, ok)
+	}
 }

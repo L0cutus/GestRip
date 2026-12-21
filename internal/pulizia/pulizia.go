@@ -93,6 +93,13 @@ const (
 	fineFascia   = 20 * time.Hour
 )
 
+// FasciaInParole è la fascia del giro di ogni giorno per la pagina «Aggiornamenti» (slice 216b): «fra le 07:00 e le
+// 19:59».
+func FasciaInParole() string {
+	ora := func(d time.Duration) string { return fmt.Sprintf("%02d:%02d", int(d.Hours()), int(d.Minutes())%60) }
+	return "fra le " + ora(inizioFascia) + " e le " + ora(fineFascia-time.Minute)
+}
+
 // Pulitore è la pulizia di una cartella dei dati.
 type Pulitore struct {
 	// Dati è la cartella dei dati (quella del database, del giornale, di scambio-prima e messi-da-parte).
@@ -137,12 +144,17 @@ func (v Voce) Cancellazione() time.Time {
 	if v.PrimoAvviso.IsZero() {
 		return time.Time{}
 	}
-	c := v.Quando.AddDate(0, 0, GiorniConservazione)
+	c := v.NonPrimaDel()
 	if a := v.PrimoAvviso.AddDate(0, 0, GiorniAvviso); a.After(c) {
 		c = a
 	}
 	return c
 }
+
+// NonPrimaDel è il primo istante in cui la voce potrebbe cancellarsi: 90 giorni dalla data nel nome. Vale anche prima
+// dell'avviso (pagina «Aggiornamenti», slice 216b): l'avviso arriva al più presto dal 76° giorno, quindi la
+// cancellazione non viene mai prima.
+func (v Voce) NonPrimaDel() time.Time { return v.Quando.AddDate(0, 0, GiorniConservazione) }
 
 // daAvvisare dice se adesso la voce entra (o è) nei giorni dell'avviso: dal 76° giorno compiuto dalla data nel nome.
 func (v Voce) daAvvisare(adesso time.Time) bool {
@@ -166,6 +178,14 @@ func (p *Pulitore) InScadenza(adesso time.Time) []Voce {
 		}
 	}
 	return r
+}
+
+// Voci sono tutti i dati messi da parte che la regola dei 90 giorni guarda, avvisati o no, dal più vecchio: per la
+// pagina «Aggiornamenti» (slice 216b). Come InScadenza non legge il disco; la lista è una copia.
+func (p *Pulitore) Voci() []Voce {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.voci)
 }
 
 // Esito è quello che un giro ha fatto.

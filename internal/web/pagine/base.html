@@ -53,6 +53,7 @@ dalle classi .flash e senza role="alert". Riceve aggiornamentoVista. */}}
 {{define "aggiornamentoPronto"}}<aside id="update-ready" class="aggiornamento-pronto" aria-labelledby="update-ready-title">
 <p id="update-ready-title" class="aggiornamento-pronto-titolo">⬆ C'è un aggiornamento di GestRip</p>
 <p>La versione {{.Versione}} (canale {{.Canale}}) è già scaricata e controllata. Per installarla chiama il tecnico.</p>
+<p><a href="/settings/aggiornamenti">Apri Impostazioni → Aggiornamenti</a></p>
 </aside>
 {{end}}
 {{/* Il banner dei dati messi da parte vicini alla cancellazione (slice 216a, D-226): solo il titolare, sulle pagine
@@ -63,6 +64,7 @@ altri banner, fuori dalle classi .flash e senza role="alert". Riceve []messaDaPa
 <ul>
 {{range .}}<li>I dati{{if .Versione}} della versione {{.Versione}}{{end}} in {{.Cosa}} saranno cancellati il {{.Data}}. Se servono, chiama il tecnico prima del {{.Data}}.</li>
 {{end}}</ul>
+<p><a href="/settings/aggiornamenti">Apri Impostazioni → Aggiornamenti</a></p>
 </aside>
 {{end}}
 {{/* Il banner della copia isolata (slice 131, D-118 (d)): tutto il personale, le pagine interne, finché serve non

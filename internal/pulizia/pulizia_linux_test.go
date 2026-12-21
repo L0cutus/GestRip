@@ -863,3 +863,42 @@ func TestCopieProtetteDalloStato(t *testing.T) {
 		}
 	}
 }
+
+// Slice 216b: la pagina «Aggiornamenti» vede tutti i dati messi da parte (anche quelli non ancora nei 14 giorni
+// dell'avviso), dal più vecchio, con la stessa data del banner (Cancellazione) per quelli avvisati e «non prima del»
+// nome + 90 giorni per gli altri. Voci non legge il disco: è la lista dell'ultima lettura.
+func TestVociPerLaPagina(t *testing.T) {
+	x := nuovaProva(t)
+	x.stato(t, aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: id(99), Da: "1.0.0", A: "1.1.0"})
+	vecchia, nuova := adesso.Add(-giorni(80)), adesso.Add(-giorni(10))
+	x.cartella(t, scambio.CartellaMessiDaParte, nomeMessi(vecchia, 1))
+	x.file(t, nomeDopo(nuova, 2))
+	if v := x.p.Voci(); len(v) != 0 {
+		t.Fatalf("prima della lettura: %+v", v)
+	}
+	if err := x.p.Rileggi(context.Background(), adesso); err != nil {
+		t.Fatal(err)
+	}
+	v := x.p.Voci()
+	if len(v) != 2 || v[0].Nome != filepath.Join(scambio.CartellaMessiDaParte, nomeMessi(vecchia, 1)) || v[1].Nome != nomeDopo(nuova, 2) {
+		t.Fatalf("voci: %+v", v)
+	}
+	if !v[0].Cancellazione().Equal(adesso.Add(giorni(14))) || !v[0].NonPrimaDel().Equal(vecchia.Add(giorni(90))) {
+		t.Fatalf("avvisata: %v %v", v[0].Cancellazione(), v[0].NonPrimaDel())
+	}
+	if !v[1].Cancellazione().IsZero() || !v[1].NonPrimaDel().Equal(nuova.Add(giorni(90))) {
+		t.Fatalf("non avvisata: %v %v", v[1].Cancellazione(), v[1].NonPrimaDel())
+	}
+	// La lista è una copia: cambiarla non cambia quella del banner.
+	v[0].Nome = "altro"
+	if x.p.Voci()[0].Nome == "altro" {
+		t.Fatal("Voci dà la lista interna")
+	}
+}
+
+// Slice 216b (revisione): la fascia del giro in parole per la pagina, dalle costanti del lavoro.
+func TestFasciaInParole(t *testing.T) {
+	if f := FasciaInParole(); f != "fra le 07:00 e le 19:59" {
+		t.Fatal(f)
+	}
+}

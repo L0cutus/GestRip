@@ -38,11 +38,11 @@ func controlloAggiornamenti(conf apparecchio.Configurazione, dati, programma str
 func controlloAggiornamentiCon(conf apparecchio.Configurazione, dati, programma string, d *db.DB, registro *slog.Logger) (*aggiornamenti.Controllore, string) {
 	switch {
 	case conf.IndirizzoAggiornamenti == "":
-		return nil, "aggiornamenti_indirizzo vuoto"
+		return nil, motivoSenzaIndirizzo
 	case programma == versione.Sviluppo:
-		return nil, "programma di sviluppo"
+		return nil, motivoSviluppo
 	case !ciSonoChiavi():
-		return nil, "nessuna chiave di firma"
+		return nil, motivoSenzaChiavi
 	}
 	c := aggiornamenti.Nuovo(conf.IndirizzoAggiornamenti, conf.Canale(), programma, cartellaDownload(dati))
 	c.Registro = registro
@@ -102,7 +102,13 @@ type messiDellaPulizia struct{ p *pulizia.Pulitore }
 func (m messiDellaPulizia) InScadenza(adesso time.Time) []web.MessaDaParte {
 	var r []web.MessaDaParte
 	for _, v := range m.p.InScadenza(adesso) {
-		r = append(r, web.MessaDaParte{Cosa: v.Nome, Versione: v.Versione, Cancellazione: v.Cancellazione()})
+		r = append(r, messaDaParteDi(v))
 	}
 	return r
+}
+
+// messaDaParteDi è una voce della pulizia per il banner e per la pagina «Aggiornamenti» (slice 216b): la stessa data
+// di cancellazione per tutte e due.
+func messaDaParteDi(v pulizia.Voce) web.MessaDaParte {
+	return web.MessaDaParte{Cosa: v.Nome, Versione: v.Versione, Cancellazione: v.Cancellazione(), NonPrima: v.NonPrimaDel()}
 }

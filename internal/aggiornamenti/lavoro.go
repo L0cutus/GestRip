@@ -142,6 +142,7 @@ func (c *Controllore) Lavoro(ctx context.Context, aspetta func(context.Context, 
 			return
 		}
 		t.segna(adesso, controlloChiuso(err))
+		c.ultimo.Store(&UltimoControllo{Quando: adesso, Esito: esitoDelControllo(err), Pronta: es.Pronta})
 		switch {
 		case err != nil && t.fatto:
 			c.log().Warn("aggiornamenti: controllo rifiutato, si riprova domani", "motivo", err.Error())
@@ -153,6 +154,41 @@ func (c *Controllore) Lavoro(ctx context.Context, aspetta func(context.Context, 
 			c.log().Info("aggiornamenti: controllo fatto, nessuna versione nuova")
 		}
 	}
+}
+
+// Esiti dell'ultimo controllo per la pagina «Aggiornamenti» (slice 216b): solo la categoria, mai il motivo, che può
+// contenere l'indirizzo del server.
+const (
+	ControlloFatto       = "fatto"
+	ControlloRifiutato   = "rifiutato"    // indice o pacchetto non validi: si riprova domani
+	ControlloNonRiuscito = "non riuscito" // rete, server, disco o cartella occupata: si ritenta oggi
+)
+
+// UltimoControllo è l'ultimo controllo del lavoro di serve: ora, esito (ControlloFatto, …) e versione pronta dopo.
+type UltimoControllo struct {
+	Quando time.Time
+	Esito  string
+	Pronta string
+}
+
+// esitoDelControllo è la categoria dell'esito err di un controllo.
+func esitoDelControllo(err error) string {
+	switch {
+	case err == nil:
+		return ControlloFatto
+	case controlloChiuso(err):
+		return ControlloRifiutato
+	}
+	return ControlloNonRiuscito
+}
+
+// Ultimo è l'ultimo controllo fatto dal lavoro, se c'è. Sta in memoria: dopo un riavvio di serve non c'è finché il
+// lavoro non ne fa uno. Non legge il disco né la rete.
+func (c *Controllore) Ultimo() (UltimoControllo, bool) {
+	if u := c.ultimo.Load(); u != nil {
+		return *u, true
+	}
+	return UltimoControllo{}, false
 }
 
 func (c *Controllore) controllaProtetto(ctx context.Context) (es Esito, err error) {

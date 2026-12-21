@@ -522,6 +522,9 @@ type opzioniServe struct {
 	// aspettaResti è l'attesa fra due giri della pulizia dei resti degli aggiornamenti (pulizia.OgniQuanto); nil:
 	// aspettaPer sull'orologio vero. Serve ai test (slice 216a).
 	aspettaResti func(context.Context, time.Duration) bool
+	// fileStato sostituisce il file di stato dell'aiutante (scambio.FileStato) per la pulizia dei resti e le pagine del
+	// titolare; vuoto: quello fisso. Serve ai test (slice 216b, mutante C11 della 216a).
+	fileStato string
 	// provider sono i provider della coda in uscita, per canale (slice 068); nil: quelli di serve
 	// (providerDiServe: SMTP dalla slice 069, il bot Telegram dalla 071). I test ne passano uno finto.
 	provider map[string]uscita.Provider
@@ -1033,7 +1036,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// dell'apparecchio, mai nella copia isolata né con -senza-lavori-automatici (sviluppo e banco: nessuna
 	// connessione). Il banner del titolare legge la versione pronta in memoria.
 	var aggiornamentiDaInternet *aggiornamenti.Controllore
-	motivoSpento := "lavori automatici spenti o copia isolata"
+	motivoSpento := motivoNelRegistro
 	if !isolata && !o.SenzaLavoriAutomatici {
 		aggiornamentiDaInternet, motivoSpento = controlloAggiornamentiCon(conf, filepath.Dir(o.DB), versione.Versione, d,
 			registro.With("lavoro", "aggiornamenti"))
@@ -1048,15 +1051,38 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	var resti *pulizia.Pulitore
 	if !isolata && !o.SenzaLavoriAutomatici {
 		resti = puliziaDeiResti(conf, o.DB, d, registro.With("lavoro", "pulizia_aggiornamenti"))
+		if o.fileStato != "" {
+			resti.FileStato = o.fileStato
+		}
 		dip.MessiDaParte = messiDellaPulizia{resti}
 	}
-	// La pagina «Torna alla versione di prima» del titolare (slice 215a, D-228): l'anteprima con i percorsi fissi di
-	// gestrip torna-indietro e il database di serve, calcolata solo quando la pagina si apre. Non nella copia isolata.
+	// I percorsi fissi di gestrip torna-indietro (il file di stato dell'aiutante sostituibile nei test) con il database
+	// di serve, per le due pagine del titolare.
+	amb := ambienteVeroAggiorna(versione.Versione)
+	amb.db = o.DB
+	if o.fileStato != "" {
+		amb.fileStato = o.fileStato
+	}
+	// La pagina «Torna alla versione di prima» del titolare (slice 215a, D-228): l'anteprima calcolata solo quando la
+	// pagina si apre. Non nella copia isolata.
 	if !isolata {
-		amb := ambienteVeroAggiorna(versione.Versione)
-		amb.db = o.DB
 		dip.TornaIndietro = anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}
 	}
+	// La pagina «Aggiornamenti» del titolare (slice 216b, D-226): anche nella copia isolata (si guarda soltanto), con
+	// lo stesso tempo massimo della 215a.
+	pagina := paginaAggiornamentiDiServe{a: amb, canale: conf.Canale(), indirizzo: conf.IndirizzoAggiornamenti != "",
+		controllo: aggiornamentiDaInternet, pulizia: resti, isolata: isolata, tempo: tornaindietro.TempoMassimoConteggi,
+		registro: registro.With("pagina", "aggiornamenti"), giàDetti: &sync.Map{}}
+	switch {
+	case aggiornamentiDaInternet != nil:
+	case isolata:
+		pagina.spento = spentoPerLaPagina(motivoCopiaIsolata)
+	case o.SenzaLavoriAutomatici:
+		pagina.spento = spentoPerLaPagina(motivoSenzaLavori)
+	default:
+		pagina.spento = spentoPerLaPagina(motivoSpento)
+	}
+	dip.Aggiornamenti = pagina
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")
 	if a, ok := di.Assistente.(*assist.Impostazioni); ok {

@@ -185,7 +185,7 @@ func TestPaginaTornaIndietroMargineDalCodice(t *testing.T) {
 }
 
 // Testi chiave della pagina che il primo test non guarda: l'inizio dell'aggiornamento nei dati, l'avviso del backup
-// prima del ritorno, «si guarda soltanto» e la scheda Backup segnata come aperta.
+// prima del ritorno, «si guarda soltanto» e la scheda Aggiornamenti segnata come aperta (slice 216b; prima Backup).
 func TestPaginaTornaIndietroTestiChiave(t *testing.T) {
 	r := titolareDentro(t, facciaTornaIndietro(t, &tornaFinto{ap: anteprimaPiena()})).vai("GET", rottaTornaIndietroProva, nil, nil)
 	if r.codice != 200 {
@@ -194,7 +194,7 @@ func TestPaginaTornaIndietroTestiChiave(t *testing.T) {
 	contiene(t, "pagina", r.corpo, `id="rollback-started">15/12/2026 alle 22:00<`,
 		"Prima del ritorno si fa un backup verificato sulla chiavetta",
 		"Da qui si guarda soltanto: non cambia niente.",
-		`id="settings-tab-backup" href="/settings/backup" aria-current="page"`)
+		`id="settings-tab-aggiornamenti" href="/settings/aggiornamenti" aria-current="page"`)
 }
 
 // tornaColContesto ricorda il contesto con cui la pagina chiede l'anteprima.

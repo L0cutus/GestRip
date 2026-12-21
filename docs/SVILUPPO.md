@@ -7849,7 +7849,8 @@ Prima metà della procedura guidata della D-13: la pagina **guarda soltanto**. I
 stare fuori da `serve` (un meccanismo solo per tutte e due).
 
 - **Rotta:** `GET /settings/aggiornamenti/torna-indietro`, solo titolare (`rottaConGuscio` + `soloTitolare`); la
-  pagina «Aggiornamenti» della 216b la collegherà. Fino ad allora apre la scheda «Backup» del menu (D-228).
+  pagina «Aggiornamenti» della 216b la collega (solo quando c'è un aggiornamento da disfare) e dalla 216b apre la
+  scheda «Aggiornamenti» del menu (prima «Backup», D-228).
 - **Cosa mostra** (`cmd/gestrip/torna_indietro_pagina.go`, `anteprimaDiServe`, con gli stessi controlli della console
   senza `-conferma`: `aggiornamentoDaDisfare`, versione corrente uguale al programma): versione di adesso e di prima;
   «aggiornamento iniziato il …» (`Registrazione.Iniziata` del giornale, un po' prima della copia vera); «cosa si
@@ -7874,6 +7875,77 @@ stare fuori da `serve` (un meccanismo solo per tutte e due).
   standard, nei giorni aperti dalle 21:00 alle 04:25 (04:25:00 sì, 04:25:01 no). Vale in `gestrip aggiorna` e
   `gestrip torna-indietro`, all'avvio e dopo il backup; il rifiuto dice da quando si potrà rifare. «Aggiorna stanotte»
   (213b) dovrà partire in questa finestra (02:00 sì, 04:30 no).
+
+## Pagina Aggiornamenti (slice 216b, D-226)
+
+Il titolare vede in una pagina sola lo stato degli aggiornamenti. **Guarda soltanto**: nessun pulsante, niente
+scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga d'audit per la visita.
+
+- **Rotta:** `GET /settings/aggiornamenti`, solo titolare (`rottaConGuscio` + `soloTitolare`); scheda nuova del menu
+  «Aggiornamenti», solo Go, subito dopo «Backup» (`schedeSoloGo`). La sottopagina della 215a
+  (`/settings/aggiornamenti/torna-indietro`) apre ora questa scheda; rotta e contenuto invariati. I banner «c'è un
+  aggiornamento» (213) e dei dati messi da parte (216a) hanno in fondo il link «Apri Impostazioni → Aggiornamenti»;
+  il testo non cambia.
+- **Codice:** `internal/web/aggiornamenti_pagina.go` e `pagine/aggiornamenti.html` (la vista, `web.StatoAggiornamenti`),
+  `cmd/gestrip/aggiornamenti_pagina.go` (`paginaAggiornamentiDiServe`, lo stato). C'è anche nella copia isolata (con
+  il controllo spento «copia isolata», senza pulizia e senza link al torna-indietro); lì le versioni e il file di
+  stato dell'aiutante, che sono della macchina e non della copia, non si leggono: quelle parti dicono «non si guarda da
+  una copia isolata»; giornale e spazio sono quelli della copia. Senza la dipendenza la pagina dice che qui non si
+  guarda. La riga del registro «controllo spento» di `serve` resta quella di prima della slice.
+- **Cosa mostra:**
+  1. versione di adesso (il programma che gira) e canale della macchina;
+  2. il server degli aggiornamenti solo come «impostato» o «non impostato» (mai l'indirizzo, S-e);
+  3. controllo giornaliero acceso, o spento con il motivo in parole (`spentoPerLaPagina`: senza indirizzo, programma
+     di sviluppo, senza chiavi, copia isolata, lavori automatici spenti), come lo decide la 213;
+  4. ultimo controllo: ora ed esito in tre categorie (`aggiornamenti.UltimoControllo`, `Controllore.Ultimo`: fatto,
+     rifiutato, non riuscito), mai il motivo, che può contenere l'indirizzo. Sta in memoria: il lavoro lo scrive dopo
+     ogni controllo senza cambiare il resto; dopo un riavvio di `serve` «non ancora fatto da quando GestRip è partito»;
+  5. versione nuova pronta (`Controllore.Pronto`), come il banner;
+  6. ultima operazione del giornale (`giornale.Leggi`, che non crea niente: operazione, versioni, ora di fine o
+     d'inizio, stato in parole) e ultimo scambio di `stato.json` (`aggiorna.LeggiStato`: aggiornamento o
+     torna-indietro dal `riferimento`, versioni, ora, esito in parole);
+  7. versioni tenute in `releases/` in una riga, con «(quella in uso)» accanto a `current`
+     (`aggiorna.VersioniInstallate`: lo stesso riconoscimento della potatura, solo cartelle vere con il nome di una
+     versione);
+  8. spazio: copie di `scambio-prima/<id>` e `gestrip.db.prima-di-…` (numero e MB), e ogni gruppo messo da parte
+     (`messi-da-parte/<…>`, gruppi `gestrip.db.dopo-…` con i vicini) con MB e data: la stessa del banner
+     (`messaDaParteDi`, la conversione del banner, su `pulizia.Voce.Cancellazione`); un gruppo non ancora avvisato
+     dice «non prima del» nome + 90 giorni (`Voce.NonPrimaDel`, da cui ora parte anche `Cancellazione`); con la pulizia
+     accesa, un gruppo che non conosce ancora (primo giro non fatto, stato assente, dati protetti) dice «data non ancora
+     calcolata: la pulizia passa ogni giorno fra le 07:00 e le 19:59» (`pulizia.FasciaInParole`); con la pulizia spenta
+     «nessuna data di cancellazione: per ora non si cancella da solo». La frase sulle regole (ultime 3 copie, 90 giorni,
+     avviso 14 giorni prima) viene dalle costanti di `internal/pulizia` e c'è solo con la pulizia accesa. Le voci vengono da `Pulitore.Voci` (in memoria, tutte, anche quelle non avvisate); i
+     byte dal disco. Solo i nomi esatti della pulizia; i collegamenti simbolici non si seguono (`Lstat`, `WalkDir`,
+     una cartella `messi-da-parte` o `scambio-prima` che è un collegamento non si apre e non conta, con una riga nel
+     registro; un collegamento dentro non conta; un `prima-di` o un `dopo-…` che non è un file normale non conta). Un
+     file o una cartella che spariscono durante il conto (pulizia, torna-indietro) non contano e non sono un errore. I
+     file con più collegamenti fissi (per esempio le foto messe da parte dal torna-indietro, legate all'archivio in
+     uso) non entrano nei byte: si contano a parte come «N file in comune con altri file (non occupano spazio in
+     più)», per i gruppi e per le copie;
+  9. il link «Torna alla versione di prima» solo quando c'è un aggiornamento da disfare, con il controllo della sua
+     pagina senza conteggi (versione corrente uguale al programma e `aggiornamentoDaDisfare`: giornale, stato,
+     versione di prima, copia).
+- **Tempo massimo:** `tornaindietro.TempoMassimoConteggi` (5 s) per tutte le letture dal disco insieme. Ogni parte
+  (giornale, stato, versioni, spazio, link) gira in sottofondo (`entro`) e la pagina non la aspetta oltre la scadenza;
+  il conto dello spazio si ferma anche da sé al contesto; il canale di ogni parte ha posto, così una parte finita dopo
+  la scadenza non resta bloccata. Una parte scaduta dice «ci ha messo troppo… riprova più tardi» e il resto si vede;
+  se scade il controllo del torna-indietro la pagina dice «non controllato» invece di togliere il link in silenzio. Un
+  panico in una parte è una riga Error nel registro (con lo stack) e quella parte dice «non si è potuta leggere per
+  un errore del programma»: `serve` non si ferma.
+- **Parti che mancano:** giornale illeggibile, stato illeggibile, `releases` che non si legge, una cartella che non si
+  apre: un messaggio fisso per quella parte, senza percorsi (l'errore intero solo nel registro), mai un 500. Giornale o stato assenti: «nessuna operazione / nessuno
+  scambio registrato»; cartelle assenti contano zero.
+- **Aggancio per i test (mutante C11 della 216a):** `opzioniServe.fileStato` sostituisce `scambio.FileStato` per la
+  pulizia dei resti e per le due pagine del titolare; vuoto il percorso fisso. Un test fa partire `serve` con un dato
+  messo da parte di 80 giorni e controlla che banner e pagina abbiano la stessa voce e la stessa data.
+- **Fuori:** pulsanti («Aggiorna stanotte» 213b, torna-indietro 215b); prova vera (217).
+- **Test:** `internal/web/aggiornamenti_pagina_test.go` (pagina piena, vuota, parti mancanti, senza dipendenza, solo
+  titolare, nessuna POST, contesto della richiesta, link dei banner, scheda della 215a); `internal/web/guscio_test.go`
+  e `ruoli_test.go` (scheda e rotta); `cmd/gestrip/aggiornamenti_pagina_linux_test.go` (stato con aggiornamento da
+  disfare senza scritture né audit, senza aggiornamenti, illeggibili, tempo scaduto, conto che si ferma, motivi,
+  C11 con `serve`, percorsi fissi in `serve`); `cmd/gestrip/ripristino_linux_test.go` (copia isolata);
+  `internal/aggiornamenti/lavoro_test.go` (ultimo controllo); `internal/pulizia` (`Voci`, `NonPrimaDel`);
+  `internal/aggiorna/pota_linux_test.go` (`VersioniInstallate`).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 
