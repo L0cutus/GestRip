@@ -458,20 +458,27 @@ func TestNotteTettoVero(t *testing.T) {
 
 // L'attesa dell'esito è fuori dal tetto: tetto corto, backup veloce, esito che arriva dopo il tetto → riuscita.
 func TestNotteAttesaFuoriDalTetto(t *testing.T) {
-	cambiaTetto(t, 30*time.Millisecond)
+	// Tempi larghi (non 30 ms, come la TestNotteRitornoTetto della 215b): sotto carico i controlli prima della
+	// richiesta non devono arrivare al tetto (CI di 62ea379, «passato il tempo massimo prima della richiesta»).
+	const tetto = 2 * time.Second
+	cambiaTetto(t, tetto)
 	p := nuovaProvaNotte(t)
 	aspetta := p.a.aspetta
 	p.a.aspetta = func(ctx context.Context, d time.Duration) bool {
 		return aspetta(ctx, d) && ctx.Err() == nil
 	}
+	inizio := time.Now()
 	p.aiutante = func(t *testing.T, pa *provaAggiorna) {
-		time.Sleep(60 * time.Millisecond) // il tetto è passato
+		time.Sleep(time.Until(inizio.Add(tetto + 500*time.Millisecond))) // il tetto è passato
 		pa.leggiRichiesta(t)
 		pa.scambia(t, "1.5.0")
 		registraEsito(t, pa.fileStato, aggiorna.EsitoRiuscito, idAggiorna, "riuscito")
 	}
 	if out, err := p.notte(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
+	}
+	if time.Since(inizio) <= tetto {
+		t.Fatal("l'esito è arrivato prima del tetto: la prova non dice niente")
 	}
 	if let := giornale.Leggi(p.dati); let.Stato != giornale.Riuscita {
 		t.Fatalf("giornale %v", let.Stato)
