@@ -34,6 +34,9 @@ package main
 //     (vendite.CreaBozza ed Emetti, buste.SpostaVenditaNelCestino con l'orologio indietro). Sta lì e non sul Go dei
 //     backup perché la figura 12.4 fotografa tutto il cestino del Go dei backup, che deve restare con la sola busta.
 //
+// Dalla slice 218b il Go dei backup ha anche gli stati del capitolo 15 (goaggiornamenti.go): una prenotazione decaduta da
+// `gestrip notte`, il giornale risolto a mano e lo stato dell'aiutante con il ritorno automatico.
+//
 // Le copie si fanno con il Go di partenza in pausa (docker pause): in quel momento non lavora nessuno (i lavori
 // automatici sono spenti e il browser non è ancora partito), e la pausa toglie anche il dubbio. Caddy conosce i due
 // indirizzi da `banco su` (caddyfileCon); senza i container risponde 502, ma nessuno li chiama.
@@ -53,6 +56,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
 
@@ -120,8 +124,8 @@ func comandoSFTPFinto(n nomi, banco string) []string {
 }
 
 // comandoGoManuale avvia un Go delle schermate come il Go con Telegram, sui suoi dati e, se c'è, con il suo file
-// dell'apparecchio.
-func comandoGoManuale(n nomi, gestrip, suffisso, dati, conf string) []string {
+// dell'apparecchio e la cartella dello stato dell'aiutante (slice 218b, in sola lettura dove il Go la cerca).
+func comandoGoManuale(n nomi, gestrip, suffisso, dati, conf, stato string) []string {
 	a := []string{"run", "-d", "--name", n.base + suffisso, "--network", n.rete, "--label", "grgo=1",
 		"--init", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
 		"--read-only", "--tmpfs", "/tmp:uid=1000,gid=1000,mode=1777,size=64m",
@@ -130,6 +134,9 @@ func comandoGoManuale(n nomi, gestrip, suffisso, dati, conf string) []string {
 	a = append(a, monta(dati, "/data", false)...)
 	if conf != "" {
 		a = append(a, monta(conf, "/conf/apparecchio.conf", true)...)
+	}
+	if stato != "" {
+		a = append(a, monta(stato, scambio.CartellaStato, true)...)
 	}
 	a = append(a, monta(filepath.Join(n.dir, "stampa-finta"), cartellaStampaFinta, true)...)
 	a = append(a, limitiContainer...)
@@ -412,6 +419,10 @@ func preparaGoManuale(n nomi) (func() error, error) {
 	if err := scriviPrivato(conf, confGoBackup()); err != nil {
 		return spegni, err
 	}
+	fmt.Println("manuale: aggiornamenti del Go dei backup (prenotazione e gestrip notte, giornale, stato dell'aiutante)…")
+	if err := preparaAggiornamentiGoBackup(n, gestrip, backupDati); err != nil {
+		return spegni, err
+	}
 	fmt.Println("manuale: backup e ripristino per la copia isolata…")
 	sorgente := filepath.Join(n.dir, cartellaSorgenteIso)
 	if err := copiaInPausa(n, n.base+"-gotg", filepath.Join(n.dir, cartellaGoTelegram), sorgente); err != nil {
@@ -440,8 +451,8 @@ func preparaGoManuale(n nomi) (func() error, error) {
 	}
 	fmt.Println("manuale: server SFTP finto, Go dei backup e copia isolata…")
 	for _, c := range [][]string{comandoSFTPFinto(n, banco),
-		comandoGoManuale(n, gestrip, suffissoGoBackup, backupDati, conf),
-		comandoGoManuale(n, gestrip, suffissoGoIsolata, filepath.Join(n.dir, cartellaGoIsolata, "dati"), "")} {
+		comandoGoManuale(n, gestrip, suffissoGoBackup, backupDati, conf, filepath.Join(n.dir, cartellaScambioGoBackup)),
+		comandoGoManuale(n, gestrip, suffissoGoIsolata, filepath.Join(n.dir, cartellaGoIsolata, "dati"), "", "")} {
 		if err := dockerFa(c...); err != nil {
 			return spegni, err
 		}

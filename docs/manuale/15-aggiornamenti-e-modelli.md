@@ -17,7 +17,9 @@ Questo capitolo spiega come GestRip passa a una versione nuova e come si torna a
   **console** con l'utente del servizio, mai da root, come quelli del [capitolo 11](11-backup-e-ripristino.md).
 - **Il personale** non deve fare niente: gli aggiornamenti si fanno a negozio chiuso.
 
-Questo capitolo non ha ancora le schermate: arriveranno con un aggiornamento del manuale.
+Le schermate di questo capitolo sono poche: mostrano alcune righe e riquadri della pagina «Aggiornamenti» e della pagina
+«Torna alla versione di prima», fotografati su un PC di prova. Le altre (la pagina intera, le prenotazioni, il riquadro
+azzurro e quello dei dati messi da parte) arriveranno con un aggiornamento del manuale.
 
 ## La versione del programma e il pacchetto firmato
 
@@ -87,6 +89,12 @@ GestRip non parte: il giornale fermo»), la riga «Ultima operazione del giornal
 alle …» con la data e l'ora, e tra parentesi, se si sa, l'operazione che era rimasta a metà: «(era: aggiornamento da …
 a …)». Vuol dire che il tecnico ha controllato e rimesso a posto: non c'è niente da fare.
 
+![La riga «Ultima operazione del giornale» con «Risolta a mano dal tecnico»](img/15-giornale-risolto-desktop.png)
+
+*Figura 15.1 — La riga «Ultima operazione del giornale» dopo l'intervento del tecnico: «Risolta a mano dal tecnico il
+15/03/2026 alle 09:10», e tra parentesi l'aggiornamento rimasto a metà la sera prima, «(era: aggiornamento da 1.3.0 a
+1.4.0)». Le versioni sono di prova.*
+
 Sotto ci sono, quando servono, i riquadri **«Aggiorna stanotte»** e **«Torna indietro stanotte»** (le prossime
 sezioni) e il link **«Torna alla versione di prima»**: compare solo se c'è un aggiornamento da disfare.
 
@@ -148,6 +156,12 @@ pacchetto non c'è più, o se GestRip è fermo e serve il tecnico («il giornale
 dopo, prenota di nuovo»). Il riquadro dice «Decaduta:» con il motivo e «Non si aggiorna: per aggiornare va prenotato di
 nuovo.». Se la versione è ancora pronta, il pulsante «Aggiorna stanotte» torna e si prenota di nuovo.
 
+![Il riquadro «Aggiorna stanotte» con una prenotazione decaduta](img/15-decaduta-desktop.png)
+
+*Figura 15.2 — Il riquadro «Aggiorna stanotte» con una prenotazione decaduta: alle 23:00 il pacchetto della versione
+prenotata non c'era più, quindi «Decaduta:» con il motivo, il giorno e l'ora, e «Non si aggiorna: per aggiornare va
+prenotato di nuovo.». Qui non c'è il pulsante «Aggiorna stanotte» perché sul PC di prova non si prenota.*
+
 ## Cosa succede di notte e se qualcosa va storto
 
 ### L'aggiornamento
@@ -177,6 +191,12 @@ dell'aggiornamento. Il negozio la mattina trova il programma di sempre; la pagin
 - Le scritture fatte dalla versione nuova nel frattempo **non si perdono**: restano in un file `gestrip.db.dopo-…` nella
   cartella dei dati, **da non cancellare**. Se servono, le recupera il tecnico.
 - Dopo il ritorno **tutti devono rifare il login**. I link già dati a clienti e artigiani continuano a funzionare.
+
+![La riga «Ultimo scambio dell'aiutante» dopo il ritorno automatico](img/15-ritorno-automatico-desktop.png)
+
+*Figura 15.3 — La riga «Ultimo scambio dell'aiutante» la mattina dopo un ritorno automatico: l'aggiornamento da 1.3.0 a
+1.4.0 della sera prima, con il giorno e l'ora, e «tornato da solo alla versione di prima, perché la nuova non
+rispondeva».*
 
 ### Se GestRip non parte: il giornale fermo
 
@@ -228,6 +248,12 @@ Riprova fra poco; se succede ancora, chiedi al tecnico.». Senza i conteggi il p
 **Quando il ritorno si fa con il tecnico.** Se la pagina dice «Adesso non c'è un aggiornamento da disfare.» con
 «Motivo, per il tecnico:», da qui non si torna indietro. Per esempio, se la copia di prima è stata riaperta da GestRip
 dopo l'aggiornamento, il motivo finisce con «il ritorno si fa a mano con il tecnico»: chiama il tecnico.
+
+![«Adesso non c'è un aggiornamento da disfare.» con il motivo per il tecnico](img/15-niente-da-disfare-desktop.png)
+
+*Figura 15.4 — La pagina «Torna alla versione di prima» quando non c'è niente da disfare: «Adesso non c'è un
+aggiornamento da disfare.» e il motivo, per il tecnico. Sul PC di prova il motivo è che le versioni installate non ci
+sono; sul PC del negozio sarà un altro, ma la riga è la stessa.*
 
 ### «Torna indietro stanotte»
 

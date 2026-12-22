@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/media"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
@@ -236,8 +238,9 @@ func TestComandiGoManuale(t *testing.T) {
 			t.Errorf("server SFTP senza %q: %s", x, s)
 		}
 	}
-	bk := comandoGoManuale(n, "/g/gestrip", suffissoGoBackup, filepath.Join(n.dir, cartellaGoBackup), filepath.Join(n.dir, fileConfGoBackup))
-	iso := comandoGoManuale(n, "/g/gestrip", suffissoGoIsolata, filepath.Join(n.dir, cartellaGoIsolata, "dati"), "")
+	bk := comandoGoManuale(n, "/g/gestrip", suffissoGoBackup, filepath.Join(n.dir, cartellaGoBackup), filepath.Join(n.dir, fileConfGoBackup),
+		filepath.Join(n.dir, cartellaScambioGoBackup))
+	iso := comandoGoManuale(n, "/g/gestrip", suffissoGoIsolata, filepath.Join(n.dir, cartellaGoIsolata, "dati"), "", "")
 	for nome, c := range map[string][]string{"backup": bk, "isolata": iso} {
 		s := strings.Join(c, " ")
 		for _, x := range []string{"--name grgo-t9-go", "--network grgo-t9-net", "--read-only", "src=/g/gestrip,dst=/gestrip,readonly",
@@ -254,10 +257,12 @@ func TestComandiGoManuale(t *testing.T) {
 		}
 	}
 	if s := strings.Join(bk, " "); !strings.Contains(s, "--name grgo-t9-gobk") || !strings.Contains(s, "-config /conf/apparecchio.conf") ||
-		!strings.Contains(s, "src="+filepath.Join(n.dir, fileConfGoBackup)+",dst=/conf/apparecchio.conf,readonly") {
+		!strings.Contains(s, "src="+filepath.Join(n.dir, fileConfGoBackup)+",dst=/conf/apparecchio.conf,readonly") ||
+		!strings.Contains(s, "src="+filepath.Join(n.dir, cartellaScambioGoBackup)+",dst=/var/lib/gestrip-scambio,readonly") {
 		t.Errorf("Go dei backup: %s", s)
 	}
 	if s := strings.Join(iso, " "); !strings.Contains(s, "--name grgo-t9-goiso") || strings.Contains(s, "-config") ||
+		strings.Contains(s, "gestrip-scambio") ||
 		!strings.Contains(s, "src="+filepath.Join(n.dir, cartellaGoIsolata, "dati")+",dst=/data") {
 		t.Errorf("copia isolata: %s", s)
 	}
@@ -281,7 +286,7 @@ func TestComandiGoManuale(t *testing.T) {
 			t.Errorf("porta pubblicata sull'host: %v", c)
 		}
 	}
-	for _, x := range []string{"-sftp", "-gobk", "-goiso", "-bkman", "-ripman"} {
+	for _, x := range []string{"-sftp", "-gobk", "-goiso", "-bkman", "-ripman", "-notteman"} {
 		if !slices.Contains(suffissiContainer(), x) {
 			t.Errorf("giu non toglie %s", x)
 		}
@@ -339,6 +344,10 @@ func istanzaGoManuale(t *testing.T) (nomi, *[]string) {
 			return os.WriteFile(filepath.Join(n.dir, cartellaArchiviIso, "gestrip-backup-20261213T101500Z.tar.age"), []byte("a"), 0o600)
 		case strings.Contains(s, "--name grgo-t9-ripman"):
 			return os.Mkdir(filepath.Join(n.dir, cartellaGoIsolata, "dati"), 0o700)
+		case strings.Contains(s, "--name grgo-t9-notteman"):
+			// gestrip notte senza la cartella dei download: la prenotazione decade e l'uscita è 1.
+			faiDecadere(t, filepath.Join(n.dir, cartellaGoBackup))
+			return errors.New("exit status 1")
 		}
 		return nil
 	}
@@ -353,7 +362,7 @@ func TestPreparaGoManuale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inizi := []string{"pause grgo-t9-go", "unpause grgo-t9-go", "pause grgo-t9-gotg", "unpause grgo-t9-gotg",
+	inizi := []string{"pause grgo-t9-go", "unpause grgo-t9-go", "run --rm --name grgo-t9-notteman", "pause grgo-t9-gotg", "unpause grgo-t9-gotg",
 		"run --rm --name grgo-t9-bkman", "run --rm --name grgo-t9-ripman", "run -d --name grgo-t9-sftp", "run -d --name grgo-t9-gobk",
 		"run -d --name grgo-t9-goiso"}
 	if len(*comandi) != len(inizi) {
@@ -364,8 +373,22 @@ func TestPreparaGoManuale(t *testing.T) {
 			t.Errorf("comando %d = %s, atteso %s…", i, (*comandi)[i], x)
 		}
 	}
-	if !strings.Contains((*comandi)[5], "/archivi/gestrip-backup-20261213T101500Z.tar.age") {
-		t.Errorf("ripristino di un altro archivio: %s", (*comandi)[5])
+	if !strings.Contains((*comandi)[6], "/archivi/gestrip-backup-20261213T101500Z.tar.age") {
+		t.Errorf("ripristino di un altro archivio: %s", (*comandi)[6])
+	}
+	// Gli stati del capitolo 15 (slice 218b): la prenotazione decaduta da gestrip notte, il giornale risolto a mano nei dati
+	// del Go dei backup e lo stato dell'aiutante nella sua cartella; niente nei dati del Go del confronto.
+	if err := prenotazioneDecaduta(filepath.Join(n.dir, cartellaGoBackup)); err != nil {
+		t.Error(err)
+	}
+	if s := giornale.Leggi(filepath.Join(n.dir, cartellaGoBackup)).Stato; s != giornale.RisoltaAMano {
+		t.Errorf("giornale del Go dei backup: %v", s)
+	}
+	if _, presente, err := aggiorna.LeggiStato(filepath.Join(n.dir, cartellaScambioGoBackup, "stato.json")); err != nil || !presente {
+		t.Errorf("stato dell'aiutante del Go dei backup: %v %v", presente, err)
+	}
+	if s := giornale.Leggi(filepath.Join(n.dir, "go-data")).Stato; s != giornale.Nessuna {
+		t.Errorf("giornale del Go del confronto: %v", s)
 	}
 	if fi, err := os.Stat(filepath.Join(n.dir, cartellaSorgenteIso, "secrets", "chiave_backup")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("chiave dei backup della sorgente: %v", err)

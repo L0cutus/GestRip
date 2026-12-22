@@ -1407,6 +1407,42 @@ const RICETTE = {
     await fissaEmailTitolare(page, 'main');
     await fissaOra(page, 'main');
   },
+  // --- capitolo 15, gli aggiornamenti (slice 218b) ---
+  // Sul Go dei backup (SUL_GO_BACKUP), con gli stati che banco manuale ha preparato prima dell'avvio con le funzioni del
+  // programma e con gestrip notte vero (tools/banco/goaggiornamenti.go). Solo ritagli: le righe in alto della pagina
+  // direbbero «sviluppo» e «lavori automatici spenti», che su un PC del negozio non si vedono.
+  // La riga «Ultima operazione del giornale»: l'aggiornamento rimasto a metà, risolto a mano dal tecnico (data e ora sono
+  // quelle fisse dei semi).
+  'aggiornamenti-giornale-risolto': async (page, {base}) => {
+    await vai(page, base, '/settings/aggiornamenti');
+    await page.locator('#updates-journal', {hasText: 'Risolta a mano dal tecnico'}).waitFor();
+    await etichettaDellaRiga(page, 7, 'Ultima operazione del giornale');
+  },
+  // La riga «Ultimo scambio dell'aiutante» dopo il ritorno automatico alla versione di prima (data e ora fisse dei semi).
+  'aggiornamenti-ritorno-automatico': async (page, {base}) => {
+    await vai(page, base, '/settings/aggiornamenti');
+    await page.locator('#updates-state', {hasText: 'tornato da solo alla versione di prima'}).waitFor();
+    await etichettaDellaRiga(page, 8, "Ultimo scambio dell'aiutante");
+  },
+  // Il riquadro «Aggiorna stanotte» con la prenotazione fatta decadere da gestrip notte (la cartella dei download non
+  // c'è): la data e l'ora del giro si scrivono fisse, il giorno fisso alle 23:00 (quando parte gestrip notte).
+  'aggiornamenti-decaduta': async (page, {base}) => {
+    await vai(page, base, '/settings/aggiornamenti');
+    await page.locator('#updates-night-lapsed').waitFor();
+    const cambiato = await page.locator('#updates-night-lapsed').evaluate((el, quando) => {
+      const prima = el.textContent;
+      el.textContent = prima.replace(/\(il \d{2}\/\d{2}\/\d{4} alle \d{2}:\d{2}\)/, `(il ${quando})`);
+      return el.textContent !== prima;
+    }, `${GIORNO_FISSO} alle 23:00`);
+    // Come etichettaDellaRiga: senza la data e l'ora della notte del giro la figura cambierebbe a ogni giro.
+    if (!cambiato) throw new Error('«Decaduta»: data e ora della notte non trovate, non si scrivono fisse');
+  },
+  // «Torna alla versione di prima» senza un aggiornamento da disfare, con il motivo per il tecnico (nel container non c'è
+  // la cartella delle versioni).
+  'torna-indietro-niente': async (page, {base}) => {
+    await vai(page, base, '/settings/aggiornamenti/torna-indietro');
+    await page.locator('#rollback-nothing').waitFor();
+  },
   // Impostazioni → «Negozio», sezione «Profilo negozio» così com'è (i dati del negozio sintetico).
   'negozio-profilo': async (page, {base}) => {
     await vai(page, base, '/settings/shop');
@@ -1665,9 +1701,20 @@ const SUL_GO_CON_INDIRIZZO = new Set(['vendita-bozza', 'vendita-foto', 'vendita-
 // da 45 giorni, l'avviso della conservazione) e la copia isolata ($GO_ISOLATA_URL: un ripristino vero).
 // Dalla slice 197 anche: sul Go dei backup la consegna rimasta aperta (capitolo 08), la password dimenticata e l'account
 // disattivato (capitolo 14); sulla copia isolata la vendita nel cestino da 45 giorni (capitolo 13).
+// Dalla slice 218b, sul Go dei backup, anche le figure del capitolo 15: giornale risolto a mano, ritorno automatico,
+// prenotazione decaduta e «Adesso non c'è un aggiornamento da disfare.».
 const SUL_GO_BACKUP = new Set(['backup-riquadro', 'cestino-scaduta', 'registro-conservazione',
-  'consegne-rimaste-aperte', 'reset-nuova', 'reset-inviata', 'utenti-disattivati']);
+  'consegne-rimaste-aperte', 'reset-nuova', 'reset-inviata', 'utenti-disattivati',
+  'aggiornamenti-giornale-risolto', 'aggiornamenti-ritorno-automatico', 'aggiornamenti-decaduta', 'torna-indietro-niente']);
 const SUL_GO_ISOLATO = new Set(['copia-isolata', 'ripristino-conferma', 'vendita-cestino-scaduta']);
+
+// etichettaDellaRiga controlla che la riga n delle righe in alto di «Aggiornamenti» sia quella attesa: il ritaglio la
+// prende per posizione (#settings-panel > dl.backup-dati > dt:nth-of-type(n), schermate.json), e una riga in più nella pagina
+// sposterebbe la figura su un'altra riga.
+async function etichettaDellaRiga(page, n, attesa) {
+  const t = (await page.locator(`#settings-panel > dl.backup-dati > dt:nth-of-type(${n})`).textContent()).trim();
+  if (t !== attesa) throw new Error(`riga ${n} di «Aggiornamenti»: «${t}», attesa «${attesa}»`);
+}
 
 // --- giro -----------------------------------------------------------------------------------
 

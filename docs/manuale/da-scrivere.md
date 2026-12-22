@@ -40,27 +40,40 @@ riga delle due regole provvisorie e le figure (sotto).
   [capitolo 15](15-aggiornamenti-e-modelli.md#quando-e-con-quale-parola): se cambiano, si cambia quel riquadro e questa
   riga, nient'altro.
 
-## Aggiornamenti: figure da fare (218b) *(capitolo 15)*
+## Aggiornamenti: figure mancanti (218b) *(capitolo 15)*
 
-Il capitolo 15 è senza figure (decisione del coordinatore, 22/12/2026, D-232): le fa la slice 218b. Da fotografare:
+*Decisione del coordinatore (22/12/2026, D-232, 218b ridotta): la 218b fa sul Go dei backup di `banco manuale` (lavori
+automatici spenti) le figure 15.1–15.4: «Risolta a mano dal tecnico», «Decaduta: …», «Ultimo scambio dell'aiutante»
+dopo un ritorno automatico e «Adesso non c'è un aggiornamento da disfare.». Le altre restano qui sotto.*
 
-- la pagina «Aggiornamenti» senza versione nuova (righe in alto, «Versioni tenute», riquadro dello spazio);
-- la pagina «Aggiornamenti» con una versione pronta e il riquadro «Aggiorna stanotte» con il pulsante;
-- la pagina «Aggiornamenti» con l'aggiornamento prenotato («Prenotato per stasera alle 23:00…», «Lascia il PC acceso
-  stanotte», «Annulla la prenotazione»);
-- il riquadro «Aggiorna stanotte» con «Non partito stanotte: …» e uno con «Decaduta: …»;
-- la riga «Ultima operazione del giornale» con «Risolta a mano dal tecnico il … alle … (era: …)»;
-- la riga «Ultimo scambio dell'aiutante» dopo un ritorno automatico;
-- il riquadro azzurro «⬆ C'è un aggiornamento di GestRip» e quello «⚠ Dati messi da parte da un aggiornamento:
-  cancellazione vicina»;
+### 218c: Go con i lavori automatici, da decidere in un via a parte
+
+Si possono fare con il programma vero, ma servono un Go del banco acceso **senza** `-senza-lavori-automatici` (senza,
+la pagina non offre né «Annulla» né il modulo del ritorno e la pulizia non parte), una versione vera (un `gestrip`
+compilato con `-ldflags …versione.Versione=…`, più quello della versione di prima per il controllo del marcatore),
+`/opt/gestrip` e lo stato dell'aiutante montati, la copia di prima fatta con `db.CopiaPerIlRitorno`:
+
+- la pagina «Aggiornamenti» intera senza versione nuova (righe in alto, «Versioni tenute», riquadro dello spazio): sul Go
+  dei backup le righe direbbero «sviluppo» e «i lavori automatici sono spenti», e lo spazio «La pulizia automatica qui è
+  spenta»;
+- la pagina con l'aggiornamento prenotato («Prenotato per stasera alle 23:00…», «Lascia il PC acceso stanotte»,
+  «Annulla la prenotazione») e il riquadro con «Non partito stanotte: …»;
+- il riquadro «⚠ Dati messi da parte da un aggiornamento: cancellazione vicina» (lo scrive la pulizia all'avvio);
 - la pagina «Torna alla versione di prima» con la tabella dei conteggi, «Da sapere», «Quando si può fare» e il riquadro
   «Torna indietro stanotte» con il campo della parola;
 - la stessa pagina con il ritorno prenotato e «Annulla la prenotazione», e con «C'è già prenotato l'aggiornamento…»;
-- la stessa pagina con i conteggi che non si mostrano («…la copia di prima è cambiata durante la lettura…») e con
-  «Adesso non c'è un aggiornamento da disfare.»;
 - il riquadro «Torna indietro stanotte» nella pagina «Aggiornamenti».
 
-Restano a parole: il messaggio «GestRip non parte: …» del giornale fermo e i comandi della console (non sono pagine).
+Da decidere anche: «stasera»/«domani sera» e «Quando si può fare» dipendono dall'ora del giro.
+
+### Restano a parole
+
+- la pagina con una versione pronta e il riquadro «Aggiorna stanotte» con il pulsante, e il riquadro azzurro «⬆ C'è un
+  aggiornamento di GestRip»: il controllo degli aggiornamenti non parte senza una chiave fidata nel programma
+  (`pacchetto.chiaviFidate` è vuota fino alla D-201, e nessuna opzione la cambia);
+- «I conteggi non si mostrano: la copia di prima è cambiata durante la lettura…»: succede solo se la copia cambia mentre
+  si contano le righe, e non si prepara prima;
+- il messaggio «GestRip non parte: …» del giornale fermo e i comandi della console: non sono pagine.
 
 ## Informativa privacy (slice 065) *(testo da riscrivere, D-168, slice 176)*
 

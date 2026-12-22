@@ -5498,6 +5498,21 @@ sintetici, nelle due viste del livello browser (desktop 1440×1000, telefono 390
   della garanzia) stanno fra `garanzia-terminata` e `garanzia-chiusa`; `garanzia-vecchio-qr` apre sul Go del confronto
   il percorso `/g/` dello scenario `garanzia-flask`. Il Chromium delle schermate parte con `LANGUAGE`, `LC_ALL` e
   `LANG` italiani: su Linux i campi data, ora e file non guardano `--lang` né il locale del contesto.
+- **Aggiornamenti (capitolo 15, slice 218b):** sul Go dei backup, sempre prima dell'avvio e con le funzioni del
+  programma (`tools/banco/goaggiornamenti.go`): una prenotazione dell'aggiornamento alla 1.4.1 scritta con
+  `prenotazione.Scrivi`, poi `gestrip notte` vero nel container di passo senza rete `-notteman`, con i dati montati in
+  `/var/lib/gestrip` (i percorsi fissi del comando): la cartella dei download non c'è, quindi la fa decadere ed esce con
+  1 (atteso: `banco` controlla che il file dica «decaduta»); il giornale con l'aggiornamento da 1.3.0 a 1.4.0 lasciato a
+  metà (`giornale.IniziaConId` fino al passo dell'avvio, lucchetto lasciato) e sbloccato con `giornale.Risolvi`, come
+  `gestrip giornale risolvi`, con l'orologio delle figure (14/03/2026 23:00 e 15/03/2026 09:10); lo stato dell'aiutante
+  con il ritorno automatico (`aggiorna.AggiornaMassimo` e `RegistraScambio`, esito «ritornato») nella cartella
+  dell'istanza `go-backup-scambio`, montata in sola lettura in `/var/lib/gestrip-scambio`. `/opt/gestrip` non c'è: la
+  pagina «Torna alla versione di prima» dice «Adesso non c'è un aggiornamento da disfare.». Le ricette `aggiornamenti-*`
+  e `torna-indietro-niente` (`SUL_GO_BACKUP`) fotografano solo ritagli (le righe in alto direbbero «sviluppo» e «lavori
+  automatici spenti»); le due righe del giornale e dell'aiutante si prendono per posizione
+  (`#settings-panel > dl.backup-dati > dt:nth-of-type(n)`) e la ricetta controlla l'etichetta; l'ora di «Decaduta» (quella del
+  giro) si scrive fissa, il giorno fisso alle 23:00. Le figure con le prenotazioni, il torna-indietro con i conteggi e
+  il riquadro dei dati messi da parte vogliono un Go con i lavori automatici accesi (218c, `docs/manuale/da-scrivere.md`).
 - **Una volta per istanza:** come il livello browser, `banco manuale` vuole un'istanza nuova con
   `-dati sintetici-import` e rifiuta se in `runtime.json` c'è `browser_girato` o `manuale_girato`.
   Così lo stesso comando dà le stesse schermate.
