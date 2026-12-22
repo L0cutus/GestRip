@@ -67,6 +67,11 @@ var vociDivise = map[string]string{
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
 	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte e controllate tutte (189: azioni, dati, mai il cliente, niente scritto se la riga d'audit non si scrive); le righe d'audit dello storno e dell'eliminazione nella 184",
+	// Decisione del coordinatore (22/12/2026, slice 218a, D-232): la T5.3 è fatta salvo la 217 (prova vera su una macchina
+	// di prova). OPS-22 è chiusa nella 211c; le altre tre restano parziali.
+	"OPS-20": "aggiornamento con backup prima e ritorno automatico fatti (211c, 212, 213, 213b, 216b); parziale fino alla 217 (prova vera)",
+	"OPS-21": "ritorno manuale alla versione di prima fatto (214, 214b, 215a, 215b); parziale fino alla 217 (prova vera)",
+	"OPS-23": "pacchetto firmato, verifica e strumento fatti (208, 209); parziale fino alla chiave vera e alla 217 (la D-201 decide solo la procedura, la chiave non esiste ancora)",
 }
 
 type voce struct {

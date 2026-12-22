@@ -374,7 +374,7 @@ settimanale più solo i file nuovi»: i media sono già a indirizzo SHA-256, qui
 
 | Opzione | Pro | Contro |
 |---|---|---|
-| **A. Cartelle per versione** (`/opt/gestrip/releases/<v>`) + collegamento `current` + servizio systemd + comando `gestrip update` | ritorno indietro = rimettere il collegamento; facile da spiegare e da provare; lo stesso pacchetto vale da internet e da chiavetta USB | il controllo d'avvio e il giornale (OPS-22) vanno scritti |
+| **A. Cartelle per versione** (`/opt/gestrip/releases/<v>`) + collegamento `current` + servizio systemd + comando `gestrip aggiorna` (nel piano di allora `gestrip update`) | ritorno indietro = rimettere il collegamento; facile da spiegare e da provare; lo stesso pacchetto vale da internet e da chiavetta USB | il controllo d'avvio e il giornale (OPS-22) vanno scritti |
 | B. Pacchetti `.deb` da un repository apt firmato | strumenti standard di Ubuntu | apt non torna indietro da solo; serve gestire un repository |
 | C. Sostituzione del binario sul posto (`minio/selfupdate`) | pochissimo codice | non copre sidecar e modelli; ritorno indietro debole |
 
@@ -393,6 +393,33 @@ settimanale più solo i file nuovi»: i media sono già a indirizzo SHA-256, qui
   dire anche ripristinare il backup fatto prima dell'aggiornamento. Per questo la procedura
   guidata (D-13) mostra cosa si perde, fa prima un backup dello stato attuale e chiede una
   parola di conferma. Resta anche il comando da console.
+
+**Com'è fatta nel Go (T5.3, slice 208–216b, 223 e console del giornale; dettagli in `docs/SVILUPPO.md`, dalla sezione
+«Giornale delle operazioni» in poi; testo per chi usa GestRip nel capitolo 15 del manuale):**
+- **Pacchetto firmato** (208, 209): cartella con `manifest.json` e firma minisign (`aead.dev/minisign`), versione semver
+  con `-beta.N`, canale `stabile`/`beta`; mai una versione uguale o più vecchia, né più vecchia del massimo già
+  installato; una macchina stabile non accetta beta. `gestrip versione`, `gestrip verifica-pacchetto` e lo strumento
+  `pacchetto` per chi prepara le versioni. La chiave pubblica vera non è ancora nel binario: oggi ogni pacchetto si
+  rifiuta.
+- **Giornale delle operazioni** (210): `giornale.json` con lucchetto nella cartella dei dati; un'operazione interrotta o
+  fallita senza ritorno pulito ferma `serve` finché il tecnico non usa `gestrip giornale stato` / `risolvi`. I comandi
+  della console rifiutano root, un'operazione in corso, il giornale fermo e un `-db` collegamento (console, 223).
+- **`gestrip aggiorna CARTELLA`** (211a–211c) al posto di `gestrip update`: come utente del servizio, solo a negozio
+  chiuso con il margine prima dell'apertura (215a), backup verificato sulla chiavetta, poi la richiesta all'**aiutante
+  dello scambio** (`gestrip scambio`, root, avviato da systemd), che installa in `releases/<v>`, sposta `current`,
+  riavvia e controlla `/healthz`.
+- **Ritorno automatico** (212): se la nuova non risponde, l'aiutante rimette la versione di prima con il database di
+  prima; le scritture della nuova restano in `gestrip.db.dopo-…`.
+- **Aggiornamenti da internet** (213): controllo una volta al giorno sul canale, download e verifica, banner per il
+  titolare; niente installazione da sola.
+- **Prenotazioni notturne** (213b, 215b): «Aggiorna stanotte» e «Torna indietro stanotte» dalle pagine del titolare,
+  eseguite alle 23:00 da `gestrip notte` (timer), una per notte, annullabili, con decadenza.
+- **Torna indietro** (214, 214b, 215a, 215b): `gestrip torna-indietro -conferma …` dalla console e la procedura guidata
+  della D-13 nella pagina «Torna alla versione di prima» (cosa si perde, backup prima, parola di conferma); quello
+  scritto dopo va in `messi-da-parte/`; se la versione di prima non parte, **rientro automatico** in quella di adesso.
+  Le regole su quando si torna indietro (S-a) e sulla parola (S-d) sono ancora provvisorie (D-231, D-232).
+- **Pulizia** (216a) e **pagina «Aggiornamenti»** (216b): ultime 3 versioni e 3 copie, dati messi da parte 90 giorni con
+  avviso.
 
 ---
 
@@ -539,7 +566,12 @@ segue le dipendenze.
   - Voci: OPS-16…19, OPS-28.
   - Questa parte va anticipata prima di T4.11, perché il cestino definitivo ne dipende.
 - **T5.3 Aggiornamenti e ritorno indietro:** manifest minisign, canali, pacchetto USB, ritorno
-  automatico e procedura guidata (D-13). Voci: OPS-20…23.
+  automatico e procedura guidata (D-13), fatti nel Go come `gestrip aggiorna`, aiutante dello scambio, giornale delle
+  operazioni, ritorno e rientro automatici, `gestrip torna-indietro` e pagina «Torna alla versione di prima»,
+  prenotazioni notturne (2.6, «Com'è fatta nel Go»; manuale nel capitolo 15, slice 218a). Voci: OPS-20…23.
+  - **T5.3 fatta, salvo la 217** (prova vera su una macchina di prova, aspetta Stefano e l'hardware): **la 217 resta
+    aperta**. OPS-22 è chiusa (211c); OPS-20 e OPS-21 restano parziali fino alla 217, OPS-23 fino alla chiave di firma
+    vera e alla 217 (copertura, slice 218a, D-232).
 - **T5.4 Installer:**
   - la guida d'installazione è a prova di principiante, con le schermate di ogni passaggio generate
     in automatico dall'installer (come il video demo), così non invecchiano; va provata da qualcuno

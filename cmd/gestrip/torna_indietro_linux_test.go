@@ -153,6 +153,7 @@ func TestOpzioniTornaIndietro(t *testing.T) {
 	}
 }
 
+// inventario: OPS-21
 // Il giro buono: backup, segnali ignorati, passo «ritorno e controllo» scritto prima della richiesta, richiesta del
 // torna-indietro giusta; durante l'attesa l'attuale non parte mai, la versione di prima solo con «ritorno-in-corso» o
 // «ritornato» per l'id; poi «riuscita» nel giornale (torna-indietro da 1.5.0 a 1.4.0), uscita 0, lucchetti liberi.
@@ -290,6 +291,7 @@ func TestTornaIndietroEsiti(t *testing.T) {
 	}
 }
 
+// inventario: OPS-21
 // I rifiuti prima del giornale: niente backup, niente giornale nuovo, niente richiesta, uscita 1.
 func TestTornaIndietroRifiuti(t *testing.T) {
 	copia := func(p *provaAggiorna) string {

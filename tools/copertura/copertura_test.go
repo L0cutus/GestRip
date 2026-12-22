@@ -310,7 +310,8 @@ func TestBancoDecideLaChiusura(t *testing.T) {
 // divisa fra la T4.13 (166) e la T5, ADM-07 fra la 170 e la T5, EME-22 fra la 181 e la 184 (EME-01 ed EME-21 finite
 // nella 181, EME-03 nella 188), EME-07 ed EME-11 fra la 182 e la 184 (EME-05 finita nella 183); EME-15 finita nella 186,
 // EME-16 nella 187, EME-19 ed EME-20 nella 188, EME-17 (prova di firma di Stefano) ed EME-23 nella 189; VEN-20 (156 e 157), VEN-18 (158 e 159), VEN-26 (155 e
-// 162-164, tolta nella 167) e ADM-05 (170 e 171, tolta nella 171) non lo sono più.
+// 162-164, tolta nella 167) e ADM-05 (170 e 171, tolta nella 171) non lo sono più. OPS-20, OPS-21 e OPS-23 sono divise
+// fino alla 217 (slice 218a).
 func TestVociDiviseRestanoParziali(t *testing.T) {
 	voci, _ := leggiInventario(strings.NewReader(inventarioFinto))
 	segni, _ := leggiSegni("esempio/a_test.go", strings.NewReader(testFinto))
@@ -332,6 +333,19 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	if !strings.Contains(vecchie["OPS-27"], "T5") {
 		t.Errorf("OPS-27 non è fra le voci divise con la T5: %v", vecchie)
 	}
+	// OPS-20, OPS-21 e OPS-23 (slice 218a, D-232): la T5.3 è fatta salvo la 217; OPS-23 aspetta anche la chiave vera.
+	// OPS-22 è chiusa nella 211c e non è divisa.
+	for _, id := range []string{"OPS-20", "OPS-21"} {
+		if n := vecchie[id]; !strings.Contains(n, "fino alla 217 (prova vera)") {
+			t.Errorf("%s non è fra le voci divise fino alla 217: %q", id, n)
+		}
+	}
+	if n := vecchie["OPS-23"]; !strings.Contains(n, "fino alla chiave vera e alla 217") {
+		t.Errorf("OPS-23 non aspetta la chiave vera e la 217: %q", n)
+	}
+	if _, c22 := vecchie["OPS-22"]; c22 {
+		t.Errorf("OPS-22 è chiusa nella 211c, non divisa: %v", vecchie)
+	}
 	_, c20 := vecchie["VEN-20"]
 	_, c26 := vecchie["VEN-26"]
 	_, a05 := vecchie["ADM-05"]
@@ -347,8 +361,8 @@ func TestVociDiviseRestanoParziali(t *testing.T) {
 	_, e17 := vecchie["EME-17"]
 	_, e23 := vecchie["EME-23"]
 	if _, c18 := vecchie["VEN-18"]; c18 || c20 || c26 || a05 || e01 || e21 || e05 || e18 || e15 || e16 || e19 || e20 || e03 || e17 || e23 ||
-		len(vecchie) != 9 {
-		t.Errorf("voci divise dopo la 189: %v (OPS-27, ADM-07, ADM-23, CLI-54, EME-04, EME-07, EME-10, EME-11, EME-22)", vecchie)
+		len(vecchie) != 12 {
+		t.Errorf("voci divise dopo la 218a: %v (OPS-20, OPS-21, OPS-23, OPS-27, ADM-07, ADM-23, CLI-54, EME-04, EME-07, EME-10, EME-11, EME-22)", vecchie)
 	}
 	// EME-10 (slice 183, revisione): gli addebiti fatti, lo storno dalla pagina nella 184.
 	if n := vecchie["EME-10"]; !strings.Contains(n, "(183") || !strings.Contains(n, "184") {

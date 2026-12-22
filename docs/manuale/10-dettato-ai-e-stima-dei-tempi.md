@@ -231,6 +231,19 @@ Un rifiuto scrive il messaggio sotto la casella, in rosso, e non cambia quello c
 Sul PC con l'AI del negozio, quando lei si sta avviando o non risponde, il dettato non viene mandato a nessun
 altro server: resta sul PC del negozio.
 
+Se il modello risponde in un formato che il programma non conosce (per esempio con nomi dei campi diversi), il
+programma gli chiede la scheda una seconda volta da solo; se anche la seconda risposta è così, compare «⚠ Il modello
+non ha risposto con una scheda leggibile, riprova.». Così non si apre in silenzio una scheda vuota, senza descrizione,
+preventivo e consegna. Una risposta con i campi giusti ma vuoti invece è valida: la scheda si apre con la data di oggi
+e con il telefono e il nome presi dal dettato.
+
+Il modello può essere anche un **programma di riconoscimento dei dettati**, che trova nel dettato i pezzi della
+scheda (nome, oreficeria, busta, descrizione, preventivo, acconto, consegna, note) invece di scriverla tutta. Per chi
+usa la pagina non cambia niente: la data di consegna, il telefono e il nome del cliente li ricava GestRip dai pezzi
+riconosciuti, con le stesse regole delle sezioni sopra, e se il programma non trova niente vale quello che si è appena
+detto (seconda richiesta, poi l'avviso della scheda non leggibile). Oggi questo programma lo accende a mano chi installa
+e risponde solo dal PC stesso: GestRip non lo accende ancora da solo. I dettati non finiscono nel suo registro.
+
 Senza il modello configurato la pagina mostra il riquadro «🔒 Dettato AI» con la frase «La compilazione
 automatica della scheda dal testo dettato non è attualmente disponibile. Compila la riparazione usando il
 modulo qui sotto.» e il modulo «Inserimento riparazione», come prima.

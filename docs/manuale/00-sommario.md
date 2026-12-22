@@ -21,7 +21,8 @@ sono pronte. Le parole che il manuale usa sempre nello stesso senso sono spiegat
 12. [Cestino e conservazione delle foto](12-cestino-e-conservazione-delle-foto.md)
 13. [Vendite con garanzia](13-vendite-con-garanzia.md)
 14. [Amministrazione](14-amministrazione.md)
-15. [Glossario](99-glossario.md)
+15. [Aggiornamenti e modelli dell'AI](15-aggiornamenti-e-modelli.md)
+16. [Glossario](99-glossario.md)
 
 ## Video
 

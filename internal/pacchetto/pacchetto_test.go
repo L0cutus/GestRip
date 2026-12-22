@@ -130,6 +130,7 @@ func rifiuto(t *testing.T, err error, atteso string) {
 	}
 }
 
+// inventario: OPS-23
 // Il pacchetto buono passa e la verifica restituisce le impronte firmate per la 211.
 func TestVerificaBuono(t *testing.T) {
 	k := nuovaChiaveFinta(t)
@@ -218,6 +219,7 @@ func TestVersioneCorrente(t *testing.T) {
 	}
 }
 
+// inventario: OPS-23
 // Firma: valida con un'altra chiave, legacy, altro algoritmo, key id falsificato, forma non canonica, byte cambiato,
 // firme scambiate fra due manifest firmati, manifest e firma mancanti o sbagliati.
 func TestFirma(t *testing.T) {

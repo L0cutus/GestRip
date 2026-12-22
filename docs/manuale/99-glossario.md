@@ -5,6 +5,14 @@ Le parole che il manuale usa sempre nello stesso senso, in ordine alfabetico.
 **Account.** L'accesso personale di una persona a GestRip: un'email, un nome se c'è, un ruolo («Titolare» o «Staff») e
 la password che la persona ha scelto da sola. Il titolare li gestisce in Impostazioni → «Utenti» (capitolo 14).
 
+**Aggiornamento.** Il passaggio di GestRip a una versione nuova, da un pacchetto firmato. Si fa solo a negozio chiuso:
+la notte, quando il titolare lo prenota con «Aggiorna stanotte», o dalla console con `gestrip aggiorna`. Prima fa sempre
+un backup verificato sulla chiavetta (capitolo 15).
+
+**Aiutante dello scambio.** Il programma del sistema che, durante un aggiornamento o un ritorno, ferma GestRip, cambia
+la versione e controlla che quella nuova risponda. Nella pagina «Aggiornamenti» il suo esito è la riga «Ultimo scambio
+dell'aiutante» (capitolo 15).
+
 **Anteprima cliente («👁 Anteprima cliente»).** L'ultimo pulsante delle azioni della scheda: apre la pagina del
 cliente come la vede chi ha il link, con i pulsanti spenti. Dall'anteprima non si manda niente (capitolo 7).
 
@@ -65,6 +73,10 @@ letti; «Vedi tutte →» apre la lista di quelle buste. Senza niente da leggere
 
 **Canale.** Chi, fuori dal negozio, può vedere una foto: il cliente, l'orefice o l'artigiano. Si
 sceglie con i pulsanti sotto ogni foto.
+
+**Canale degli aggiornamenti.** Il tipo di versioni che un PC accetta: **stabile** (solo le versioni stabili) o
+**beta** (anche quelle di prova). Lo sceglie chi installa; si legge nella pagina «Aggiornamenti» (capitolo 15). Da non
+confondere con il *canale* delle foto.
 
 **Canale di invio.** Il mezzo con cui un messaggio arriva fuori dal negozio: WhatsApp (aperto a mano dal personale),
 l'email o Telegram (che partono da soli dalla coda uscente, se il titolare li ha accesi). Da non confondere con il
@@ -152,6 +164,10 @@ scritta con la data di oggi e si può cambiare, per esempio per una busta ricevu
 oggi. Da questa data viene l'anno del numero della busta e di un'etichetta scritta a mano («45»). Sulla
 ricevuta per il cliente si legge «ACCETTATA».
 
+**Dati messi da parte.** Quello che GestRip non butta quando torna a una versione di prima: le buste, le vendite e le
+foto scritte dalla versione tolta. Restano sul PC 90 giorni, con un avviso al titolare prima della cancellazione; li
+recupera il tecnico (capitolo 15).
+
 **Dettato.** La descrizione libera di una busta nuova, scritta, incollata o dettata a voce. Per il «Dettato
 AI» deve essere almeno 10 caratteri e al massimo 5000 (capitolo 10).
 
@@ -204,6 +220,11 @@ La scheda lo dice con il riquadro «🔧 Fuori bottega presso …», la lista co
 
 **Galleria.** La vista della lista con la prima foto di ogni busta che ne ha. Si sceglie con «🖼
 Galleria» sopra la lista.
+
+**Giornale delle operazioni.** Il file in cui GestRip annota passo per passo un aggiornamento o un ritorno, così dopo
+un blackout sa dove si era fermato. Se un'operazione resta a metà, GestRip non riparte finché il tecnico non controlla
+con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano dal tecnico il …»
+(capitolo 15).
 
 **Giorni in più.** I giorni che il negozio aggiunge a entrambi i capi della stima dei tempi di una busta. Si
 scrivono nella modifica della busta, da 0 a 90; nella scheda compaiono solo se maggiori di zero (capitolo 10).
@@ -271,6 +292,9 @@ sola. La prima accensione ne apre uno; spegnere e riaccendere non lo ricarica (c
 **MiB.** Unità di misura della grandezza di un file: 1 MiB è poco più di un milione di byte. Una foto
 può essere grande al massimo 25 MiB.
 
+**Modello dell'AI.** Il file che l'AI del negozio usa per compilare la scheda dal dettato. Lo scarica e lo controlla
+il tecnico con `gestrip modelli`; uno nuovo si prova prima con `gestrip verifica-modello -candidato` (capitoli 10 e 15).
+
 **Notifiche Telegram.** I messaggi che il bot del negozio manda a un cliente che si è iscritto dalla pagina del
 cliente e ha detto «sì»: il cambio di stato (dopo «Invia» nel riquadro) e i messaggi del negozio. Si spengono con
 «Disattiva» sulla pagina o con /stop nel bot (capitolo 7).
@@ -292,6 +316,10 @@ chiave=valore, per esempio «Darkness=8».
 
 **Oreficeria.** Un'altra oreficeria che porta oggetti da riparare al negozio: una voce dell'anagrafica
 con un nome e, se serve, un numero WhatsApp. Non si elimina, si può rinominare (capitolo 9).
+
+**Pacchetto firmato.** La cartella con cui arriva una versione nuova di GestRip: il programma, l'elenco dei file e la
+firma di chi prepara le versioni. GestRip lo installa solo se la firma e ogni file sono giusti e la versione è più nuova
+di tutte quelle già installate (capitolo 15).
 
 **Pagina del cliente («La tua riparazione»).** La pagina che il cliente apre con il link del cliente: stato, date,
 lavorazione, foto, preventivo da confermare, conversazione e i riquadri dell'avviso email e di Telegram. Non mostra mai
@@ -316,6 +344,11 @@ documento.
 
 **Pillola.** Un filtro attivo mostrato sopra la lista, per esempio «In lavorazione»: «× Azzera
 filtro» le toglie tutte.
+
+**Prenotazione notturna.** «Aggiorna stanotte» o «Torna indietro stanotte»: il titolare la fa dalla pagina, e
+l'operazione parte di notte con il PC acceso e la chiavetta inserita: l'aggiornamento alle 23:00, il ritorno quando lo
+dice il [riquadro del capitolo 15](15-aggiornamenti-e-modelli.md#quando-e-con-quale-parola). Una per notte; finché non parte si annulla con
+«Annulla la prenotazione». Se una notte non parte si riprova la notte dopo; se «Decaduta», va rifatta (capitolo 15).
 
 **Preventivo.** Il prezzo proposto al cliente prima del lavoro, scritto come si vuole («120», «400/500»). È anche
 lo stato «Preventivo» di una riparazione, in cui il cliente può confermare dalla sua pagina (capitoli 2 e 7).
@@ -380,6 +413,10 @@ resta nel registro attività. Le date già registrate non cambiano (capitolo 2).
 **Rientro («✓ Segna rientrata»).** La registrazione della busta tornata dall'artigiano, con l'esito («Fatto», «Da
 rifare» o «Nessun cambio di stato») e la nota scritta dall'artigiano. «Fatto» porta la busta a «Pronta» (capitolo 8).
 
+**Rientro automatico.** Quando, dopo un ritorno alla versione di prima, quella versione non parte, GestRip torna da
+solo alla versione di adesso con tutti i suoi dati. Non si perde niente; per riprovare il ritorno serve il tecnico
+(capitolo 15).
+
 **Ripristino.** Rimettere i dati di un backup su un PC nuovo, con il comando `gestrip restore` (o
 `gestrip ripristina`) e la chiave dei backup. I dati partono come copia isolata finché il titolare non conferma
 scrivendo CONFERMO (capitolo 11). Da non confondere con «↩ Ripristina» della pagina «🗑 Cestino», che riporta
@@ -389,6 +426,14 @@ fra le buste attive una busta buttata nel cestino (capitolo 12).
 vede finché un problema dei backup resta (capitolo 11).
 
 **Ritirato da.** Il nome di chi ritira l'oggetto al posto dell'intestatario della busta.
+
+**Ritorno alla versione di prima.** Rimettere la versione di GestRip di prima dell'ultimo aggiornamento, con il
+database com'era all'inizio dell'aggiornamento; quello scritto dopo diventa *dati messi da parte*. Si prenota dalla
+pagina «Torna alla versione di prima» o lo fa il tecnico con `gestrip torna-indietro` (capitolo 15).
+
+**Ritorno automatico.** Quando, dopo un aggiornamento, la versione nuova non risponde, GestRip torna da solo alla
+versione di prima con il database di prima. Le scritture fatte dalla versione nuova restano in un file a parte, per il
+tecnico; tutti rifanno il login (capitolo 15).
 
 **Scheda della busta.** La pagina di GestRip con tutti i dati di una busta, le foto, le stampe e la
 firma (capitolo 2).
@@ -455,5 +500,8 @@ mostrano. GestRip le accetta e salva la foto normale.
 **Vendita.** Un oggetto venduto fuori dal banco (eBay, Vinted, Etsy, Subito, il sito o altro) che parte con il
 documento di cortesia e la garanzia. È una **bozza** finché non si emette; poi è «Emessa» e, se torna indietro,
 «Reso», «Rimborsata» o «Annullata» (capitolo 13).
+
+**Versione del programma.** Il numero della versione di GestRip in uso, per esempio `1.3.0` (con `-beta.N` in fondo
+per le versioni di prova). Si legge nella pagina «Aggiornamenti», alla riga «Versione di adesso» (capitolo 15).
 
 **Visualizzatore.** La foto a tutto schermo che si apre toccando una miniatura nella scheda.

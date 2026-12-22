@@ -1,0 +1,466 @@
+# Aggiornamenti e modelli dell'AI
+
+Questo capitolo spiega come GestRip passa a una versione nuova e come si torna a quella di prima:
+
+- la **versione del programma** e il **pacchetto firmato** con cui arriva una versione nuova, da internet o da chiavetta;
+- la pagina **Impostazioni → «Aggiornamenti»**, dove il titolare vede tutto e prenota **«Aggiorna stanotte»**;
+- cosa succede **di notte** e cosa fa GestRip da solo **se qualcosa va storto**;
+- come si **torna alla versione di prima**, dalla pagina «Torna alla versione di prima» o dalla console;
+- i **comandi da dare sul PC** per gli aggiornamenti e per i **modelli dell'AI**, per chi gestisce l'installazione.
+
+**Chi può fare cosa.**
+
+- **Solo il titolare:** la pagina «Aggiornamenti», il riquadro azzurro «C'è un aggiornamento di GestRip», il riquadro
+  dei dati messi da parte, la pagina «Torna alla versione di prima», «Aggiorna stanotte», «Torna indietro stanotte» e i
+  loro annullamenti. Il dipendente non vede la voce «Impostazioni» nel menu ☰ e non vede questi riquadri.
+- **Chi gestisce l'installazione (il tecnico):** i comandi da dare sul PC (in fondo al capitolo). Si lanciano dalla
+  **console** con l'utente del servizio, mai da root, come quelli del [capitolo 11](11-backup-e-ripristino.md).
+- **Il personale** non deve fare niente: gli aggiornamenti si fanno a negozio chiuso.
+
+Questo capitolo non ha ancora le schermate: arriveranno con un aggiornamento del manuale.
+
+## La versione del programma e il pacchetto firmato
+
+Ogni GestRip ha un numero di **versione**, per esempio `1.3.0`. Le versioni di prova hanno in fondo `-beta.` e un
+numero, per esempio `1.3.0-beta.2`. La versione in uso si legge nella pagina «Aggiornamenti», alla riga «Versione di
+adesso».
+
+Una versione nuova arriva in un **pacchetto firmato**: una cartella con il programma nuovo, l'elenco dei suoi file e
+una firma fatta da chi prepara le versioni. Prima di installare qualsiasi cosa GestRip controlla la firma e ogni file:
+un pacchetto toccato da qualcuno, anche di un solo byte, si rifiuta.
+
+Alcune regole valgono sempre, da internet come da chiavetta:
+
+- **non si torna mai a una versione più vecchia con un aggiornamento.** Un pacchetto con la stessa versione di quella
+  installata, o più vecchio, si rifiuta. Si rifiuta anche una versione che era già stata installata e poi tolta
+  tornando indietro: per riprovare serve una versione ancora più nuova. Per tornare indietro c'è solo la strada
+  apposta, spiegata più sotto in «Tornare alla versione di prima»;
+- **il canale.** Ogni PC sta su un canale, **stabile** o **beta**, che sceglie chi installa. Un PC sul canale stabile
+  installa solo versioni stabili, mai una beta, nemmeno da chiavetta; un PC sul canale beta le accetta tutte e due;
+- **solo a negozio chiuso.** L'installazione non parte mai mentre il negozio è aperto (vedi «Cosa succede di notte»).
+
+### Da internet o da chiavetta
+
+**Da internet.** Se chi installa ha scritto l'indirizzo del server degli aggiornamenti, una volta al giorno, fra le
+07:00 e le 20:00, GestRip guarda se c'è una versione nuova sul suo canale. Se c'è, la scarica e la controlla da solo,
+ma **non la installa**: la tiene pronta e lo dice al titolare. Senza l'indirizzo GestRip non si collega mai al server
+degli aggiornamenti.
+
+**Da chiavetta.** Il tecnico può portare il pacchetto su una chiavetta e installarlo dalla console con
+`gestrip aggiorna` (più sotto, «Per il tecnico: i comandi degli aggiornamenti»). Valgono le stesse regole.
+
+### L'avviso «C'è un aggiornamento»
+
+Quando una versione nuova è scaricata e controllata, il titolare vede in alto, sulle pagine interne, il riquadro
+azzurro **«⬆ C'è un aggiornamento di GestRip»**: «La versione … (canale …) è già scaricata e controllata. Per
+installarla apri la pagina Aggiornamenti e premi «Aggiorna stanotte».», con il link «Apri Impostazioni →
+Aggiornamenti». Il riquadro resta finché la versione pronta c'è; non ha pulsanti.
+
+## La pagina «Aggiornamenti» (solo il titolare)
+
+Dal menu ☰ tocca «Impostazioni» e la scheda **«Aggiornamenti»**. La pagina dice come stanno gli aggiornamenti di
+questo PC; l'unica cosa che si fa da qui è prenotare (o annullare) l'aggiornamento notturno. In fondo lo ricorda: «Da
+qui si prenota soltanto l'aggiornamento notturno: il resto si guarda e non cambia.».
+
+Le righe in alto:
+
+- **«Versione di adesso»**: la versione in uso;
+- **«Canale»**: `stabile` o `beta`;
+- **«Server degli aggiornamenti»**: «impostato» o «non impostato». L'indirizzo non si mostra;
+- **«Controllo giornaliero»**: «acceso», oppure «spento:» con il motivo, per esempio «manca l'indirizzo del server
+  degli aggiornamenti (lo imposta il tecnico)» o «il programma non ha ancora le chiavi per controllare le firme degli
+  aggiornamenti»;
+- **«Ultimo controllo»**: quando GestRip ha guardato l'ultima volta e com'è andata («fatto, c'è la versione …», «fatto,
+  nessuna versione nuova», «non riuscito (rete, server o disco): si riprova più tardi»), oppure «non ancora fatto da
+  quando GestRip è partito»;
+- **«Versione nuova»**: «nessuna», oppure la versione pronta con il suo canale, «già scaricata e controllata.»;
+- **«Ultima operazione del giornale»**: l'ultimo aggiornamento o ritorno, con le versioni, la data e l'esito, per
+  esempio «riuscita» o «fallita con ritorno indietro pulito»; «nessuna operazione registrata» se non ce ne sono state.
+  Qui, la mattina dopo, si legge com'è andata la notte;
+- **«Ultimo scambio dell'aiutante»**: lo stesso visto dal programma che cambia la versione (l'**aiutante**), per esempio
+  «riuscito», «tornato da solo alla versione di prima, perché la nuova non rispondeva» o «non riuscito: serve il
+  tecnico»;
+- **«Versioni tenute»**: le versioni rimaste sul PC, con «(quella in uso)» accanto a quella in uso.
+
+**«Risolta a mano dal tecnico».** Se un'operazione si era fermata a metà e il tecnico l'ha sbloccata (più sotto, «Se
+GestRip non parte: il giornale fermo»), la riga «Ultima operazione del giornale» dice «Risolta a mano dal tecnico il …
+alle …» con la data e l'ora, e tra parentesi, se si sa, l'operazione che era rimasta a metà: «(era: aggiornamento da …
+a …)». Vuol dire che il tecnico ha controllato e rimesso a posto: non c'è niente da fare.
+
+Sotto ci sono, quando servono, i riquadri **«Aggiorna stanotte»** e **«Torna indietro stanotte»** (le prossime
+sezioni) e il link **«Torna alla versione di prima»**: compare solo se c'è un aggiornamento da disfare.
+
+### Lo spazio delle copie e dei dati messi da parte
+
+Il riquadro **«Spazio occupato da copie e dati messi da parte»** dice quanto disco occupano le copie del database
+fatte prima degli aggiornamenti e delle migrazioni, e i **dati messi da parte** (quelli scritti da una versione che poi
+è stata tolta: più sotto, «Cosa succede di notte»). Per ogni gruppo di dati messi da parte c'è il giorno in cui si
+cancella, per esempio «si cancella il 15/03/2027». Finché l'avviso non è partito la data non è ancora fissata e la
+riga dice «si cancella non prima del … (l'avviso arriva 14 giorni prima)».
+
+Le versioni vecchie del programma le toglie l'aiutante dello scambio all'inizio di ogni aggiornamento o ritorno: ne
+tiene **3**, compresa quella in uso (più sotto, «La pulizia delle versioni vecchie»). Il resto lo pulisce GestRip da
+solo una volta al giorno, fra le 07:00 e le 20:00:
+
+- tiene le ultime **3** copie del database fatte prima degli aggiornamenti;
+- i dati messi da parte li tiene **90 giorni**. Si cancellano solo dopo che l'avviso al titolare è stato visibile per
+  almeno **14 giorni**: se il PC è rimasto spento, l'avviso compare alla riaccensione e la cancellazione arriva 14
+  giorni dopo.
+
+Dal 14° giorno prima, sulle pagine interne il titolare vede il riquadro **«⚠ Dati messi da parte da un aggiornamento:
+cancellazione vicina»**, con una riga per gruppo: «I dati … saranno cancellati il …. Se servono, chiama il tecnico prima
+del ….». **Se quei dati servono, chiama il tecnico prima di quella data.** Il riquadro ha solo il link alla pagina
+«Aggiornamenti», nessun pulsante.
+
+Le foto cancellate dal programma (per la conservazione o dal cestino, capitolo 12) restano sul disco nei dati messi da
+parte finché quei dati non si cancellano.
+
+Se chi installa toglie l'indirizzo del server degli aggiornamenti, la versione già scaricata si cancella.
+
+## «Aggiorna stanotte» e «Annulla la prenotazione»
+
+Quando c'è una versione nuova già scaricata, la pagina «Aggiornamenti» ha il riquadro **«Aggiorna stanotte»**:
+«Installa la versione … stasera alle 23:00, a negozio chiuso: prima un backup verificato sulla chiavetta, poi
+l'installazione. Lascia il PC acceso stanotte: se è spento, quella notte l'aggiornamento non parte e si riprova la notte
+dopo.» Dalle 23:00 in poi, al posto di «stasera» la pagina dice «domani sera».
+
+1. Premi **«Aggiorna stanotte»**. La pagina conferma: «Aggiornamento alla versione … prenotato per stasera alle 23:00.
+   …».
+2. Nel riquadro compare «Prenotato per stasera alle 23:00: aggiornamento alla versione … (prenotato da … il … alle …).»
+   e, in grassetto, **«Lascia il PC acceso stanotte»**.
+3. **Lascia il PC acceso** e **la chiavetta dei backup inserita**: alle 23:00 GestRip fa prima un backup verificato
+   sulla chiavetta, poi installa. Se il PC è spento, quella notte salta e si riprova la notte dopo.
+4. La mattina dopo il risultato è nella riga «Ultima operazione del giornale».
+
+Finché l'aggiornamento non è partito si può premere **«Annulla la prenotazione»**: «Prenotazione annullata:
+l'aggiornamento non parte.».
+
+Si prenota **una cosa per notte**. Se c'è già il ritorno alla versione di prima prenotato, il riquadro dice «C'è il
+ritorno alla versione di prima prenotato: si fa una cosa per notte. Per aggiornare annulla prima il ritorno.».
+
+**«Non partito stanotte».** Se una notte l'aggiornamento non è partito (per esempio perché mancava la chiavetta o
+un'altra operazione era in corso), il riquadro dice «Non partito stanotte:» con il motivo e «La prenotazione resta: si
+riprova la notte dopo alle 23:00.». Non serve fare niente, a parte togliere il motivo (per esempio rimettere la
+chiavetta).
+
+**«Decaduta».** La prenotazione decade, e non riparte più da sola, se nel frattempo la versione è cambiata o il
+pacchetto non c'è più, o se GestRip è fermo e serve il tecnico («il giornale delle operazioni è fermo: serve il tecnico;
+dopo, prenota di nuovo»). Il riquadro dice «Decaduta:» con il motivo e «Non si aggiorna: per aggiornare va prenotato di
+nuovo.». Se la versione è ancora pronta, il pulsante «Aggiorna stanotte» torna e si prenota di nuovo.
+
+## Cosa succede di notte e se qualcosa va storto
+
+### L'aggiornamento
+
+All'ora prenotata (o quando il tecnico lancia `gestrip aggiorna`) GestRip:
+
+1. controlla di nuovo il pacchetto;
+2. fa un **backup verificato sulla chiavetta** (capitolo 11): senza chiavetta configurata e inserita non aggiorna;
+3. passa il lavoro all'aiutante dello scambio, che controlla che ci sia posto sul disco per una copia del database (se
+   manca, non tocca niente e GestRip resta com'era), poi ferma GestRip per qualche minuto, mette da parte la copia del
+   database com'è adesso e avvia la versione nuova;
+4. aspetta che la versione nuova risponda. Se risponde, l'aggiornamento è riuscito.
+
+Se il negozio apre mentre fa il backup, si ferma lì e lo dice: «rimandato: negozio aperto, nulla cambiato (il backup
+fatto resta; si può riprovare a negozio chiuso)». Se dopo il backup il negozio apre fra poco, dice «rimandato: il negozio
+apre fra poco, nulla cambiato (il backup fatto resta; si può riprovare a negozio chiuso)».
+
+Ogni passo è scritto nel **giornale delle operazioni**, un file in cui GestRip annota cosa sta facendo, così dopo un
+blackout sa dove si era fermato.
+
+### Il ritorno automatico alla versione di prima
+
+Se la versione nuova **non risponde**, GestRip **torna da solo alla versione di prima**, con il database com'era prima
+dell'aggiornamento. Il negozio la mattina trova il programma di sempre; la pagina «Aggiornamenti» dice, nella riga
+«Ultimo scambio dell'aiutante», «tornato da solo alla versione di prima, perché la nuova non rispondeva».
+
+- Le scritture fatte dalla versione nuova nel frattempo **non si perdono**: restano in un file `gestrip.db.dopo-…` nella
+  cartella dei dati, **da non cancellare**. Se servono, le recupera il tecnico.
+- Dopo il ritorno **tutti devono rifare il login**. I link già dati a clienti e artigiani continuano a funzionare.
+
+### Se GestRip non parte: il giornale fermo
+
+Se un aggiornamento o un ritorno si interrompe a metà (per esempio per un blackout) o non riesce e non torna indietro
+pulito, GestRip **non riparte** finché il tecnico non controlla: il programma non si apre nel browser. Sul PC il
+messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
+lanciare al tecnico, e finisce con:
+
+- «Spegnere e riaccendere non serve: il messaggio resterà questo.»
+- «Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:»
+- «Non cancellare né spostare file nella cartella di GestRip.»
+
+Quindi: **chiama il tecnico**, non spegnere e riaccendere, e **non cancellare né spostare file** nella cartella di
+GestRip. Il tecnico guarda lo stato e, dopo aver rimesso a posto, sblocca il giornale (più sotto, «Per il tecnico»).
+Dopo, la pagina «Aggiornamenti» dice «Risolta a mano dal tecnico il …».
+
+Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento del tecnico va prenotata di nuovo.
+
+## Tornare alla versione di prima
+
+Se dopo un aggiornamento qualcosa non va, si può tornare alla versione di prima, **una sola volta per aggiornamento**:
+si torna indietro dell'ultimo aggiornamento, non di più. Tornando indietro anche il **database torna com'era all'inizio
+dell'aggiornamento**: quello scritto dopo (buste, vendite, foto) non si butta, ma viene messo da parte, e per riaverlo
+serve il tecnico.
+
+### La pagina «Torna alla versione di prima» (solo il titolare)
+
+Si apre dalla pagina «Aggiornamenti» con il link **«Torna alla versione di prima»**, che compare solo se c'è un
+aggiornamento da disfare. La pagina mostra:
+
+- **«Versione di adesso»**, **«Versione di prima»** e **«Aggiornamento iniziato il»**;
+- il riquadro **«Cosa è stato scritto dopo l'aggiornamento»**: una tabella con «Adesso», «Prima dell'aggiornamento» e
+  «Differenza» per buste, vendite, foto, righe del registro di emergenza, clienti e consegne agli artigiani, e quante
+  «Azioni registrate dopo l'aggiornamento» ci sono (comprese quelle che non cambiano i conteggi, come i cambi di stato
+  delle buste). Sotto: «Questi dati non si buttano: vengono messi da parte e un tecnico li può recuperare.», con la
+  cartella dove andranno (una cartella nuova dentro `messi-da-parte/`, con un nome come `AAAAMMGG-hhmmss-…`);
+- il riquadro **«Da sapere»**: dopo il ritorno tutti, titolare compreso, devono rifare il login; i link dati a clienti e
+  artigiani dopo l'inizio dell'aggiornamento non funzioneranno più, quelli dati prima sì; prima del ritorno si fa un
+  backup verificato sulla chiavetta (il **backup di adesso**) e GestRip resta fermo per qualche minuto;
+- il riquadro **«Quando si può fare»**, con «Adesso si potrebbe fare» o «Adesso non si può fare:» e il motivo
+  (vedi il riquadro [«Quando si può tornare indietro e con quale parola»](#quando-e-con-quale-parola)).
+
+**Quando i conteggi non si vedono.** I conteggi si fanno quando apri la pagina, con un tempo massimo. Se ci mettono
+troppo, la pagina dice «I conteggi ci hanno messo troppo e si sono fermati, per non rallentare il programma. Riprova
+più tardi, magari a negozio chiuso.». Se la copia di prima cambia mentre si contano, i numeri non compaiono: «I
+conteggi non si mostrano: la copia di prima è cambiata durante la lettura e i numeri potrebbero non essere i suoi.
+Riprova fra poco; se succede ancora, chiedi al tecnico.». Senza i conteggi il pulsante per prenotare il ritorno non c'è.
+
+**Quando il ritorno si fa con il tecnico.** Se la pagina dice «Adesso non c'è un aggiornamento da disfare.» con
+«Motivo, per il tecnico:», da qui non si torna indietro. Per esempio, se la copia di prima è stata riaperta da GestRip
+dopo l'aggiornamento, il motivo finisce con «il ritorno si fa a mano con il tecnico»: chiama il tecnico.
+
+### «Torna indietro stanotte»
+
+In fondo alla pagina c'è il riquadro **«Torna indietro stanotte»**:
+
+1. Leggi cosa si perde nella tabella e il riquadro «Da sapere».
+2. Nel campo «Per confermare scrivi …» scrivi la parola di conferma (vedi il
+   [riquadro qui sotto](#quando-e-con-quale-parola)).
+3. Premi **«Torna indietro stanotte»**. La pagina conferma la prenotazione con la versione e l'ora del ritorno
+   (vedi il [riquadro](#quando-e-con-quale-parola)).
+4. **Lascia il PC acceso** e **la chiavetta dei backup inserita**: quando il ritorno parte (vedi il
+   [riquadro](#quando-e-con-quale-parola)) GestRip fa prima un backup verificato sulla chiavetta, poi rimette la
+   versione di prima. Se il PC è spento quella notte salta e si riprova la notte dopo.
+5. La mattina dopo il risultato è nella pagina «Aggiornamenti», in «Ultima operazione del giornale».
+
+Il ritorno prenotato si vede anche nella pagina «Aggiornamenti», nel riquadro «Torna indietro stanotte». Finché non
+parte si annulla con **«Annulla la prenotazione»** (in tutte e due le pagine): «Prenotazione del ritorno annullata:
+stanotte non si torna indietro.».
+
+- **Una cosa per notte.** Se c'è già «Aggiorna stanotte» prenotato, la pagina dice «C'è già prenotato l'aggiornamento
+  alla versione …: si fa una cosa per notte. Per prenotare il ritorno annulla prima l'aggiornamento dalla pagina
+  Aggiornamenti.».
+- **Il ritorno lo fa il tecnico.** In due casi la pagina non prenota niente e il ritorno va fatto dalla console:
+  chiama il tecnico.
+  - Se la versione di prima è troppo vecchia per un ritorno prenotato: «La versione di prima non sa ancora mostrare
+    l'esito di un ritorno prenotato: il ritorno lo fa il tecnico dalla console, …».
+  - Se il programma della versione di prima manca o non funziona: «La versione di prima non può tornare da sola: il
+    ritorno lo fa il tecnico dalla console, …».
+- **La situazione è cambiata.** Se nel frattempo c'è stato un altro aggiornamento o un altro ritorno, la pagina dice «…
+  la situazione è cambiata: ricarica la pagina.».
+- **«Non partito stanotte»** e **«Decaduta»** funzionano come per «Aggiorna stanotte»: nel primo caso si riprova la notte
+  dopo, nel secondo («Non si torna indietro: se serve ancora, va prenotato di nuovo.») si prenota di nuovo.
+
+<!-- S-a e S-d provvisorie (D-231, D-232): se il titolare le cambia, cambiare solo questo riquadro e la riga in da-scrivere.md. -->
+<a id="quando-e-con-quale-parola"></a>
+
+> **Quando si può tornare indietro e con quale parola**
+>
+> - **La parola.** Per tornare indietro si scrive **TORNA-INDIETRO**, in maiuscolo e senza spazi: nel campo della pagina
+>   «Torna alla versione di prima» per prenotare, oppure dalla console nel comando
+>   `gestrip torna-indietro -conferma TORNA-INDIETRO`. Con una parola diversa non si prenota e non si fa niente.
+> - **Il ritorno prenotato si fa solo di notte.** Il titolare prenota a qualsiasi ora, ma il ritorno parte solo alle
+>   23:00: «stasera», o «domani sera» se si prenota dalle 23:00 in poi.
+> - **Solo a negozio chiuso e con tempo prima dell'apertura.** Il ritorno (prenotato o dalla console) parte solo se il
+>   negozio è chiuso e mancano almeno **2 ore e 5 minuti** all'apertura, così se qualcosa va storto c'è il tempo di
+>   rimettere tutto com'era. Con l'orario di GestRip (negozio aperto dalle 06:30 alle 21:00) vuol dire: nei giorni di
+>   apertura dalle 21:00 alle 04:25; nei giorni di chiusura a qualsiasi ora, fino a 2 ore e 5 minuti prima
+>   dell'apertura del giorno dopo. Se una notte non si può, il ritorno prenotato resta e riprova la notte dopo; dalla
+>   console il comando dice da quando si potrà rifare.
+>
+> Sono ancora provvisorie, e possono cambiare con un aggiornamento del programma, solo la parola di conferma e la regola
+> «il ritorno prenotato si fa solo di notte». La regola del negozio chiuso con il margine prima dell'apertura non è
+> provvisoria: vale anche per gli aggiornamenti.
+
+### Cosa succede dopo il ritorno
+
+Se il ritorno riesce, GestRip è alla versione di prima con il database com'era all'inizio dell'aggiornamento:
+
+- **tutti devono rifare il login**, titolare compreso;
+- i link dati a clienti e artigiani **dopo** l'aggiornamento non funzionano più; quelli dati prima sì;
+- quello scritto dopo l'aggiornamento è nella cartella `messi-da-parte/<data>-…/` dei dati, **da non cancellare**: per
+  riaverlo serve il tecnico. Resta 90 giorni (vedi «Lo spazio delle copie e dei dati messi da parte»).
+
+**Il rientro automatico.** Se dopo il ritorno la versione di prima **non parte**, GestRip torna da solo alla versione
+di adesso, con tutti i suoi dati: buste, vendite e foto scritte dopo l'aggiornamento ci sono ancora, nessuno deve rifare
+il login e i link funzionano tutti. La pagina «Aggiornamenti» dice «tornato alla versione attuale, perché quella di
+prima non rispondeva». Il ritorno non si riprova da soli: **serve il tecnico**. Il database provato dalla versione di
+prima resta in `messi-da-parte/<data>-…/prima-provata/`, da non cancellare.
+
+## Per il tecnico: i comandi degli aggiornamenti
+
+Questi comandi si danno dalla console del PC del negozio, con l'utente del servizio (il nome lo sceglie
+l'installazione), **mai da root (nemmeno con sudo)**; va bene `sudo -u <utente del servizio>`. Dove c'è, l'opzione `-db` deve indicare il file vero del database, non
+un collegamento simbolico.
+
+### `gestrip versione` e `gestrip verifica-pacchetto`
+
+    gestrip versione
+    gestrip verifica-pacchetto CARTELLA
+
+`gestrip versione` stampa la versione del programma. `gestrip verifica-pacchetto` controlla un pacchetto senza
+installarlo (firma, versione, file): dice «pacchetto rifiutato» con il motivo, oppure versione, canale, numero di file e
+«esito: pacchetto buono …».
+
+Finché la chiave pubblica di firma vera non è dentro il programma, **ogni pacchetto si rifiuta** e il controllo
+giornaliero resta spento («il programma non ha ancora le chiavi per controllare le firme degli aggiornamenti»).
+
+### Il canale e il server degli aggiornamenti
+
+Si scrivono nel file di configurazione del PC (`/etc/gestrip/apparecchio.conf`):
+
+    aggiornamenti_canale = stabile
+    aggiornamenti_indirizzo = https://…
+
+Il canale è `stabile` o `beta`. Senza `aggiornamenti_indirizzo` GestRip non si collega mai al server degli
+aggiornamenti; se lo togli, la versione già scaricata si cancella.
+
+### `gestrip aggiorna`: installare un pacchetto
+
+    gestrip aggiorna CARTELLA
+
+Installa il pacchetto nella cartella (per esempio sulla chiavetta). Se il nome della cartella comincia con «-», si
+scrive `./-NOME`.
+
+- Si fa **solo a negozio chiuso**: con l'orario di GestRip (06:30–21:00, uguale per tutti i giorni di apertura) dalle
+  21:00 alle 04:25 nei giorni di apertura, e nei giorni di chiusura fino a 2 ore e 5 minuti prima dell'apertura del
+  giorno dopo. A negozio aperto il comando rifiuta, non tocca niente e dice da quando si potrà rifare.
+- Prima di tutto fa un **backup verificato sulla chiavetta**: senza chiavetta configurata e inserita non aggiorna.
+- Poi passa il lavoro all'**aiutante dello scambio**, un programma del sistema che ferma GestRip, mette da parte una
+  copia del database, installa la versione nuova e la avvia; il comando aspetta l'esito, **al più 110 minuti**. In
+  quel tempo **non spegnere il computer**; Ctrl-C e la chiusura del terminale non fermano l'aggiornamento.
+- Se finisce bene: «Aggiornamento riuscito: GestRip ora è alla versione … e risponde.».
+- Se la versione nuova non risponde e GestRip è tornato da solo a quella di prima, il comando lo dice e indica dove
+  sono le scritture della versione nuova (il file `gestrip.db.dopo-…`), da non cancellare.
+- Se non riesce a tornare indietro pulito, GestRip resta fermo: si guarda con `gestrip giornale stato`.
+- Mentre gira un backup a mano, l'aggiornamento non parte: si aspetta che il backup finisca.
+
+L'aggiornamento prenotato dal titolare con «Aggiorna stanotte» fa lo stesso giro, alle 23:00, lanciato dal PC stesso.
+
+### `gestrip torna-indietro`: la versione di prima dalla console
+
+    gestrip torna-indietro
+    gestrip torna-indietro -conferma PAROLA
+
+Senza `-conferma` il comando **mostra soltanto** cosa farebbe: le versioni, cosa va messo da parte, i login e i link,
+e la riga per farlo davvero. Con `-conferma` e la parola di conferma (quella del
+[riquadro](#quando-e-con-quale-parola)) lo fa davvero:
+
+1. fa un backup verificato sulla chiavetta;
+2. l'aiutante ferma GestRip, mette da parte il database e i media di adesso in `messi-da-parte/<data>-…/` e rimette la
+   versione di prima con il database di prima dell'aggiornamento;
+3. alla fine dice «Torna indietro riuscito: GestRip ora è alla versione …» e «Tutti devono rifare il login.».
+
+Quando si può fare lo dice il [riquadro](#quando-e-con-quale-parola). Si torna indietro di un solo aggiornamento. Se un
+tentativo non riesce senza aver toccato niente (per esempio il negozio si è aperto durante il backup), si può
+riprovare. Se invece la versione di prima non risponde e GestRip è rientrato da solo nella versione di adesso, il
+comando dice «torna-indietro non riuscito: …», che nessuno deve rifare il login e che il torna-indietro **non si
+riprova**: serve il tecnico.
+
+### `gestrip giornale stato` e `gestrip giornale risolvi`
+
+    gestrip giornale stato [-db FILE]
+    gestrip giornale risolvi -conferma RISOLTO [-nota "COSA HAI FATTO"] [-db FILE]
+
+`gestrip giornale stato` dice cosa c'è nel giornale delle operazioni, se GestRip è fermo e cosa fare; non cambia
+niente. Quando GestRip non parte per il giornale, è il comando che il messaggio chiede di lanciare.
+
+`gestrip giornale risolvi`, **solo dopo aver controllato e rimesso a posto**, sblocca GestRip: «Giornale risolto a mano
+il …», «Ora nessuna operazione è in sospeso: GestRip può ripartire.». Il giornale di prima resta conservato. La nota
+facoltativa (una riga) dice cosa hai fatto; non compare nella pagina del titolare, che dice solo «Risolta a mano dal
+tecnico il …».
+
+### La pulizia delle versioni vecchie
+
+Non c'è un comando: la pulizia la fa GestRip da solo (vedi «Lo spazio delle copie e dei dati messi da parte»). Le
+versioni vecchie le toglie l'aiutante dello scambio all'inizio di ogni aggiornamento o ritorno, tenendone 3 compresa
+quella in uso;
+non toglie mai la versione in uso, quella di prima dell'ultimo aggiornamento (serve per tornare indietro) né una più
+nuova di quella in uso. Le copie del database e i dati messi da parte li pulisce GestRip una volta al giorno fra le
+07:00 e le 20:00, saltando il giorno se il giornale è fermo o un'operazione è in corso.
+
+### I comandi della console quando c'è un aggiornamento
+
+I comandi della console dei capitoli 11 e 14 che scrivono nella cartella dei dati (backup, chiavi, inviti, link,
+dettati) non fanno niente e dicono perché se:
+
+- si lanciano **da root**: il messaggio dice di lanciarli come utente del servizio, per esempio
+  `sudo -u <utente del servizio> gestrip …`;
+- è in corso un aggiornamento, un ritorno o un'altra operazione: si riprova quando è finita;
+- GestRip è fermo per il **giornale delle operazioni**: il comando dice «GestRip è fermo per il giornale delle operazioni
+  (…): prima va risolto (…). Non ho fatto niente.»; prima si guarda `gestrip giornale stato`;
+- l'opzione `-db` è un collegamento simbolico: «-db … è un collegamento simbolico: indica il file vero del database. Non
+  ho fatto niente».
+
+`gestrip verifica-backup` si rifiuta solo da root o con un'altra operazione in corso: funziona anche con il giornale
+fermo, perché serve per scegliere il backup da ripristinare (capitolo 11, «Quando i comandi si rifiutano»).
+
+I comandi di questo capitolo:
+
+- `gestrip aggiorna` e `gestrip torna-indietro` si rifiutano da root, con un'altra operazione in corso e con il giornale
+  fermo; non hanno l'opzione `-db`;
+- `gestrip giornale risolvi` si rifiuta solo da root (e con un `-db` collegamento): serve proprio a sbloccare il
+  giornale fermo;
+- `gestrip versione`, `gestrip verifica-pacchetto`, `gestrip giornale stato`, `gestrip modelli` e
+  `gestrip verifica-modello` funzionano sempre, anche con il giornale fermo o un'operazione in corso.
+
+## Per il tecnico: i modelli dell'AI
+
+L'**AI del negozio** (capitolo 10) è un programma che gira sul PC e usa un **modello**, un file grande scaricato una
+volta. Il programma dell'AI lo avvia GestRip, con una ricetta fissa.
+
+### `gestrip modelli`: scaricare e controllare i modelli
+
+    gestrip modelli elenco|scarica|verifica [-cartella CARTELLA] [-config FILE] [-catalogo FILE] [NOME]
+
+- `gestrip modelli elenco` mostra i modelli che il programma conosce (il **catalogo**, scritto dentro GestRip) con
+  file, grandezza, licenza e se sono già sul PC. Oggi il catalogo è vuoto: «il catalogo non ha modelli: il modello
+  della v1 si sceglie più avanti (D-198)».
+- `gestrip modelli scarica NOME` scarica il modello e ne controlla l'impronta (SHA-256): «scaricato e verificato
+  (SHA-256) in …». Se lo scaricamento si interrompe, si rilancia lo stesso comando e riparte da dove era arrivato. Un
+  modello già buono non si tocca («già presente e verificato in …, non lo tocco»); un file diverso da quello del
+  catalogo non si sovrascrive: va spostato o cancellato a mano.
+- `gestrip modelli verifica [NOME]` controlla i modelli già scaricati, uno per riga.
+
+La cartella dei modelli è `/var/lib/gestrip-models`, se non si sceglie un'altra con `-cartella` o con la riga
+`modelli_cartella` del file di configurazione. Deve essere dell'utente che lancia il comando: **niente sudo**, se no il
+servizio non legge i modelli.
+
+### La ricetta fissa del programma dell'AI
+
+GestRip avvia da solo il programma dell'AI solo se nel file di configurazione del PC ci sono le tre righe:
+
+    sidecar_estrazione_modello = NOME
+    sidecar_estrazione_programma = /percorso/del/programma
+    sidecar_estrazione_porta = 27301
+
+- Il nome è uno di quelli di `gestrip modelli elenco`.
+- La porta va scelta **sotto 32768** (per esempio 27301): GestRip rifiuta le porte che il sistema usa per le
+  connessioni in uscita, e lo dice all'avvio.
+- Prima di ogni avvio GestRip controlla che il modello scaricato sia quello giusto e che la sua cartella sia protetta.
+  Se non lo è, l'AI non parte, nel registro compare «modello non verificato» e GestRip riprova da solo più tardi; tutto
+  il resto funziona normalmente. Con un modello grande il controllo completo all'avvio può durare qualche minuto.
+- La vecchia riga `sidecar_estrazione = …` non vale più: GestRip si ferma all'avvio e indica le righe nuove.
+
+### Provare un modello nuovo
+
+    gestrip verifica-modello -candidato NOME [-programma PERCORSO] [-porta N] [-cartella CARTELLA] [-config FILE]
+
+Prova un modello nuovo del catalogo **senza fermare il negozio**: accende l'AI nuova a parte, con priorità bassa, le
+fa compilare una serie di dettati di prova e la spegne alla fine; quella in uso continua a funzionare. Alla fine dice
+«Verdetto: promuovibile» o «Verdetto: non promuovibile» e, per ogni soglia, il valore misurato e se è passata. Se l'AI
+nuova si ferma da sola durante la prova, il comando dice «il candidato si è fermato durante la corsa …» e non dà
+verdetto.
+
+- Serve memoria libera pari al modello più 1 GiB: se manca, la prova non parte.
+- Il modello in uso si cambia a mano, nel file di configurazione, **solo dopo un «promuovibile»**.

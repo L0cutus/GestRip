@@ -8260,7 +8260,7 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   va prenotato di nuovo.») e l'annullamento verso la rotta del ritorno. Una prenotazione illeggibile resta il problema
   della sezione «Aggiorna stanotte» («la prenotazione per la notte (aggiornamento o ritorno) non si legge…»).
 - **Fuori:** T5.4 (installazione delle unità, utente vero), 217 (prova sotto systemd vero), banner «già prenotata»,
-  ritorno di giorno. Manuale: lo fa la 218.
+  ritorno di giorno. Manuale: nel capitolo 15, slice 218a.
 - **Test:** `internal/prenotazione/ritorno_test.go` (scrittura e lettura, lettura rigorosa per operazione nei due
   versi, scrittura rifiutata); `internal/scambio/marcatore_linux_test.go` (uscita con il marcatore letta
   dall'aiutante, `ControllaVersioneQui` con e senza marcatore, binario assente, tempo massimo);

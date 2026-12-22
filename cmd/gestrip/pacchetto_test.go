@@ -54,6 +54,7 @@ func pacchettoFinto(t *testing.T, v, canale string) (string, minisign.PublicKey)
 	return dir, pub
 }
 
+// inventario: OPS-23
 // gestrip verifica-pacchetto dentro il processo: buono (con chiave e versione passate come parametro), rifiutato,
 // argomenti sbagliati; gestrip versione.
 func TestComandoVerificaPacchetto(t *testing.T) {

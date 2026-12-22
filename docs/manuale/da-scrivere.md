@@ -27,7 +27,40 @@ ed etichette» e «Oreficerie») sono passati nel capitolo 07 con la slice 191; 
 la nuova busta e la scheda delle tappe T1–T4.1 (slice 030–035, 053, 055a, 133), sono passate nei capitoli 01 e 02 con
 la slice 192. Gli artigiani (anagrafica, consegne, etichette della consegna, rientro, giri, storico, solleciti e link
 dell'artigiano; slice 076–085, 096 e 097b) sono nel capitolo 08 con la slice 193, scritto dalle ricevute e dal codice:
-qui non avevano righe.
+qui non avevano righe. Gli aggiornamenti e i modelli dell'AI (versione e pacchetto firmato, canali, pagina
+«Aggiornamenti», «Aggiorna stanotte», ritorno e rientro automatici, «Torna alla versione di prima», «Torna indietro
+stanotte», comandi del tecnico e dei modelli; slice 202–216b, 223 e console del giornale) sono passati nel capitolo 15
+con la slice 218a, scritto dalle note «Per il manuale» delle ricevute e dal codice: qui non avevano righe. Restano la
+riga delle due regole provvisorie e le figure (sotto).
+
+## Aggiornamenti: regole da confermare (slice 218a) *(capitolo 15)*
+
+- S-a/S-d da confermare (D-231, D-232): il ritorno alla versione di prima solo di notte, e la parola di
+  conferma. Stanno tutte e due **solo** nel riquadro «Quando si può tornare indietro e con quale parola» del
+  [capitolo 15](15-aggiornamenti-e-modelli.md#quando-e-con-quale-parola): se cambiano, si cambia quel riquadro e questa
+  riga, nient'altro.
+
+## Aggiornamenti: figure da fare (218b) *(capitolo 15)*
+
+Il capitolo 15 è senza figure (decisione del coordinatore, 22/12/2026, D-232): le fa la slice 218b. Da fotografare:
+
+- la pagina «Aggiornamenti» senza versione nuova (righe in alto, «Versioni tenute», riquadro dello spazio);
+- la pagina «Aggiornamenti» con una versione pronta e il riquadro «Aggiorna stanotte» con il pulsante;
+- la pagina «Aggiornamenti» con l'aggiornamento prenotato («Prenotato per stasera alle 23:00…», «Lascia il PC acceso
+  stanotte», «Annulla la prenotazione»);
+- il riquadro «Aggiorna stanotte» con «Non partito stanotte: …» e uno con «Decaduta: …»;
+- la riga «Ultima operazione del giornale» con «Risolta a mano dal tecnico il … alle … (era: …)»;
+- la riga «Ultimo scambio dell'aiutante» dopo un ritorno automatico;
+- il riquadro azzurro «⬆ C'è un aggiornamento di GestRip» e quello «⚠ Dati messi da parte da un aggiornamento:
+  cancellazione vicina»;
+- la pagina «Torna alla versione di prima» con la tabella dei conteggi, «Da sapere», «Quando si può fare» e il riquadro
+  «Torna indietro stanotte» con il campo della parola;
+- la stessa pagina con il ritorno prenotato e «Annulla la prenotazione», e con «C'è già prenotato l'aggiornamento…»;
+- la stessa pagina con i conteggi che non si mostrano («…la copia di prima è cambiata durante la lettura…») e con
+  «Adesso non c'è un aggiornamento da disfare.»;
+- il riquadro «Torna indietro stanotte» nella pagina «Aggiornamenti».
+
+Restano a parole: il messaggio «GestRip non parte: …» del giornale fermo e i comandi della console (non sono pagine).
 
 ## Informativa privacy (slice 065) *(testo da riscrivere, D-168, slice 176)*
 
