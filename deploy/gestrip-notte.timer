@@ -1,0 +1,18 @@
+# gestrip-notte.timer (slice 213b, D-229): alle 23:00 avvia gestrip-notte.service, che installa l'aggiornamento
+# prenotato dal titolare con «Aggiorna stanotte» (senza prenotazione non fa niente). Non installato da questa slice: lo
+# installa e lo abilita la T5.4. Motivi riga per riga in deploy/README.md.
+[Unit]
+Description=GestRip: aggiornamento prenotato, alle 23:00
+
+[Timer]
+# Ogni giorno alle 23:00 (ora del PC, che in negozio è quella di Roma): dentro la finestra d'installazione della D-215
+# anche nei giorni di apertura (dalle 21:00), con più di 7 ore prima dell'apertura delle 06:30.
+OnCalendar=*-*-* 23:00:00
+# Un PC spento alle 23:00 salta quella notte: all'accensione non si recupera (potrebbe essere mattina, a negozio
+# aperto). La prenotazione resta e parte la notte dopo; la pagina dice al titolare di lasciare il PC acceso.
+Persistent=false
+# Nessun RandomizedDelaySec: l'ora la dice la pagina al titolare, e c'è un PC per negozio (niente folla da spargere).
+Unit=gestrip-notte.service
+
+[Install]
+WantedBy=timers.target

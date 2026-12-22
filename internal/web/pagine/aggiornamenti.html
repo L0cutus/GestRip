@@ -1,7 +1,8 @@
-{{/* Impostazioni → Aggiornamenti (slice 216b, solo Go, D-226). Solo il titolare, in sola lettura: versione, canale,
-server solo «impostato», controllo giornaliero, ultimo controllo, versione nuova, ultimo esito del giornale e dello
-stato dell'aiutante, versioni tenute, spazio di copie e dati messi da parte con la data di cancellazione, link al
-torna-indietro solo con un aggiornamento da disfare. Nessun modulo né pulsante. Riceve datiAggiornamenti. */}}
+{{/* Impostazioni → Aggiornamenti (slice 216b, solo Go, D-226). Solo il titolare: versione, canale, server solo
+«impostato», controllo giornaliero, ultimo controllo, versione nuova, ultimo esito del giornale e dello stato
+dell'aiutante, versioni tenute, spazio di copie e dati messi da parte con la data di cancellazione, link al
+torna-indietro solo con un aggiornamento da disfare. Dalla 213b (D-229) l'unica azione: «Aggiorna stanotte» con la
+prenotazione e il suo annullamento (sezione updates-night, solo se serve la offre). Riceve datiAggiornamenti. */}}
 {{define "aggiornamenti"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<h1>Aggiornamenti</h1>
 {{with .Dati}}{{if .NonDisponibile}}<p id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi al tecnico.</p>
@@ -11,12 +12,30 @@ torna-indietro solo con un aggiornamento da disfare. Nessun modulo né pulsante.
 <dt>Server degli aggiornamenti</dt><dd id="updates-server">{{if .Indirizzo}}impostato{{else}}non impostato{{end}}</dd>
 <dt>Controllo giornaliero</dt><dd id="updates-check">{{if .Spento}}spento: {{.Spento}}{{else}}acceso{{end}}</dd>
 <dt>Ultimo controllo</dt><dd id="updates-last-check">{{.UltimoControllo}}</dd>
-<dt>Versione nuova</dt><dd id="updates-available">{{if .Disponibile}}{{.Disponibile}} (canale {{.CanaleDisponibile}}), già scaricata e controllata. Per installarla chiama il tecnico.{{else}}nessuna{{end}}</dd>
+<dt>Versione nuova</dt><dd id="updates-available">{{if .Disponibile}}{{.Disponibile}} (canale {{.CanaleDisponibile}}), già scaricata e controllata.{{else}}nessuna{{end}}</dd>
 <dt>Ultima operazione del giornale</dt><dd id="updates-journal">{{.Giornale}}</dd>
 <dt>Ultimo scambio dell'aiutante</dt><dd id="updates-state">{{.Stato}}</dd>
 <dt>Versioni tenute</dt><dd id="updates-releases">{{.Versioni}}</dd>
 </dl>
-{{if .DaDisfare}}<p><a id="updates-rollback" href="{{.RottaTornaIndietro}}">Torna alla versione di prima</a>: cosa cambierebbe e come si fa.</p>
+{{with .Notte}}<section id="updates-night" aria-labelledby="updates-night-title" class="promemoria-lavoro">
+<h2 id="updates-night-title">Aggiorna stanotte</h2>
+{{if .Problema}}<p id="updates-night-problem" class="sotto">{{.Problema}}</p>
+{{else}}{{if .Prenotata}}<p id="updates-night-booked">Prenotato per {{.Parte}} alle {{.Ora}}: aggiornamento alla versione {{.Prenotata}} ({{.Chi}}).</p>
+<p id="updates-night-keep-on"><strong>{{.PCAcceso}}</strong>: l'aggiornamento parte alle {{.Ora}}, prima fa un backup sulla chiavetta (che deve restare inserita) e poi installa. Se il PC è spento quella notte salta e si riprova la notte dopo. Il risultato, la mattina, è qui sopra in «Ultima operazione del giornale».</p>
+{{with .NonPartito}}<p id="updates-night-not-started">Non partito stanotte: {{.}}</p>
+{{end}}<form id="updates-night-cancel" action="{{$.Dati.RottaAnnulla}}" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button type="submit">Annulla la prenotazione</button>
+</form>
+{{end}}{{with .Decaduta}}<p id="updates-night-lapsed">Decaduta: {{.}}</p>
+{{end}}{{with .Prenotabile}}<form id="updates-night-book" action="{{$.Dati.RottaStanotte}}" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<input name="versione" type="hidden" value="{{.}}">
+<p>Installa la versione {{.}} {{$.Dati.Notte.Parte}} alle {{$.Dati.Notte.Ora}}, a negozio chiuso: prima un backup verificato sulla chiavetta, poi l'installazione. {{$.Dati.Notte.PCAcceso}}: se è spento, quella notte l'aggiornamento non parte e si riprova la notte dopo.</p>
+<button type="submit">Aggiorna stanotte</button>
+</form>
+{{end}}{{end}}</section>
+{{end}}{{if .DaDisfare}}<p><a id="updates-rollback" href="{{.RottaTornaIndietro}}">Torna alla versione di prima</a>: cosa cambierebbe e come si fa.</p>
 {{else if .DaDisfareProblema}}<p id="updates-rollback-problem" class="sotto">Torna alla versione di prima: {{.DaDisfareProblema}}.</p>
 {{end}}<section id="updates-space" aria-labelledby="updates-space-title" class="promemoria-lavoro">
 <h2 id="updates-space-title">Spazio occupato da copie e dati messi da parte</h2>
@@ -33,6 +52,8 @@ torna-indietro solo con un aggiornamento da disfare. Nessun modulo né pulsante.
 {{end}}{{with .Regole}}<p class="sotto">Le copie si tengono le ultime {{.CopieDaTenere}}; i dati messi da parte {{.GiorniConservazione}} giorni, con un avviso {{.GiorniAvviso}} giorni prima. Se servono, chiama il tecnico.</p>
 {{else}}<p class="sotto">La pulizia automatica qui è spenta: niente si cancella da solo.</p>
 {{end}}{{end}}</section>
-<p class="sotto">Da qui si guarda soltanto: non cambia niente.</p>
+{{if .Notte}}<p class="sotto">Da qui si prenota soltanto l'aggiornamento notturno: il resto si guarda e non cambia.</p>
+{{else}}<p class="sotto">Da qui si guarda soltanto: non cambia niente.</p>
+{{end}}
 {{end}}{{end}}</main>
 {{template "coda" .}}{{end}}

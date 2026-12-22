@@ -171,6 +171,20 @@ type ambienteAggiorna struct {
 	// richiesta rimasta dopo l'attesa scaduta (os.Remove). Agganci per i test sull'ordine.
 	correnteDopoLoScambio func(radice string) (string, error)
 	togliRichiesta        func(file string) error
+
+	// Per gestrip notte (slice 213b, D-229); zero in gestrip aggiorna. downloadBloccato: il lucchetto della cartella
+	// dei download lo tiene già chi chiama (notte, per tutto il giro), quindi esegui non lo riprende (un secondo flock
+	// sulla stessa cartella sarebbe occupato). dopoInizia si chiama appena il giornale è iniziato, prima del backup:
+	// un suo errore chiude il giornale «fallita con ritorno pulito» senza backup né richiesta.
+	// tettoPrimaDellaRichiesta (0: nessuno) è il tempo massimo da inizio di esegui alla richiesta di scambio: oltre,
+	// il backup si ferma e la richiesta non si scrive, così il TimeoutStartSec dell'unità non manda mai SIGTERM durante
+	// l'attesa dell'esito (tettoPrimaDellaRichiestaNotte in notte.go).
+	downloadBloccato         bool
+	dopoInizia               func() error
+	tettoPrimaDellaRichiesta time.Duration
+	// chiavettaNotte è la sola chiavetta dei backup che gestrip-notte.service rende scrivibile (chiavettaDellUnità nel
+	// programma): gestrip notte rimanda se backup_chiavetta dice un'altra cartella. aggiorna non la guarda.
+	chiavettaNotte string
 }
 
 // ambienteVeroAggiorna è l'ambiente di produzione.
@@ -189,6 +203,7 @@ func ambienteVeroAggiorna(programma string) *ambienteAggiorna {
 			return c.String(), err
 		},
 		togliRichiesta: os.Remove,
+		chiavettaNotte: chiavettaDellUnità,
 	}
 }
 
@@ -354,6 +369,14 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if a.uid() == 0 {
 		return errRoot
 	}
+	// ctxPrima vale fino alla richiesta di scambio (controlli e backup); l'attesa dell'esito usa ctx, che il tetto non
+	// tocca: un'attesa interrotta lascerebbe GestRip fermo sul giornale.
+	ctxPrima := ctx
+	if a.tettoPrimaDellaRichiesta > 0 {
+		var ferma context.CancelFunc
+		ctxPrima, ferma = context.WithTimeoutCause(ctx, a.tettoPrimaDellaRichiesta, errTettoPrimaDellaRichiesta)
+		defer ferma()
+	}
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
 	}
@@ -380,10 +403,15 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	}
 	// Una versione scaricata da internet (slice 213): il lucchetto della cartella dei download, tenuto fino alla fine
 	// (attesa dell'esito compresa), così il lavoro dei download non la pulisce mentre la si verifica e installa.
-	if ld, err := bloccaSeDownload(sorgente, cartellaDownload(filepath.Dir(a.db))); err != nil {
-		return err
-	} else if ld != nil {
-		defer func() { _ = ld.Close() }() // solo il lucchetto
+	// Con gestrip notte il lucchetto lo tiene già chi chiama (downloadBloccato).
+	if !a.downloadBloccato {
+		ld, err := bloccaSeDownload(sorgente, cartellaDownload(filepath.Dir(a.db)))
+		if err != nil {
+			return err
+		}
+		if ld != nil {
+			defer func() { _ = ld.Close() }() // solo il lucchetto
+		}
 	}
 	r, err := a.verifica(sorgente, a.programma)
 	if err != nil {
@@ -416,10 +444,10 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return err
 	}
 	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
-	if err := rifiutaCopiaIsolata(ctx, d); err != nil {
+	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
 		return err
 	}
-	regola, err := regolaDellOrario(ctx, d)
+	regola, err := regolaDellOrario(ctxPrima, d)
 	if err != nil {
 		return err
 	}
@@ -458,18 +486,27 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return err
 	}
+	if a.dopoInizia != nil {
+		if err := a.dopoInizia(); err != nil {
+			return a.chiudi(op, giornale.EsitoFallitaConRitorno, "prenotazione notturna non tolta, niente aggiornato", err)
+		}
+	}
 	_, _ = fmt.Fprintf(out, "Aggiornamento da %s a %s: comincio dal backup sulla chiavetta.\n", a.programma, v)
 
 	// Passo 1: il backup a caldo verificato. Niente è ancora cambiato: ogni fallimento qui è «con ritorno pulito».
 	if err := op.Passo(1); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del backup", err)
 	}
-	errB := a.backup(ctx, lb, d, conf.ChiavettaBackup, out)
+	errB := a.backup(ctxPrima, lb, d, conf.ChiavettaBackup, out)
 	errB = errors.Join(errB, lb.Rilascia())
 	if errC := d.Chiudi(); errC != nil && errB == nil {
 		errB = fmt.Errorf("chiusura del database dopo il backup: %w", errC)
 	}
 	if errB != nil {
+		// Un backup fermato dal tetto di gestrip notte dice il tetto, non «context deadline exceeded».
+		if e := interrottoPrima(ctxPrima); errors.Is(e, errTettoPrimaDellaRichiesta) {
+			errB = e
+		}
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "backup non riuscito, niente aggiornato", errB)
 	}
 	_, _ = fmt.Fprintln(out, "Backup verificato.")
@@ -479,7 +516,7 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, rimandato(f), errors.New(fuoriOrario(f)))
 	}
-	if err := ctx.Err(); err != nil {
+	if err := interrottoPrima(ctxPrima); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
 	}
 
@@ -489,7 +526,8 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	}
 	a.ignoraSegnali()
 	// Un SIGINT o un SIGHUP arrivato prima di ignoraSegnali, o un SIGTERM, ha già chiuso il contesto: niente richiesta.
-	if err := ctx.Err(); err != nil {
+	// Con gestrip notte anche il tetto prima della richiesta.
+	if err := interrottoPrima(ctxPrima); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
 	}
 	ric := scambio.Richiesta{Id: id, Versione: v, Sorgente: sorgente}
@@ -506,6 +544,19 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		"Aspetto il suo esito, al più %s. Non spegnere il computer: Ctrl-C e la chiusura del terminale adesso sono ignorati.\n",
 		v, durata(a.attesa))
 	return a.aspettaEsito(ctx, op, id, fileRichiesta, out)
+}
+
+// errTettoPrimaDellaRichiesta è la causa del contesto di esegui quando passa tettoPrimaDellaRichiesta.
+var errTettoPrimaDellaRichiesta = errors.New("passato il tempo massimo prima della richiesta di scambio (il backup è " +
+	"durato troppo): niente richiesta, si riprova un'altra volta")
+
+// interrottoPrima è l'errore del contesto prima della richiesta: il tetto di gestrip notte con il suo testo, il resto
+// com'è (ctx.Err()).
+func interrottoPrima(ctx context.Context) error {
+	if errors.Is(context.Cause(ctx), errTettoPrimaDellaRichiesta) {
+		return errTettoPrimaDellaRichiesta
+	}
+	return ctx.Err()
 }
 
 // aspettaEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa, e

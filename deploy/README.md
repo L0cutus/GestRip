@@ -7,6 +7,9 @@ scambio (slice 211b, D-214)».
 
 - `gestrip-scambio.path`: guarda `/var/lib/gestrip/scambio/richiesta.json` con `PathExists=` e avvia il servizio.
 - `gestrip-scambio.service`: oneshot, root, `ExecStart=/opt/gestrip/current/bin/gestrip scambio`.
+- `gestrip-notte.timer` e `gestrip-notte.service` (slice 213b, D-229): alle 23:00 `gestrip notte`, l'aggiornamento
+  prenotato dal titolare con «Aggiorna stanotte»; sezione «gestrip notte» più sotto (un test in
+  `cmd/gestrip/notte_deploy_test.go`).
 
 Perché ogni riga del servizio:
 
@@ -80,3 +83,85 @@ Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c), 
 servizio, non scrivibile da gruppo e altri: dalla 212 l'aiutante lo controlla prima della copia e del ritorno, e
 `gestrip aggiorna` prima del backup) e `/var/lib/gestrip/scambio` (dell'utente del servizio, 0700) le crea
 l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.
+
+## gestrip notte (slice 213b, D-229)
+
+Regole in `docs/SVILUPPO.md`, «Aggiorna stanotte (slice 213b, D-229)». Perché ogni riga del timer:
+
+- `OnCalendar=*-*-* 23:00:00`: ogni giorno alle 23:00 dell'ora del PC (in negozio quella di Roma). È dentro la
+  finestra d'installazione della D-215 anche nei giorni di apertura (dalle 21:00) e lascia più di 7 ore prima delle
+  06:30; la finestra la ricontrolla comunque `gestrip notte`, con `MargineApertura`. Un test la lega a
+  `prenotazione.Ora` (il testo della pagina) e la fa normalizzare da `systemd-analyze calendar`, se c'è.
+- `Persistent=false`: con il PC spento alle 23:00 quella notte si salta (con il PC sospeso no: vedi il limite al
+  punto 5 della T5.4); all'accensione non si recupera, perché
+  potrebbe essere mattina a negozio aperto (la finestra rifiuterebbe, ma un avvio con backup a quell'ora non serve).
+  La prenotazione resta e parte la notte dopo; la pagina dice al titolare di lasciare il PC acceso.
+- Nessun `RandomizedDelaySec=`: l'ora la dice la pagina, e c'è un PC per negozio (nessun server da proteggere da una
+  folla: il download è già fatto di giorno, al minuto della macchina).
+- `Unit=gestrip-notte.service`, `WantedBy=timers.target`.
+
+Perché ogni riga del servizio:
+
+- `Type=oneshot`: un giro e via; senza prenotazione `gestrip notte` esce subito con 0 senza scrivere niente.
+- `User=gestrip`: **segnaposto**. È l'utente del servizio di GestRip, il proprietario di `/var/lib/gestrip` (mai
+  root: `gestrip notte` rifiuta root come `gestrip aggiorna`; giornale, lucchetti, prenotazione e richiesta dello
+  scambio devono essere suoi, e l'aiutante prende come utente del servizio il proprietario della cartella dello
+  scambio). Il nome vero lo decide la T5.4.
+- `ExecStart=/opt/gestrip/current/bin/gestrip notte`, senza argomenti né `Environment=`: i percorsi sono fissi nel
+  codice (`gestrip aggiorna` rifiuta anche i segreti nell'ambiente), e il binario è quello della versione corrente
+  (`gestrip aggiorna` vuole che `current` sia la versione lanciata).
+- `TimeoutStartSec=300min` (`tempoMassimoNotte`): 3 ore di tetto dall'avvio alla richiesta di scambio
+  (`tettoPrimaDellaRichiestaNotte`: controlli e backup verificato sulla chiavetta; oltre, il backup si ferma, il
+  giornale si chiude «fallita con ritorno pulito» e la richiesta non si scrive) + 110 minuti d'attesa dell'esito
+  (`tempoAttesaEsito`) + 10 di margine. Il SIGTERM di systemd allo scadere non può quindi arrivare durante l'attesa,
+  dove lascerebbe il giornale senza esito e GestRip fermo la mattina. Un test tiene la riga uguale alla costante e
+  sopra tetto + attesa. Il backup del negozio oggi dura minuti; il tetto lascia posto a un archivio molto più grande.
+- `UMask=0077`: file nuovi solo dell'utente del servizio (giornale, prenotazione, richiesta 0600 come la vuole
+  l'aiutante, archivi del backup).
+- `LimitCORE=0`: niente core dump (il processo tiene in memoria i segreti del negozio, come `serve`).
+- `NoNewPrivileges=yes`: nessun guadagno di privilegi con exec; `gestrip notte` non lancia programmi setuid.
+- `PrivateTmp=yes`, `ProtectHome=yes`: niente da fare in `/tmp` (le cartelle temporanee del backup stanno nella
+  cartella dei dati) né nelle home.
+- `ProtectSystem=strict` con `ReadWritePaths=/var/lib/gestrip -/media/gestrip-backup`: tutto in sola lettura tranne la
+  cartella dei dati (database e `-wal`, giornale e lucchetti, `prenotazione.json`, la cartella dei download con il
+  suo lucchetto, le cartelle temporanee del backup e, dentro, la cartella della richiesta dello scambio
+  `/var/lib/gestrip/scambio`) e la chiavetta dei backup. `/opt/gestrip`, `/etc/gestrip` e lo stato dell'aiutante
+  `/var/lib/gestrip-scambio` si leggono soltanto. **La chiavetta deve stare in `ReadWritePaths`:** con
+  `ProtectSystem=strict` ogni montaggio presente all'avvio viene rimontato in sola lettura, e il backup lo rifiuterebbe
+  («montata in sola lettura», letto da `/proc/self/mountinfo`). Il percorso è quello di `backup_chiavetta` in
+  `/etc/gestrip/apparecchio.conf` (qui l'esempio del file, `/media/gestrip-backup`): **la T5.4 li tiene uguali**;
+  `gestrip notte` confronta `backup_chiavetta` con questa cartella (`chiavettaDellUnità`) e, se sono diverse,
+  rimanda con «… può scrivere solo in /media/gestrip-backup: chiama il tecnico». Il
+  `-` iniziale: una chiavetta mai montata (il punto di montaggio non c'è) non fa fallire l'avvio; il rifiuto lo dà
+  `gestrip notte` («la chiavetta dei backup non si può usare») e la prenotazione resta con il motivo. Niente
+  `InaccessiblePaths=` sui segreti: il backup cifra con la chiave in `/var/lib/gestrip/secrets`.
+- `PrivateDevices=yes`: un `/dev` minimo. Non impedisce di usare la chiavetta già montata: il backup la apre per
+  percorso, e i controlli (`backup.ControllaChiavetta`) guardano dispositivo e inode con `stat` e la sorgente
+  `/dev/…` come testo in `/proc/self/mountinfo`, senza aprire il dispositivo. Il montaggio lo fa il sistema fuori
+  dall'unità (T5.4); una chiavetta montata dopo l'avvio arriva nell'unità perché i montaggi dell'host si propagano
+  (il risultato vero si vede nella 217).
+- `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectControlGroups=yes`, `RestrictSUIDSGID=yes`,
+  `LockPersonality=yes`, `SystemCallArchitectures=native`: come l'aiutante, niente di tutto questo serve a
+  `gestrip notte`.
+- Volutamente **non** ci sono `Restart=` (un giro solo per notte: un fallimento resta nel giornale e nella
+  prenotazione), `DynamicUser=` (l'utente deve essere il proprietario dei dati), `Requires=`/`After=` su
+  `gestrip.service` (lo ferma e lo riavvia l'aiutante). `PrivateNetwork=`, `CapabilityBoundingSet=`,
+  `SystemCallFilter=` e simili si aggiungono solo dopo la prova sulla macchina vera (217).
+- **Misurato** (22/12/2026, pc di sviluppo): `systemd-analyze verify` sulle due unità segnala solo che
+  `/opt/gestrip/current/bin/gestrip` non c'è (niente su `User=` o sulle altre righe); per questo non è un test.
+
+**Per la T5.4:**
+
+1. copiare `gestrip-notte.timer` e `gestrip-notte.service` in `/etc/systemd/system/`, con `User=` cambiato nel nome
+   vero dell'utente del servizio e `ReadWritePaths=` con il punto di montaggio vero di `backup_chiavetta`;
+2. `systemctl daemon-reload` e `systemctl enable --now gestrip-notte.timer` (si abilita il **timer**, non il servizio:
+   il servizio non ha `[Install]`);
+3. controllo: `systemctl list-timers gestrip-notte.timer` mostra la prossima partenza alle 23:00;
+4. il fuso del PC deve essere quello del negozio (Europe/Rome): `OnCalendar` usa l'ora del PC, la finestra della
+   D-215 quella di Roma;
+5. **limite in lista (217/T5.4): la sospensione.** `Persistent=false` vale per il PC spento. Con il PC **sospeso**
+   alle 23:00 un timer di calendario scaduto parte al risveglio; nei giorni di apertura vicino all'apertura la
+   finestra della D-215 rifiuta prima di toccare niente (la prenotazione resta con il motivo), ma **nei giorni di
+   chiusura la finestra è aperta tutto il giorno**, quindi l'aggiornamento partirebbe di giorno, al risveglio. Il PC
+   non deve andare in sospensione la notte; da provare nella 217 (non corretto nella 213b).
+

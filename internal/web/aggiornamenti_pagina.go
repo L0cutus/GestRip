@@ -8,7 +8,9 @@ package web
 //     (la stessa del banner), il link a «Torna alla versione di prima» solo quando c'è un aggiornamento da disfare;
 //   - lo stato lo calcola serve (PaginaAggiornamenti) solo quando il titolare apre la pagina, con un tempo massimo per
 //     le letture dal disco: niente scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga del
-//     registro, nessun pulsante.
+//     registro;
+//   - dalla slice 213b (D-229) l'unica azione è «Aggiorna stanotte» con il suo annullamento (notte.go), con lo stato
+//     della prenotazione.
 
 import (
 	"context"
@@ -48,6 +50,8 @@ type StatoAggiornamenti struct {
 	// controllo non si è fatto (tempo scaduto o errore), la pagina lo dice al posto del link.
 	DaDisfare         bool
 	DaDisfareProblema string
+	// Prenotazione è la prenotazione dell'aggiornamento notturno (slice 213b, notte.go); nil se non c'è.
+	Prenotazione *StatoPrenotazione
 }
 
 // ControlloFatto è l'ultimo controllo degli aggiornamenti: quando e com'è andato, in parole.
@@ -119,6 +123,9 @@ type datiAggiornamenti struct {
 	DaDisfare                      bool
 	DaDisfareProblema              string
 	RottaTornaIndietro             string
+	// Notte è la sezione «Aggiorna stanotte» (nil: niente sezione), con le rotte dei due moduli.
+	Notte                       *notteVista
+	RottaStanotte, RottaAnnulla string
 }
 
 type gruppoVista struct {
@@ -219,12 +226,18 @@ func datiDegliAggiornamenti(st StatoAggiornamenti) datiAggiornamenti {
 func (f *facciaWeb) paginaAggiornamenti(w http.ResponseWriter, r *http.Request) {
 	d := datiAggiornamenti{NonDisponibile: true}
 	if f.aggiornamenti != nil {
-		d = datiDegliAggiornamenti(f.aggiornamenti.Stato(r.Context()))
+		st := f.aggiornamenti.Stato(r.Context())
+		d = datiDegliAggiornamenti(st)
+		d.Notte = vistaNotte(st, f.prenotazione != nil, f.orologio.Adesso())
+		d.RottaStanotte, d.RottaAnnulla = rottaStanotte, rottaAnnulla
 	}
 	f.mostraConInfo(w, r, "aggiornamenti", http.StatusOK, "", "", d)
 }
 
-// registraAggiornamenti registra la pagina (solo il titolare, solo GET).
+// registraAggiornamenti registra la pagina e, dalla 213b, le due azioni della prenotazione notturna (solo il
+// titolare).
 func (f *facciaWeb) registraAggiornamenti(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET "+rottaAggiornamenti, soloTitolare, f.paginaAggiornamenti)
+	f.rotta(mux, "POST "+rottaStanotte, soloTitolare, f.prenotaStanotte)
+	f.rotta(mux, "POST "+rottaAnnulla, soloTitolare, f.annullaStanotte)
 }

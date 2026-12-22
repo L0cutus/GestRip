@@ -245,6 +245,8 @@ var tabellaPermessi = []rigaPermesso{
 	// La pagina «Aggiornamenti» (slice 216b, D-226): solo Go, del titolare, sola lettura.
 	{"nessuna rotta (OPS-20: pagina «Aggiornamenti»)", "GET /settings/aggiornamenti", soloTitolare, "OPS-20", ""},
 	{"nessuna rotta (OPS-20: pagina «Torna alla versione di prima»)", "GET /settings/aggiornamenti/torna-indietro", soloTitolare, "OPS-20", ""},
+	{"nessuna rotta (D-229: «Aggiorna stanotte», slice 213b)", "POST /settings/aggiornamenti/stanotte", soloTitolare, "OPS-20", ""},
+	{"nessuna rotta (D-229: annullamento della prenotazione, slice 213b)", "POST /settings/aggiornamenti/stanotte/annulla", soloTitolare, "OPS-20", ""},
 	{"live /settings/templates", "GET /settings/templates", soloTitolare, "ADM-13", ""},
 	{"evento save (TemplatesLive)", "POST /settings/templates", soloTitolare, "CLI-38", ""},
 	{"evento restore (TemplatesLive)", "POST /settings/templates/ripristina", soloTitolare, "CLI-38", ""},

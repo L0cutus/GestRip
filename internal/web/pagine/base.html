@@ -49,10 +49,11 @@ dell'h1 della pagina. Riceve allarmeVista. */}}
 {{end}}
 {{/* Il banner «c'è un aggiornamento» (slice 213, D-223): solo il titolare, sulle pagine interne del banner dei backup,
 finché una versione scaricata e verificata è pronta. HTML semplice, senza JavaScript; come il banner dei backup, fuori
-dalle classi .flash e senza role="alert". Riceve aggiornamentoVista. */}}
+dalle classi .flash e senza role="alert". Dalla 213b (D-229) rimanda alla pagina Aggiornamenti, dove si prenota
+«Aggiorna stanotte», invece di dire di chiamare il tecnico. Riceve aggiornamentoVista. */}}
 {{define "aggiornamentoPronto"}}<aside id="update-ready" class="aggiornamento-pronto" aria-labelledby="update-ready-title">
 <p id="update-ready-title" class="aggiornamento-pronto-titolo">⬆ C'è un aggiornamento di GestRip</p>
-<p>La versione {{.Versione}} (canale {{.Canale}}) è già scaricata e controllata. Per installarla chiama il tecnico.</p>
+<p>La versione {{.Versione}} (canale {{.Canale}}) è già scaricata e controllata. Per installarla apri la pagina Aggiornamenti e premi «Aggiorna stanotte».</p>
 <p><a href="/settings/aggiornamenti">Apri Impostazioni → Aggiornamenti</a></p>
 </aside>
 {{end}}

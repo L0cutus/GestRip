@@ -6,6 +6,7 @@ package main
 // massimo: giornale, file di stato dell'aiutante, versioni in releases, spazio di copie e dati messi da parte, e se
 // c'è un aggiornamento da disfare (gli stessi controlli leggeri della pagina del torna-indietro, senza conteggi). In
 // sola lettura: niente scritto sul disco né nel database, nessuna richiesta all'aiutante, nessuna riga del registro.
+// Dalla 213b legge anche la prenotazione notturna; prenotarla e annullarla sono in notte_pagina.go.
 
 import (
 	"context"
@@ -208,6 +209,9 @@ func (s paginaAggiornamentiDiServe) Stato(ctx context.Context) web.StatoAggiorna
 		s.versioni(cc, &st)
 	}
 	s.spazio(cc, dati, &st)
+	// La prenotazione notturna (slice 213b): il file nella cartella dei dati, anche nella copia isolata (lì di solito
+	// non c'è: non viaggia con i backup).
+	s.prenotazioneNelloStato(cc, &st)
 	if !s.isolata {
 		if st.DaDisfare, e = entro(cc, s, parteTornaIndietro, s.daDisfare); e != parteFatta {
 			st.DaDisfareProblema = testoNonControllato

@@ -60,6 +60,9 @@
 // verifica-pacchetto CARTELLA (slice 208, D-209) verifica firma, versione e file di un pacchetto di aggiornamento senza
 // installare né scrivere niente: uscita 0 buono, 1 rifiutato, 2 uso sbagliato (pacchetto.go).
 //
+// notte (slice 213b, D-229) installa l'aggiornamento prenotato dal titolare con «Aggiorna stanotte»: lo lancia solo
+// gestrip-notte.timer alle 23:00 (deploy/), senza argomenti, con lo stesso giro di aggiorna (notte.go).
+//
 // torna-indietro [-conferma TORNA-INDIETRO] (slice 214, D-224) rimette la versione di prima dell'ultimo aggiornamento
 // riuscito con il database di prima; quello scritto dopo va da parte (torna_indietro.go).
 //
@@ -419,6 +422,18 @@ func main() {
 			stop()
 			os.Exit(codiceAggiorna(err))
 		}
+	case "notte": // lo lancia gestrip-notte.timer alle 23:00 (slice 213b, D-229), non il tecnico
+		if err := argomentiNotte(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		ctx, stop := contestoDiAggiorna()
+		defer stop()
+		if err := ambienteVeroAggiorna(versione.Versione).notte(ctx, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", messaggioAggiorna(err))
+			stop()
+			os.Exit(codiceAggiorna(err))
+		}
 	case "torna-indietro":
 		conferma, data, err := opzioniTornaIndietro(os.Args[2:])
 		if err != nil {
@@ -471,6 +486,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip versione   (la versione del programma)")
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
 	fmt.Fprintln(os.Stderr, "     gestrip aggiorna CARTELLA   (aggiorna GestRip col pacchetto: come utente del servizio, fuori orario, dopo un backup verificato sulla chiavetta)")
+	fmt.Fprintln(os.Stderr, "     gestrip notte   (installa l'aggiornamento prenotato dal titolare: lo lancia solo gestrip-notte.timer alle 23:00, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma TORNA-INDIETRO]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
@@ -1083,6 +1099,11 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		pagina.spento = spentoPerLaPagina(motivoSpento)
 	}
 	dip.Aggiornamenti = pagina
+	// «Aggiorna stanotte» (slice 213b, D-229): solo con il controllo degli aggiornamenti acceso (c'è una versione da
+	// prenotare solo lì), quindi mai nella copia isolata né con -senza-lavori-automatici.
+	if aggiornamentiDaInternet != nil {
+		dip.Prenotazione = nuovaPrenotazioneDiServe(filepath.Dir(o.DB), aggiornamentiDaInternet, d, clock.Sistema{})
+	}
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")
 	if a, ok := di.Assistente.(*assist.Impostazioni); ok {

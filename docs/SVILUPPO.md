@@ -7301,7 +7301,8 @@ messi da parte con una rinomina, mai cancellati.
 
 GestRip controlla una volta al giorno se sul server c'è una versione nuova, la scarica, la verifica e lo dice al
 titolare con un banner; **non la installa** (D-202: l'installazione resta `gestrip aggiorna` dalla console; il pulsante
-«Aggiorna stanotte», la prenotazione e l'esecuzione notturna sono la 213b). Codice in `internal/aggiornamenti`, il
+«Aggiorna stanotte», la prenotazione e l'esecuzione notturna sono la 213b: fatte, sezione «Aggiorna stanotte (slice
+213b, D-229)»). Codice in `internal/aggiornamenti`, il
 lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
 
 - **Chiavi di `apparecchio.conf`** (sezione «Configurazione della macchina»): `aggiornamenti_canale` (`stabile` o
@@ -7372,7 +7373,7 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   risolti dai link), preso prima della verifica e tenuto fino alla fine, attesa dell'esito compresa (come gli altri
   suoi lucchetti; occupato: rifiuto «la cartella dei download … è in uso», niente toccato). Con il lucchetto occupato
   il controllo salta il giro senza richieste né pulizie e riprova al tentativo dopo. **La 213b userà lo stesso
-  lucchetto** per la prenotazione e l'installazione notturna. L'aiutante root non lo prende (la sua copia misurata in
+  lucchetto** per la prenotazione e l'installazione notturna (fatto: sezione «Aggiorna stanotte»). L'aiutante root non lo prende (la sua copia misurata in
   `releases/` è già al sicuro dalla pulizia).
 - **Spazio:** prima di scaricare lo scaricatore vuole libera la parte che manca più il margine, e il margine qui è il
   tar intero più `aggiorna.MargineSpazio` (64 MiB, quello della 212), perché poi il tar si estrae accanto; prima
@@ -7400,7 +7401,8 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   già scaricata quando la finestra si apre. Nei giorni di chiusura il minuto resta quello.
 - **Avviso:** banner solo per il titolare, sulle pagine interne dove c'è quello dei backup (non su Backup e firma),
   sul modello di `AllarmeBackup`, in HTML semplice (si vede senza JavaScript): «⬆ C'è un aggiornamento di GestRip — La
-  versione 1.3.0 (canale stabile) è già scaricata e controllata. Per installarla chiama il tecnico.» (`id="update-ready"`;
+  versione 1.3.0 (canale stabile) è già scaricata e controllata. Per installarla apri la pagina Aggiornamenti e premi
+  «Aggiorna stanotte».» (dalla 213b, D-229; prima «Per installarla chiama il tecnico.») (`id="update-ready"`;
   il canale è quello della versione). Legge la versione pronta in memoria, mai il disco. Nell'audit una riga
   `updates.ready` (attore `scheduler`, risorsa `update`, id la versione, dati versione e canale) **una volta per
   versione**: prima di scriverla si guarda se l'audit ne ha già una (vale anche dopo un riavvio). Nessun Telegram né
@@ -7418,7 +7420,7 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   macchina; `canaleDa` vero con proprietario, permessi e link di file e cartella), `cmd/gestrip` (`gestrip aggiorna`
   con il canale e con il lucchetto dei download tenuto fino all'esito o occupato; il controllo di `serve` spento senza
   indirizzo, in sviluppo o senza chiavi), `internal/web` (banner per ruolo e canale).
-- **Fuori:** pulsante «Aggiorna stanotte», prenotazione ed esecuzione notturna (213b); pagina «Aggiornamenti» con
+- **Fuori:** pulsante «Aggiorna stanotte», prenotazione ed esecuzione notturna (213b: fatti); pagina «Aggiornamenti» con
   versione, canale ed esito (216b); chiave vera (D-201); indirizzo vero del server (S1); lo strumento che prepara tar,
   indice e firma dell'indice per il server (`tools/pacchetto` oggi fa solo la cartella: in lista); Telegram/email.
 - **In lista:** un indice vecchio rigiocato dal server (o da chi sta in mezzo con un certificato valido) può nascondere
@@ -7879,7 +7881,9 @@ stare fuori da `serve` (un meccanismo solo per tutte e due).
 ## Pagina Aggiornamenti (slice 216b, D-226)
 
 Il titolare vede in una pagina sola lo stato degli aggiornamenti. **Guarda soltanto**: nessun pulsante, niente
-scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga d'audit per la visita.
+scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga d'audit per la visita. Dalla 213b
+(D-229) c'è una sola azione, «Aggiorna stanotte» con il suo annullamento, e la pagina legge anche la prenotazione:
+sezione «Aggiorna stanotte (slice 213b, D-229)».
 
 - **Rotta:** `GET /settings/aggiornamenti`, solo titolare (`rottaConGuscio` + `soloTitolare`); scheda nuova del menu
   «Aggiornamenti», solo Go, subito dopo «Backup» (`schedeSoloGo`). La sottopagina della 215a
@@ -7938,7 +7942,7 @@ scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga d
 - **Aggancio per i test (mutante C11 della 216a):** `opzioniServe.fileStato` sostituisce `scambio.FileStato` per la
   pulizia dei resti e per le due pagine del titolare; vuoto il percorso fisso. Un test fa partire `serve` con un dato
   messo da parte di 80 giorni e controlla che banner e pagina abbiano la stessa voce e la stessa data.
-- **Fuori:** pulsanti («Aggiorna stanotte» 213b, torna-indietro 215b); prova vera (217).
+- **Fuori:** pulsanti («Aggiorna stanotte» 213b: fatto; torna-indietro 215b); prova vera (217).
 - **Test:** `internal/web/aggiornamenti_pagina_test.go` (pagina piena, vuota, parti mancanti, senza dipendenza, solo
   titolare, nessuna POST, contesto della richiesta, link dei banner, scheda della 215a); `internal/web/guscio_test.go`
   e `ruoli_test.go` (scheda e rotta); `cmd/gestrip/aggiornamenti_pagina_linux_test.go` (stato con aggiornamento da
@@ -7946,6 +7950,144 @@ scritto sul disco o nel database, nessuna richiesta all'aiutante, nessuna riga d
   C11 con `serve`, percorsi fissi in `serve`); `cmd/gestrip/ripristino_linux_test.go` (copia isolata);
   `internal/aggiornamenti/lavoro_test.go` (ultimo controllo); `internal/pulizia` (`Voci`, `NonPrimaDel`);
   `internal/aggiorna/pota_linux_test.go` (`VersioniInstallate`).
+
+## Aggiorna stanotte (slice 213b, D-229)
+
+Il titolare installa la versione scaricata dalla 213 senza tecnico: la prenota dalla pagina «Aggiornamenti» e alle
+23:00 `gestrip notte` fa lo stesso giro di `gestrip aggiorna`. Supera la D-223 sulla `.path` (niente unità che guarda
+un file scritto da `serve`: un timer). Codice in `internal/prenotazione` (il file), `cmd/gestrip/notte.go` (il
+comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la parte della pagina),
+`internal/web/notte.go` e `pagine/aggiornamenti.html` (pulsanti e testi), `deploy/gestrip-notte.*` (unità).
+
+- **Pulsante** «Aggiorna stanotte» nella pagina Aggiornamenti (sezione `id="updates-night"`), solo titolare, POST con
+  CSRF (`POST /settings/aggiornamenti/stanotte`, campo `versione`): c'è solo con una versione scaricata e controllata
+  (`Controllore.Pronto`, quella del banner) e se `serve` offre la prenotazione (controllo degli aggiornamenti acceso:
+  mai nella copia isolata né con `-senza-lavori-automatici`). Con una prenotazione valida: «Prenotato per stasera
+  alle 23:00: aggiornamento alla versione X (prenotato da … il …)», «**Lascia il PC acceso stanotte**: …» e il
+  pulsante «Annulla la prenotazione» (`POST /settings/aggiornamenti/stanotte/annulla`); dalle 23:00 di Roma in poi
+  (minuto esatto compreso) la pagina dice «domani sera» (quella sera `gestrip notte` è già passato). Non «stanotte»:
+  fra mezzanotte e l'alba non si capirebbe quale notte. Se la versione pronta è un'altra (più nuova)
+  il pulsante resta e la nuova prenotazione sostituisce quella vecchia. Il banner della 213 rimanda alla pagina invece
+  di dire di chiamare il tecnico. Il risultato la mattina è nella riga «Ultima operazione del giornale».
+- **Audit:** `updates.booked` (prenotazione) e `updates.booking_cancelled` (annullamento), risorsa `update`, id la
+  versione, attore l'email del titolare, dati `version` e `sha256` (o `lapsed` per l'annullamento). Nessuna lista o
+  CHECK delle azioni da aggiornare (la tabella `eventi_audit` accetta ogni azione). Riga d'audit e file nella stessa
+  transazione: prima la riga, poi il file, poi il commit; se il commit non riesce si rimettono i byte di prima del file.
+- **Il file** `prenotazione.json` nella cartella dei dati (in negozio `/var/lib/gestrip/prenotazione.json`), non nel
+  database: lo legge e lo toglie anche `gestrip notte` prima di aprire il database, e non viaggia con i backup (un
+  ripristino altrove non si porta dietro una prenotazione di un'altra macchina). Dell'utente del servizio, 0600,
+  scritto con temporaneo nella stessa cartella, fsync, rinomina e fsync della cartella. Formato 1:
+
+  ```
+  {"formato":1,"operazione":"aggiorna","versione":"1.6.0","sha256":"<64 cifre>","utente":"<email>",
+   "prenotata":"<RFC 3339 UTC>","ultimo_tentativo":{"quando":"…","motivo":"…"},"decaduta":{"quando":"…","motivo":"…"}}
+  ```
+
+  `ultimo_tentativo` e `decaduta` sono facoltativi. Una sola prenotazione alla volta. `operazione` oggi accetta solo
+  `aggiorna`; la 215b aggiungerà `torna-indietro` (il tipo è già pronto: basta aggiungerla a `operazioniAmmesse`).
+  `sha256` è l'impronta del **manifest firmato** del pacchetto in `<dati>/aggiornamenti/<versione>/manifest.json`
+  (`prenotazione.ImprontaManifest`): il tar con la SHA-256 dell'indice non c'è più dopo l'estrazione, e il manifest
+  firmato elenca ogni file con la sua impronta, che la verifica completa di aggiorna ricontrolla; stessa impronta più
+  verifica = stesso pacchetto. **Lettura rigorosa** come `stato.json`: un solo oggetto, nessun campo sconosciuto o
+  ripetuto, campi obbligatori non null, formato e operazione noti, versione, impronta, utente e motivi validi, file
+  normale (non un collegamento), dell'utente del processo, non scrivibile da gruppo e altri, al più 16 KiB. Un file
+  che non va è **illeggibile**: `gestrip notte` non esegue niente e non lo tocca (uscita 1), la pagina dice «la
+  prenotazione … non si legge, quindi stanotte non parte niente: chiedi al tecnico» senza pulsanti, e `serve` non la
+  sovrascrive né la toglie (la guarda il tecnico).
+- **Lucchetto:** prenotare e annullare prendono senza aspettare il lucchetto della cartella dei download (213); occupato
+  → «un'operazione sugli aggiornamenti è in corso (di notte è l'aggiornamento prenotato stesso…): riprova più tardi». `gestrip notte` lo tiene per tutto il giro, attesa dell'esito compresa: mentre
+  l'aggiornamento parte il titolare non può cambiare né annullare la prenotazione, e il controllo della 213 non pulisce
+  la cartella. `esegui` con `downloadBloccato` non lo riprende.
+- **`gestrip notte`**, senza argomenti (uno qualsiasi: uscita 2), percorsi fissi come `aggiorna`, root rifiutato:
+  1. prenotazione assente: «Nessun aggiornamento prenotato per stanotte», uscita 0, **niente scritto** (nemmeno
+     cartelle); decaduta: uscita 0 senza scrivere; illeggibile: uscita 1 senza toccarla;
+  2. lucchetto dei download (occupato: rifiuto passeggero) e **rilettura** della prenotazione sotto il lucchetto;
+  3. il pacchetto `<download>/<versione>` c'è (cartella vera) e l'impronta del manifest è quella prenotata;
+  4. il giro di `gestrip aggiorna` nello stesso processo (`ambienteAggiorna.esegui` su una copia dell'ambiente: stessa
+     finestra D-215 con `MargineApertura`, stessa verifica e ammissione, backup verificato sulla chiavetta, giornale,
+     richiesta all'aiutante, attesa dell'esito). Tre agganci nuovi in `ambienteAggiorna`, zero per aggiorna:
+     `downloadBloccato`, `dopoInizia` (chiamata subito dopo `giornale.IniziaConId`, prima del backup) e
+     `tettoPrimaDellaRichiesta`.
+- **Destino della prenotazione:**
+  - **rifiuto passeggero prima dell'inizio del giornale** (lucchetto dei backup, del giornale o dei download occupato,
+    negozio aperto o che apre fra poco, chiavetta non configurata o non utilizzabile, `backup_chiavetta` diversa dalla
+    chiavetta che l'unità rende scrivibile (`chiavettaDellUnità`, `/media/gestrip-backup`: «la chiavetta dei backup è
+    configurata in <x>, ma l'aggiornamento notturno può scrivere solo in /media/gestrip-backup: chiama il tecnico»),
+    richiesta già presente, manifest che non si legge per un errore del disco o dei permessi (EIO, EACCES…), contesto
+    chiuso (SIGTERM, tetto: il motivo è in italiano, `inParole`, mai «context canceled»), ogni errore che non è un
+    rifiuto del pacchetto): la prenotazione **resta** con `ultimo_tentativo` (ora e
+    motivo, il messaggio di aggiorna senza caratteri di controllo, al più 2000 byte); uscita 1; si ritenta la notte
+    dopo. La pagina: «Non partito stanotte: <motivo> (tentativo del …). La prenotazione resta: si riprova la notte
+    dopo alle 23:00.»;
+  - **decadenza**: cartella dei download o pacchetto della versione spariti (installato, ritirato, sostituito da una
+    più nuova), cartella che non è vera (anche un collegamento al posto della cartella dei download), manifest che è
+    un collegamento o non è un file normale, impronta diversa, pacchetto rifiutato dalla verifica o non ammissibile
+    (`*pacchetto.Rifiuto`, anche «il programma è già questa versione»: non cambierebbe la notte dopo), e il **giornale
+    fermo** (ogni stato che ferma l'avvio, controllato sotto il lucchetto e anche come `*giornale.ErrFermo` di
+    `IniziaConId`): motivo «il giornale delle operazioni è fermo: serve il tecnico; dopo, prenota di nuovo». Così una
+    prenotazione rimasta attiva dopo un blackout fra l'inizio del giornale e il suo togli non riparte da sola dopo la
+    sistemazione del tecnico. Uscita 1, niente toccato. **Dove sta il motivo:** nello stesso file, campo `decaduta` (ora e motivo); una prenotazione decaduta
+    non si esegue mai. Scelta della 213b, più semplice e robusta di un secondo file `prenotazione-esito.json` o
+    dell'audit: una sola scrittura atomica (nessun momento con la prenotazione tolta e il motivo non ancora scritto, né
+    due file da tenere d'accordo), `gestrip notte` non deve aprire il database per dirlo, e la pagina legge un file solo.
+    La pagina: «Decaduta: <motivo> (il …). Non si aggiorna: per aggiornare va prenotato di nuovo.», con il pulsante se
+    c'è una versione pronta; una prenotazione nuova sostituisce la decaduta. La pagina **non** offre l'annullamento di
+    una decaduta (decisione del coordinatore): l'avviso resta finché il titolare non prenota di nuovo. `Annulla` di
+    `serve`, chiamato a mano, la toglierebbe lo stesso;
+  - **appena il giornale è iniziato** la prenotazione **si toglie sempre**, prima del backup, anche se poi
+    l'aggiornamento fallisce: l'esito sta nel giornale e in `stato.json` come per `aggiorna`. Se non si riesce a
+    toglierla, il giornale si chiude subito «fallita con ritorno pulito» senza backup né richiesta (meglio rifarla la
+    notte dopo che rischiare un secondo aggiornamento non voluto).
+  - Le scritture fatte **senza** il lucchetto dei download (cartella occupata o assente) avvengono solo se il file ha
+    ancora i byte letti all'inizio: una prenotazione appena cambiata dal titolare non si copre con quella vecchia
+    (finestra di microsecondi accettata: al peggio si perde un motivo, mai un aggiornamento in più).
+- **Tetto prima della richiesta** (`tettoPrimaDellaRichiestaNotte`, 3 ore): dall'avvio di `esegui` alla richiesta di
+  scambio. Passato il tetto il backup si ferma (contesto con causa), il giornale si chiude «fallita con ritorno pulito»
+  e la richiesta non si scrive, con il testo del tetto nel giornale («passato il tempo massimo prima della richiesta
+  di scambio…», mai «context deadline exceeded»); l'attesa dell'esito usa il contesto di prima, senza tetto (un test:
+  esito arrivato dopo il tetto → riuscita). Il tetto lo mette sempre `notte` (`tettoNotte`, un test guarda la scadenza
+  vera di 3 ore nel backup). Serve a
+  `TimeoutStartSec=300min` (tetto + `tempoAttesaEsito` 110 min + 10 di margine): il SIGTERM di systemd non arriva mai
+  durante l'attesa, dove lascerebbe GestRip fermo sul giornale. `gestrip aggiorna` non ha tetto.
+- **Codici d'uscita** quelli di `aggiorna`: 0 riuscito, senza prenotazione o decaduta; 1 rifiuto, decadenza,
+  illeggibile o fallimento con GestRip sulla versione di prima; 2 argomenti; 3 come aggiorna (esito mancante o attesa
+  interrotta).
+- **Unità** (`deploy/`, motivi riga per riga in `deploy/README.md`): `gestrip-notte.timer` (`OnCalendar=*-*-*
+  23:00:00`, `Persistent=false`: un PC spento salta la notte, nessun recupero all'accensione; niente
+  `RandomizedDelaySec`) e `gestrip-notte.service` (oneshot, `User=gestrip` **segnaposto** per la T5.4, `ExecStart`
+  senza argomenti né ambiente, `TimeoutStartSec=300min`, `ProtectSystem=strict` con
+  `ReadWritePaths=/var/lib/gestrip -/media/gestrip-backup`: la chiavetta deve esserci perché `ProtectSystem=strict`
+  rimonta in sola lettura ogni montaggio, e il percorso deve essere quello di `backup_chiavetta`; `PrivateDevices=yes`
+  non toglie la chiavetta già montata, i controlli leggono `stat` e `/proc/self/mountinfo` senza aprire il
+  dispositivo). L'ora `23:00` è `prenotazione.Ora`, la stessa nella pagina e nel timer (un test). Installazione e
+  abilitazione del timer, nome utente e punto di montaggio veri: T5.4.
+- **Fuori:** torna-indietro prenotato (215b), installazione delle unità e utente vero (T5.4), prova sotto systemd
+  vero (217), Telegram/email per l'esito, più tentativi per notte, aggiornamento immediato di domenica. Il banner
+  della 213 dice «premi Aggiorna stanotte» anche con la versione già prenotata: per dirlo dovrebbe leggere il file a
+  ogni pagina, e il banner per scelta non legge il disco.
+- **In lista (per la 217 e la T5.4):**
+  - **sospensione**: `Persistent=false` vale per il PC spento; con il PC **sospeso** alle 23:00 un timer di calendario
+    scaduto parte al risveglio, e nei giorni di chiusura la finestra della D-215 è aperta tutto il giorno, quindi
+    l'aggiornamento partirebbe di giorno (con il negozio chiuso, ma non quando il titolare se lo aspetta). Da provare
+    nella 217; la T5.4 deve impedire la sospensione notturna (o si aggiunge un controllo d'orario in `notte`);
+  - `Prenota` non ricontrolla `pronto()` dopo aver preso il lucchetto: se intanto il controllo della 213 cambia la
+    versione pronta, la prenotazione può riferirsi a una versione appena tolta. Innocuo: la notte `gestrip notte` non
+    trova il pacchetto o l'impronta e la prenotazione decade con il motivo.
+- **Test:** `internal/prenotazione` (scrittura e lettura, scrittura atomica con la rinomina rotta, lettura rigorosa,
+  file storti (anche scrivibile dal gruppo, a DimensioneMassima+1 byte), impronta del manifest, motivi); `cmd/gestrip/notte_linux_test.go` (senza prenotazione niente scritto,
+  giro riuscito con il lucchetto tenuto e la prenotazione tolta prima del backup, 7 rifiuti passeggeri, 9 decadenze
+  (anche collegamento al posto della cartella dei download o del manifest e giornale fermo) e la notte dopo, giornale
+  fermato durante il giro (`*giornale.ErrFermo` da esegui), chiavetta con spazi intorno, prenotazione tolta anche
+  con il backup fallito e con l'esito mancante, togli non riuscito, tetto prima della richiesta con il suo testo, tetto
+  vero di 3 ore, attesa dell'esito fuori dal tetto, manifest non leggibile (EIO) passeggero, contesto chiuso in
+  italiano, chiavetta diversa da quella dell'unità, annullata prima del lucchetto, prenotazione nuova non coperta,
+  illeggibile, root, argomenti); `cmd/gestrip/notte_pagina_linux_test.go` (prenota e annulla con file, audit e
+  impronta nei dati, rifiuti senza scritture (anche una versione non pronta con la sua cartella nei download), file rimesso com'era se il commit non riesce, prenotazione non apribile
+  per i permessi non sovrascritta, dalla prenotazione alla notte, la pagina che la legge);
+  `cmd/gestrip/notte_deploy_test.go` (righe delle unità, tempi legati alle costanti, `systemd-analyze calendar` se
+  c'è); `internal/web/notte_test.go` (pulsante, CSRF, solo titolare, messaggi, prenotata, non partita, decaduta,
+  illeggibile, «stasera»/«domani sera» con le 23:00 esatte, pulsante che resta con una versione più nuova, banner);
+  `internal/web/ruoli_test.go` (le due rotte).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)
 

@@ -1,0 +1,35 @@
+# gestrip-notte.service (slice 213b, D-229): `gestrip notte`, l'aggiornamento prenotato dal titolare, con lo stesso
+# giro di `gestrip aggiorna` (backup verificato sulla chiavetta, giornale, richiesta all'aiutante, attesa dell'esito).
+# Lo avvia gestrip-notte.timer alle 23:00. Non installato da questa slice: lo installa la T5.4. Motivi riga per riga
+# in deploy/README.md.
+[Unit]
+Description=GestRip: aggiornamento prenotato per la notte
+# Nessun Requires/After su gestrip.service: lo ferma e lo riavvia l'aiutante dello scambio, come per gestrip aggiorna.
+
+[Service]
+Type=oneshot
+# SEGNAPOSTO: l'utente del servizio di GestRip, il proprietario di /var/lib/gestrip (mai root: gestrip notte lo
+# rifiuta). Il nome vero lo decide la T5.4.
+User=gestrip
+# Nessun argomento né ambiente: i percorsi sono fissi nel codice, come per gestrip aggiorna.
+ExecStart=/opt/gestrip/current/bin/gestrip notte
+# 3 ore di tetto prima della richiesta di scambio (controlli e backup: tettoPrimaDellaRichiestaNotte) + 110 minuti
+# d'attesa dell'esito (tempoAttesaEsito) + 10 di margine: systemd non manda mai SIGTERM durante l'attesa.
+TimeoutStartSec=300min
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+# La cartella dei dati (contiene anche la cartella della richiesta dello scambio e quella dei download) e la chiavetta
+# dei backup: lo stesso percorso di backup_chiavetta in /etc/gestrip/apparecchio.conf (la T5.4 li tiene uguali). Il «-»:
+# una chiavetta mai montata non ferma l'avvio; il rifiuto lo dà gestrip notte, e la prenotazione resta.
+ReadWritePaths=/var/lib/gestrip -/media/gestrip-backup
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
