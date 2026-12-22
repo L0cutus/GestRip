@@ -1,9 +1,12 @@
-// Package prenotazione è la prenotazione dell'aggiornamento notturno (slice 213b, D-229): il titolare prenota dalla
+// Package prenotazione è la prenotazione notturna. Dell'aggiornamento (slice 213b, D-229): il titolare prenota dalla
 // pagina «Aggiornamenti» la versione scaricata e controllata, e alle 23:00 `gestrip notte` (gestrip-notte.timer) la
-// installa con lo stesso percorso di `gestrip aggiorna`. La prenotazione sta in un file a parte nella cartella dei
-// dati (in negozio /var/lib/gestrip/prenotazione.json), non nel database: la legge e la toglie anche un processo che
-// il database non lo apre ancora, e non viaggia con i backup (un ripristino altrove non si porta dietro un
-// aggiornamento prenotato su un'altra macchina). Regole in docs/SVILUPPO.md, «Aggiorna stanotte (slice 213b, D-229)».
+// installa con lo stesso percorso di `gestrip aggiorna`. Dalla slice 215b (D-231) anche del ritorno alla versione di
+// prima, prenotato dalla pagina «Torna alla versione di prima» e fatto da `gestrip notte` con il percorso di
+// `gestrip torna-indietro -conferma`. Una prenotazione sola alla volta, dell'una o dell'altra operazione. La
+// prenotazione sta in un file a parte nella cartella dei dati (in negozio /var/lib/gestrip/prenotazione.json), non
+// nel database: la legge e la toglie anche un processo che il database non lo apre ancora, e non viaggia con i backup
+// (un ripristino altrove non si porta dietro una prenotazione fatta su un'altra macchina). Regole in docs/SVILUPPO.md,
+// «Aggiorna stanotte (slice 213b, D-229)» e «Torna indietro stanotte (slice 215b, D-231)».
 //
 // Il file è dell'utente del servizio, scritto con un temporaneo nella stessa cartella, fsync, rinomina e fsync della
 // cartella: chi lo legge vede la prenotazione di prima o quella nuova, mai un pezzo. La lettura è rigorosa come quella
@@ -15,6 +18,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -28,6 +32,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 	"github.com/L0cutus/gestrip/internal/versione"
 )
@@ -52,12 +57,22 @@ const MassimoMotivo = 2000
 // massimoUtente è la lunghezza massima in byte di chi ha prenotato (l'email del titolare: al più 254 caratteri).
 const massimoUtente = 320
 
-// OperazioneAggiorna è l'operazione prenotata dal pulsante «Aggiorna stanotte». La 215b aggiungerà
-// "torna-indietro": il tipo e il file la possono già portare, ma oggi la lettura accetta solo le operazioni di
-// operazioniAmmesse, e un file con un'altra operazione è illeggibile (non si esegue).
-const OperazioneAggiorna = "aggiorna"
+// Le operazioni prenotabili. OperazioneAggiorna è il pulsante «Aggiorna stanotte» (213b): campi versione e sha256.
+// OperazioneTornaIndietro è il pulsante «Torna indietro stanotte» (215b): campi riferimento, attuale e di_prima. Un
+// file con un'altra operazione, o con i campi dell'altra, è illeggibile (non si esegue).
+const (
+	OperazioneAggiorna      = "aggiorna"
+	OperazioneTornaIndietro = "torna-indietro"
+)
 
-var operazioniAmmesse = map[string]bool{OperazioneAggiorna: true}
+// campiComuni sono i campi obbligatori di ogni prenotazione; campiDi quelli obbligatori di ciascuna operazione (e
+// vietati all'altra); campiFacoltativi quelli che possono mancare.
+var (
+	campiComuni = []string{"formato", "operazione", "utente", "prenotata"}
+	campiDi     = map[string][]string{OperazioneAggiorna: {"versione", "sha256"},
+		OperazioneTornaIndietro: {"riferimento", "attuale", "di_prima"}}
+	campiFacoltativi = []string{"ultimo_tentativo", "decaduta"}
+)
 
 // ErrIlleggibile: il file c'è ma non è una prenotazione valida (JSON non valido, troncato, campi sconosciuti,
 // ripetuti o mancanti, formato o operazione sconosciuti, valori fuori forma, non un file normale, di un altro utente
@@ -77,6 +92,20 @@ var (
 	ErrInUso = errors.New("la cartella dei download degli aggiornamenti è in uso")
 	// ErrNessuna: non c'è una prenotazione da annullare.
 	ErrNessuna = errors.New("nessuna prenotazione")
+	// ErrAltraOperazione: c'è già una prenotazione valida dell'altra operazione (una sola alla volta: si annulla prima
+	// quella), o si chiede di annullare un'operazione che non è quella prenotata.
+	ErrAltraOperazione = errors.New("c'è già prenotata l'altra operazione")
+	// ErrGiàPrenotata: il ritorno è già prenotato.
+	ErrGiàPrenotata = errors.New("il ritorno è già prenotato")
+	// ErrNonDisfacibile: adesso non c'è un aggiornamento da disfare, o i conteggi di «cosa si perde» non si sono
+	// potuti fare (il titolare deve vederli prima di prenotare).
+	ErrNonDisfacibile = errors.New("adesso il ritorno non si può prenotare")
+	// ErrSenzaMarcatore: la versione di prima non dichiara «sa: torna-indietro-2» (non conosce prenotazione.json): il
+	// ritorno lo fa il tecnico dalla console.
+	ErrSenzaMarcatore = errors.New("la versione di prima non sa mostrare l'esito di un ritorno prenotato")
+	// ErrDiPrimaNonVa: il programma della versione di prima non c'è, dice un'altra versione, risponde fuori formato o
+	// non si può lanciare: non può tornare da sola, il ritorno lo fa il tecnico (slice 215b, terzo giro).
+	ErrDiPrimaNonVa = errors.New("la versione di prima non può tornare da sola")
 )
 
 // Tentativo è un momento con il suo motivo: l'ultimo tentativo non partito, o la decadenza.
@@ -90,9 +119,13 @@ type Tentativo struct {
 // prenota di nuovo o la toglie.
 type Prenotazione struct {
 	Operazione string
-	// Versione è la versione prenotata; SHA256 l'impronta del suo manifest firmato (ImprontaManifest), in cifre
-	// esadecimali minuscole: lo stesso numero di versione con un altro pacchetto non vale.
+	// Solo per OperazioneAggiorna: Versione è la versione prenotata; SHA256 l'impronta del suo manifest firmato
+	// (ImprontaManifest), in cifre esadecimali minuscole: lo stesso numero di versione con un altro pacchetto non vale.
 	Versione, SHA256 string
+	// Solo per OperazioneTornaIndietro: Riferimento è l'id dell'aggiornamento da disfare (quello del giornale e di
+	// stato.json, lo stesso che usa gestrip torna-indietro -conferma); Attuale la versione da cui si torna indietro
+	// (quella installata da quell'aggiornamento), DiPrima quella a cui si torna.
+	Riferimento, Attuale, DiPrima string
 	// Utente è chi ha prenotato (l'attore dell'audit), Quando quando.
 	Utente string
 	Quando time.Time
@@ -111,8 +144,11 @@ func Percorso(dati string) string { return filepath.Join(dati, NomeFile) }
 type suDisco struct {
 	Formato         int          `json:"formato"`
 	Operazione      string       `json:"operazione"`
-	Versione        string       `json:"versione"`
-	SHA256          string       `json:"sha256"`
+	Versione        string       `json:"versione,omitempty"`
+	SHA256          string       `json:"sha256,omitempty"`
+	Riferimento     string       `json:"riferimento,omitempty"`
+	Attuale         string       `json:"attuale,omitempty"`
+	DiPrima         string       `json:"di_prima,omitempty"`
 	Utente          string       `json:"utente"`
 	Prenotata       string       `json:"prenotata"` // RFC 3339 in UTC
 	UltimoTentativo *tentativoJS `json:"ultimo_tentativo,omitempty"`
@@ -124,12 +160,15 @@ type tentativoJS struct {
 	Motivo string `json:"motivo"`
 }
 
-// grezzo ha i campi obbligatori a puntatore: un campo assente o null resta nil e rende illeggibile.
+// grezzo ha i campi a puntatore: un campo obbligatorio assente o null resta nil e rende illeggibile.
 type grezzo struct {
 	Formato         *int         `json:"formato"`
 	Operazione      *string      `json:"operazione"`
 	Versione        *string      `json:"versione"`
 	SHA256          *string      `json:"sha256"`
+	Riferimento     *string      `json:"riferimento"`
+	Attuale         *string      `json:"attuale"`
+	DiPrima         *string      `json:"di_prima"`
 	Utente          *string      `json:"utente"`
 	Prenotata       *string      `json:"prenotata"`
 	UltimoTentativo *tentativoGr `json:"ultimo_tentativo"`
@@ -201,13 +240,22 @@ func Decodifica(b []byte) (Prenotazione, error) {
 	if err := jsonv2.Unmarshal(b, &g, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return Prenotazione{}, illeggibile("JSON non valido, troncato, con campi sconosciuti o ripetuti o con dati dopo")
 	}
-	if g.Formato == nil || g.Operazione == nil || g.Versione == nil || g.SHA256 == nil || g.Utente == nil || g.Prenotata == nil {
+	if g.Formato == nil || g.Operazione == nil || g.Utente == nil || g.Prenotata == nil {
 		return Prenotazione{}, illeggibile("manca un campo")
 	}
 	if *g.Formato != Formato {
 		return Prenotazione{}, illeggibile(fmt.Sprintf("formato %d sconosciuto (atteso %d)", *g.Formato, Formato))
 	}
-	p := Prenotazione{Operazione: *g.Operazione, Versione: *g.Versione, SHA256: *g.SHA256, Utente: *g.Utente}
+	if err := campiDellOperazione(b, *g.Operazione); err != nil {
+		return Prenotazione{}, err
+	}
+	p := Prenotazione{Operazione: *g.Operazione, Utente: *g.Utente}
+	for _, c := range []struct{ g, dove *string }{{g.Versione, &p.Versione}, {g.SHA256, &p.SHA256},
+		{g.Riferimento, &p.Riferimento}, {g.Attuale, &p.Attuale}, {g.DiPrima, &p.DiPrima}} {
+		if c.g != nil {
+			*c.dove = *c.g
+		}
+	}
 	q, err := time.Parse(time.RFC3339Nano, *g.Prenotata)
 	if err != nil {
 		return Prenotazione{}, illeggibile("data della prenotazione non in RFC 3339")
@@ -236,16 +284,68 @@ func Decodifica(b []byte) (Prenotazione, error) {
 	return p, nil
 }
 
-// Controlla dice se i valori sono quelli di una prenotazione valida (errore che avvolge ErrIlleggibile se no).
+// campiDellOperazione guarda i nomi dei campi del file (anche quelli null): ci sono tutti quelli dell'operazione, e
+// oltre a loro solo i comuni e i facoltativi; nessuno dell'altra operazione. Un'operazione sconosciuta è illeggibile.
+func campiDellOperazione(b []byte, operazione string) error {
+	propri, ok := campiDi[operazione]
+	if !ok {
+		return illeggibile(fmt.Sprintf("operazione «%s» sconosciuta", visibile(operazione)))
+	}
+	var campi map[string]jsontext.Value
+	if err := jsonv2.Unmarshal(b, &campi); err != nil {
+		return illeggibile("JSON non valido")
+	}
+	ammessi := map[string]bool{}
+	for _, l := range [][]string{campiComuni, propri, campiFacoltativi} {
+		for _, c := range l {
+			ammessi[c] = true
+		}
+	}
+	for c := range campi {
+		if !ammessi[c] {
+			return illeggibile(fmt.Sprintf("campo «%s» fuori posto in una prenotazione «%s»", visibile(c), operazione))
+		}
+	}
+	for _, c := range propri {
+		if v, ok := campi[c]; !ok || v.Kind() == 'n' {
+			return illeggibile("manca un campo")
+		}
+	}
+	return nil
+}
+
+// versioneValida: una versione scritta nella sua forma canonica.
+func versioneValida(s string) bool {
+	v, err := versione.Analizza(s)
+	return err == nil && v.String() == s
+}
+
+// Controlla dice se i valori sono quelli di una prenotazione valida (errore che avvolge ErrIlleggibile se no): i
+// campi dell'operazione validi, quelli dell'altra vuoti.
 func Controlla(p Prenotazione) error {
-	if !operazioniAmmesse[p.Operazione] {
+	switch p.Operazione {
+	case OperazioneAggiorna:
+		if !versioneValida(p.Versione) {
+			return illeggibile("versione non valida")
+		}
+		if !ImprontaValida(p.SHA256) {
+			return illeggibile("sha256 non valida")
+		}
+		if p.Riferimento != "" || p.Attuale != "" || p.DiPrima != "" {
+			return illeggibile("campi del ritorno in una prenotazione dell'aggiornamento")
+		}
+	case OperazioneTornaIndietro:
+		if !aggiorna.IdValido(p.Riferimento) {
+			return illeggibile("riferimento non valido")
+		}
+		if !versioneValida(p.Attuale) || !versioneValida(p.DiPrima) || p.Attuale == p.DiPrima {
+			return illeggibile("versioni del ritorno non valide")
+		}
+		if p.Versione != "" || p.SHA256 != "" {
+			return illeggibile("campi dell'aggiornamento in una prenotazione del ritorno")
+		}
+	default:
 		return illeggibile(fmt.Sprintf("operazione «%s» sconosciuta", visibile(p.Operazione)))
-	}
-	if v, err := versione.Analizza(p.Versione); err != nil || v.String() != p.Versione {
-		return illeggibile("versione non valida")
-	}
-	if !ImprontaValida(p.SHA256) {
-		return illeggibile("sha256 non valida")
 	}
 	if p.Utente == "" || len(p.Utente) > massimoUtente || !testoPulito(p.Utente) {
 		return illeggibile("utente non valido")
@@ -330,7 +430,8 @@ func Scrivi(file string, p Prenotazione) error {
 	if err := Controlla(p); err != nil {
 		return fmt.Errorf("prenotazione da scrivere non valida: %w", err)
 	}
-	d := suDisco{Formato: Formato, Operazione: p.Operazione, Versione: p.Versione, SHA256: p.SHA256, Utente: p.Utente,
+	d := suDisco{Formato: Formato, Operazione: p.Operazione, Versione: p.Versione, SHA256: p.SHA256,
+		Riferimento: p.Riferimento, Attuale: p.Attuale, DiPrima: p.DiPrima, Utente: p.Utente,
 		Prenotata: p.Quando.UTC().Format(time.RFC3339Nano)}
 	if t := p.UltimoTentativo; t != nil {
 		d.UltimoTentativo = &tentativoJS{Quando: t.Quando.UTC().Format(time.RFC3339Nano), Motivo: t.Motivo}

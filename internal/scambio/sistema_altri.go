@@ -5,6 +5,7 @@ package scambio
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // L'aiutante c'è solo su Linux.
@@ -13,6 +14,11 @@ var errSoloLinux = errors.New("scambio: l'aiutante dello scambio c'è solo su Li
 type statoFile = struct{}
 
 func ambienteVero(string) (*ambiente, error) { return nil, errSoloLinux }
+
+// ControllaVersioneQui c'è solo su Linux (slice 215b).
+func ControllaVersioneQui(context.Context, string, string, string, time.Duration) error {
+	return errSoloLinux
+}
 
 func (a *ambiente) prendiLucchetto() (func(), error)        { return nil, errSoloLinux }
 func (a *ambiente) scartaRichiesta() error                  { return errSoloLinux }

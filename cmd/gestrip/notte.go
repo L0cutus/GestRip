@@ -5,7 +5,9 @@ package main
 // i percorsi fissi di gestrip aggiorna. Senza prenotazione non fa niente e non scrive niente; con la prenotazione
 // prende il lucchetto della cartella dei download (213) per tutto il giro, ricontrolla che il pacchetto scaricato sia
 // ancora quello prenotato e fa nello stesso processo il giro di gestrip aggiorna (ambienteAggiorna.esegui). Regole e
-// destino della prenotazione in docs/SVILUPPO.md, «Aggiorna stanotte (slice 213b, D-229)».
+// destino della prenotazione in docs/SVILUPPO.md, «Aggiorna stanotte (slice 213b, D-229)». Dalla slice 215b (D-231)
+// anche il ritorno prenotato con «Torna indietro stanotte», con il percorso di gestrip torna-indietro -conferma
+// (notte_ritorno.go).
 
 import (
 	"bytes"
@@ -33,7 +35,8 @@ import (
 // dura minuti; 3 ore lasciano posto a un archivio molto più grande o a una chiavetta lenta). Passato il tetto il backup
 // si ferma, il giornale si chiude «fallita con ritorno pulito» e la richiesta non si scrive. Serve a
 // TimeoutStartSec di gestrip-notte.service (tetto + tempoAttesaEsito + margine, un test li lega): così systemd non
-// manda mai SIGTERM durante l'attesa dell'esito, che lascerebbe GestRip fermo sul giornale la mattina dopo.
+// manda mai SIGTERM durante l'attesa dell'esito, che lascerebbe GestRip fermo sul giornale la mattina dopo. Vale
+// uguale per il ritorno prenotato (215b).
 const tettoPrimaDellaRichiestaNotte = 3 * time.Hour
 
 // tettoNotte è il tetto che notte applica davvero (tettoPrimaDellaRichiestaNotte; una variabile solo per i test dei
@@ -56,6 +59,19 @@ var (
 // ripartire da sola (per esempio dopo un blackout fra l'inizio del giornale e il togli della prenotazione).
 const motivoGiornaleFermo = "il giornale delle operazioni è fermo: serve il tecnico; dopo, prenota di nuovo"
 
+// motivoOperazioneInCorso è il rifiuto passeggero con un'altra operazione in corso alle 23:00 (giornale «in corso»,
+// con il suo lucchetto tenuto): la prenotazione resta (terzo giro della 215b, per tutte e due le operazioni).
+const motivoOperazioneInCorso = "un'altra operazione è in corso (il giornale delle operazioni ha il lucchetto preso)"
+
+// giornaleFermo è il destino della prenotazione con il giornale che ferma nello stato s: «in corso» la rimanda, ogni
+// altro stato (interrotta, fallita senza ritorno, illeggibile) la fa decadere.
+func (a *ambienteAggiorna) giornaleFermo(out io.Writer, file string, letti []byte, p prenotazione.Prenotazione, s giornale.Stato) error {
+	if s == giornale.InCorso {
+		return a.rimanda(out, file, letti, p, errors.New(motivoOperazioneInCorso))
+	}
+	return a.decadi(out, file, letti, p, motivoGiornaleFermo)
+}
+
 // margineUnitàNotte è il margine di TimeoutStartSec oltre tetto e attesa: lettura della prenotazione, chiusura del
 // giornale e uscita.
 const margineUnitàNotte = 10 * time.Minute
@@ -75,7 +91,7 @@ func argomentiNotte(args []string) error {
 	return nil
 }
 
-// notte è gestrip notte. Ordine:
+// notte è gestrip notte. Il ritorno prenotato va a notteRitorno (215b). Ordine per l'aggiornamento:
 //
 //  1. root rifiutato; prenotazione assente o decaduta: uscita 0 senza scrivere; illeggibile: uscita 1 senza toccarla;
 //  2. lucchetto della cartella dei download, tenuto fino alla fine (attesa dell'esito compresa); occupato: rifiuto
@@ -96,6 +112,9 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 	p, letti, err := leggiPrenotazioneNotte(file)
 	if err != nil || !p.presente || !p.Attiva() {
 		return p.niente(out, err)
+	}
+	if p.Operazione == prenotazione.OperazioneTornaIndietro {
+		return a.notteRitorno(ctx, out, file, letti, p.Prenotazione)
 	}
 	dl := cartellaDownload(dati)
 	if fi, err := os.Lstat(dl); errors.Is(err, fs.ErrNotExist) {
@@ -121,8 +140,11 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 	if p, letti, err = leggiPrenotazioneNotte(file); err != nil || !p.presente || !p.Attiva() {
 		return p.niente(out, err)
 	}
-	if giornale.Leggi(dati).Stato.Fermo() {
-		return a.decadi(out, file, letti, p.Prenotazione, motivoGiornaleFermo)
+	if p.Operazione != prenotazione.OperazioneAggiorna {
+		return errCambiataAdesso
+	}
+	if s := giornale.Leggi(dati).Stato; s.Fermo() {
+		return a.giornaleFermo(out, file, letti, p.Prenotazione, s)
 	}
 	sorgente := filepath.Join(dl, p.Versione)
 	sha, err := improntaManifest(sorgente)
@@ -143,13 +165,8 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 		return a.decadi(out, file, letti, p.Prenotazione, "il pacchetto della versione "+p.Versione+" scaricato adesso è "+
 			"diverso da quello prenotato (impronta del manifest diversa): va prenotato di nuovo")
 	}
-	// La chiavetta: con ProtectSystem=strict l'unità può scrivere solo in chiavettaNotte. Vuota: il rifiuto «non è
-	// configurata» lo dà esegui, come per aggiorna.
-	if conf, err := apparecchio.Leggi(a.config); err != nil {
-		return a.rimanda(out, file, letti, p.Prenotazione, fmt.Errorf("configurazione del PC: %w", err))
-	} else if c := strings.TrimSpace(conf.ChiavettaBackup); c != "" && filepath.Clean(c) != a.chiavettaNotte {
-		return a.rimanda(out, file, letti, p.Prenotazione, fmt.Errorf("la chiavetta dei backup è configurata in %s, ma "+
-			"l'aggiornamento notturno può scrivere solo in %s: chiama il tecnico", c, a.chiavettaNotte))
+	if err := a.chiavettaDellaNotte(); err != nil {
+		return a.rimanda(out, file, letti, p.Prenotazione, err)
 	}
 	_, _ = fmt.Fprintf(out, "Aggiornamento prenotato da %s il %s: versione %s.\n", p.Utente,
 		clock.Formatta(p.Quando, "02/01/2006 alle 15:04"), p.Versione)
@@ -170,9 +187,38 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 		return a.decadi(out, file, letti, p.Prenotazione, messaggioAggiorna(err))
 	}
 	if f := (*giornale.ErrFermo)(nil); errors.As(err, &f) {
-		return a.decadi(out, file, letti, p.Prenotazione, motivoGiornaleFermo)
+		return a.giornaleFermo(out, file, letti, p.Prenotazione, f.Lettura.Stato)
 	}
 	return a.rimanda(out, file, letti, p.Prenotazione, err)
+}
+
+// chiavettaDellaNotte: con ProtectSystem=strict l'unità può scrivere solo in chiavettaNotte, quindi backup_chiavetta
+// deve dire quella (un rifiuto passeggero se no). Vuota: il rifiuto «non è configurata» lo danno esegui e tornaIndietro.
+func (a *ambienteAggiorna) chiavettaDellaNotte() error {
+	conf, err := apparecchio.Leggi(a.config)
+	if err != nil {
+		return fmt.Errorf("configurazione del PC: %w", err)
+	}
+	if c := strings.TrimSpace(conf.ChiavettaBackup); c != "" && filepath.Clean(c) != a.chiavettaNotte {
+		return fmt.Errorf("la chiavetta dei backup è configurata in %s, ma l'aggiornamento notturno può scrivere solo in "+
+			"%s: chiama il tecnico", c, a.chiavettaNotte)
+	}
+	return nil
+}
+
+// errCambiataAdesso: sotto il lucchetto la prenotazione è diventata dell'altra operazione (il titolare l'ha annullata
+// e ha prenotato l'altra proprio in quel momento). Stanotte niente; la prenotazione nuova resta per la notte dopo.
+var errCambiataAdesso = &erroreAggiorna{codice: uscitaNienteCambiato, err: errors.New("la prenotazione è cambiata " +
+	"proprio mentre partivo (adesso è prenotata un'altra operazione): stanotte non faccio niente e non la tocco, si fa " +
+	"la notte dopo")}
+
+// cosaPrenotata è la prenotazione in parole, per i messaggi: «dell'aggiornamento alla versione X» o «del ritorno
+// dalla versione A alla B».
+func cosaPrenotata(p prenotazione.Prenotazione) string {
+	if p.Operazione == prenotazione.OperazioneTornaIndietro {
+		return "del ritorno dalla versione " + p.Attuale + " alla " + p.DiPrima
+	}
+	return "dell'aggiornamento alla versione " + p.Versione
 }
 
 // errInterrottoNotte è il motivo di un contesto chiuso prima dell'inizio del giornale (SIGTERM, spegnimento del PC).
@@ -215,14 +261,14 @@ func leggiPrenotazioneNotte(file string) (prenotazioneLetta, []byte, error) {
 func (p prenotazioneLetta) niente(out io.Writer, err error) error {
 	switch {
 	case err != nil:
-		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("la prenotazione dell'aggiornamento notturno "+
-			"non si legge (%w): non faccio niente e non la tocco; la pagina Aggiornamenti lo dice al titolare, il tecnico "+
-			"la guarda e la toglie (%s)", err, prenotazione.NomeFile)}
+		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("la prenotazione notturna non si legge "+
+			"(%w): non faccio niente e non la tocco; la pagina Aggiornamenti lo dice al titolare, il tecnico la guarda e "+
+			"la toglie (%s)", err, prenotazione.NomeFile)}
 	case !p.presente:
-		_, _ = fmt.Fprintln(out, "Nessun aggiornamento prenotato per stanotte: niente da fare.")
+		_, _ = fmt.Fprintln(out, "Nessuna operazione prenotata per stanotte (né aggiornamento né ritorno): niente da fare.")
 	default:
-		_, _ = fmt.Fprintf(out, "La prenotazione dell'aggiornamento alla versione %s è decaduta (%s): niente da fare.\n",
-			p.Versione, p.Decaduta.Motivo)
+		_, _ = fmt.Fprintf(out, "La prenotazione %s è decaduta (%s): niente da fare.\n", cosaPrenotata(p.Prenotazione),
+			p.Decaduta.Motivo)
 	}
 	return nil
 }
@@ -233,10 +279,14 @@ func (a *ambienteAggiorna) rimanda(out io.Writer, file string, letti []byte, p p
 	motivo := prenotazione.Motivo(messaggioAggiorna(inParole(causa)))
 	p.UltimoTentativo = &prenotazione.Tentativo{Quando: a.orologio.Adesso(), Motivo: motivo}
 	errS := scriviSeUguale(file, letti, p)
-	_, _ = fmt.Fprintf(out, "Aggiornamento prenotato non partito stanotte: la prenotazione resta e si riprova la notte "+
-		"dopo alle %s.\n", prenotazione.Ora)
-	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento prenotato non partito: %s%s",
-		motivo, nota(errS))}
+	cosa := "Aggiornamento"
+	if p.Operazione == prenotazione.OperazioneTornaIndietro {
+		cosa = "Ritorno"
+	}
+	_, _ = fmt.Fprintf(out, "%s prenotato non partito stanotte: la prenotazione resta e si riprova la notte dopo alle "+
+		"%s.\n", cosa, prenotazione.Ora)
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("%s prenotato non partito: %s%s",
+		strings.ToLower(cosa), motivo, nota(errS))}
 }
 
 // decadi fa decadere la prenotazione con il motivo (resta nel file solo perché la pagina lo dica) e dà il rifiuto
@@ -245,10 +295,15 @@ func (a *ambienteAggiorna) decadi(out io.Writer, file string, letti []byte, p pr
 	motivo = prenotazione.Motivo(motivo)
 	p.Decaduta = &prenotazione.Tentativo{Quando: a.orologio.Adesso(), Motivo: motivo}
 	errS := scriviSeUguale(file, letti, p)
-	_, _ = fmt.Fprintln(out, "La prenotazione è decaduta: niente aggiornato. Il titolare può prenotare di nuovo dalla "+
-		"pagina Aggiornamenti.")
-	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("la prenotazione dell'aggiornamento alla "+
-		"versione %s è decaduta: %s. Non ho toccato niente%s", p.Versione, motivo, nota(errS))}
+	if p.Operazione == prenotazione.OperazioneTornaIndietro {
+		_, _ = fmt.Fprintln(out, "La prenotazione del ritorno è decaduta: niente cambiato. Il titolare può prenotare di "+
+			"nuovo dalla pagina «Torna alla versione di prima».")
+	} else {
+		_, _ = fmt.Fprintln(out, "La prenotazione è decaduta: niente aggiornato. Il titolare può prenotare di nuovo dalla "+
+			"pagina Aggiornamenti.")
+	}
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("la prenotazione %s è decaduta: %s. Non ho "+
+		"toccato niente%s", cosaPrenotata(p), motivo, nota(errS))}
 }
 
 // scriviSeUguale scrive p solo se il file ha ancora i byte letti all'inizio: senza il lucchetto dei download (era
@@ -266,5 +321,14 @@ func scriviSeUguale(file string, letti []byte, p prenotazione.Prenotazione) erro
 	return prenotazione.Scrivi(file, p)
 }
 
-// tempoMassimoNotte è il TimeoutStartSec di gestrip-notte.service: un test lo tiene uguale alla riga dell'unità.
-const tempoMassimoNotte = tettoPrimaDellaRichiestaNotte + tempoAttesaEsito + margineUnitàNotte
+// Il tempo massimo di ciascun giro di gestrip notte: tetto prima della richiesta (controlli, backup e, per il
+// ritorno, il controllo del marcatore della versione di prima, al più tempoMarcatore), attesa dell'esito e margine.
+// Oggi sono uguali: aggiorna e torna-indietro hanno lo stesso tetto e la stessa attesa.
+const (
+	tempoMassimoAggiornaNotte = tettoPrimaDellaRichiestaNotte + tempoAttesaEsito + margineUnitàNotte
+	tempoMassimoRitornoNotte  = tettoPrimaDellaRichiestaNotte + tempoAttesaEsito + margineUnitàNotte
+)
+
+// tempoMassimoNotte è il TimeoutStartSec di gestrip-notte.service, il più lungo dei due giri: un test lo tiene uguale
+// alla riga dell'unità.
+const tempoMassimoNotte = max(tempoMassimoAggiornaNotte, tempoMassimoRitornoNotte)

@@ -146,6 +146,10 @@ const (
 	// CapacitaTornaIndietro: il programma sa ripartire come versione di prima di un torna-indietro (eccezione di serve
 	// per l'operazione «torna-indietro») e il suo aiutante sa farlo.
 	CapacitaTornaIndietro = "torna-indietro-1"
+	// CapacitaPrenotazione (slice 215b, D-231): il programma conosce prenotazione.json (anche il ritorno prenotato) e
+	// sa mostrare l'esito di un ritorno prenotato. La pagina e gestrip notte la vogliono dalla versione di prima prima
+	// di prenotare e di far partire un ritorno dalla pagina; senza, il ritorno lo fa il tecnico dalla console.
+	CapacitaPrenotazione = "torna-indietro-2"
 )
 
 // intestazioneSQLite è l'inizio di ogni database SQLite; i byte 18 e 19 dell'intestazione dicono la versione di
@@ -166,12 +170,39 @@ func IntestazioneInWAL(b []byte) bool {
 
 // UscitaVersione è l'uscita di `gestrip versione` per la versione v: la versione e poi le capacità.
 func UscitaVersione(v string) string {
-	return v + "\n" + PrefissoCapacita + CapacitaTornaIndietro + "\n"
+	return v + "\n" + PrefissoCapacita + CapacitaTornaIndietro + "\n" + PrefissoCapacita + CapacitaPrenotazione + "\n"
 }
 
 // ErrSenzaCapacita: il binario dice la versione giusta ma non la capacità richiesta (per esempio una versione di prima
 // della 214 per il torna-indietro).
 var ErrSenzaCapacita = errors.New("il programma di quella versione non dichiara la capacità richiesta")
+
+// ErrVersioneDiversa: il binario risponde a `versione` in forma giusta ma con un'altra versione (slice 215b: di notte
+// il ritorno prenotato decade, perché la notte dopo non cambierebbe).
+var ErrVersioneDiversa = errors.New("il programma di quella versione dice un'altra versione")
+
+// ErrUscitaVersione: l'uscita di `versione` non è nel formato (righe sconosciute, troppo lunga). ErrTempoVersione:
+// `versione` non ha risposto nel tempo massimo o il contesto è stato chiuso (slice 215b: di notte il primo fa decadere
+// il ritorno prenotato, il secondo lo rimanda).
+var (
+	ErrUscitaVersione = errors.New("l'uscita di `versione` non è nel formato")
+	ErrTempoVersione  = errors.New("`versione` non ha risposto in tempo")
+)
+
+// rifiutoVersione è un rifiuto di `versione` con il testo di sempre e la sua sentinella per errors.Is
+// (ErrVersioneDiversa, ErrUscitaVersione, ErrTempoVersione).
+type rifiutoVersione struct {
+	testo      string
+	sentinella error
+}
+
+func (e rifiutoVersione) Error() string     { return e.testo }
+func (e rifiutoVersione) Is(err error) bool { return err == e.sentinella }
+
+// versioneDiversa è il rifiuto di un'altra versione (ErrVersioneDiversa).
+func versioneDiversa(stampa, attesa string) error {
+	return rifiutoVersione{fmt.Sprintf("`versione` del binario stampa %q invece di %q", stampa, attesa), ErrVersioneDiversa}
+}
 
 // ErrOccupato: un altro aiutante tiene il lucchetto; non si fa niente (la richiesta resta per il prossimo giro).
 var ErrOccupato = errors.New("scambio: un altro aiutante è già al lavoro (lucchetto preso)")
@@ -281,3 +312,6 @@ type infoFile struct {
 func binarioDi(radice, v string) string {
 	return filepath.Join(radice, aggiorna.CartellaReleases, v, "bin", "gestrip")
 }
+
+// BinarioDi è binarioDi per chi sta fuori dall'aiutante (il controllo del marcatore della 215b).
+func BinarioDi(radice, v string) string { return binarioDi(radice, v) }

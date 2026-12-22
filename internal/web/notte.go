@@ -30,10 +30,14 @@ type PrenotazioneNotte interface {
 }
 
 // StatoPrenotazione è la prenotazione come la legge serve: Problema non vuoto se il file non si legge (allora il resto
-// è vuoto e la pagina non offre né prenotazione né annullamento: la guarda il tecnico).
+// è vuoto e la pagina non offre né prenotazione né annullamento: la guarda il tecnico). Operazione è
+// prenotazione.OperazioneAggiorna o, dalla 215b, prenotazione.OperazioneTornaIndietro; per l'aggiornamento Versione è
+// la versione prenotata, per il ritorno quella da cui si torna indietro e DiPrima quella a cui si torna.
 type StatoPrenotazione struct {
 	Problema         string
+	Operazione       string
 	Versione, Utente string
+	DiPrima          string
 	Quando           time.Time
 	// UltimoTentativo: l'ultima notte in cui non è partita (nil se nessuna). Decaduta: non vale più (nil se vale).
 	UltimoTentativo, Decaduta *TentativoNotte
@@ -73,7 +77,16 @@ func quandoParte(adesso time.Time) string {
 	return "stasera"
 }
 
-// notteVista è la sezione «Aggiorna stanotte» della pagina, con i testi già scritti.
+// ritorno dice se la prenotazione è del ritorno (215b).
+func (p *StatoPrenotazione) ritorno() bool {
+	return p != nil && p.Problema == "" && p.Operazione == prenotazione.OperazioneTornaIndietro
+}
+
+// valida dice se c'è una prenotazione leggibile e non decaduta (di qualsiasi operazione).
+func (p *StatoPrenotazione) valida() bool { return p != nil && p.Problema == "" && p.Decaduta == nil }
+
+// notteVista è la sezione «Aggiorna stanotte» della pagina, con i testi già scritti. Dalla 215b anche il riquadro del
+// ritorno prenotato (Ritorno) e l'avviso dell'altra operazione (Altra: il ritorno vale, niente pulsante).
 type notteVista struct {
 	Problema string
 	// Prenotata: c'è una prenotazione valida (testo della prima riga, chi e quando, e quando parte).
@@ -83,18 +96,44 @@ type notteVista struct {
 	Prenotabile string
 	Ora         string
 	PCAcceso    string
+	Altra       string
+	// Annullabile: serve offre «Aggiorna stanotte», quindi il suo annullamento.
+	Annullabile bool
+	// Ritorno è il riquadro del ritorno prenotato (nil se non c'è).
+	Ritorno *ritornoVista
+}
+
+// Aggiorna dice se c'è qualcosa da mostrare nella sezione dell'aggiornamento (oltre al riquadro del ritorno).
+func (v *notteVista) Aggiorna() bool {
+	return v.Problema != "" || v.Prenotata != "" || v.Decaduta != "" || v.Prenotabile != "" || v.Altra != ""
 }
 
 // vistaNotte prepara la sezione; nil se non c'è niente da dire (né versione pronta né prenotazione) o se serve non
-// offre la prenotazione.
-func vistaNotte(st StatoAggiornamenti, offerta bool, adesso time.Time) *notteVista {
+// offre né l'aggiornamento (offerta) né il ritorno (conRitorno). Con il ritorno prenotato (215b) la sezione
+// dell'aggiornamento non ha il pulsante finché il ritorno vale (una prenotazione alla volta), e il ritorno ha il suo
+// riquadro se serve lo offre, anche senza «Aggiorna stanotte» (controllo degli aggiornamenti spento).
+func vistaNotte(st StatoAggiornamenti, offerta, conRitorno bool, adesso time.Time) *notteVista {
 	p := st.Prenotazione
-	if !offerta || (st.Disponibile == "" && p == nil) {
+	if p == nil && (!offerta || st.Disponibile == "") {
 		return nil
 	}
-	v := &notteVista{Ora: prenotazione.Ora, Parte: quandoParte(adesso), PCAcceso: testoPCAcceso}
+	// Una prenotazione che c'è si mostra sempre, di qualsiasi operazione (terzo giro della 215b: con il controllo
+	// spento un aggiornamento prenotato prima resta visibile); l'annullamento solo se serve lo offre.
+	v := &notteVista{Ora: prenotazione.Ora, Parte: quandoParte(adesso), PCAcceso: testoPCAcceso, Annullabile: offerta}
 	if p != nil && p.Problema != "" {
 		v.Problema = p.Problema
+		return v
+	}
+	if p.ritorno() {
+		v.Ritorno = vistaRitorno(p, adesso)
+		v.Ritorno.Annullabile = conRitorno
+		switch {
+		case !offerta || st.Disponibile == "":
+		case p.Decaduta == nil:
+			v.Altra = testoRitornoPrenotato
+		default:
+			v.Prenotabile = st.Disponibile
+		}
 		return v
 	}
 	attiva := p != nil && p.Decaduta == nil
@@ -110,7 +149,7 @@ func vistaNotte(st StatoAggiornamenti, offerta bool, adesso time.Time) *notteVis
 		v.Decaduta = fmt.Sprintf("%s (il %s). Non si aggiorna: per aggiornare va prenotato di nuovo.",
 			strings.TrimRight(p.Decaduta.Motivo, "."), quando(p.Decaduta.Quando))
 	}
-	if st.Disponibile != "" && !(attiva && p.Versione == st.Disponibile) {
+	if offerta && st.Disponibile != "" && !(attiva && p.Versione == st.Disponibile) {
 		v.Prenotabile = st.Disponibile
 	}
 	return v
@@ -137,6 +176,8 @@ func (f *facciaWeb) prenotaStanotte(w http.ResponseWriter, r *http.Request) {
 			"notte l'aggiornamento non parte e si riprova la notte dopo.", v, quandoParte(f.orologio.Adesso()), prenotazione.Ora, testoPCAcceso)
 	case errors.Is(err, prenotazione.ErrNonPronta):
 		st.dati.Errore = msgPrenotaNonPronta
+	case errors.Is(err, prenotazione.ErrAltraOperazione):
+		st.dati.Errore = testoRitornoPrenotato
 	case errors.Is(err, prenotazione.ErrInUso):
 		st.dati.Errore = msgPrenotaInUso
 	case errors.Is(err, prenotazione.ErrIlleggibile):
@@ -161,6 +202,8 @@ func (f *facciaWeb) annullaStanotte(w http.ResponseWriter, r *http.Request) {
 		st.dati.Info = msgAnnullata
 	case errors.Is(err, prenotazione.ErrNessuna):
 		st.dati.Errore = msgNienteDaAnnullare
+	case errors.Is(err, prenotazione.ErrAltraOperazione):
+		st.dati.Errore = testoRitornoPrenotato
 	case errors.Is(err, prenotazione.ErrInUso):
 		st.dati.Errore = msgPrenotaInUso
 	case errors.Is(err, prenotazione.ErrIlleggibile):

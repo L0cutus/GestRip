@@ -91,7 +91,7 @@ func TestNotteSenzaPrenotazione(t *testing.T) {
 	if len(p.eventi) != 0 || vociDi(t, p.dati) != prima {
 		t.Fatalf("toccato qualcosa: %v\n%s\n%s", p.eventi, prima, vociDi(t, p.dati))
 	}
-	if !strings.Contains(out.String(), "Nessun aggiornamento prenotato") {
+	if !strings.Contains(out.String(), "Nessuna operazione prenotata") {
 		t.Errorf("uscita: %q", out.String())
 	}
 }
@@ -562,7 +562,7 @@ func TestNotteAnnullataPrimaDelLucchetto(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if out, err := p.notte(); err != nil || !strings.Contains(out, "Nessun aggiornamento prenotato") {
+	if out, err := p.notte(); err != nil || !strings.Contains(out, "Nessuna operazione prenotata") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if len(p.eventi) != 0 || giornale.Leggi(p.dati).Stato != giornale.Nessuna {

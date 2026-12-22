@@ -7450,7 +7450,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   dell'aggiornamento, «quello scritto dopo il … va da parte in /var/lib/gestrip/messi-da-parte/…», ripristini e import
   fatti dopo che finiscono da parte anche loro, «tutti devono rifare il login», «i link dati a clienti e artigiani dopo
   il … non funzioneranno più»; uscita 0, niente toccato (anche a negozio aperto: l'orario conta solo per farlo). Con
-  `-conferma` e una parola diversa da `TORNA-INDIETRO` (anche vuota o minuscola): niente, uscita 1. Uscite come
+  `-conferma` e una parola diversa da `TORNA-INDIETRO` (anche vuota o minuscola): niente, uscita 1. La parola è
+  `tornaindietro.Parola`, dalla 215b la stessa del campo della pagina (scelta provvisoria, S-d). Uscite come
   aggiorna: 0 riuscito, 1 rifiuto o niente cambiato, 2 uso sbagliato, 3 senza ritorno pulito (GestRip fermo sul
   giornale, serve il tecnico).
 - **Rifiuti che non toccano niente** (uscita 1, prima del giornale): quelli di aggiorna (root, segreti nell'ambiente,
@@ -7628,7 +7629,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   ferma; ma non dà root (l'aiutante rifà da root tutti i controlli su stato, `releases`, copia e media) e non perde dati
   (tutto va in `messi-da-parte/`).
 - **`gestrip versione`** stampa dalla 214 la versione e poi le capacità, una riga `sa: <nome>` ciascuna
-  (`scambio.UscitaVersione`; oggi solo `sa: torna-indietro-1`). Chi legge l'uscita: l'aiutante (prima riga = versione,
+  (`scambio.UscitaVersione`; `sa: torna-indietro-1` e, dalla 215b, `sa: torna-indietro-2`, il marcatore del ritorno
+  prenotato). Chi legge l'uscita: l'aiutante (prima riga = versione,
   dopo solo righe `sa: …` fatte di minuscole, cifre e trattini, tutto con l'a capo finale) e i test di `cmd/gestrip` e
   `tools/pacchetto`, aggiornati. Un aiutante di prima della 214 vuole esattamente `V\n` e rifiuterebbe una versione
   nuova con la 214 («non dice la sua versione»): vedi bootstrap.
@@ -7863,10 +7865,11 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
 
 ## Torna alla versione di prima: la pagina del titolare (slice 215a, D-228)
 
-Prima metà della procedura guidata della D-13: la pagina **guarda soltanto**. Il ritorno lo fa ancora il tecnico con
-`gestrip torna-indietro -conferma TORNA-INDIETRO`; il pulsante con la parola scritta arriva con la **215b**, insieme ad
-«Aggiorna stanotte» (213b) e alla T5.4, perché l'aiutante ferma GestRip e chi aspetta l'esito e chiude il giornale deve
-stare fuori da `serve` (un meccanismo solo per tutte e due).
+Prima metà della procedura guidata della D-13: la pagina **guarda soltanto**. Il ritorno lo fa il tecnico con
+`gestrip torna-indietro -conferma TORNA-INDIETRO`; dalla **215b** (D-231) la pagina ha anche il pulsante con la parola
+scritta, che prenota il ritorno per la notte (lo fa `gestrip notte`, fuori da `serve`, con il meccanismo di «Aggiorna
+stanotte»): sezione «Torna indietro stanotte (slice 215b, D-231)». L'anteprima ha ora anche il `Riferimento` (l'id
+dell'aggiornamento da disfare), che la pagina non mostra.
 
 - **Rotta:** `GET /settings/aggiornamenti/torna-indietro`, solo titolare (`rottaConGuscio` + `soloTitolare`); la
   pagina «Aggiornamenti» della 216b la collega (solo quando c'è un aggiornamento da disfare) e dalla 216b apre la
@@ -7972,7 +7975,8 @@ sezione «Aggiorna stanotte (slice 213b, D-229)».
 - **Aggancio per i test (mutante C11 della 216a):** `opzioniServe.fileStato` sostituisce `scambio.FileStato` per la
   pulizia dei resti e per le due pagine del titolare; vuoto il percorso fisso. Un test fa partire `serve` con un dato
   messo da parte di 80 giorni e controlla che banner e pagina abbiano la stessa voce e la stessa data.
-- **Fuori:** pulsanti («Aggiorna stanotte» 213b: fatto; torna-indietro 215b); prova vera (217).
+- **Fuori:** pulsanti («Aggiorna stanotte» 213b: fatto; torna-indietro prenotato 215b: fatto, con il suo riquadro
+  `updates-rollback-night` in questa pagina); prova vera (217).
 - **Test:** `internal/web/aggiornamenti_pagina_test.go` (pagina piena, vuota, parti mancanti, senza dipendenza, solo
   titolare, nessuna POST, contesto della richiesta, link dei banner, scheda della 215a); `internal/web/guscio_test.go`
   e `ruoli_test.go` (scheda e rotta); `cmd/gestrip/aggiornamenti_pagina_linux_test.go` (stato con aggiornamento da
@@ -7997,7 +8001,9 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   pulsante «Annulla la prenotazione» (`POST /settings/aggiornamenti/stanotte/annulla`); dalle 23:00 di Roma in poi
   (minuto esatto compreso) la pagina dice «domani sera» (quella sera `gestrip notte` è già passato). Non «stanotte»:
   fra mezzanotte e l'alba non si capirebbe quale notte. Se la versione pronta è un'altra (più nuova)
-  il pulsante resta e la nuova prenotazione sostituisce quella vecchia. Il banner della 213 rimanda alla pagina invece
+  il pulsante resta e la nuova prenotazione sostituisce quella vecchia. Dalla 215b con il ritorno prenotato (valido)
+  il pulsante non c'è e `Prenota` rifiuta (`ErrAltraOperazione`): una prenotazione alla volta, senza sostituzioni
+  silenziose dell'altra operazione; `Annulla` toglie solo l'aggiornamento. Il banner della 213 rimanda alla pagina invece
   di dire di chiamare il tecnico. Il risultato la mattina è nella riga «Ultima operazione del giornale».
 - **Audit:** `updates.booked` (prenotazione) e `updates.booking_cancelled` (annullamento), risorsa `update`, id la
   versione, attore l'email del titolare, dati `version` e `sha256` (o `lapsed` per l'annullamento). Nessuna lista o
@@ -8013,8 +8019,9 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
    "prenotata":"<RFC 3339 UTC>","ultimo_tentativo":{"quando":"…","motivo":"…"},"decaduta":{"quando":"…","motivo":"…"}}
   ```
 
-  `ultimo_tentativo` e `decaduta` sono facoltativi. Una sola prenotazione alla volta. `operazione` oggi accetta solo
-  `aggiorna`; la 215b aggiungerà `torna-indietro` (il tipo è già pronto: basta aggiungerla a `operazioniAmmesse`).
+  `ultimo_tentativo` e `decaduta` sono facoltativi. Una sola prenotazione alla volta. `operazione` è `aggiorna` o, dalla
+  215b, `torna-indietro` con i suoi campi (sezione «Torna indietro stanotte (slice 215b, D-231)»): la lettura vuole i
+  campi giusti per ciascuna operazione.
   `sha256` è l'impronta del **manifest firmato** del pacchetto in `<dati>/aggiornamenti/<versione>/manifest.json`
   (`prenotazione.ImprontaManifest`): il tar con la SHA-256 dell'indice non c'è più dopo l'estrazione, e il manifest
   firmato elenca ogni file con la sua impronta, che la verifica completa di aggiorna ricontrolla; stessa impronta più
@@ -8029,7 +8036,7 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   l'aggiornamento parte il titolare non può cambiare né annullare la prenotazione, e il controllo della 213 non pulisce
   la cartella. `esegui` con `downloadBloccato` non lo riprende.
 - **`gestrip notte`**, senza argomenti (uno qualsiasi: uscita 2), percorsi fissi come `aggiorna`, root rifiutato:
-  1. prenotazione assente: «Nessun aggiornamento prenotato per stanotte», uscita 0, **niente scritto** (nemmeno
+  1. prenotazione assente: «Nessuna operazione prenotata per stanotte» (dalla 215b; prima «Nessun aggiornamento prenotato»), uscita 0, **niente scritto** (nemmeno
      cartelle); decaduta: uscita 0 senza scrivere; illeggibile: uscita 1 senza toccarla;
   2. lucchetto dei download (occupato: rifiuto passeggero) e **rilettura** della prenotazione sotto il lucchetto;
   3. il pacchetto `<download>/<versione>` c'è (cartella vera) e l'impronta del manifest è quella prenotata;
@@ -8091,7 +8098,7 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   non toglie la chiavetta già montata, i controlli leggono `stat` e `/proc/self/mountinfo` senza aprire il
   dispositivo). L'ora `23:00` è `prenotazione.Ora`, la stessa nella pagina e nel timer (un test). Installazione e
   abilitazione del timer, nome utente e punto di montaggio veri: T5.4.
-- **Fuori:** torna-indietro prenotato (215b), installazione delle unità e utente vero (T5.4), prova sotto systemd
+- **Fuori:** torna-indietro prenotato (fatto nella 215b), installazione delle unità e utente vero (T5.4), prova sotto systemd
   vero (217), Telegram/email per l'esito, più tentativi per notte, aggiornamento immediato di domenica. Il banner
   della 213 dice «premi Aggiorna stanotte» anche con la versione già prenotata: per dirlo dovrebbe leggere il file a
   ogni pagina, e il banner per scelta non legge il disco.
@@ -8117,6 +8124,154 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   `cmd/gestrip/notte_deploy_test.go` (righe delle unità, tempi legati alle costanti, `systemd-analyze calendar` se
   c'è); `internal/web/notte_test.go` (pulsante, CSRF, solo titolare, messaggi, prenotata, non partita, decaduta,
   illeggibile, «stasera»/«domani sera» con le 23:00 esatte, pulsante che resta con una versione più nuova, banner);
+  `internal/web/ruoli_test.go` (le due rotte).
+
+## Torna indietro stanotte (slice 215b, D-231)
+
+Il titolare torna alla versione di prima senza tecnico: prenota il ritorno dalla pagina «Torna alla versione di prima»
+(215a) e alle 23:00 `gestrip notte` fa nello stesso processo il giro di `gestrip torna-indietro -conferma`. Stesso
+file, stesso lucchetto, stesse unità e stesso destino della prenotazione di «Aggiorna stanotte» (sezione 213b). Codice
+in `internal/prenotazione` (l'operazione nuova), `cmd/gestrip/notte_ritorno.go` (la notte, il marcatore, la regola
+dell'orario), `cmd/gestrip/notte_pagina.go` (`ritornoDiServe`: prenotare, annullare, stato), `internal/web/ritorno_notte.go`
+e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri, testi).
+
+- **Scelte provvisorie, ciascuna in un punto solo** (domande S-d e S-a di Stefano ancora aperte): la **parola** è
+  `tornaindietro.Parola` (`TORNA-INDIETRO`, in `internal/tornaindietro/anteprima.go`), usata da `gestrip torna-indietro
+  -conferma`, dal campo della pagina, dai testi e dal confronto al POST; la **regola «solo di notte»** è
+  `finestraDelRitornoPrenotato` in `cmd/gestrip/notte_ritorno.go`: si prenota a qualsiasi ora, il ritorno parte solo
+  con `gestrip notte` alle `prenotazione.Ora` e solo dentro la finestra della D-215 con `MargineApertura` (all'avvio e
+  dopo il backup, tramite l'aggancio `finestra` di `ambienteAggiorna`). Cambiare l'una o l'altra è una correzione
+  piccola.
+- **Pulsante** «Torna indietro stanotte» (sezione `id="rollback-night"`), solo titolare, POST con CSRF
+  (`POST /settings/aggiornamenti/torna-indietro/stanotte`, campi `parola`, `riferimento` e `di_prima`). C'è solo se
+  `serve` offre il ritorno (`prenotazioniDiServe`: mai nella copia isolata né con `-senza-lavori-automatici`, ma
+  **anche con il controllo degli aggiornamenti spento**, perché l'aggiornamento da disfare non dipende da lui; lì
+  «Aggiorna stanotte» non prenota niente, perché non c'è una versione pronta, ma c'è: un aggiornamento prenotato prima
+  resta visibile nella pagina Aggiornamenti con il suo «Annulla», e la cartella dei download si crea per il suo
+  lucchetto. La pagina Aggiornamenti mostra sempre una prenotazione che c'è, di qualsiasi operazione; l'annullamento
+  solo dove `serve` lo offre), se l'anteprima
+  dice che c'è un aggiornamento da disfare (giornale non fermo, copia di prima valida e non in WAL: gli stessi
+  controlli della console) **con i conteggi fatti** (scaduti, non riusciti o copia cambiata: niente pulsante, «il
+  pulsante … c'è solo quando i conteggi qui sopra si vedono»), se la prenotazione si legge e se non ce n'è una valida.
+  Il testo ripete gli avvisi della D-171 (la tabella di «cosa si perde» per tipo e gli avvisi restano sopra), dice
+  quando parte («stasera alle 23:00» / «domani sera alle 23:00», `quandoParte` della 213b) e «Lascia il PC acceso
+  stanotte». La parola si scrive in un campo: diversa da `tornaindietro.Parola` (anche minuscola o con spazi) → niente
+  arriva a `serve`, nessuna scrittura, «Per prenotare il ritorno scrivi TORNA-INDIETRO …: niente prenotato».
+  Prenotato: «Prenotato per stasera alle 23:00: ritorno dalla versione A alla B (prenotato da … il …)», il PC acceso,
+  l'eventuale «Non partito stanotte: …» e «Annulla la prenotazione»
+  (`POST /settings/aggiornamenti/torna-indietro/stanotte/annulla`). Il comando per il tecnico resta come alternativa.
+- **Marcatore `sa: torna-indietro-2`** (`scambio.CapacitaPrenotazione`): `gestrip versione` lo stampa dopo
+  `sa: torna-indietro-1`. Vuol dire «questa versione conosce `prenotazione.json` e sa mostrare l'esito di un ritorno
+  prenotato». La versione di prima lo deve dichiarare, controllato **al POST** (mai a una visita della pagina: la via
+  più semplice, il pulsante si vede e il POST rifiuta con «La versione di prima non sa ancora mostrare l'esito di un
+  ritorno prenotato: il ritorno lo fa il tecnico dalla console, con il comando gestrip torna-indietro -conferma
+  TORNA-INDIETRO. Niente prenotato.») **e di notte** sotto i lucchetti, prima del giornale. Il controllo è
+  `scambio.ControllaVersioneQui`: lo stesso di quello dell'aiutante (`versioneVera`: ambiente vuoto, «/», stdin da
+  `/dev/null`, uscita con un tetto, gruppo ucciso allo scadere) lanciato come l'utente del processo (serve e notte sono
+  già l'utente del servizio; mai da root), al più `tempoMarcatore` = 5 s, sul programma `releases/<di prima>/bin/gestrip`
+  (`scambio.BinarioDi`). L'aiutante accetta l'uscita nuova (dopo la prima riga solo righe `sa: …` con minuscole, cifre e
+  trattini; un test).
+- **Prenotazione** (`ritornoDiServe.Prenota`), con il lucchetto della cartella dei download (creata 0700 se non c'è:
+  l'aggiornamento da disfare può non venire da lì): prenotazione illeggibile → rifiuto; una valida del ritorno →
+  «Il ritorno è già prenotato»; una valida dell'aggiornamento → «C'è già prenotato l'aggiornamento: si fa una cosa per
+  notte…» (`prenotazione.ErrAltraOperazione`); l'anteprima della 215a ricalcolata adesso (aggiornamento da disfare e
+  conteggi, se no `ErrNonDisfacibile`); **il ritorno che il titolare ha visto**: i campi nascosti `riferimento` e
+  `di_prima` del modulo devono essere uguali a quelli dell'anteprima di adesso, se no `ErrNonDisfacibile` («la
+  situazione è cambiata … ricarica la pagina»), senza file né audit; il marcatore (senza: «non sa ancora…»; programma
+  che manca, che dice un'altra versione, che risponde fuori formato o che non si lancia: `ErrDiPrimaNonVa`, «La
+  versione di prima non può tornare da sola: il ritorno lo fa il tecnico» con il comando; tempo scaduto: un errore
+  semplice, «riprova»); poi file e audit nella stessa
+  transazione della 213b. **Limite:** il lucchetto della cartella dei download resta preso per tutta la prenotazione
+  (fino a 5 s di conteggi più 5 s di marcatore): se il POST coincide con le 23:00, `gestrip notte` trova il lucchetto
+  occupato e rimanda di un giorno (la prenotazione resta, con il motivo). Il file:
+
+  ```
+  {"formato":1,"operazione":"torna-indietro","riferimento":"<id di 32 cifre>","attuale":"1.5.0","di_prima":"1.4.0",
+   "utente":"<email>","prenotata":"<RFC 3339 UTC>","ultimo_tentativo":{…},"decaduta":{…}}
+  ```
+
+  `riferimento` è l'id dell'aggiornamento da disfare (giornale e `stato.json`, lo stesso di `torna-indietro -conferma`).
+  **Lettura rigorosa per operazione** (`campiDellOperazione`): ciascuna vuole tutti i suoi campi non null e nessuno
+  dell'altra, nemmeno null (`versione`/`sha256` solo per `aggiorna`; `riferimento`/`attuale`/`di_prima` solo per
+  `torna-indietro`, con id valido e due versioni canoniche diverse). Il formato resta 1.
+- **Audit:** `updates.rollback_booked` e `updates.rollback_booking_cancelled`, risorsa `update` come
+  `updates.booked`, id la **versione attuale** (quella dell'aggiornamento che si disfa), dati `version`,
+  `previous_version`, `reference` e, alla prenotazione, i conteggi mostrati al titolare (`counts`: per tipo `what`,
+  `now`, `before`; `events_after`), ricalcolati al POST (sono quelli del momento della prenotazione); all'annullamento
+  `lapsed`.
+- **Una prenotazione alla volta:** con l'aggiornamento prenotato (valido) il pulsante del ritorno non c'è e la pagina
+  dice «C'è già prenotato l'aggiornamento alla versione X… annulla prima l'aggiornamento dalla pagina Aggiornamenti»;
+  con il ritorno prenotato la sezione «Aggiorna stanotte» non ha il pulsante e dice «C'è il ritorno alla versione di
+  prima prenotato… Per aggiornare annulla prima il ritorno». Anche lato `serve`: `Prenota` dell'aggiornamento rifiuta
+  con un ritorno valido (prima lo sostituiva in silenzio), il ritorno rifiuta con un aggiornamento valido; una
+  prenotazione **decaduta** dell'altra operazione si sostituisce. `Annulla` toglie solo la propria operazione
+  (`ErrAltraOperazione` se no), anche decaduta.
+- **`gestrip notte`** (`notteRitorno`), se l'operazione è `torna-indietro`:
+  1. lucchetto della cartella dei download (creata se non c'è) per tutto il giro; occupato: rifiuto passeggero;
+     rilettura sotto il lucchetto (diventata l'altra operazione in quell'istante: niente stanotte, non la tocca);
+  2. giornale fermo → decade; `aggiornamentoDaDisfare` con un rifiuto strutturale (una `*decadenza`) o diverso da
+     quello prenotato (id, attuale, di prima) → decade; con una lettura non riuscita per permessi o I/O → rimanda;
+  3. chiavetta dell'unità (`chiavettaDellaNotte`, la stessa della 213b);
+  4. `tornaIndietro` con la parola su una copia dell'ambiente, con gli agganci: `tettoPrimaDellaRichiesta`
+     (`tettoNotte`, come aggiorna), `dopoInizia` (toglie la prenotazione), `finestra` (la regola sopra) e
+     `controlloDelRitorno` (sotto i lucchetti, prima di `IniziaConId`: ricontrolla il ritorno prenotato e il marcatore
+     della versione di prima dentro il tetto). Per farlo `tornaIndietro` ha ora `ctxPrima` con il tetto, come `esegui`
+     (backup fermato dal tetto con il suo testo), e i rifiuti di `aggiornamentoDaDisfare` sono una `*decadenza` con lo
+     stesso testo. Dalla console gli agganci sono vuoti e il comportamento non cambia (un test).
+- **Destino** (come la 213b), deciso con errori tipizzati e non dal testo: `aggiornamentoDaDisfare` e i suoi controlli
+  danno una `*decadenza` per i rifiuti strutturali e un errore semplice per le letture che possono andare a posto da
+  sole (`passeggero`: `fs.ErrPermission` o `EIO`; `rifiutoDi`). **Resta** con `ultimo_tentativo` e il motivo in
+  italiano: negozio aperto o che apre fra poco, chiavetta, lucchetti, richiesta presente, `versione` della versione di
+  prima che non si lancia o scade, `stato.json` o storico del giornale che non si leggono per permessi o I/O (lo
+  storico ora avvolge l'errore con `%w`), `Lstat`/`OpenFile` della copia di prima, della sua cartella o della release
+  con `EACCES`/`EIO` («… adesso non si legge»). **Decade:** riferimento o versione di prima cambiati (un aggiornamento
+  nuovo o un altro ritorno, l'ultima operazione cambiata sotto i lucchetti), copia o release che non ci sono
+  (`fs.ErrNotExist`) o non sono cartelle vere, copia in WAL o con `-wal`/`-journal` accanto, permessi o proprietario
+  della copia sbagliati, copia cambiata durante il controllo, rientro della 214b, stato dell'aiutante che non conferma
+  o è rotto, storico rotto, giornale fermo (anche `*giornale.ErrFermo`; un giornale illeggibile per I/O conta come
+  fermo), versione di prima senza programma, senza marcatore o che dice un'altra versione
+  (`scambio.ErrVersioneDiversa`), che non si può lanciare (EACCES, ENOEXEC), che esce con un errore
+  (`*exec.ExitError`) o che risponde fuori formato (`scambio.ErrUscitaVersione`). Del controllo del marcatore restano
+  passeggeri solo il tempo scaduto (`scambio.ErrTempoVersione`), il contesto chiuso e un errore di I/O
+  (`marcatorePasseggero`). **Giornale «in corso»** (un'altra operazione tiene il lucchetto alle 23:00): passeggero,
+  rimanda, per tutte e due le operazioni (`giornaleFermo`, `motivoOperazioneInCorso`); gli altri stati che fermano
+  (interrotta, fallita senza ritorno, illeggibile) fanno decadere. `stato.json` cambiato durante la lettura (la
+  rinomina dell'aiutante, `aggiorna.ErrStatoCambiato`) è passeggero. Giornale iniziato → tolta sempre, anche se poi
+  fallisce. Motivi senza «Non ho toccato niente» in coda. Una `*decadenza` può avere un motivo solo per la notte:
+  l'ultima operazione cambiata sotto i lucchetti dice «riprova» dalla console, dove rilanciare ha senso, e nel motivo
+  della prenotazione decaduta no (`giornaleCambiato`).
+  Uscita: «Ritorno prenotato non partito stanotte…» / «La prenotazione del ritorno è decaduta…».
+- **Se la prenotazione non si toglie** (`togliPrenotazione` in `dopoInizia` non riesce), per tutte e due le
+  operazioni: il giornale appena iniziato si chiude «fallita con ritorno pulito» («prenotazione notturna non tolta,
+  niente aggiornato» o «… niente cambiato»), niente è cambiato, e la prenotazione resta valida. La notte
+  dopo si riprova: per l'aggiornamento come una prenotazione nuova, per il ritorno con il percorso «riprova» della 214 (un torna-indietro «fallita con
+  ritorno pulito» dietro l'aggiornamento da disfare).
+- **TimeoutStartSec** resta `300min`: ora `tempoMassimoNotte = max(tempoMassimoAggiornaNotte,
+  tempoMassimoRitornoNotte)`, ciascuno tetto + `tempoAttesaEsito` + margine (oggi uguali); il marcatore (5 s) sta nel
+  tetto. Un test (`TestTempiDelRitornoNotteVeri`) lega `tempoMassimoRitornoNotte` al tetto e all'attesa
+  dell'ambiente che `notteRitorno` usa davvero (`ambienteDelRitornoNotte`), il massimo dei due giri e la riga
+  `TimeoutStartSec` dell'unità (`deploy/README.md`).
+- **Testi comuni:** senza prenotazione `gestrip notte` dice «Nessuna operazione prenotata per stanotte (né
+  aggiornamento né ritorno)»; con il file illeggibile «la prenotazione notturna non si legge». «Aggiorna stanotte» e
+  il suo annullamento con un ritorno prenotato dicono «C'è il ritorno alla versione di prima prenotato … annulla prima
+  il ritorno», senza errore nel registro.
+- **Pagina Aggiornamenti** (216b): il riquadro `id="updates-rollback-night"` «Torna indietro stanotte» con prenotato
+  (versioni, chi, quando parte, PC acceso), non partito, decaduto («Decaduta: … Non si torna indietro: se serve ancora,
+  va prenotato di nuovo.») e l'annullamento verso la rotta del ritorno. Una prenotazione illeggibile resta il problema
+  della sezione «Aggiorna stanotte» («la prenotazione per la notte (aggiornamento o ritorno) non si legge…»).
+- **Fuori:** T5.4 (installazione delle unità, utente vero), 217 (prova sotto systemd vero), banner «già prenotata»,
+  ritorno di giorno. Manuale: lo fa la 218.
+- **Test:** `internal/prenotazione/ritorno_test.go` (scrittura e lettura, lettura rigorosa per operazione nei due
+  versi, scrittura rifiutata); `internal/scambio/marcatore_linux_test.go` (uscita con il marcatore letta
+  dall'aiutante, `ControllaVersioneQui` con e senza marcatore, binario assente, tempo massimo);
+  `cmd/gestrip/notte_ritorno_linux_test.go` (riuscita con il lucchetto tenuto e la prenotazione tolta prima del
+  backup, 8 rifiuti passeggeri, 9 decadenze e la notte dopo, tolta anche con il backup fallito e l'esito mancante,
+  togli non riuscito, tetto e attesa fuori dal tetto, console senza agganci); `cmd/gestrip/notte_ritorno_pagina_linux_test.go`
+  (prenota e annulla con file, cartella, audit con i conteggi; 8 rifiuti senza scritture; una alla volta nei due
+  versi con le decadute sostituite; il marcatore solo al POST; dalla prenotazione alla notte; la pagina Aggiornamenti
+  che lo legge); `cmd/gestrip/notte_deploy_test.go` (`TestTempiDellaNotteConIlRitorno`);
+  `internal/web/ritorno_notte_test.go` (pulsante, parola giusta e sbagliata, CSRF, solo titolare, rifiuti in parole,
+  pulsante presente o assente nei vari casi, annullamento, riquadro nella pagina Aggiornamenti);
   `internal/web/ruoli_test.go` (le due rotte).
 
 ## Porte di serve fuori dalle effimere (slice 221, D-218)

@@ -66,6 +66,10 @@ const (
 // senza il massimo mai installato non si può escludere un ritorno a una versione vecchia.
 var ErrStatoIlleggibile = errors.New("file di stato dell'aggiornamento illeggibile")
 
+// ErrStatoCambiato: il file di stato è cambiato durante la lettura (la rinomina dell'aiutante); avvolto insieme a
+// ErrStatoIlleggibile. Rileggere più tardi può andare (slice 215b: di notte il ritorno prenotato si rimanda).
+var ErrStatoCambiato = errors.New("cambiato durante la lettura")
+
 // Stato è il file di stato dell'aiutante (in produzione /var/lib/gestrip-scambio/stato.json).
 type Stato struct {
 	// Massimo è la versione più alta mai installata ("" se nessuna): mai abbassata, vedi AggiornaMassimo.
@@ -147,13 +151,13 @@ func LeggiStato(file string) (Stato, bool, error) {
 	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ELOOP):
-		return Stato{}, false, illeggibile("cambiato durante la lettura")
+		return Stato{}, false, fmt.Errorf("%w: %w", ErrStatoIlleggibile, ErrStatoCambiato)
 	case err != nil: // permessi e simili: non è un problema del contenuto
 		return Stato{}, false, fmt.Errorf("aggiorna: stato: %w", err)
 	}
 	defer func() { _ = f.Close() }() // solo lettura
 	if dopo, err := f.Stat(); err != nil || !dopo.Mode().IsRegular() || !os.SameFile(prima, dopo) {
-		return Stato{}, false, illeggibile("cambiato durante la lettura")
+		return Stato{}, false, fmt.Errorf("%w: %w", ErrStatoIlleggibile, ErrStatoCambiato)
 	}
 	b, err := io.ReadAll(io.LimitReader(f, DimensioneMassimaStato+1))
 	if err != nil {

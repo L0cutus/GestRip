@@ -1,7 +1,7 @@
-{{/* Impostazioni → Aggiornamenti → Torna alla versione di prima (slice 215a, solo Go, OPS-20, D-228). Solo il titolare,
-in sola lettura: versioni, inizio dell'aggiornamento, cosa finirebbe messo da parte, cartella prevista, avvisi della
-D-171, finestra oraria e comando per il tecnico. Nessun modulo: il pulsante e la parola di conferma arrivano con la 215b.
-Riceve datiTornaIndietro. */}}
+{{/* Impostazioni → Aggiornamenti → Torna alla versione di prima (slice 215a, solo Go, OPS-20, D-228). Solo il titolare:
+versioni, inizio dell'aggiornamento, cosa finirebbe messo da parte, cartella prevista, avvisi della D-171, finestra
+oraria e comando per il tecnico. Dalla 215b (D-231) la sezione rollback-night (solo se serve la offre): «Torna indietro
+stanotte» con la parola di conferma, la prenotazione e il suo annullamento. Riceve datiTornaIndietro. */}}
 {{define "torna_indietro"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<h1>Torna alla versione di prima</h1>
 {{with .Dati}}{{if .NonDisponibile}}<p id="rollback-unavailable" class="sotto">Su questa copia il ritorno alla versione di prima non si guarda da qui: chiedi al tecnico.</p>
@@ -39,7 +39,31 @@ Riceve datiTornaIndietro. */}}
 {{if .SiPuo}}<p id="rollback-window-yes">Adesso si potrebbe fare ({{.Motivo}}).</p>
 {{else}}<p id="rollback-window-no">Adesso non si può fare: {{.Motivo}}.{{with .Dalle}} Si potrà fare {{.}}.{{end}}</p>
 {{end}}<p class="sotto">Si fa solo a negozio chiuso e almeno {{.Margine}} prima dell'apertura, perché se qualcosa va storto c'è il tempo di rimettere tutto com'era.</p>
-<p>Oggi il ritorno lo fa il tecnico dalla console, con il comando <code id="rollback-command">{{.Comando}}</code>. Da qui si guarda soltanto: non cambia niente.</p>
-</section>
+{{if .Notte}}<p>Il ritorno lo può fare anche il tecnico dalla console, con il comando <code id="rollback-command">{{.Comando}}</code>.</p>
+{{else}}<p>Oggi il ritorno lo fa il tecnico dalla console, con il comando <code id="rollback-command">{{.Comando}}</code>. Da qui si guarda soltanto: non cambia niente.</p>
+{{end}}</section>
+{{end}}{{with .Notte}}<section id="rollback-night" aria-labelledby="rollback-night-title" class="promemoria-lavoro">
+<h2 id="rollback-night-title">Torna indietro stanotte</h2>
+{{if .Problema}}<p id="rollback-night-problem" class="sotto">{{.Problema}}</p>
+{{else}}{{if .Prenotato}}<p id="rollback-night-booked">Prenotato per {{.Parte}} alle {{.Ora}}: {{.Prenotato}} ({{.Chi}}).</p>
+<p id="rollback-night-keep-on"><strong>{{.PCAcceso}}</strong>: il ritorno parte alle {{.Ora}}, prima fa un backup verificato sulla chiavetta (che deve restare inserita) e poi rimette la versione di prima. Se il PC è spento quella notte salta e si riprova la notte dopo. Il risultato, la mattina, è nella pagina Aggiornamenti in «Ultima operazione del giornale».</p>
+{{with .NonPartito}}<p id="rollback-night-not-started">Non partito stanotte: {{.}}</p>
+{{end}}<form id="rollback-night-cancel" action="{{.RottaAnnulla}}" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button type="submit">Annulla la prenotazione</button>
+</form>
+{{end}}{{with .Decaduta}}<p id="rollback-night-lapsed">Decaduta: {{.}}</p>
+{{end}}{{with .Altra}}<p id="rollback-night-other">C'è già prenotato l'aggiornamento alla versione {{.}}: si fa una cosa per notte. Per prenotare il ritorno annulla prima l'aggiornamento dalla pagina <a href="/settings/aggiornamenti">Aggiornamenti</a>.</p>
+{{end}}{{if .SenzaConteggi}}<p id="rollback-night-no-counts" class="sotto">Il pulsante per prenotare il ritorno c'è solo quando i conteggi qui sopra si vedono: riprova più tardi.</p>
+{{end}}{{if .Prenotabile}}<form id="rollback-night-book" action="{{.RottaPrenota}}" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<input name="riferimento" type="hidden" value="{{.Riferimento}}">
+<input name="di_prima" type="hidden" value="{{.DiPrima}}">
+<p>Torna alla versione {{.DiPrima}} {{.Parte}} alle {{.Ora}}, a negozio chiuso: prima un backup verificato sulla chiavetta, poi il ritorno. Vale tutto quello scritto sopra: quello scritto dopo l'aggiornamento va messo da parte, tutti rifanno il login, i link dati dopo l'aggiornamento non funzionano più. {{.PCAcceso}}: se è spento, quella notte il ritorno non parte e si riprova la notte dopo.</p>
+<p><label for="rollback-night-word">Per confermare scrivi <strong>{{.Parola}}</strong></label>
+<input id="rollback-night-word" name="parola" type="text" autocomplete="off" required></p>
+<button type="submit">Torna indietro stanotte</button>
+</form>
+{{end}}{{end}}</section>
 {{end}}{{end}}{{end}}</main>
 {{template "coda" .}}{{end}}

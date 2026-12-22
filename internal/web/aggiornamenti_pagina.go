@@ -129,6 +129,8 @@ type datiAggiornamenti struct {
 	// Notte è la sezione «Aggiorna stanotte» (nil: niente sezione), con le rotte dei due moduli.
 	Notte                       *notteVista
 	RottaStanotte, RottaAnnulla string
+	// RottaRitornoAnnulla è l'annullamento del ritorno prenotato (215b).
+	RottaRitornoAnnulla string
 }
 
 type gruppoVista struct {
@@ -242,8 +244,8 @@ func (f *facciaWeb) paginaAggiornamenti(w http.ResponseWriter, r *http.Request) 
 	if f.aggiornamenti != nil {
 		st := f.aggiornamenti.Stato(r.Context())
 		d = datiDegliAggiornamenti(st)
-		d.Notte = vistaNotte(st, f.prenotazione != nil, f.orologio.Adesso())
-		d.RottaStanotte, d.RottaAnnulla = rottaStanotte, rottaAnnulla
+		d.Notte = vistaNotte(st, f.prenotazione != nil, f.ritorno != nil, f.orologio.Adesso())
+		d.RottaStanotte, d.RottaAnnulla, d.RottaRitornoAnnulla = rottaStanotte, rottaAnnulla, rottaRitornoAnnulla
 	}
 	f.mostraConInfo(w, r, "aggiornamenti", http.StatusOK, "", "", d)
 }

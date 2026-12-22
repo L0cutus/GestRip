@@ -561,8 +561,12 @@ func Storico(dati string) ([]Registrazione, error) {
 			continue
 		}
 		r, problema, err := leggiFile(filepath.Join(dati, v.Name()))
-		if err != nil || problema != "" {
-			return nil, fmt.Errorf("giornale: storico %s illeggibile: %v%s", v.Name(), err, problema)
+		if err != nil {
+			// %w: chi legge distingue una lettura non riuscita (permessi, I/O) da un file rotto (slice 215b).
+			return nil, fmt.Errorf("giornale: storico %s illeggibile: %w", v.Name(), err)
+		}
+		if problema != "" {
+			return nil, fmt.Errorf("giornale: storico %s illeggibile: %s", v.Name(), problema)
 		}
 		tutte = append(tutte, voce{reg: *r, timbro: timbro, n: n})
 	}

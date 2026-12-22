@@ -6,6 +6,11 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 )
 
+// Parola è la parola di conferma del torna-indietro: `gestrip torna-indietro -conferma Parola` dalla console e il
+// campo da scrivere sotto «Torna indietro stanotte» nella pagina (slice 215b, D-231). Esatta, in maiuscolo, senza
+// spazi. SCELTA PROVVISORIA (domanda S-d di Stefano ancora aperta): sta solo qui, così cambiarla è una riga.
+const Parola = "TORNA-INDIETRO"
+
 // Conteggi dice com'è andato il confronto di «cosa si perde».
 type Conteggi int
 
@@ -32,6 +37,9 @@ type Anteprima struct {
 	// DiPrima è la versione a cui si tornerebbe; Iniziato l'inizio dell'aggiornamento da disfare nel giornale.
 	DiPrima  string
 	Iniziato time.Time
+	// Riferimento è l'id dell'aggiornamento da disfare (giornale e stato.json): serve alla prenotazione del ritorno
+	// (215b), la pagina non lo mostra.
+	Riferimento string
 	// MessiDaParte è la cartella dove andrebbero i dati scritti dopo: dentro, una cartella nuova
 	// <AAAAMMGG-hhmmss>-<codice> con l'ora e il codice del torna-indietro, che si sanno solo quando parte.
 	MessiDaParte string

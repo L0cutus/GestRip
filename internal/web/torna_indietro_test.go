@@ -34,8 +34,11 @@ func (f *tornaFinto) Anteprima(context.Context) tornaindietro.Anteprima {
 }
 
 // anteprimaPiena: un aggiornamento da disfare iniziato martedì 15/12/2026 alle 22:00 di Roma, negozio chiuso.
+// riferimentoProva è l'id dell'aggiornamento da disfare dell'anteprima di prova.
+const riferimentoProva = "0123456789abcdef0123456789abcdef"
+
 func anteprimaPiena() tornaindietro.Anteprima {
-	return tornaindietro.Anteprima{Adesso: "1.5.0", DiPrima: "1.4.0", Iniziato: time.Date(2026, 12, 15, 21, 0, 0, 0, time.UTC),
+	return tornaindietro.Anteprima{Adesso: "1.5.0", DiPrima: "1.4.0", Riferimento: riferimentoProva, Iniziato: time.Date(2026, 12, 15, 21, 0, 0, 0, time.UTC),
 		MessiDaParte: "/var/lib/gestrip/messi-da-parte",
 		Perdite: tornaindietro.Perdite{Voci: []tornaindietro.Voce{{Cosa: "buste", Adesso: 1205, Prima: 1200},
 			{Cosa: "vendite", Adesso: 40, Prima: 38}, {Cosa: "foto", Adesso: 3000, Prima: 3000}, {Cosa: "clienti", Adesso: 9, Prima: 10}},

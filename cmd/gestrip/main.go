@@ -63,7 +63,7 @@
 // notte (slice 213b, D-229) installa l'aggiornamento prenotato dal titolare con «Aggiorna stanotte»: lo lancia solo
 // gestrip-notte.timer alle 23:00 (deploy/), senza argomenti, con lo stesso giro di aggiorna (notte.go).
 //
-// torna-indietro [-conferma TORNA-INDIETRO] (slice 214, D-224) rimette la versione di prima dell'ultimo aggiornamento
+// torna-indietro [-conferma PAROLA] (slice 214, D-224; la parola è tornaindietro.Parola, oggi TORNA-INDIETRO) rimette la versione di prima dell'ultimo aggiornamento
 // riuscito con il database di prima; quello scritto dopo va da parte (torna_indietro.go).
 //
 // scambio (slice 211b, D-214) è l'aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service (deploy/),
@@ -487,7 +487,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip verifica-pacchetto CARTELLA   (verifica firma e file di un pacchetto di aggiornamento, non installa: 0 buono, 1 rifiutato)")
 	fmt.Fprintln(os.Stderr, "     gestrip aggiorna CARTELLA   (aggiorna GestRip col pacchetto: come utente del servizio, fuori orario, dopo un backup verificato sulla chiavetta)")
 	fmt.Fprintln(os.Stderr, "     gestrip notte   (installa l'aggiornamento prenotato dal titolare: lo lancia solo gestrip-notte.timer alle 23:00, senza argomenti)")
-	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma TORNA-INDIETRO]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
+	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma "+tornaindietro.Parola+"]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	fmt.Fprintln(os.Stderr, "")
@@ -1099,10 +1099,12 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		pagina.spento = spentoPerLaPagina(motivoSpento)
 	}
 	dip.Aggiornamenti = pagina
-	// «Aggiorna stanotte» (slice 213b, D-229): solo con il controllo degli aggiornamenti acceso (c'è una versione da
-	// prenotare solo lì), quindi mai nella copia isolata né con -senza-lavori-automatici.
-	if aggiornamentiDaInternet != nil {
-		dip.Prenotazione = nuovaPrenotazioneDiServe(filepath.Dir(o.DB), aggiornamentiDaInternet, d, clock.Sistema{})
+	// «Aggiorna stanotte» (slice 213b, D-229) e «Torna indietro stanotte» (slice 215b, D-231): nessuno dei due nella
+	// copia isolata né con -senza-lavori-automatici, tutti e due anche con il controllo degli aggiornamenti spento
+	// (prenotazioniDiServe). Assegnati solo se offerti: un puntatore nil nell'interfaccia non è nil.
+	if pr, rit := prenotazioniDiServe(filepath.Dir(o.DB), aggiornamentiDaInternet, d, clock.Sistema{},
+		anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}, isolata, o.SenzaLavoriAutomatici); rit != nil {
+		dip.Prenotazione, dip.RitornoNotte = pr, rit
 	}
 	di, dp := dip, dip
 	di.Registro, dp.Registro = registro.With("faccia", "interna"), registro.With("faccia", "pubblica")

@@ -53,9 +53,9 @@ func (s anteprimaDiServe) Anteprima(ctx context.Context) tornaindietro.Anteprima
 		return niente(err)
 	}
 	dati := filepath.Dir(s.a.db)
-	ap.DiPrima, ap.Iniziato = rif.da, rif.quando
+	ap.DiPrima, ap.Iniziato, ap.Riferimento = rif.da, rif.quando, rif.id
 	ap.MessiDaParte = filepath.Join(dati, scambio.CartellaMessiDaParte)
-	ap.Comando = "gestrip torna-indietro -conferma " + parolaTornaIndietro
+	ap.Comando = "gestrip torna-indietro -conferma " + tornaindietro.Parola
 	if regola, err := regolaDellOrario(ctx, s.d); err != nil {
 		ap.Finestra = aggiorna.Finestra{Motivo: "i giorni di apertura non si leggono"}
 	} else {

@@ -9,8 +9,9 @@ package web
 //   - l'anteprima la calcola serve (TornaIndietro) solo quando il titolare apre la pagina, con un tempo massimo per i
 //     conteggi: nessun lavoro in sottofondo, niente scritto sul disco o nel database, nessuna richiesta all'aiutante,
 //     nessuna riga del registro;
-//   - niente pulsante e niente parola di conferma: arrivano con la 215b. Oggi il torna-indietro lo fa il tecnico dalla
-//     console.
+//   - dalla 215b (D-231) la sezione «Torna indietro stanotte» (ritorno_notte.go): il pulsante con la parola, che
+//     prenota il ritorno per la notte, e il riquadro della prenotazione; senza RitornoNotte la pagina guarda soltanto
+//     e il ritorno lo fa il tecnico dalla console.
 
 import (
 	"context"
@@ -49,6 +50,8 @@ type datiTornaIndietro struct {
 	SiPuo         bool
 	Motivo, Dalle string
 	Comando       string
+	// Notte è la sezione «Torna indietro stanotte» (215b); nil: niente sezione, si guarda soltanto.
+	Notte *ritornoVista
 }
 
 // voceTornaIndietro è una riga di «cosa si perde».
@@ -101,12 +104,18 @@ func datiDelTornaIndietro(ap tornaindietro.Anteprima) datiTornaIndietro {
 func (f *facciaWeb) paginaTornaIndietro(w http.ResponseWriter, r *http.Request) {
 	d := datiTornaIndietro{NonDisponibile: true}
 	if f.tornaIndietro != nil {
-		d = datiDelTornaIndietro(f.tornaIndietro.Anteprima(r.Context()))
+		ap := f.tornaIndietro.Anteprima(r.Context())
+		d = datiDelTornaIndietro(ap)
+		if f.ritorno != nil {
+			d.Notte = vistaRitornoPagina(ap, f.ritorno.Stato(r.Context()), f.orologio.Adesso())
+		}
 	}
 	f.mostraConInfo(w, r, "torna_indietro", http.StatusOK, "", "", d)
 }
 
-// registraTornaIndietro registra la pagina (solo il titolare, solo GET).
+// registraTornaIndietro registra la pagina e, dalla 215b, le due azioni del ritorno prenotato (solo il titolare).
 func (f *facciaWeb) registraTornaIndietro(mux *http.ServeMux) {
 	f.rottaConGuscio(mux, "GET "+rottaTornaIndietro, soloTitolare, f.paginaTornaIndietro)
+	f.rotta(mux, "POST "+rottaRitornoStanotte, soloTitolare, f.prenotaRitorno)
+	f.rotta(mux, "POST "+rottaRitornoAnnulla, soloTitolare, f.annullaRitorno)
 }

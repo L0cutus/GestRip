@@ -22,7 +22,9 @@ var (
 
 // comandoVersione stampa la versione del programma («sviluppo» se compilato senza -ldflags) e, dalla 214, le righe
 // «sa: …» delle capacità (scambio.UscitaVersione): l'aiutante dello scambio vuole la versione nella prima riga e
-// accetta solo righe «sa: …» dopo; per il torna-indietro vuole «sa: torna-indietro-1» dalla versione di prima.
+// accetta solo righe «sa: …» dopo; per il torna-indietro vuole «sa: torna-indietro-1» dalla versione di prima. Dalla
+// 215b (D-231) anche «sa: torna-indietro-2»: la pagina e gestrip notte la vogliono dalla versione di prima per il
+// ritorno prenotato.
 func comandoVersione(args []string, out io.Writer, v string) error {
 	if len(args) != 0 {
 		return errUsoVersione

@@ -103,6 +103,9 @@ type Dipendenze struct {
 	// Prenotazione è «Aggiorna stanotte» della pagina «Aggiornamenti» (slice 213b, D-229): prenotare la versione pronta
 	// per la notte e annullare; nil (copia isolata, controllo spento): né pulsante né annullamento.
 	Prenotazione PrenotazioneNotte
+	// RitornoNotte è «Torna indietro stanotte» della pagina «Torna alla versione di prima» (slice 215b, D-231):
+	// prenotare il ritorno per la notte e annullarlo; nil: la pagina mostra solo il comando per il tecnico.
+	RitornoNotte RitornoNotte
 	// CopiaRemota è la configurazione della copia remota dei backup nella pagina Impostazioni → Backup (slice
 	// 129); nil: la pagina non ha la sezione e le sue azioni rispondono con l'errore.
 	CopiaRemota CopiaRemotaDelNegozio
@@ -164,6 +167,7 @@ type facciaWeb struct {
 	tornaIndietro TornaIndietro          // l'anteprima del torna-indietro, nil se non c'è (torna_indietro.go)
 	aggiornamenti PaginaAggiornamenti    // lo stato della pagina «Aggiornamenti», nil se non c'è (aggiornamenti_pagina.go)
 	prenotazione  PrenotazioneNotte      // «Aggiorna stanotte», nil se non c'è (notte.go)
+	ritorno       RitornoNotte           // «Torna indietro stanotte», nil se non c'è (ritorno_notte.go)
 	allarme       *cacheAllarme          // il banner del titolare dell'ultima lettura dello stato dei backup (backup.go)
 	remoto        CopiaRemotaDelNegozio  // la configurazione della copia remota, nil se non c'è (backup_remoto.go)
 	copiaIsolata  bool                   // serve partito su una copia isolata (ripristino.go)
@@ -196,7 +200,7 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 		sottofondo = func(lavoro func()) { go lavoro() }
 	}
 	return &facciaWeb{utenti: d.Utenti, sessioni: sessioniPer(d.ChiaveSessione, nome), csrf: c, orologio: d.Orologio, limiti: d.Limiti,
-		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, emergenza: d.Emergenza, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), linkVendite: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, legame: legameBusta{chiave: db.SottoChiave(d.ChiaveCSRF, "legame-busta-emergenza")}, registro: registro, aggiornamento: d.Aggiornamento, messiDaParte: d.MessiDaParte, tornaIndietro: d.TornaIndietro, aggiornamenti: d.Aggiornamenti, prenotazione: d.Prenotazione,
+		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, emergenza: d.Emergenza, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), linkVendite: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, legame: legameBusta{chiave: db.SottoChiave(d.ChiaveCSRF, "legame-busta-emergenza")}, registro: registro, aggiornamento: d.Aggiornamento, messiDaParte: d.MessiDaParte, tornaIndietro: d.TornaIndietro, aggiornamenti: d.Aggiornamenti, prenotazione: d.Prenotazione, ritorno: d.RitornoNotte,
 		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
 		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego)}, nil
 }

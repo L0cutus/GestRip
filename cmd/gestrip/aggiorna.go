@@ -185,6 +185,13 @@ type ambienteAggiorna struct {
 	// chiavettaNotte è la sola chiavetta dei backup che gestrip-notte.service rende scrivibile (chiavettaDellUnità nel
 	// programma): gestrip notte rimanda se backup_chiavetta dice un'altra cartella. aggiorna non la guarda.
 	chiavettaNotte string
+	// Per il ritorno prenotato di gestrip notte (slice 215b, D-231); nil per la console. tornaIndietro usa anche
+	// dopoInizia e tettoPrimaDellaRichiesta come esegui (il lucchetto dei download lo tiene notte: tornaIndietro non lo
+	// prende mai). controlloDelRitorno si chiama sotto i lucchetti, prima di iniziare il
+	// giornale: ricontrolla che il ritorno sia quello prenotato e che la versione di prima dichiari il marcatore (una
+	// *decadenza se no). finestra sostituisce la finestra della D-215 (finestraDelRitornoPrenotato).
+	controlloDelRitorno func(ctx context.Context, rif aggiornamentoFatto) error
+	finestra            func(adesso time.Time, r aggiorna.Regola) aggiorna.Finestra
 }
 
 // ambienteVeroAggiorna è l'ambiente di produzione.

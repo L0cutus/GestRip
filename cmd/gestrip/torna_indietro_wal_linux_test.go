@@ -60,7 +60,7 @@ func TestTornaIndietroCopiaInWAL(t *testing.T) {
 	for _, c := range []struct {
 		nome     string
 		conferma string
-	}{{"anteprima della console", ""}, {"comando", parolaTornaIndietro}} {
+	}{{"anteprima della console", ""}, {"comando", tornaindietro.Parola}} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaProvaTorna(t)
 			copiaInWAL(t, p)

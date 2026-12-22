@@ -2,7 +2,8 @@
 «impostato», controllo giornaliero, ultimo controllo, versione nuova, ultimo esito del giornale e dello stato
 dell'aiutante, versioni tenute, spazio di copie e dati messi da parte con la data di cancellazione, link al
 torna-indietro solo con un aggiornamento da disfare. Dalla 213b (D-229) l'unica azione: «Aggiorna stanotte» con la
-prenotazione e il suo annullamento (sezione updates-night, solo se serve la offre). Riceve datiAggiornamenti. */}}
+prenotazione e il suo annullamento (sezione updates-night, solo se serve la offre). Dalla 215b (D-231) anche il
+riquadro del ritorno prenotato (updates-rollback-night) con il suo annullamento. Riceve datiAggiornamenti. */}}
 {{define "aggiornamenti"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<h1>Aggiornamenti</h1>
 {{with .Dati}}{{if .NonDisponibile}}<p id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi al tecnico.</p>
@@ -17,17 +18,18 @@ prenotazione e il suo annullamento (sezione updates-night, solo se serve la offr
 <dt>Ultimo scambio dell'aiutante</dt><dd id="updates-state">{{.Stato}}</dd>
 <dt>Versioni tenute</dt><dd id="updates-releases">{{.Versioni}}</dd>
 </dl>
-{{with .Notte}}<section id="updates-night" aria-labelledby="updates-night-title" class="promemoria-lavoro">
+{{with .Notte}}{{if .Aggiorna}}<section id="updates-night" aria-labelledby="updates-night-title" class="promemoria-lavoro">
 <h2 id="updates-night-title">Aggiorna stanotte</h2>
 {{if .Problema}}<p id="updates-night-problem" class="sotto">{{.Problema}}</p>
 {{else}}{{if .Prenotata}}<p id="updates-night-booked">Prenotato per {{.Parte}} alle {{.Ora}}: aggiornamento alla versione {{.Prenotata}} ({{.Chi}}).</p>
 <p id="updates-night-keep-on"><strong>{{.PCAcceso}}</strong>: l'aggiornamento parte alle {{.Ora}}, prima fa un backup sulla chiavetta (che deve restare inserita) e poi installa. Se il PC è spento quella notte salta e si riprova la notte dopo. Il risultato, la mattina, è qui sopra in «Ultima operazione del giornale».</p>
 {{with .NonPartito}}<p id="updates-night-not-started">Non partito stanotte: {{.}}</p>
-{{end}}<form id="updates-night-cancel" action="{{$.Dati.RottaAnnulla}}" method="post">
+{{end}}{{if .Annullabile}}<form id="updates-night-cancel" action="{{$.Dati.RottaAnnulla}}" method="post">
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <button type="submit">Annulla la prenotazione</button>
 </form>
-{{end}}{{with .Decaduta}}<p id="updates-night-lapsed">Decaduta: {{.}}</p>
+{{end}}{{end}}{{with .Decaduta}}<p id="updates-night-lapsed">Decaduta: {{.}}</p>
+{{end}}{{with .Altra}}<p id="updates-night-other">{{.}}</p>
 {{end}}{{with .Prenotabile}}<form id="updates-night-book" action="{{$.Dati.RottaStanotte}}" method="post">
 <input name="_csrf_token" type="hidden" value="{{$.Token}}">
 <input name="versione" type="hidden" value="{{.}}">
@@ -35,7 +37,18 @@ prenotazione e il suo annullamento (sezione updates-night, solo se serve la offr
 <button type="submit">Aggiorna stanotte</button>
 </form>
 {{end}}{{end}}</section>
-{{end}}{{if .DaDisfare}}<p><a id="updates-rollback" href="{{.RottaTornaIndietro}}">Torna alla versione di prima</a>: cosa cambierebbe e come si fa.</p>
+{{end}}{{with .Ritorno}}<section id="updates-rollback-night" aria-labelledby="updates-rollback-night-title" class="promemoria-lavoro">
+<h2 id="updates-rollback-night-title">Torna indietro stanotte</h2>
+{{if .Prenotato}}<p id="updates-rollback-night-booked">Prenotato per {{.Parte}} alle {{.Ora}}: {{.Prenotato}} ({{.Chi}}).</p>
+<p id="updates-rollback-night-keep-on"><strong>{{.PCAcceso}}</strong>: il ritorno parte alle {{.Ora}}, prima fa un backup sulla chiavetta (che deve restare inserita) e poi rimette la versione di prima. Se il PC è spento quella notte salta e si riprova la notte dopo. Il risultato, la mattina, è qui sopra in «Ultima operazione del giornale».</p>
+{{with .NonPartito}}<p id="updates-rollback-night-not-started">Non partito stanotte: {{.}}</p>
+{{end}}{{if .Annullabile}}<form id="updates-rollback-night-cancel" action="{{$.Dati.RottaRitornoAnnulla}}" method="post">
+<input name="_csrf_token" type="hidden" value="{{$.Token}}">
+<button type="submit">Annulla la prenotazione</button>
+</form>
+{{end}}{{end}}{{with .Decaduta}}<p id="updates-rollback-night-lapsed">Decaduta: {{.}}</p>
+{{end}}</section>
+{{end}}{{end}}{{if .DaDisfare}}<p><a id="updates-rollback" href="{{.RottaTornaIndietro}}">Torna alla versione di prima</a>: cosa cambierebbe e come si fa.</p>
 {{else if .DaDisfareProblema}}<p id="updates-rollback-problem" class="sotto">Torna alla versione di prima: {{.DaDisfareProblema}}.</p>
 {{end}}<section id="updates-space" aria-labelledby="updates-space-title" class="promemoria-lavoro">
 <h2 id="updates-space-title">Spazio occupato da copie e dati messi da parte</h2>

@@ -1,5 +1,6 @@
 # gestrip-notte.service (slice 213b, D-229): `gestrip notte`, l'aggiornamento prenotato dal titolare, con lo stesso
-# giro di `gestrip aggiorna` (backup verificato sulla chiavetta, giornale, richiesta all'aiutante, attesa dell'esito).
+# giro di `gestrip aggiorna` (backup verificato sulla chiavetta, giornale, richiesta all'aiutante, attesa dell'esito);
+# dalla slice 215b (D-231) anche il ritorno alla versione di prima prenotato, con il giro di `gestrip torna-indietro`.
 # Lo avvia gestrip-notte.timer alle 23:00. Non installato da questa slice: lo installa la T5.4. Motivi riga per riga
 # in deploy/README.md.
 [Unit]
@@ -14,7 +15,8 @@ User=gestrip
 # Nessun argomento né ambiente: i percorsi sono fissi nel codice, come per gestrip aggiorna.
 ExecStart=/opt/gestrip/current/bin/gestrip notte
 # 3 ore di tetto prima della richiesta di scambio (controlli e backup: tettoPrimaDellaRichiestaNotte) + 110 minuti
-# d'attesa dell'esito (tempoAttesaEsito) + 10 di margine: systemd non manda mai SIGTERM durante l'attesa.
+# d'attesa dell'esito (tempoAttesaEsito) + 10 di margine: systemd non manda mai SIGTERM durante l'attesa. È il più
+# lungo dei due giri, aggiornamento e ritorno (tempoMassimoNotte), oggi uguali.
 TimeoutStartSec=300min
 UMask=0077
 LimitCORE=0

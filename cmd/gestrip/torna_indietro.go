@@ -29,6 +29,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
+	"github.com/L0cutus/gestrip/internal/tornaindietro"
 )
 
 // Il giornale del torna-indietro: nome dell'operazione e passi. Il passo «ritorno e controllo» si scrive PRIMA della
@@ -36,14 +37,12 @@ import (
 const (
 	operazioneTornaIndietro = "torna-indietro"
 	passoRitorno            = "ritorno e controllo"
-	// parolaTornaIndietro è la parola di -conferma.
-	parolaTornaIndietro = "TORNA-INDIETRO"
 )
 
 var passiTornaIndietro = []string{passoBackup, passoRitorno}
 
 // errUsoTornaIndietro: argomenti sbagliati, main esce con 2.
-var errUsoTornaIndietro = errors.New("uso: gestrip torna-indietro [-conferma " + parolaTornaIndietro + "]   (senza " +
+var errUsoTornaIndietro = errors.New("uso: gestrip torna-indietro [-conferma " + tornaindietro.Parola + "]   (senza " +
 	"-conferma mostra soltanto cosa farebbe)")
 
 // opzioniTornaIndietro legge -conferma (l'unica opzione, nessun argomento): dà la parola e se l'opzione c'era.
@@ -80,12 +79,23 @@ type aggiornamentoFatto struct {
 //  5. passo 2, «ritorno e controllo»; SIGHUP e SIGINT ignorati; la richiesta per l'aiutante;
 //  6. attesa dell'esito: «ritornato» → riuscita (0); niente cambiato o «rientrato» (slice 214b) → fallita con
 //     ritorno pulito (1); il resto → fallita senza ritorno per prima cosa (3).
+//
+// Per gestrip notte (slice 215b, D-231) valgono gli stessi agganci di esegui (tettoPrimaDellaRichiesta, dopoInizia)
+// più controlloDelRitorno e finestra; dalla console sono vuoti e non cambiano niente. Un rifiuto di
+// aggiornamentoDaDisfare è una *decadenza (con il testo di sempre): per la notte la prenotazione decade.
 func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, data bool, out io.Writer) (err error) {
 	if a.uid() == 0 {
 		return errRoot
 	}
-	if data && conferma != parolaTornaIndietro {
-		return fmt.Errorf("per tornare indietro la conferma è -conferma %s (in maiuscolo): non ho fatto niente", parolaTornaIndietro)
+	if data && conferma != tornaindietro.Parola {
+		return fmt.Errorf("per tornare indietro la conferma è -conferma %s (in maiuscolo): non ho fatto niente", tornaindietro.Parola)
+	}
+	// ctxPrima vale fino alla richiesta di scambio, come in esegui: con gestrip notte ha il tetto.
+	ctxPrima := ctx
+	if a.tettoPrimaDellaRichiesta > 0 {
+		var ferma context.CancelFunc
+		ctxPrima, ferma = context.WithTimeoutCause(ctx, a.tettoPrimaDellaRichiesta, errTettoPrimaDellaRichiesta)
+		defer ferma()
 	}
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
@@ -107,7 +117,7 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	}
 	rif, err := a.aggiornamentoDaDisfare()
 	if err != nil {
-		return err
+		return err // già una *decadenza se il rifiuto è strutturale
 	}
 	dati := filepath.Dir(a.db)
 	if !data {
@@ -134,14 +144,14 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	}
 	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
-	if err := rifiutaCopiaIsolata(ctx, d); err != nil {
+	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
 		return err
 	}
-	regola, err := regolaDellOrario(ctx, d)
+	regola, err := regolaDellOrario(ctxPrima, d)
 	if err != nil {
 		return err
 	}
-	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+	if f := a.finestraDelRitorno(regola); !f.Si {
 		return fmt.Errorf("adesso non si torna indietro: %s. Non ho toccato niente", fuoriOrarioTorna(f))
 	}
 	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
@@ -169,7 +179,13 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if ora, err := a.aggiornamentoDaDisfare(); err != nil {
 		return err
 	} else if ora.id != rif.id {
-		return errors.New("l'ultima operazione del giornale è cambiata mentre controllavo: riprova. Non ho toccato niente")
+		return giornaleCambiato()
+	}
+	// Per gestrip notte: il ritorno è ancora quello prenotato e la versione di prima dichiara il marcatore.
+	if a.controlloDelRitorno != nil {
+		if err := a.controlloDelRitorno(ctxPrima, rif); err != nil {
+			return err
+		}
 	}
 	id, err := a.nuovoId()
 	if err != nil {
@@ -179,24 +195,33 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if err != nil {
 		return err
 	}
+	if a.dopoInizia != nil {
+		if err := a.dopoInizia(); err != nil {
+			return a.chiudi(op, giornale.EsitoFallitaConRitorno, "prenotazione notturna non tolta, niente cambiato", err)
+		}
+	}
 	_, _ = fmt.Fprintf(out, "Torna indietro dalla versione %s alla %s: comincio dal backup sulla chiavetta.\n", a.programma, rif.da)
 
 	if err := op.Passo(1); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del backup", err)
 	}
-	errB := a.backup(ctx, lb, d, conf.ChiavettaBackup, out)
+	errB := a.backup(ctxPrima, lb, d, conf.ChiavettaBackup, out)
 	errB = errors.Join(errB, lb.Rilascia())
 	if errC := d.Chiudi(); errC != nil && errB == nil {
 		errB = fmt.Errorf("chiusura del database dopo il backup: %w", errC)
 	}
 	if errB != nil {
+		// Un backup fermato dal tetto di gestrip notte dice il tetto, non «context deadline exceeded».
+		if e := interrottoPrima(ctxPrima); errors.Is(e, errTettoPrimaDellaRichiesta) {
+			errB = e
+		}
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "backup non riuscito, niente cambiato", errB)
 	}
 	_, _ = fmt.Fprintln(out, "Backup verificato.")
-	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+	if f := a.finestraDelRitorno(regola); !f.Si {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, rimandato(f), errors.New(fuoriOrarioTorna(f)))
 	}
-	if err := ctx.Err(); err != nil {
+	if err := interrottoPrima(ctxPrima); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
 	}
 
@@ -205,7 +230,7 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del ritorno, niente richiesta", err)
 	}
 	a.ignoraSegnali()
-	if err := ctx.Err(); err != nil {
+	if err := interrottoPrima(ctxPrima); err != nil {
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "interrotto prima della richiesta di scambio", err)
 	}
 	ric := scambio.Richiesta{Tipo: scambio.TipoTornaIndietro, Id: id, Versione: rif.da, Riferimento: rif.id}
@@ -288,6 +313,29 @@ func datiTornaIndietro(sc aggiorna.Scambio) string {
 		", non cancellarli."
 }
 
+// giornaleCambiato è il rifiuto con l'ultima operazione del giornale cambiata sotto i lucchetti. Dalla console si può
+// rilanciare («riprova», il testo della 214); di notte è strutturale, la prenotazione decade e il motivo non lo dice.
+func giornaleCambiato() *decadenza {
+	return &decadenza{err: errors.New("l'ultima operazione del giornale è cambiata mentre controllavo: riprova. Non ho " +
+		"toccato niente"), notte: "l'ultima operazione del giornale è cambiata mentre controllavo (un'altra operazione " +
+		"nel frattempo): l'aggiornamento da disfare non è più lo stesso"}
+}
+
+// passeggero dice se una lettura non riuscita può andare a posto da sola (permessi, errore di I/O): di notte il
+// ritorno prenotato si rimanda. Il resto (file che manca, forma sbagliata, contenuto diverso) è strutturale.
+func passeggero(err error) bool {
+	return errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EIO) || errors.Is(err, aggiorna.ErrStatoCambiato)
+}
+
+// rifiutoDi è il rifiuto r per la causa (nil se non c'è una lettura non riuscita dietro): una *decadenza, salvo che la
+// causa sia passeggera.
+func rifiutoDi(causa, r error) error {
+	if causa != nil && passeggero(causa) {
+		return r
+	}
+	return &decadenza{err: r}
+}
+
 // aggiornamentoDaDisfare controlla, senza toccare niente, che si possa tornare indietro: l'ultima operazione del
 // giornale è un «aggiornamento» riuscito verso questo programma con un id, oppure (revisione della 214, riprova) uno o
 // più «torna-indietro» chiusi «fallita con ritorno pulito» da questo programma alla stessa versione di prima, dietro i
@@ -296,46 +344,56 @@ func datiTornaIndietro(sc aggiorna.Scambio) string {
 // riferimento, da questa alla versione di prima, senza dati messi da parte; releases/<di prima> c'è; la copia del
 // database di prima scambio-prima/<id>/gestrip.db c'è con i controlli dell'aiutante (file normale di chi lancia,
 // nessun permesso per gruppo e altri, non vuota, niente -wal o -journal accanto, nessun collegamento simbolico).
-// L'aiutante li rifà da root (il giornale no: è dell'utente del servizio).
+// L'aiutante li rifà da root (il giornale no: è dell'utente del servizio). Dalla 215b i rifiuti strutturali sono una
+// *decadenza (rifiutoDi), quelli per una lettura non riuscita per permessi o I/O no: di notte il primo fa decadere il
+// ritorno prenotato, il secondo lo rimanda. Il testo è lo stesso per la console.
 func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) {
 	dati := filepath.Dir(a.db)
 	let := giornale.Leggi(dati)
 	if let.Stato.Fermo() {
-		return aggiornamentoFatto{}, fmt.Errorf("il giornale delle operazioni ferma GestRip (%s): prima il tecnico lo "+
-			"controlla (gestrip giornale stato). Non ho toccato niente", let.Stato)
+		r := fmt.Errorf("il giornale delle operazioni ferma GestRip (%s): prima il tecnico lo controlla (gestrip "+
+			"giornale stato). Non ho toccato niente", let.Stato)
+		if let.Stato == giornale.InCorso {
+			return aggiornamentoFatto{}, r // un'altra operazione adesso: passeggero (terzo giro della 215b)
+		}
+		return aggiornamentoFatto{}, &decadenza{err: r}
 	}
 	r, err := a.aggiornamentoNelGiornale(dati, let)
 	if err != nil {
 		return aggiornamentoFatto{}, err
 	}
 	if r.A != a.programma || !aggiorna.IdValido(r.Id) || r.Iniziata == nil {
-		return aggiornamentoFatto{}, fmt.Errorf("l'ultimo aggiornamento del giornale (%s) non ha portato a questa versione "+
-			"(%s) o non ha un id. Non ho toccato niente", cosaEra(r), a.programma)
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("l'ultimo aggiornamento del giornale (%s) non ha portato a "+
+			"questa versione (%s) o non ha un id. Non ho toccato niente", cosaEra(r), a.programma)}
 	}
 	s, presente, err := aggiorna.LeggiStato(a.fileStato)
 	if err != nil {
-		return aggiornamentoFatto{}, fmt.Errorf("non riesco a leggere il file di stato dell'aiutante: %w. Non ho toccato niente", err)
+		return aggiornamentoFatto{}, rifiutoDi(err, fmt.Errorf("non riesco a leggere il file di stato dell'aiutante: %w. "+
+			"Non ho toccato niente", err))
 	}
 	u := s.UltimoScambio
 	if presente && u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoRientrato || u.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più e la versione di prima non ha risposto.
-		return aggiornamentoFatto{}, fmt.Errorf("il torna-indietro di prima da %s è già tornato alla versione attuale "+
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s è già tornato alla versione attuale "+
 			"(«%s»: la versione %s non rispondeva; il database provato da lei è in %s): il torna-indietro non si riprova, "+
 			"serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(r.Da),
-			visibile(filepath.Join(u.DatiNuovi, scambio.CartellaPrimaProvata)))
+			visibile(filepath.Join(u.DatiNuovi, scambio.CartellaPrimaProvata)))}
 	}
 	riuscito := u.Id == r.Id && u.Esito == aggiorna.EsitoRiuscito && u.A == r.A && u.Da == r.Da
 	riprova := u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoFallito || u.Esito == aggiorna.EsitoFallitoPrima) &&
 		u.DatiNuovi == "" && u.Da == r.A && u.A == r.Da
 	if !presente || (!riuscito && !riprova) {
-		return aggiornamentoFatto{}, fmt.Errorf("il file di stato dell'aiutante non conferma l'aggiornamento riuscito %s "+
-			"(dice: «%s» per %s, da %s a %s%s). Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.Id),
-			visibile(u.Da), visibile(u.A), datiTornaIndietro(u))
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il file di stato dell'aiutante non conferma l'aggiornamento "+
+			"riuscito %s (dice: «%s» per %s, da %s a %s%s). Non ho toccato niente", cosaEra(r), visibile(u.Esito),
+			visibile(u.Id), visibile(u.Da), visibile(u.A), datiTornaIndietro(u))}
 	}
 	rel := filepath.Join(a.radice, aggiorna.CartellaReleases, r.Da)
-	if fi, err := os.Lstat(rel); err != nil || !fi.IsDir() {
-		return aggiornamentoFatto{}, fmt.Errorf("la versione di prima non è più installata (%s non c'è o non è una cartella "+
-			"vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", rel)
+	if fi, err := os.Lstat(rel); err != nil && passeggero(err) {
+		return aggiornamentoFatto{}, fmt.Errorf("la cartella della versione di prima %s adesso non si legge: %w. Non ho "+
+			"toccato niente", rel, err)
+	} else if err != nil || !fi.IsDir() {
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("la versione di prima non è più installata (%s non c'è o non "+
+			"è una cartella vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", rel)}
 	}
 	if err := a.controllaCopiaDiPrima(dati, r.Id); err != nil {
 		return aggiornamentoFatto{}, err
@@ -350,8 +408,8 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 func (a *ambienteAggiorna) aggiornamentoNelGiornale(dati string, let giornale.Lettura) (*giornale.Registrazione, error) {
 	r := let.Reg
 	rifiuto := func(cosa string) error {
-		return fmt.Errorf("si torna indietro solo dall'ultimo aggiornamento riuscito, un passo solo: l'ultima operazione "+
-			"del giornale non lo è (%s). Non ho toccato niente", cosa)
+		return &decadenza{err: fmt.Errorf("si torna indietro solo dall'ultimo aggiornamento riuscito, un passo solo: l'ultima "+
+			"operazione del giornale non lo è (%s). Non ho toccato niente", cosa)}
 	}
 	tentativo := func(x *giornale.Registrazione, ritorno string) bool {
 		return x.Operazione == operazioneTornaIndietro && x.Esito == giornale.EsitoFallitaConRitorno && x.Risolta == nil &&
@@ -372,8 +430,8 @@ func (a *ambienteAggiorna) aggiornamentoNelGiornale(dati string, let giornale.Le
 	}
 	storico, err := giornale.Storico(dati)
 	if err != nil {
-		return nil, fmt.Errorf("lo storico del giornale non si legge (%w): il torna-indietro di prima non si può "+
-			"collegare al suo aggiornamento. Non ho toccato niente", err)
+		return nil, rifiutoDi(err, fmt.Errorf("lo storico del giornale non si legge (%w): il torna-indietro di prima non "+
+			"si può collegare al suo aggiornamento. Non ho toccato niente", err))
 	}
 	for i := range storico {
 		x := &storico[i]
@@ -393,27 +451,38 @@ func (a *ambienteAggiorna) aggiornamentoNelGiornale(dati string, let giornale.Le
 // collegamento) e l'intestazione non in WAL (copiaDiPrimaNonInWAL, slice 223).
 func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 	cartella := filepath.Join(dati, scambio.CartellaCopie, id)
+	nonSiLegge := func(x string, err error) error {
+		return fmt.Errorf("la copia del database di prima dell'aggiornamento (%s) adesso non si legge: %w. Non ho "+
+			"toccato niente", x, err)
+	}
 	for _, c := range []string{filepath.Dir(cartella), cartella} {
-		if fi, err := os.Lstat(c); err != nil || !fi.IsDir() {
-			return fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s non c'è o non è una cartella "+
-				"vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", c)
+		if fi, err := os.Lstat(c); err != nil && passeggero(err) {
+			return nonSiLegge(c, err)
+		} else if err != nil || !fi.IsDir() {
+			return &decadenza{err: fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s non c'è o non è "+
+				"una cartella vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", c)}
 		}
 	}
 	f := filepath.Join(cartella, scambio.NomeDatabase)
 	fi, err := os.Lstat(f)
-	if err != nil {
-		return fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s): il ritorno si fa a mano con il "+
-			"tecnico. Non ho toccato niente", f)
+	if err != nil && passeggero(err) {
+		return nonSiLegge(f, err)
+	} else if err != nil {
+		return &decadenza{err: fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s): il ritorno si fa a "+
+			"mano con il tecnico. Non ho toccato niente", f)}
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !fi.Mode().IsRegular() || !ok || int64(st.Uid) != int64(a.uid()) || fi.Mode().Perm()&0o077 != 0 || fi.Size() == 0 {
-		return fmt.Errorf("la copia del database di prima %s non va (deve essere un file normale dell'utente del servizio, "+
-			"non vuoto, senza permessi per gruppo e altri; un collegamento simbolico non va). Non ho toccato niente", f)
+		return &decadenza{err: fmt.Errorf("la copia del database di prima %s non va (deve essere un file normale dell'utente del "+
+			"servizio, non vuoto, senza permessi per gruppo e altri; un collegamento simbolico non va). Non ho toccato "+
+			"niente", f)}
 	}
 	for _, v := range []string{"-wal", "-journal"} {
-		if _, err := os.Lstat(f + v); !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("accanto alla copia del database di prima c'è %s: la copia deve essere un file solo. Non ho "+
-				"toccato niente", f+v)
+		if _, err := os.Lstat(f + v); err != nil && passeggero(err) {
+			return nonSiLegge(f+v, err)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return &decadenza{err: fmt.Errorf("accanto alla copia del database di prima c'è %s: la copia deve essere un file "+
+				"solo. Non ho toccato niente", f+v)}
 		}
 	}
 	return copiaDiPrimaNonInWAL(f, fi)
@@ -425,20 +494,25 @@ func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 func copiaDiPrimaNonInWAL(f string, fi fs.FileInfo) error {
 	h, err := os.OpenFile(f, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return fmt.Errorf("la copia del database di prima %s non si legge: %w. Non ho toccato niente", f, err)
+		return rifiutoDi(err, fmt.Errorf("la copia del database di prima %s adesso non si legge: %w. Non ho toccato "+
+			"niente", f, err))
 	}
 	defer func() { _ = h.Close() }() // solo lettura
-	if st, err := h.Stat(); err != nil || !st.Mode().IsRegular() || !os.SameFile(st, fi) {
-		return fmt.Errorf("la copia del database di prima %s è cambiata durante il controllo. Non ho toccato niente", f)
+	if st, err := h.Stat(); err != nil && passeggero(err) {
+		return fmt.Errorf("la copia del database di prima %s adesso non si legge: %w. Non ho toccato niente", f, err)
+	} else if err != nil || !st.Mode().IsRegular() || !os.SameFile(st, fi) {
+		return &decadenza{err: fmt.Errorf("la copia del database di prima %s è cambiata durante il controllo (non è più il "+
+			"file controllato). Non ho toccato niente", f)}
 	}
 	b := make([]byte, scambio.LunghezzaIntestazione)
 	n, err := io.ReadFull(h, b)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return fmt.Errorf("la copia del database di prima %s non si legge: %w. Non ho toccato niente", f, err)
+		return rifiutoDi(err, fmt.Errorf("la copia del database di prima %s adesso non si legge: %w. Non ho toccato "+
+			"niente", f, err))
 	}
 	if scambio.IntestazioneInWAL(b[:n]) {
-		return fmt.Errorf("la copia del database di prima %s è in modalità WAL: è stata aperta da un programma dopo la "+
-			"copia e non è più la copia di prima; il ritorno si fa a mano con il tecnico. Non ho toccato niente", f)
+		return &decadenza{err: fmt.Errorf("la copia del database di prima %s è in modalità WAL: è stata aperta da un programma "+
+			"dopo la copia e non è più la copia di prima; il ritorno si fa a mano con il tecnico. Non ho toccato niente", f)}
 	}
 	return nil
 }
@@ -456,8 +530,39 @@ func anteprimaTornaIndietro(programma string, rif aggiornamentoFatto, dati strin
 	fmt.Fprintf(&b, "- I link dati a clienti e artigiani dopo il %s non funzioneranno più (quelli di prima sì).\n", q)
 	b.WriteString("- Si fa solo a negozio chiuso, dopo un backup verificato sulla chiavetta; GestRip resta fermo per " +
 		"qualche minuto.\n")
-	fmt.Fprintf(&b, "Per farlo davvero: gestrip torna-indietro -conferma %s\nNon ho toccato niente.\n", parolaTornaIndietro)
+	fmt.Fprintf(&b, "Per farlo davvero: gestrip torna-indietro -conferma %s\nNon ho toccato niente.\n", tornaindietro.Parola)
 	return b.String()
+}
+
+// decadenza è un rifiuto che dice che il ritorno non c'è più da fare così (aggiornamentoDaDisfare, il ritorno non più
+// quello prenotato, la versione di prima senza il marcatore): per gestrip notte la prenotazione del ritorno decade
+// invece di restare per la notte dopo. Dalla console è un rifiuto come gli altri, con lo stesso testo.
+// notte, se c'è, è il motivo per la prenotazione decaduta quando il testo della console non va bene di notte (per
+// esempio «riprova»: dalla console ha senso, di notte la prenotazione non si riprova).
+type decadenza struct {
+	err   error
+	notte string
+}
+
+func (e *decadenza) Error() string { return e.err.Error() }
+func (e *decadenza) Unwrap() error { return e.err }
+
+// motivo è il motivo della prenotazione decaduta, senza «Non ho toccato niente» in coda.
+func (e *decadenza) motivo() string {
+	m := e.err.Error()
+	if e.notte != "" {
+		m = e.notte
+	}
+	return strings.TrimSuffix(m, nonHoToccatoNiente)
+}
+
+// finestraDelRitorno è la finestra oraria del torna-indietro: quella della D-215 con il margine prima dell'apertura,
+// oppure, con gestrip notte, la regola del ritorno prenotato (a.finestra, finestraDelRitornoPrenotato).
+func (a *ambienteAggiorna) finestraDelRitorno(r aggiorna.Regola) aggiorna.Finestra {
+	if a.finestra != nil {
+		return a.finestra(a.orologio.Adesso(), r)
+	}
+	return aggiorna.FinestraDiScambio(a.orologio.Adesso(), r, aggiorna.MargineApertura)
 }
 
 // fuoriOrarioTorna è il rifiuto per il negozio aperto o che apre fra poco (slice 215a, T2: con il margine).

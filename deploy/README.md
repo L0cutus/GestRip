@@ -86,7 +86,9 @@ l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio
 
 ## gestrip notte (slice 213b, D-229)
 
-Regole in `docs/SVILUPPO.md`, «Aggiorna stanotte (slice 213b, D-229)». Perché ogni riga del timer:
+Regole in `docs/SVILUPPO.md`, «Aggiorna stanotte (slice 213b, D-229)» e, dalla 215b (D-231), «Torna indietro stanotte
+(slice 215b, D-231)»: le stesse due unità fanno anche il ritorno alla versione di prima prenotato dalla pagina, con il
+percorso di `gestrip torna-indietro -conferma`. Perché ogni riga del timer:
 
 - `OnCalendar=*-*-* 23:00:00`: ogni giorno alle 23:00 dell'ora del PC (in negozio quella di Roma). È dentro la
   finestra d'installazione della D-215 anche nei giorni di apertura (dalle 21:00) e lascia più di 7 ore prima delle
@@ -110,12 +112,15 @@ Perché ogni riga del servizio:
 - `ExecStart=/opt/gestrip/current/bin/gestrip notte`, senza argomenti né `Environment=`: i percorsi sono fissi nel
   codice (`gestrip aggiorna` rifiuta anche i segreti nell'ambiente), e il binario è quello della versione corrente
   (`gestrip aggiorna` vuole che `current` sia la versione lanciata).
-- `TimeoutStartSec=300min` (`tempoMassimoNotte`): 3 ore di tetto dall'avvio alla richiesta di scambio
+- `TimeoutStartSec=300min` (`tempoMassimoNotte`, dalla 215b il massimo fra `tempoMassimoAggiornaNotte` e
+  `tempoMassimoRitornoNotte`, oggi uguali: aggiorna e torna-indietro hanno lo stesso tetto e la stessa attesa; il
+  controllo del marcatore della versione di prima, al più 5 secondi, sta dentro il tetto): 3 ore di tetto dall'avvio
+  alla richiesta di scambio
   (`tettoPrimaDellaRichiestaNotte`: controlli e backup verificato sulla chiavetta; oltre, il backup si ferma, il
   giornale si chiude «fallita con ritorno pulito» e la richiesta non si scrive) + 110 minuti d'attesa dell'esito
   (`tempoAttesaEsito`) + 10 di margine. Il SIGTERM di systemd allo scadere non può quindi arrivare durante l'attesa,
-  dove lascerebbe il giornale senza esito e GestRip fermo la mattina. Un test tiene la riga uguale alla costante e
-  sopra tetto + attesa. Il backup del negozio oggi dura minuti; il tetto lascia posto a un archivio molto più grande.
+  dove lascerebbe il giornale senza esito e GestRip fermo la mattina. Un test tiene la riga uguale alla costante, la
+  costante uguale al massimo dei due giri e ciascun giro uguale a tetto + attesa + margine. Il backup del negozio oggi dura minuti; il tetto lascia posto a un archivio molto più grande.
 - `UMask=0077`: file nuovi solo dell'utente del servizio (giornale, prenotazione, richiesta 0600 come la vuole
   l'aiutante, archivi del backup).
 - `LimitCORE=0`: niente core dump (il processo tiene in memoria i segreti del negozio, come `serve`).
@@ -162,6 +167,7 @@ Perché ogni riga del servizio:
 5. **limite in lista (217/T5.4): la sospensione.** `Persistent=false` vale per il PC spento. Con il PC **sospeso**
    alle 23:00 un timer di calendario scaduto parte al risveglio; nei giorni di apertura vicino all'apertura la
    finestra della D-215 rifiuta prima di toccare niente (la prenotazione resta con il motivo), ma **nei giorni di
-   chiusura la finestra è aperta tutto il giorno**, quindi l'aggiornamento partirebbe di giorno, al risveglio. Il PC
-   non deve andare in sospensione la notte; da provare nella 217 (non corretto nella 213b).
+   chiusura la finestra è aperta tutto il giorno**, quindi l'aggiornamento (o, dalla 215b, il ritorno prenotato)
+   partirebbe di giorno, al risveglio. Il PC non deve andare in sospensione la notte; da provare nella 217 (non
+   corretto nella 213b né nella 215b).
 

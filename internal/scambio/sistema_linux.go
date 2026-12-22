@@ -439,20 +439,36 @@ func (v versioneVera) Controlla(ctx context.Context, binario, attesa, capacita s
 	err := cmd.Run()
 	switch {
 	case ctx.Err() != nil:
-		return fmt.Errorf("`versione` del binario %s: tempo massimo di %v scaduto", attesa, v.tempo)
+		return rifiutoVersione{fmt.Sprintf("`versione` del binario %s: tempo massimo di %v scaduto", attesa, v.tempo), ErrTempoVersione}
 	case err != nil:
 		return fmt.Errorf("`versione` del binario %s: %w", attesa, err)
 	case uscita.troppa:
-		return fmt.Errorf("`versione` del binario %s: uscita troppo lunga", attesa)
+		return rifiutoVersione{fmt.Sprintf("`versione` del binario %s: uscita troppo lunga", attesa), ErrUscitaVersione}
 	}
 	ver, sa, ok := leggiUscitaVersione(uscita.b.String())
-	if !ok || ver != attesa {
-		return fmt.Errorf("`versione` del binario stampa %q invece di %q", uscita.b.String(), attesa)
+	if ok && ver != attesa {
+		return versioneDiversa(uscita.b.String(), attesa)
+	}
+	if !ok {
+		return rifiutoVersione{fmt.Sprintf("`versione` del binario stampa %q invece di %q", uscita.b.String(), attesa), ErrUscitaVersione}
 	}
 	if capacita != "" && !slices.Contains(sa, capacita) {
 		return fmt.Errorf("%w: il programma %s non dice «%s%s»", ErrSenzaCapacita, attesa, PrefissoCapacita, capacita)
 	}
 	return nil
+}
+
+// ControllaVersioneQui lancia `binario versione` come l'utente di questo processo (serve e gestrip notte girano già
+// come utente del servizio: niente cambio d'utente), con lo stesso controllo dell'aiutante (versioneVera: ambiente
+// vuoto, cartella «/», stdin da /dev/null, uscita con un tetto, tempo massimo e poi SIGKILL al gruppo del figlio) e
+// la stessa lettura dell'uscita: la prima riga deve essere attesa e, con capacita non vuota, ci deve essere
+// «sa: capacita» (senza: un errore che avvolge ErrSenzaCapacita). Mai da root (slice 215b, D-231).
+func ControllaVersioneQui(ctx context.Context, binario, attesa, capacita string, tempo time.Duration) error {
+	if os.Geteuid() == 0 {
+		return errors.New("`versione` della versione di prima non si lancia da root")
+	}
+	u := Utente{Uid: uint32(os.Geteuid()), Gid: uint32(os.Getegid())}
+	return versioneVera{tempo: tempo, senzaCambioUtente: true}.Controlla(ctx, binario, attesa, capacita, u)
 }
 
 // leggiUscitaVersione legge l'uscita di `gestrip versione` (UscitaVersione): la prima riga è la versione, ogni altra

@@ -85,7 +85,7 @@ func TestControlloVersioneCapacita(t *testing.T) {
 			}
 		})
 	}
-	if UscitaVersione("1.0.0") != "1.0.0\nsa: torna-indietro-1\n" {
+	if UscitaVersione("1.0.0") != "1.0.0\nsa: torna-indietro-1\nsa: torna-indietro-2\n" {
 		t.Fatalf("UscitaVersione %q", UscitaVersione("1.0.0"))
 	}
 }
