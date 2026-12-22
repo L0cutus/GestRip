@@ -390,7 +390,7 @@ func (a *ambienteAggiorna) aggiornamentoNelGiornale(dati string, let giornale.Le
 
 // controllaCopiaDiPrima: scambio-prima e scambio-prima/<id> cartelle vere (non collegamenti), gestrip.db file normale
 // di chi lancia senza permessi per gruppo e altri e non vuoto, nessun -wal o -journal accanto (nemmeno un
-// collegamento).
+// collegamento) e l'intestazione non in WAL (copiaDiPrimaNonInWAL, slice 223).
 func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 	cartella := filepath.Join(dati, scambio.CartellaCopie, id)
 	for _, c := range []string{filepath.Dir(cartella), cartella} {
@@ -415,6 +415,30 @@ func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 			return fmt.Errorf("accanto alla copia del database di prima c'è %s: la copia deve essere un file solo. Non ho "+
 				"toccato niente", f+v)
 		}
+	}
+	return copiaDiPrimaNonInWAL(f, fi)
+}
+
+// copiaDiPrimaNonInWAL rifiuta la copia di prima con l'intestazione in WAL (scambio.IntestazioneInWAL, lo stesso
+// controllo dell'aiutante: slice 223, D-230). Legge solo i primi byte, senza seguire collegamenti e senza bloccarsi,
+// dallo stesso file visto da Lstat (fi); non apre SQLite.
+func copiaDiPrimaNonInWAL(f string, fi fs.FileInfo) error {
+	h, err := os.OpenFile(f, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("la copia del database di prima %s non si legge: %w. Non ho toccato niente", f, err)
+	}
+	defer func() { _ = h.Close() }() // solo lettura
+	if st, err := h.Stat(); err != nil || !st.Mode().IsRegular() || !os.SameFile(st, fi) {
+		return fmt.Errorf("la copia del database di prima %s è cambiata durante il controllo. Non ho toccato niente", f)
+	}
+	b := make([]byte, scambio.LunghezzaIntestazione)
+	n, err := io.ReadFull(h, b)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return fmt.Errorf("la copia del database di prima %s non si legge: %w. Non ho toccato niente", f, err)
+	}
+	if scambio.IntestazioneInWAL(b[:n]) {
+		return fmt.Errorf("la copia del database di prima %s è in modalità WAL: è stata aperta da un programma dopo la "+
+			"copia e non è più la copia di prima; il ritorno si fa a mano con il tecnico. Non ho toccato niente", f)
 	}
 	return nil
 }

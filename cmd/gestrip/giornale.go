@@ -74,6 +74,10 @@ func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
 func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) error {
 	dati := filepath.Dir(o.DB)
 	if o.Azione == "stato" {
+		// Con un -db collegamento si leggerebbe il giornale della cartella sbagliata (slice 223).
+		if err := dbNonCollegamento(o.DB); err != nil {
+			return err
+		}
 		_, err := io.WriteString(out, descriviStato(giornale.Leggi(dati), o.DB))
 		return err
 	}
@@ -81,7 +85,12 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 		return errConfermaGiornale
 	}
 	// Giornale e lucchetto sono dell'utente del servizio (D-220 G): root li renderebbe suoi e serve non li leggerebbe.
+	// Root prima del -db collegamento, come nella guardia comune.
 	if err := rifiutaRoot(); err != nil {
+		return err
+	}
+	// Con un -db collegamento si sbloccherebbe il giornale della cartella sbagliata (slice 223).
+	if err := dbNonCollegamento(o.DB); err != nil {
 		return err
 	}
 	l, err := giornale.Prendi(dati)

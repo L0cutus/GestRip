@@ -7,8 +7,9 @@ titolare, cosa fare quando qualcosa non va e come si ripristinano i dati, passo 
 
 **Solo il titolare** vede la pagina Impostazioni → «Backup», il riquadro rosso dei backup e la pagina della
 conferma del ripristino. I comandi scritti nei riquadri grigi (per esempio `gestrip backup`) si lanciano dalla
-**console** del PC (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente del programma (gestrip), mai come
-root. Il personale non deve fare niente: il backup gira mentre il negozio lavora.
+**console** del PC (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente
+del servizio (il nome lo sceglie l'installazione), mai come root (vedi «Quando i comandi si rifiutano», più sotto).
+Il personale non deve fare niente: il backup gira mentre il negozio lavora.
 
 Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta. Il server della copia fuori sede
 delle figure 11.4 e 11.5 è un server di prova; il riquadro rosso (figura 11.6) viene da una copia dei dati di prova
@@ -335,6 +336,25 @@ gestrip prova-backup -remota
 La copia remota si può configurare anche dalla console: `gestrip chiave-sftp` stampa la chiave pubblica
 del PC; `gestrip backup-remoto -host … -porta 23 -utente … -cartella …` mostra l'impronta del server,
 e lo stesso comando con in più `-impronta SHA256:…` (quella del fornitore) la fissa e salva.
+
+### Quando i comandi si rifiutano
+
+`gestrip backup`, `gestrip prova-backup`, `gestrip chiave-backup`, `gestrip chiave-sftp` e `gestrip backup-remoto` (e
+così i comandi della console del [capitolo 14](14-amministrazione.md)) non fanno niente e lo dicono se:
+
+- si lanciano **da root**: vanno lanciati con l'utente del servizio, e il messaggio dice con quale;
+- è in corso **un'altra operazione** sui dati (un aggiornamento, un ritorno alla versione di prima, un ripristino o un
+  altro di questi comandi): si riprova quando è finita;
+- il **giornale delle operazioni è fermo** (un'operazione si è interrotta a metà o è fallita senza tornare indietro
+  pulita) o c'è una richiesta di aggiornamento rimasta in attesa: prima il tecnico controlla con `gestrip giornale
+  stato`, che dice anche cosa fare.
+
+`gestrip verifica-backup` si rifiuta solo da root o con un'altra operazione in corso: serve al tecnico per scegliere il
+backup da ripristinare anche con il giornale fermo.
+
+In tutti i comandi l'opzione `-db` deve indicare **il file vero del database**: se è un collegamento simbolico il
+comando si rifiuta con «-db … è un collegamento simbolico: indica il file vero del database». Vale anche per
+`gestrip conferma-ripristino` e `gestrip giornale`.
 
 ## Se il PC si rompe: il ripristino passo passo
 

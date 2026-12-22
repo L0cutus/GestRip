@@ -44,9 +44,11 @@ type datiTornaIndietro struct {
 	Voci                 []voceTornaIndietro
 	EventiDopo           int64
 	Scaduti, NonRiusciti bool
-	SiPuo                bool
-	Motivo, Dalle        string
-	Comando              string
+	// CopiaCambiata: la copia di prima è cambiata durante i conteggi (slice 223).
+	CopiaCambiata bool
+	SiPuo         bool
+	Motivo, Dalle string
+	Comando       string
 }
 
 // voceTornaIndietro è una riga di «cosa si perde».
@@ -80,6 +82,8 @@ func datiDelTornaIndietro(ap tornaindietro.Anteprima) datiTornaIndietro {
 		d.Scaduti = true
 	case tornaindietro.ConteggiNonRiusciti:
 		d.NonRiusciti = true
+	case tornaindietro.ConteggiCopiaCambiata:
+		d.CopiaCambiata = true
 	default:
 		for _, v := range ap.Perdite.Voci {
 			d.Voci = append(d.Voci, voceTornaIndietro{Cosa: v.Cosa, Adesso: v.Adesso, Prima: v.Prima, Differenza: differenza(v)})

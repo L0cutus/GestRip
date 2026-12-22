@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -405,5 +406,122 @@ func TestApriCopiaRifiutaLeScritture(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	if _, err := c.Exec(`INSERT INTO buste DEFAULT VALUES`); err == nil {
 		t.Fatal("scrittura riuscita sulla copia")
+	}
+}
+
+// Voce 52 delle domande aperte, ripiego semplice (slice 223, D-230): se la copia cambia fra il Lstat di prima dei
+// conteggi e quello di dopo (altro inode, dimensione o ora di modifica), niente numeri e ErrCopiaCambiata.
+func TestContaPerditeCopiaCambiataDuranteLaLettura(t *testing.T) {
+	for _, caso := range []string{"sostituita", "allungata", "toccata"} {
+		t.Run(caso, func(t *testing.T) {
+			adesso, copia := databasiFinti(t)
+			chiamate := 0
+			vecchio := fraILstat
+			fraILstat = func(c string) {
+				chiamate++
+				if c != copia {
+					t.Errorf("aggancio sulla copia %s", c)
+				}
+				vecchia, err := os.Lstat(copia)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Sostituita e allungata rimettono l'ora di modifica di prima: la prima la vede solo il confronto del
+				// file (SameFile), la seconda solo quello della dimensione.
+				rimettiOra := func() {
+					if err := os.Chtimes(copia, vecchia.ModTime(), vecchia.ModTime()); err != nil {
+						t.Fatal(err)
+					}
+				}
+				switch caso {
+				case "sostituita":
+					b, err := os.ReadFile(copia)
+					if err == nil {
+						err = os.WriteFile(copia+".nuova", b, 0o600)
+					}
+					if err == nil {
+						err = os.Rename(copia+".nuova", copia)
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					rimettiOra()
+				case "allungata":
+					f, err := os.OpenFile(copia, os.O_WRONLY|os.O_APPEND, 0)
+					if err == nil {
+						_, err = f.Write(make([]byte, 512))
+						err = errors.Join(err, f.Close())
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+					rimettiOra()
+				case "toccata":
+					fi, err := os.Lstat(copia)
+					if err == nil {
+						err = os.Chtimes(copia, fi.ModTime(), fi.ModTime().Add(-time.Hour))
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			t.Cleanup(func() { fraILstat = vecchio })
+			p, err := ContaPerdite(context.Background(), adesso, copia)
+			if !errors.Is(err, ErrCopiaCambiata) || p.Voci != nil || p.EventiDopo != 0 || chiamate != 1 {
+				t.Fatalf("copia cambiata: %+v, %v, aggancio chiamato %d volte", p, err, chiamate)
+			}
+		})
+	}
+	// Senza cambi l'aggancio non cambia niente: i numeri ci sono.
+	adesso, copia := databasiFinti(t)
+	if p, err := ContaPerdite(context.Background(), adesso, copia); err != nil || len(p.Voci) == 0 {
+		t.Fatalf("copia ferma: %+v, %v", p, err)
+	}
+}
+
+// Slice 223, secondo giro: una copia che al primo Lstat non è un file normale (un collegamento a un database vero, una
+// cartella) è ErrCopiaCambiata senza aprirla: con il collegamento i conteggi riuscirebbero.
+func TestContaPerditeCopiaNonFileNormale(t *testing.T) {
+	adesso, copia := databasiFinti(t)
+	link := filepath.Join(t.TempDir(), "gestrip.db")
+	if err := os.Symlink(copia, link); err != nil {
+		t.Fatal(err)
+	}
+	cartella := t.TempDir()
+	for _, c := range []string{link, cartella} {
+		if p, err := ContaPerdite(context.Background(), adesso, c); !errors.Is(err, ErrCopiaCambiata) || p.Voci != nil {
+			t.Errorf("%s: %+v %v", c, p, err)
+		}
+	}
+	if _, err := os.Lstat(cartella + "-journal"); !errors.Is(err, os.ErrNotExist) {
+		t.Error("la cartella è stata aperta come database")
+	}
+}
+
+// Slice 223, secondo giro: conteggi non riusciti (copia che non è un database) con il contesto non scaduto: il
+// confronto Lstat si fa lo stesso; se la copia è cambiata è ErrCopiaCambiata, se no l'errore dei conteggi.
+func TestContaPerditeNonRiuscitiConLaCopiaCambiata(t *testing.T) {
+	for _, cambiata := range []bool{true, false} {
+		t.Run(fmt.Sprint("cambiata ", cambiata), func(t *testing.T) {
+			adesso, copia := databasiFinti(t)
+			if err := os.WriteFile(copia, []byte("non sono un database, ma un file di prova abbastanza lungo"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			vecchio := fraILstat
+			fraILstat = func(c string) {
+				if !cambiata {
+					return
+				}
+				if err := errors.Join(os.WriteFile(c+".nuova", []byte("altro"), 0o600), os.Rename(c+".nuova", c)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Cleanup(func() { fraILstat = vecchio })
+			_, err := ContaPerdite(context.Background(), adesso, copia)
+			if err == nil || errors.Is(err, ErrCopiaCambiata) != cambiata {
+				t.Fatalf("%v", err)
+			}
+		})
 	}
 }

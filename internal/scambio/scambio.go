@@ -148,6 +148,22 @@ const (
 	CapacitaTornaIndietro = "torna-indietro-1"
 )
 
+// intestazioneSQLite è l'inizio di ogni database SQLite; i byte 18 e 19 dell'intestazione dicono la versione di
+// scrittura e di lettura: 2 vuol dire WAL.
+const intestazioneSQLite = "SQLite format 3\x00"
+
+// LunghezzaIntestazione sono i byte dell'inizio del database che servono a IntestazioneInWAL.
+const LunghezzaIntestazione = 20
+
+// IntestazioneInWAL dice se b, l'inizio di un file, è l'intestazione di un database SQLite in WAL (byte 18 o 19 a 2).
+// Un inizio più corto di LunghezzaIntestazione o che non comincia come SQLite non è in WAL. La usano il controllo
+// della copia di prima dell'aiutante (copiaNonInWAL) e quello della console e della pagina del torna-indietro
+// (controllaCopiaDiPrima), così anteprima ed esecuzione dicono la stessa cosa (slice 223, D-230).
+func IntestazioneInWAL(b []byte) bool {
+	return len(b) >= LunghezzaIntestazione && string(b[:len(intestazioneSQLite)]) == intestazioneSQLite &&
+		(b[18] == 2 || b[19] == 2)
+}
+
 // UscitaVersione è l'uscita di `gestrip versione` per la versione v: la versione e poi le capacità.
 func UscitaVersione(v string) string {
 	return v + "\n" + PrefissoCapacita + CapacitaTornaIndietro + "\n"

@@ -7,7 +7,9 @@ package tornaindietro
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/backup"
@@ -76,11 +78,53 @@ const (
 // proprio prima di una lettura.
 var primaDi = func(ctx context.Context, _ string) context.Context { return ctx }
 
+// ErrCopiaCambiata: la copia di prima è cambiata fra l'inizio e la fine dei conteggi (altro file, altra dimensione o
+// altra ora di modifica): i numeri potrebbero essere di un altro database e non si mostrano (voce 52 di
+// docs/domande-aperte.md, ripiego semplice della slice 223, D-230).
+var ErrCopiaCambiata = errors.New("copia di prima cambiata durante la lettura")
+
+// fraILstat si chiama fra i conteggi e il Lstat di dopo: nel programma non fa niente; i test cambiano la copia lì.
+var fraILstat = func(string) {}
+
+// stessaCopia: stesso file (dispositivo e inode), stessa dimensione e stessa ora di modifica.
+func stessaCopia(prima, dopo os.FileInfo) bool {
+	return os.SameFile(prima, dopo) && prima.Size() == dopo.Size() && prima.ModTime().Equal(dopo.ModTime())
+}
+
 // ContaPerdite confronta il database di adesso (un collegamento in lettura di serve) con la copia di prima, con le
 // righe per tabella di backup.ContaRighe (la fotografia dei backup, registro escluso) e gli eventi del registro dopo
 // l'ultimo della copia. Una tabella che la copia non ha conta zero nella copia. Con il contesto scaduto dà il suo
-// errore.
+// errore. La copia si guarda con Lstat prima di aprirla (deve essere un file normale, se no ErrCopiaCambiata senza
+// aprirla) e dopo i conteggi, anche non riusciti (salvo il contesto scaduto): se nel frattempo è cambiata, niente
+// numeri e ErrCopiaCambiata. Il confronto non vede una scrittura sul posto che lascia uguali dimensione e ora di
+// modifica.
 func ContaPerdite(ctx context.Context, adesso *sql.DB, copia string) (Perdite, error) {
+	prima, err := os.Lstat(copia)
+	if err != nil {
+		return Perdite{}, fmt.Errorf("copia di prima: %w", err)
+	}
+	if !prima.Mode().IsRegular() {
+		// Un collegamento (SQLite lo seguirebbe) o qualcosa che non è un file: non si apre.
+		return Perdite{}, fmt.Errorf("%w: non è un file normale (%v)", ErrCopiaCambiata, prima.Mode().Type())
+	}
+	p, err := contaPerdite(ctx, adesso, copia)
+	if err != nil && ctx.Err() != nil {
+		return Perdite{}, err
+	}
+	// Anche con i conteggi non riusciti: se la copia è cambiata intanto, lo dice ErrCopiaCambiata.
+	fraILstat(copia)
+	dopo, errL := os.Lstat(copia)
+	if errL != nil || !stessaCopia(prima, dopo) {
+		return Perdite{}, errors.Join(ErrCopiaCambiata, errL)
+	}
+	if err != nil {
+		return Perdite{}, err
+	}
+	return p, nil
+}
+
+// contaPerdite fa i conteggi di ContaPerdite.
+func contaPerdite(ctx context.Context, adesso *sql.DB, copia string) (Perdite, error) {
 	c, err := ApriCopia(copia)
 	if err != nil {
 		return Perdite{}, err

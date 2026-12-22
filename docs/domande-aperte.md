@@ -704,21 +704,25 @@ dove cadono meglio (coordinatore, 07/11/2026).
      `messi-da-parte/<…>/prima-provata/`, D-225) e la riprova è rifiutata per esito.
    - **Proposta (coordinatore, 21/12):** rifiutare in `controllaCopiaIn` una copia con l'intestazione in WAL, fuori
      perimetro perché tocca il codice della 212: in una slice di pulizia o nella 217. In lista.
+   - **Fatto nella slice 223 (D-230):** `controllaCopiaIn` rifiuta una copia con l'intestazione in WAL (`copiaNonInWAL`).
 50. **Manuale non allineato alla slice console (revisione della console, 21/12/2026).** Il cap. 11
    (`docs/manuale/11-backup-e-ripristino.md`, righe ~9-10) dà già `gestrip` come nome dell'utente del servizio, che
    invece si decide nella T5.4; i cap. 11 e 14 non dicono che backup, invito, reset-link, primo-titolare, chiavi ed
    esporta-dettati ora si rifiutano da root, con il giornale fermo o con un'altra operazione in corso (D-227). In lista
    (coordinatore, 21/12): da sistemare con la T5.4 o con la slice del manuale.
+   - **Fatto nella slice 223 (D-230):** cap. 11 e 14 senza il nome dell'utente del servizio, con i rifiuti della console e il `-db` collegamento.
 51. **`-db` attraverso un collegamento simbolico (revisione della console, 21/12/2026; c'era già prima).** I comandi
    prendono la cartella dei dati con `filepath.Dir(-db)`: se `-db` è un collegamento simbolico, lucchetto del giornale,
    giornale e `secrets/` vengono cercati nella cartella del collegamento e non in quella vera, e la guardia potrebbe
    lasciar passare. Vale anche per conferma-ripristino. In lista (coordinatore, 21/12): per la 217 o una slice di pulizia
    (risolvere il percorso o rifiutare un `-db` che è un collegamento).
+   - **Fatto nella slice 223 (D-230):** un `-db` che è un collegamento si rifiuta (`dbNonCollegamento`) nei comandi della console, conferma-ripristino e giornale.
 52. **Copia di prima: intervallo fra il controllo e l'apertura (revisione della 215a, 21/12/2026).** La pagina «Torna
    alla versione di prima» controlla `scambio-prima/<id>/gestrip.db` con `Lstat` (`controllaCopiaDiPrima`) e poi la
    apre per i conteggi: nel frattempo il file potrebbe essere sostituito, e SQLite segue i collegamenti simbolici. Lì
    scrivono solo l'utente del servizio e root, e la copia si apre in sola lettura (`mode=ro&immutable=1`): al massimo si
    contano i numeri di un altro database. In lista (coordinatore, 21/12), nessuna correzione.
+   - **Fatto nella slice 223 (D-230), ripiego semplice:** `Lstat` prima e dopo i conteggi; se la copia è cambiata, niente numeri.
 
 ## Note per lo standalone
 

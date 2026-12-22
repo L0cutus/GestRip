@@ -84,7 +84,8 @@ func utenteDeiDati(dati string) string {
 }
 
 // guardiaConsole è la guardia dei comandi della console che scrivono nella cartella dei dati, in quest'ordine: rifiuto
-// di root (*rootConsole, che risponde a errRoot e nomina il proprietario della cartella dei dati); lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni, come
+// di root (*rootConsole, che risponde a errRoot e nomina il proprietario della cartella dei dati); rifiuto di un -db
+// che è un collegamento simbolico (dbNonCollegamento, slice 223); lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni, come
 // conferma-ripristino: occupato → giornale.ErrOccupato); poi, se ancheFermo è falso, giornale.Leggi e rifiuto se il
 // giornale ferma (*giornaleFermoConsole: interrotto, in corso, fallito senza ritorno, illeggibile, la nozione di serve
 // e della pulizia) o se c'è scambio/richiesta.json (*richiestaConsole). Con ancheFermo vero (verifica-backup) si
@@ -95,6 +96,9 @@ func guardiaConsole(db string, ancheFermo bool) (*giornale.Lucchetto, error) {
 	dati := filepath.Dir(db)
 	if err := rifiutaRoot(); err != nil {
 		return nil, &rootConsole{utente: utenteDeiDati(dati)}
+	}
+	if err := dbNonCollegamento(db); err != nil {
+		return nil, err
 	}
 	l, err := prendiLucchettoOperazioni(dati)
 	if err != nil {
@@ -127,4 +131,16 @@ func rifiutoDellaConsole(err error) bool {
 	var f *giornaleFermoConsole
 	var r *richiestaConsole
 	return errors.Is(err, errRoot) || errors.Is(err, giornale.ErrOccupato) || errors.As(err, &r) || errors.As(err, &f)
+}
+
+// dbNonCollegamento rifiuta un -db il cui ultimo elemento è un collegamento simbolico (voce 51 di docs/domande-aperte.md,
+// slice 223, D-230): i comandi prendono la cartella dei dati con filepath.Dir(-db), e con un collegamento lucchetto del
+// giornale, giornale e secrets/ si cercherebbero nella cartella del collegamento e non in quella vera. Guarda solo
+// l'ultimo elemento (Lstat): un collegamento nelle cartelle sopra va bene, perché la cartella è la stessa. Un -db che
+// non c'è (o che non si riesce a guardare) passa: lo giudica il comando, come prima.
+func dbNonCollegamento(db string) error {
+	if fi, err := os.Lstat(db); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("-db %s è un collegamento simbolico: indica il file vero del database. Non ho fatto niente", db)
+	}
+	return nil
 }

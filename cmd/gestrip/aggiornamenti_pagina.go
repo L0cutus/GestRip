@@ -304,6 +304,9 @@ func ultimaDelGiornale(dati string) web.UltimaOperazione {
 		return web.UltimaOperazione{Nessuna: true}
 	}
 	r := let.Reg
+	if let.Stato == giornale.RisoltaAMano && r.Risolta != nil {
+		return risoltaAMano(dati, r.Risolta)
+	}
 	u := web.UltimaOperazione{Operazione: r.Operazione, Da: r.Da, A: r.A, Esito: let.Stato.String()}
 	if u.Operazione == "" {
 		u.Operazione = "operazione senza nome"
@@ -313,6 +316,17 @@ func ultimaDelGiornale(dati string) web.UltimaOperazione {
 		u.Quando = *r.Finita
 	case r.Iniziata != nil:
 		u.Quando = *r.Iniziata
+	}
+	return u
+}
+
+// risoltaAMano è il giornale risolto a mano dal tecnico (slice 223): l'ora della risoluzione e, se il giornale di prima
+// conservato nello storico si legge, ha un nome e non è a sua volta una risoluzione, l'operazione risolta. La nota del
+// tecnico non va sulla pagina.
+func risoltaAMano(dati string, ris *giornale.Risoluzione) web.UltimaOperazione {
+	u := web.UltimaOperazione{RisoltaAMano: true, Quando: ris.Quando}
+	if prima, err := giornale.LeggiStorico(dati, ris.Storico); err == nil && prima.Risolta == nil && prima.Operazione != "" {
+		u.Operazione, u.Da, u.A = prima.Operazione, prima.Da, prima.A
 	}
 	return u
 }

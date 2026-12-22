@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/versione"
@@ -165,12 +167,54 @@ func TestSpazioFermatoAMetaDalTempo(t *testing.T) {
 	}
 }
 
-// Un giornale risolto a mano (solo la risoluzione, senza il nome dell'operazione) non dà una riga vuota.
+// Un giornale risolto a mano (solo la risoluzione, senza il nome dell'operazione) non dà una riga vuota: dice quando
+// l'ha risolto il tecnico (Risolta.Quando) e, dal giornale di prima conservato nello storico, quale operazione era
+// (slice 223). La nota del tecnico non c'è.
 func TestPaginaAggiornamentiGiornaleRisolto(t *testing.T) {
 	dati := t.TempDir()
 	risolto(t, dati)
-	if g := ultimaDelGiornale(dati); g.Operazione != "operazione senza nome" || g.Esito != "risolta a mano" || g.Problema != "" || g.Nessuna {
+	g := ultimaDelGiornale(dati)
+	if !g.RisoltaAMano || !g.Quando.Equal(oraGiornale.Add(time.Hour)) || g.Operazione != "aggiornamento" || g.Da != "1.4.0" ||
+		g.A != "1.5.0" || g.Problema != "" || g.Nessuna || strings.Contains(fmt.Sprintf("%+v", g), "controllato") {
 		t.Fatalf("%+v", g)
+	}
+}
+
+// Con il giornale di prima non leggibile dallo storico (tolto, illeggibile o un nome che non è di uno storico) il
+// nome dell'operazione non si inventa: solo quando l'ha risolto il tecnico.
+func TestPaginaAggiornamentiGiornaleRisoltoSenzaStorico(t *testing.T) {
+	for _, caso := range []string{"tolto", "illeggibile", "risolto anche lui", "risolto con un'operazione"} {
+		t.Run(caso, func(t *testing.T) {
+			dati := t.TempDir()
+			risolto(t, dati)
+			let := giornale.Leggi(dati)
+			storico := filepath.Join(dati, let.Reg.Risolta.Storico)
+			var err error
+			switch caso {
+			case "tolto":
+				err = os.Remove(storico)
+			case "illeggibile":
+				err = errors.Join(os.Remove(storico), os.WriteFile(storico, []byte(`{"formato":1,"oper`), 0o600))
+			case "risolto anche lui":
+				err = os.Remove(storico)
+				if err == nil {
+					err = os.Link(filepath.Join(dati, giornale.NomeGiornale), storico)
+				}
+			case "risolto con un'operazione":
+				// M31: una risoluzione che ha anche il nome di un'operazione (giornale.Leggi non la accetta: non deve
+				// dare il nome nemmeno se un giorno la accettasse).
+				err = errors.Join(os.Remove(storico), os.WriteFile(storico, []byte(`{"formato":1,"operazione":"aggiornamento",`+
+					`"da":"1.4.0","a":"1.5.0","risolta_a_mano":{"quando":"2026-12-17T21:30:00Z","storico":"giornale-storico-20261217-203000.json","stato_prima":"interrotta"}}`), 0o600))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := ultimaDelGiornale(dati)
+			if !g.RisoltaAMano || !g.Quando.Equal(oraGiornale.Add(time.Hour)) || g.Operazione != "" || g.Da != "" || g.A != "" ||
+				g.Problema != "" || g.Nessuna {
+				t.Fatalf("%+v", g)
+			}
+		})
 	}
 }
 

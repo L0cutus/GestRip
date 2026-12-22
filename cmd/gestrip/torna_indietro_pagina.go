@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,6 +25,9 @@ type anteprimaDiServe struct {
 	d     *db.DB
 	tempo time.Duration
 }
+
+// contaPerdite è tornaindietro.ContaPerdite; i test la sostituiscono per provare come la pagina legge i suoi errori.
+var contaPerdite = tornaindietro.ContaPerdite
 
 // nonHoToccatoNiente è la coda dei rifiuti della console, che sulla pagina non serve.
 const nonHoToccatoNiente = ". Non ho toccato niente"
@@ -60,10 +64,12 @@ func (s anteprimaDiServe) Anteprima(ctx context.Context) tornaindietro.Anteprima
 	cc, ferma := context.WithTimeout(ctx, s.tempo)
 	defer ferma()
 	copia := filepath.Join(dati, scambio.CartellaCopie, rif.id, scambio.NomeDatabase)
-	p, err := tornaindietro.ContaPerdite(cc, s.d.Lettura, copia)
+	p, err := contaPerdite(cc, s.d.Lettura, copia)
 	switch {
 	case err == nil:
 		ap.Perdite = p
+	case errors.Is(err, tornaindietro.ErrCopiaCambiata):
+		ap.Conteggi = tornaindietro.ConteggiCopiaCambiata
 	case cc.Err() != nil:
 		ap.Conteggi = tornaindietro.ConteggiScaduti
 	default:

@@ -68,6 +68,9 @@ type UltimaOperazione struct {
 	Da, A      string
 	Quando     time.Time
 	Esito      string
+	// RisoltaAMano: il giornale risolto a mano dal tecnico (slice 223); Quando è l'ora della risoluzione, Operazione
+	// (con Da e A) quella risolta se si sa, altrimenti vuota. Esito non serve.
+	RisoltaAMano bool
 }
 
 // SpazioAggiornamenti è lo spazio occupato dai resti degli aggiornamenti nella cartella dei dati.
@@ -165,6 +168,17 @@ func operazione(u UltimaOperazione, nessuna string) string {
 		return nessuna
 	}
 	var b strings.Builder
+	if u.RisoltaAMano {
+		b.WriteString("Risolta a mano dal tecnico il " + quando(u.Quando))
+		if u.Operazione != "" {
+			b.WriteString(" (era: " + u.Operazione)
+			if u.Da != "" || u.A != "" {
+				fmt.Fprintf(&b, " da %s a %s", u.Da, u.A)
+			}
+			b.WriteString(")")
+		}
+		return b.String()
+	}
 	b.WriteString(u.Operazione)
 	if u.Da != "" || u.A != "" {
 		fmt.Fprintf(&b, " da %s a %s", u.Da, u.A)

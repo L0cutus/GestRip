@@ -16,6 +16,9 @@ const (
 	ConteggiScaduti
 	// ConteggiNonRiusciti: la copia o il database non si sono letti.
 	ConteggiNonRiusciti
+	// ConteggiCopiaCambiata: la copia di prima è cambiata durante la lettura (ErrCopiaCambiata), i numeri non si
+	// mostrano.
+	ConteggiCopiaCambiata
 )
 
 // Anteprima è quello che la pagina «Torna alla versione di prima» mostra (slice 215a): gli stessi controlli di

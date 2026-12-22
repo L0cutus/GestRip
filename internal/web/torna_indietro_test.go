@@ -138,12 +138,14 @@ func TestPaginaTornaIndietroFuoriFinestra(t *testing.T) {
 	nonContiene(t, "pagina", r.corpo, `id="rollback-window-yes"`)
 }
 
-// Conteggi scaduti o non riusciti: la pagina lo dice e mostra il resto.
+// Conteggi scaduti, non riusciti o con la copia cambiata durante la lettura (slice 223): la pagina lo dice e mostra
+// il resto.
 func TestPaginaTornaIndietroConteggiMancanti(t *testing.T) {
 	for _, c := range []struct {
 		stato tornaindietro.Conteggi
 		id    string
-	}{{tornaindietro.ConteggiScaduti, `id="rollback-counts-timeout"`}, {tornaindietro.ConteggiNonRiusciti, `id="rollback-counts-failed"`}} {
+	}{{tornaindietro.ConteggiScaduti, `id="rollback-counts-timeout"`}, {tornaindietro.ConteggiNonRiusciti, `id="rollback-counts-failed"`},
+		{tornaindietro.ConteggiCopiaCambiata, `id="rollback-counts-changed"`}} {
 		ap := anteprimaPiena()
 		ap.Perdite, ap.Conteggi = tornaindietro.Perdite{}, c.stato
 		r := titolareDentro(t, facciaTornaIndietro(t, &tornaFinto{ap: ap})).vai("GET", rottaTornaIndietroProva, nil, nil)
@@ -152,6 +154,9 @@ func TestPaginaTornaIndietroConteggiMancanti(t *testing.T) {
 		}
 		contiene(t, c.id, r.corpo, c.id, `id="rollback-previous">1.4.0<`, `id="rollback-command"`, "rifare il login")
 		nonContiene(t, c.id, r.corpo, `id="rollback-events"`)
+		if c.stato == tornaindietro.ConteggiCopiaCambiata {
+			contiene(t, c.id, r.corpo, "cambiata durante la lettura")
+		}
 	}
 }
 

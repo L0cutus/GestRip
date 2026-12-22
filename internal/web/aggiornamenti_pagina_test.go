@@ -209,3 +209,21 @@ func TestPaginaAggiornamentiSenzaGruppi(t *testing.T) {
 	r := titolareDentro(t, facciaAggiornamenti(t, &paginaFinta{st: st})).vai("GET", rottaAggiornamentiProva, nil, nil)
 	contiene(t, "pagina", r.corpo, `id="updates-set-aside-none"`)
 }
+
+// Il giornale risolto a mano (slice 223): «Risolta a mano dal tecnico il …» con l'ora del negozio, e l'operazione di
+// prima se si sa; mai «operazione senza nome».
+func TestOperazioneRisoltaAMano(t *testing.T) {
+	q := time.Date(2026, 12, 17, 21, 30, 0, 0, time.UTC)
+	for _, c := range []struct {
+		u      UltimaOperazione
+		voluto string
+	}{
+		{UltimaOperazione{RisoltaAMano: true, Quando: q}, "Risolta a mano dal tecnico il 17/12/2026 alle 22:30"},
+		{UltimaOperazione{RisoltaAMano: true, Quando: q, Operazione: "aggiornamento", Da: "1.4.0", A: "1.5.0"},
+			"Risolta a mano dal tecnico il 17/12/2026 alle 22:30 (era: aggiornamento da 1.4.0 a 1.5.0)"},
+	} {
+		if g := operazione(c.u, "nessuna"); g != c.voluto {
+			t.Errorf("%q, voluto %q", g, c.voluto)
+		}
+	}
+}

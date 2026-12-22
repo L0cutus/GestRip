@@ -579,6 +579,23 @@ func Storico(dati string) ([]Registrazione, error) {
 	return regs, nil
 }
 
+// LeggiStorico legge un solo storico della cartella dei dati per nome (per esempio Risoluzione.Storico, per dire quale
+// operazione ha risolto il tecnico: slice 223). Il nome deve essere un nome di storico senza cartelle; un file che
+// manca, che non è un file normale o rovinato è un errore. Non scrive niente.
+func LeggiStorico(dati, nome string) (*Registrazione, error) {
+	if _, _, ok := nomeStorico(nome); !ok || filepath.Base(nome) != nome {
+		return nil, fmt.Errorf("giornale: %q non è il nome di uno storico", nome)
+	}
+	r, problema, err := leggiFile(filepath.Join(dati, nome))
+	if err != nil {
+		return nil, fmt.Errorf("giornale: storico %s: %w", nome, err)
+	}
+	if problema != "" {
+		return nil, fmt.Errorf("giornale: storico %s illeggibile: %s", nome, problema)
+	}
+	return r, nil
+}
+
 // nomeStorico legge un nome di storico: il timbro AAAAMMGG-hhmmss e il numero (1 senza suffisso).
 func nomeStorico(nome string) (string, int, bool) {
 	resto, ok := strings.CutPrefix(nome, prefissoStorico)

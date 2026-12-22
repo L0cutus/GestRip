@@ -55,3 +55,33 @@ func TestStorico(t *testing.T) {
 		t.Fatal("storico rovinato accettato")
 	}
 }
+
+// LeggiStorico (slice 223): legge un solo storico per nome (quello di Risoluzione.Storico); un nome che non è di uno
+// storico (anche con una cartella dentro), un file che manca o rovinato sono errori.
+func TestLeggiStorico(t *testing.T) {
+	dati := t.TempDir()
+	scriviGrezzo(t, dati, registrazioneJSON(t, inCorso))
+	l, err := Prendi(dati)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Rilascia() }()
+	r, err := Risolvi(l, clock.NuovoFinto(oraProva.Add(time.Hour)), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := LeggiStorico(dati, r.Storico)
+	if err != nil || s.Operazione != "aggiornamento" || s.Risolta != nil {
+		t.Fatalf("storico: %+v %v", s, err)
+	}
+	rovinato := "giornale-storico-20261217-200000.json"
+	if err := os.WriteFile(filepath.Join(dati, rovinato), []byte(`{"formato":1,"oper`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, nome := range []string{"", NomeGiornale, "../" + r.Storico, filepath.Join("x", r.Storico),
+		"giornale-storico-20261217-190000.json", rovinato} {
+		if s, err := LeggiStorico(dati, nome); err == nil {
+			t.Errorf("%q: %+v", nome, s)
+		}
+	}
+}

@@ -16,6 +16,7 @@ Riceve datiTornaIndietro. */}}
 <h2 id="rollback-loss-title">Cosa è stato scritto dopo l'aggiornamento</h2>
 {{if .Scaduti}}<p id="rollback-counts-timeout" class="sotto">I conteggi ci hanno messo troppo e si sono fermati, per non rallentare il programma. Riprova più tardi, magari a negozio chiuso.</p>
 {{else if .NonRiusciti}}<p id="rollback-counts-failed" class="sotto">I conteggi non sono riusciti: la copia di prima o il database non si leggono. Chiedi al tecnico.</p>
+{{else if .CopiaCambiata}}<p id="rollback-counts-changed" class="sotto">I conteggi non si mostrano: la copia di prima è cambiata durante la lettura e i numeri potrebbero non essere i suoi. Riprova fra poco; se succede ancora, chiedi al tecnico.</p>
 {{else}}<table class="backup-tabella">
 <thead><tr><th scope="col">Cosa</th><th scope="col">Adesso</th><th scope="col">Prima dell'aggiornamento</th><th scope="col">Differenza</th></tr></thead>
 <tbody>

@@ -7186,7 +7186,13 @@ messi da parte con una rinomina, mai cancellati.
   si conta: se manca, la nuova non migra e non parte, e il ritorno sono solo rinomine.
 - **Dopo la copia** root la controlla senza aprirla: `scambio-prima/<id>/gestrip.db` file normale dell'utente del
   servizio, nessun permesso per gruppo e altri (anche 0640 si rifiuta), non vuoto, nessun `-wal` o `-journal` accanto
-  (un collegamento lì ha il suo messaggio). Se no, «fallito-prima». Dispositivo, inode e dimensione della copia
+  (un collegamento lì ha il suo messaggio) e, dalla slice 223 (D-230, voce 49), l'intestazione **non in WAL**
+  (`copiaNonInWAL`: root legge solo i primi 20 byte con `O_NOFOLLOW|O_NONBLOCK`, dallo stesso dispositivo e inode, e
+  rifiuta se comincia come un database SQLite e il byte 18 o 19 vale 2, `scambio.IntestazioneInWAL`, la stessa
+  funzione di `controllaCopiaDiPrima` della console e della pagina della 215a: la copia nasce in journal DELETE, in WAL vuol
+  dire aperta da un programma dopo la copia, anche chiusa in modo ordinato senza `-wal` accanto; un file che non
+  comincia come SQLite non si giudica lì). Vale in tutti i chiamanti di `controllaCopiaIn`: dopo la copia, nei
+  ricontrolli del ritorno (`scambiaIlDatabase`) e nei controlli del torna-indietro della 214. Se no, «fallito-prima». Dispositivo, inode e dimensione della copia
   controllata si ricordano: il ritorno la rimette solo se è ancora la stessa, altrimenti «fallito» («non è più quella
   controllata»), database della nuova lasciato com'è.
 - **Ordine del ritorno** (`ritorno` in `internal/scambio/flusso.go`, `rimettiIlDatabase` in `ritorno_linux.go`):
@@ -7455,7 +7461,9 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   quell'id, con gli stessi Da e A (o l'esito di un tentativo pulito, sotto);
   `releases/<da>` è una cartella vera; la copia `scambio-prima/<id>/gestrip.db` passa i controlli della 212 (cartelle
   vere, file normale di chi lancia, nessun permesso per gruppo e altri, non vuota, niente `-wal`/`-journal` accanto,
-  nessun collegamento). Dopo aver preso i lucchetti (giornale, aggiornamento, backup) l'aggiornamento da disfare si
+  nessun collegamento; dalla slice 223 anche l'intestazione non in WAL, `copiaDiPrimaNonInWAL` con
+  `scambio.IntestazioneInWAL` come l'aiutante: anteprima, comando e pagina della 215a rifiutano prima di scrivere la
+  richiesta, «la copia del database di prima … è in modalità WAL…»). Dopo aver preso i lucchetti (giornale, aggiornamento, backup) l'aggiornamento da disfare si
   rilegge: se è cambiato, rifiuto.
 - **Ordine** (come aggiorna, D-220): backup verificato sulla chiavetta (stesso `backup.Giro` con verifica completa,
   passo 1); giornale `torna-indietro`, da = attuale, a = di prima, id nuovo = quello della richiesta, passi «backup a
@@ -7649,8 +7657,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   rifiuto dell'aiutante dopo «rientrato» non scrive niente in `stato.json` (l'eccezione di `serve` dipende da
   quell'esito): con una richiesta di riprova scritta a mano, che il comando non manda mai perché rifiuta prima, un
   comando in attesa arriverebbe al tetto dei 110 minuti; serve un rifiuto che il comando veda subito senza toccare
-  `stato.json`, per esempio in un file a parte. (Voce 49) `controllaCopiaIn` accetta una copia con l'intestazione in
-  WAL. (217) da provare sul vero: `fchown`/`fchmod` veri delle cartelle nuove e il controllo
+  `stato.json`, per esempio in un file a parte. (Voce 49, fatto nella slice 223) `controllaCopiaIn` rifiuta una copia
+  con l'intestazione in WAL. (217) da provare sul vero: `fchown`/`fchmod` veri delle cartelle nuove e il controllo
   «creata da root» di `creaCartella` con uid diversi (i test girano senza root, con un `chown` finto).
 - **Test**: `internal/scambio/torna_indietro_linux_test.go` (riuscito con `-wal`/`-shm`/`-journal` e media in
   sottocartelle con gli stessi inode, collegamenti simbolici e FIFO saltati e nel registro, archivio media identico;
@@ -7794,7 +7802,9 @@ un torna-indietro e scrivere in un database poi messo da parte (lista della 212)
 backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non cambiano.
 
 - **Guardia comune** `guardiaConsole` (`cmd/gestrip/guardia_console.go`), in quest'ordine: rifiuto di root (`errRoot`,
-  aggancio `uidEffettivo`); lucchetto del giornale **esclusivo** nella cartella di `-db` (`prendiLucchettoOperazioni`,
+  aggancio `uidEffettivo`); rifiuto di un `-db` il cui ultimo elemento è un collegamento simbolico (`dbNonCollegamento`,
+  slice 223, D-230, voce 51: `Lstat`; un collegamento nelle cartelle sopra passa, un `-db` che non c'è passa come
+  prima; «-db FILE è un collegamento simbolico: indica il file vero del database. Non ho fatto niente»); lucchetto del giornale **esclusivo** nella cartella di `-db` (`prendiLucchettoOperazioni`,
   come conferma-ripristino; una cartella che non c'è: niente lucchetto, e il comando si ferma poi sul database che
   manca); `giornale.Leggi`; rifiuto se il giornale ferma (`Stato.Fermo()`, la nozione di `serve` e della pulizia: in
   corso, interrotta, fallita senza ritorno, illeggibile) o se c'è `scambio/richiesta.json` nella cartella dei dati (o
@@ -7807,6 +7817,12 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
   tecnico per scegliere il backup da ripristinare; non apre il database). La guardia viene dopo i controlli che non
   toccano niente (segreti nell'ambiente, indirizzo del link, database esistente) e prima di aprire il database.
 - **Restano liberi:** `versione`, `verifica-pacchetto`, `giornale stato`, `verifica-modello`, `modelli`.
+- **`-db` collegamento (slice 223):** `dbNonCollegamento` anche in `conferma-ripristino` (dopo root, prima del
+  lucchetto) e in `giornale stato` e `giornale risolvi` (in `stato` prima di tutto: con un collegamento si leggerebbe o
+  sbloccherebbe il giornale della cartella sbagliata; in `risolvi` dopo il rifiuto di root, come nella guardia comune:
+  da root con un `-db` collegamento esce il rifiuto di root). `serve` non cambia: `db.Apri` (`privato`, OPS-12) rifiuta già
+  un database che è un collegamento («è un link, deve essere il file stesso»), e così il controllo del volume cifrato.
+  `restore` e `import` non prendono `-db` (cartella dei dati fissa).
 - **Ordine dei lucchetti:** prima il giornale, poi quello dei backup (come aggiorna), mai il contrario; il giornale si
   lascia per ultimo. Con tutti e due tenuti da altri il rifiuto è quello del giornale.
 - **Uscite:** 1 per tutti i rifiuti; 2 resta per l'uso sbagliato. Testi: root «questo comando non si lancia come root
@@ -7841,7 +7857,9 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
   lucchetto tenuto no; ordine dei lucchetti; aggiorna e pulizia «occupato» durante un backup a mano bloccato sulla
   verifica; backup e invito con un altro collegamento aperto sul database; proprietario nel messaggio di root
   (normale, root, cartella illeggibile, utente sconosciuto); lucchetto tenuto durante il lavoro di invito
-  (aggancio `inInvito`); rifiuti di esporta-dettati senza percorsi).
+  (aggancio `inInvito`); rifiuti di esporta-dettati senza percorsi); `cmd/gestrip/db_collegamento_linux_test.go` (slice
+  223: ogni comando con `-db` collegamento si rifiuta senza toccare né la cartella del collegamento né quella vera;
+  collegamento nelle cartelle sopra → passa; `-db` che non c'è → passa, cartella → passa, collegamento pendente → rifiuto; da root con un `-db` collegamento esce il rifiuto di root).
 
 ## Torna alla versione di prima: la pagina del titolare (slice 215a, D-228)
 
@@ -7866,6 +7884,15 @@ stare fuori da `serve` (un meccanismo solo per tutte e due).
   maggiore del `max(id)` della copia (così si vedono anche i cambi di stato). La copia si apre con
   `mode=ro&immutable=1`: con il solo `mode=ro` una copia con l'intestazione WAL senza `-wal` accanto fa nascere `-wal` e
   `-shm` (misurato; voce 49). Il database di adesso si legge dal collegamento in sola lettura di `serve`.
+- **Copia cambiata durante la lettura** (slice 223, D-230, voce 52, ripiego semplice): `ContaPerdite` fa `Lstat` della
+  copia prima di aprirla (se non è un file normale, per esempio un collegamento, `ErrCopiaCambiata` senza aprirla) e
+  dopo i conteggi, anche quando non sono riusciti (salvo il contesto scaduto); se dispositivo e inode (`os.SameFile`),
+  dimensione o ora di modifica sono diversi, niente numeri (`ErrCopiaCambiata` → `ConteggiCopiaCambiata`) e la pagina dice «I conteggi non si mostrano:
+  la copia di prima è cambiata durante la lettura…» (`id="rollback-counts-changed"`). L'apertura resta
+  `mode=ro&immutable=1`; niente `/proc/self/fd`. Agganci dei test `fraILstat` e, in cmd, `contaPerdite`. **Limite
+  rimasto:** il confronto non vede una scrittura sul posto che lascia uguali dimensione e ora di modifica (per esempio
+  `touch -r` dopo la scrittura, o una scrittura nello stesso secondo su un file system con l'ora al secondo). Una copia
+  con l'intestazione in WAL non arriva ai conteggi: la ferma prima `controllaCopiaDiPrima` (sezione 214).
 - **Tempo massimo** `TempoMassimoConteggi` = 5 s: i conteggi si fanno solo quando la pagina si apre, con un contesto che
   arriva a ogni query; se scade la pagina dice «conteggi scaduti» e mostra il resto.
 - **Sola lettura:** niente scritto sul disco o nel database, nessuna `richiesta.json`, nessuna riga d'audit (D-228 T6).
@@ -7906,7 +7933,10 @@ sezione «Aggiorna stanotte (slice 213b, D-229)».
      ogni controllo senza cambiare il resto; dopo un riavvio di `serve` «non ancora fatto da quando GestRip è partito»;
   5. versione nuova pronta (`Controllore.Pronto`), come il banner;
   6. ultima operazione del giornale (`giornale.Leggi`, che non crea niente: operazione, versioni, ora di fine o
-     d'inizio, stato in parole) e ultimo scambio di `stato.json` (`aggiorna.LeggiStato`: aggiornamento o
+     d'inizio, stato in parole; un giornale risolto a mano, dalla slice 223, dice «Risolta a mano dal tecnico il
+     <data e ora>» da `Risolta.Quando`, più «(era: <operazione> da X a Y)» se il giornale di prima conservato nello
+     storico si legge con `giornale.LeggiStorico`, ha un nome e non è a sua volta una risoluzione; mai la nota del
+     tecnico, mai «operazione senza nome») e ultimo scambio di `stato.json` (`aggiorna.LeggiStato`: aggiornamento o
      torna-indietro dal `riferimento`, versioni, ora, esito in parole);
   7. versioni tenute in `releases/` in una riga, con «(quella in uso)» accanto a `current`
      (`aggiorna.VersioniInstallate`: lo stesso riconoscimento della potatura, solo cartelle vere con il nome di una

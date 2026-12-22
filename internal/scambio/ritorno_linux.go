@@ -107,8 +107,8 @@ func (a *ambiente) apriCopia(dfd int, id string, u Utente) (int, error) {
 }
 
 // controllaCopiaIn: nella cartella della copia c'è gestrip.db, file normale dell'utente del servizio, senza permessi
-// per gruppo e altri (0600 o meno), non vuoto, e nessun -wal o -journal (la copia è un file solo, journal DELETE).
-// Dà dispositivo, inode e dimensione della copia.
+// per gruppo e altri (0600 o meno), non vuoto, nessun -wal o -journal (la copia è un file solo, journal DELETE) e
+// l'intestazione non in WAL (copiaNonInWAL). Dà dispositivo, inode e dimensione della copia.
 func (a *ambiente) controllaCopiaIn(cfd int, u Utente) (infoFile, error) {
 	c, err := a.fileDellUtente(cfd, NomeDatabase, u, 0o077)
 	if err != nil {
@@ -127,7 +127,40 @@ func (a *ambiente) controllaCopiaIn(cfd int, u Utente) (infoFile, error) {
 			return infoFile{}, pubblico("accanto alla copia del database c'è un " + s + ": la copia deve essere un file solo")
 		}
 	}
+	if err := a.copiaNonInWAL(cfd, c); err != nil {
+		return infoFile{}, err
+	}
 	return c, nil
+}
+
+// copiaNonInWAL rifiuta una copia con l'intestazione in WAL (slice 223, D-230): la copia per il ritorno nasce in
+// journal DELETE; se è in WAL qualcuno l'ha aperta come la apre serve dopo la copia (anche chiusa in modo ordinato,
+// senza -wal accanto) e non è più la copia di prima. Root legge solo i primi 20 byte, con O_NOFOLLOW e senza bloccarsi,
+// dallo stesso file controllato (dispositivo e inode); non apre mai SQLite. Un file che non comincia come un
+// database SQLite non si giudica qui.
+func (a *ambiente) copiaNonInWAL(cfd int, c infoFile) error {
+	fd, err := unix.Openat(cfd, NomeDatabase, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("copia del database: %w", err)
+	}
+	defer func() { _ = unix.Close(fd) }() // solo lettura
+	var st statoFile
+	if err := a.fstat(fd, &st); err != nil {
+		return fmt.Errorf("copia del database: %w", err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFREG || uint64(st.Dev) != c.dev || st.Ino != c.ino {
+		return pubblico("la copia del database è cambiata durante il controllo: la copia non si usa")
+	}
+	b := make([]byte, LunghezzaIntestazione)
+	n, err := unix.Pread(fd, b, 0)
+	if err != nil {
+		return fmt.Errorf("intestazione della copia del database: %w", err)
+	}
+	if IntestazioneInWAL(b[:n]) {
+		return pubblico("la copia del database è in modalità WAL: è stata aperta da un programma dopo la copia e non " +
+			"è più la copia di prima; la copia non si usa")
+	}
+	return nil
 }
 
 // copiaPrima fa fare la copia del database al binario vecchio, come utente del servizio, e la controlla da root.

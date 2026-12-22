@@ -84,6 +84,9 @@ func confermaRipristino(ctx context.Context, o opzioniConfermaRipristino, out io
 	if err := rifiutaRoot(); err != nil {
 		return err
 	}
+	if err := dbNonCollegamento(o.DB); err != nil {
+		return err
+	}
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
