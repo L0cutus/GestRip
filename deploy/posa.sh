@@ -130,6 +130,10 @@ if [[ -d $SORGENTE && ! -L $SORGENTE ]]; then
 elif [[ ! -f $SORGENTE || -L $SORGENTE ]]; then
 	rifiuta "$SORGENTE non è una cartella né un file"
 fi
+# Le unità stanno accanto a posa.sh (la cartella deploy/ intera): si guardano prima di cambiare qualunque cosa.
+for u in "${UNITA[@]}"; do
+	[[ -f $QUI/$u && ! -L $QUI/$u ]] || rifiuta "manca $u accanto a posa.sh ($QUI): copia la cartella deploy/ intera"
+done
 
 # 1. Utente del servizio: di sistema, senza login, gruppo principale suo; senza home (/nonexistent).
 if riga=$("$GETENT" passwd "$UTENTE"); then
@@ -275,7 +279,6 @@ fi
 ricarica=0
 attivo_prima=$("$SYSTEMCTL" is-active gestrip.service 2>/dev/null || true)
 for u in "${UNITA[@]}"; do
-	[[ -f $QUI/$u ]] || rifiuta "manca $u accanto a posa.sh ($QUI)"
 	metti_file "$SYSTEMD/$u" "$QUI/$u"
 	((SCRITTO == 0)) || ricarica=1
 	if ((SCRITTO)) && [[ $u == gestrip.service && $attivo_prima == active ]]; then

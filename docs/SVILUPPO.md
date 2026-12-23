@@ -8445,7 +8445,8 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
 - **Dubbi da provare sulla VM (225b):**
   - **volume cifrato:** `serve` non parte senza LUKS sotto `/var/lib/gestrip` (OPS-12) e la VM della 225 è senza
     cifratura. Deciso: un drop-in con `-senza-volume-cifrato` esiste solo nella ricetta della 225b (mai in `deploy/`,
-    mai in negozio), si toglie alla fine e si controlla che senza di lui il servizio rifiuti di partire;
+    mai in negozio), si toglie alla fine e si controlla che senza di lui il servizio rifiuti di partire. Superato: la
+    VM ha LUKS (vedi «Provato sulla VM»);
   - **stampa CUPS** con `ProtectSystem=strict` e `ProtectHome=yes`: `lp` e `lpstat` parlano con il socket di CUPS in
     `/run/cups` (un socket si apre anche in sola lettura) e non dovrebbero scrivere nella home (`/nonexistent`); da
     vedere con una stampante vera o finta;
@@ -8459,6 +8460,24 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   - il drop-in di logind al primo riavvio (tasti e coperchio ignorati) e i target del sonno mascherati
     (`systemctl suspend` rifiutato);
   - `runuser` presente su Ubuntu Server (pacchetto `util-linux`) e `useradd --system` con uid fra 100 e 999.
+- **Provato sulla VM (225b, 23/12):** Ubuntu Server 26.04.1 con `/` su LVM dentro LUKS sbloccato dal TPM.
+  - Posa con `--avvia`: utente di sistema `gestrip` (uid 985), cartelle e permessi come previsto. La seconda posa dice
+    «niente da fare».
+  - **Volume cifrato:** `serve` parte **senza** drop-in. Il controllo riconosce LVM dentro LUKS, quindi il drop-in W1
+    non è servito e non è mai stato scritto.
+  - Il servizio ascolta solo su 127.0.0.1. La pagina interna risponde 302 e `/privacy` risponde 200.
+  - `kill -9` del processo: riparte da solo in 31 s, con NRestarts=1.
+  - `systemctl suspend` è rifiutato («Access denied»), i target del sonno sono mascherati e il drop-in di logind è al
+    suo posto.
+  - Console da root: `gestrip backup -cartella …` è rifiutato con il testo che nomina `gestrip`; `giornale stato`
+    resta libero, come vuole la D-227.
+  - `runuser` c'è.
+  - Riavvio: la VM torna su in 28 s (avvio 9,2 s) senza domande sul disco, con le tre unità attive.
+  - Nessun errore delle protezioni nel journal. `systemd-analyze security`: 7.0 MEDIUM.
+  - **Non provati:** CUPS (non installato, e niente apt), la chiavetta (230) e llama-server (231).
+  - **Difetto trovato e corretto:** con il solo `posa.sh` copiato, senza le unità accanto, la posa si rifiutava solo
+    dopo aver creato utente, cartelle e versione. Ora le unità si guardano prima di cambiare qualunque cosa (test
+    `TestPosaSenzaUnità`).
 - **In lista:**
   - conflitto fra ripristino/import e la cartella `scambio/` che la posa crea dentro `/var/lib/gestrip` (un import o un
     ripristino che vogliono la cartella dei dati vuota o la ricreano): da guardare con la 226/228;

@@ -465,3 +465,28 @@ func TestDeploySenzaOpzioneDelVolume(t *testing.T) {
 		}
 	}
 }
+
+// Solo posa.sh, senza le unità accanto (provato sulla VM della 225b: la posa si fermava dopo aver creato utente,
+// cartelle e versione): il rifiuto arriva prima di cambiare qualunque cosa.
+func TestPosaSenzaUnità(t *testing.T) {
+	r, env := nuovaRadice(t)
+	sola := filepath.Join(t.TempDir(), "posa.sh")
+	b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "posa.sh"))
+	must(t, err)
+	must(t, os.WriteFile(sola, b, 0o755))
+	prima := fotoDellaRadice(t, r.radice)
+	cmd := exec.Command("bash", sola, r.versione)
+	cmd.Env = append(env, "POSA_UID=0")
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(string(out), "RIFIUTO: manca gestrip.service accanto a posa.sh") ||
+		!strings.Contains(string(out), "copia la cartella deploy/ intera") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(prima, dopo) {
+		t.Errorf("radice cambiata:\nprima %v\ndopo  %v", prima, dopo)
+	}
+	if strings.TrimSpace(r.leggi(t, "systemctl.log")) != "" {
+		t.Errorf("systemctl chiamato: %q", r.leggi(t, "systemctl.log"))
+	}
+}

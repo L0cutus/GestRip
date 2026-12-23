@@ -729,6 +729,8 @@ Le proposte di Stefano sull'interfaccia, decise per la v1 o da tenere per dopo.
   alla home con i filtri di prima; l'audit e «già avvisata» si salvano **prima** di lasciare la
   pagina. Senza JavaScript resta come oggi. Il motivo: tornando da WhatsApp ci si ritrova sulla scheda
   con il campo prezzo a fuoco e la tastiera aperta.
+- **WhatsApp automatico (Cloud API) resta v2, dopo il passaggio in negozio.** Il 23/12/2026 si è deciso di anticipare il
+  solo modulo `internal/whatsapp`, spento e scollegato, su un ramo a parte (D-238).
 - **Dopo la v1:** un lotto d'avviso aperto ieri con delle buste e mai inviato sparisce dalla lista «Lotti aperti oggi» e
   resta raggiungibile solo dal suo indirizzo (ORE-04): nella v1 resta così, come lo standalone (Stefano, 15/11/2026,
   slice 088). Un'idea: elencare anche i lotti non vuoti dei giorni prima, o avvisare quando ce n'è uno.
