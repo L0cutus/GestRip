@@ -126,7 +126,7 @@ func TestPaginaGaranziaFlask(t *testing.T) {
 		t.Fatal("id della revisione uguale al numero")
 	}
 	atteso := PaginaGaranzia{Codice: "V-2026-0002", NumeroRevisione: 2, DataVendita: "2026-09-05",
-		Descrizione: "Anello corretto", AcquirenteNome: "Acquirente Prova", MesiGaranzia: 24, GaranziaDal: "2026-09-05",
+		Descrizione: "Anello corretto", AcquirenteNome: "Acquirente P.", MesiGaranzia: 24, GaranziaDal: "2026-09-05",
 		GaranziaAl: "2028-09-05", StatoGaranzia: GaranziaValida, StatoVendita: StatoEmessa, VenditoreNome: "Negozio Prova",
 		VenditoreRagioneSociale: ptr("Negozio Prova S.r.l."), VenditoreIndirizzo: ptr("Via Inventata 1"), VenditoreCAP: ptr("00000"),
 		VenditoreCitta: ptr("Paese di Prova"), VenditoreProvincia: ptr("PR"), VenditoreEmail: ptr("negozio@example.test"),

@@ -77,7 +77,7 @@ func TestPaginaGaranzia(t *testing.T) {
 			t.Fatalf("revisione %d: %v", c.n, err)
 		}
 		atteso := PaginaGaranzia{Codice: "V-2026-0002", NumeroRevisione: c.n, Sostituita: c.sostituita, DataVendita: "2026-09-05",
-			Descrizione: c.descrizione, AcquirenteNome: "Acquirente Prova", MesiGaranzia: 24, GaranziaDal: "2026-09-05",
+			Descrizione: c.descrizione, AcquirenteNome: "Acquirente P.", MesiGaranzia: 24, GaranziaDal: "2026-09-05",
 			GaranziaAl: "2028-09-05", StatoGaranzia: GaranziaValida, StatoVendita: StatoEmessa, VenditoreNome: "Negozio Prova",
 			VenditoreRagioneSociale: ptr("Negozio Prova S.r.l."), VenditoreIndirizzo: ptr("Via Inventata 1"), VenditoreCAP: ptr("00000"),
 			VenditoreCitta: ptr("Paese di Prova"), VenditoreProvincia: ptr("PR"), VenditoreEmail: ptr("negozio@example.test"),

@@ -8373,6 +8373,35 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   - **Test:** `internal/disco/rinomina_linux_test.go`, `internal/backup/rinomina_disco_linux_test.go`,
     `internal/modelli/rinomina_ripiego_linux_test.go`.
 
+## Nome abbreviato sulla pagina della garanzia (slice 224, D-234)
+
+- **Cosa:** sulla pagina pubblica della garanzia (`/w/{token}`, `/w/{token}/current` e i vecchi QR `/g/`) il nome
+  dell'acquirente compare abbreviato: la prima parola intera, delle altre l'iniziale maiuscola col punto («Maria
+  Grazia De Luca» → «Maria G. D. L.»). È l'attuazione della D-168 decisa con la D-234.
+- **Dove:** `vendite.AbbreviaNome` (`internal/vendite/nome_pubblico.go`), applicata in `leggiProiezione`
+  (`internal/vendite/garanzia_pubblica.go`), da cui passano tutte le strade che riempiono `PaginaGaranzia`
+  (`PaginaGaranzia`, `VersioneCorrente`, `PaginaGaranziaFlask`): il nome intero non arriva mai alla faccia pubblica,
+  il web e il template (`#sale-public-buyer`) non cambiano.
+- **Regola:** il nome si normalizza in NFC (un accento staccato resta sulla sua lettera); spazi ai bordi tolti;
+  qualsiasi spazio (`unicode.IsSpace`, anche ripetuto, tab, a capo), «,», «;», «/» e i caratteri invisibili U+180E,
+  U+200B-U+200D, U+2060, U+FEFF (`separatoreNome`: un nome copiato da un marketplace non resta intero) separano le
+  parole; la prima parola resta esattamente com'è scritta (anche minuscola: «mario rossi» → «mario R.»); di ogni
+  parola che segue si prende la prima lettera (`unicode.IsLetter` ma non le lettere modificatrici Lm come l'apostrofo U+02BC, `inizialeNome`; anche dopo segni come «(» o l'apostrofo) in
+  maiuscolo; una parola senza lettere si salta. Trattino e apostrofo fanno parte della parola («Anna-Maria Rossi» →
+  «Anna-Maria R.», «Luca D'Angelo» → «Luca D.»). Una parola sola resta com'è; vuoto o soli spazi → "".
+- **Cosa non cambia:** scheda interna, elenco e ricerca, PDF col QR (documento di cortesia), stampe, cestino,
+  import, audit e database tengono il nome intero, così come è scritto.
+- **Differenza voluta con lo standalone**, che sulla pagina pubblica mostra il nome intero: nel banco HTTP
+  (`garanzia-pagina`, `garanzia-flask`) `visibile:sale-public-buyer` non si confronta più e sta in `atteso_go`
+  («Acquirente S.»).
+- **Manuale:** capitolo 13, campo del nome nella bozza (prima il nome, poi il cognome) e «Cosa vede l'acquirente».
+- **Test:** `internal/vendite/nome_pubblico_test.go` (tabella di `AbbreviaNome`; le tre strade della proiezione danno
+  il nome abbreviato, scheda interna e revisione del PDF il nome intero) e `TestPaginaGaranziaNomeAbbreviato` in
+  `internal/web/garanzia_pubblica_test.go` (l'HTML delle tre pagine non ha mai il nome intero).
+- **In lista:** l'etichetta o il placeholder del campo del nome nel modulo della vendita non dicono ancora «nome e
+  cognome» in quest'ordine; le vendite importate dal vecchio programma delle garanzie (vecchi QR `/g/`), se i nomi
+  erano scritti col cognome prima, mostrano il cognome intero (domanda a Stefano sull'ordine, dati veri).
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.

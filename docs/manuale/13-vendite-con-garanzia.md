@@ -75,6 +75,10 @@ Sotto il registro c'è sempre il modulo **«Nuova vendita»**; «Nuova bozza» i
 
 - **Obbligatori:** la data di vendita (c'è già quella di oggi), il canale (eBay, Vinted, Etsy, Subito, Sito, Altro),
   l'articolo e il nome dell'acquirente.
+- **Il nome dell'acquirente:** scrivi prima il nome e poi il cognome, perché sulla pagina della garanzia che
+  l'acquirente apre con il QR compare il nome con l'iniziale del cognome (per esempio «Mario R.»). Se scrivi prima il
+  cognome, sulla pagina si vede il cognome intero. Nella scheda, nel registro e sul documento di cortesia il nome resta
+  intero, così come l'hai scritto.
 - **La garanzia** è in mesi, da 0 a 120, ed è obbligatoria anche lei (vuota: «Campo obbligatorio.»): c'è già scritto
   24.
 - **Il prezzo** si scrive in euro: «150», «150,50» o «150.50». Niente simbolo dell'euro e niente punti delle migliaia:
@@ -372,14 +376,17 @@ all'indirizzo pubblico del negozio.
 
 ![La pagina della garanzia valida, sul telefono](img/13-garanzia-valida-telefono.png)
 
-*Figura 13.12 — La pagina della garanzia che si apre con il QR: la striscia verde, l'oggetto, le foto, le condizioni e i
-contatti del negozio. Negozio, acquirente e oggetto sono inventati.*
+*Figura 13.12 — La pagina della garanzia che si apre con il QR: la striscia verde, l'oggetto con il nome e l'iniziale del
+cognome dell'acquirente, le foto, le condizioni e i contatti del negozio. Negozio, acquirente e oggetto sono inventati.*
 
 Dall'alto in basso:
 
 - il **nome del negozio**, «Certificato di garanzia» e la riga «Documento V-AAAA-NNNN · acquisto del GG/MM/AAAA»;
 - la **striscia dello stato** (sotto);
-- **«Oggetto»**: la descrizione, il «Riferimento» (la matricola, se c'è), il nome dell'acquirente e i mesi di garanzia;
+- **«Oggetto»**: la descrizione, il «Riferimento» (la matricola, se c'è), l'acquirente e i mesi di garanzia.
+  Dell'acquirente compare **il nome e l'iniziale del cognome** (per esempio «Mario R.»): la prima parola che hai scritto
+  nel campo del nome resta intera, delle altre resta solo l'iniziale con il punto (le parole senza lettere, come un
+  numero, non compaiono);
 - **«Foto»**: le foto del documento, in una griglia; toccandone una si apre grande in un'altra scheda del browser;
 - **«Condizioni di garanzia»**;
 - **«Per assistenza contatta il venditore»**: il nome del negozio, la ragione sociale con la partita IVA, l'indirizzo, il

@@ -196,6 +196,7 @@ func leggiProiezione(riga *sql.Row, oggi string) (PaginaGaranzia, int64, int64, 
 		return PaginaGaranzia{}, 0, 0, err
 	}
 	g.Codice = CodiceDocumento(&anno, &numero)
+	g.AcquirenteNome = AbbreviaNome(g.AcquirenteNome) // D-168/D-234: mai il nome intero sulla faccia pubblica
 	g.Sostituita = g.NumeroRevisione < ultima
 	g.StatoGaranzia = statoGaranziaDi(g.StatoVendita, g.GaranziaAl, oggi)
 	return g, rev, vendita, nil

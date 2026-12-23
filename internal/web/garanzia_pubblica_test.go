@@ -14,6 +14,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/firmeflask"
 	"github.com/L0cutus/gestrip/internal/media"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
 	"github.com/L0cutus/gestrip/internal/stampe"
@@ -136,7 +137,7 @@ func TestPaginaGaranziaPubblica(t *testing.T) {
 <h2>Oggetto</h2>
 <div class="garanzia-riga"><span class="garanzia-etichetta">Descrizione</span> <span id="sale-public-item" class="garanzia-testo">Anello &lt;script&gt;alert(1)&lt;/script&gt;</span></div>
 <div class="garanzia-riga"><span class="garanzia-etichetta">Riferimento</span> <span id="sale-public-serial">SN-9</span></div>
-<div class="garanzia-riga"><span class="garanzia-etichetta">Acquirente</span> <span id="sale-public-buyer">Acquirente Inventato</span></div>
+<div class="garanzia-riga"><span class="garanzia-etichetta">Acquirente</span> <span id="sale-public-buyer">Acquirente I.</span></div>
 <div class="garanzia-riga"><span class="garanzia-etichetta">Garanzia</span> <span id="sale-public-months">18 mesi</span></div>
 </section>
 <section class="garanzia-riquadro">
@@ -157,6 +158,7 @@ Seconda riga &lt;b&gt;non&lt;/b&gt; grassetto.</p>
 </main>`)
 	nonContiene(t, "pagina", r.corpo, "INDIRIZZO PRIVATO", "privato@example.test", "TELEFONO PRIVATO", "FISCALE PRIVATO",
 		"CITTA PRIVATA", "99999", "NOTA PRIVATA", "9876", "987654", "Vinted", "CFNEGOZIOINVENTATO", "Paese di Prova", "<script>alert",
+		"Acquirente Inventato", "Inventato",
 		e.Token, "replaced-notice", "Versione sostituita", "/current", "public-photos", "/photos/")
 	tokenGaranziaMaiVisto(t, p, e.Token)
 	if !strings.Contains(p.reg.String(), `rotta="GET /w/{token}"`) {
@@ -371,5 +373,28 @@ func TestPaginaGaranziaSenzaVendite(t *testing.T) {
 	}
 	if !strings.Contains(reg.String(), "pagina della garanzia: vendite assenti") {
 		t.Errorf("registro:\n%s", reg.String())
+	}
+}
+
+// inventario: VEN-21, VEN-22, VEN-28
+// Il nome dell'acquirente sulla faccia pubblica è abbreviato (slice 224, D-168/D-234): la pagina del token, la versione
+// aggiornata e il vecchio QR del Flask mostrano «Maria G. D. L.» in #sale-public-buyer, e nessuna delle tre ha il nome
+// intero né le parole del cognome. Nome inventato.
+func TestPaginaGaranziaNomeAbbreviato(t *testing.T) {
+	p := facceGaranzia(t)
+	p.v.ConSegretoFlask(firmeflask.Nuovo(segretoFlaskGaranzia))
+	id, e := p.emessa(t, "buyer_display_name", "Maria Grazia De Luca")
+	eseguiSQL(t, p.d, `UPDATE vendite SET id_flask = 4712 WHERE id = ?`, id)
+	b := nuovoBrowser(t, p.pubblica)
+	b.ip = "203.0.113.64"
+	for _, c := range []struct{ nome, url string }{
+		{"pagina", "/w/" + e.Token}, {"corrente", "/w/" + e.Token + "/current"}, {"vecchio QR", qrFlask("4712")},
+	} {
+		r := b.vai("GET", c.url, nil, nil)
+		if r.codice != 200 {
+			t.Fatalf("%s: %d", c.nome, r.codice)
+		}
+		contiene(t, c.nome, r.corpo, `<span id="sale-public-buyer">Maria G. D. L.</span>`)
+		nonContiene(t, c.nome, r.corpo, "Maria Grazia De Luca", "Grazia", "De Luca", "Luca")
 	}
 }

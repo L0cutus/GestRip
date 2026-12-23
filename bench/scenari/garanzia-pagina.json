@@ -29,7 +29,6 @@
         "visibile:replaced-notice",
         "visibile:sale-public-item",
         "visibile:sale-public-serial",
-        "visibile:sale-public-buyer",
         "visibile:sale-public-months",
         "visibile:sale-public-terms",
         "visibile:sale-public-contact",
@@ -54,13 +53,15 @@
         "visibile:replaced-notice": "(assente)",
         "visibile:sale-public-item": "Orologio sintetico di prova",
         "visibile:sale-public-serial": "SINT-0001",
-        "visibile:sale-public-buyer": "Acquirente Sintetico",
         "visibile:sale-public-months": "12 mesi",
         "testo:Certificato di garanzia": "presente",
         "testo:acquirente@example.invalid": "assente",
         "testo:120,50": "assente",
         "testo:eBay": "assente",
         "testo:/current": "assente"
+      },
+      "atteso_go": {
+        "visibile:sale-public-buyer": "Acquirente S."
       }
     },
     {
