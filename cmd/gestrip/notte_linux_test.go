@@ -385,17 +385,20 @@ func TestNotteTogliNonRiuscito(t *testing.T) {
 // pulito», con il testo del tetto e non «context deadline exceeded»), così il SIGTERM di TimeoutStartSec non arriva
 // mai durante l'attesa dell'esito.
 func TestNotteTettoPrimaDellaRichiesta(t *testing.T) {
-	cambiaTetto(t, 20*time.Millisecond)
+	// Tetto largo (non 20 ms, come 7a70cde per TestNotteAttesaFuoriDalTetto): sotto carico di disco i controlli prima
+	// del backup (database, versione) consumavano tutto il tetto e l'errore arrivava prima del backup.
+	cambiaTetto(t, 2*time.Second)
 	for _, nome := range []string{"backup interrotto dal tetto", "backup finito dopo il tetto"} {
 		t.Run(nome, func(t *testing.T) {
 			p := nuovaProvaNotte(t)
 			// Un tempo massimo suo: se il tetto non si applica il backup finto non resta appeso fino al timeout dei
 			// test, ma si ferma dopo qualche secondo e il test cade.
-			nonApplicato := false
+			nonApplicato, chiamato := false, false
 			p.a.backup = func(ctx context.Context, _ *backup.Lucchetto, _ *db.DB, _ string, _ io.Writer) error {
+				chiamato = true
 				select {
 				case <-ctx.Done():
-				case <-time.After(5 * time.Second):
+				case <-time.After(10 * time.Second):
 					nonApplicato = true
 					return errors.New("tetto non applicato")
 				}
@@ -405,8 +408,11 @@ func TestNotteTettoPrimaDellaRichiesta(t *testing.T) {
 				return nil // finito, ma il tetto è passato: niente richiesta
 			}
 			out, err := p.notte()
+			if !chiamato {
+				t.Fatalf("il tetto è passato prima del backup: la prova non dice niente (%v)", err)
+			}
 			if nonApplicato {
-				t.Fatalf("il tetto non si è applicato in 5 s: %v", err)
+				t.Fatalf("il tetto non si è applicato in 10 s: %v", err)
 			}
 			if err == nil || codiceAggiorna(err) != uscitaNienteCambiato {
 				t.Fatalf("%v\n%s", err, out)
