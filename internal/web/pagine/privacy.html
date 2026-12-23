@@ -1,168 +1,72 @@
 {{define "privacy"}}{{template "testa" .}}{{with .Dati}}<link rel="stylesheet" href="{{asset "privacy.css"}}">
-{{/* privacy_html/show.html.heex dello standalone (go-baseline, CLI-54), testo compreso: l'intestazione
-del titolare dal profilo (PrivacyHTML: ragione sociale, poi nome, poi «Il negozio»; P.IVA, sede e contatti
-solo se ci sono), i paragrafi, la data di aggiornamento e il QR dell'indirizzo pubblico configurato. Il
-pulsante stampa con l'ascoltatore delegato di app.js (data-print-page), mai con un gestore in linea. */}}<main class="privacy">
+{{/* L'informativa approvata da Stefano (slice 176, D-235, C-94): le sezioni 1-8 della bozza parola per parola, con le
+quattro frasi sostitutive della C-94, senza i riquadri solo di OTTO, il paragrafo su WhatsApp Cloud API, la nota sul
+nome intero e le righe «Come leggerla». Dal profilo del negozio le due frasi della sezione 1 e l'email della sezione 8,
+già composte da portale_privacy.go (un campo vuoto accorcia la frase); dalle impostazioni i giorni del cestino e i
+mesi delle foto. Differenza voluta con lo standalone, che resta con il suo testo. Il pulsante stampa con l'ascoltatore
+delegato di app.js (data-print-page), mai con un gestore in linea. */}}<main class="privacy">
 <div id="informativa-print">
 <article class="privacy-card">
-<h1>Informativa Privacy</h1>
+<h1>Informativa sul trattamento dei dati personali dei clienti</h1>
 <button type="button" data-print-page class="no-print">
 🖨 Stampa per esporre in negozio
 </button>
+<p id="privacy-norma"><i>Ai sensi degli articoli 13 e 14 del Regolamento (UE) 2016/679 (GDPR).</i></p>
 
-<p id="privacy-titolare"><b>Titolare del trattamento:</b>
-{{.Titolare}}{{with .PartitaIVA}}<span> — Identificativo fiscale {{.}}</span>{{end}}<br>
-{{with .Sede}}<span>Sede: {{.}}<br></span>
-{{end}}{{with .Contatti}}<span>Contatti per l'esercizio dei diritti: {{.}}</span>
-{{end}}</p>
+<h2>1. Chi tratta i tuoi dati</h2>
+<p id="privacy-titolare">{{.FraseTitolare}}{{with .FraseContatti}} {{.}}{{end}}</p>
 
-<h2>
-Dati raccolti per la riparazione
-</h2>
-<p>
-Per gestire la pratica di riparazione il negozio registra il nome del cliente e,
-se fornito, il numero di telefono, la descrizione e le note sull'oggetto, le foto
-dell'oggetto e, alla consegna, la firma di ritiro. <b>Base giuridica:</b>
-esecuzione del contratto di riparazione (art. 6.1.b GDPR). I dati sono conservati
-per il tempo necessario alla gestione della pratica e per i termini previsti da
-obblighi fiscali e civilistici (art. 6.1.c GDPR).
-</p>
-<p>
-La firma di consegna resta con la scheda della riparazione. Le foto delle pratiche
-chiuse sono ridotte di dimensione e poi eliminate automaticamente dopo i periodi
-stabiliti dal negozio.
-</p>
+<h2>2. Dove stanno i dati</h2>
+<p>Il programma che usiamo per riparazioni e vendite (GestRip) funziona su un computer che sta nel nostro negozio, con il disco cifrato. Non usiamo un servizio esterno che conservi i tuoi dati al posto nostro.</p>
+<p>Le pagine che apri dal link o dal QR della ricevuta arrivano su internet attraverso Tailscale, un servizio di collegamento sicuro. Le pagine viaggiano cifrate fino al computer del negozio e Tailscale non può leggerne il contenuto; vede solo dati tecnici di collegamento, come l'indirizzo IP. Tailscale (società nordamericana, con rappresentante nell'Unione europea) agisce come nostro responsabile del trattamento in base a un accordo che prevede le clausole contrattuali standard approvate dalla Commissione europea per i trasferimenti fuori dall'Unione.</p>
+<p>Ogni notte facciamo una copia di sicurezza cifrata su una chiavetta che resta in negozio, e una copia dello stesso file, già cifrato prima di partire, su uno spazio di archiviazione in Germania (Hetzner Online GmbH). Chi custodisce la copia non può leggerla. Teniamo 7 copie giornaliere e 4 settimanali: un dato cancellato sparisce anche dalle copie in circa 5 settimane.</p>
 
-<h2>
-Pagina pubblica della riparazione
-</h2>
-<p>
-Il negozio consegna al cliente un collegamento riservato alla pagina della propria
-riparazione. La pagina mostra il numero della busta, lo stato, le date, la
-descrizione e le note pubbliche, i prezzi, il preventivo e le sole foto destinate
-al cliente; non mostra il nome né il telefono. Dalla pagina si può approvare o
-rifiutare il preventivo e, rifiutando, indicare un motivo, che viene salvato nella
-scheda della riparazione.
-</p>
-<p>
-Ogni visualizzazione di una foto e ogni scelta sul preventivo fatta dalla pagina
-sono annotate nel registro delle attività del negozio con la data e
-l'<b>indirizzo IP</b>, per sicurezza e per documentare la scelta. <b>Base giuridica:</b>
-legittimo interesse (art. 6.1.f GDPR).
-</p>
+<h2>3. Quali dati trattiamo e perché</h2>
+<p><b>Riparazioni e acquisto di oro usato.</b> Nome e telefono; descrizione dell'oggetto; note per te, note interne e note per l'artigiano; preventivo e prezzo; date e stato del lavoro; l'eventuale motivo per cui rifiuti il preventivo; le foto dell'oggetto (al salvataggio togliamo la posizione e i dati della fotocamera); la firma alla consegna, con la data e, se ritira un'altra persona, il suo nome; i messaggi che ci scambiamo sulla tua pagina, su Telegram o su WhatsApp. Servono a fare il lavoro, a tenerti informato e a provare che l'oggetto ti è stato riconsegnato.</p>
+<p><b>Vendite con garanzia.</b> Nome, indirizzo, email, telefono e codice fiscale dell'acquirente; canale di vendita; numero di serie e foto dell'oggetto. Servono a emettere il certificato di garanzia (non è un documento fiscale) e a gestire eventuali interventi in garanzia.</p>
+<p><b>La tua pagina.</b> Dal link o dal QR della ricevuta vedi lo stato del lavoro, le date, la descrizione, le note per te, il preventivo, il prezzo, le foto che abbiamo scelto di mostrarti e i messaggi. La pagina non mostra mai il tuo nome né il tuo telefono. Da lì puoi accettare o rifiutare il preventivo, scriverci e attivare o disattivare gli avvisi.</p>
+<p><b>La pagina della garanzia.</b> Chi ha il QR del certificato vede l'oggetto, il numero di serie, le foto e il nome dell'acquirente in forma abbreviata (nome e iniziale del cognome). Non vede prezzo, indirizzo, email né telefono.</p>
+<p><b>Artigiani e laboratori esterni.</b> Se il lavoro va a un artigiano, gli mandiamo un link con le foto che servono e la descrizione del lavoro, con le note scritte per te. Non riceve il tuo nome, il telefono, l'email né la firma.</p>
+<p><b>Promemoria interni.</b> Alcuni promemoria per il personale (lavori in ritardo, riepilogo del mattino) contengono il tuo nome e la descrizione del lavoro e arrivano solo alla chat o alla casella email del negozio.</p>
+<p><b>Dettatura delle schede.</b> A volte compiliamo la scheda a voce. Il riconoscimento della voce avviene sul computer del negozio, senza servizi esterni, e l'audio non viene conservato. Se scegliamo di raccogliere i testi dettati per migliorare il riconoscimento, li teniamo al massimo 12 mesi e, quando li esportiamo, nome, cognome e telefono vengono sostituiti da nomi di fantasia. Puoi chiederci di escludere i tuoi: li cancelliamo.</p>
+<p><b>Registro di emergenza.</b> Se la cassa non funziona, annotiamo gli incassi su un registro di emergenza che può contenere il tuo nome. Lo teniamo per gli obblighi fiscali, anche se la scheda della riparazione viene cancellata.</p>
+<p><b>Registro delle attività.</b> Il programma annota chi ha fatto cosa e quando. Per le azioni che fai dalle pagine pubbliche (risposta al preventivo, messaggi, attivazione degli avvisi, foto e garanzie viste, tentativi bloccati) annota anche l'indirizzo IP. Aprire la tua pagina senza foto non lascia traccia; quando si vedono le foto o la pagina della garanzia annotiamo che sono state viste e da quale indirizzo IP. Serve alla sicurezza e a ricostruire cosa è successo in caso di contestazione.</p>
 
-<h2>Vendite e garanzie</h2>
-<p>
-Per le vendite il negozio registra i dati dell'acquirente (nome, indirizzo, contatti e
-identificativo fiscale) per emettere il documento di garanzia e adempiere agli
-obblighi fiscali. La pagina pubblica della garanzia annota, come sopra, la data e
-l'indirizzo IP delle visualizzazioni.
-</p>
+<h2>4. Come ti avvisiamo</h2>
+<ul>
+<li><b>WhatsApp.</b> Per avvisarti, il personale apre WhatsApp sul telefono del negozio con il tuo numero e il messaggio già scritto, e lo invia. I messaggi passano da WhatsApp, del gruppo Meta, secondo la sua informativa.</li>
+<li><b>Email.</b> Solo se la chiedi dalla tua pagina e la confermi con il link che ti mandiamo (valido 48 ore). Ricevi un solo avviso, quando il lavoro è pronto, con il link per disattivarla.</li>
+<li><b>Telegram.</b> Solo se ti iscrivi dalla tua pagina e confermi nel nostro bot. Ricevi i cambi di stato e i nostri messaggi e puoi rispondere. Con /stop smetti, con /privacy ricevi il link a questa informativa. I messaggi passano da Telegram Messenger Inc., che li tratta come titolare autonomo secondo la propria informativa: per chi si è iscritto a Telegram dall'Unione europea i dati stanno in data center nei Paesi Bassi, e il rappresentante nell'Unione è EDPO (Bruxelles). Noi trattiamo solo quello che il bot riceve per avvisarti sulla riparazione.</li>
+<li>Non mandiamo SMS e non usiamo questi canali per pubblicità.</li>
+</ul>
+<p>Le email partono dalla casella di posta del negozio, attraverso il suo fornitore di posta.</p>
 
-<h2>Avvisi al cliente</h2>
-<p>
-Il negozio può avvisare il cliente al numero di telefono indicato, anche con
-WhatsApp: il messaggio viene aperto sul dispositivo dell'operatore e transita
-sull'infrastruttura di WhatsApp, secondo le condizioni di quel servizio.
-</p>
-<p id="privacy-email-notice">
-Dalla pagina della riparazione chi ha ricevuto il collegamento può chiedere un avviso
-via email, lasciando il proprio indirizzo e dando il consenso. L'indirizzo è salvato
-nella scheda della riparazione e riceve un'email con un collegamento di conferma,
-valido 48 ore, inviata dal servizio di posta configurato dal negozio; l'avviso è
-attivo solo dopo aver premuto «Conferma» nella pagina che il collegamento apre. Da
-quel momento l'avviso è una sola email, inviata quando la riparazione è pronta per il
-ritiro, con il collegamento alla sua pagina. Il
-consenso si revoca in qualsiasi momento con «Disattiva» nella pagina della riparazione
-oppure con il collegamento in fondo a ogni email: l'indirizzo viene cancellato dalla
-scheda e una nuova attivazione richiede una nuova conferma. La richiesta, la conferma e
-la revoca sono annotate nel registro delle attività del negozio con la data e
-l'<b>indirizzo IP</b>, senza l'indirizzo email; l'invio dell'avviso con la sola data.
-<b>Base giuridica:</b>
-consenso
-(art. 6.1.a GDPR).
-</p>
+<h2>5. Su quale base</h2>
+<ul>
+<li><b>Contratto</b> (art. 6.1.b): riparazione, vendita, preventivo, avvisi sul lavoro via WhatsApp dal telefono del negozio, pagina del cliente, link all'artigiano.</li>
+<li><b>Consenso</b> (art. 6.1.a): avvisi via email e Telegram, raccolta dei testi dettati. Puoi ritirarlo quando vuoi, senza conseguenze sul lavoro.</li>
+<li><b>Legittimo interesse</b> (art. 6.1.f): firma alla consegna, foto dell'oggetto, registro delle attività, cioè poter provare cosa abbiamo ricevuto e riconsegnato e tenere sicuro il sistema.</li>
+<li><b>Obbligo di legge</b> (art. 6.1.c): registro di emergenza e documenti fiscali.</li>
+</ul>
 
-<p id="privacy-telegram-notice">
-Dalla pagina della riparazione il cliente può attivare le notifiche Telegram con il
-pulsante «Attiva su Telegram», che apre la chat con il bot Telegram del negozio. Il
-negozio conserva il <b>chat ID Telegram</b>
-(un numero identificativo, non il numero di telefono né il nome), la riparazione a cui si
-riferisce, il consenso e le date di attivazione, di consenso e di disattivazione. Se il
-cliente risponde a una notifica con «Rispondi», il testo entra nei messaggi della
-riparazione come uno scritto dalla pagina e resta nella scheda anche dopo la
-disattivazione; gli altri messaggi scritti al bot non sono conservati. Il consenso si dà
-o si nega con i pulsanti della chat
-e riguarda i soli avvisi su quella riparazione, quando cambia stato o il negozio scrive
-un messaggio: niente pubblicità. Si revoca in qualsiasi momento scrivendo
-<code>/stop</code>
-al bot oppure con «Disattiva» nella pagina della riparazione, e le notifiche si spengono
-da sole quando la riparazione è consegnata, annullata o chiusa. I dati dell'iscrizione
-sono cancellati 90 giorni dopo la disattivazione, e il chat ID delle notifiche inviate,
-che serve a riconoscere le risposte, 90 giorni dopo l'invio; <code>/privacy</code>
-nella chat rimanda a questa informativa. L'attivazione e la disattivazione dalla pagina
-sono annotate nel registro delle attività del negozio con la data e l'<b>indirizzo IP</b>;
-il consenso e la revoca dal bot con la sola data; mai con il chat ID. I messaggi transitano sull'infrastruttura di
-Telegram (Telegram Messenger Inc.), secondo la <a href="https://telegram.org/privacy" target="_blank" rel="noopener">privacy policy di Telegram</a>. <b>Base giuridica:</b>
-consenso (art. 6.1.a GDPR).
-</p>
+<h2>6. Per quanto tempo</h2>
+<ul id="privacy-tempi">
+<li>Schede delle riparazioni, clienti, messaggi e vendite: finché non le eliminiamo. Le eliminazioni restano recuperabili per {{.GiorniCestino}} giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza in circa 5 settimane.</li>
+<li>Foto dei lavori chiusi: ridotte dopo {{.MesiRiduzione}} mesi, cancellate dopo {{.MesiElimina}} mesi.</li>
+<li>Firme di consegna, documenti e foto delle vendite: conservati come prova, finché la scheda esiste.</li>
+<li>Link della tua pagina: 90 giorni; se ti mandiamo un avviso dopo la scadenza, ricevi un link nuovo, valido altri 90 giorni. Link per l'artigiano: 90 giorni. Pagina della garanzia: fino a 24 mesi dopo la fine della garanzia.</li>
+<li>Iscrizioni a Telegram disattivate: cancellate dopo 90 giorni.</li>
+<li>Testi dettati raccolti: al massimo 12 mesi, o subito dopo l'esportazione.</li>
+<li>Registro delle attività: 5 anni.</li>
+<li>Se disattivi l'email, l'indirizzo sparisce dalla scheda ma resta nelle righe degli avvisi già inviati finché la scheda esiste.</li>
+</ul>
 
-<h2>
-Registrazione assistita (dettatura)
-</h2>
-<p id="privacy-dettatura">
-Per velocizzare la registrazione l'operatore può dettare i dati della pratica (nome,
-telefono, oggetto, lavoro, preventivo, consegna). La voce viene trasformata in testo da
-un programma di trascrizione (Whisper) che gira su un computer del titolare; il testo
-viene poi letto da un piccolo programma di intelligenza artificiale, anch'esso su un
-computer del titolare, che propone la compilazione dei campi; l'operatore controlla e
-corregge prima di salvare. L'audio non viene conservato; né la voce né il testo vengono
-inviati a servizi esterni o a fornitori di intelligenza artificiale. Il gestionale è
-ospitato su un server in Germania (UE). <b>Base giuridica:</b>
-esecuzione del contratto (art. 6.1.b GDPR).
-</p>
+<h2>7. Cookie</h2>
+<p>Le pagine del cliente usano solo cookie tecnici, nessuna statistica, nessuna profilazione, nessun contenuto caricato da altri siti. Un cookie di sicurezza per i moduli dura 30 giorni. Se la conversazione è aperta, la pagina può chiederti il permesso di mostrare notifiche del browser: sono generate dal tuo browser, senza servizi esterni.</p>
 
-<h2>Miglioramento della dettatura</h2>
-<p id="privacy-dettati">
-Se il titolare l'ha attivata, per le buste compilate con la dettatura si conservano il
-testo dettato e la proposta del programma, legati alla busta, per misurare gli errori e
-insegnare al programma a commetterne meno; la raccolta si ferma da sola ogni 500 buste.
-Prima di qualunque uso per l'addestramento nome, cognome e numeri di telefono vengono
-sostituiti con dati inventati, sul server del gestionale, in Germania; quello che non può essere
-sostituito con certezza (per esempio il nome di un'altra persona, quando il programma
-lo riconosce) viene scartato. Il testo originale è cancellato dopo l'uso e comunque
-entro 12 mesi, o subito se la busta viene cancellata; i testi così privati di nome,
-cognome e numeri di telefono sono
-conservati per gli addestramenti successivi finché servono, con verifica annuale. Il
-programma così migliorato può essere fornito ad altri negozi che usano lo stesso
-gestionale: è addestrato solo su questi testi o su testi inventati e non contiene i dati
-dei clienti. <b>Base giuridica:</b>
-legittimo interesse (art. 6.1.f GDPR). Opposizione in qualsiasi momento in negozio: i
-dettati vengono cancellati e le riparazioni future escluse (art. 21 GDPR).
-</p>
-
-<h2>I tuoi diritti</h2>
-<p>
-Puoi esercitare in qualsiasi momento i diritti previsti dagli artt. 15-22 GDPR:
-accesso, rettifica, cancellazione, limitazione, opposizione e portabilità dei
-dati, contattando il titolare
-{{if .Contatti}}<span>ai recapiti sopra indicati</span>{{else}}<span>direttamente in negozio</span>{{end}}.
-Alcuni dati, come i documenti fiscali e il registro delle operazioni in emergenza,
-possono essere conservati anche dopo la richiesta quando la legge lo impone, e le
-copie di sicurezza li contengono fino alla loro sostituzione.
-</p>
-<p>
-Hai inoltre diritto di proporre reclamo al
-<b>Garante per la protezione dei dati personali</b>
-(art. 77 GDPR) — <a href="https://www.garanteprivacy.it" target="_blank" rel="noopener">www.garanteprivacy.it</a>.
-</p>
-
-<h2>Cookie e tracciamento</h2>
-<p>
-La pagina pubblica della riparazione usa solo cookie tecnici di sessione: nessun
-cookie di profilazione, nessun analytics di terze parti e nessun contenuto caricato
-da servizi esterni.
-</p>
+<h2>8. I tuoi diritti</h2>
+<p id="privacy-diritti">Puoi chiederci accesso ai tuoi dati e una copia, correzione, cancellazione, limitazione; nei casi previsti puoi opporti al trattamento e chiedere la portabilità. Puoi ritirare i consensi in qualsiasi momento. {{with .Email}}Scrivici a {{.}}: ti rispondiamo{{else}}Ti rispondiamo{{end}} entro un mese e potremmo chiederti solo quanto serve a verificare che sei tu. Se dobbiamo conservare qualche dato (per esempio per obblighi fiscali), ti diciamo quale e perché.</p>
+<p>Puoi anche presentare reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it" target="_blank" rel="noopener">www.garanteprivacy.it</a>).</p>
 
 <p id="privacy-updated">
 Ultimo aggiornamento: {{.Aggiornata}}

@@ -306,15 +306,29 @@ telefono, con la voce del menu del browser «Aggiungi a schermata Home» (o «In
 
 ## L'informativa privacy
 
-L'**informativa privacy** è la pagina che spiega ai clienti quali dati il negozio raccoglie e perché. La apre il link
-«Informativa privacy» in fondo alla pagina del cliente e accanto alla casella del consenso all'avviso via email.
+L'**informativa privacy** è la pagina che spiega ai clienti quali dati il negozio raccoglie, perché, per quanto tempo e
+come esercitare i propri diritti. La apre il link «Informativa privacy» in fondo alla pagina del cliente e accanto alla
+casella del consenso all'avviso via email; il bot Telegram la manda con il comando /privacy.
 
-- In cima c'è il **titolare del trattamento**, preso dal profilo del negozio: la ragione sociale (o, se manca, il nome
-  del negozio), l'identificativo fiscale, la sede e i contatti, ciascuno solo se è scritto nel profilo.
-- Il pulsante **«🖨 Stampa per esporre in negozio»** stampa l'informativa su un foglio A4, con un QR in alto a destra
-  («Inquadra per l'informativa completa online») che apre la stessa pagina.
+La pagina si intitola «Informativa sul trattamento dei dati personali dei clienti» e ha otto sezioni: chi tratta i
+dati, dove stanno, quali dati e perché, come si avvisa il cliente, su quale base, per quanto tempo, cookie, diritti. Il
+testo è uguale per tutti i negozi; il programma ci mette da solo alcune parti:
 
-Il testo attuale dell'informativa viene dal programma di prima e sarà riscritto con un aggiornamento del programma.
+- **dal profilo del negozio** (sopra, «Profilo negozio»): nella prima sezione il titolare del trattamento (la ragione
+  sociale; se manca, il nome del negozio; se manca anche quello, «il negozio»), l'indirizzo con la città, la P.IVA,
+  l'email e il telefono; nell'ultima sezione l'email a cui scrivere. Un campo vuoto non lascia buchi: la frase si
+  accorcia (per esempio, senza email resta solo «chiamarci al …»; senza email né telefono la frase dei contatti non
+  c'è);
+- **dalle impostazioni**: i giorni in cui una busta eliminata resta recuperabile nel cestino e i mesi dopo cui le foto
+  dei lavori chiusi si riducono e si cancellano ([capitolo 12](12-cestino-e-conservazione-delle-foto.md)). Se li
+  cambi, l'informativa si aggiorna subito.
+
+In fondo c'è la data dell'ultimo aggiornamento del testo. Il pulsante **«🖨 Stampa per esporre in negozio»** stampa
+l'informativa su un foglio A4, con un QR in alto a destra («Inquadra per l'informativa completa online») che apre la
+stessa pagina.
+
+Prima di esporla, controlla che il profilo del negozio sia completo: ragione sociale, indirizzo, P.IVA, email e
+telefono sono i recapiti che il cliente userà per i suoi dati.
 
 ## Comandi da dare sul PC
 

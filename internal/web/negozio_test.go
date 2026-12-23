@@ -346,7 +346,7 @@ func TestNegozioSchedaELink(t *testing.T) {
 
 // inventario: ADM-02
 // Un salvataggio dalla pagina lo leggono subito gli altri: il nome della lista e dell'intestazione, l'informativa
-// pubblica (titolo, ragione sociale, P.IVA, sede, contatti). La ricevuta la prova il dominio (il PDF non si legge qui).
+// pubblica (titolo, ragione sociale, indirizzo, P.IVA, email e telefono; slice 176). La ricevuta la prova il dominio (il PDF non si legge qui).
 func TestNegozioSalvatoLoLeggonoGliAltri(t *testing.T) {
 	p := facceAnteprima(t, indirizzoPubblicoProva)
 	b := titolareDentro(t, p.interna)
@@ -359,8 +359,8 @@ func TestNegozioSalvatoLoLeggonoGliAltri(t *testing.T) {
 	contiene(t, "home", b.vai("GET", "/", nil, nil).corpo, `<h1 class="bottega-nome">Bottega dalla Pagina</h1>`)
 	pr := nuovoBrowser(t, p.pubblica).vai("GET", "/privacy", nil, nil)
 	contiene(t, "privacy", pr.corpo, "<title>Privacy — Bottega dalla Pagina · Laboratorio</title>",
-		"Bottega dalla Pagina S.r.l.<span> — Identificativo fiscale 01234567890</span>", "<span>Sede: Via Nuova 2, Paese Nuovo<br></span>",
-		"tel. 0423 999888 · email nuova@bottega.example")
+		"Il titolare del trattamento è Bottega dalla Pagina S.r.l., Via Nuova 2, Paese Nuovo, P.IVA 01234567890. Per qualunque domanda "+
+			"sui tuoi dati puoi scriverci a nuova@bottega.example o chiamarci al 0423 999888.")
 	nonContiene(t, "privacy", pr.corpo, "Bottega di Prova")
 }
 

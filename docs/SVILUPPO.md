@@ -8474,6 +8474,31 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   `scambio.CartellaDati`, `scambio.NomeDatabase`) e l'aiutante e `gestrip aggiorna` lo vogliono lì: la posa segue il
   codice e il piano è stato corretto.
 
+## Informativa privacy nel programma (slice 176, D-235, C-94)
+
+- **Cosa:** `/privacy` mostra il testo dell'informativa approvato da Stefano: le sezioni 1-8 della bozza
+  (`bozza-informativa-privacy-testo.html`, sha256 `776f1058af94…`) parola per parola, con le quattro frasi sostitutive
+  della C-94 (link della pagina, eliminazioni, traccia delle visite, link all'artigiano); senza i riquadri solo di OTTO,
+  il paragrafo su WhatsApp Cloud API, la nota sul nome intero (superata dalla 224) e le righe «Come leggerla». Il testo
+  resta fisso anche dove descrive fatti veri solo al passaggio in negozio (P2). Data di aggiornamento 2026-12-23
+  (`aggiornamentoPrivacy`). Gli apostrofi persi nella bozza («l indirizzo») sono rimessi.
+- **Dove:** `internal/web/portale_privacy.go` (`fraseTitolare`, `fraseContatti`, `privacy`) e
+  `internal/web/pagine/privacy.html`; stampa in `statici/privacy.css` (pulsante, A4 e QR come prima).
+- **Graffe:** titolare = ragione sociale, poi nome, poi «il negozio», minuscolo perché in mezzo alla frase (D-235;
+  `titolareDelTrattamento`, controller_name/1); spazi ai bordi tolti, un campo di soli spazi è vuoto;
+  indirizzo = indirizzo e città uniti da «, » (seat/1, senza CAP); P.IVA, email e telefono dal profilo; giorni del
+  cestino da `buste.GiorniCestino`, mesi delle foto da `buste.ConservazioneFoto` (valori veri, con le basi 30/12/24).
+- **P1:** un campo vuoto accorcia la frase: niente «P.IVA » vuota né virgole doppie; con la sola email o il solo
+  telefono resta un solo modo di contatto; senza nessuno dei due la frase dei contatti non c'è e la sezione 8 comincia
+  da «Ti rispondiamo»; una ragione sociale che finisce col punto non ne prende un secondo (`chiudiFrase`).
+- **Differenza voluta con lo standalone**, che resta col testo vecchio: banco HTTP `portale-privacy`, i campi del testo
+  non si confrontano più e le attese stanno in `atteso_go` (titoli, frasi della C-94, data, link al Garante); banco
+  browser `profilo-negozio`, `legge.privacy-titolare` in `solo_go`.
+- **Manuale:** capitolo 14, «L'informativa privacy» (nessuna figura della pagina).
+- **Test:** `internal/web/portale_privacy_test.go`: `TestPrivacyTestoCompleto` (tutto il testo con il profilo pieno e
+  impostazioni non di base), `TestPrivacyNumeriDiBase`, `TestPrivacyCampiAssenti` e `TestFrasiTitolareEContatti` (P1),
+  `TestPrivacyFrasiC94` (frasi nuove sì, vecchie no, niente OTTO né Cloud API, la data).
+
 ## Regole del repository pubblico
 
 - Nessun segreto, chiave o token, nemmeno di prova se sembra vero.

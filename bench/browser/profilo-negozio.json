@@ -53,7 +53,7 @@
         "salva.errore": "(nessuno)",
         "salva.campi": "{\"shop_name\":\"Bottega Banco 087 desktop\",\"subtitle\":\"Sottotitolo 087\",\"legal_name\":\"Banco 087 S.r.l.\",\"fiscal_id\":\"00000008701\",\"tax_code\":\"ZZZBNC80A01A000Z\",\"address\":\"Via Banco 87\",\"postal_code\":\"00087\",\"city\":\"Paese Banco\",\"province\":\"BX\",\"phone\":\"0423 000 087\",\"email\":\"banco087@example.test\",\"sales_email\":\"vendite087@example.test\",\"opening_hours\":\"Lun-Sab 9-19 (banco 087)\",\"instagram\":\"@banco087\",\"facebook\":\"banco087.fb\",\"website\":\"banco087.example.test\",\"warranty_terms\":\"Prima riga 087.\\n\\nSeconda riga 087.\"}",
         "legge.privacy-titolo": "Privacy — Bottega Banco 087 desktop · Laboratorio",
-        "legge.privacy-titolare": "Titolare del trattamento: Banco 087 S.r.l. — Identificativo fiscale 00000008701 Sede: Via Banco 87, Paese Banco Contatti per l'esercizio dei diritti: tel. 0423 000 087 · email banco087@example.test",
+        "legge.privacy-titolare": "Il titolare del trattamento è Banco 087 S.r.l., Via Banco 87, Paese Banco, P.IVA 00000008701. Per qualunque domanda sui tuoi dati puoi scriverci a banco087@example.test o chiamarci al 0423 000 087.",
         "legge.home-nome": "true",
         "ripristino.uguale": "true",
         "ripristino.nome": "Negozio",
@@ -83,7 +83,7 @@
         "salva.errore": "(nessuno)",
         "salva.campi": "{\"shop_name\":\"Bottega Banco 087 telefono\",\"subtitle\":\"Sottotitolo 087\",\"legal_name\":\"Banco 087 S.r.l.\",\"fiscal_id\":\"00000008701\",\"tax_code\":\"ZZZBNC80A01A000Z\",\"address\":\"Via Banco 87\",\"postal_code\":\"00087\",\"city\":\"Paese Banco\",\"province\":\"BX\",\"phone\":\"0423 000 087\",\"email\":\"banco087@example.test\",\"sales_email\":\"vendite087@example.test\",\"opening_hours\":\"Lun-Sab 9-19 (banco 087)\",\"instagram\":\"@banco087\",\"facebook\":\"banco087.fb\",\"website\":\"banco087.example.test\",\"warranty_terms\":\"Prima riga 087.\\n\\nSeconda riga 087.\"}",
         "legge.privacy-titolo": "Privacy — Bottega Banco 087 telefono · Laboratorio",
-        "legge.privacy-titolare": "Titolare del trattamento: Banco 087 S.r.l. — Identificativo fiscale 00000008701 Sede: Via Banco 87, Paese Banco Contatti per l'esercizio dei diritti: tel. 0423 000 087 · email banco087@example.test",
+        "legge.privacy-titolare": "Il titolare del trattamento è Banco 087 S.r.l., Via Banco 87, Paese Banco, P.IVA 00000008701. Per qualunque domanda sui tuoi dati puoi scriverci a banco087@example.test o chiamarci al 0423 000 087.",
         "legge.home-nome": "true",
         "ripristino.uguale": "true",
         "ripristino.nome": "Negozio",
@@ -91,5 +91,11 @@
         "ripristino.errore": "(nessuno)"
       }
     }
-  }
+  },
+  "solo_go": [
+    {
+      "campo": "legge.privacy-titolare",
+      "motivo": "D-235 (Stefano, C-94, slice 176): l'informativa del Go ha il testo nuovo approvato, con la frase del titolare composta dal profilo (ragione sociale, indirizzo, P.IVA, email e telefono); lo standalone resta con il testo vecchio («Titolare del trattamento: … — Identificativo fiscale …»). Per lo standalone il valore è solo una nota"
+    }
+  ]
 }

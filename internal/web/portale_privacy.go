@@ -22,10 +22,11 @@ import (
 //     credenziale del portale: non si legge (nessuna rotta usa {codice} o {resto}), e nel registro va
 //     solo il pattern della rotta, come per ogni rotta. Le pagine /m/ non contano nel limite ai
 //     tentativi (PublicAttempts.family/1 non le ha);
-//   - l'informativa privacy /privacy (CLI-54, PrivacyController e PrivacyHTML): l'intestazione del
-//     titolare dal profilo del negozio, i paragrafi dello standalone, la data di aggiornamento e il QR
-//     dell'indirizzo pubblico configurato (mai l'Host della richiesta), stampabile su un A4. Non scrive
-//     righe d'audit e non legge nessuna busta.
+//   - l'informativa privacy /privacy (CLI-54, PrivacyController e PrivacyHTML; dalla slice 176 il testo
+//     approvato da Stefano, D-235, C-94): le frasi del titolare e dei contatti dal profilo del negozio, i giorni
+//     del cestino e i mesi delle foto dalle impostazioni, la data di aggiornamento e il QR dell'indirizzo pubblico
+//     configurato (mai l'Host della richiesta), stampabile su un A4. Non scrive righe d'audit e non legge nessuna
+//     busta.
 
 // swPortaleRitirato è @service_worker di RetiredPortalController, byte per byte.
 const swPortaleRitirato = `self.addEventListener("install", () => self.skipWaiting());
@@ -39,8 +40,9 @@ self.addEventListener("activate", (event) => {
 });
 `
 
-// aggiornamentoPrivacy è @updated_on di PrivacyHTML.
-const aggiornamentoPrivacy = "2026-10-27"
+// aggiornamentoPrivacy è la data di pubblicazione del testo approvato (slice 176, D-235): differenza voluta con lo
+// standalone, che resta con il suo testo e la sua data.
+const aggiornamentoPrivacy = "2026-12-23"
 
 // registraPortaleEPrivacy registra sulla faccia pubblica il portale ritirato e l'informativa.
 func (f *facciaWeb) registraPortaleEPrivacy(mux *http.ServeMux) {
@@ -95,25 +97,84 @@ func serviWorkerPortale(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(swPortaleRitirato)) // se il client se n'è andato non c'è niente da fare
 }
 
-// datiPrivacy è quello che privacy.html riceve, già scritto come PrivacyHTML.
+// datiPrivacy è quello che privacy.html riceve: le frasi che dipendono dal profilo già composte (P1 della slice 176:
+// un campo vuoto accorcia la frase, niente etichette vuote né virgole doppie) e i numeri delle impostazioni.
 type datiPrivacy struct {
-	NomeNegozio string // per il titolo: «Privacy — <nome>»
-	Titolare    string // controller_name/1
-	PartitaIVA  string // fiscal_id/1, "" senza
-	Sede        string // seat/1, "" senza
-	Contatti    string // contacts/1, "" senza
-	Aggiornata  string // @updated_on
-	QR          template.URL
+	NomeNegozio   string // per il titolo: «Privacy — <nome>»
+	FraseTitolare string // sezione 1: «Il titolare del trattamento è …»
+	FraseContatti string // sezione 1: «Per qualunque domanda …», "" senza email né telefono
+	Email         string // sezione 8: «Scrivici a …», "" senza
+	GiorniCestino int64  // sezione 6: buste.GiorniCestino
+	MesiRiduzione int64  // sezione 6: buste.ConservazioneFoto, ComprimiDopo
+	MesiElimina   int64  // sezione 6: buste.ConservazioneFoto, EliminaDopo
+	Aggiornata    string
+	QR            template.URL
 }
 
 func (d datiPrivacy) titoloPagina() string { return "Privacy — " + d.NomeNegozio }
 
-// campoProfilo è field/2 di PrivacyHTML: un testo non vuoto, altrimenti assente.
+// campoProfilo è field/2 di PrivacyHTML, senza gli spazi ai bordi: un testo non vuoto, altrimenti assente (un campo di
+// soli spazi conta come vuoto).
 func campoProfilo(v *string) string {
 	if v == nil {
 		return ""
 	}
-	return *v
+	return strings.TrimSpace(*v)
+}
+
+// titolareDelTrattamento è controller_name/1: la ragione sociale, poi il nome del negozio, poi «il negozio»
+// (D-235: minuscolo, perché sta in mezzo alla frase).
+func titolareDelTrattamento(p buste.ProfiloNegozio) string {
+	nome := ""
+	if p.Presente {
+		nome = strings.TrimSpace(p.Nome)
+	}
+	for _, v := range []string{campoProfilo(p.RagioneSociale), nome} {
+		if v != "" {
+			return v
+		}
+	}
+	return "il negozio"
+}
+
+// chiudiFrase mette il punto finale, se il testo non finisce già con un punto (una ragione sociale «… S.r.l.»).
+func chiudiFrase(s string) string {
+	if strings.HasSuffix(s, ".") {
+		return s
+	}
+	return s + "."
+}
+
+// fraseTitolare è la prima frase della sezione 1: «Il titolare del trattamento è {ragione sociale}, {indirizzo},
+// P.IVA {partita IVA}.», con i soli pezzi scritti nel profilo. L'indirizzo è seat/1 di PrivacyHTML: indirizzo e
+// città, uniti da «, ».
+func fraseTitolare(p buste.ProfiloNegozio) string {
+	pezzi := []string{titolareDelTrattamento(p)}
+	for _, v := range []string{campoProfilo(p.Indirizzo), campoProfilo(p.Citta)} {
+		if v != "" {
+			pezzi = append(pezzi, v)
+		}
+	}
+	if v := campoProfilo(p.PartitaIVA); v != "" {
+		pezzi = append(pezzi, "P.IVA "+v)
+	}
+	return chiudiFrase("Il titolare del trattamento è " + strings.Join(pezzi, ", "))
+}
+
+// fraseContatti è la seconda frase della sezione 1: «Per qualunque domanda sui tuoi dati puoi scriverci a {email} o
+// chiamarci al {telefono}.», con la sola email o il solo telefono se l'altro manca; "" senza nessuno dei due.
+func fraseContatti(p buste.ProfiloNegozio) string {
+	var modi []string
+	if v := campoProfilo(p.Email); v != "" {
+		modi = append(modi, "scriverci a "+v)
+	}
+	if v := campoProfilo(p.Telefono); v != "" {
+		modi = append(modi, "chiamarci al "+v)
+	}
+	if len(modi) == 0 {
+		return ""
+	}
+	return chiudiFrase("Per qualunque domanda sui tuoi dati puoi " + strings.Join(modi, " o "))
 }
 
 // privacy è GET /privacy (show/2).
@@ -124,35 +185,28 @@ func (f *facciaWeb) privacy(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
-	d := datiPrivacy{NomeNegozio: nomeDelNegozio(p), Aggiornata: aggiornamentoPrivacy}
-	nome := ""
-	if p.Presente {
-		nome = p.Nome
+	giorni, err := f.buste.GiorniCestino(r.Context())
+	if err != nil {
+		f.registro.Error("giorni del cestino non letti")
+		Errore(w, r)
+		return
 	}
-	// controller_name/1: la ragione sociale, poi il nome del negozio, poi «Il negozio».
-	d.Titolare = "Il negozio"
-	for _, v := range []string{campoProfilo(p.RagioneSociale), nome} {
-		if v != "" {
-			d.Titolare = v
-			break
-		}
+	foto, err := f.buste.ConservazioneFoto(r.Context())
+	if err != nil {
+		f.registro.Error("conservazione delle foto non letta")
+		Errore(w, r)
+		return
 	}
-	d.PartitaIVA = campoProfilo(p.PartitaIVA)
-	var sede []string // seat/1: indirizzo, poi città, unite da «, »
-	for _, v := range []string{campoProfilo(p.Indirizzo), campoProfilo(p.Citta)} {
-		if v != "" {
-			sede = append(sede, v)
-		}
+	d := datiPrivacy{
+		NomeNegozio:   nomeDelNegozio(p),
+		FraseTitolare: fraseTitolare(p),
+		FraseContatti: fraseContatti(p),
+		Email:         campoProfilo(p.Email),
+		GiorniCestino: giorni,
+		MesiRiduzione: foto.ComprimiDopo,
+		MesiElimina:   foto.EliminaDopo,
+		Aggiornata:    aggiornamentoPrivacy,
 	}
-	d.Sede = strings.Join(sede, ", ")
-	var contatti []string // contacts/1: «tel. …» e «email …», uniti da « · »
-	if v := campoProfilo(p.Telefono); v != "" {
-		contatti = append(contatti, "tel. "+v)
-	}
-	if v := campoProfilo(p.Email); v != "" {
-		contatti = append(contatti, "email "+v)
-	}
-	d.Contatti = strings.Join(contatti, " · ")
 	// qr_src/0: il QR dell'indirizzo pubblico configurato, mai l'Host della richiesta; senza indirizzo
 	// configurato non c'è (lo standalone ha sempre Endpoint.url/0).
 	if f.pubblico != "" {

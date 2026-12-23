@@ -17,13 +17,15 @@
   #informativa-print h2 { font-size: 9.5pt; margin: 4pt 0 1pt; }
   #informativa-print p { margin: 0 0 2pt; }
   #informativa-print #privacy-updated { margin-top: 4pt; padding-top: 2pt; }
-  /* Il QR è fuori dal flusso in alto a destra: l'intestazione gli resta lontana. */
-  #informativa-print #privacy-titolare { margin: 6pt 100px 4pt 0; }
-  /* La sua didascalia scende sotto l'intestazione: anche il primo titolo e il suo paragrafo restano lontani. */
-  #informativa-print #privacy-titolare ~ h2:first-of-type,
-  #informativa-print #privacy-titolare ~ h2:first-of-type + p { margin-right: 100px; }
+  #informativa-print ul { margin: 0 0 2pt; padding-left: 12pt; }
+  /* Il QR è fuori dal flusso in alto a destra, con la sua didascalia: il riferimento al GDPR, il primo titolo e la
+     frase del titolare (slice 176) gli restano lontani. */
+  #informativa-print #privacy-norma,
+  #informativa-print #privacy-norma + h2,
+  #informativa-print #privacy-titolare { margin-right: 100px; }
   .no-print { display: none !important; }
-  /* QR fuori dal flusso, in alto a destra: non può mai spingere l'informativa su un secondo foglio. */
+  /* QR fuori dal flusso, in alto a destra, per non allungare l'informativa. Obiettivo un foglio A4: con il testo della
+     slice 176 un PDF di Chrome headless va su 2 fogli; da verificare con una stampa vera (in lista). */
   .solo-print { display: block !important; position: absolute; top: 0; right: 0;
                 width: 96px; margin: 0; text-align: center; }
   .solo-print img { width: 84px !important; height: 84px !important; }

@@ -75,12 +75,12 @@ Da decidere anche: «stasera»/«domani sera» e «Quando si può fare» dipendo
   si contano le righe, e non si prepara prima;
 - il messaggio «GestRip non parte: …» del giornale fermo e i comandi della console: non sono pagine.
 
-## Informativa privacy (slice 065) *(testo da riscrivere, D-168, slice 176)*
+## Informativa privacy (slice 065) *(fatta: testo nuovo con la slice 176, D-235)*
 
 - Informativa privacy (065): il link «Informativa privacy» in fondo alla pagina del cliente apre
   l'informativa con i dati del negozio (ragione sociale, P.IVA, sede e contatti presi dalle impostazioni
   del negozio, solo quelli scritti). «🖨 Stampa per esporre in negozio» la stampa su un foglio A4 con il
-  QR che porta alla pagina *(passata nel capitolo 14 con la slice 177; resta il testo da riscrivere, D-168, slice 176)*.
+  QR che porta alla pagina *(passata nel capitolo 14 con la slice 177; testo nuovo con la slice 176, D-235; resta da provare la stampa su un solo foglio A4)*.
 
 ## Cestino e conservazione: figure mancanti (slice 146) *(capitolo 12)*
 
