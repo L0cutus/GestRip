@@ -101,13 +101,15 @@ var errUsoAggiorna = errors.New("uso: gestrip aggiorna CARTELLA   (la cartella d
 	"comincia con «-» scrivi ./-NOME)")
 
 // errRoot: un comando che scrive nella cartella dei dati (database, secrets, giornale delle operazioni, lucchetti)
-// lanciato da root (D-214, D-220 G, D-227). Il nome dell'utente del servizio non è ancora deciso (T5.4): qui il
-// segnaposto; i comandi della console (guardiaConsole) danno lo stesso testo con il proprietario vero della cartella
-// dei dati, se non è root.
-var errRoot = errors.New(testoRoot(segnapostoUtente))
+// lanciato da root (D-214, D-220 G, D-227). Qui il nome dell'utente del servizio dell'installazione (utenteDelServizio);
+// i comandi della console (guardiaConsole) danno lo stesso testo con il proprietario vero della cartella dei dati, se
+// non è root.
+var errRoot = errors.New(testoRoot(utenteDelServizio))
 
-// segnapostoUtente sta al posto del nome dell'utente del servizio quando non si sa.
-const segnapostoUtente = "<utente del servizio>"
+// utenteDelServizio è il nome dell'utente del servizio che crea l'installazione (decisione C della T5.4, slice 225a:
+// deploy/posa.sh, User= di gestrip.service e gestrip-notte.service; lo controlla un test). Il messaggio di root lo usa
+// quando il proprietario vero della cartella dei dati non si sa.
+const utenteDelServizio = "gestrip"
 
 // testoRoot è il testo del rifiuto di root con utente nel comando da dare.
 func testoRoot(utente string) string {

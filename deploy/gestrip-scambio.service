@@ -1,5 +1,5 @@
 # gestrip-scambio.service (slice 211b, D-214): l'aiutante root che verifica, installa e scambia una versione nuova.
-# Lo avvia gestrip-scambio.path. Non installato da questa slice: lo installa la T5.4. Motivi riga per riga in
+# Lo avvia gestrip-scambio.path. Dalla slice 225a lo installa deploy/posa.sh. Motivi riga per riga in
 # deploy/README.md.
 [Unit]
 Description=GestRip: aiutante root dello scambio di versione

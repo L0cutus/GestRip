@@ -8,7 +8,7 @@ titolare, cosa fare quando qualcosa non va e come si ripristinano i dati, passo 
 **Solo il titolare** vede la pagina Impostazioni → «Backup», il riquadro rosso dei backup e la pagina della
 conferma del ripristino. I comandi scritti nei riquadri grigi (per esempio `gestrip backup`) si lanciano dalla
 **console** del PC (la finestra dove si scrivono i comandi): li lancia chi gestisce l'installazione, con l'utente
-del servizio (il nome lo sceglie l'installazione), mai come root (vedi «Quando i comandi si rifiutano», più sotto).
+del servizio, `gestrip` (`sudo -u gestrip gestrip …`), mai come root (vedi «Quando i comandi si rifiutano», più sotto).
 Il personale non deve fare niente: il backup gira mentre il negozio lavora.
 
 Le schermate sono prese con dati inventati, su un PC di prova senza chiavetta. Il server della copia fuori sede

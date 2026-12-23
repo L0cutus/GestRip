@@ -492,7 +492,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "reset-link, primo-titolare, invito, esporta-dettati, chiave-backup, backup, chiave-sftp, backup-remoto e prova-backup")
-	fmt.Fprintln(os.Stderr, "si lanciano come utente del servizio (sudo -u <utente del servizio> gestrip …, mai da root) e non partono durante")
+	fmt.Fprintln(os.Stderr, "si lanciano come utente del servizio (sudo -u gestrip gestrip …, mai da root) e non partono durante")
 	fmt.Fprintln(os.Stderr, "un'altra operazione (aggiornamento, ritorno, ripristino…), con il giornale delle operazioni fermo o con una richiesta")
 	fmt.Fprintln(os.Stderr, "di scambio (gestrip giornale stato); verifica-backup parte anche con il giornale fermo.")
 	os.Exit(2)

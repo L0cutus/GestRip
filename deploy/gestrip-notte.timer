@@ -1,6 +1,6 @@
 # gestrip-notte.timer (slice 213b, D-229): alle 23:00 avvia gestrip-notte.service, che installa l'aggiornamento
-# prenotato dal titolare con «Aggiorna stanotte» (senza prenotazione non fa niente). Non installato da questa slice: lo
-# installa e lo abilita la T5.4. Motivi riga per riga in deploy/README.md.
+# prenotato dal titolare con «Aggiorna stanotte» (senza prenotazione non fa niente). Dalla slice 225a lo
+# installa e lo abilita deploy/posa.sh. Motivi riga per riga in deploy/README.md.
 [Unit]
 Description=GestRip: aggiornamento prenotato, alle 23:00
 

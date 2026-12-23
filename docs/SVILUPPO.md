@@ -7162,7 +7162,8 @@ voce OPS-22 in parte (la prova vera è della 217).
 - **Root rifiutato** (giornale e lucchetto sono dell'utente del servizio): `aggiorna`, `giornale risolvi`, `restore`,
   `conferma-ripristino`, `import` («questo comando non si lancia come root (né con sudo)…»); dalla slice console
   (D-227) anche i comandi della console che scrivono nella cartella dei dati e `verifica-backup`, e il messaggio dice
-  come lanciarli: `sudo -u <utente del servizio> gestrip …`. `giornale stato` resta libero (sola lettura).
+  come lanciarli: `sudo -u gestrip gestrip …` (fino alla 225a c'era il segnaposto `<utente del servizio>`). `giornale
+  stato` resta libero (sola lettura).
 - **Messaggi** principali: «adesso non si aggiorna: il negozio è aperto (martedì 06:30–21:00): si aggiorna dalle 21:00
   alle 06:30 nei giorni di apertura, a qualsiasi ora nei giorni di chiusura. Non ho toccato niente»; «la chiavetta dei
   backup non è configurata …»; «pacchetto rifiutato: …»; «Richiesta di scambio scritta … Aspetto il suo esito, al più
@@ -7847,8 +7848,9 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
   gestrip …), così database, secrets, giornale delle operazioni e lucchetti restano suoi», dove NOME è il
   **proprietario vero della cartella dei dati** (`Lstat` → uid → `user.LookupId`; agganci `proprietarioDi` e
   `cercaUtente`) se non è root; se è root, se la cartella non si legge o l'utente non si trova, il segnaposto
-  `<utente del servizio>` (il nome non è ancora deciso: T5.4). Gli altri comandi che rifiutano root (restore, import,
-  aggiorna…) danno sempre il segnaposto (`errRoot`). Root si rifiuta **prima** di creare il file del lucchetto;
+  `<utente del servizio>`; **dalla slice 225a** (decisione C della T5.4) al suo posto c'è il nome dell'utente del
+  servizio dell'installazione, `gestrip` (`utenteDelServizio` in `cmd/gestrip/aggiorna.go`). Gli altri comandi che
+  rifiutano root (restore, import, aggiorna…) danno sempre quel nome (`errRoot`). Root si rifiuta **prima** di creare il file del lucchetto;
   occupato «un'altra operazione sul programma (aggiornamento,
   ritorno, torna-indietro, ripristino, import, risoluzione del giornale, pulizia dei resti o un comando della console
   come backup o invito) è in corso adesso: riprova quando ha finito (lucchetto delle operazioni in …): non ho fatto
@@ -7865,7 +7867,7 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
 - **Fuori:** backup notturno nella finestra d'installazione; azioni dalle pagine web; `serve` lanciato da root;
   `modelli` e `verifica-modello -candidato`; controllo della copia isolata (resta quello della 130); prova vera (217).
 - **In lista (T5.4):** l'installer e il tecnico non lanciano mai questi comandi da root, compreso `primo-titolare`
-  all'installazione: `sudo -u <utente del servizio> gestrip …`, con il nome dell'utente del servizio deciso nella T5.4.
+  all'installazione: `sudo -u gestrip gestrip …` (nome deciso nella 225a).
 - **Test:** `cmd/gestrip/console_linux_test.go` (per ognuno dei nove comandi: root, lucchetto occupato, giornale in
   corso, interrotto, fallito senza ritorno, illeggibile, richiesta presente → errore, uscita vuota, cartella dei dati e
   destinazioni identiche byte per byte, lucchetto di nuovo libero, con root nessun file del lucchetto creato (cade se
@@ -8401,6 +8403,76 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
 - **In lista:** l'etichetta o il placeholder del campo del nome nel modulo della vendita non dicono ancora «nome e
   cognome» in quest'ordine; le vendite importate dal vecchio programma delle garanzie (vecchi QR `/g/`), se i nomi
   erano scritti col cognome prima, mostrano il cognome intero (domanda a Stefano sull'ordine, dati veri).
+
+## Posa su Ubuntu già installato (slice 225a, D-236)
+
+- **Cosa:** la prima parte della 225 della T5.4 (il piano della tappa sta fuori dal repo): l'unità `deploy/gestrip.service` e lo script `deploy/posa.sh`, che posa GestRip su un Ubuntu già installato a
+  mano. L'utente del servizio si chiama **`gestrip`** (decisione C): il segnaposto `<utente del servizio>` dei messaggi
+  di root (`errRoot`, `utenteDeiDati`) e del manuale diventa `gestrip` (`utenteDelServizio` in `cmd/gestrip/aggiorna.go`).
+  Sospensione spenta (domanda B).
+- **Dove:** `deploy/gestrip.service`, `deploy/posa.sh` (motivi riga per riga e comportamento in `deploy/README.md`,
+  sezioni «gestrip.service» e «posa.sh»); test `cmd/gestrip/posa_deploy_test.go` (righe dell'unità, tempi, nomi di
+  `posa.sh` uguali alle costanti) e `cmd/gestrip/posa_linux_test.go` (posa in una radice finta).
+- **Regole:**
+  - `gestrip.service`: `User=gestrip`, `ExecStart=/opt/gestrip/current/bin/gestrip serve` senza argomenti (i valori
+    predefiniti di `serve` sono quelli del negozio), `Type=exec`, `MemoryMax=5G`, `MemorySwapMax=0`,
+    `OOMPolicy=continue` (D-206), `Restart=on-failure` ogni 30 secondi con un tetto di avvii (20 in 5 minuti) che il
+    giro dei riavvii più i due avvii dell'aiutante non raggiunge mai: altrimenti lo `start` della vecchia nel ritorno
+    automatico verrebbe rifiutato. `TimeoutStartSec=10min` sotto `scambio.TempoAvvio` (15 minuti),
+    `TimeoutStopSec=2min` sotto `scambio.TempoSystemctl` (3 minuti). `ProtectSystem=strict` con la sola
+    `/var/lib/gestrip` scrivibile; niente `PrivateDevices=` e niente chiavetta (230). Il nome del file è
+    `scambio.NomeServizio`, e `apparecchio.ComandoRiavvio` lo riavvia (test).
+  - `posa.sh`: lanciato con sudo, rilanciabile (una riga «già fatto» per quello che è a posto, la seconda posa non
+    cambia niente). Utente di sistema `gestrip` senza login e senza home, cartelle con i proprietari e i permessi che
+    controllano l'aiutante e `gestrip aggiorna` (create come temporanea e poi rinominate: mai una cartella vera di root
+    dopo un'interruzione), `apparecchio.conf` scritto solo se manca e, se c'è, leggibile dall'utente `gestrip`, resti di
+    una posa interrotta tolti. `current` si guarda **prima** di copiare: se punta a un'altra versione la posa si
+    rifiuta senza copiare niente (non è un aggiornamento: `gestrip aggiorna`). Versione in `releases/<versione>` con il
+    numero detto dal programma stesso (lanciato come `gestrip`) e `sync -f`; `current` solo se manca ancora subito
+    prima della rinomina. Unità solo se diverse (avviso se `gestrip.service` è riscritta mentre è attiva); la path e il
+    timer con `enable --now`, **`gestrip.service` abilitato ma non avviato** salvo `--avvia`: prima vanno messi i dati
+    (import o ripristino), poi `sudo systemctl start gestrip`, e la posa lo dice con la riga di stato vera. Target del
+    sonno mascherati e drop-in di logind. Quello che c'è ma è diverso (utente non di sistema, cartella con altri
+    proprietari o permessi, versione diversa con lo stesso numero, `current` su un'altra versione) **non si corregge**:
+    rifiuto con cosa e dove, uscita 1. Le variabili `POSA_*` sono solo per le prove; nessun file di `deploy/` nomina
+    l'opzione che salta il controllo del volume cifrato (test).
+  - I comandi del tecnico si danno con `sudo -u gestrip gestrip …`, mai da root; lo script usa `runuser` (è root e non
+    deve dipendere da `sudoers`).
+- **Fuori:** la prova sulla VM (225b: riavvio, servizio che riparte da solo, protezioni, timer, console che rifiuta root);
+  `autoinstall` e LUKS (226); TPM (227); `gestrip.local` (228); Tailscale e gli indirizzi in `apparecchio.conf` (229);
+  chiavetta dei backup, `-/media/gestrip-backup` in `ReadWritePaths` di `gestrip.service`, `PrivateDevices=` e UPS
+  (230); llama.cpp, la cartella dei modelli e la ricetta dell'estrazione (231).
+- **Dubbi da provare sulla VM (225b):**
+  - **volume cifrato:** `serve` non parte senza LUKS sotto `/var/lib/gestrip` (OPS-12) e la VM della 225 è senza
+    cifratura. Deciso: un drop-in con `-senza-volume-cifrato` esiste solo nella ricetta della 225b (mai in `deploy/`,
+    mai in negozio), si toglie alla fine e si controlla che senza di lui il servizio rifiuti di partire;
+  - **stampa CUPS** con `ProtectSystem=strict` e `ProtectHome=yes`: `lp` e `lpstat` parlano con il socket di CUPS in
+    `/run/cups` (un socket si apre anche in sola lettura) e non dovrebbero scrivere nella home (`/nonexistent`); da
+    vedere con una stampante vera o finta;
+  - **chiavetta dei backup** prima della 230: un montaggio presente all'avvio diventa in sola lettura dentro l'unità, e
+    il backup notturno di `serve` lo rifiuta («montata in sola lettura»); uno montato dopo forse no (propagazione);
+  - **sidecar llama-server** (231) dentro `ProtectSystem=strict`, `MemoryMax=5G`, `PrivateTmp`: non dovrebbe scrivere
+    fuori dalla sua memoria; il modello sta fuori da `ReadWritePaths` e si legge soltanto;
+  - `ProtectKernelLogs=yes` (l'aiutante e la notte non l'hanno): `serve` non legge `/dev/kmsg`;
+  - il controllo del volume cifrato legge `/proc/self/mountinfo` e `/sys/dev/block` con `ProtectKernelTunables=yes`
+    (sola lettura, non nascosti) e su btrfs i link in `/dev`, che senza `PrivateDevices=` ci sono;
+  - il drop-in di logind al primo riavvio (tasti e coperchio ignorati) e i target del sonno mascherati
+    (`systemctl suspend` rifiutato);
+  - `runuser` presente su Ubuntu Server (pacchetto `util-linux`) e `useradd --system` con uid fra 100 e 999.
+- **In lista:**
+  - conflitto fra ripristino/import e la cartella `scambio/` che la posa crea dentro `/var/lib/gestrip` (un import o un
+    ripristino che vogliono la cartella dei dati vuota o la ricreano): da guardare con la 226/228;
+  - l'aiutante scopre in ritardo una versione nuova che va in crash: con `Restart=on-failure` l'unità è «activating»
+    (SubState `auto-restart`), non «failed», e l'aiutante aspetta tutti i 15 minuti di `TempoAvvio` prima del ritorno;
+    da osservare nella 217 (si potrebbe guardare il SubState);
+  - il messaggio di `internal/apparecchio/apparecchio.go` (circa riga 348) per un `apparecchio.conf` scrivibile da
+    gruppo e altri suggerisce «vanno bene 0644 o 0600», ma 0600 di root lo renderebbe illeggibile per `serve`, che gira
+    come `gestrip` (la posa lo rifiuta); non cambiato nella 225a;
+  - `shellcheck` non è in CI né in `scripts/check`: `posa.sh` non è controllato da lui.
+- **Differenza dal piano, decisa nella D-236:** il piano diceva «`/var/lib/gestrip` con il database in una
+  sottocartella sua», ma il codice ha il database in `/var/lib/gestrip/gestrip.db` (`-db` predefinito,
+  `scambio.CartellaDati`, `scambio.NomeDatabase`) e l'aiutante e `gestrip aggiorna` lo vogliono lì: la posa segue il
+  codice e il piano è stato corretto.
 
 ## Regole del repository pubblico
 

@@ -324,7 +324,7 @@ non funzionano se l'uscita va in un file o in un altro programma («il link si s
 registro attività resta una riga, senza il link.
 
 `gestrip invito`, `gestrip reset-link`, `gestrip primo-titolare` e `gestrip esporta-dettati` si lanciano con l'utente
-del servizio (il nome lo sceglie l'installazione), **mai da root**. Come i comandi dei backup, non fanno niente e lo
+del servizio, `gestrip` (`sudo -u gestrip gestrip …`), **mai da root**. Come i comandi dei backup, non fanno niente e lo
 dicono se si lanciano da root, se è in corso un'altra operazione sui dati (per esempio un aggiornamento) o se il
 giornale delle operazioni è fermo; l'opzione `-db`, se si usa, deve indicare il file vero del database, non un
 collegamento simbolico. I dettagli sono nel [capitolo 11](11-backup-e-ripristino.md), sezione «Quando i comandi si

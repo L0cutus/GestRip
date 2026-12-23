@@ -1,9 +1,13 @@
 # deploy/
 
-Unità systemd dell'aiutante dello scambio (slice 211b, D-214). **Non sono installate da nessuno**: le copierà in
-`/etc/systemd/system/` l'installazione del sistema (T5.4). Un test (`internal/scambio/deploy_test.go`) controlla le
-righe chiave e che i percorsi siano gli stessi delle costanti del codice. Regole in `docs/SVILUPPO.md`, «Aiutante dello
-scambio (slice 211b, D-214)».
+Unità systemd di GestRip e lo script che le posa. Dalla slice 225a (D-236) le copia in `/etc/systemd/system/` e le
+accende `posa.sh` (sezione «posa.sh» più sotto). Un test (`internal/scambio/deploy_test.go`) controlla le righe chiave
+dell'aiutante e che i percorsi siano gli stessi delle costanti del codice; `cmd/gestrip/posa_deploy_test.go` fa lo
+stesso per `gestrip.service` e `posa.sh`. Regole in `docs/SVILUPPO.md`, «Aiutante dello scambio (slice 211b, D-214)» e
+«Posa su Ubuntu già installato (slice 225a, D-236)».
+
+- `gestrip.service` (slice 225a): `gestrip serve`, il programma del negozio, come utente `gestrip`; sezione
+  «gestrip.service» più sotto.
 
 - `gestrip-scambio.path`: guarda `/var/lib/gestrip/scambio/richiesta.json` con `PathExists=` e avvia il servizio.
 - `gestrip-scambio.service`: oneshot, root, `ExecStart=/opt/gestrip/current/bin/gestrip scambio`.
@@ -69,7 +73,7 @@ Perché ogni riga del servizio:
   del servizio, `TriggerLimitBurst` della path) la path resta ferma anche per le richieste buone fino a
   `systemctl reset-failed`. La 211c deve avere un tempo massimo d'attesa dell'esito.
 - **Vincolo per la T5.4**: il `TimeoutStartSec` di `gestrip.service` deve stare sotto il `TempoAvvio` dell'aiutante
-  (15 minuti, `internal/scambio`).
+  (15 minuti, `internal/scambio`); dalla 225a è 10 minuti, con un test.
 - **Vincolo per la T5.4 (porte, slice 221, D-218)**: `tailscale serve` punta a `http://127.0.0.1:27101` (faccia
   interna) e `tailscale funnel` a `http://127.0.0.1:27102` (faccia pubblica), le porte di default di `serve`. Stanno
   fuori dall'intervallo effimero di Linux (32768-60999), come i sidecar (27301 estrazione e 27302 trascrizione negli
@@ -82,7 +86,7 @@ Perché ogni riga del servizio:
 Le cartelle `/var/lib/gestrip-scambio` (root, 0755: lo stato lo legge la 211c), `/var/lib/gestrip` (dell'utente del
 servizio, non scrivibile da gruppo e altri: dalla 212 l'aiutante lo controlla prima della copia e del ritorno, e
 `gestrip aggiorna` prima del backup) e `/var/lib/gestrip/scambio` (dell'utente del servizio, 0700) le crea
-l'installazione: con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.
+l'installazione (dalla 225a `posa.sh`): con `ReadWritePaths=` una cartella che manca fa fallire l'avvio, apposta.
 
 ## gestrip notte (slice 213b, D-229)
 
@@ -105,10 +109,10 @@ percorso di `gestrip torna-indietro -conferma`. Perché ogni riga del timer:
 Perché ogni riga del servizio:
 
 - `Type=oneshot`: un giro e via; senza prenotazione `gestrip notte` esce subito con 0 senza scrivere niente.
-- `User=gestrip`: **segnaposto**. È l'utente del servizio di GestRip, il proprietario di `/var/lib/gestrip` (mai
-  root: `gestrip notte` rifiuta root come `gestrip aggiorna`; giornale, lucchetti, prenotazione e richiesta dello
-  scambio devono essere suoi, e l'aiutante prende come utente del servizio il proprietario della cartella dello
-  scambio). Il nome vero lo decide la T5.4.
+- `User=gestrip`: l'utente del servizio di GestRip (decisione C della T5.4, slice 225a), il proprietario di
+  `/var/lib/gestrip` (mai root: `gestrip notte` rifiuta root come `gestrip aggiorna`; giornale, lucchetti, prenotazione
+  e richiesta dello scambio devono essere suoi, e l'aiutante prende come utente del servizio il proprietario della
+  cartella dello scambio). Lo crea `posa.sh`; è lo stesso di `gestrip.service`.
 - `ExecStart=/opt/gestrip/current/bin/gestrip notte`, senza argomenti né `Environment=`: i percorsi sono fissi nel
   codice (`gestrip aggiorna` rifiuta anche i segreti nell'ambiente), e il binario è quello della versione corrente
   (`gestrip aggiorna` vuole che `current` sia la versione lanciata).
@@ -157,10 +161,11 @@ Perché ogni riga del servizio:
 
 **Per la T5.4:**
 
-1. copiare `gestrip-notte.timer` e `gestrip-notte.service` in `/etc/systemd/system/`, con `User=` cambiato nel nome
-   vero dell'utente del servizio e `ReadWritePaths=` con il punto di montaggio vero di `backup_chiavetta`;
+1. copiare `gestrip-notte.timer` e `gestrip-notte.service` in `/etc/systemd/system/` (fatto da `posa.sh` dalla 225a;
+   `User=gestrip` è già il nome vero); `ReadWritePaths=` con il punto di montaggio vero di `backup_chiavetta` resta
+   alla 230;
 2. `systemctl daemon-reload` e `systemctl enable --now gestrip-notte.timer` (si abilita il **timer**, non il servizio:
-   il servizio non ha `[Install]`);
+   il servizio non ha `[Install]`; fatto da `posa.sh`);
 3. controllo: `systemctl list-timers gestrip-notte.timer` mostra la prossima partenza alle 23:00;
 4. il fuso del PC deve essere quello del negozio (Europe/Rome): `OnCalendar` usa l'ora del PC, la finestra della
    D-215 quella di Roma;
@@ -169,5 +174,158 @@ Perché ogni riga del servizio:
    finestra della D-215 rifiuta prima di toccare niente (la prenotazione resta con il motivo), ma **nei giorni di
    chiusura la finestra è aperta tutto il giorno**, quindi l'aggiornamento (o, dalla 215b, il ritorno prenotato)
    partirebbe di giorno, al risveglio. Il PC non deve andare in sospensione la notte; da provare nella 217 (non
-   corretto nella 213b né nella 215b).
+   corretto nella 213b né nella 215b). **Dalla 225a** `posa.sh` maschera i target del sonno e scrive il drop-in di
+   logind che ignora tasti e coperchio (domanda B); la prova vera resta alla 225b.
 
+## gestrip.service (slice 225a, D-236)
+
+Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice 225a, D-236)». Il nome del file è
+`scambio.NomeServizio` (l'aiutante fa `stop` e `start --no-block` di questa unità) e quello di
+`apparecchio.ComandoRiavvio` (`sudo systemctl restart gestrip`): un test li tiene uguali. Perché ogni riga:
+
+- `StartLimitIntervalSec=5min`, `StartLimitBurst=20` (in `[Unit]`, dove systemd li vuole): un tetto che il giro dei
+  riavvii non raggiunge mai. Con un riavvio ogni 30 secondi in 5 minuti ci stanno al più 11 avvii, 13 con i due
+  dell'aiutante (la nuova versione e, nel ritorno, la vecchia). Se il tetto si raggiungesse, l'unità resterebbe
+  «failed» e systemd rifiuterebbe anche lo `start` della versione vecchia nel ritorno automatico fino a
+  `systemctl reset-failed`: il ritorno fallirebbe e il negozio resterebbe senza GestRip. Il tetto ferma solo una
+  tempesta di avvii da fuori. Un test controlla che `StartLimitBurst` stia sopra intervallo / `RestartSec` + 3.
+- `Type=exec`: systemd dà l'avvio per fatto quando il binario è partito; un binario che manca (un `current` rotto) è un
+  avvio fallito e non un servizio «attivo» che muore subito. `serve` non manda `READY=1` (nessun `sd_notify` nel
+  codice), quindi non `Type=notify`; che risponda lo controlla l'aiutante su `/healthz`.
+- `User=gestrip`, `Group=gestrip`: l'utente del servizio (decisione C della T5.4), di sistema e senza login, creato da
+  `posa.sh`; il proprietario di `/var/lib/gestrip`, lo stesso di `gestrip-notte.service`. Mai root.
+- `ExecStart=/opt/gestrip/current/bin/gestrip serve`, senza argomenti né `Environment=`: i valori predefiniti di
+  `serve` sono quelli del negozio (database `/var/lib/gestrip/gestrip.db`, configurazione
+  `/etc/gestrip/apparecchio.conf`, facce `127.0.0.1:27101` e `127.0.0.1:27102`). La faccia interna è la salute che
+  aspetta l'aiutante (`scambio.IndirizzoSalute`). Nessuna opzione che salti il controllo del volume cifrato: in negozio i dati stanno su LUKS
+  (226), e senza volume cifrato `serve` non parte.
+- `Restart=on-failure`, `RestartSec=30s`: un'uscita con errore o un segnale (anche il processo principale ucciso per
+  memoria) riparte dopo 30 secondi, senza fine. Un guasto passeggero si ripara da solo: per esempio il giornale fermo,
+  appena il tecnico lo risolve, o una porta presa per un attimo. Uno stop (dell'aiutante, del tecnico, di systemd) non
+  è un errore e non riparte. Per l'aiutante un servizio che si riavvia è «activating», non «failed»: aspetta fino al
+  `TempoAvvio` e poi fa il ritorno, come per una versione che non risponde.
+- `TimeoutStartSec=10min`: sotto il `TempoAvvio` dell'aiutante (15 minuti, vincolo della 211b), così quando
+  l'aiutante smette di aspettare e ferma, systemd ha già rinunciato all'avvio. Con `Type=exec` copre solo la partenza
+  del binario (la migrazione del database avviene dopo, dentro l'attesa dell'aiutante); il vincolo resta vero anche se
+  un giorno `serve` dirà `READY` dopo le migrazioni. Un test lo tiene sotto `scambio.TempoAvvio`.
+- `TimeoutStopSec=2min`: sotto i 3 minuti di ogni comando `systemctl` dell'aiutante (`scambio.TempoSystemctl`): uno
+  `stop` finisce sempre, al più con il SIGKILL di systemd, prima che l'aiutante rinunci al comando. Un test lo controlla.
+- `MemoryMax=5G`, `MemorySwapMax=0`, `OOMPolicy=continue`: i limiti della slice 203 (D-206) per `serve`, il sidecar
+  dell'estrazione e i figli delle foto, che stanno tutti in questa cgroup (`KillMode` resta quello predefinito,
+  `control-group`). Con `continue` un figlio ucciso per memoria non ferma tutta l'unità.
+- `UMask=0077`, `LimitCORE=0`: file nuovi solo dell'utente del servizio, niente core dump (il processo tiene i segreti
+  del negozio), come `gestrip-notte.service`.
+- `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectHome=yes`: `serve` non lancia programmi setuid, non usa le home e
+  le sue cartelle temporanee stanno nella cartella dei dati.
+- `ProtectSystem=strict` con `ReadWritePaths=/var/lib/gestrip`: tutto in sola lettura tranne la cartella dei dati
+  (database e `-wal`, media, cache, secrets, giornale e lucchetti, `prenotazione.json`, download, la richiesta dello
+  scambio in `scambio/`). `/opt/gestrip` (dell'aiutante), `/etc/gestrip`, `/var/lib/gestrip-scambio` e la cartella dei
+  modelli si leggono soltanto (i modelli li scarica `gestrip modelli` dalla console, fuori da questa unità). **Manca
+  ancora la chiavetta dei backup** (`-/media/gestrip-backup`): la aggiunge la 230 con il montaggio fisso. Fino ad
+  allora il backup notturno dentro `serve` e «Esegui adesso» possono trovarla in sola lettura e rifiutarla.
+- **Niente `PrivateDevices=`** (230): la chiavetta e i dispositivi si decidono con il montaggio fisso della 230.
+- `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectKernelLogs=yes`, `ProtectControlGroups=yes`,
+  `RestrictSUIDSGID=yes`, `LockPersonality=yes`, `SystemCallArchitectures=native`: `serve` legge da `/proc/sys` solo
+  l'intervallo delle porte effimere e da `/sys` solo i dispositivi a blocchi per il controllo del volume cifrato, e non
+  ne scrive nessuno.
+- Volutamente **non** ci sono `PrivateNetwork=` (le facce su loopback, posta, Telegram, aggiornamenti),
+  `PrivateUsers=`, `DynamicUser=` (l'utente deve essere il proprietario dei dati), `InaccessiblePaths=` (`serve` usa
+  `secrets/`), `After=` su Tailscale (229) o sulla rete (posta e Telegram riprovano da soli). `CapabilityBoundingSet=`,
+  `RestrictAddressFamilies=`, `SystemCallFilter=` e simili solo dopo la prova sulla VM (225b).
+- `WantedBy=multi-user.target`: parte all'avvio della macchina.
+- **Misurato** (23/12/2026, pc di sviluppo): `systemd-analyze verify deploy/gestrip.service` segnala solo che
+  `/opt/gestrip/current/bin/gestrip` non c'è.
+
+## posa.sh (slice 225a, D-236)
+
+Posa GestRip su un Ubuntu già installato a mano. Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice
+225a, D-236)».
+
+**Come si lancia** (dalla cartella del repo o da una copia di `deploy/`, perché le unità le prende accanto a sé):
+
+```
+sudo deploy/posa.sh [--avvia] CARTELLA   # una versione già estratta: bin/gestrip e i file accanto, come releases/<versione>
+sudo deploy/posa.sh [--avvia] BINARIO    # il solo programma: diventa releases/<versione>/bin/gestrip
+```
+
+Senza `--avvia` (il caso normale) `gestrip.service` si abilita ma **non si avvia**: prima vanno messi i dati (import,
+`docs/guida-import.md`, o ripristino da un backup, capitolo 11 del manuale), poi `sudo systemctl start gestrip`. La
+posa lo dice alla fine. Con `--avvia` il servizio parte subito (per esempio rilanciando la posa quando i dati ci sono
+già).
+
+**Cosa fa**, in quest'ordine, con una riga per ogni cosa fatta o già a posto («già fatto») e un riassunto alla fine:
+
+1. l'utente di sistema `gestrip` (gruppo `gestrip`, shell `/usr/sbin/nologin`, home `/nonexistent` non creata), solo
+   se manca;
+2. le cartelle: `/opt/gestrip` e `/opt/gestrip/releases` root 0755, `/etc/gestrip` root 0755, `/var/lib/gestrip`
+   `gestrip:gestrip` 0750, `/var/lib/gestrip/scambio` `gestrip:gestrip` 0700, `/var/lib/gestrip-scambio` root 0755.
+   Una cartella nuova nasce come `<nome>.posa-tmp` con proprietario e permessi giusti e poi prende il nome con una
+   rinomina: una posa interrotta non lascia mai la cartella vera di root (resta al più la temporanea vuota, che la
+   posa dopo toglie). È più semplice di un messaggio che riconosca «cartella di root perché la posa si è fermata»: quel
+   caso non può nascere. `secrets/` non si crea (la crea GestRip) e, se c'è, si controlla soltanto;
+3. `/etc/gestrip/apparecchio.conf` (root 0644) solo se manca, con la sola riga `aggiornamenti_canale = stabile` e dei
+   commenti: niente indirizzi (228, 229), niente chiavetta (230), niente AI del negozio (231), nessun segreto. Uno che
+   c'è si controlla soltanto, anche che l'utente `gestrip` lo possa leggere (`runuser -u gestrip -- test -r`);
+4. toglie i resti di una posa interrotta: `releases/.posa.tmp-*`, `.current.tmp-posa` e i file `*.posa-tmp` che la
+   posa scrive, con una riga di log ciascuno (nomi solo della posa: `aggiorna` non li conosce e non li conta);
+5. **`current` prima di tutto**: se c'è, deve puntare a `releases/<versione>` con lo stesso contenuto della versione
+   data (è la stessa posa di prima: già fatto, niente si copia). Se punta a un'altra versione (o a un contenuto
+   diverso) la posa si rifiuta **senza copiare niente**: non è un aggiornamento, per cambiare versione c'è
+   `gestrip aggiorna`;
+6. se `current` manca, la versione: copiata in una cartella temporanea dentro `releases/`, con i permessi
+   dell'aiutante (cartelle ed eseguibili 0755, il resto 0644, tutto di root). Il numero lo dice il programma stesso
+   (`gestrip versione`, prima riga), lanciato come `gestrip` e non come root. Poi `sync -f`, una rinomina in
+   `releases/<versione>` e `sync -f` di `releases`. Se il nome della cartella è una versione deve essere la stessa.
+   Una build di sviluppo («sviluppo») si rifiuta. Poi `current` → `releases/<versione>`: collegamento relativo sul
+   nome temporaneo `.current.tmp-posa`, `sync -f` di `/opt/gestrip`, un controllo che `current` manchi ancora subito
+   prima di `mv -T`, e un altro `sync -f`. **Limite:** `mv` non sa fare `RENAME_NOREPLACE` come `aggiorna.Scambia`,
+   quindi fra il controllo e la rinomina resta una finestra in cui un `current` comparso verrebbe sostituito. È
+   accettabile perché in quel momento nessun altro scrive `current`: senza `current` le unità non sono ancora
+   installate da questa posa e l'aiutante dello scambio non può girare;
+7. le cinque unità in `/etc/systemd/system/` (root 0644) solo se diverse, `systemctl daemon-reload` solo se ne è
+   cambiata una; `gestrip-scambio.path` e `gestrip-notte.timer` con `enable --now` se non sono già abilitate e attive,
+   `gestrip.service` con `enable` (con `--avvia`: `enable --now`). Se `gestrip.service` viene riscritta mentre è
+   attiva, un avviso: vale dal prossimo riavvio del servizio;
+8. sospensione spenta: `systemctl mask` di `sleep.target`, `suspend.target`, `hibernate.target` e
+   `hybrid-sleep.target` se non sono già mascherati, e `/etc/systemd/logind.conf.d/gestrip.conf` (tasti di sospensione
+   e ibernazione, coperchio e inattività: `ignore`) se diverso. Il drop-in vale dal prossimo avvio: logind non si
+   riavvia, perché chiuderebbe le sessioni; intanto i target mascherati bastano;
+9. `gestrip versione` del programma di `current`, come utente `gestrip`, con `runuser` (fatto per root: niente
+   password, niente PAM interattivo, non dipende da `sudoers`; i comandi del tecnico invece si danno con
+   `sudo -u gestrip`). Poi la riga di stato vera: «gestrip.service abilitato, non avviato» (con il prossimo passo)
+   quando è così; altrimenti lo stato di `systemctl is-active`, con «controlla con journalctl -u gestrip» se non è
+   `active`.
+
+**Cosa non fa:** non aggiorna; non tocca mai un `apparecchio.conf` che c'è né `secrets/`; **senza `--avvia` non crea
+il database** (lo crea `serve` al primo avvio, se prima non arrivano import o ripristino); non lancia `primo-titolare`
+(lo fa il tecnico, `sudo -u gestrip …`); non installa llama.cpp né i modelli (231), la cartella dei modelli, Tailscale
+(229), mDNS (228), la chiavetta (230); non cifra il disco (226).
+
+**Cosa rifiuta** (codice d'uscita 1, `posa: RIFIUTO: …` con cosa e dove, niente corretto; uso sbagliato: 2):
+
+- lanciato non da root;
+- un utente `gestrip` che c'è ma non è di sistema (uid fuori da 1-999), con un gruppo principale diverso dal gruppo
+  `gestrip` (o root), o con una shell di login; un gruppo `gestrip` senza utente;
+- una cartella che c'è con proprietario, gruppo o permessi diversi da quelli attesi, o che è un collegamento simbolico;
+  `secrets/` che non è una cartella di `gestrip:gestrip` senza permessi per gruppo e altri; una `<nome>.posa-tmp` non
+  vuota;
+- un `apparecchio.conf` che è un collegamento, non è un file di root, è scrivibile da gruppo e altri (GestRip e
+  l'aiutante lo rifiuterebbero) o non è leggibile dall'utente `gestrip` (per esempio root 0600: `serve` non partirebbe);
+- un `current` che non è un collegamento simbolico, che punta fuori da una versione installata, o a un'altra versione;
+  un `current` comparso durante la posa;
+- una versione senza `bin/gestrip`, con collegamenti simbolici o file speciali, che non risponde a `versione` o non dice
+  una versione; `releases/<versione>` che c'è già ed è diversa (stesso numero, contenuto o permessi diversi);
+- un'unità in `/etc/systemd/system/` che è un collegamento (per esempio mascherata).
+
+I controlli si fanno nell'ordine dei passi: quello che è già stato fatto prima del rifiuto resta (per esempio
+l'utente), e rilanciare dopo aver sistemato a mano finisce il lavoro.
+
+**Prove:** le variabili `POSA_RADICE` (un prefisso per tutti i percorsi assoluti), `POSA_UID` (al posto di `id -u`),
+`POSA_SYSTEMCTL`, `POSA_USERADD`, `POSA_GETENT`, `POSA_RUNUSER`, `POSA_CHOWN` e `POSA_STAT` servono **solo** alla prova
+in una cartella finta (`cmd/gestrip/posa_linux_test.go`); in negozio non si usano. Il test fa due pose di fila (la
+seconda non cambia niente, non chiama `useradd` e chiama systemctl solo per chiedere), controlla che senza `--avvia`
+`gestrip.service` non parta e con `--avvia` sì, l'avviso dell'unità riscritta, la pulizia dei resti, e una tabella di
+rifiuti (root, utente, cartelle, `secrets/`, configurazione, versione, `current`). Il proprietario, che da non root non
+si può cambiare, lo tiene un registro per inode scritto dal `chown` finto e letto dallo `stat` finto. Un altro test
+controlla che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume cifrato. Nessun
+`shellcheck` in CI (non c'è in `scripts/check` né in `.github/workflows`): non è stato aggiunto.

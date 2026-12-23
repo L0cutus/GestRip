@@ -46,7 +46,7 @@ func (e *richiestaConsole) Error() string {
 }
 
 // rootConsole: rifiuto di root di un comando della console. Risponde a errRoot; il testo nomina il proprietario vero
-// della cartella dei dati (utenteDeiDati) al posto del segnaposto.
+// della cartella dei dati (utenteDeiDati).
 type rootConsole struct{ utente string }
 
 func (e *rootConsole) Error() string        { return testoRoot(e.utente) }
@@ -70,15 +70,15 @@ var (
 )
 
 // utenteDeiDati è il nome del proprietario della cartella dei dati dati, da mettere nel messaggio di root: solo se non è
-// root e si trova; altrimenti il segnaposto (il nome dell'utente del servizio non è ancora deciso, T5.4).
+// root e si trova; altrimenti il nome dell'utente del servizio dell'installazione (utenteDelServizio, slice 225a).
 func utenteDeiDati(dati string) string {
 	uid, err := proprietarioDi(dati)
 	if err != nil || uid == 0 {
-		return segnapostoUtente
+		return utenteDelServizio
 	}
 	u, err := cercaUtente(strconv.FormatUint(uint64(uid), 10))
 	if err != nil || u == nil || strings.TrimSpace(u.Username) == "" {
-		return segnapostoUtente
+		return utenteDelServizio
 	}
 	return u.Username
 }

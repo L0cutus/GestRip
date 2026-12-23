@@ -325,8 +325,8 @@ prima resta in `messi-da-parte/<data>-…/prima-provata/`, da non cancellare.
 
 ## Per il tecnico: i comandi degli aggiornamenti
 
-Questi comandi si danno dalla console del PC del negozio, con l'utente del servizio (il nome lo sceglie
-l'installazione), **mai da root (nemmeno con sudo)**; va bene `sudo -u <utente del servizio>`. Dove c'è, l'opzione `-db` deve indicare il file vero del database, non
+Questi comandi si danno dalla console del PC del negozio, con l'utente del servizio, che si chiama `gestrip`,
+**mai da root (nemmeno con sudo)**; va bene `sudo -u gestrip`. Dove c'è, l'opzione `-db` deve indicare il file vero del database, non
 un collegamento simbolico.
 
 ### `gestrip versione` e `gestrip verifica-pacchetto`
@@ -421,7 +421,7 @@ I comandi della console dei capitoli 11 e 14 che scrivono nella cartella dei dat
 dettati) non fanno niente e dicono perché se:
 
 - si lanciano **da root**: il messaggio dice di lanciarli come utente del servizio, per esempio
-  `sudo -u <utente del servizio> gestrip …`;
+  `sudo -u gestrip gestrip …`;
 - è in corso un aggiornamento, un ritorno o un'altra operazione: si riprova quando è finita;
 - GestRip è fermo per il **giornale delle operazioni**: il comando dice «GestRip è fermo per il giornale delle operazioni
   (…): prima va risolto (…). Non ho fatto niente.»; prima si guarda `gestrip giornale stato`;

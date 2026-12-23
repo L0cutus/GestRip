@@ -1,7 +1,7 @@
 # gestrip-notte.service (slice 213b, D-229): `gestrip notte`, l'aggiornamento prenotato dal titolare, con lo stesso
 # giro di `gestrip aggiorna` (backup verificato sulla chiavetta, giornale, richiesta all'aiutante, attesa dell'esito);
 # dalla slice 215b (D-231) anche il ritorno alla versione di prima prenotato, con il giro di `gestrip torna-indietro`.
-# Lo avvia gestrip-notte.timer alle 23:00. Non installato da questa slice: lo installa la T5.4. Motivi riga per riga
+# Lo avvia gestrip-notte.timer alle 23:00. Dalla slice 225a lo installa deploy/posa.sh. Motivi riga per riga
 # in deploy/README.md.
 [Unit]
 Description=GestRip: aggiornamento prenotato per la notte
@@ -9,8 +9,8 @@ Description=GestRip: aggiornamento prenotato per la notte
 
 [Service]
 Type=oneshot
-# SEGNAPOSTO: l'utente del servizio di GestRip, il proprietario di /var/lib/gestrip (mai root: gestrip notte lo
-# rifiuta). Il nome vero lo decide la T5.4.
+# L'utente del servizio di GestRip (decisione C della T5.4, slice 225a), il proprietario di /var/lib/gestrip (mai root:
+# gestrip notte lo rifiuta), lo stesso di gestrip.service.
 User=gestrip
 # Nessun argomento né ambiente: i percorsi sono fissi nel codice, come per gestrip aggiorna.
 ExecStart=/opt/gestrip/current/bin/gestrip notte

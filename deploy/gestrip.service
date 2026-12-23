@@ -1,0 +1,67 @@
+# gestrip.service (slice 225a, D-236): `gestrip serve`, il programma del negozio. Lo installa e lo accende
+# deploy/posa.sh; lo fermano e lo riavviano l'aiutante dello scambio (gestrip-scambio.service, con il nome di
+# scambio.NomeServizio) e il tecnico (`sudo systemctl restart gestrip`, apparecchio.ComandoRiavvio). Motivi riga per
+# riga in deploy/README.md.
+[Unit]
+Description=GestRip
+# Nessun After= su tailscaled (229) né sulla rete: le facce ascoltano su 127.0.0.1, e posta e Telegram riprovano da
+# soli.
+# Tetto di avvii che il giro dei riavvii non raggiunge mai (RestartSec=30s più sotto: al più 11 avvii in 5 minuti, 13
+# con i due dell'aiutante, nuova e vecchia). Se lo raggiungesse, l'unità resterebbe «failed» e anche lo `start` della
+# versione vecchia nel ritorno automatico verrebbe rifiutato fino a `systemctl reset-failed`. Ferma solo una tempesta di
+# avvii da fuori.
+StartLimitIntervalSec=5min
+StartLimitBurst=20
+
+[Service]
+# Type=exec: systemd dà l'avvio per fatto quando il binario è partito (un binario che manca è un avvio fallito, non un
+# servizio «attivo» che muore subito). serve non manda READY: che risponda lo controlla l'aiutante su /healthz.
+Type=exec
+# L'utente del servizio (decisione C della T5.4): il proprietario di /var/lib/gestrip, lo stesso di
+# gestrip-notte.service. Lo crea posa.sh, di sistema e senza login.
+User=gestrip
+Group=gestrip
+# Nessun argomento né ambiente: database /var/lib/gestrip/gestrip.db, configurazione /etc/gestrip/apparecchio.conf,
+# facce 127.0.0.1:27101 (la salute che aspetta l'aiutante, scambio.IndirizzoSalute) e 127.0.0.1:27102 sono i valori
+# predefiniti di serve. Nessuna opzione che salti il controllo del volume cifrato: in negozio i dati stanno su LUKS (226).
+ExecStart=/opt/gestrip/current/bin/gestrip serve
+# Un'uscita con errore o un segnale (anche un OOM del processo principale) riparte dopo 30 secondi, all'infinito: un
+# guasto passeggero (porta presa per un attimo, giornale fermo poi risolto dal tecnico) si ripara da solo. Uno stop
+# (dell'aiutante, del tecnico, di systemd) non è un errore e non riparte.
+Restart=on-failure
+RestartSec=30s
+# Sotto il TempoAvvio dell'aiutante (15 minuti): quando l'aiutante smette di aspettare e ferma, systemd ha già
+# rinunciato all'avvio. Con Type=exec copre solo la partenza del binario; la migrazione del database sta dentro
+# l'attesa dell'aiutante. Resta vero anche se un giorno serve dirà READY dopo le migrazioni (Type=notify).
+TimeoutStartSec=10min
+# Sotto i 3 minuti di ogni comando systemctl dell'aiutante (scambio.TempoSystemctl): uno `stop` finisce sempre, al
+# più con il SIGKILL di systemd, prima che l'aiutante rinunci al comando.
+TimeoutStopSec=2min
+# Memoria (slice 203, D-206): serve, il sidecar dell'estrazione e i figli delle foto stanno tutti in questa cgroup.
+MemoryMax=5G
+MemorySwapMax=0
+# Un figlio ucciso dal kernel per memoria (il sidecar, una foto) non ferma tutta l'unità: il supervisore riavvia il
+# sidecar, la foto è già un errore gestito.
+OOMPolicy=continue
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+# Solo la cartella dei dati (database, media, cache, secrets, giornale e lucchetti, prenotazione, download e la
+# richiesta dello scambio in scambio/). /opt/gestrip, /etc/gestrip, /var/lib/gestrip-scambio e la cartella dei modelli
+# si leggono soltanto. NON c'è ancora la chiavetta dei backup (-/media/gestrip-backup): la aggiunge la 230 con il
+# montaggio fisso; fino ad allora il backup notturno dentro serve può trovarla in sola lettura e rifiutarla.
+ReadWritePaths=/var/lib/gestrip
+# Niente PrivateDevices (230): la chiavetta e i dispositivi si decidono con il montaggio fisso della 230.
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

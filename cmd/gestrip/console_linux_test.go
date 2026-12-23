@@ -378,7 +378,8 @@ func utenteDeiTest(t *testing.T) string {
 }
 
 // Il messaggio di root nomina il proprietario vero della cartella dei dati (sudo -u NOME gestrip …), ma solo se non è
-// root; se è root, se la cartella non si legge o se l'utente non si trova, il segnaposto <utente del servizio>.
+// root; se è root, se la cartella non si legge o se l'utente non si trova, l'utente del servizio dell'installazione
+// (gestrip, slice 225a).
 func TestRootNominaIlProprietarioDeiDati(t *testing.T) {
 	vecchi := []any{uidEffettivo, proprietarioDi, cercaUtente}
 	t.Cleanup(func() {
@@ -387,7 +388,7 @@ func TestRootNominaIlProprietarioDeiDati(t *testing.T) {
 		cercaUtente = vecchi[2].(func(string) (*user.User, error))
 	})
 	uidEffettivo = func() int { return 0 }
-	segnaposto := "sudo -u <utente del servizio> gestrip"
+	predefinito := "sudo -u gestrip gestrip"
 	casi := []struct {
 		nome   string
 		prop   func(string) (uint32, error)
@@ -402,12 +403,12 @@ func TestRootNominaIlProprietarioDeiDati(t *testing.T) {
 		}, "sudo -u servizio-finto gestrip"},
 		{"proprietario root", func(string) (uint32, error) { return 0, nil }, func(id string) (*user.User, error) {
 			return &user.User{Uid: id, Username: "root"}, nil
-		}, segnaposto},
+		}, predefinito},
 		{"cartella illeggibile", func(string) (uint32, error) { return 0, errors.New("illeggibile inventata") }, user.LookupId,
-			segnaposto},
+			predefinito},
 		{"utente sconosciuto", func(string) (uint32, error) { return 4321, nil }, func(string) (*user.User, error) {
 			return nil, user.UnknownUserIdError(4321)
-		}, segnaposto},
+		}, predefinito},
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
@@ -782,7 +783,7 @@ func TestRootProprietarioDellaCartella(t *testing.T) {
 	proprietarioDi = func(q string) (uint32, error) { guardato = append(guardato, q); return 1234, nil }
 	cercaUtente = func(id string) (*user.User, error) { return &user.User{Uid: id, Username: "  "}, nil }
 	err := resetLink(context.Background(), opzioniReset{DB: p, URL: urlConsole}, io.Discard)
-	if !errors.Is(err, errRoot) || !strings.Contains(err.Error(), "sudo -u <utente del servizio> gestrip") {
+	if !errors.Is(err, errRoot) || !strings.Contains(err.Error(), "sudo -u gestrip gestrip") {
 		t.Errorf("nome vuoto: %v", err)
 	}
 	if len(guardato) != 1 || guardato[0] != filepath.Dir(p) {
@@ -803,8 +804,8 @@ func TestRootProprietarioDellaCartella(t *testing.T) {
 	if uid, err := proprietarioDi(dir); err != nil || uid != uint32(os.Getuid()) {
 		t.Errorf("proprietarioDi: %d %v, voluto %d", uid, err, os.Getuid())
 	}
-	// errRoot (gli altri comandi) dà lo stesso testo con il segnaposto.
-	if !strings.Contains(errRoot.Error(), "sudo -u <utente del servizio> gestrip …") {
+	// errRoot (gli altri comandi) dà lo stesso testo con l'utente del servizio dell'installazione.
+	if !strings.Contains(errRoot.Error(), "sudo -u gestrip gestrip …") {
 		t.Errorf("errRoot: %v", errRoot)
 	}
 }
