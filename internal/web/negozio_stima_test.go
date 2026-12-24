@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -267,6 +268,16 @@ func (p stimaGuasta) SalvaStima(ctx context.Context, m buste.ModuloStima, c audi
 	return p.Buste.SalvaStima(ctx, m, c)
 }
 
+// casualiDelRegistro sono le parti di una riga del registro che cambiano a ogni giro: l'ora all'inizio e l'id a caso della
+// richiesta.
+var casualiDelRegistro = regexp.MustCompile(`(?m)^time=\S+ | id=[A-Za-z0-9_-]{20} `)
+
+// senzaIdRichiesta toglie dal registro l'ora e l'id della richiesta: l'id è a caso e ogni tanto comincia proprio con la
+// cifra che la prova cerca («id=61…», voce 23 di docs/domande-aperte.md).
+func senzaIdRichiesta(registro string) string {
+	return casualiDelRegistro.ReplaceAllString(registro, " ")
+}
+
 // inventario: ADM-04
 // Un guasto del database: se la stima non si legge la pagina è quella d'errore (500) con la riga nel registro; se non si
 // scrive, la pagina dice «Stima tempi non salvata: riprova.» con i valori salvati (non quelli scritti: come assign_estimate)
@@ -289,8 +300,9 @@ func TestStimaNegozioGuasto(t *testing.T) {
 	}
 	contiene(t, "scrittura", r.corpo, `<div role="alert" class="flash flash-errore">Stima tempi non salvata: riprova.</div>`)
 	contiene(t, "valori salvati", r.corpo, campiStima(false, "7", "8")...)
-	contiene(t, "registro", reg.String(), "stima dei tempi non salvata")
-	nonContiene(t, "registro", reg.String(), "=61", "=73", "artisan", "estimate")
+	registro := senzaIdRichiesta(reg.String())
+	contiene(t, "registro", registro, `level=ERROR msg="stima dei tempi non salvata" errore="guasto della scrittura"`+"\n")
+	nonContiene(t, "registro", registro, "61", "73", "artisan", "estimate")
 	if chiaviStima(t, d) != "∅|∅|∅" || righeAuditStima(t, d) != 0 {
 		t.Fatal("il guasto ha scritto")
 	}

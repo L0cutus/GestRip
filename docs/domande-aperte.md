@@ -18,6 +18,7 @@ Slice 108 (revisione della nuova busta con il dettato). Nessuna blocca il lavoro
 9. **Test instabili sotto carico: `TestPaginaClienteMostra` e `TestStimaNegozioGuasto` (`internal/web`).** Visti cadere dal
    revisore della 108 con la macchina carica (mutazioni in parallelo), verdi da soli e in `scripts/check`. Non toccati dalla
    108. **Raccomandazione:** guardare dove aspettano tempi fissi o l'orologio vero; in lista, non corretti.
+   - `TestStimaNegozioGuasto` chiuso il 24/12/2026 (voce 23, sotto); `TestPaginaClienteMostra` resta in lista.
 
 Slice 115 (raccolta dei dettati: scheda e durata). Nessuna blocca il lavoro (coordinatore, 24/11/2026).
 
@@ -390,6 +391,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    dalla 148. Poi verde 5 volte su 5 (`-count=5`) e ai check successivi. Probabilmente un numero a caso del registro del
    processo che contiene «=61». **Raccomandazione:** guardare cosa scrive il registro in quel test (un valore casuale che
    può contenere la cifra cercata); è un test instabile da indagare, intanto si rilancia; in lista, non corretto.
+   - **Chiusa il 24/12/2026 (solo test):** era l'id a caso della richiesta (`id=61…`). Il test toglie dal registro l'ora e
+     l'id prima di cercare i valori, e vuole la riga d'errore esatta. Con un id forzato a «61…» il test vecchio cade e il
+     nuovo no; se i valori finiscono nel registro il nuovo cade.
+   - **In lista, stesso difetto e non toccati:** `negozio_aspetto_test.go:326` e `negozio_operativita_test.go:307` cercano
+     «=61» in tutto il registro.
 
 24. **`GET /sales/` con la barra finale: 404 nel Go, il registro nello standalone (revisione della 149, 03/12/2026).**
    Phoenix mostra il registro delle vendite anche con la barra in fondo all'indirizzo; il Go risponde con il suo 404
@@ -730,6 +736,17 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Possibile correzione: usare per tutte le foto il link per posizione (`?t=…&exp=…`), che la rotta accetta già e che la
    D-162 usa per i nomi ripetuti; i link già aperti col nome continuerebbero a valere. **In lista, senza correzione**
    (coordinatore, 24/12/2026).
+54. **Versione in crash: l'aiutante aspetta 15 minuti (B2; ricetta della 217, 24/12/2026). Dedotto dal codice, da
+   provare.** Se la versione nuova esce subito con errore, `Restart=` la riavvia ogni 30 secondi e `gestrip.service` resta
+   «activating», mai «failed». L'aiutante guarda solo «failed», quindi torna indietro dopo tutto il `TempoAvvio`: negozio
+   fermo 16-18 minuti invece di pochi. Si misura nella 217a.
+55. **Dopo un blackout in attesa o a metà ritorno nessun comando rimette database e versione (ricetta della 217,
+   24/12/2026). Dedotto dal codice, da provare.** Al riavvio il giornale è «interrotta» e `serve` non parte. `giornale
+   risolvi` toglie il blocco ma non rimette né `gestrip.db` né `current`: oggi lo fa un tecnico a mano. **Da risolvere prima
+   del negozio** (coordinatore, 24/12/2026): una slice dopo la 217a.
+56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
+   corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
+   potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
 
 ## Note per lo standalone
 
