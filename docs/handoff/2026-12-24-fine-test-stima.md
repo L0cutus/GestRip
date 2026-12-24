@@ -2,7 +2,9 @@
 
 > **Giro del 24/12** (via dell'Orchestratore delle 00:37; tetto 5, solo Opus). Fatte:
 > - **235** `75a684f` (D-237), CI verde;
-> - **test** `5a9ce8f` (`TestStimaNegozioGuasto`, voce 23), solo test.
+> - **test** `5a9ce8f` (`TestStimaNegozioGuasto`, voce 23), solo test. **Pubblicato per errore con `scripts/check` rosso:** si era
+>   fermato a staticcheck su un file temporaneo della 217, fuori dal commit, e la suite intera non era girata. Prima del push
+>   erano provati solo quel test (20 volte) e le sue mutazioni. Rilanciato dopo il push con il file escluso: uscita 0. CI verde.
 >
 > **Prossima: la 217a**, solo con il sì di Stefano alla **C-108**. Se il sì non c'è, chiedi al coordinatore cosa fare
 > intanto. Coordinatore: **«GestRip GO - Coordinatore»** (ref 6ee7cb): cercalo con ListAgents e rispondi all'indirizzo
@@ -15,12 +17,13 @@ Prima leggi `docs/SVILUPPO.md` («Modo di lavorare: via per tappa») e il prompt
 ## 217: prova vera degli aggiornamenti sulla VM 110
 - **Ricetta:** `to-be-deleted-after-use/slice-217/ricetta.md`, sha256 `6898d5429422`. Contenuto e divisione 217a/217b approvati
   dal coordinatore. Pacchetti e script sono già pronti nella stessa cartella. Sulla VM non è stato eseguito niente.
-- **Sì che manca: C-108** (registro in `~/sviluppo/orchestratore/conferme/registro.md`). Cinque azioni, solo dentro la VM:
+- **Sì che manca: C-108** (registro in `~/sviluppo/orchestratore/conferme/registro.md`). Sei azioni, solo dentro la VM:
   1. `systemctl stop gestrip` e start;
   2. spostare a mano `/opt/gestrip/current`;
   3. drop-in temporaneo su `gestrip.service`;
   4. segnali forzati (STOP all'aiutante, KILL a `gestrip`);
-  5. chiavetta finta: riga in `/etc/fstab` e riga `backup_chiavetta`.
+  5. chiavetta finta: riga in `/etc/fstab` e riga `backup_chiavetta`;
+  6. rimettere a mano il database di prova (passo B1).
 - **Dove arriva il sì:** Stefano lo scrive nel pannello del porting, perché `systemctl stop` è bloccato finché non lo chiede lui.
   Un sì scritto alla sessione di prima potrebbe non valere per il controllo automatico della sessione nuova: in quel caso si
   chiede di nuovo. Le sue parole testuali vanno all'Orchestratore. Se la ricetta cambia, il sì decade.
@@ -58,5 +61,8 @@ Prima leggi `docs/SVILUPPO.md` («Modo di lavorare: via per tappa») e il prompt
   `CGO_ENABLED=0 go build -trimpath -tags nodynamic -o <cartella>/ ./cmd/gestrip ./tools/banco`.
 - **Script del banco con guardia:** `to-be-deleted-after-use/banco-giro.sh`. Fa `giu` subito: per la copertura vera l'esito va
   copiato prima e passato a `scripts/check` con `GESTRIP_BANCO_ESITO`.
+- **Commit e push** partono in un comando separato, solo dopo aver letto l'uscita 0 di `scripts/check`.
+- **File Go in `to-be-deleted-after-use/`:** `go list ./...` li vede. Una cartella con file `.go` vuole un suo `go.mod`,
+  altrimenti `scripts/check` li controlla.
 - **Worktree `~/sviluppo/gestrip-go-whatsapp` (ramo locale `whatsapp-cloud-api`, D-238):** è del coordinatore. Non va
   unito, pubblicato o cancellato nelle pulizie.
