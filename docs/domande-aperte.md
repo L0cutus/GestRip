@@ -749,6 +749,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
+57. **L'aiutante degli aggiornamenti non riesce a lanciare la versione nuova (217a, 24/12/2026). Misurato sulla VM di prova.**
+   Dentro `gestrip-scambio.service` il lancio di `gestrip versione` come utente del servizio dà «operation not permitted»: ogni
+   aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. Causa non ancora trovata (ricevuta 217a). **Blocca
+   gli aggiornamenti: da risolvere prima del negozio.** Prima una diagnosi sulla VM, con un sì a parte, poi la correzione.
 
 ## Note per lo standalone
 
