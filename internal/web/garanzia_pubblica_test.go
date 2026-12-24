@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -377,24 +379,69 @@ func TestPaginaGaranziaSenzaVendite(t *testing.T) {
 }
 
 // inventario: VEN-21, VEN-22, VEN-28
-// Il nome dell'acquirente sulla faccia pubblica è abbreviato (slice 224, D-168/D-234): la pagina del token, la versione
-// aggiornata e il vecchio QR del Flask mostrano «Maria G. D. L.» in #sale-public-buyer, e nessuna delle tre ha il nome
-// intero né le parole del cognome. Nome inventato.
+// Il nome dell'acquirente sulla faccia pubblica. Vendita nata qui (slice 224, D-168/D-234): la pagina del token e la
+// versione aggiornata mostrano «Maria G. D. L.» in #sale-public-buyer, senza le altre parole del nome. La stessa vendita
+// importata dal vecchio programma (id_flask, slice 235, D-237): le due pagine e il vecchio QR mostrano «M. G. D. L.», e
+// nessuna parola del nome è nell'HTML. La scheda interna ha sempre il nome intero. Nome inventato.
 func TestPaginaGaranziaNomeAbbreviato(t *testing.T) {
+	const intero = "Maria Grazia De Luca"
 	p := facceGaranzia(t)
 	p.v.ConSegretoFlask(firmeflask.Nuovo(segretoFlaskGaranzia))
-	id, e := p.emessa(t, "buyer_display_name", "Maria Grazia De Luca")
-	eseguiSQL(t, p.d, `UPDATE vendite SET id_flask = 4712 WHERE id = ?`, id)
+	id, e := p.emessa(t, "buyer_display_name", intero)
 	b := nuovoBrowser(t, p.pubblica)
 	b.ip = "203.0.113.64"
-	for _, c := range []struct{ nome, url string }{
-		{"pagina", "/w/" + e.Token}, {"corrente", "/w/" + e.Token + "/current"}, {"vecchio QR", qrFlask("4712")},
-	} {
-		r := b.vai("GET", c.url, nil, nil)
+	dentro := titolareDentro(t, p.interna)
+	pagina := func(nome, url, atteso string, vietate ...string) {
+		t.Helper()
+		r := b.vai("GET", url, nil, nil)
 		if r.codice != 200 {
-			t.Fatalf("%s: %d", c.nome, r.codice)
+			t.Fatalf("%s: %d", nome, r.codice)
 		}
-		contiene(t, c.nome, r.corpo, `<span id="sale-public-buyer">Maria G. D. L.</span>`)
-		nonContiene(t, c.nome, r.corpo, "Maria Grazia De Luca", "Grazia", "De Luca", "Luca")
+		contiene(t, nome, r.corpo, `<span id="sale-public-buyer">`+atteso+`</span>`)
+		for _, x := range vietate {
+			if regexp.MustCompile(`(?i)\b` + x + `\b`).MatchString(r.corpo) {
+				t.Errorf("%s: la parola %q del nome è nella pagina", nome, x)
+			}
+		}
+	}
+	scheda := func(nome string) {
+		t.Helper()
+		r := dentro.vai("GET", "/sales/"+strconv.FormatInt(id, 10), nil, nil)
+		if r.codice != 200 {
+			t.Fatalf("%s: %d", nome, r.codice)
+		}
+		contiene(t, nome, r.corpo, intero)
+	}
+	pagina("pagina", "/w/"+e.Token, "Maria G. D. L.", "Grazia", "De", "Luca")
+	pagina("corrente", "/w/"+e.Token+"/current", "Maria G. D. L.", "Grazia", "De", "Luca")
+	scheda("scheda interna")
+	eseguiSQL(t, p.d, `UPDATE vendite SET id_flask = 4712 WHERE id = ?`, id)
+	parole := strings.Fields(intero)
+	pagina("importata, pagina", "/w/"+e.Token, "M. G. D. L.", parole...)
+	pagina("importata, corrente", "/w/"+e.Token+"/current", "M. G. D. L.", parole...)
+	pagina("importata, vecchio QR", qrFlask("4712"), "M. G. D. L.", parole...)
+	scheda("importata, scheda interna")
+}
+
+// inventario: VEN-21, VEN-22, VEN-28
+// Una vendita importata con un nome senza lettere: le tre pagine rispondono 200 con il campo dell'acquirente vuoto, senza
+// errori nel registro dell'applicazione (D-237).
+func TestPaginaGaranziaImportataSenzaLettere(t *testing.T) {
+	p := facceGaranzia(t)
+	p.v.ConSegretoFlask(firmeflask.Nuovo(segretoFlaskGaranzia))
+	id, e := p.emessa(t, "buyer_display_name", "123 456")
+	eseguiSQL(t, p.d, `UPDATE vendite SET id_flask = 4712 WHERE id = ?`, id)
+	b := nuovoBrowser(t, p.pubblica)
+	b.ip = "203.0.113.65"
+	for _, url := range []string{"/w/" + e.Token, "/w/" + e.Token + "/current", qrFlask("4712")} {
+		r := b.vai("GET", url, nil, nil)
+		if r.codice != 200 {
+			t.Fatalf("codice %d", r.codice)
+		}
+		contiene(t, "pagina", r.corpo, `<span id="sale-public-buyer"></span>`, "Certificato di garanzia")
+		nonContiene(t, "pagina", r.corpo, "123 456")
+	}
+	if strings.Contains(p.reg.String(), "level=ERROR") {
+		t.Errorf("errori nel registro:\n%s", p.reg.String())
 	}
 }

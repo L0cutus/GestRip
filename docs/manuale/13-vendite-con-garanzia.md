@@ -386,7 +386,8 @@ Dall'alto in basso:
 - **«Oggetto»**: la descrizione, il «Riferimento» (la matricola, se c'è), l'acquirente e i mesi di garanzia.
   Dell'acquirente compare **il nome e l'iniziale del cognome** (per esempio «Mario R.»): la prima parola che hai scritto
   nel campo del nome resta intera, delle altre resta solo l'iniziale con il punto (le parole senza lettere, come un
-  numero, non compaiono);
+  numero, non compaiono). Per le vendite portate dal vecchio programma delle garanzie compaiono **solo le iniziali**
+  (per esempio «M. R.»), anche se poi le correggi;
 - **«Foto»**: le foto del documento, in una griglia; toccandone una si apre grande in un'altra scheda del browser;
 - **«Condizioni di garanzia»**;
 - **«Per assistenza contatta il venditore»**: il nome del negozio, la ragione sociale con la partita IVA, l'indirizzo, il
@@ -471,7 +472,7 @@ uno nuovo è una correzione.
 ![La pagina aperta da un QR del vecchio programma delle garanzie](img/13-garanzia-vecchio-qr-telefono.png)
 
 *Figura 13.17 — Un QR del vecchio programma delle garanzie: la stessa pagina «Certificato di garanzia», con la revisione
-più recente e senza «Versione sostituita».*
+più recente, senza «Versione sostituita» e con le sole iniziali dell'acquirente.*
 
 ### Nel registro attività
 

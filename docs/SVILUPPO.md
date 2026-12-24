@@ -8379,7 +8379,8 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
 
 - **Cosa:** sulla pagina pubblica della garanzia (`/w/{token}`, `/w/{token}/current` e i vecchi QR `/g/`) il nome
   dell'acquirente compare abbreviato: la prima parola intera, delle altre l'iniziale maiuscola col punto («Maria
-  Grazia De Luca» → «Maria G. D. L.»). È l'attuazione della D-168 decisa con la D-234.
+  Grazia De Luca» → «Maria G. D. L.»). È l'attuazione della D-168 decisa con la D-234. **Dalla slice 235** le vendite
+  importate dal vecchio programma, quindi tutti i QR `/g/`, mostrano solo le iniziali (sezione sotto).
 - **Dove:** `vendite.AbbreviaNome` (`internal/vendite/nome_pubblico.go`), applicata in `leggiProiezione`
   (`internal/vendite/garanzia_pubblica.go`), da cui passano tutte le strade che riempiono `PaginaGaranzia`
   (`PaginaGaranzia`, `VersioneCorrente`, `PaginaGaranziaFlask`): il nome intero non arriva mai alla faccia pubblica,
@@ -8395,14 +8396,35 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   import, audit e database tengono il nome intero, così come è scritto.
 - **Differenza voluta con lo standalone**, che sulla pagina pubblica mostra il nome intero: nel banco HTTP
   (`garanzia-pagina`, `garanzia-flask`) `visibile:sale-public-buyer` non si confronta più e sta in `atteso_go`
-  («Acquirente S.»).
+  («Acquirente S.»; «A. S.» dalla slice 235, perché la vendita del banco ha l'id del Flask).
 - **Manuale:** capitolo 13, campo del nome nella bozza (prima il nome, poi il cognome) e «Cosa vede l'acquirente».
-- **Test:** `internal/vendite/nome_pubblico_test.go` (tabella di `AbbreviaNome`; le tre strade della proiezione danno
-  il nome abbreviato, scheda interna e revisione del PDF il nome intero) e `TestPaginaGaranziaNomeAbbreviato` in
+- **Test:** `internal/vendite/nome_pubblico_test.go` (tabella di `AbbreviaNome`; `/w/` e `/current` danno il nome
+  abbreviato, `/g/` le iniziali dalla 235; scheda interna e revisione del PDF il nome intero) e `TestPaginaGaranziaNomeAbbreviato` in
   `internal/web/garanzia_pubblica_test.go` (l'HTML delle tre pagine non ha mai il nome intero).
 - **In lista:** l'etichetta o il placeholder del campo del nome nel modulo della vendita non dicono ancora «nome e
-  cognome» in quest'ordine; le vendite importate dal vecchio programma delle garanzie (vecchi QR `/g/`), se i nomi
-  erano scritti col cognome prima, mostrano il cognome intero (domanda a Stefano sull'ordine, dati veri).
+  cognome» in quest'ordine. Le vendite importate dal vecchio programma delle garanzie, dove il cognome poteva essere
+  scritto prima, sono chiuse dalla slice 235 (D-237, sotto): mostrano solo le iniziali.
+
+## Solo iniziali per le vendite importate (slice 235, D-237)
+
+- **Cosa:** sulla pagina pubblica della garanzia (`/w/{token}`, `/w/{token}/current`, vecchi QR `/g/`) il nome
+  dell'acquirente di una vendita importata dal vecchio programma delle garanzie (Flask) compare con le sole iniziali:
+  «Mario Rossi» → «M. R.», «Rossi Mario» → «R. M.», «Mario» → «M.». Per le altre vendite resta «Mario R.» (slice 224).
+- **Importata** è la vendita con `vendite.id_flask` pieno, anche con l'accesso storico spento
+  (`accesso_flask_spento_il`), e lo resta per sempre: solo iniziali su tutte le revisioni, vecchie e nuove, anche se una
+  correzione cambia il nome. Nessuna migrazione.
+- **Dove:** `vendite.InizialiNome` (`internal/vendite/nome_pubblico.go`), scelta in `leggiProiezione` con l'ultima
+  colonna di `colonneGaranzia`; il segno «importata» è una variabile locale e non entra in `PaginaGaranzia`. Parole e
+  iniziali hanno le regole della 224 e un punto solo, `paroleNome` e `inizialiDi`, condiviso con `AbbreviaNome`. Un nome
+  senza lettere dà "" e la pagina esce con il campo vuoto.
+- **Cosa non cambia:** scheda interna, elenco, ricerca, PDF, stampe, cestino, import, audit e database tengono il nome
+  intero.
+- **Limite accettato:** le vendite nate nello standalone (`id_flask` vuoto) restano «Mario R.», anche se il cognome era
+  scritto prima.
+- **Banco HTTP:** `garanzia-pagina` e `garanzia-flask` aprono la stessa vendita sintetica, che ha l'id del Flask 4711
+  (`tools/banco/vendita.go`): `atteso_go` di `visibile:sale-public-buyer` è «A. S.» in tutti e due.
+- **Test:** `internal/vendite/nome_pubblico_test.go` (tabella, strade della proiezione, accesso storico spento,
+  correzioni) e `internal/web/garanzia_pubblica_test.go` (HTML delle tre pagine, nome senza lettere).
 
 ## Posa su Ubuntu già installato (slice 225a, D-236)
 

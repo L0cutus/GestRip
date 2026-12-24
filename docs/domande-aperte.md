@@ -723,6 +723,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    scrivono solo l'utente del servizio e root, e la copia si apre in sola lettura (`mode=ro&immutable=1`): al massimo si
    contano i numeri di un altro database. In lista (coordinatore, 21/12), nessuna correzione.
    - **Fatto nella slice 223 (D-230), ripiego semplice:** `Lstat` prima e dopo i conteggi; se la copia è cambiata, niente numeri.
+53. **Nome originale del file nei link delle foto dei vecchi QR `/g/` (revisione della 235, 24/12/2026; c'era già dalla
+   165).** I link delle foto della pagina `/g/` portano il nome originale del file (`/g/<id>/foto/<nome>?sig=…`), come lo
+   standalone. Se nel vecchio programma un file avesse il nome del cliente, quel nome si leggerebbe nell'HTML, anche se
+   la pagina mostra solo le iniziali (D-237). Letto nel codice; nessun dato vero guardato, quindi non si sa se succede.
+   Possibile correzione: usare per tutte le foto il link per posizione (`?t=…&exp=…`), che la rotta accetta già e che la
+   D-162 usa per i nomi ripetuti; i link già aperti col nome continuerebbero a valere. **In lista, senza correzione**
+   (coordinatore, 24/12/2026).
 
 ## Note per lo standalone
 

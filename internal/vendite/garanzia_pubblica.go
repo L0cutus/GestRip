@@ -145,13 +145,14 @@ func FormaToken(token string) bool {
 }
 
 // colonneGaranzia sono le colonne della proiezione pubblica (public_projection/3), della revisione r e della vendita v, con
-// il numero della revisione sigillata più alta (current_revision/2, per Sostituita) e l'id della vendita. Sta in
+// il numero della revisione sigillata più alta (current_revision/2, per Sostituita) e l'id della vendita. v.id_flask dice se
+// la vendita è importata dal vecchio programma delle garanzie (D-237), anche con l'accesso storico spento. Sta in
 // queryGaranzia e queryCorrente così com'è, senza le tabelle: ogni pezzo SQL ha la sua vendita filtrata (D-138).
 const colonneGaranzia = `r.id, r.numero_revisione, r.anno_documento, r.numero_documento, r.data_vendita, r.descrizione,
 	r.numero_serie, r.acquirente_nome, r.mesi_garanzia, r.garanzia_dal, r.garanzia_al, r.venditore_nome,
 	r.venditore_ragione_sociale, r.venditore_indirizzo, r.venditore_cap, r.venditore_citta, r.venditore_provincia,
 	r.venditore_email, r.venditore_email_vendite, r.venditore_telefono, r.venditore_partita_iva, r.condizioni_garanzia,
-	v.stato, v.data_chiusura, `
+	v.stato, v.data_chiusura, v.id_flask IS NOT NULL, `
 
 // queryGaranzia è public_revision/1 con current_revision/2 in un solo pezzo SQL: la revisione dell'impronta, sigillata,
 // non revocata, non scaduta, della vendita fuori dal cestino, con lo stato e la data di chiusura di adesso della vendita e
@@ -184,11 +185,12 @@ const queryCorrente = `SELECT ` + colonneGaranzia + `
 func leggiProiezione(riga *sql.Row, oggi string) (PaginaGaranzia, int64, int64, error) {
 	var g PaginaGaranzia
 	var rev, anno, numero, ultima, vendita int64
+	var importata bool // resta qui: la proiezione ha solo i campi che la pagina può stampare
 	err := riga.Scan(&rev, &g.NumeroRevisione, &anno, &numero, &g.DataVendita,
 		&g.Descrizione, &g.NumeroSerie, &g.AcquirenteNome, &g.MesiGaranzia, &g.GaranziaDal, &g.GaranziaAl, &g.VenditoreNome,
 		&g.VenditoreRagioneSociale, &g.VenditoreIndirizzo, &g.VenditoreCAP, &g.VenditoreCitta, &g.VenditoreProvincia,
 		&g.VenditoreEmail, &g.VenditoreEmailVendite, &g.VenditoreTelefono, &g.VenditorePartitaIVA, &g.Condizioni,
-		&g.StatoVendita, &g.DataChiusura, &ultima, &vendita)
+		&g.StatoVendita, &g.DataChiusura, &importata, &ultima, &vendita)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PaginaGaranzia{}, 0, 0, ErrGaranziaNonDisponibile
 	}
@@ -196,7 +198,13 @@ func leggiProiezione(riga *sql.Row, oggi string) (PaginaGaranzia, int64, int64, 
 		return PaginaGaranzia{}, 0, 0, err
 	}
 	g.Codice = CodiceDocumento(&anno, &numero)
-	g.AcquirenteNome = AbbreviaNome(g.AcquirenteNome) // D-168/D-234: mai il nome intero sulla faccia pubblica
+	// D-168: mai il nome intero sulla faccia pubblica. Solo le iniziali per le vendite importate (D-237), altrimenti la prima
+	// parola e le iniziali delle altre (D-234).
+	if importata {
+		g.AcquirenteNome = InizialiNome(g.AcquirenteNome)
+	} else {
+		g.AcquirenteNome = AbbreviaNome(g.AcquirenteNome)
+	}
 	g.Sostituita = g.NumeroRevisione < ultima
 	g.StatoGaranzia = statoGaranziaDi(g.StatoVendita, g.GaranziaAl, oggi)
 	return g, rev, vendita, nil
