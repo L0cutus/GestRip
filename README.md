@@ -98,7 +98,7 @@ Le versioni esatte e le verifiche sono in [`docs/SVILUPPO.md`](docs/SVILUPPO.md)
     CGO_ENABLED=0 go build -trimpath -tags nodynamic -o gestrip ./cmd/gestrip
     scripts/check
 
-`scripts/check` fa il controllo completo: formato, vet, staticcheck, errcheck, build, test,
+`scripts/check` fa il controllo completo: shellcheck, formato, vet, staticcheck, errcheck, build, test,
 copertura dell'inventario, segreti e parole vietate su tutta la history.
 
 Per i commit servono anche alcuni file di configurazione locali, fuori dal repo, descritti in

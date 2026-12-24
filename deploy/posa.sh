@@ -138,6 +138,7 @@ done
 # 1. Utente del servizio: di sistema, senza login, gruppo principale suo; senza home (/nonexistent).
 if riga=$("$GETENT" passwd "$UTENTE"); then
 	IFS=: read -r _ _ uid gid _ _ shell <<<"$riga"
+	# shellcheck disable=SC2015 # rifiuta esce: vale per tutte e due le condizioni, come si vuole
 	[[ $uid =~ ^[0-9]+$ ]] && ((uid >= 1 && uid <= 999)) ||
 		rifiuta "l'utente $UTENTE c'è ma non è un utente di sistema (uid $uid, atteso fra 1 e 999)"
 	gruppo=$("$GETENT" group "$UTENTE") || rifiuta "l'utente $UTENTE c'è ma il gruppo $UTENTE no"

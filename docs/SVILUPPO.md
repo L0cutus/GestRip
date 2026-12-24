@@ -6,6 +6,7 @@
 |---|---|---|
 | Go | 1.27.5 (linux/amd64), riga `toolchain go1.27.5` di `go.mod` (slice 201a) | Go 1.27.3 in `~/sdk/go1.27.3` (sha256 `65efbc80fdc1fa2cd2631cad5b481777a68e8725f34e89f50fc6ac714e379b40` da go.dev/dl) lo scarica da solo con `GOTOOLCHAIN=auto` nella cache dei moduli (`~/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64`), verificato sul checksum database; la CI lo prende da `go-version-file` |
 | gitleaks | 8.30.1 (linux_x64), in `~/.local/bin/gitleaks-8.30.1` | sha256 `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb` dal file checksums della release |
+| shellcheck | 0.12.0 (linux.x86_64), in `~/.local/bin/shellcheck-0.12.0` | archivio `shellcheck-v0.12.0.linux.x86_64.tar.gz` della release GitHub `koalaman/shellcheck`, sha256 `11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e`: la release non ha un file di checksum, l'impronta è il `digest` dell'asset nell'API di GitHub (letto il 25/12/2026), uguale a quella calcolata sull'archivio scaricato. La CI scarica e verifica lo stesso archivio |
 | staticcheck | 2026.2.2 (`honnef.co/go/tools` v0.8.2) | dichiarato come `tool` in `go.mod`: `go tool staticcheck` |
 | errcheck | v1.30.0 (`github.com/kisielk/errcheck`) | dichiarato come `tool` in `go.mod` (hash in `go.sum`): `go tool errcheck` |
 | govulncheck | v1.11.0 (`golang.org/x/vuln`) | `go run golang.org/x/vuln/cmd/govulncheck@v1.11.0` (job `vulnerabilita` della CI, slice 200): il modulo scaricato dal proxy è verificato sul checksum database di Go; non è un `tool` di `go.mod` per non spostare le versioni condivise con staticcheck |
@@ -58,9 +59,13 @@ dell'installazione di produzione sulla macchina, uno per riga, che `tools/banco`
 
 - **Ogni commit** (`scripts/githooks/pre-commit` e `commit-msg`): gitleaks sulle modifiche in
   staging, parole vietate nelle righe aggiunte e nel messaggio.
-- **Ogni slice** (`scripts/check`, l'equivalente di `mix precommit`): gofmt, vet, staticcheck,
+- **Ogni slice** (`scripts/check`, l'equivalente di `mix precommit`): shellcheck, gofmt, vet, staticcheck,
   errcheck, build senza CGO, test con la sola CPU, copertura dell'inventario, gitleaks e parole vietate su
   tutto il repo e la sua history.
+- **shellcheck** (`scripts/controlla-script`, in `scripts/check` e in CI): controlla ogni script di shell del repo, trovato
+  per estensione o dalla prima riga, hook di git compresi. Se manca, se la versione è diversa o se non trova nessuno script
+  è un errore, mai un salto. `SHELLCHECK` indica un altro percorso. Un'eccezione si scrive sopra la riga, con il motivo
+  (`# shellcheck disable=SCnnnn # perché`). Non guarda i comandi dentro i workflow e i Dockerfile.
 - Tutto passa da `scripts/limiti.sh` (`systemd-run --user --scope`, CPU 800%, RAM 16G,
   `nice 19`), perché pc-fisso fa girare il dettato del negozio. I limiti si cambiano con
   `GESTRIP_CPU_QUOTA` e `GESTRIP_MEMORY_MAX`.
@@ -8509,7 +8514,7 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   - il messaggio di `internal/apparecchio/apparecchio.go` (circa riga 348) per un `apparecchio.conf` scrivibile da
     gruppo e altri suggerisce «vanno bene 0644 o 0600», ma 0600 di root lo renderebbe illeggibile per `serve`, che gira
     come `gestrip` (la posa lo rifiuta); non cambiato nella 225a;
-  - `shellcheck` non è in CI né in `scripts/check`: `posa.sh` non è controllato da lui.
+  - `shellcheck`: fatto il 25/12/2026, vedi «Controlli».
 - **Differenza dal piano, decisa nella D-236:** il piano diceva «`/var/lib/gestrip` con il database in una
   sottocartella sua», ma il codice ha il database in `/var/lib/gestrip/gestrip.db` (`-db` predefinito,
   `scambio.CartellaDati`, `scambio.NomeDatabase`) e l'aiutante e `gestrip aggiorna` lo vogliono lì: la posa segue il

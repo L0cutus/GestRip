@@ -327,5 +327,5 @@ seconda non cambia niente, non chiama `useradd` e chiama systemctl solo per chie
 `gestrip.service` non parta e con `--avvia` sì, l'avviso dell'unità riscritta, la pulizia dei resti, e una tabella di
 rifiuti (root, utente, cartelle, `secrets/`, configurazione, versione, `current`). Il proprietario, che da non root non
 si può cambiare, lo tiene un registro per inode scritto dal `chown` finto e letto dallo `stat` finto. Un altro test
-controlla che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume cifrato. Nessun
-`shellcheck` in CI (non c'è in `scripts/check` né in `.github/workflows`): non è stato aggiunto.
+controlla che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume cifrato.
+`posa.sh` passa anche da `shellcheck`, in `scripts/check` e in CI (`scripts/controlla-script`).

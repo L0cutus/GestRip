@@ -6,10 +6,13 @@ cd "$(dirname "$0")/.."
 GO="${GO:-$HOME/sdk/go1.27.3/bin/go}"
 export CGO_ENABLED=0 GOFLAGS="${GOFLAGS:--trimpath -tags=nodynamic}"
 # Nessuna GPU per sbaglio nei test (il prodotto deve funzionare senza).
-export CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= GGML_VK_VISIBLE_DEVICES= GESTRIP_TEST_CPU_ONLY=1
+export CUDA_VISIBLE_DEVICES='' HIP_VISIBLE_DEVICES='' GGML_VK_VISIBLE_DEVICES='' GESTRIP_TEST_CPU_ONLY=1
 L=scripts/limiti.sh
 
+echo "== shellcheck"
+"$L" scripts/controlla-script
 echo "== gofmt"
+# shellcheck disable=SC2046 # un argomento per file: i nomi dei .go non hanno spazi
 out=$("$L" "$($GO env GOROOT)/bin/gofmt" -l $(git ls-files --cached --others --exclude-standard '*.go') 2>&1 || true)
 if [ -n "$out" ]; then echo "file da formattare:"; echo "$out"; exit 1; fi
 echo "== go vet"
@@ -40,6 +43,7 @@ echo "== copertura dell'inventario"
 # Con l'inventario privato controlla anche che l'elenco pubblico sia allineato; senza, legge l'elenco.
 B=""
 [ -n "${GESTRIP_BANCO_ESITO:-}" ] && B="-banco $GESTRIP_BANCO_ESITO"
+# shellcheck disable=SC2086 # B è vuoto o due argomenti: va diviso
 "$L" "$GO" run ./tools/copertura -risultati "$R" -verifica $B
 echo "== segreti e dati veri"
 scripts/githooks/pre-commit --tutto

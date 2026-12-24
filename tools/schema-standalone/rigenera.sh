@@ -17,4 +17,5 @@ for f in $(git -C "$STANDALONE" grep -l 'Inspect, except:' "$REF" -- lib | sed "
 done
 python3 -I tools/schema-standalone/ecto2sql.py "$T/mig" "$T/finale.db"
 python3 -I tools/schema-standalone/estrai.py "$T/finale.db" "$T/lib" internal/importer/testdata "$commit"
+# shellcheck disable=SC2012 # solo un conteggio, su nomi di migrazioni scritti qui sopra
 echo "migrazioni: $(ls "$T/mig" | wc -l); file di lavoro in $T (da cancellare)"

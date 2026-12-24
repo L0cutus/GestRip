@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Passa shellcheck, a versione fissata, su tutti gli script di shell del repo (scripts/check e CI).
+# L'elenco viene dal repo: estensione .sh o .bash, oppure prima riga «#!… sh» (gli hook di git non hanno estensione).
+# Installazione e impronta: docs/SVILUPPO.md, «Strumenti a versione fissata».
+set -euo pipefail
+cd "$(dirname "$0")/.."
+VERSIONE=0.12.0
+SHELLCHECK="${SHELLCHECK:-$HOME/.local/bin/shellcheck-$VERSIONE}"
+# Niente opzioni dall'ambiente né da ~/.shellcheckrc: stesso esito qui e in CI.
+unset SHELLCHECK_OPTS
+
+if [[ ! -f $SHELLCHECK || ! -x $SHELLCHECK ]]; then
+  echo "controlla-script: shellcheck $VERSIONE non trovato in $SHELLCHECK (vedi docs/SVILUPPO.md)" >&2
+  exit 1
+fi
+trovata=$("$SHELLCHECK" --version | sed -n 's/^version: //p')
+if [[ $trovata != "$VERSIONE" ]]; then
+  echo "controlla-script: $SHELLCHECK è la versione «$trovata», serve la $VERSIONE (vedi docs/SVILUPPO.md)" >&2
+  exit 1
+fi
+
+# Tracciati e non ancora tracciati (non quelli ignorati), come gofmt in scripts/check.
+script=()
+while IFS= read -r -d '' f; do
+  [[ -f $f && ! -L $f ]] || continue
+  if [[ $f != *.sh && $f != *.bash ]]; then
+    riga=
+    IFS= read -r -n 200 riga <"$f" || true
+    [[ $riga =~ ^#!.*[/\ ](ba|da|k)?sh([[:space:]]|$) ]] || continue
+  fi
+  script+=("$f")
+done < <(git ls-files -z --cached --others --exclude-standard)
+if ((${#script[@]} == 0)); then
+  echo "controlla-script: nessuno script trovato nel repo: l'elenco non può essere vuoto" >&2
+  exit 1
+fi
+"$SHELLCHECK" --norc -- "${script[@]}"
+echo "ok  ${#script[@]} script"
