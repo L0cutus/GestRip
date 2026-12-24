@@ -164,7 +164,7 @@ func TestSalvaProviderTelegram(t *testing.T) {
 	if n := contaSQL(t, d, `SELECT count(*) FROM segreti_provider`); n != 0 {
 		t.Errorf("token rimasto: %d", n)
 	}
-	if strings.Contains(reg.String(), "AAH") {
+	if strings.Contains(senzaIdRichiesta(reg.String()), "AAH") { // l'id a caso può contenere «AAH» (voce 23)
 		t.Errorf("token nel registro %q", reg.String())
 	}
 }

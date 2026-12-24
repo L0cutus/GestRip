@@ -314,7 +314,7 @@ func TestRaccoltaErroreDallaPagina(t *testing.T) {
 	if contaBuste(t, p.d) != 1 || len(p.righeRaccolta(t)) != 0 || p.impostazione(t, "assist.training.remaining") != "500" {
 		t.Errorf("buste %d righe %d", contaBuste(t, p.d), len(p.righeRaccolta(t)))
 	}
-	registro := p.reg.String()
+	registro := senzaIdRichiesta(p.reg.String()) // l'id a caso può contenere «0113» (voce 23)
 	if !strings.Contains(registro, "dettato: riga della raccolta non scritta") {
 		t.Errorf("registro senza la frase: %q", registro)
 	}

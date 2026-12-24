@@ -394,8 +394,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - **Chiusa il 24/12/2026 (solo test):** era l'id a caso della richiesta (`id=61…`). Il test toglie dal registro l'ora e
      l'id prima di cercare i valori, e vuole la riga d'errore esatta. Con un id forzato a «61…» il test vecchio cade e il
      nuovo no; se i valori finiscono nel registro il nuovo cade.
-   - **In lista, stesso difetto e non toccati:** `negozio_aspetto_test.go:326` e `negozio_operativita_test.go:307` cercano
-     «=61» in tutto il registro.
+   - **Stesso difetto in altri quattro test, corretto il 24/12/2026 (solo test):** `TestAspettoNegozioGuasto` e
+     `TestOperativitaNegozioGuasto` («61»), `TestSalvaProviderTelegram` («AAH»), `TestRaccoltaErroreDallaPagina` («0113»).
+     Usano la stessa pulizia del registro. Con l'id forzato i vecchi cadono e i nuovi no. Gli altri controlli sul registro di
+     `internal/web` cercano testi lunghi o con segni che l'id non può contenere: non toccati.
 
 24. **`GET /sales/` con la barra finale: 404 nel Go, il registro nello standalone (revisione della 149, 03/12/2026).**
    Phoenix mostra il registro delle vendite anche con la barra in fondo all'indirizzo; il Go risponde con il suo 404

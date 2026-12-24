@@ -303,8 +303,9 @@ func TestOperativitaNegozioGuasto(t *testing.T) {
 	}
 	contiene(t, "scrittura", r.corpo, `<div role="alert" class="flash flash-errore">Impostazioni non salvate: riprova.</div>`)
 	contiene(t, "valori salvati", r.corpo, campiOperativita("7", true, true, "M")...)
-	contiene(t, "registro", reg.String(), "impostazioni di operatività non salvate")
-	nonContiene(t, "registro", reg.String(), "=61", "due_days", "operator[")
+	registro := senzaIdRichiesta(reg.String()) // l'id a caso può contenere «61» (voce 23)
+	contiene(t, "registro", registro, `level=ERROR msg="impostazioni di operatività non salvate" errore="guasto della scrittura"`+"\n")
+	nonContiene(t, "registro", registro, "61", "due_days", "operator[")
 	if chiaviOperativita(t, d) != "∅|∅|∅|∅" || righeAuditOperativita(t, d) != 0 {
 		t.Fatal("il guasto ha scritto")
 	}
