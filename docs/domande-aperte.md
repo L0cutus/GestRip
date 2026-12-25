@@ -751,8 +751,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
 57. **L'aiutante degli aggiornamenti non riesce a lanciare la versione nuova (217a, 24/12/2026). Misurato sulla VM di prova.**
    Dentro `gestrip-scambio.service` il lancio di `gestrip versione` come utente del servizio dà «operation not permitted»: ogni
-   aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. Causa non ancora trovata (ricevuta 217a). **Blocca
-   gli aggiornamenti: da risolvere prima del negozio.** Prima una diagnosi sulla VM, con un sì a parte, poi la correzione.
+   aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. **Blocca gli aggiornamenti: da risolvere prima del
+   negozio.** **Causa provata** (diagnosi C-109, 25/12/2026, ricevuta 217a): con `NoNewPrivileges` e almeno un altro vincolo
+   dell'unità l'aiutante parte senza CAP_SETUID, quindi non può cambiare utente. **Meccanismo letto nel sorgente di systemd:** lo
+   toglie systemd quando c'è `User=`, anche `root`, insieme a un vincolo seccomp. **Correzione decisa (D-239), non ancora scritta
+   né provata:** togliere `User=root` e tenere tutti i vincoli. La voce resta aperta fino alla 217a rifatta.
 
 ## Note per lo standalone
 

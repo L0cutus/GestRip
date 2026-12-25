@@ -25,8 +25,31 @@
 - **Provato:** fuori dall'unità lo stesso binario risponde, da root e da `gestrip`. L'unità sulla VM è uguale al repo, senza
   aggiunte (systemd 259, kernel 7.0). In un contenitore, da root, con NoNewPrivileges e senza cap_mknod e cap_sys_rawio, lo
   stesso cambio d'utente riesce.
-- **Ipotesi, da provare:** un vincolo messo da systemd nell'unità. Quale, non si sa.
 - La copia del database (`copiaVera`, `ritorno_linux.go`) usa lo stesso schema e potrebbe cadere allo stesso modo.
+- **Causa:** trovata il 25/12 con la diagnosi C-109, qui sotto.
+
+## Diagnosi del 25/12/2026 (C-109)
+Un lancio solo sulla VM, dalle 02:36:27 alle 02:37:04; VM «stopped» alle 02:37:24. Una sonda fa 8 passi (dal solo exec al lancio come lo
+fa l'aiutante) in unità passeggere con i vincoli di `gestrip-scambio.service`. 34 giri su 34 validi.
+
+| Vincoli | Passi rifiutati |
+|---|---|
+| tutti e 16 | 3: tutti e soli quelli con setuid |
+| nessuno | 0 |
+| tutti meno `NoNewPrivileges` | 0 |
+| tutti meno uno qualunque degli altri 15 | 3, ogni volta |
+| uno solo per volta (16 giri, anche il solo `NoNewPrivileges`) | 0, ogni volta |
+
+- **Provato sulla VM:** con tutti i vincoli il processo parte da root ma senza CAP_SETUID fra i permessi effettivi, mentre
+  l'insieme limite (CapBnd) ce l'ha ancora. Serve `NoNewPrivileges` insieme ad almeno un altro vincolo. Il kernel non registra
+  rifiuti.
+- **Letto nel sorgente** (systemd v259.5, `src/core/exec-invoke.c`, righe 6083-6160; lo stesso codice c'è in v255 e nel ramo
+  principale): se `User=` è indicato, anche `root`, e c'è almeno un vincolo che usa seccomp, systemd toglie CAP_SETUID e mette
+  CAP_SYS_ADMIN e CAP_SETPCAP fra gli ereditabili, che nel primo giro si vedono. Senza `NoNewPrivileges` root riprende i permessi
+  all'exec; con `NoNewPrivileges` no.
+- **Ipotesi, da provare:** basta togliere `User=root` dall'unità, che gira comunque da root (D-239). Nessun giro era senza
+  `User=`. La sonda lanciava il programma di `current`, non uno appena installato: un secondo ostacolo più avanti lo esclude solo
+  la 217a rifatta.
 
 ## Errore nella prova
 Dopo un «fallito» non si doveva rilanciare niente. La controprova di A5 (lo stesso pacchetto una seconda volta) era già in coda
