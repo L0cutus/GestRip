@@ -763,6 +763,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
 59. **`posa.sh` interrotta fra la scrittura di un'unità e il `daemon-reload` (slice 239, 26/12/2026). Dedotto dal codice.** Rilanciata,
    trova il file già uguale e non ricarica: systemd tiene l'unità vecchia fino al prossimo ricaricamento o riavvio. Possibile
    correzione: ricaricare anche quando systemd dice `NeedDaemonReload=yes`.
+60. **Importi che BERT legge ancora male (slice 240, D-240, 26/12/2026). Limiti tenuti uguali allo standalone.** La regola è `importi()`
+   di `tools/bert-ner/servi.py`. Provati sulla regola: da 100.000 in su con il punto l'importo si spezza («150.000» → 150/000,
+   «1.200.000» → 1/200), e così «1 200» con lo spazio; «80,20» detto come coppia diventa 80,20 euro; «18 euro e 50» resta 18/50. Visto negli esiti dello
+   standalone (C-113, modello vero): «1.250,50 euro» esce 1250, senza avviso. La regola da sola dà 1250,50, quindi i centesimi si
+   perdono prima, forse nel pezzo che BERT riconosce: causa non misurata, vuole il modello vero.
 
 ## Note per lo standalone
 

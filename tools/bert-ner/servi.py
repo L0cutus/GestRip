@@ -88,6 +88,17 @@ def unisci(testo, pezzi):
     return out
 
 
+IMPORTO_RE = re.compile(r"(?<![\d.,])\d{1,2}\.\d{3}(?:,\d{1,2})?(?![\d]|[.,]\d)"
+                        r"|(?<![\d.,])\d+[.,]\d{1,2}(?![\d]|[.,]\d)|\d+")
+
+
+def importi(pezzo):
+    """traduttore_ner.importi (D-240): gli importi come li accetta il campo del preventivo, «18,50» e «18.50» → «18,50»,
+    «1.200» → «1200». Quello che non è un importo riconosciuto resta spezzato in gruppi di cifre («150.000» → 150 e
+    000), come nello standalone."""
+    return [re.sub(r"\.(?=\d{3}(?!\d))", "", n).replace(".", ",") for n in IMPORTO_RE.findall(pezzo)]
+
+
 def chiavi_corte(campi, testo):
     """traduttore_ner.chiedi senza il modello: dai pezzi per etichetta le chiavi corte della D-103, solo
     quelle con un valore. «c» viene solo dal pezzo CONS (mai dalla data di oggi)."""
@@ -107,10 +118,11 @@ def chiavi_corte(campi, testo):
         r["b"] = num("BUSTA")[0]
     if campi.get("DESCR"):
         r["d"] = unisci(testo, campi["DESCR"])
-    if num("PREV"):
-        r["p"] = "/".join(num("PREV")[:2])
-    if num("ACC"):
-        r["a"] = num("ACC")[0]
+    prev, acc = importi(campi.get("PREV", [""])[0]), importi(campi.get("ACC", [""])[0])
+    if prev:
+        r["p"] = "/".join(prev[:2])
+    if acc:
+        r["a"] = acc[0]
     if campi.get("CONS"):
         r["c"] = campi["CONS"][0]
     if campi.get("NOTA"):

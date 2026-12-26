@@ -51,8 +51,8 @@ NVIDIA, con licenza proprietaria, che il torch del venv si porta dietro anche se
   | OREF | `o` | il primo pezzo |
   | BUSTA | `b` | il primo numero |
   | DESCR | `d` | i pezzi ricuciti (con la punteggiatura originale se fra due pezzi c'è solo quella) |
-  | PREV | `p` | i primi due numeri, `N/M` |
-  | ACC | `a` | il primo numero |
+  | PREV | `p` | i primi due importi, `N/M`: «18,50» e «18.50» → `18,50`, «1.200» → `1200` (D-240) |
+  | ACC | `a` | il primo importo, scritto allo stesso modo |
   | CONS | `c` | il primo pezzo, com'è (la data la ricava il Go); mai la data di oggi |
   | NOTA | `x` | i pezzi uniti con `; ` |
 

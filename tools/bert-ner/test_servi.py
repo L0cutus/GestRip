@@ -67,6 +67,33 @@ class Mappatura(unittest.TestCase):
         campi = {"BUSTA": ["numero 12 e 13"], "PREV": ["da 80 a 100 o 120"], "ACC": ["lascia 20 e poi 10"]}
         self.assertEqual(servi.chiavi_corte(campi, ""), {"b": "12", "p": "80/100", "a": "20"})
 
+    def test_importi(self):
+        # D-240: come li accetta il campo del preventivo; «1.200» scritto così resterebbe solo testo, senza centesimi.
+        for pezzo, atteso in {
+            # decimali
+            "18,50 euro": "18,50", "18.50 euro": "18,50", "18,50€": "18,50", "7,5": "7,5", "0,5": "0,5", "25,00": "25,00",
+            # migliaia
+            "1200": "1200", "1.200 euro": "1200", "12.000": "12000", "1.250,50": "1250,50",
+            # coppie: i primi due
+            "80/20": "80/20", "400/500 euro": "400/500", "da 80 a 100": "80/100", "80, 20": "80/20", "35,50/40": "35,50/40",
+            "1.200/1.500 euro": "1200/1500", "18,50 o 20 o 30": "18,50/20",
+            # limiti lasciati uguali allo standalone (docs/domande-aperte.md, voce 60)
+            "150.000": "150/000", "1.200.000": "1/200", "80,20": "80,20", "18 euro e 50": "18/50",
+        }.items():
+            with self.subTest(pezzo=pezzo):
+                self.assertEqual(servi.chiavi_corte({"PREV": [pezzo]}, ""), {"p": atteso})
+
+    def test_importo_dell_acconto(self):
+        for pezzo, atteso in {"50 euro": "50", "18,50 euro": "18,50", "12.50": "12,50", "1.200 euro": "1200",
+                              "1.200 di 1.500": "1200"}.items():
+            with self.subTest(pezzo=pezzo):
+                self.assertEqual(servi.chiavi_corte({"ACC": [pezzo]}, ""), {"a": atteso})
+
+    def test_solo_gli_importi_cambiano(self):
+        # Busta e busta cliente restano numeri di sole cifre; conta solo il primo pezzo di ogni etichetta.
+        campi = {"BUSTA": ["1.200"], "BCLI": ["12,5"], "PREV": ["18,50", "30"], "ACC": ["5,00", "7"]}
+        self.assertEqual(servi.chiavi_corte(campi, ""), {"n": "busta cliente 12", "b": "1", "p": "18,50", "a": "5,00"})
+
     def test_numeri_assenti_niente_chiave(self):
         campi = {"BUSTA": ["busta"], "PREV": ["da fare"], "ACC": ["niente"]}
         self.assertEqual(servi.chiavi_corte(campi, ""), {})

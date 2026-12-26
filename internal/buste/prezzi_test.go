@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/assist"
 )
 
 // I prezzi a testo (RIP-H-36, RIP-S-05), come Money.cents/1 e Repair.cast_price/4; i casi da
@@ -103,4 +106,36 @@ func TestPreventivoAllAccettazione(t *testing.T) {
 		t.Errorf("errori %v", c)
 	}
 	uguali(t, "preventivo troppo lungo", prima, scatta(t, d))
+}
+
+// Gli importi come li scrive BERT (tools/bert-ner/servi.py, D-240), dalla risposta del modello al preventivo della busta:
+// «18,50» e «1200» hanno i centesimi, una coppia resta solo testo (e così «1.200», che per questo BERT non scrive più). L'acconto va nelle note com'è scritto.
+func TestImportiDalDettato(t *testing.T) {
+	for _, c := range []struct {
+		p, a, note string
+		cent       int64 // -1: solo testo
+	}{
+		{"18,50", "5,00", "Acconto 5,00 €", 1850},
+		{"1200", "1200", "Acconto 1200 €", 120000},
+		{"1250,50", "18,50", "Acconto 18,50 €", 125050},
+		{"80/20", "20", "Acconto 20 €", -1},
+		{"1.200", "20", "Acconto 20 €", -1},
+	} {
+		r, ok := assist.LeggiRisposta(fmt.Sprintf(`{"p":%q,"a":%q}`, c.p, c.a))
+		if !ok {
+			t.Fatalf("%s: risposta non valida", c.p)
+		}
+		proposta := assist.PropostaDa(r, "dettato", time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC), assist.Negozio{})
+		if proposta.Preventivo != c.p || proposta.NotePubbliche != c.note {
+			t.Errorf("%s: preventivo %q, note %q, attese %q", c.p, proposta.Preventivo, proposta.NotePubbliche, c.note)
+		}
+		prezzo, err := LeggiPrezzo(proposta.Preventivo)
+		if err != nil || prezzo.Testo == nil || *prezzo.Testo != c.p {
+			t.Errorf("%s: %+v %v", c.p, prezzo, err)
+			continue
+		}
+		if ha := prezzo.Centesimi != nil; ha != (c.cent >= 0) || ha && *prezzo.Centesimi != c.cent {
+			t.Errorf("%s: centesimi %v, attesi %d", c.p, prezzo.centesimi(), c.cent)
+		}
+	}
 }
