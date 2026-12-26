@@ -65,6 +65,16 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestAiutanteConSystemdVero$' ./internal/scambio | tee "$RUNNER_TEMP/aiutante.txt"
           grep -q '^--- PASS: TestAiutanteConSystemdVero ' "$RUNNER_TEMP/aiutante.txt"
+      - name: NeedDaemonReload con systemd vero
+        # Slice 241 (D-241): la risposta di systemd su cui si appoggia deploy/posa.sh, con un'unità di prova in
+        # /etc/systemd/system. Come il passo sopra: si pretende la riga del PASS, un salto è rosso.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_RICARICA: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestNeedDaemonReloadConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ricarica.txt"
+          grep -q '^--- PASS: TestNeedDaemonReloadConSystemdVero ' "$RUNNER_TEMP/ricarica.txt"
       - name: test Python (tools/bert-ner)
         # Gira anche se i test Go sono caduti: sono indipendenti.
         if: ${{ !cancelled() }}

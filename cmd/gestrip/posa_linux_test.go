@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -17,7 +18,9 @@ import (
 // deploy/posa.sh (slice 225a) in una radice finta (POSA_RADICE) con comandi finti: systemctl, useradd, getent e
 // runuser registrano e rispondono da file; chown non cambia niente (da non root non si può) e scrive il proprietario,
 // per numero di inode (una rinomina lo tiene), in un registro che il finto stat legge (root:root se non c'è: la posa
-// gira da root), con i permessi veri.
+// gira da root), con i permessi veri. systemctl show (NeedDaemonReload) risponde «no», salvo le righe «risposta unità» del
+// file show (yes, vuota, errore: scrive yes ed esce con 1), che un daemon-reload riuscito svuota; se c'è il file
+// reload-rotto il daemon-reload fallisce una volta e quel file diventa show.
 var finti = map[string]string{
 	"systemctl": `echo "$*" >>"$F/systemctl.log"; s="$F/stato"; for u; do :; done
 case $1 in
@@ -25,6 +28,10 @@ is-enabled) if grep -qx "masked $2" "$s"; then echo masked; elif grep -qx "enabl
 is-active) if grep -qx "active $2" "$s"; then echo active; else echo inactive; exit 3; fi;;
 enable) echo "enabled $u" >>"$s"; if [ "$2" = --now ]; then echo "active $u" >>"$s"; fi;;
 start) echo "active $u" >>"$s";; mask) echo "masked $2" >>"$s";;
+show) [ "$*" = "show -p NeedDaemonReload --value $u" ] || exit 9
+	r=$(awk -v u="$u" '$2==u{r=$1} END{print r}' "$F/show")
+	case $r in "") echo no;; vuota) ;; errore) echo yes; exit 1;; *) echo "$r";; esac;;
+daemon-reload) if [ -e "$F/reload-rotto" ]; then mv "$F/reload-rotto" "$F/show"; exit 1; fi; : >"$F/show";;
 esac`,
 	"useradd": `echo "$*" >>"$F/useradd.log"; for u; do :; done
 echo "$u:x:998:998::/nonexistent:/usr/sbin/nologin" >>"$F/passwd"; echo "$u:x:998:" >>"$F/group"`,
@@ -53,7 +60,7 @@ func nuovaRadice(t *testing.T) (radiceFinta, []string) {
 		must(t, os.WriteFile(filepath.Join(r.f, nome), []byte("#!/bin/sh\n"+corpo+"\n"), 0o755))
 		env = append(env, "POSA_"+strings.ToUpper(nome)+"="+filepath.Join(r.f, nome))
 	}
-	for _, n := range []string{"stato", "passwd", "group", "proprietari", "systemctl.log", "useradd.log", "runuser.log"} {
+	for _, n := range []string{"stato", "show", "passwd", "group", "proprietari", "systemctl.log", "useradd.log", "runuser.log"} {
 		r.scrivi(t, filepath.Join(r.f, n), "", 0o600)
 	}
 	r.scrivi(t, r.versione+"/bin/gestrip", "#!/bin/sh\nprintf '1.2.3\\nsa: x\\n'\n", 0o700)
@@ -104,6 +111,17 @@ func posa(t *testing.T, env []string, arg ...string) (string, error) {
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// cambiDiSystemctl: le righe del registro di systemctl che cambiano qualcosa, cioè tutte tranne le domande (is-* e show).
+func cambiDiSystemctl(log string) []string {
+	var cambi []string
+	for _, riga := range strings.Split(log, "\n") {
+		if riga != "" && !strings.HasPrefix(riga, "is-") && !strings.HasPrefix(riga, "show ") {
+			cambi = append(cambi, riga)
+		}
+	}
+	return cambi
 }
 
 // fotoDellaRadice: per ogni voce della radice permessi e contenuto (o destinazione del collegamento).
@@ -209,10 +227,8 @@ func TestPosaDueVolte(t *testing.T) {
 	if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(foto, dopo) {
 		t.Errorf("la seconda posa ha cambiato qualcosa:\nprima %v\ndopo  %v", foto, dopo)
 	}
-	for _, riga := range strings.Split(strings.TrimPrefix(r.leggi(t, "systemctl.log"), log), "\n") {
-		if riga != "" && !strings.HasPrefix(riga, "is-") {
-			t.Errorf("seconda posa: systemctl %q", riga)
-		}
+	if cambi := cambiDiSystemctl(strings.TrimPrefix(r.leggi(t, "systemctl.log"), log)); len(cambi) != 0 {
+		t.Errorf("seconda posa: systemctl %q", cambi)
 	}
 	if n := strings.Count(r.leggi(t, "useradd.log"), "\n"); n != 1 {
 		t.Errorf("useradd chiamato %d volte", n)
@@ -299,17 +315,158 @@ func TestPosaRiscriveLAiutanteVecchio(t *testing.T) {
 	if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(foto, dopo) {
 		t.Errorf("non è cambiata solo l'unità:\nprima %v\ndopo  %v", foto, dopo)
 	}
-	var cambi []string
-	for _, riga := range strings.Split(strings.TrimSpace(r.leggi(t, "systemctl.log")), "\n") {
-		if !strings.HasPrefix(riga, "is-") {
-			cambi = append(cambi, riga)
-		}
-	}
+	cambi := cambiDiSystemctl(r.leggi(t, "systemctl.log"))
 	if len(cambi) != 1 || cambi[0] != "daemon-reload" {
 		t.Errorf("systemctl: %q, voluto un solo daemon-reload dopo la scrittura", cambi)
 	}
 	if n := strings.Count(out, ": scritto\n"); n != 2 { // la riga del passo e quella del riassunto
 		t.Errorf("file scritti: %d righe\n%s", n, out)
+	}
+}
+
+// Le unità che posa.sh installa, nel suo ordine.
+var unitàDellaPosa = []string{"gestrip.service", "gestrip-scambio.path", "gestrip-scambio.service",
+	"gestrip-notte.service", "gestrip-notte.timer"}
+
+const avvisoRiavvio = "vale dal prossimo riavvio del servizio"
+
+// Le unità su disco sono già giuste ma systemd dice NeedDaemonReload=yes (voce 59, D-241): un solo daemon-reload, dopo
+// aver guardato tutte le unità e prima degli enable, e nessun file cambiato. L'avviso del riavvio esce solo se è
+// gestrip.service ed era attiva.
+func TestPosaRicaricaSeSystemdLoChiede(t *testing.T) {
+	type caso struct {
+		nome    string
+		yes     []string
+		attiva  bool // gestrip.service attiva
+		scritta string
+	}
+	casi := []caso{
+		{nome: "gestrip.service attiva", yes: unitàDellaPosa[:1], attiva: true},
+		{nome: "tutte", yes: unitàDellaPosa, attiva: true},
+		{nome: "una da ricaricare e una riscritta", yes: unitàDellaPosa[4:], scritta: "gestrip-scambio.path"},
+	}
+	for _, u := range unitàDellaPosa {
+		casi = append(casi, caso{nome: u + ", gestrip.service ferma", yes: []string{u}})
+		if u != "gestrip.service" {
+			casi = append(casi, caso{nome: u + ", gestrip.service attiva", yes: []string{u}, attiva: true})
+		}
+	}
+	for _, c := range casi {
+		t.Run(c.nome, func(t *testing.T) {
+			r, env := nuovaRadice(t)
+			if out, err := posa(t, env, r.versione); err != nil {
+				t.Fatalf("prima posa: %v\n%s", err, out)
+			}
+			foto := fotoDellaRadice(t, r.radice)
+			if c.scritta != "" {
+				r.scrivi(t, r.radice+"/etc/systemd/system/"+c.scritta, "vecchia\n", 0o644)
+			}
+			// Lo stato riparte da vuoto (niente abilitato), così si vede il daemon-reload prima degli enable.
+			stato := ""
+			if c.attiva {
+				stato = "active gestrip.service\n"
+			}
+			r.scrivi(t, filepath.Join(r.f, "stato"), stato, 0o600)
+			// Come systemd vero, «yes» anche per l'unità che la posa riscrive: per lei la riga del motivo non deve uscire.
+			r.scrivi(t, filepath.Join(r.f, "show"), "yes "+strings.Join(c.yes, "\nyes ")+"\nyes "+c.scritta+"\n", 0o600)
+			r.scrivi(t, filepath.Join(r.f, "systemctl.log"), "", 0o600)
+			out, err := posa(t, env, r.versione)
+			if err != nil {
+				t.Fatalf("posa rilanciata: %v\n%s", err, out)
+			}
+			log := r.leggi(t, "systemctl.log")
+			cambi := cambiDiSystemctl(log)
+			if strings.Count(log, "daemon-reload\n") != 1 || cambi[0] != "daemon-reload" || !strings.Contains(log, "\nenable ") {
+				t.Errorf("systemctl: %q, voluto un solo daemon-reload prima degli enable", cambi)
+			}
+			if !strings.Contains(out, "posa:   - systemctl daemon-reload\n") {
+				t.Errorf("la ricarica manca dal riassunto:\n%s", out)
+			}
+			if _, dopo, _ := strings.Cut(log, "daemon-reload\n"); strings.Contains(dopo, "show ") {
+				t.Errorf("daemon-reload prima di aver guardato tutte le unità:\n%s", log)
+			}
+			for _, u := range unitàDellaPosa {
+				if voluta := slices.Contains(c.yes, u); strings.Contains(out, "posa: "+u+": già uguale su disco, ma systemd") != voluta {
+					t.Errorf("%s: riga del motivo, voluta %v:\n%s", u, voluta, out)
+				}
+			}
+			if voluto := c.attiva && slices.Contains(c.yes, "gestrip.service"); strings.Contains(out, avvisoRiavvio) != voluto {
+				t.Errorf("avviso del riavvio, voluto %v:\n%s", voluto, out)
+			}
+			if strings.Contains(out, "è stata riscritta mentre era attiva") {
+				t.Errorf("gestrip.service detta riscritta, ma era già uguale:\n%s", out)
+			}
+			if strings.Contains(log, "restart") {
+				t.Errorf("la posa ha riavviato qualcosa:\n%s", log)
+			}
+			if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(foto, dopo) {
+				t.Errorf("file cambiati:\nprima %v\ndopo  %v", foto, dopo)
+			}
+		})
+	}
+}
+
+// Se systemctl show fallisce (anche dopo aver scritto «yes») o non risponde niente, la posa prosegue senza ricaricare.
+func TestPosaShowSenzaRisposta(t *testing.T) {
+	for _, risposta := range []string{"errore", "vuota"} {
+		t.Run(risposta, func(t *testing.T) {
+			r, env := nuovaRadice(t)
+			if out, err := posa(t, env, "--avvia", r.versione); err != nil {
+				t.Fatalf("prima posa: %v\n%s", err, out)
+			}
+			r.scrivi(t, filepath.Join(r.f, "show"), risposta+" "+strings.Join(unitàDellaPosa, "\n"+risposta+" ")+"\n", 0o600)
+			r.scrivi(t, filepath.Join(r.f, "systemctl.log"), "", 0o600)
+			out, err := posa(t, env, r.versione)
+			if err != nil || !strings.Contains(out, "niente da fare") || strings.Contains(out, avvisoRiavvio) {
+				t.Errorf("%v\n%s", err, out)
+			}
+			log := r.leggi(t, "systemctl.log")
+			if cambi := cambiDiSystemctl(log); len(cambi) != 0 {
+				t.Errorf("systemctl: %q", cambi)
+			}
+			for _, u := range unitàDellaPosa {
+				if !strings.Contains(log, "show -p NeedDaemonReload --value "+u+"\n") {
+					t.Errorf("%s: NeedDaemonReload non chiesto", u)
+				}
+			}
+		})
+	}
+}
+
+// Il difetto della voce 59: la posa scrive gestrip.service e si ferma sul daemon-reload. Il rilancio trova il file uguale
+// ma ricarica lo stesso, e ridà l'avviso del riavvio; quello dopo ancora non fa più niente.
+func TestPosaInterrottaPrimaDelReload(t *testing.T) {
+	r, env := nuovaRadice(t)
+	if out, err := posa(t, env, "--avvia", r.versione); err != nil {
+		t.Fatalf("prima posa: %v\n%s", err, out)
+	}
+	foto := fotoDellaRadice(t, r.radice)
+	r.scrivi(t, r.radice+"/etc/systemd/system/gestrip.service", "vecchia\n", 0o644)
+	r.scrivi(t, filepath.Join(r.f, "reload-rotto"), "yes gestrip.service\n", 0o600)
+	out, err := posa(t, env, r.versione)
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || strings.Contains(out, "riassunto:") {
+		t.Fatalf("la posa non si è fermata sul daemon-reload: %v\n%s", err, out)
+	}
+	if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(foto, dopo) {
+		t.Fatalf("la posa interrotta non ha lasciato l'unità nuova:\nprima %v\ndopo  %v", foto, dopo)
+	}
+	for _, giro := range []struct {
+		nome     string
+		ricarica bool
+	}{{"rilancio", true}, {"rilancio dopo", false}} {
+		r.scrivi(t, filepath.Join(r.f, "systemctl.log"), "", 0o600)
+		out, err := posa(t, env, r.versione)
+		if err != nil || strings.Contains(out, avvisoRiavvio) != giro.ricarica {
+			t.Errorf("%s: %v, avviso voluto %v\n%s", giro.nome, err, giro.ricarica, out)
+		}
+		var voluti []string
+		if giro.ricarica {
+			voluti = []string{"daemon-reload"}
+		}
+		if cambi := cambiDiSystemctl(r.leggi(t, "systemctl.log")); !slices.Equal(cambi, voluti) {
+			t.Errorf("%s: systemctl %q, voluto %q", giro.nome, cambi, voluti)
+		}
 	}
 }
 

@@ -276,14 +276,23 @@ else
 fi
 
 # 5. Unità: copiate solo se diverse, poi abilitate. La path dello scambio e il timer della notte si avviano subito;
-# gestrip.service si avvia solo con --avvia (senza dati, serve partirebbe con un database vuoto).
+# gestrip.service si avvia solo con --avvia (senza dati, serve partirebbe con un database vuoto). Un'unità già uguale si
+# ricarica se lo chiede systemd (NeedDaemonReload=yes): una posa interrotta può averla scritta senza arrivare al
+# daemon-reload. Nessuna risposta, o un errore, vale «no».
 ricarica=0
 attivo_prima=$("$SYSTEMCTL" is-active gestrip.service 2>/dev/null || true)
 for u in "${UNITA[@]}"; do
 	metti_file "$SYSTEMD/$u" "$QUI/$u"
-	((SCRITTO == 0)) || ricarica=1
-	if ((SCRITTO)) && [[ $u == gestrip.service && $attivo_prima == active ]]; then
-		log "ATTENZIONE: gestrip.service è stata riscritta mentre era attiva: vale dal prossimo riavvio del servizio" \
+	cambiata=$SCRITTO
+	if ((SCRITTO == 0)) && risposta=$("$SYSTEMCTL" show -p NeedDaemonReload --value "$u" 2>/dev/null) && [[ $risposta == yes ]]; then
+		log "$u: già uguale su disco, ma systemd chiede di ricaricarla: serve daemon-reload"
+		cambiata=1
+	fi
+	((cambiata == 0)) || ricarica=1
+	if ((cambiata)) && [[ $u == gestrip.service && $attivo_prima == active ]]; then
+		motivo="è stata riscritta mentre era attiva: vale"
+		((SCRITTO)) || motivo="è attiva e va ricaricata: se era cambiata, vale"
+		log "ATTENZIONE: gestrip.service $motivo dal prossimo riavvio del servizio" \
 			"(sudo systemctl restart gestrip, fuori dall'orario del negozio)"
 	fi
 done

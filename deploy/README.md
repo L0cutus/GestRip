@@ -293,10 +293,12 @@ unità diverse si riscrivono e systemd si ricarica.
    quindi fra il controllo e la rinomina resta una finestra in cui un `current` comparso verrebbe sostituito. È
    accettabile perché in quel momento nessun altro scrive `current`: senza `current` le unità non sono ancora
    installate da questa posa e l'aiutante dello scambio non può girare;
-7. le cinque unità in `/etc/systemd/system/` (root 0644) solo se diverse, `systemctl daemon-reload` solo se ne è
-   cambiata una; `gestrip-scambio.path` e `gestrip-notte.timer` con `enable --now` se non sono già abilitate e attive,
-   `gestrip.service` con `enable` (con `--avvia`: `enable --now`). Se `gestrip.service` viene riscritta mentre è
-   attiva, un avviso: vale dal prossimo riavvio del servizio;
+7. le cinque unità in `/etc/systemd/system/` (root 0644) solo se diverse, un solo `systemctl daemon-reload` se ne è
+   cambiata una o se per una già uguale systemd risponde `NeedDaemonReload=yes` (di solito una posa interrotta l'aveva
+   scritta senza ricaricare; nessuna risposta o un errore valgono «no»); `gestrip-scambio.path` e `gestrip-notte.timer`
+   con `enable --now` se non sono già abilitate e attive, `gestrip.service` con `enable` (con `--avvia`:
+   `enable --now`). Se `gestrip.service` viene riscritta, o ricaricata così, mentre è attiva, un avviso: vale dal
+   prossimo riavvio del servizio (la posa non la riavvia);
 8. sospensione spenta: `systemctl mask` di `sleep.target`, `suspend.target`, `hibernate.target` e
    `hybrid-sleep.target` se non sono già mascherati, e `/etc/systemd/logind.conf.d/gestrip.conf` (tasti di sospensione
    e ibernazione, coperchio e inattività: `ignore`) se diverso. Il drop-in vale dal prossimo avvio: logind non si
@@ -335,8 +337,11 @@ l'utente), e rilanciare dopo aver sistemato a mano finisce il lavoro.
 `POSA_SYSTEMCTL`, `POSA_USERADD`, `POSA_GETENT`, `POSA_RUNUSER`, `POSA_CHOWN` e `POSA_STAT` servono **solo** alla prova
 in una cartella finta (`cmd/gestrip/posa_linux_test.go`); in negozio non si usano. Il test fa due pose di fila (la
 seconda non cambia niente, non chiama `useradd` e chiama systemctl solo per chiedere), controlla che senza `--avvia`
-`gestrip.service` non parta e con `--avvia` sì, l'avviso dell'unità riscritta, la pulizia dei resti, e una tabella di
-rifiuti (root, utente, cartelle, `secrets/`, configurazione, versione, `current`). Il proprietario, che da non root non
-si può cambiare, lo tiene un registro per inode scritto dal `chown` finto e letto dallo `stat` finto. Un altro test
-controlla che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume cifrato.
+`gestrip.service` non parta e con `--avvia` sì, l'avviso dell'unità riscritta, il `daemon-reload`
+recuperato dopo una posa interrotta, la pulizia dei resti, e una tabella di rifiuti (root, utente, cartelle,
+`secrets/`, configurazione, versione, `current`). Il proprietario, che da non root non si può
+cambiare, lo tiene un registro per inode scritto dal `chown` finto e letto dallo `stat` finto. Un altro test controlla
+che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume cifrato.
+Che systemd risponda davvero «yes» a un'unità riscritta e non ricaricata lo prova `TestNeedDaemonReloadConSystemdVero`,
+solo in CI, con un'unità sua.
 `posa.sh` passa anche da `shellcheck`, in `scripts/check` e in CI (`scripts/controlla-script`).

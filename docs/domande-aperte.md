@@ -761,8 +761,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    versione in `releases/`: un'unità corretta arriva a un PC già posato solo rilanciando `posa.sh` con la `deploy/` nuova. Oggi non ci
    sono PC in negozio con la posa; da decidere prima che ce ne siano.
 59. **`posa.sh` interrotta fra la scrittura di un'unità e il `daemon-reload` (slice 239, 26/12/2026). Dedotto dal codice.** Rilanciata,
-   trova il file già uguale e non ricarica: systemd tiene l'unità vecchia fino al prossimo ricaricamento o riavvio. Possibile
-   correzione: ricaricare anche quando systemd dice `NeedDaemonReload=yes`.
+   trova il file già uguale e non ricarica: systemd tiene l'unità vecchia fino al prossimo ricaricamento o riavvio. **Corretta
+   nella slice 241 (D-241):** per ogni unità già uguale la posa chiede a systemd `NeedDaemonReload`; se è «yes» ricarica, e se è
+   `gestrip.service` attiva ridà l'avviso del riavvio. Provata con un systemctl finto, posa interrotta compresa; la prova della
+   risposta di systemd vero (`TestNeedDaemonReloadConSystemdVero`) gira in CI. **Limiti:** systemd dice «yes» solo se il file è più
+   recente di quello in memoria, quindi non se l'orologio è tornato indietro; e se la posa si rifiuta a metà delle unità (per
+   esempio una è mascherata) la ricarica arriva solo al rilancio dopo aver sistemato quella.
 60. **Importi che BERT legge ancora male (slice 240, D-240, 26/12/2026). Limiti tenuti uguali allo standalone.** La regola è `importi()`
    di `tools/bert-ner/servi.py`. Provati sulla regola: da 100.000 in su con il punto l'importo si spezza («150.000» → 150/000,
    «1.200.000» → 1/200), e così «1 200» con lo spazio; «80,20» detto come coppia diventa 80,20 euro; «18 euro e 50» resta 18/50. Visto negli esiti dello
