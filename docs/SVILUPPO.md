@@ -7065,6 +7065,15 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   stato. **Regola per il futuro**: un campo nuovo obbligatorio cambia il numero del formato.
 - **Unità** in `deploy/` (non installate; motivi riga per riga in `deploy/README.md`, un test ne controlla le righe
   chiave e i percorsi).
+- **Prova con systemd vero, in CI (slice 239, D-239)**: `TestAiutanteConSystemdVero` lancia con `sudo systemd-run`
+  un'unità passeggera con le righe di `[Service]` di `deploy/gestrip-scambio.service` (tutte meno `ExecStart`, `Type` e
+  `TimeoutStartSec`), e lì dentro, da root, `versioneVera` e `copiaVera` lanciano un programma finto come l'utente del
+  runner. Due giri: con l'unità com'è devono riuscire tutte e due; con in più `User=root` devono fallire tutte e due con
+  EPERM e senza CAP_SETUID, altrimenti quel systemd non mostra il difetto e la prova non vale (rosso). Si accende con
+  `GESTRIP_PROVA_AIUTANTE=1`, nel passo «aiutante degli aggiornamenti con systemd vero» di `ci.yml`, che pretende la riga
+  del PASS. **Su un PC di sviluppo si salta**: vuole sudo senza password e crea `/opt/gestrip`, `/var/lib/gestrip` e
+  `/var/lib/gestrip-scambio` (se una c'è già si ferma senza toccarla), quindi va bene solo su una macchina usa e getta.
+  Non prova il giro intero (path, `systemctl`, scambio, ritorno): quello resta alla 217a.
 - **In lista per la 211c**: la richiesta (`scambio.CodificaRichiesta`), l'attesa dell'esito col suo id e con il tempo
   massimo, il giornale, l'eccezione di `serve` (D-214); e l'eccezione della D-207 deve leggere anche l'esito in
   `stato.json` e non valere se è «fallito» (buco del blackout fra lo scambio e la scrittura del giornale).

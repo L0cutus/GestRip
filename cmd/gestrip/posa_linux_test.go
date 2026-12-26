@@ -267,6 +267,52 @@ func TestPosaAvvia(t *testing.T) {
 	}
 }
 
+// Un PC già posato con l'unità dell'aiutante di prima della D-239 (User=root): la posa rilanciata con la stessa versione
+// la riscrive uguale a deploy/ e poi ricarica systemd una volta sola; nient'altro cambia. È la strada con cui la
+// correzione arriva alle macchine già installate: gestrip aggiorna non tocca le unità.
+func TestPosaRiscriveLAiutanteVecchio(t *testing.T) {
+	r, env := nuovaRadice(t)
+	if out, err := posa(t, env, r.versione); err != nil {
+		t.Fatalf("prima posa: %v\n%s", err, out)
+	}
+	const nome = "/etc/systemd/system/gestrip-scambio.service"
+	voluta, err := os.ReadFile(filepath.Join("..", "..", "deploy", "gestrip-scambio.service"))
+	must(t, err)
+	vecchia := strings.Replace(string(voluta), "Type=oneshot\n", "Type=oneshot\nUser=root\n", 1)
+	if vecchia == string(voluta) {
+		t.Fatal("l'unità vecchia non si distingue dalla nuova")
+	}
+	foto := fotoDellaRadice(t, r.radice)
+	r.scrivi(t, r.radice+nome, vecchia, 0o644)
+	r.scrivi(t, filepath.Join(r.f, "systemctl.log"), "", 0o600)
+	// Il finto systemctl, prima di registrare, confronta l'unità con quella di deploy/: al daemon-reload deve essere già
+	// quella nuova.
+	r.scrivi(t, filepath.Join(r.f, "voluta"), string(voluta), 0o600)
+	r.scrivi(t, filepath.Join(r.f, "systemctl"), "#!/bin/sh\n[ \"$1\" != daemon-reload ] || cmp -s \"$F/voluta\" \"$POSA_RADICE"+
+		nome+"\" || echo 'PRIMA DELLA SCRITTURA' >>\"$F/systemctl.log\"\n"+finti["systemctl"]+"\n", 0o755)
+	out, err := posa(t, env, r.versione)
+	if err != nil || !strings.Contains(out, nome+": scritto") {
+		t.Fatalf("posa rilanciata: %v\n%s", err, out)
+	}
+	// La foto è quella di prima di rimettere l'unità vecchia: uguale vuol dire unità nuova e tutto il resto (le altre
+	// unità, current, la versione) com'era.
+	if dopo := fotoDellaRadice(t, r.radice); !maps.Equal(foto, dopo) {
+		t.Errorf("non è cambiata solo l'unità:\nprima %v\ndopo  %v", foto, dopo)
+	}
+	var cambi []string
+	for _, riga := range strings.Split(strings.TrimSpace(r.leggi(t, "systemctl.log")), "\n") {
+		if !strings.HasPrefix(riga, "is-") {
+			cambi = append(cambi, riga)
+		}
+	}
+	if len(cambi) != 1 || cambi[0] != "daemon-reload" {
+		t.Errorf("systemctl: %q, voluto un solo daemon-reload dopo la scrittura", cambi)
+	}
+	if n := strings.Count(out, ": scritto\n"); n != 2 { // la riga del passo e quella del riassunto
+		t.Errorf("file scritti: %d righe\n%s", n, out)
+	}
+}
+
 // Le temporanee di una posa interrotta si tolgono con una riga di log.
 func TestPosaTogliResti(t *testing.T) {
 	r, env := nuovaRadice(t)

@@ -754,8 +754,15 @@ dove cadono meglio (coordinatore, 07/11/2026).
    aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. **Blocca gli aggiornamenti: da risolvere prima del
    negozio.** **Causa provata** (diagnosi C-109, 25/12/2026, ricevuta 217a): con `NoNewPrivileges` e almeno un altro vincolo
    dell'unità l'aiutante parte senza CAP_SETUID, quindi non può cambiare utente. **Meccanismo letto nel sorgente di systemd:** lo
-   toglie systemd quando c'è `User=`, anche `root`, insieme a un vincolo seccomp. **Correzione decisa (D-239), non ancora scritta
-   né provata:** togliere `User=root` e tenere tutti i vincoli. La voce resta aperta fino alla 217a rifatta.
+   toglie systemd quando c'è `User=`, anche `root`, insieme a un vincolo seccomp. **Corretta nella
+   slice 239 (D-239):** l'unità non ha più `User=` e tiene tutti i vincoli; provata in CI con systemd vero (259.9): con `User=root` il
+   cambio d'utente fallisce, senza riesce. La voce resta aperta fino alla 217a rifatta sulla VM.
+58. **Gli aggiornamenti non portano le unità di systemd (slice 239, 26/12/2026). Letto nel codice.** `gestrip aggiorna` cambia solo la
+   versione in `releases/`: un'unità corretta arriva a un PC già posato solo rilanciando `posa.sh` con la `deploy/` nuova. Oggi non ci
+   sono PC in negozio con la posa; da decidere prima che ce ne siano.
+59. **`posa.sh` interrotta fra la scrittura di un'unità e il `daemon-reload` (slice 239, 26/12/2026). Dedotto dal codice.** Rilanciata,
+   trova il file già uguale e non ricarica: systemd tiene l'unità vecchia fino al prossimo ricaricamento o riavvio. Possibile
+   correzione: ricaricare anche quando systemd dice `NeedDaemonReload=yes`.
 
 ## Note per lo standalone
 

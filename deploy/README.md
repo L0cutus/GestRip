@@ -17,8 +17,15 @@ stesso per `gestrip.service` e `posa.sh`. Regole in `docs/SVILUPPO.md`, «Aiutan
 
 Perché ogni riga del servizio:
 
-- `Type=oneshot`, `User=root`: un giro e via; root serve per scrivere in `/opt/gestrip`, fermare e avviare
-  `gestrip.service` e lanciare il binario nuovo come utente del servizio.
+- `Type=oneshot`: un giro e via.
+- **Nessun `User=`, nemmeno `User=root`** (D-239): senza, un servizio di sistema gira comunque da root, che serve per
+  scrivere in `/opt/gestrip`, fermare e avviare `gestrip.service` e lanciare il binario nuovo come utente del servizio.
+  Con `User=` indicato (anche root) e almeno un vincolo che usa seccomp (qui `PrivateDevices`, `ProtectKernel*`,
+  `RestrictSUIDSGID`, `LockPersonality`, `SystemCallArchitectures`) systemd toglie CAP_SETUID al processo, e con
+  `NoNewPrivileges=yes` l'aiutante non la riprende: ogni lancio come utente del servizio dà «operation not permitted»
+  (cosa è misurato e cosa letto nel sorgente di systemd: `docs/slices/217a-prova-aggiornamenti-vm.md`). Un
+  test vieta anche `Group=`, `SupplementaryGroups=`, `DynamicUser=` e `AmbientCapabilities=`; la prova con systemd vero
+  gira in CI (`docs/SVILUPPO.md`, «Aiutante dello scambio»).
 - `ExecStart` fisso, senza argomenti né `Environment=`: un binario root non prende percorsi da fuori.
 - `TimeoutStartSec=105min` (`scambio.TempoMassimoAiutante`, slice 212): la copia (fino a 16 GiB), fermata (3 minuti
   al più), copia del database di prima (`TempoCopiaDatabase`, 15 minuti al più), `start --no-block` e l'attesa della
@@ -29,9 +36,9 @@ Perché ogni riga del servizio:
 - `UMask=0077`: file nuovi solo di root; l'aiutante mette a mano i permessi che servono (0755/0644 per la versione,
   0644 per lo stato, che la 211c legge).
 - `LimitCORE=0`: niente core dump.
-- `NoNewPrivileges=yes`: l'aiutante non guadagna privilegi con exec; il passaggio all'utente del servizio per
-  `gestrip versione` è una perdita di privilegi e funziona lo stesso, `systemctl` parla con systemd via D-Bus senza
-  setuid.
+- `NoNewPrivileges=yes`: l'aiutante non guadagna privilegi con exec. Il passaggio all'utente del servizio per
+  `gestrip versione` e per la copia del database vuole CAP_SETUID già fra i permessi effettivi: c'è solo perché manca
+  `User=` (riga sopra). `systemctl` parla con systemd via D-Bus senza setuid.
 - `PrivateTmp=yes`, `ProtectHome=yes`: l'aiutante non ha niente da fare in `/tmp` né nelle home; un pacchetto lì non
   si vede (la cartella sorgente deve stare altrove, di norma sotto `/var/lib/gestrip`).
 - `ProtectSystem=strict` con `ReadWritePaths=` solo `/opt/gestrip` (versioni e `current`; dalla 216a l'aiutante a inizio
@@ -55,19 +62,19 @@ Perché ogni riga del servizio:
   `/run`: il collegamento al socket di systemd per `systemctl` funziona lo stesso (un socket non è un file che si
   scrive), e `--no-ask-password` evita gli agenti delle password.
 - `PrivateDevices=yes`: un `/dev` minimo (`/dev/null` per lo stdin di `versione` c'è); niente dischi né altri
-  dispositivi. Non tocca D-Bus né il cambio d'utente.
+  dispositivi. Non tocca D-Bus; il cambio d'utente funziona solo perché manca `User=` (sopra).
 - `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectControlGroups=yes`: `/proc/sys`, `/sys` e i cgroup
   in sola lettura, niente moduli. `systemctl` chiede a systemd via D-Bus, non scrive i cgroup; `/proc/<pid>/exe` per
   il controllo del processo resta leggibile.
-- `RestrictSUIDSGID=yes`: non si possono creare file setuid/setgid; l'aiutante mette solo 0755 e 0644. Non impedisce
-  di *perdere* privilegi (il cambio d'utente di `versione` è setuid/setgid all'indietro, permesso).
+- `RestrictSUIDSGID=yes`: non si possono creare file setuid/setgid; l'aiutante mette solo 0755 e 0644. Da
+  solo non impedisce il cambio d'utente di `versione`, ma con `User=` sì (sopra).
 - `LockPersonality=yes`, `SystemCallArchitectures=native`: niente cambi di personalità né chiamate di sistema di
   un'altra architettura; il binario è nativo.
 - Volutamente **non** ci sono `PrivateNetwork=` (la salute è su `127.0.0.1` dell'host), `PrivateUsers=` (il cambio
-  d'utente vero di `versione`) e `DynamicUser=`. `CapabilityBoundingSet=`, `RestrictAddressFamilies=`,
-  `SystemCallFilter=` e `RestrictNamespaces=` non sono vietati ma si aggiungono solo dopo la prova sulla macchina vera
-  (217, T5.4): servono il cambio d'utente, la lettura della cartella del pacchetto dell'utente del servizio, D-Bus su
-  socket Unix e TCP su loopback.
+  d'utente vero di `versione`), `User=`, `DynamicUser=` e le altre righe sull'utente (vedi sopra).
+  `CapabilityBoundingSet=`, `RestrictAddressFamilies=`, `SystemCallFilter=` e `RestrictNamespaces=` non sono vietati ma
+  si aggiungono solo dopo la prova sulla macchina vera (217, T5.4): servono il cambio d'utente, la lettura della
+  cartella del pacchetto dell'utente del servizio, D-Bus su socket Unix e TCP su loopback.
 - **Tetto di avvii**: `PathExists=` fa riscattare l'unità finché la richiesta c'è; l'aiutante la toglie sempre (tranne
   con la cartella che è un collegamento o con il lucchetto preso), perché dopo il tetto di systemd (`StartLimitBurst`
   del servizio, `TriggerLimitBurst` della path) la path resta ferma anche per le richieste buone fino a
@@ -252,6 +259,10 @@ Senza `--avvia` (il caso normale) `gestrip.service` si abilita ma **non si avvia
 `docs/guida-import.md`, o ripristino da un backup, capitolo 11 del manuale), poi `sudo systemctl start gestrip`. La
 posa lo dice alla fine. Con `--avvia` il servizio parte subito (per esempio rilanciando la posa quando i dati ci sono
 già).
+
+**Unità cambiate** (per esempio la correzione D-239): `gestrip aggiorna` non porta le unità. Su un PC già posato arrivano
+rilanciando la posa con la cartella `deploy/` nuova e, come argomento, la **stessa versione** a cui punta `current`: le
+unità diverse si riscrivono e systemd si ricarica.
 
 **Cosa fa**, in quest'ordine, con una riga per ogni cosa fatta o già a posto («già fatto») e un riassunto alla fine:
 

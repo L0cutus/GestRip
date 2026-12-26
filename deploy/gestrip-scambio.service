@@ -7,7 +7,8 @@ Description=GestRip: aiutante root dello scambio di versione
 
 [Service]
 Type=oneshot
-User=root
+# Niente User=, nemmeno root (D-239): gira da root lo stesso. Con User= e i vincoli qui sotto systemd toglie CAP_SETUID, e
+# con NoNewPrivileges l'aiutante non può più lanciare niente come utente del servizio.
 # Il binario VECCHIO (quello corrente) verifica il nuovo: la versione nuova non si autorizza da sola (D-204). Nessun
 # argomento: i percorsi sono fissi nel codice.
 ExecStart=/opt/gestrip/current/bin/gestrip scambio
