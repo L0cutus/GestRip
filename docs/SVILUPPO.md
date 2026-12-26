@@ -7380,7 +7380,9 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
 - **Niente indietro pilotato dal server:** una versione non strettamente più nuova del programma, del massimo mai
   installato (`aggiorna.MassimoInstallato` sullo stato dell'aiutante) o di quella già pronta si ignora senza
   scaricare. **Versione ritirata:** se l'indice indica una versione più vecchia di quella pronta, la pronta si toglie
-  (cartella e banner), con una riga `updates.withdrawn` nell'audit (una per versione) e una nel registro; poi la
+  (cartella e banner), con una riga `updates.withdrawn` nell'audit (una per versione) e una nel registro. La cartella
+  prende subito il nome `.ritirata-<versione>` e si svuota; il nome resta finché la riga non è scritta, e i ritiri rimasti
+  a metà si finiscono al controllo o all'avvio dopo (slice 243, D-243; limiti nella voce 61 di `domande-aperte.md`). Poi la
   versione dell'indice si scarica se è ancora più nuova di programma e massimo. Con la stessa versione non cambia
   niente.
 - **Rinvii:** **nessun rinvio si segue**, né per l'indice né per il pacchetto, nemmeno verso lo stesso host in https

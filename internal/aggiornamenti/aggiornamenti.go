@@ -17,6 +17,11 @@
 //  7. tiene solo quella: le altre versioni, i tar e le temporanee si tolgono; un download non valido si toglie, uno
 //     interrotto resta (.parziale) e il controllo dopo lo riprende.
 //
+// Se l'indice indica una versione più vecchia di quella pronta, la pronta è ritirata (slice 243, D-243): la sua cartella
+// prende subito il nome .ritirata-<versione>, che Riprendi e gestrip notte non guardano, e si svuota; il nome resta come
+// segno finché la riga dell'audit non è scritta, anche dopo un arresto (finisciRitiri). Limiti: voce 61 di
+// docs/domande-aperte.md.
+//
 // Quando una versione è pronta il banner del titolare la mostra (Pronto) e l'audit ha una riga, una volta per versione.
 package aggiornamenti
 
@@ -33,6 +38,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -82,6 +88,9 @@ const TempoIndice = 30 * time.Second
 
 // prefissoEstrazione è l'inizio del nome delle cartelle temporanee dell'estrazione.
 const prefissoEstrazione = ".estrazione-"
+
+// prefissoRitirata è l'inizio del nome che prende la cartella di una versione ritirata: .ritirata-<versione>.
+const prefissoRitirata = ".ritirata-"
 
 // ErrRifiutato: l'indice del server non è valido (firma, formato, canale, versione, nome, tetti). Come un pacchetto
 // rifiutato (*pacchetto.Rifiuto), chiude il controllo del giorno: riprovare non cambia niente.
@@ -194,6 +203,7 @@ func (c *Controllore) Controlla(ctx context.Context) (Esito, error) {
 		return Esito{}, err
 	}
 	defer func() { _ = lucchetto.Close() }()
+	c.finisciRitiri(ctx) // prima dell'indice: anche con il server giù
 
 	ind, v, err := c.leggiIndice(ctx, radice+"/"+c.Canale)
 	if err != nil {
@@ -207,13 +217,18 @@ func (c *Controllore) Controlla(ctx context.Context) (Esito, error) {
 	if p, ok := c.Pronto(); ok {
 		if vp, _ := versione.Analizza(p.Versione); v.Confronta(vp) < 0 {
 			// L'indice indica una versione più vecchia di quella pronta: la pronta è stata ritirata, non si installa.
+			// Prima di tutto lo dice il disco: un arresto da qui in poi non la rende di nuovo pronta.
+			errSegno := c.segnaRitirata(p.Versione)
 			c.pronto.Store(nil)
 			c.log().Warn("aggiornamenti: la versione pronta non è più nell'indice (ritirata) e si toglie",
 				"versione", p.Versione, "indice", ind.Versione)
-			if c.AnnunciaRitiro != nil {
-				if err := c.AnnunciaRitiro(context.WithoutCancel(ctx), p); err != nil {
-					c.log().Warn("aggiornamenti: annuncio del ritiro non scritto", "versione", p.Versione, "tipo", fmt.Sprintf("%T", err))
-				}
+			if errSegno == nil {
+				c.finisciRitiri(ctx)
+			} else {
+				// Senza il segno l'annuncio si tenta una volta sola e la cartella la toglie pulisci.
+				c.log().Warn("aggiornamenti: la cartella della versione pronta non ha preso il nome di ritirata",
+					"versione", p.Versione, "tipo", fmt.Sprintf("%T", errSegno))
+				_ = c.annunciaRitiro(ctx, p) // l'avviso è già nel log
 			}
 			if c.annunciata == p.Versione {
 				c.annunciata = ""
@@ -296,6 +311,79 @@ func (c *Controllore) annuncia(ctx context.Context, p Pronto) {
 		return
 	}
 	c.annunciata = p.Versione
+}
+
+// segnaRitirata dà alla cartella della versione ver il nome .ritirata-<ver> (un segno vecchio si toglie prima) e
+// sincronizza la cartella dei download; se solo questo non riesce è un avviso.
+func (c *Controllore) segnaRitirata(ver string) error {
+	segno := filepath.Join(c.Cartella, prefissoRitirata+ver)
+	if err := os.RemoveAll(segno); err != nil {
+		return err
+	}
+	if err := disco.RinominaSenzaSovrascrivere(filepath.Join(c.Cartella, ver), segno); err != nil {
+		return err
+	}
+	d, err := os.Open(c.Cartella)
+	if err == nil {
+		err = d.Sync()
+		_ = d.Close()
+	}
+	if err != nil {
+		c.log().Warn("aggiornamenti: cartella dei download non sincronizzata dopo il ritiro", "versione", ver,
+			"tipo", fmt.Sprintf("%T", err))
+	}
+	return nil
+}
+
+// annunciaRitiro scrive l'annuncio del ritiro di p; un errore è anche un avviso nel log.
+func (c *Controllore) annunciaRitiro(ctx context.Context, p Pronto) error {
+	if c.AnnunciaRitiro == nil {
+		return nil
+	}
+	err := c.AnnunciaRitiro(context.WithoutCancel(ctx), p)
+	if err != nil {
+		c.log().Warn("aggiornamenti: annuncio del ritiro non scritto", "versione", p.Versione, "tipo", fmt.Sprintf("%T", err))
+	}
+	return err
+}
+
+// finisciRitiri porta avanti i ritiri segnati nella cartella dei download (.ritirata-<versione>): svuota la cartella (il
+// nome basta come segno), scrive l'annuncio e solo allora toglie il segno; quello che non riesce si ritenta al prossimo
+// controllo o al prossimo avvio. L'annuncio può ripetersi: quello vero scrive una riga sola per versione. Un nome che non
+// è di una versione, o una voce che non è una cartella vera, si toglie senza annuncio. I collegamenti non si seguono mai.
+func (c *Controllore) finisciRitiri(ctx context.Context) {
+	avviso := func(nome string, err error) {
+		c.log().Warn("aggiornamenti: resto di una versione ritirata non tolto, si riprova", "nome", nome, "tipo", fmt.Sprintf("%T", err))
+	}
+	voci, err := os.ReadDir(c.Cartella)
+	if err != nil {
+		avviso(filepath.Base(c.Cartella), err)
+		return
+	}
+	for _, e := range voci {
+		ver, ok := strings.CutPrefix(e.Name(), prefissoRitirata)
+		if !ok {
+			continue
+		}
+		segno := filepath.Join(c.Cartella, e.Name())
+		if v, err := versione.Analizza(ver); err == nil && v.String() == ver && e.IsDir() {
+			dentro, err := os.ReadDir(segno)
+			for _, x := range dentro {
+				if errVoce := os.RemoveAll(filepath.Join(segno, x.Name())); errVoce != nil {
+					err = errVoce
+				}
+			}
+			if err != nil {
+				avviso(e.Name(), err)
+			}
+			if c.annunciaRitiro(ctx, Pronto{Versione: ver, Canale: v.Canale()}) != nil {
+				continue
+			}
+		}
+		if err := os.RemoveAll(segno); err != nil {
+			avviso(e.Name(), err)
+		}
+	}
 }
 
 // prendiCartella crea (se crea) e controlla la cartella dei download, poi ne prende il lucchetto senza aspettare.
@@ -552,8 +640,8 @@ func (c *Controllore) scarica(ctx context.Context, cartellaServer string, ind In
 }
 
 // pulisci toglie dalla cartella dei download tutto tranne la sottocartella dello scaricamento e la versione tieni
-// ("" nessuna), e dallo scaricamento tutto tranne il tar (e il .parziale) del pacchetto tieniTar ("" nessuno). Un
-// errore è solo una riga: si riprova al giro dopo.
+// ("" nessuna), e dallo scaricamento tutto tranne il tar (e il .parziale) del pacchetto tieniTar ("" nessuno). I segni
+// delle versioni ritirate li gestisce solo finisciRitiri. Un errore è solo una riga: si riprova al giro dopo.
 func (c *Controllore) pulisci(tieni, tieniTar string) {
 	togli := func(p string) {
 		if err := os.RemoveAll(p); err != nil {
@@ -565,7 +653,7 @@ func (c *Controllore) pulisci(tieni, tieniTar string) {
 		return
 	}
 	for _, e := range voci {
-		if e.Name() == NomeScaricamento || (tieni != "" && e.Name() == tieni) {
+		if e.Name() == NomeScaricamento || (tieni != "" && e.Name() == tieni) || strings.HasPrefix(e.Name(), prefissoRitirata) {
 			continue
 		}
 		togli(filepath.Join(c.Cartella, e.Name()))
@@ -585,8 +673,8 @@ func (c *Controllore) pulisci(tieni, tieniTar string) {
 
 // Riprendi rilegge all'avvio la versione già scaricata: la più alta delle cartelle che si chiamano come una versione,
 // se è ancora più nuova del programma e del massimo, si riverifica per intero (firma, file, Ammissibile con il canale
-// di adesso) e torna pronta; tutto il resto, tranne lo scaricamento, si toglie. Nessuna connessione. Senza la
-// cartella non fa niente.
+// di adesso) e torna pronta; tutto il resto, tranne lo scaricamento, si toglie. Prima finisce i ritiri rimasti a metà.
+// Nessuna connessione. Senza la cartella non fa niente.
 func (c *Controllore) Riprendi(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -601,6 +689,7 @@ func (c *Controllore) Riprendi(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = lucchetto.Close() }()
+	c.finisciRitiri(ctx)
 	massimo, err := c.Massimo()
 	if err != nil {
 		return fmt.Errorf("aggiornamenti: non riesco a sapere la versione più alta già installata: %w", err)

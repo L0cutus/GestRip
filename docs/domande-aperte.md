@@ -778,24 +778,31 @@ dove cadono meglio (coordinatore, 07/11/2026).
    «1.200.000» → 1/200), e così «1 200» con lo spazio; «80,20» detto come coppia diventa 80,20 euro; «18 euro e 50» resta 18/50. Visto negli esiti dello
    standalone (C-113, modello vero): «1.250,50 euro» esce 1250, senza avviso. La regola da sola dà 1250,50, quindi i centesimi si
    perdono prima, forse nel pezzo che BERT riconosce: causa non misurata, vuole il modello vero.
-61. **Annuncio del ritiro di un aggiornamento che non si ritenta (slice 242, D-242, 26/12/2026). Misurato con un test temporaneo e
-   un database vero.** Quando l'indice indica una versione più vecchia di quella pronta, `Controlla` toglie la pronta e scrive la
-   riga d'audit `updates.withdrawn` (`AnnunciaRitiro`). Se la scrittura fallisce resta solo un avviso nel log e **la riga si perde
-   per sempre**: non torna con altri controlli né dopo un riavvio (`Riprendi` e poi `Controlla`), perché nello stesso controllo
-   si toglie anche la cartella della versione ritirata e non resta traccia di che cosa annunciare. Il ritiro in sé funziona:
-   banner e cartella spariscono subito.
-   - **Se il programma si ferma prima della pulizia** (simulato con un panico al posto dell'arresto) la cartella resta: al
-     riavvio `Riprendi` ridà per pronta la versione ritirata, con il banner, fino al primo controllo con l'indice letto e valido,
-     che la toglie e scrive la riga. Se invece `serve` resta acceso dopo il panico, il controllo dopo toglie la cartella e la
-     riga si perde.
-   - **In quell'intervallo la versione ritirata si può prenotare e installare** (revisione della 242, riprodotto a pezzi con
-     verifica e aiutante finti): `Prenota` la accetta e `gestrip notte` la installa. Una prenotazione fatta prima del ritiro
-     resta valida anche se `serve` non è ripartito: `gestrip notte` guarda cartella e impronta del manifest, non l'indice.
-     `gestrip aggiorna` a mano usa la stessa strada (letto, non provato). Se `serve` riparte prima delle 20:00 e il server
-     risponde, il controllo si rifà in circa un minuto e l'intervallo si chiude; resta aperto se `serve` è giù, se riparte più tardi
-     o se l'indice non si legge. Vuole un arresto proprio fra il ritiro e la pulizia: raro, ma da chiudere prima degli
-     aggiornamenti veri in negozio.
-   - **In lista, senza correzione:** il difetto c'era già prima della 242.
+61. **Annuncio del ritiro di un aggiornamento che non si ritentava (slice 242, D-242, 26/12/2026).** Quando l'indice indica una
+   versione più vecchia di quella pronta, la pronta è ritirata. Due difetti, misurati: se la riga d'audit `updates.withdrawn` non
+   si scriveva, si perdeva per sempre; se il programma si fermava prima della pulizia, la cartella restava, `Riprendi` la ridava
+   pronta e `gestrip notte` la poteva installare (`gestrip aggiorna` anche: letto nel codice, non provato). **Corretta nella slice 243 (D-243):** la cartella
+   prende per prima cosa il nome `.ritirata-<versione>` (con fsync), si svuota e resta come segno finché la riga non è scritta;
+   ogni controllo, anche con il server giù, e ogni avvio di `serve` finiscono i ritiri rimasti a metà. La riga resta una sola.
+   **Limiti sull'installazione** (nei primi due una prenotazione già fatta resta valida, anche senza riavviare `serve`):
+   - il ritiro non è ancora su disco: arresto fra la lettura dell'indice e la rinomina (pochi istanti), oppure blackout quando il
+     fsync della cartella è fallito. La versione resta installabile fino al prossimo controllo riuscito;
+   - falliscono sia la rinomina sia la cancellazione: la cartella resta e, dopo un riavvio, torna pronta;
+   - arresto fra la rinomina e lo svuotamento, o svuotamento non riuscito: `.ritirata-<versione>` è ancora un pacchetto intero e
+     `gestrip aggiorna` **con quel percorso scritto a mano** la installa (riprodotto con l'aiutante finto). `gestrip notte` no. Un
+     rifiuto vorrebbe una modifica a `cmd/gestrip`: **in lista**.
+
+   Se `gestrip notte` sta già installando quando arriva il ritiro, il controllo trova la cartella occupata e l'installazione
+   finisce. **Limiti sulla riga d'audit**, che in questi casi si può perdere (il ritiro vale lo stesso):
+   - blackout subito dopo l'annuncio: il database non fa fsync a ogni scrittura (WAL, `synchronous=NORMAL`), quindi può sparire la
+     riga insieme al segno (ragionato, non provato);
+   - rinomina fallita: la riga si tenta una volta sola;
+   - versione scaricata ma non in memoria (`Riprendi` aveva trovato la cartella occupata): si toglie senza riga, come già prima;
+   - controllo spento (`aggiornamenti_indirizzo` vuoto) o ritorno a un programma più vecchio della 243: i segni si tolgono senza
+     annuncio.
+
+   La riga ritentata porta l'ora in cui si scrive, non quella del ritiro. Con un segno presente anche l'inizio del controllo e
+   l'avvio aspettano il database, tenendo occupata la cartella dei download.
 
 ## Note per lo standalone
 

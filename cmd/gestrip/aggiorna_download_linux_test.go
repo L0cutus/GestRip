@@ -11,6 +11,8 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
+	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
 // Installare da una versione scaricata (slice 213, D-223 B3): aggiorna tiene il lucchetto della cartella dei download
@@ -78,4 +80,52 @@ func TestAggiornaDallaCartellaDeiDownload(t *testing.T) {
 			t.Fatalf("toccato qualcosa: %v", p.eventi)
 		}
 	})
+	// Una versione ritirata (slice 243, D-243): la sua cartella si chiama .ritirata-<versione> e poi resta vuota.
+	for _, caso := range []struct {
+		nome          string
+		vuota, dalSuo bool // dalSuo: si dà ad aggiorna il segno, non il percorso della versione
+	}{
+		{"ritirata, cartella ancora piena", false, false},
+		{"ritirata, resta il segno vuoto", true, false},
+		{"ritirata, dal segno vuoto", true, true},
+	} {
+		t.Run(caso.nome, func(t *testing.T) {
+			p := nuovaProvaAggiorna(t)
+			sposta(t, p)
+			segno := ritirata(t, p.pacchetto, caso.vuota)
+			if caso.dalSuo {
+				p.pacchetto = segno
+			}
+			prima := giornale.Leggi(p.dati)
+			out, err := p.esegui()
+			if err == nil || codiceAggiorna(err) != uscitaNienteCambiato {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if dopo := giornale.Leggi(p.dati); len(p.eventi) != 0 || dopo.Stato != prima.Stato {
+				t.Fatalf("toccato qualcosa: %v, giornale %v → %v", p.eventi, prima.Stato, dopo.Stato)
+			}
+			if _, err := os.Lstat(filepath.Join(p.cartella, scambio.NomeRichiesta)); !os.IsNotExist(err) {
+				t.Fatalf("richiesta all'aiutante: %v", err)
+			}
+		})
+	}
+}
+
+// ritirata dà alla cartella di una versione scaricata il nome che prende quando l'indice la ritira (internal/aggiornamenti),
+// vuota se il ritiro è andato avanti, e ne dà il percorso.
+func ritirata(t *testing.T, cartella string, vuota bool) string {
+	t.Helper()
+	segno := filepath.Join(filepath.Dir(cartella), ".ritirata-"+filepath.Base(cartella))
+	if err := os.Rename(cartella, segno); err != nil {
+		t.Fatal(err)
+	}
+	if vuota {
+		if err := os.RemoveAll(segno); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(segno, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return segno
 }

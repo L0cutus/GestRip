@@ -245,6 +245,12 @@ func TestNotteDecade(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "non c'è più"},
+		{"versione ritirata, cartella ancora piena", func(t *testing.T, p *provaNotte) {
+			ritirata(t, p.pacchetto, false)
+		}, "non c'è più"},
+		{"versione ritirata, resta il segno vuoto", func(t *testing.T, p *provaNotte) {
+			ritirata(t, p.pacchetto, true)
+		}, "non c'è più"},
 		{"cartella dei download sparita", func(t *testing.T, p *provaNotte) {
 			if err := os.RemoveAll(cartellaDownload(p.dati)); err != nil {
 				t.Fatal(err)
