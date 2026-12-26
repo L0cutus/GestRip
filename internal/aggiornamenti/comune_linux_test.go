@@ -227,6 +227,16 @@ func nuovaProva(t *testing.T, canale string) *prova {
 	return p
 }
 
+// riavviato è un Controllore nuovo con le stesse impostazioni di p.c, come dopo un riavvio di serve: stessa cartella,
+// niente in memoria.
+func (p *prova) riavviato() *Controllore {
+	c := Nuovo(p.c.Indirizzo, p.c.Canale, p.c.Programma, p.c.Cartella)
+	c.Massimo, c.CiSonoChiavi, c.FirmaIndice, c.Verifica = p.c.Massimo, p.c.CiSonoChiavi, p.c.FirmaIndice, p.c.Verifica
+	c.Annuncia, c.AnnunciaRitiro = p.c.Annuncia, p.c.AnnunciaRitiro
+	c.Client, c.SpazioLibero, c.nuovoScaricatore = p.c.Client, p.c.SpazioLibero, p.c.nuovoScaricatore
+	return c
+}
+
 // voci sono i nomi nella cartella degli aggiornamenti e in quella dello scaricamento (con «scaricamento/» davanti).
 func (p *prova) voci(t *testing.T) []string {
 	t.Helper()

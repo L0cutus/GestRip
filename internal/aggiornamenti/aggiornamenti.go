@@ -227,6 +227,7 @@ func (c *Controllore) Controlla(ctx context.Context) (Esito, error) {
 	if p, ok := c.Pronto(); ok {
 		if vp, _ := versione.Analizza(p.Versione); v.Confronta(vp) <= 0 {
 			c.pulisci(p.Versione, "")
+			c.annuncia(ctx, p) // solo se finora non è riuscito
 			return Esito{Pronta: p.Versione}, nil
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/modelli"
 )
@@ -801,30 +802,99 @@ func TestAnnuncioUnaVoltaNelProcesso(t *testing.T) {
 	}
 }
 
-// Un .parziale di un download interrotto, poi rifiutato alla ripresa (il server riprende dal punto sbagliato): non si
-// riprende più e si toglie.
-func TestParzialeRifiutatoAllaRipresa(t *testing.T) {
+// Slice 242 (voce 46): l'annuncio non riuscito si ritenta al controllo dopo, anche se la versione è già pronta, finché
+// riesce; il banner c'è lo stesso e il pacchetto non si riscarica.
+func TestAnnuncioNonRiuscitoSiRitenta(t *testing.T) {
 	p := nuovaProva(t, "stabile")
-	tarb := p.s.pubblica(t, p.k, "stabile", "1.3.0")
+	p.s.pubblica(t, p.k, "stabile", "1.3.0")
+	chiamate := 0
+	p.c.Annuncia = func(_ context.Context, x Pronto) error {
+		chiamate++
+		if chiamate == 1 {
+			return errors.New("audit non scritto")
+		}
+		p.annunci = append(p.annunci, x)
+		return nil
+	}
+	for i, attese := range []struct{ chiamate, annunci int }{{1, 0}, {2, 1}, {2, 1}} {
+		if es, err := p.c.Controlla(bg); err != nil || es.Pronta != "1.3.0" {
+			t.Fatalf("controllo %d: %+v %v", i+1, es, err)
+		}
+		if x, ok := p.c.Pronto(); !ok || x != (Pronto{Versione: "1.3.0", Canale: "stabile"}) {
+			t.Fatalf("controllo %d: pronto %+v %v", i+1, x, ok)
+		}
+		if chiamate != attese.chiamate || len(p.annunci) != attese.annunci {
+			t.Fatalf("controllo %d: %d chiamate e annunci %v, attesi %+v", i+1, chiamate, p.annunci, attese)
+		}
+	}
+	if p.annunci[0] != (Pronto{Versione: "1.3.0", Canale: "stabile"}) {
+		t.Fatalf("annunci %v", p.annunci)
+	}
+	if n := p.s.quante("/stabile/gestrip-"); n != 1 {
+		t.Fatalf("pacchetto chiesto %d volte", n)
+	}
+}
+
+// Slice 242 (voce 46), con l'audit vero: la prima scrittura la rifiuta il database, il controllo dopo scrive la riga, e
+// resta una sola anche dopo altri controlli e un riavvio.
+func TestAnnuncioNellAuditSiRitenta(t *testing.T) {
+	p := nuovaProva(t, "stabile")
+	p.s.pubblica(t, p.k, "stabile", "1.3.0")
+	d, o := databaseDiProva(t)
+	vera := AnnunciaNellAudit(d, audit.Nuovo(d, o))
+	var errAnnuncio error
+	p.c.Annuncia = func(ctx context.Context, x Pronto) error { errAnnuncio = vera(ctx, x); return errAnnuncio }
+	esegui := func(q string) {
+		t.Helper()
+		if _, err := d.Scrittura.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	controlla := func(c *Controllore, righe int) {
+		t.Helper()
+		if es, err := c.Controlla(bg); err != nil || es.Pronta != "1.3.0" {
+			t.Fatalf("%+v %v", es, err)
+		}
+		if n := righeAudit(t, d, AzioneAudit, "1.3.0"); n != righe {
+			t.Fatalf("%d righe %s, attese %d", n, AzioneAudit, righe)
+		}
+	}
+	esegui(`CREATE TRIGGER prova_rifiuta BEFORE INSERT ON eventi_audit BEGIN SELECT RAISE(ABORT, 'rifiutato per prova'); END`)
+	controlla(p.c, 0)
+	erroreCon(t, errAnnuncio, "rifiutato per prova")
+	esegui(`DROP TRIGGER prova_rifiuta`)
+	controlla(p.c, 1)
+	controlla(p.c, 1)
+	c := p.riavviato()
+	if err := c.Riprendi(bg); err != nil {
+		t.Fatal(err)
+	}
+	if x, ok := c.Pronto(); !ok || x.Versione != "1.3.0" {
+		t.Fatalf("dopo il riavvio: %+v %v", x, ok)
+	}
+	controlla(c, 1)
+}
+
+// interrompi fa un controllo che lascia il .parziale della 1.3.0 (il server taglia la connessione a metà, poi risponde
+// 503 alla ripresa) e lascia allaRipresa a rispondere alle riprese dei controlli dopo.
+func (p *prova) interrompi(t *testing.T, tarb []byte, allaRipresa http.HandlerFunc) {
+	t.Helper()
 	p.c.nuovoScaricatore = func() *modelli.Scaricatore {
 		sc := modelli.Nuovo()
 		sc.Tentativi, sc.Attesa = 1, 0
 		return sc
 	}
-	var sbagliata atomic.Bool
+	var dopo atomic.Bool
 	p.s.aggancio = func(w http.ResponseWriter, r *http.Request) bool {
 		if !strings.HasSuffix(r.URL.Path, ".tar") {
 			return false
 		}
-		if r.Header.Get("Range") != "" && !sbagliata.Load() { // il primo controllo si arrende con il server giù
+		if r.Header.Get("Range") != "" && !dopo.Load() { // il primo controllo si arrende con il server giù
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return true
 		}
 		if r.Header.Get("Range") != "" {
-			w.Header().Set("Content-Range", "bytes 0-"+strconv.Itoa(len(tarb)-1)+"/"+strconv.Itoa(len(tarb)))
-			w.Header().Set("Content-Length", strconv.Itoa(len(tarb)))
-			w.WriteHeader(http.StatusPartialContent)
-			_, _ = w.Write(tarb)
+			allaRipresa(w, r)
 			return true
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(tarb)))
@@ -842,12 +912,56 @@ func TestParzialeRifiutatoAllaRipresa(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	p.vociSono(t, NomeScaricamento, NomeScaricamento+"/gestrip-1.3.0.tar.parziale")
-	sbagliata.Store(true)
-	_, err = p.c.Controlla(bg)
+	dopo.Store(true)
+}
+
+// Un .parziale di un download interrotto, poi rifiutato alla ripresa (il server riprende dal punto sbagliato): non si
+// riprende più e si toglie.
+func TestParzialeRifiutatoAllaRipresa(t *testing.T) {
+	p := nuovaProva(t, "stabile")
+	tarb := p.s.pubblica(t, p.k, "stabile", "1.3.0")
+	p.interrompi(t, tarb, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Range", "bytes 0-"+strconv.Itoa(len(tarb)-1)+"/"+strconv.Itoa(len(tarb)))
+		w.Header().Set("Content-Length", strconv.Itoa(len(tarb)))
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write(tarb)
+	})
+	_, err := p.c.Controlla(bg)
+	var interrotto *modelli.Interrotto
 	if !errors.Is(err, modelli.ErrRisposta) || errors.As(err, &interrotto) {
 		t.Fatalf("%v", err)
 	}
 	p.vociSono(t, NomeScaricamento)
+}
+
+// Slice 242 (voce 47): un rinvio alla ripresa di un download interrotto è un rifiuto, non un'altra interruzione: non si
+// segue e il .parziale si toglie.
+func TestRinvioAllaRipresa(t *testing.T) {
+	for _, stato := range []int{http.StatusFound, http.StatusTemporaryRedirect} {
+		t.Run(strconv.Itoa(stato), func(t *testing.T) {
+			p := nuovaProva(t, "stabile")
+			tarb := p.s.pubblica(t, p.k, "stabile", "1.3.0")
+			var rinviate atomic.Int32 // solo richieste con Range
+			p.interrompi(t, tarb, func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Range") == "bytes=1500-" {
+					rinviate.Add(1)
+				}
+				http.Redirect(w, r, p.s.URL+"/altrove"+r.URL.Path, stato)
+			})
+			_, err := p.c.Controlla(bg)
+			var interrotto *modelli.Interrotto
+			if !errors.Is(err, modelli.ErrRinvio) || errors.As(err, &interrotto) {
+				t.Fatalf("%v", err)
+			}
+			if n := rinviate.Load(); n != 1 {
+				t.Fatalf("%d riprese rinviate, attesa 1", n)
+			}
+			if p.s.quante("/altrove") != 0 {
+				t.Fatal("rinvio seguito")
+			}
+			p.vociSono(t, NomeScaricamento)
+		})
+	}
 }
 
 // Slice 216b (revisione): il lavoro ricorda anche la versione pronta trovata dall'ultimo controllo.

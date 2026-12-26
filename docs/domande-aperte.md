@@ -678,12 +678,18 @@ dove cadono meglio (coordinatore, 07/11/2026).
    «versione pronta» non si scrive (`Annuncia` fallisce), il commento in `internal/aggiornamenti` dice «si riprova al
    prossimo controllo», ma `Controlla` con la versione già pronta esce prima di chiamare l'annuncio: il nuovo tentativo
    arriva solo con `Riprendi`, cioè al riavvio di `serve`. Il banner c'è lo stesso; manca solo la riga d'audit fino al
-   riavvio. In lista (coordinatore, 20/12): correggere il commento o ritentare l'annuncio anche nel controllo.
-47. **Rinvio durante la ripresa di un download dell'aggiornamento (mutazioni della 213, 20/12/2026).** Lo scaricatore
-   di `internal/modelli`, usato con `SenzaRinvii`, tratta un rinvio arrivato durante una ripresa (`Range`) come
-   un'interruzione: il file `.parziale` resta su disco e il controllo del giorno si chiude come rifiuto. Il giorno dopo
-   si riprova; il `.parziale` lo ritrova la ripresa o lo toglie la verifica SHA-256. In lista (coordinatore, 20/12):
-   togliere il `.parziale` anche in questo caso.
+   riavvio. **Corretta nella slice 242 (D-242):** anche il controllo che trova la versione già pronta ritenta l'annuncio, finché
+   riesce; la riga resta una sola. Un controllo riuscito chiude la giornata, quindi il nuovo tentativo arriva il giorno dopo (o al
+   riavvio di `serve`). **Limiti:** serve l'indice letto e valido; e se intanto l'indice passa a una versione più nuova che non si
+   scarica, l'annuncio di quella già pronta non si ritenta, e si perde quando la più nuova diventa pronta.
+47. **Rinvio durante la ripresa di un download dell'aggiornamento (mutazioni della 213, 20/12/2026).** La voce diceva che
+   un rinvio arrivato durante una ripresa (`Range`) vale come un'interruzione e lascia il `.parziale` su disco. **Non è così:
+   descriveva male il codice.** Misurato il 26/12/2026: con 302, 307 e 302 senza `Location` il `.parziale` viene
+   tolto (con 302 e 307 il controllo del giorno si chiude, senza `Location` si ritenta in giornata); nel codice non
+   risultano cambi che l'abbiano chiusa dopo la 213. **Chiusa nella slice 242 (D-242):** ora un test lo fissa per 302 e 307
+   (`TestRinvioAllaRipresa`). **Limite:** con una `Location` illeggibile (per esempio
+   «http://[::1») Go dà un errore generico, lo scaricatore lo tratta da interruzione e il `.parziale` resta fino a una ripresa
+   riuscita o rifiutata, o alla pulizia.
 48. **Scenario browser `tentativi`: un tentativo contato ma mai inviato (banco s213b, 20/12/2026).** Nella vista del
    telefono il Go ha dato 4 tentativi al posto di 5, con le attese «rispettate» e nessun invio dopo il fermo; nel giro
    s213a, con lo stesso codice della coda, lo scenario era verde. La 213 non tocca la coda delle foto.
@@ -772,6 +778,24 @@ dove cadono meglio (coordinatore, 07/11/2026).
    «1.200.000» → 1/200), e così «1 200» con lo spazio; «80,20» detto come coppia diventa 80,20 euro; «18 euro e 50» resta 18/50. Visto negli esiti dello
    standalone (C-113, modello vero): «1.250,50 euro» esce 1250, senza avviso. La regola da sola dà 1250,50, quindi i centesimi si
    perdono prima, forse nel pezzo che BERT riconosce: causa non misurata, vuole il modello vero.
+61. **Annuncio del ritiro di un aggiornamento che non si ritenta (slice 242, D-242, 26/12/2026). Misurato con un test temporaneo e
+   un database vero.** Quando l'indice indica una versione più vecchia di quella pronta, `Controlla` toglie la pronta e scrive la
+   riga d'audit `updates.withdrawn` (`AnnunciaRitiro`). Se la scrittura fallisce resta solo un avviso nel log e **la riga si perde
+   per sempre**: non torna con altri controlli né dopo un riavvio (`Riprendi` e poi `Controlla`), perché nello stesso controllo
+   si toglie anche la cartella della versione ritirata e non resta traccia di che cosa annunciare. Il ritiro in sé funziona:
+   banner e cartella spariscono subito.
+   - **Se il programma si ferma prima della pulizia** (simulato con un panico al posto dell'arresto) la cartella resta: al
+     riavvio `Riprendi` ridà per pronta la versione ritirata, con il banner, fino al primo controllo con l'indice letto e valido,
+     che la toglie e scrive la riga. Se invece `serve` resta acceso dopo il panico, il controllo dopo toglie la cartella e la
+     riga si perde.
+   - **In quell'intervallo la versione ritirata si può prenotare e installare** (revisione della 242, riprodotto a pezzi con
+     verifica e aiutante finti): `Prenota` la accetta e `gestrip notte` la installa. Una prenotazione fatta prima del ritiro
+     resta valida anche se `serve` non è ripartito: `gestrip notte` guarda cartella e impronta del manifest, non l'indice.
+     `gestrip aggiorna` a mano usa la stessa strada (letto, non provato). Se `serve` riparte prima delle 20:00 e il server
+     risponde, il controllo si rifà in circa un minuto e l'intervallo si chiude; resta aperto se `serve` è giù, se riparte più tardi
+     o se l'indice non si legge. Vuole un arresto proprio fra il ritiro e la pulizia: raro, ma da chiudere prima degli
+     aggiornamenti veri in negozio.
+   - **In lista, senza correzione:** il difetto c'era già prima della 242.
 
 ## Note per lo standalone
 

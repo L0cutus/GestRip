@@ -144,8 +144,9 @@ func TestRifiutoChiudeIlGiorno(t *testing.T) {
 	}
 }
 
-// L'annuncio nell'audit: una riga updates.ready per versione, anche dopo un riavvio (si guarda l'audit, non la memoria).
-func TestAnnuncioUnaVoltaPerVersione(t *testing.T) {
+// databaseDiProva è un database vero e vuoto, migrato, con un orologio finto.
+func databaseDiProva(t *testing.T) (*db.DB, clock.Orologio) {
+	t.Helper()
 	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -155,13 +156,23 @@ func TestAnnuncioUnaVoltaPerVersione(t *testing.T) {
 	if _, err := d.Migra(context.Background(), o); err != nil {
 		t.Fatal(err)
 	}
-	conta := func(v string) int {
-		var n int
-		if err := d.Lettura.QueryRow(`SELECT count(*) FROM eventi_audit WHERE azione = ? AND id_risorsa = ?`, AzioneAudit, v).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
+	return d, o
+}
+
+// righeAudit conta le righe dell'azione per la versione.
+func righeAudit(t *testing.T, d *db.DB, azione, versione string) int {
+	t.Helper()
+	var n int
+	if err := d.Lettura.QueryRow(`SELECT count(*) FROM eventi_audit WHERE azione = ? AND id_risorsa = ?`, azione, versione).Scan(&n); err != nil {
+		t.Fatal(err)
 	}
+	return n
+}
+
+// L'annuncio nell'audit: una riga updates.ready per versione, anche dopo un riavvio (si guarda l'audit, non la memoria).
+func TestAnnuncioUnaVoltaPerVersione(t *testing.T) {
+	d, o := databaseDiProva(t)
+	conta := func(v string) int { return righeAudit(t, d, AzioneAudit, v) }
 	for range 3 {
 		if err := AnnunciaNellAudit(d, audit.Nuovo(d, o))(context.Background(), Pronto{Versione: "1.3.0", Canale: "stabile"}); err != nil {
 			t.Fatal(err)
