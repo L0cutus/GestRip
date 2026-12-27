@@ -1,9 +1,11 @@
 package web
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -54,7 +56,7 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 		m, err = f.buste.LeggiFotoPersonale(r.Context(), busta, foto, buste.VarianteMiniatura, c)
 	}
 	if err != nil {
-		f.registro.Error("foto non letta")
+		f.fotoNonLetta(r, "foto non letta", err)
 		Errore(w, r)
 		return
 	}
@@ -69,6 +71,32 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", tipoServito(m.Tipo))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(m.Byte) // come sopra
+}
+
+// fotoNonLetta scrive nel registro l'errore err della lettura di una foto (slice 245, D-245), per tutti i gestori delle foto;
+// la risposta non la decide lei. Un guasto è la riga ERROR con il messaggio dato e il tipo dell'errore, mai il suo testo, che
+// può avere un percorso. Se il browser ha annullato la richiesta (ha cambiato pagina) e l'errore viene da lì non è un
+// guasto: resta una riga di debug. Servono tutte e due le cose: un guasto diverso su una richiesta annullata, una scadenza e
+// un annullamento che non è della richiesta restano ERROR. Il driver di SQLite, l'attesa di una connessione e le miniature
+// danno proprio l'errore del contesto (misurato nella 245), quindi basta context.Canceled.
+func (f *facciaWeb) fotoNonLetta(r *http.Request, messaggio string, err error) {
+	if errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+		f.registro.Debug("richiesta di una foto annullata dal browser")
+		return
+	}
+	f.registro.Error(messaggio, "tipo", tipoErrore(err))
+}
+
+// tipoErrore è il tipo di err per il registro, senza gli involucri di fmt.Errorf («*fmt.wrapError» non dice niente).
+func tipoErrore(err error) string {
+	for {
+		t := fmt.Sprintf("%T", err)
+		dentro := errors.Unwrap(err)
+		if t != "*fmt.wrapError" || dentro == nil {
+			return t
+		}
+		err = dentro
+	}
 }
 
 // fotoNonDisponibile è send_resp(conn, :not_found, "Foto non disponibile") senza tipo: nessun Content-Type, e niente

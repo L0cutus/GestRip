@@ -108,7 +108,7 @@ func (f *facciaWeb) fotoArtigianoStorica(w http.ResponseWriter, r *http.Request)
 
 func (f *facciaWeb) rispostaFotoArtigiano(w http.ResponseWriter, r *http.Request, m *buste.MediaFoto, err error) {
 	if err != nil {
-		f.registro.Error("foto dell'artigiano non letta")
+		f.fotoNonLetta(r, "foto dell'artigiano non letta", err)
 		Errore(w, r)
 		return
 	}

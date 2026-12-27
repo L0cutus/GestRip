@@ -1867,6 +1867,9 @@ Via del coordinatore del 17/11, tutto approvato:
   scrive, le foto di `/r/`, `/artigiano/` e `/lotto/` rispondono la pagina d'errore 500 senza byte, invece del 404 «Foto
   non disponibile» dello standalone: nessuna foto esce senza la sua riga. Per `/r/` (062) e `/artigiano/` (084) il Go
   faceva già così senza una D: omissione sanata. Nessuna riga nel banco: il caso non si provoca da HTTP.
+- **D-245 (voci 12 e 25, slice 245, 27/12/2026).** Nei gestori delle foto (`fotoNonLetta` in `internal/web/foto.go`) una
+  richiesta annullata dal browser non lascia una riga ERROR nel registro; ogni altro errore sì, con il tipo dell'errore e mai il
+  suo testo. La risposta non cambia: resta il 500 della D-100. Il logo e le pagine no (voce 62).
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra
@@ -4502,7 +4505,8 @@ scelto in questa installazione.
   rifiuto è `RifiutoPubblico(…, rifiutoDocumento, false)`, identico al byte; il limite ai tentativi non conta le foto
   (`famigliaDiSegmenti`). Oltre il limite delle foto (D-122, `fotoGaranziaConcessa`, stesso conto di `fotoConcessa`) lo
   stesso 404, senza riga. **Un errore** (la riga d'audit che non si scrive, il database, l'archivio assente) è la pagina
-  500 senza byte (D-100), con la riga fissa «foto della garanzia non letta» nel registro.
+  500 senza byte (D-100), con la riga fissa «foto della garanzia non letta» e il tipo dell'errore nel registro; nessuna riga
+  ERROR se il browser ha annullato la richiesta (D-245).
 - **Audit, come lo standalone ma con la D-122:** `sale.public_photo_viewed` (`sale_revision`, id della revisione
   **servita**, `{"position": N}`) o `sale.public_photo_denied` (`sale_revision`, `unknown`, `{}`), attore `public`
   **senza indirizzo** (lo standalone passa `%{actor: "public"}` alle foto). La riga si scrive prima di dare i byte. Finestra
@@ -4602,7 +4606,7 @@ scelto in questa installazione.
   poi `tipoServito` della D-47), `no-store` e `no-referrer` senza `X-Robots-Tag`, limite delle foto (D-122,
   `fotoGaranziaConcessa`, lo stesso conto delle `/w/`, 600 al minuto) prima di tutto, rifiuto unico
   `RifiutoPubblico(…, rifiutoDocumento, false)`; un errore (riga d'audit, database, archivio assente) è la pagina 500
-  senza byte (D-100) con la riga fissa «foto del vecchio QR non letta». Le righe sono quelle dello standalone per le foto
+  senza byte (D-100) con la riga fissa «foto del vecchio QR non letta» e il tipo dell'errore (D-245). Le righe sono quelle dello standalone per le foto
   legacy: `sale.public_photo_viewed` (`sale_revision`, revisione servita, `{"position": N}`) o `sale.public_photo_denied`
   (`unknown`), attore `public` senza indirizzo, **con le stesse finestre** delle `/w/` (la stessa foto della stessa
   revisione dallo stesso indirizzo è una riga ogni 15 minuti, da `/w/` o da `/g/`). Il limite ai tentativi non conta le

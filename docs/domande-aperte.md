@@ -214,7 +214,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    la D-100: quella riguarda solo le foto delle facce pubbliche (`/r/`, `/artigiano/`, `/lotto/`). Il banco non la
    conta come differenza, quindi la pagina confrontata non dipende da quella foto. Il registro non dice il motivo
    (file mancante nei dati sintetici? variante non generata?). Da capire: scenario che la chiede, e se il registro
-   deve dire la causa. Non toccata dalla 126.
+   deve dire la causa. Non toccata dalla 126. **Fatto nella slice 245 (D-245)**, insieme alla voce 25. La causa è
+   **dedotta**, non vista: il registro originale della 126 non c'è più, ma la sequenza di richieste è la stessa della voce 25
+   (una foto chiesta e subito dopo un'altra pagina), e nel giro s213b le righe erano 9, tutte accanto a un cambio di pagina.
+   Ora una riga `foto non letta` è un guasto vero e dice il tipo dell'errore (`tipo=…`), mai il suo testo.
 
 13. **Backup: dalla 128 (copia remota SFTP, 26/11/2026), per le slice dopo.** (a) **130 (ripristino):** la
    configurazione `backup.remoto` e la chiave `secrets/chiave_sftp` viaggiano con il backup: il ripristino deve
@@ -408,9 +411,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
 25. **500 «foto non letta» su una richiesta annullata dal browser (banco s150b, 03/12/2026, trovata nella 150).** Nello
    scenario browser `firma-riquadro` il Go ha risposto 500 a `GET /repairs/{id}/photos/{foto}` con
    `msg="foto non letta"`, ma la pagina aveva già cambiato indirizzo 16 ms dopo: la richiesta era stata annullata dal
-   browser. Il confronto non ha differenze. Probabile causa: il Go tratta come guasto un errore di contesto annullato
-   (o di scrittura sulla connessione chiusa) invece di chiudere in silenzio. **Potrebbe essere la stessa causa della
-   voce 12** (500 «foto non letta» nel banco s126, causa ignota): da indagare insieme. Solo in lista, non toccata.
+   browser. Il confronto non ha differenze. Causa: il Go trattava come guasto l'errore del contesto annullato, che esce dalla
+   lettura della busta o della foto o dalla riga d'audit. La scrittura sulla connessione chiusa, l'altra ipotesi di prima, non
+   c'entra: quell'errore è ignorato. **Fatto nella slice 245 (D-245)**, riprodotto con i test: negli otto gestori delle foto una
+   richiesta annullata non lascia più righe ERROR; la risposta resta il 500, che il browser non legge. Una scadenza, un altro
+   guasto o un audit che non si scrive restano ERROR e 500, con il tipo dell'errore. **Limite, uguale a prima:** se
+   l'annullamento arriva mentre SQLite sta già scrivendo la riga d'audit, la riga può restare anche se i byte non partono
+   (misurato sul driver); mai il contrario. **Effetto nuovo:** se il database resta bloccato e il browser rinuncia ad aspettare, la
+   richiesta conta come annullata e la riga ERROR che prima c'era non c'è più. E `*sqlite.Error` non dice il codice.
 
 27. **Link della garanzia e token del PDF che ricompaiono con il tasto «indietro» (revisione della 160, 05/12/2026;
    corretta il 05/12 con la bozza del piano T4.13).** Il riquadro «Link mostrato una volta:» e il token precompilato del
@@ -806,6 +814,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
 
    La riga ritentata porta l'ora in cui si scrive, non quella del ritiro. Con un segno presente anche l'inizio del controllo e
    l'avvio aspettano il database, tenendo occupata la cartella dei download.
+62. **Il logo e le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Il logo del negozio
+   (`internal/web/marchio.go:46`, «immagine del negozio non letta») ha la stessa forma delle foto prima della D-245: se il browser
+   cambia pagina durante la lettura, ERROR nel registro e 500 (letto nel codice, non provato). Lo stesso schema c'è nelle pagine
+   («pagina dell'artigiano non letta» e simili) e nell'immagine della firma (`firma.go`, che scrive anche il testo dell'errore). Fuori dal perimetro della 245, non toccati.
 
 ## Note per lo standalone
 

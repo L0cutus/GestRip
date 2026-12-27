@@ -76,7 +76,8 @@ const patternFotoGaranziaFlask = patternGaranziaFlask + "/foto/{nome}"
 // exp si leggono come param/2 (parametroQuery); se sig c'è come testo conta solo sig (la firma sul nome del file),
 // altrimenti t (la firma della garanzia, il nome letto come posizione). Le regole stanno in
 // internal/vendite/garanzia_flask_foto.go; la risposta è quella delle foto /w/ (rispostaFotoGaranzia): il 404 unico per
-// ogni rifiuto, il 500 senza byte se la riga d'audit non si scrive (D-100), con una riga fissa nel registro senza firme.
+// ogni rifiuto, il 500 senza byte se la riga d'audit non si scrive (D-100), con una riga fissa nel registro e il tipo
+// dell'errore, senza firme (nessuna riga ERROR se il browser ha annullato la richiesta: fotoNonLetta, D-245).
 func (f *facciaWeb) fotoGaranziaFlask(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
 	if !f.fotoGaranziaConcessa(w, r) {
@@ -93,7 +94,7 @@ func (f *facciaWeb) fotoGaranziaFlask(w http.ResponseWriter, r *http.Request) {
 	c.Exp, _ = parametroQuery(r.URL.RawQuery, "exp")
 	m, err := f.vendite.FotoGaranziaFlask(r.Context(), r.PathValue("id"), r.PathValue("nome"), c, clientip.Di(r))
 	if err != nil {
-		f.registro.Error("foto del vecchio QR non letta")
+		f.fotoNonLetta(r, "foto del vecchio QR non letta", err)
 	}
 	rispostaFotoGaranzia(w, r, m, err)
 }

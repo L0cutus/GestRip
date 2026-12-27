@@ -177,8 +177,9 @@ func (f *facciaWeb) fotoCorrente(w http.ResponseWriter, r *http.Request) {
 // immagineGaranzia è image/3 con media_headers/1: no-store e no-referrer (niente X-Robots-Tag, come lo standalone), il
 // limite delle foto pubbliche (D-122) prima di guardare token o database, poi la foto con il tipo dei byte (send_photo/2).
 // Ogni rifiuto (token, revisione, posizione, file, limite) è il 404 «Documento non disponibile» di RifiutoPubblico,
-// identico al byte; il limite ai tentativi non lo conta (famigliaDiSegmenti esclude le foto). Un errore vuol dire che la
-// riga d'audit non c'è: la pagina 500 senza byte (D-100), con una riga fissa nel registro, senza la causa né il token.
+// identico al byte; il limite ai tentativi non lo conta (famigliaDiSegmenti esclude le foto). Un errore vuol dire niente
+// byte: la pagina 500 (D-100), con una riga fissa nel registro e il tipo dell'errore, mai il suo testo né il token; nessuna
+// riga ERROR se è il browser ad aver annullato la richiesta (fotoNonLetta, D-245).
 func (f *facciaWeb) immagineGaranzia(w http.ResponseWriter, r *http.Request, corrente bool) {
 	intestazioniPubbliche(w)
 	if !f.fotoGaranziaConcessa(w, r) {
@@ -191,7 +192,7 @@ func (f *facciaWeb) immagineGaranzia(w http.ResponseWriter, r *http.Request, cor
 	}
 	m, err := f.vendite.FotoGaranzia(r.Context(), r.PathValue("token"), r.PathValue("posizione"), corrente, clientip.Di(r))
 	if err != nil {
-		f.registro.Error("foto della garanzia non letta")
+		f.fotoNonLetta(r, "foto della garanzia non letta", err)
 	}
 	rispostaFotoGaranzia(w, r, m, err)
 }
