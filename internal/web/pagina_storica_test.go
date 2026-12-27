@@ -62,7 +62,7 @@ func TestPaginaStoricaHTTP(t *testing.T) {
 		`<form id="public-thread-form" action="/stato/0046/26/messaggio" method="post" class="cliente-conv-modulo">`,
 		`<input type="hidden" name="pw" value=" codice ">`,
 		`<img id="public-repair-photo-`+strconv.FormatInt(f1.ID, 10)+`" src="`+src+`&amp;size=thumb"`, `<img src="`+src+`" alt="Foto 1"`)
-	nonContiene(t, "pagina", r.corpo, "public-quote", "Confermo il preventivo", "Mario", "333", "Nota interna",
+	nonContiene(t, "pagina", senzaCSRFDellaPagina(r.corpo), "public-quote", "Confermo il preventivo", "Mario", "333", "Nota interna",
 		"public-repair-photo-"+strconv.FormatInt(nascosta.ID, 10)+`"`, "0046/26<", "N. 46/26")
 	for k, v := range map[string]string{"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
 		"Content-Security-Policy": cspPagine, "X-Content-Type-Options": "nosniff",

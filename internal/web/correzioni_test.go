@@ -182,7 +182,7 @@ func TestSegnapostoOpzioni(t *testing.T) {
 	corpo := b.vai("GET", "/settings/stampanti", nil, nil).corpo
 	contiene(t, "pagina", corpo, `id="printers-qr-options" name="opzioni_qr" value="" placeholder="MediaTracking=Gap Darkness=8"`,
 		`id="printers-busta-options" name="opzioni_busta" value="" placeholder="Darkness=12 PrintSpeed=3"`)
-	nonContiene(t, "pagina", corpo, "CUPS")
+	nonContiene(t, "pagina", senzaCSRFDellaPagina(corpo), "CUPS")
 }
 
 // inventario: RIP-H-40

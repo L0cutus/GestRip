@@ -63,7 +63,7 @@ func TestAssistenteSenzaAIDelNegozio(t *testing.T) {
 	if r.codice != 200 {
 		t.Fatalf("%d", r.codice)
 	}
-	nonContiene(t, "senza sidecar", r.corpo, `id="ai-local"`, "AI del negozio:", "Ollama", "qwen2.5", "11434", "vLLM")
+	nonContiene(t, "senza sidecar", senzaCSRFDellaPagina(r.corpo), `id="ai-local"`, "AI del negozio:", "Ollama", "qwen2.5", "11434", "vLLM")
 	contiene(t, "senza sidecar", r.corpo, template.HTMLEscapeString(introAssistente), template.HTMLEscapeString(testoEstrazione))
 	for _, testo := range []string{introAssistente, testoEstrazione} {
 		if !strings.Contains(testo, "AI del negozio") {

@@ -76,7 +76,7 @@ func TestHomeVuota(t *testing.T) {
 			`<a id="dashboard-messaggi" href="/?messaggi=1" class="dash-card dash-blue" title="💬 Messaggi" aria-label="💬 Messaggi: 0">`,
 			`<p id="repairs-total" class="gs-lista-totale">0 riparazioni</p>`, `<a id="new-repair-link" href="/nuova"`,
 			`<div id="repairs-empty" class="gs-lista-vuota">Nessuna riparazione trovata.</div>`)
-		nonContiene(t, "home", r.corpo, "dashboard-attesa-cliente", "dashboard-fuori-bottega", "dashboard-senza-qr",
+		nonContiene(t, "home", senzaCSRFDellaPagina(r.corpo), "dashboard-attesa-cliente", "dashboard-fuori-bottega", "dashboard-senza-qr",
 			"repair-pagination", "phx-")
 	}
 }

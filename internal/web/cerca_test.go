@@ -87,7 +87,7 @@ func TestCercaQRScansione(t *testing.T) {
 <a id="qr-btn-consulta" href="/repairs/`+idTesto(s.sola)+`" class="pulsante-contorno">👁 Consultazione</a>
 </div>
 </form>`)
-		nonContiene(t, "sola", r.corpo, "qr-match-list", "qr-lookup-error", "QR-SOLO", "phx-")
+		nonContiene(t, "sola", senzaCSRFDellaPagina(r.corpo), "qr-match-list", "qr-lookup-error", "QR-SOLO", "phx-")
 		// Le gemelle di un'etichetta riusata: si apre l'unica aperta.
 		r = scansione(b, "RIP-2026-0045")
 		contiene(t, "riusata", r.corpo, `<p class="gs-qr-titolo">#0045/26 — Cliente 22/26</p>`, `href="/repairs/`+idTesto(s.aperta)+`"`)

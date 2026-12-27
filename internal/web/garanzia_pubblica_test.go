@@ -158,7 +158,7 @@ Seconda riga &lt;b&gt;non&lt;/b&gt; grassetto.</p>
 <footer class="garanzia-piede">Pagina di consultazione garanzia — non è un documento fiscale.</footer>
 </article>
 </main>`)
-	nonContiene(t, "pagina", r.corpo, "INDIRIZZO PRIVATO", "privato@example.test", "TELEFONO PRIVATO", "FISCALE PRIVATO",
+	nonContiene(t, "pagina", senzaCSRFDellaPagina(r.corpo), "INDIRIZZO PRIVATO", "privato@example.test", "TELEFONO PRIVATO", "FISCALE PRIVATO",
 		"CITTA PRIVATA", "99999", "NOTA PRIVATA", "9876", "987654", "Vinted", "CFNEGOZIOINVENTATO", "Paese di Prova", "<script>alert",
 		"Acquirente Inventato", "Inventato",
 		e.Token, "replaced-notice", "Versione sostituita", "/current", "public-photos", "/photos/")
@@ -398,8 +398,9 @@ func TestPaginaGaranziaNomeAbbreviato(t *testing.T) {
 			t.Fatalf("%s: %d", nome, r.codice)
 		}
 		contiene(t, nome, r.corpo, `<span id="sale-public-buyer">`+atteso+`</span>`)
+		senzaCasuali := senzaCSRFDellaPagina(r.corpo) // «De» può capitare nel token
 		for _, x := range vietate {
-			if regexp.MustCompile(`(?i)\b` + x + `\b`).MatchString(r.corpo) {
+			if regexp.MustCompile(`(?i)\b` + x + `\b`).MatchString(senzaCasuali) {
 				t.Errorf("%s: la parola %q del nome è nella pagina", nome, x)
 			}
 		}

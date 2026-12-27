@@ -169,7 +169,7 @@ func TestAssistenteRaccoltaPagina(t *testing.T) {
 	s = sezioneRaccolta(t, b.vai("GET", paginaAssistentePercorso, nil, nil).corpo)
 	contiene(t, "dopo una busta", s, `<span id="training-state" class="badge badge-ok">Accesa</span>`, conteggio("6", "1", "0"),
 		`<button id="training-off" type="submit" class="pulsante-contorno">Spegni la raccolta</button>`)
-	nonContiene(t, "dopo una busta", b.vai("GET", paginaAssistentePercorso, nil, nil).corpo, "Ofelia", "saldare", "0114", "modello-di-prova", "training-on\"")
+	nonContiene(t, "dopo una busta", senzaCSRFDellaPagina(b.vai("GET", paginaAssistentePercorso, nil, nil).corpo), "Ofelia", "saldare", "0114", "modello-di-prova", "training-on\"")
 }
 
 // inventario: RIP-H-49

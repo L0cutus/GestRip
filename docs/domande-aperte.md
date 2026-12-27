@@ -25,9 +25,10 @@ Slice 108 (revisione della nuova busta con il dettato). Nessuna blocca il lavoro
      88 (attese 82), cioè una caduta ogni 2.100 giri circa. Il test vecchio, ripetuto 7.200 volte con la macchina carica, è
      caduto una volta, proprio su «333»; nessuna caduta per tempi o orologio. Ora i valori si cercano nella pagina senza quei
      due token (`senzaCSRFDellaPagina`); se «333» compare altrove il test cade.
-   - **Stesso schema in altri test, non corretti (frequenze calcolate, non misurate):** `TestPaginaStoricaHTTP` («333», una
-     volta ogni 3.200 giri circa) e `TestPaginaGaranziaNomeAbbreviato` (la parola «De» fra due segni, una ogni 6.000 circa).
-     **Raccomandazione:** usare anche lì `senzaCSRFDellaPagina`.
+   - **Stesso schema in altri otto test: Fatto nella slice 247 (27/12/2026, solo test).** `TestPaginaStoricaHTTP` («333», una caduta
+     ogni 3.200 giri circa, calcolata), `TestPaginaGaranziaNomeAbbreviato` («De», una ogni 6.000 circa) e sei con valori di 4
+     caratteri, molto più rari. Con il valore forzato nel token i test di prima cadono tutti, quelli nuovi no.
+     **Voce chiusa**, salvo casi scritti in un modo che la ricerca non vede.
 
 Slice 115 (raccolta dei dettati: scheda e durata). Nessuna blocca il lavoro (coordinatore, 24/11/2026).
 
