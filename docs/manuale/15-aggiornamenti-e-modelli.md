@@ -370,6 +370,8 @@ scrive `./-NOME`.
   sono le scritture della versione nuova (il file `gestrip.db.dopo-…`), da non cancellare.
 - Se non riesce a tornare indietro pulito, GestRip resta fermo: si guarda con `gestrip giornale stato`.
 - Mentre gira un backup a mano, l'aggiornamento non parte: si aspetta che il backup finisca.
+- Una versione scaricata da internet e poi ritirata non si installa: il comando lo dice e si aspetta il prossimo
+  aggiornamento.
 
 L'aggiornamento prenotato dal titolare con «Aggiorna stanotte» fa lo stesso giro, alle 23:00, lanciato dal PC stesso.
 

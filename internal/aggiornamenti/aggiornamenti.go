@@ -92,6 +92,13 @@ const prefissoEstrazione = ".estrazione-"
 // prefissoRitirata è l'inizio del nome che prende la cartella di una versione ritirata: .ritirata-<versione>.
 const prefissoRitirata = ".ritirata-"
 
+// SottoRitirata dice se la sorgente è, o sta sotto, la cartella di una versione ritirata nella cartella dei download
+// cartella (slice 244, D-244). I due percorsi devono essere già risolti dai collegamenti.
+func SottoRitirata(cartella, sorgente string) bool {
+	rel, err := filepath.Rel(cartella, sorgente)
+	return err == nil && strings.HasPrefix(rel, prefissoRitirata)
+}
+
 // ErrRifiutato: l'indice del server non è valido (firma, formato, canale, versione, nome, tetti). Come un pacchetto
 // rifiutato (*pacchetto.Rifiuto), chiude il controllo del giorno: riprovare non cambia niente.
 var ErrRifiutato = errors.New("aggiornamenti: indice rifiutato")

@@ -65,22 +65,23 @@ func (p prontoDelControllo) Pronto() (string, string, bool) {
 }
 
 // bloccaSeDownload prende il lucchetto della cartella dei download cart se la sorgente sta lì dentro (confronto sui
-// percorsi risolti dai collegamenti); nil se sta altrove. Occupato: rifiuto, senza toccare niente.
-func bloccaSeDownload(sorgente, cart string) (*os.File, error) {
+// percorsi risolti dai collegamenti); nil se sta altrove. Occupato: rifiuto, senza toccare niente. ritirata: la
+// sorgente è di una versione ritirata (slice 244, D-244), solo con il lucchetto preso.
+func bloccaSeDownload(sorgente, cart string) (l *os.File, ritirata bool, err error) {
 	risolta, err1 := filepath.EvalSymlinks(sorgente)
 	base, err2 := filepath.EvalSymlinks(cart)
 	if err1 != nil || err2 != nil || !strings.HasPrefix(risolta, base+string(filepath.Separator)) {
-		return nil, nil
+		return nil, false, nil
 	}
-	l, err := aggiornamenti.BloccaCartella(base)
+	l, err = aggiornamenti.BloccaCartella(base)
 	if errors.Is(err, aggiornamenti.ErrOccupata) {
-		return nil, fmt.Errorf("la cartella dei download degli aggiornamenti (%s) è in uso: un controllo degli aggiornamenti "+
+		return nil, false, fmt.Errorf("la cartella dei download degli aggiornamenti (%s) è in uso: un controllo degli aggiornamenti "+
 			"o un'altra installazione. Riprova fra qualche minuto. Non ho toccato niente", base)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w. Non ho toccato niente", err)
+		return nil, false, fmt.Errorf("%w. Non ho toccato niente", err)
 	}
-	return l, nil
+	return l, aggiornamenti.SottoRitirata(base, risolta), nil
 }
 
 // puliziaDeiResti è la pulizia dei resti degli aggiornamenti di serve (slice 216a, D-226) nella cartella del database

@@ -789,8 +789,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
      fsync della cartella è fallito. La versione resta installabile fino al prossimo controllo riuscito;
    - falliscono sia la rinomina sia la cancellazione: la cartella resta e, dopo un riavvio, torna pronta;
    - arresto fra la rinomina e lo svuotamento, o svuotamento non riuscito: `.ritirata-<versione>` è ancora un pacchetto intero e
-     `gestrip aggiorna` **con quel percorso scritto a mano** la installa (riprodotto con l'aiutante finto). `gestrip notte` no. Un
-     rifiuto vorrebbe una modifica a `cmd/gestrip`: **in lista**.
+     `gestrip aggiorna` **con quel percorso scritto a mano** la installava (riprodotto con l'aiutante finto). `gestrip notte` no.
+     **Corretta nella slice 244 (D-244):** `gestrip aggiorna` la rifiuta prima della verifica, comunque si scriva il percorso.
+     **Limiti** (riprodotti in revisione): una copia o una rinomina fatta a mano non si riconosce e si installa, anche dentro i
+     download; il percorso `.ritirata-…` scritto un istante prima che il ritiro lo crei; un collegamento nel percorso cambiato
+     fra il controllo e l'installazione.
 
    Se `gestrip notte` sta già installando quando arriva il ritiro, il controllo trova la cartella occupata e l'installazione
    finisce. **Limiti sulla riga d'audit**, che in questi casi si può perdere (il ritiro vale lo stesso):

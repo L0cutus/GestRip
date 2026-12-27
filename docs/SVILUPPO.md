@@ -7382,7 +7382,8 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
   scaricare. **Versione ritirata:** se l'indice indica una versione più vecchia di quella pronta, la pronta si toglie
   (cartella e banner), con una riga `updates.withdrawn` nell'audit (una per versione) e una nel registro. La cartella
   prende subito il nome `.ritirata-<versione>` e si svuota; il nome resta finché la riga non è scritta, e i ritiri rimasti
-  a metà si finiscono al controllo o all'avvio dopo (slice 243, D-243; limiti nella voce 61 di `domande-aperte.md`). Poi la
+  a metà si finiscono al controllo o all'avvio dopo (slice 243, D-243; limiti nella voce 61 di `domande-aperte.md`). Se è
+  ancora piena, `gestrip aggiorna` con quel percorso la rifiuta (slice 244, D-244). Poi la
   versione dell'indice si scarica se è ancora più nuova di programma e massimo. Con la stessa versione non cambia
   niente.
 - **Rinvii:** **nessun rinvio si segue**, né per l'indice né per il pacchetto, nemmeno verso lo stesso host in https
@@ -7413,7 +7414,8 @@ lavoro in `serve` in `cmd/gestrip/aggiornamenti.go`.
 - **Lucchetto della cartella dei download** (`aggiornamenti.BloccaCartella`, flock sulla cartella, senza aspettare): lo
   tiene il controllo per tutto il giro, e `gestrip aggiorna` quando la sorgente sta sotto quella cartella (percorsi
   risolti dai link), preso prima della verifica e tenuto fino alla fine, attesa dell'esito compresa (come gli altri
-  suoi lucchetti; occupato: rifiuto «la cartella dei download … è in uso», niente toccato). Con il lucchetto occupato
+  suoi lucchetti; occupato: rifiuto «la cartella dei download … è in uso», niente toccato). Subito dopo il lucchetto
+  `gestrip aggiorna` rifiuta una versione ritirata (`aggiornamenti.SottoRitirata`, D-244). Con il lucchetto occupato
   il controllo salta il giro senza richieste né pulizie e riprova al tentativo dopo. **La 213b userà lo stesso
   lucchetto** per la prenotazione e l'installazione notturna (fatto: sezione «Aggiorna stanotte»). L'aiutante root non lo prende (la sua copia misurata in
   `releases/` è già al sicuro dalla pulizia).

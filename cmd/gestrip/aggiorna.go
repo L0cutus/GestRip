@@ -363,7 +363,8 @@ func (a *ambienteAggiorna) controllaCartellaDati() error {
 // esegui è gestrip aggiorna. Ordine (D-220):
 //
 //  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio (i controlli
-//     dell'aiutante), current diversa dal binario lanciato, pacchetto (verifica completa con le chiavi del programma),
+//     dell'aiutante), current diversa dal binario lanciato, versione ritirata nei download (D-244), pacchetto (verifica
+//     completa con le chiavi del programma),
 //     ammissibilità con il massimo mai installato, chiavetta non configurata o non utilizzabile, database, copia
 //     isolata, orario (D-215), richiesta già presente;
 //  2. lucchetto del giornale (tenuto fino alla fine, attesa compresa), lucchetto dell'aggiornamento (solo aggiorna,
@@ -414,12 +415,17 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	// (attesa dell'esito compresa), così il lavoro dei download non la pulisce mentre la si verifica e installa.
 	// Con gestrip notte il lucchetto lo tiene già chi chiama (downloadBloccato).
 	if !a.downloadBloccato {
-		ld, err := bloccaSeDownload(sorgente, cartellaDownload(filepath.Dir(a.db)))
+		ld, ritirata, err := bloccaSeDownload(sorgente, cartellaDownload(filepath.Dir(a.db)))
 		if err != nil {
 			return err
 		}
 		if ld != nil {
 			defer func() { _ = ld.Close() }() // solo il lucchetto
+		}
+		// Ritirata ma non ancora svuotata è un pacchetto intero, che la verifica accetterebbe (slice 244, D-244).
+		if ritirata {
+			return fmt.Errorf("la versione in %s è stata ritirata e non si installa. Aspetta il prossimo aggiornamento. "+
+				"Non ho toccato niente", sorgente)
 		}
 	}
 	r, err := a.verifica(sorgente, a.programma)
