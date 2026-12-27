@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -76,6 +77,32 @@ func (p provaCliente) busta(t *testing.T, f func(*buste.Accettazione)) buste.Cre
 	return c
 }
 
+// csrfDellaPagina sono i token CSRF di una pagina, nella testa e nei moduli: 64 byte a caso (mascherati, diversi a ogni
+// risposta) in 86 caratteri base64url. La lunghezza è quella esatta: un altro valore finito lì non si toglie.
+var csrfDellaPagina = regexp.MustCompile(`(<meta name="csrf-token" content| name="_csrf_token" type="hidden" value)="[A-Za-z0-9_-]{86}"`)
+
+// senzaCSRFDellaPagina toglie i token CSRF e lascia tutto il resto della pagina. Serve prima di cercare un valore corto
+// che non deve esserci: un token ogni tanto lo contiene per caso («333» in una pagina ogni 3.200 circa, voce 9 di
+// docs/domande-aperte.md).
+func senzaCSRFDellaPagina(corpo string) string {
+	return csrfDellaPagina.ReplaceAllString(corpo, `$1=""`)
+}
+
+// La pulizia toglie «333» dai token e da nessun'altra parte.
+func TestSenzaCSRFDellaPagina(t *testing.T) {
+	token := "x333" + strings.Repeat("A", 82)
+	const testa, modulo = `<meta name="csrf-token" content="`, `<input name="_csrf_token" type="hidden" value="`
+	if g, v := senzaCSRFDellaPagina(testa+token+`"><p>ciao</p>`+modulo+token+`">`), testa+`"><p>ciao</p>`+modulo+`">`; g != v {
+		t.Errorf("pagina pulita %q, attesa %q", g, v)
+	}
+	for _, resta := range []string{"<p>333 444 5566</p>", testa + `3334445566">`, modulo + `3334445566">`,
+		`<input type="hidden" name="telefono" value="3334445566">`, `<a href="tel:3334445566">`, `<p title="` + token + `">`} {
+		if g := senzaCSRFDellaPagina(resta); g != resta {
+			t.Errorf("tolto qualcosa da %q: %q", resta, g)
+		}
+	}
+}
+
 func TestPaginaClienteMostra(t *testing.T) {
 	p := paginaClienteProva(t)
 	c := p.busta(t, func(a *buste.Accettazione) { a.NotePubbliche = "Chiusura da cambiare"; a.Preventivo = "40" })
@@ -100,10 +127,15 @@ func TestPaginaClienteMostra(t *testing.T) {
 	if strings.Contains(senzaIndirizzi, c.Token) {
 		t.Error("il token fuori dagli indirizzi della pagina")
 	}
+	// I valori corti si cercano nella pagina senza i suoi valori a caso: il token della busta (qui sopra) e quelli CSRF.
+	senzaCasuali := senzaCSRFDellaPagina(senzaIndirizzi)
+	if b.token == "" || strings.Contains(senzaCasuali, b.token) {
+		t.Fatalf("token CSRF %q non trovato, o ancora nella pagina pulita", b.token)
+	}
 	for _, x := range []string{"Mario", "Riservato", "333", "4445566", "0490001122", "bottega@esempio.it", "Via del Negozio",
 		"Nota interna", "1/26", "Prezzo finale", "Consegna prevista", "Pronta dal", "Tempo indicativo",
 		"gs-fab", "manifest", "navbar"} {
-		if strings.Contains(r.corpo, x) {
+		if strings.Contains(senzaCasuali, x) {
 			t.Errorf("la pagina mostra %q", x)
 		}
 	}

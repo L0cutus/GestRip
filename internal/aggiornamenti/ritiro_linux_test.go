@@ -375,6 +375,112 @@ func TestRitiroConIlContestoChiuso(t *testing.T) {
 	p.vociSono(t, NomeScaricamento)
 }
 
+// Il controllo annullato proprio durante un annuncio (lo stop di serve): la funzione dell'annuncio riceve un contesto che
+// resta buono, e la riga dell'audit si scrive.
+func TestAnnunciConIlControlloAnnullato(t *testing.T) {
+	// annulla dà un annuncio che annulla il controllo appena parte, guarda il suo contesto e poi chiama quello vero.
+	annulla := func(t *testing.T, chiudi context.CancelFunc, volte *int, vero func(context.Context, Pronto) error) func(context.Context, Pronto) error {
+		return func(ctx context.Context, x Pronto) error {
+			*volte++
+			if err := ctx.Err(); err != nil {
+				t.Errorf("contesto dell'annuncio già annullato: %v", err)
+			}
+			chiudi()
+			if err := ctx.Err(); err != nil {
+				t.Errorf("contesto dell'annuncio annullato con il controllo: %v", err)
+			}
+			return vero(ctx, x)
+		}
+	}
+	t.Run("versione pronta", func(t *testing.T) {
+		p := nuovaProva(t, "stabile")
+		p.s.pubblica(t, p.k, "stabile", "1.4.0")
+		d, o := databaseDiProva(t)
+		ctx, chiudi := context.WithCancel(bg)
+		defer chiudi()
+		volte := 0
+		p.c.Annuncia = annulla(t, chiudi, &volte, AnnunciaNellAudit(d, audit.Nuovo(d, o)))
+		if es, err := p.c.Controlla(ctx); err != nil || es.Pronta != "1.4.0" {
+			t.Fatalf("%+v %v", es, err)
+		}
+		if n := righeAudit(t, d, AzioneAudit, "1.4.0"); volte != 1 || n != 1 {
+			t.Fatalf("%d annunci e %d righe, attesi 1 e 1", volte, n)
+		}
+	})
+	t.Run("ritiro", func(t *testing.T) {
+		p := nuovaProvaRitiro(t, "stabile")
+		p.scaricaPronta(t, "stabile", "1.4.0")
+		p.s.pubblica(t, p.k, "stabile", "1.2.0")
+		ctx, chiudi := context.WithCancel(bg)
+		defer chiudi()
+		volte := 0
+		p.c.AnnunciaRitiro = annulla(t, chiudi, &volte, p.vera)
+		if es, err := p.c.Controlla(ctx); err != nil || es.Pronta != "" {
+			t.Fatalf("%+v %v", es, err)
+		}
+		if volte != 1 {
+			t.Fatalf("%d annunci, atteso 1", volte)
+		}
+		p.righe(t, "1.4.0", 1)
+		p.vociSono(t, NomeScaricamento)
+	})
+}
+
+// spiaRegistro chiama guarda a ogni riga del registro, nel punto del programma che la scrive.
+type spiaRegistro struct {
+	slog.Handler
+	guarda func(messaggio string)
+}
+
+func (s spiaRegistro) Handle(ctx context.Context, r slog.Record) error {
+	s.guarda(r.Message)
+	return s.Handler.Handle(ctx, r)
+}
+
+// L'ordine del ritiro: prima il nome .ritirata-<versione> sul disco, poi la versione esce dalla memoria. Il solo punto da
+// cui si vede è l'avviso della cartella non sincronizzata, che si scrive dopo la rinomina e prima di tornare al
+// controllo: lì il segno c'è già e Pronto dà ancora la versione. Il guasto è quello di TestRitiroSenzaFsync.
+func TestRitiroPrimaIlDiscoPoiLaMemoria(t *testing.T) {
+	saltaDaRoot(t)
+	p := nuovaProvaRitiro(t, "stabile")
+	p.scaricaPronta(t, "stabile", "1.4.0")
+	p.s.pubblica(t, p.k, "stabile", "1.2.0")
+	massimo := p.c.Massimo
+	p.c.Massimo = func() (string, error) { // chiamata dopo il lucchetto e prima del ritiro
+		permessi(t, p.c.Cartella, 0o300)
+		return massimo()
+	}
+	var visti []string
+	p.c.Registro = slog.New(spiaRegistro{Handler: p.c.Registro.Handler(), guarda: func(messaggio string) {
+		_, pronta := p.c.Pronto()
+		switch {
+		case strings.Contains(messaggio, "non sincronizzata dopo il ritiro"):
+			visti = append(visti, "rinominata")
+			if _, err := os.Lstat(p.percorso(segno140)); err != nil {
+				t.Errorf("il segno non è sul disco: %v", err)
+			}
+			if _, err := os.Lstat(p.percorso("1.4.0")); !os.IsNotExist(err) {
+				t.Errorf("la cartella ha ancora il nome della versione: %v", err)
+			}
+			if !pronta {
+				t.Error("la versione è uscita dalla memoria prima della fine della rinomina")
+			}
+		case strings.Contains(messaggio, "non è più nell'indice (ritirata)"):
+			visti = append(visti, "uscita")
+			if pronta {
+				t.Error("la versione ritirata è ancora in memoria")
+			}
+		}
+	}})
+	if es, err := p.c.Controlla(bg); err != nil || es.Pronta != "" {
+		t.Fatalf("%+v %v", es, err)
+	}
+	if g := strings.Join(visti, ","); g != "rinominata,uscita" {
+		t.Fatalf("righe viste %q", g)
+	}
+	nonPronta(t, p.c)
+}
+
 // Rinomina non riuscita: la versione non è più pronta comunque, un avviso, l'annuncio diretto e la cancellazione.
 func TestRitiroRinominaNonRiuscita(t *testing.T) {
 	saltaDaRoot(t)

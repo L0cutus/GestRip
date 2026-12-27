@@ -18,7 +18,16 @@ Slice 108 (revisione della nuova busta con il dettato). Nessuna blocca il lavoro
 9. **Test instabili sotto carico: `TestPaginaClienteMostra` e `TestStimaNegozioGuasto` (`internal/web`).** Visti cadere dal
    revisore della 108 con la macchina carica (mutazioni in parallelo), verdi da soli e in `scripts/check`. Non toccati dalla
    108. **Raccomandazione:** guardare dove aspettano tempi fissi o l'orologio vero; in lista, non corretti.
-   - `TestStimaNegozioGuasto` chiuso il 24/12/2026 (voce 23, sotto); `TestPaginaClienteMostra` resta in lista.
+   - `TestStimaNegozioGuasto` chiuso il 24/12/2026 (voce 23, sotto).
+   - **`TestPaginaClienteMostra`: Fatto nella slice 246 (27/12/2026, solo test).** Non era il carico: il test cercava il
+     telefono «333» in tutta la pagina, che contiene valori a caso in base64url, il token CSRF (86 caratteri) e quello della
+     busta negli indirizzi (43). Misura su 538.282 pagine: «333» nel token CSRF 176 volte (attese 170), in quello della busta
+     88 (attese 82), cioè una caduta ogni 2.100 giri circa. Il test vecchio, ripetuto 7.200 volte con la macchina carica, è
+     caduto una volta, proprio su «333»; nessuna caduta per tempi o orologio. Ora i valori si cercano nella pagina senza quei
+     due token (`senzaCSRFDellaPagina`); se «333» compare altrove il test cade.
+   - **Stesso schema in altri test, non corretti (frequenze calcolate, non misurate):** `TestPaginaStoricaHTTP` («333», una
+     volta ogni 3.200 giri circa) e `TestPaginaGaranziaNomeAbbreviato` (la parola «De» fra due segni, una ogni 6.000 circa).
+     **Raccomandazione:** usare anche lì `senzaCSRFDellaPagina`.
 
 Slice 115 (raccolta dei dettati: scheda e durata). Nessuna blocca il lavoro (coordinatore, 24/11/2026).
 
