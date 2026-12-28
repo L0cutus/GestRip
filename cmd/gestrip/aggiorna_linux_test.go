@@ -120,6 +120,10 @@ func nuovaProvaAggiorna(t *testing.T) *provaAggiorna {
 			p.eventi = append(p.eventi, "togli con il giornale "+giornale.Leggi(p.dati).Stato.String())
 			return os.Remove(f)
 		},
+		sincronizzaRichiesta: func(c string) error {
+			p.eventi = append(p.eventi, "fsync di "+c)
+			return sincronizzaCartella(c)
+		},
 	}
 	return p
 }
@@ -310,10 +314,8 @@ func TestAggiornaAttesaScaduta(t *testing.T) {
 			if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaSenzaRitorno {
 				t.Errorf("giornale %v", let.Stato)
 			}
-			// «fallita senza ritorno» è scritta prima di togliere la richiesta.
-			if e := p.eventi[len(p.eventi)-1]; e != "togli con il giornale fallita senza ritorno indietro pulito" {
-				t.Errorf("ultimo evento %q", e)
-			}
+			// «fallita senza ritorno» è scritta prima di togliere la richiesta; per ultimo l'fsync (D-250).
+			controllaFineAttesa(t, p)
 			if _, err := os.Lstat(filepath.Join(p.cartella, scambio.NomeRichiesta)); !errors.Is(err, os.ErrNotExist) {
 				t.Errorf("richiesta rimasta: %v", err)
 			}

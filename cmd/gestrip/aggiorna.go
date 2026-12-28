@@ -170,9 +170,11 @@ type ambienteAggiorna struct {
 	// gidDi è il gruppo principale dell'utente uid secondo il database degli utenti (come l'aiutante della 211b).
 	gidDi func(uid uint32) (uint32, error)
 	// correnteDopoLoScambio legge current dopo un esito «fallito» (aggiorna.Corrente); togliRichiesta toglie la
-	// richiesta rimasta dopo l'attesa scaduta (os.Remove). Agganci per i test sull'ordine.
+	// richiesta rimasta dopo l'attesa scaduta (os.Remove); sincronizzaRichiesta rende durevole la cancellazione
+	// (sincronizzaCartella, D-250). Agganci per i test sull'ordine.
 	correnteDopoLoScambio func(radice string) (string, error)
 	togliRichiesta        func(file string) error
+	sincronizzaRichiesta  func(cartella string) error
 
 	// Per gestrip notte (slice 213b, D-229); zero in gestrip aggiorna. downloadBloccato: il lucchetto della cartella
 	// dei download lo tiene già chi chiama (notte, per tutto il giro), quindi esegui non lo riprende (un secondo flock
@@ -211,7 +213,7 @@ func ambienteVeroAggiorna(programma string) *ambienteAggiorna {
 			c, err := aggiorna.Corrente(radice)
 			return c.String(), err
 		},
-		togliRichiesta: os.Remove,
+		togliRichiesta: os.Remove, sincronizzaRichiesta: sincronizzaCartella,
 		chiavettaNotte: chiavettaDellUnità,
 	}
 }
@@ -619,7 +621,8 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 
 // attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa
 // (gestrip aggiorna e gestrip torna-indietro). «ritorno-in-corso» e «rientro-in-corso» non sono esiti: si aspetta. Senza esito entro il tempo
-// «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta (uscita 3); un SIGTERM
+// «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta e si fa
+// l'fsync della sua cartella (D-250; uscita 3); un SIGTERM
 // lascia il giornale senza esito (uscita 3). dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
 // rimasto.
 func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta, dove string) (aggiorna.Scambio, error) {
@@ -651,6 +654,13 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 			errT := a.togliRichiesta(fileRichiesta)
 			if errors.Is(errT, fs.ErrNotExist) {
 				errT = nil
+			}
+			// Anche se la richiesta era già sparita: chi l'ha tolta può non aver reso durevole la cancellazione, e dopo un
+			// blackout ricomparirebbe (D-250). Un solo tentativo, come nell'aiutante (D-247).
+			if errT == nil {
+				if errS := a.sincronizzaRichiesta(a.cartellaRichiesta); errS != nil {
+					errT = fmt.Errorf("richiesta di scambio tolta, ma la cancellazione non è resa durevole (fsync della cartella): %w", errS)
+				}
 			}
 			lettura := ""
 			if ultimoErr != nil {

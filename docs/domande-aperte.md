@@ -786,10 +786,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Chiusa la prima parte (D-247, slice 250, 28/12/2026):** anche una richiesta già letta poteva ricomparire dopo un blackout, perché
    la sua cancellazione non aveva l'fsync della cartella. Ora c'è, prima di toccare versioni, database e servizio; se fallisce il giro
    finisce con «fallito». La 217a non lo prova: prima del taglio la ricetta fa scrivere tutto su disco.
+   **Chiusa anche la parte del comando (D-250, slice 253, 28/12/2026):** a tempo scaduto `aggiorna` e `torna-indietro` fanno l'fsync della
+   cartella dopo aver tolto la richiesta.
    **Restano aperti**, letti nel codice:
+   - se l'aiutante ha già aperto la richiesta nell'istante in cui scade l'attesa del comando, può leggerla anche dopo la rimozione e fare
+     lo scambio a giornale già chiuso (letto dal revisore della 253, difetto di prima; l'attesa è di 60 minuti);
    - il blackout fra la scrittura della richiesta e la sua lettura: lì il file è legittimo e l'fsync non basta, l'aiutante dovrebbe
      riconoscere che il comando non c'è più. Da fare con lo sblocco automatico della voce 55;
-   - a tempo scaduto il comando toglie la richiesta senza fsync (`cmd/gestrip/aggiorna.go:651`): stesso difetto, lato comando;
    - se cadono la pulizia delle temporanee o la lettura di `current`, un torna-indietro scrive «fallito» senza l'aggiornamento di
      riferimento: non si può riprovare e può coprire un «rientrato»;
    - fsync fallito e subito dopo un blackout: la richiesta può ancora ricomparire ed essere eseguita, anche se l'operazione è già chiusa

@@ -278,9 +278,7 @@ func TestTornaIndietroEsiti(t *testing.T) {
 				t.Fatalf("giornale %v %+v", let.Stato, let.Reg)
 			}
 			if c.nome == "attesa scaduta" {
-				if e := p.eventi[len(p.eventi)-1]; e != "togli con il giornale fallita senza ritorno indietro pulito" {
-					t.Errorf("ultimo evento %q", e)
-				}
+				controllaFineAttesa(t, p)
 			}
 			errAttuale := controllaGiornaleCon(p.db, io.Discard, "1.5.0", p.fileStato)
 			errPrima := controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato)

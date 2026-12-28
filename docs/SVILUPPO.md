@@ -1881,6 +1881,9 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-248 (CLI-34, slice 252, 28/12/2026).** Nel link WhatsApp un numero di esattamente 10 cifre che comincia per 39 e ha la terza cifra
   diversa da 0, scritto senza «+» né «00», è un cellulare senza prefisso: si mette +39. Il Go si stacca dallo standalone, che prendeva
   quel 39 per il prefisso e apriva un numero sbagliato. Un 390 di 10 cifre resta com'era, perché può essere 39 più un fisso.
+- **D-250 (voce 56, slice 253, 28/12/2026).** `gestrip aggiorna` e `gestrip torna-indietro`, quando l'aiutante non risponde in tempo,
+  chiudono il giornale, tolgono `richiesta.json` e poi fanno un solo fsync della cartella, anche se il file era già sparito. Se la rimozione
+  fallisce, niente fsync; se fallisce l'fsync, il motivo si aggiunge al messaggio. L'uscita resta 3. È la D-247 dal lato del comando.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra
