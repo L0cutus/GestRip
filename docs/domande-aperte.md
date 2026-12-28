@@ -781,7 +781,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    risolvi` toglie il blocco ma non rimette né `gestrip.db` né `current`: oggi lo fa un tecnico a mano. **Da risolvere prima
    del negozio** (coordinatore, 24/12/2026): una slice dopo la 217a.
    **Misurato nella 217a (27/12/2026), solo per il blackout durante la copia del pacchetto:** versione e database restano intatti, ma il
-   giornale è «interrotta» e GestRip non parte finché qualcuno non dà `giornale risolvi`. I tagli in attesa e a metà ritorno restano dedotti.
+   giornale è «interrotta» e GestRip non parte finché qualcuno non dà `giornale risolvi`.
+   **Misurati nella 217b (28/12/2026) anche i tagli in attesa e a metà ritorno:** come dedotto. In attesa: `current` sulla versione nuova, copia del
+   database integra in `scambio-prima/`. Fra database rimesso e cambio di versione: `gestrip.db` già giusto, `current` ancora sulla nuova. In
+   tutti e due GestRip resta fermo e un tecnico rimette a posto a mano, con i dati giusti.
    **Parere (28/12/2026), letto nel codice:** in quel caso solo potrebbe sbloccarsi da sé, se sono vere tutte insieme: aggiornamento
    interrotto con identificativo X, `current` sulla versione di partenza, nessuna copia `scambio-prima/X`, nessun `gestrip.db.dopo-X`,
    nessun esito X in stato.json, nessuna `richiesta.json`, aiutante fermo. stato.json da solo non basta: è uguale in tutti i tagli.
@@ -886,6 +889,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Da chiudere prima della seconda versione in negozio.** `gestrip torna-indietro` (e quello prenotato per la notte) lo autorizza,
    se quella versione ha il marcatore richiesto, ma poi la versione di prima rifiuta di partire senza quel programma: l'aiutante se ne accorge dopo lo scambio e deve rientrare
    nella versione attuale. Letto nel codice, non provato.
+66. **Dopo un torna-indietro restano backup che la rotazione non toglie mai (217b, 28/12/2026). Visto sulla VM di prova e letto nel codice.**
+   Il registro dei backup (`verifiche_backup`) sta nel database, quindi il ritorno lo riporta a com'era all'inizio dell'aggiornamento. Gli archivi
+   fatti dopo restano senza riga, e `Ruota` cancella solo quelli che il registro conosce: resta sempre il backup fatto appena prima del
+   ritorno, più quelli delle notti in mezzo ancora presenti (al massimo una decina a ritorno). Letto nel codice, vale anche per la copia
+   remota. Nessun dato si perde, ma la chiavetta può riempirsi e allora il backup fallisce con l'allarme. È lo stesso limite del
+   ripristino (slice 123, dubbio 1), ma il ritorno è più comune e finora non era in lista. **Proposta:** dopo un ritorno riuscito riportare
+   dal database messo da parte le righe degli archivi mancanti, marcate in modo che servano solo alla rotazione e non sblocchino mai le
+   cancellazioni (D-11). Da decidere prima del negozio.
 
 ## Note per lo standalone
 

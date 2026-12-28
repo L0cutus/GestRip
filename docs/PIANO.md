@@ -569,9 +569,9 @@ segue le dipendenze.
   automatico e procedura guidata (D-13), fatti nel Go come `gestrip aggiorna`, aiutante dello scambio, giornale delle
   operazioni, ritorno e rientro automatici, `gestrip torna-indietro` e pagina «Torna alla versione di prima»,
   prenotazioni notturne (2.6, «Com'è fatta nel Go»; manuale nel capitolo 15, slice 218a). Voci: OPS-20…23.
-  - **T5.3 fatta, salvo la 217** (prova vera su una macchina di prova, aspetta Stefano e l'hardware): **la 217 resta
-    aperta**. OPS-22 è chiusa (211c); OPS-20 e OPS-21 restano parziali fino alla 217, OPS-23 fino alla chiave di firma
-    vera e alla 217 (copertura, slice 218a, D-232).
+  - **T5.3 fatta, compresa la 217** (prova vera sulla VM di prova, finita il 28/12/2026: `docs/slices/217b-fine-prova-aggiornamenti.md`).
+    OPS-22 è chiusa (211c); OPS-20 e OPS-21 aspettavano la 217 e si rivedono con il coordinatore; OPS-23 resta parziale fino alla
+    chiave di firma vera (copertura, slice 218a, D-232). Restano le voci 55, 56 e 66 di `domande-aperte.md`.
 - **T5.4 Installer:**
   - la guida d'installazione è a prova di principiante, con le schermate di ogni passaggio generate
     in automatico dall'installer (come il video demo), così non invecchiano; va provata da qualcuno
