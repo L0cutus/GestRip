@@ -629,6 +629,46 @@ func TestFileInAltriCheNonCe(t *testing.T) {
 	erroreCon(t, d, e, "sotto/LICENSE.manca", "indicato in Altri non c'è")
 }
 
+// Un testo che il modulo non porta si riproduce dopo i suoi, solo con l'impronta, il nome e la fonte giusti.
+func TestTestoAggiunto(t *testing.T) {
+	buono := TestoAggiunto{Nome: "PATENTS di libx", Fonte: "https://esempio.invalid/PATENTS", SHA256: improntaDi("brevetti di prova\n"),
+		Testo: "brevetti di prova\n"}
+	d, e := casoDiProva(t)
+	e.Moduli[0].Aggiunti = []TestoAggiunto{buono}
+	out, err := Genera(d, e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	i, j := strings.Index(s, "--- sotto/LICENSE.libx ---"), strings.Index(s, "--- PATENTS di libx ---\n\nbrevetti di prova\n")
+	if i < 0 || j < i {
+		t.Fatalf("testo aggiunto assente o fuori posto (%d, %d)", i, j)
+	}
+	for nome, rompi := range map[string]func(*TestoAggiunto){
+		"testo cambiato": func(a *TestoAggiunto) { a.Testo += "x" },
+		"senza impronta": func(a *TestoAggiunto) { a.SHA256 = "" },
+		"senza nome":     func(a *TestoAggiunto) { a.Nome = "" },
+		"senza fonte":    func(a *TestoAggiunto) { a.Fonte = "" },
+	} {
+		t.Run(nome, func(t *testing.T) {
+			d, e := casoDiProva(t)
+			a := buono
+			rompi(&a)
+			e.Moduli[0].Aggiunti = []TestoAggiunto{a}
+			erroreCon(t, d, e, "esempio.invalid/modulo", "testo aggiunto", "ricopialo")
+		})
+	}
+}
+
+// Un titolare nominato solo in un testo aggiunto non è coperto.
+func TestTestoAggiuntoNonCopreITitolari(t *testing.T) {
+	d, e := casoDiProva(t)
+	testo := "Brevetti di Tizio Inventato\n"
+	e.Moduli[0].Titolari = append(e.Moduli[0].Titolari, "Tizio Inventato")
+	e.Moduli[0].Aggiunti = []TestoAggiunto{{Nome: "PATENTS", Fonte: "https://esempio.invalid/PATENTS", SHA256: improntaDi(testo), Testo: testo}}
+	erroreCon(t, d, e, "Tizio Inventato", "non compare nei testi di licenza")
+}
+
 func TestModuloSenzaLicenzaPrincipale(t *testing.T) {
 	d, e := casoDiProva(t)
 	if err := os.Remove(filepath.Join(d.Moduli[0].Dir, "LICENSE")); err != nil {

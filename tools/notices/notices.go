@@ -489,6 +489,15 @@ func leggiModulo(m ModuloLinkato, v VoceModulo, pacchetti map[string]bool, goTes
 			errs = append(errs, fmt.Errorf("%s: il titolare atteso %q non compare nei testi di licenza riprodotti del modulo né nel LICENSE di Go: il suo codice non è coperto, usa una voce Sorgenti invece di Titolari in tools/notices/elenco.go, %s", dove, t, comeRigenerare))
 		}
 	}
+	// Dopo i titolari: un testo aggiunto non è una licenza e non copre il codice di nessuno.
+	for _, a := range v.Aggiunti {
+		h := sha256.Sum256([]byte(a.Testo))
+		if a.Nome == "" || a.Fonte == "" || hex.EncodeToString(h[:]) != a.SHA256 {
+			errs = append(errs, fmt.Errorf("%s: il testo aggiunto %q (da %s) non ha l'impronta %s o è senza nome o fonte: ricopialo dal progetto d'origine in tools/notices/elenco.go, %s", dove, a.Nome, a.Fonte, a.SHA256, comeRigenerare))
+			continue
+		}
+		tm.testi = append(tm.testi, [2]string{a.Nome, a.Testo})
+	}
 	var e2 []error
 	tm.sorgenti, e2 = leggiSorgenti(m, v, dove)
 	errs = append(errs, e2...)

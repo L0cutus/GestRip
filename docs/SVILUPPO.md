@@ -1896,6 +1896,8 @@ Via del coordinatore del 17/11, tutto approvato:
   letture che prima non lasciavano righe, la conferma dell'email dal link (solo il GET), le etichette prima della stampa, il reinvio del
   lotto, due riletture (pannello QR, avvisi Telegram), dettato e trascrizione. Una scadenza del servizio AI è ERROR; gli altri suoi
   rifiuti restano solo nel registro attività. Nel registro mai testo dettato, trascritto, risposta dell'AI o testo dell'errore.
+- **D-257 (slice 262, 28/12/2026).** `THIRD_PARTY_NOTICES` riporta anche il PATENTS di libwebp 1.6.0, copiato dal repo ufficiale e controllato con
+  l'impronta. Le licenze che accompagnano llama.cpp si decidono con la 231: il file non promette più una cartella `licenses/` che oggi non c'è.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

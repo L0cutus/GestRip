@@ -41,6 +41,8 @@ type VoceModulo struct {
 	Contiene []string
 	// Altri sono i file di licenza fuori dalla radice del modulo da riprodurre (relativi al modulo).
 	Altri []string
+	// Aggiunti sono i testi da riprodurre che il modulo non porta con sé, copiati dal progetto d'origine (slice 262).
+	Aggiunti []TestoAggiunto
 	// Esclusi sono i file di licenza del modulo che non si riproducono, ciascuno con il motivo.
 	Esclusi []Esclusione
 	// Sorgenti sono i file Go compilati del modulo con dentro il testo di una licenza di terzi.
@@ -52,6 +54,12 @@ type VoceModulo struct {
 	// testi o nel LICENSE di Go della sezione 1, come «The Go Authors» per convert.go di sqlite). Una
 	// riga «Copyright <anno> …» con un altro titolare deve stare in un commento di una voce Sorgenti.
 	Titolari []string
+}
+
+// TestoAggiunto è un testo che manca nel modulo: Nome è il titolo nel file generato, Fonte l'indirizzo da cui è stato
+// copiato e SHA256 l'impronta di quel file. Un testo che non ha più quell'impronta ferma la generazione.
+type TestoAggiunto struct {
+	Nome, Fonte, SHA256, Testo string
 }
 
 // SorgenteConLicenza è un file Go del modulo che contiene, nei commenti, il testo di una licenza
@@ -146,7 +154,11 @@ func elencoDelRepo() Elenco {
 					"wasi-libc (della wasi-sdk), collegata staticamente nello stesso WebAssembly: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT, le parti prese da musl MIT, dlmalloc CC0-1.0. " +
 						"Il suo testo non è nella cache dei moduli: vale la licenza MIT, il cui testo (con l'avviso di musl) è nella voce di modernc.org/libc, LICENSE-3RD-PARTY.md, sezione musl libc",
 				},
-				Altri: []string{"lib/LICENSE.libwebp"}},
+				Altri: []string{"lib/LICENSE.libwebp"},
+				Aggiunti: []TestoAggiunto{{Nome: "PATENTS di libwebp 1.6.0",
+					Fonte:  "https://chromium.googlesource.com/webm/libwebp/+/refs/tags/v1.6.0/PATENTS",
+					SHA256: "cc3273e0694ea5896145e0677699b53471b03ea43021ddc50e7923fbb9f5023c",
+					Testo:  testoPatentsLibwebp}}},
 			{Percorso: "github.com/google/uuid", Versione: "v1.6.0", Licenza: "BSD-3-Clause", Titolari: []string{"Google Inc."}},
 			{Percorso: "github.com/kr/fs", Versione: "v0.1.0", Licenza: "BSD-3-Clause"},
 			{Percorso: "github.com/phpdave11/gofpdi", Versione: "v1.0.14-0.20211212211723-1f10f9844311", Licenza: "MIT"},
@@ -229,9 +241,8 @@ func elencoDelRepo() Elenco {
 			Licenza: "MIT",
 			Fonte:   "https://github.com/ggml-org/llama.cpp",
 			Uso: "Programma separato, avviato da GestRip come processo a sé per l'estrazione dei campi " +
-				"(/opt/gestrip/current/llama-server). Non è nel repo né nel programma gestrip: lo mette " +
-				"l'installazione. Insieme al programma vanno il suo LICENSE e i file della cartella licenses/ " +
-				"della versione installata.",
+				"(/opt/gestrip/current/llama-server). Non è nel repo né nel programma gestrip: si " +
+				"installa a parte.",
 			Testo: testoLlamaCpp,
 		}},
 		Python: []ProgrammaPython{programmaBERT},
@@ -332,6 +343,32 @@ var programmaBERT = ProgrammaPython{
 // avvisoGlibc spiega gli avvisi LGPL delle intestazioni di glibc che modernc.org/libc traduce in Go.
 const avvisoGlibc = "intestazioni di glibc tradotte in Go, LGPL-2.1-or-later: solo tipi e costanti, che la LGPL-2.1 " +
 	"(sezione 5) lascia usare senza obblighi; nel dubbio si riproduce l'avviso"
+
+// testoPatentsLibwebp è il file PATENTS di libwebp al tag v1.6.0, identico byte per byte (l'impronta è nella voce).
+const testoPatentsLibwebp = `Additional IP Rights Grant (Patents)
+------------------------------------
+
+"These implementations" means the copyrightable works that implement the WebM
+codecs distributed by Google as part of the WebM Project.
+
+Google hereby grants to you a perpetual, worldwide, non-exclusive, no-charge,
+royalty-free, irrevocable (except as stated in this section) patent license to
+make, have made, use, offer to sell, sell, import, transfer, and otherwise
+run, modify and propagate the contents of these implementations of WebM, where
+such license applies only to those patent claims, both currently owned by
+Google and acquired in the future, licensable by Google that are necessarily
+infringed by these implementations of WebM. This grant does not include claims
+that would be infringed only as a consequence of further modification of these
+implementations. If you or your agent or exclusive licensee institute or order
+or agree to the institution of patent litigation or any other patent
+enforcement activity against any entity (including a cross-claim or
+counterclaim in a lawsuit) alleging that any of these implementations of WebM
+or any code incorporated within any of these implementations of WebM
+constitute direct or contributory patent infringement, or inducement of
+patent infringement, then any patent rights granted to you under this License
+for these implementations of WebM shall terminate as of the date such
+litigation is filed.
+`
 
 // testoLlamaCpp è il LICENSE di llama.cpp (identico nelle versioni recenti).
 const testoLlamaCpp = `MIT License
