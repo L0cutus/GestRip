@@ -29,6 +29,10 @@ Slice 108 (revisione della nuova busta con il dettato). Nessuna blocca il lavoro
      ogni 3.200 giri circa, calcolata), `TestPaginaGaranziaNomeAbbreviato` («De», una ogni 6.000 circa) e sei con valori di 4
      caratteri, molto più rari. Con il valore forzato nel token i test di prima cadono tutti, quelli nuovi no.
      **Voce chiusa**, salvo casi scritti in un modo che la ricerca non vede.
+   - **`TestCandidatoPromuovibile` (`cmd/gestrip`): corretto il 28/12/2026 (solo test).** Caduto una volta nella CI della 253: cerca un pezzo del
+     telefono di prova («987») in tutta l'uscita, che contiene la porta a caso del candidato e la memoria misurata. Con la porta 39871 il test
+     di prima cade sempre, quello nuovo no; un «987» scritto davvero nell'uscita lo fa cadere ancora. Quale dei due numeri fosse nella CI non
+     si vede. Le altre due prove con la stessa lista non stampano porte; una stampa i tempi in ms, dove un 987 vuole quasi un secondo.
 
 Slice 115 (raccolta dei dettati: scheda e durata). Nessuna blocca il lavoro (coordinatore, 24/11/2026).
 

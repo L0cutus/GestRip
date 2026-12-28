@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -275,9 +276,15 @@ func nessunOrfano(t *testing.T, dir string) {
 	}
 }
 
+// memoriaMisurata è il valore della riga della memoria nel resoconto.
+var memoriaMisurata = regexp.MustCompile(`\(VmHWM\): [0-9.,]+`)
+
 // senzaSegreti controlla che nell'uscita non ci siano il percorso del modello, la cartella, l'impronta, i dettati.
 func senzaSegreti(t *testing.T, o opzioniVerifica, modello, uscita string) {
 	t.Helper()
+	// La porta è a caso e la memoria è misurata: le loro cifre possono contenere un pezzo del telefono di prova («987»).
+	uscita = strings.ReplaceAll(uscita, "sulla porta "+strconv.Itoa(o.Porta)+"\n", "sulla porta N\n")
+	uscita = memoriaMisurata.ReplaceAllString(uscita, "(VmHWM): N")
 	vietate := append([]string{modello, o.Cartella, "candidato-0.8b.gguf", o.catalogo.Modelli[0].SHA256}, paroleSegrete...)
 	for _, p := range vietate {
 		if strings.Contains(uscita, p) {
