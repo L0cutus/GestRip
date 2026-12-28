@@ -20,7 +20,7 @@ var prefissiZeroDiLinea = strings.Fields(`
 	30 31 32 33 34 36 40 41 43 44 45
 	46 47 48 49 90`)
 
-// NumeroWhatsApp è number/1: il telefono nella forma di un indirizzo wa.me («+39…»), o "" se non ha
+// NumeroWhatsApp è number/1, salvo i cellulari 39x (D-248): il telefono nella forma di un indirizzo wa.me («+39…»), o "" se non ha
 // cifre (allora non è un recapito). Contano solo le cifre ASCII; il «+» davanti (dopo gli spazi)
 // resta sempre, perché senza WhatsApp leggerebbe il numero come nazionale del paese di chi lo apre.
 func NumeroWhatsApp(grezzo string) string {
@@ -45,6 +45,11 @@ func NumeroWhatsApp(grezzo string) string {
 	case strings.HasPrefix(cifre, "00"):
 		return "+" + togliZeroDiLinea(cifre[2:])
 	case strings.HasPrefix(cifre, "39"):
+		// D-248: a differenza dello standalone, senza + o 00 trattiamo le dieci cifre
+		// come un cellulare italiano, salvo 390 che può essere 39 seguito da un fisso.
+		if len(cifre) == 10 && cifre[2] != '0' {
+			return "+39" + cifre
+		}
 		return "+" + cifre
 	}
 	return "+39" + cifre

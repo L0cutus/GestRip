@@ -1878,6 +1878,9 @@ Via del coordinatore del 17/11, tutto approvato:
   solo fsync della cartella) prima di verifica, installazione, `current`, database e servizio; pulizia delle temporanee e potatura restano
   prima. Se fallisce solo l'fsync: niente scambio e «fallito» con il motivo. Per il torna-indietro l'esito porta l'aggiornamento di
   riferimento, così si può riprovare; dopo «rientrato» o «rientro-in-corso» non si scrive niente (D-225).
+- **D-248 (CLI-34, slice 252, 28/12/2026).** Nel link WhatsApp un numero di esattamente 10 cifre che comincia per 39 e ha la terza cifra
+  diversa da 0, scritto senza «+» né «00», è un cellulare senza prefisso: si mette +39. Il Go si stacca dallo standalone, che prendeva
+  quel 39 per il prefisso e apriva un numero sbagliato. Un 390 di 10 cifre resta com'era, perché può essere 39 più un fisso.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

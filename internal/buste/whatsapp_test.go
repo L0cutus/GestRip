@@ -45,6 +45,37 @@ func TestNumeroWhatsApp(t *testing.T) {
 }
 
 // inventario: CLI-34
+// D-248: con dieci cifre, da 391 a 399, il 39 iniziale fa parte del cellulare.
+func TestNumeroWhatsAppCellulari39(t *testing.T) {
+	casi := map[string]string{
+		"391 1234567":   "+393911234567",
+		"392-123-4567":  "+393921234567",
+		"393.123.4567":  "+393931234567",
+		"(397) 1234567": "+393971234567",
+		"  399 1234567": "+393991234567",
+	}
+	for numero, atteso := range casi {
+		for _, prefisso := range []string{"", "+39 ", "0039 ", "00 39 ", "39 "} {
+			dentro := prefisso + numero
+			if ottenuto := NumeroWhatsApp(dentro); ottenuto != atteso {
+				t.Errorf("NumeroWhatsApp(%q) = %q, atteso %q", dentro, ottenuto, atteso)
+			}
+		}
+	}
+	for dentro, atteso := range map[string]string{
+		"391123456":     "+391123456",
+		"39112345678":   "+39112345678",
+		"391123456789":  "+391123456789",
+		"3901234567":    "+3901234567",
+		"  +3911234567": "+3911234567",
+	} {
+		if ottenuto := NumeroWhatsApp(dentro); ottenuto != atteso {
+			t.Errorf("NumeroWhatsApp(%q) = %q, atteso %q", dentro, ottenuto, atteso)
+		}
+	}
+}
+
+// inventario: CLI-34
 // La tabella dei prefissi è quella della sorgente: l'Italia (39) non c'è, e nessun prefisso è
 // l'inizio di un altro (così il primo che combacia è quello giusto).
 func TestPrefissiZeroDiLinea(t *testing.T) {
