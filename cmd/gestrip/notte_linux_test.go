@@ -152,6 +152,42 @@ func TestNotteRiuscita(t *testing.T) {
 	}
 }
 
+// Un «fallito» dell'aiutante prima della fermata del servizio (per esempio la cancellazione della richiesta non resa
+// durevole, slice 250): anche di notte l'attesa si chiude subito, uscita 1, giornale «fallita con ritorno pulito»,
+// GestRip riparte e la prenotazione, tolta all'inizio del giornale, non torna.
+func TestNotteFallitoPrimaDellaFermata(t *testing.T) {
+	controlla := func(t *testing.T, p *provaAggiorna, file, programma, out string, err error) {
+		t.Helper()
+		if err == nil || codiceAggiorna(err) != uscitaNienteCambiato || !strings.Contains(err.Error(), "«fallito»") {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaConRitorno {
+			t.Fatalf("giornale %v %+v", let.Stato, let.Reg)
+		}
+		if err := controllaGiornaleCon(p.db, io.Discard, programma, p.fileStato); err != nil {
+			t.Errorf("GestRip non riparte: %v", err)
+		}
+		if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("prenotazione rimasta: %v", err)
+		}
+	}
+	t.Run("aggiornamento", func(t *testing.T) {
+		p := nuovaProvaNotte(t)
+		p.aiutante = func(t *testing.T, pa *provaAggiorna) {
+			pa.leggiRichiesta(t)
+			registraEsito(t, pa.fileStato, aggiorna.EsitoFallito, idAggiorna, "richiesta non resa durevole")
+		}
+		out, err := p.notte()
+		controlla(t, p.provaAggiorna, p.file, "1.4.0", out, err)
+	})
+	t.Run("torna-indietro", func(t *testing.T) {
+		p := nuovaProvaRitorno(t)
+		p.aiutante = riprovaTorna(aggiorna.EsitoFallito, "", nil)
+		out, err := p.notte()
+		controlla(t, p.provaAggiorna, p.file, "1.5.0", out, err)
+	})
+}
+
 // Rifiuti passeggeri prima dell'inizio del giornale: niente fatto, uscita 1, la prenotazione resta valida con
 // l'ultimo tentativo e il motivo; la notte dopo si riprova.
 func TestNotteRifiutiPassaggeri(t *testing.T) {

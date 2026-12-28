@@ -1874,6 +1874,10 @@ Via del coordinatore del 17/11, tutto approvato:
   l'immagine della firma: annullata dal browser, nessuna riga ERROR. I guasti veri restano ERROR, con il tipo dell'errore; per la firma
   non c'è più il testo dell'errore nel registro. Le risposte non cambiano: 500 per il negozio, 404 per la firma, che non esce mai senza la sua
   riga d'audit.
+- **D-247 (voce 56, slice 250, 28/12/2026).** L'aiutante degli aggiornamenti rende durevole la cancellazione di `richiesta.json` (un
+  solo fsync della cartella) prima di verifica, installazione, `current`, database e servizio; pulizia delle temporanee e potatura restano
+  prima. Se fallisce solo l'fsync: niente scambio e «fallito» con il motivo. Per il torna-indietro l'esito porta l'aggiornamento di
+  riferimento, così si può riprovare; dopo «rientrato» o «rientro-in-corso» non si scrive niente (D-225).
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

@@ -16,15 +16,21 @@ import (
 )
 
 // esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
-// registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto); l'errore dice perché non è
+// registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225);
+// l'errore dice perché non è
 // andata (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con
 // «ritornato»).
 //
-// Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta), current, verifica da root, versione
+// Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta, con
+// la cancellazione resa durevole: slice 250, D-247), current, verifica da root, versione
 // della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, database e spazio per la sua
 // copia, poi e solo poi il servizio: ferma, copia del database di prima (binario vecchio, utente del servizio),
 // scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
 // (ritorno). Ogni rifiuto prima della fermata non tocca il servizio.
+//
+// La cancellazione della richiesta è durevole prima di verifica, installazione, current, database e servizio (non
+// prima della pulizia e della potatura): se il suo fsync non riesce il giro finisce lì, con «fallito» (senza esito
+// per un torna-indietro dopo «rientrato» o «rientro-in-corso»: richiestaNonDurevole).
 func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	if !a.èRoot() {
 		return "", ErrNonRoot
@@ -44,7 +50,11 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		a.potaLeVersioni()
 	}
 	ric, utente, err := a.leggiRichiesta()
+	var nonDurevole *erroreNonDurevole
+	var errFsync error
 	switch {
+	case errors.As(err, &nonDurevole):
+		errFsync = err // la richiesta è buona: l'esito si registra più sotto
 	case errors.Is(err, errAssente):
 		return "", errPulizia
 	case err != nil:
@@ -53,15 +63,18 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 
 	g := &giro{a: a, ric: ric, utente: utente}
 	if errPulizia != nil {
-		return g.fallito(errPulizia, "pulizia delle temporanee non riuscita, niente installato")
+		return g.fallito(errors.Join(errPulizia, errFsync), "pulizia delle temporanee non riuscita, niente installato")
 	}
 	corrente, err := aggiorna.Corrente(a.radice)
 	switch {
 	case errors.Is(err, aggiorna.ErrNessunaCorrente):
 	case err != nil:
-		return g.fallito(err, "current non leggibile, niente installato")
+		return g.fallito(errors.Join(err, errFsync), "current non leggibile, niente installato")
 	default:
 		g.da = corrente.String()
+	}
+	if errFsync != nil {
+		return a.richiestaNonDurevole(g, errFsync)
 	}
 	// gestrip torna-indietro (slice 214, D-224): niente pacchetto, niente installazione.
 	if ric.Tipo == TipoTornaIndietro {

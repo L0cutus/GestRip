@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -189,7 +190,8 @@ func TestRitornoDisfaConFsync(t *testing.T) {
 	esito, err := p.a.esegui(context.Background())
 	p.fallitoCon(t, esito, err, "ritorno non riuscito")
 	p.databaseIntatto(t)
-	if len(*cartelle) != 1 || (*cartelle)[0] != p.a.cartellaDati {
+	// Il primo è quello della richiesta tolta (slice 250), prima di tutto il giro.
+	if !slices.Equal(*cartelle, []string{p.a.cartellaRichiesta, p.a.cartellaDati}) {
 		t.Fatalf("fsync dopo il disfa: %v", *cartelle)
 	}
 }

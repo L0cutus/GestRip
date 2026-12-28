@@ -213,6 +213,13 @@ var ErrNonRoot = errors.New("scambio: l'aiutante gira solo da root (lo lancia ge
 // errAssente: nessuna richiesta (la unit path può scattare a vuoto).
 var errAssente = errors.New("nessuna richiesta")
 
+// erroreNonDurevole: la richiesta è buona ed è stata tolta, ma l'fsync della sua cartella non è riuscito (slice 250,
+// D-247). leggiRichiesta lo dà solo insieme a una richiesta e a un utente buoni.
+type erroreNonDurevole struct{ err error }
+
+func (e *erroreNonDurevole) Error() string { return e.err.Error() }
+func (e *erroreNonDurevole) Unwrap() error { return e.err }
+
 // ambiente è tutto quello che l'aiutante usa da fuori: nel programma i percorsi fissi e le funzioni vere, nei test
 // cartelle temporanee e finti.
 type ambiente struct {

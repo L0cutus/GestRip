@@ -152,25 +152,43 @@ type rifiutoDopoIlRientro string
 
 func (e rifiutoDopoIlRientro) Error() string { return string(e) }
 
+// richiestaNonDurevole chiude il giro quando la richiesta è stata tolta ma l'fsync della sua cartella non è riuscito
+// (slice 250, D-247): «fallito», niente verifica, servizio, current e database non toccati. Per il torna-indietro si
+// guarda prima lo stato dell'aiutante (sola lettura): con il riferimento controllato il «fallito» si può riprovare, e
+// dopo «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente (slice 214b, D-225).
+func (a *ambiente) richiestaNonDurevole(g *giro, causa error) (string, error) {
+	const motivo = "richiesta tolta ma la cancellazione non è resa durevole (fsync della sua cartella non riuscito): " +
+		"niente scambio, servizio non toccato"
+	if g.ric.Tipo == TipoTornaIndietro {
+		// Gli altri rifiuti non contano qui: il motivo resta l'fsync, il riferimento resta vuoto.
+		err := a.controllaRiferimento(g)
+		var dr rifiutoDopoIlRientro
+		if errors.As(err, &dr) {
+			return "", fmt.Errorf("%s, stato non scritto: %w", motivo, errors.Join(causa, err))
+		}
+	}
+	return g.fallito(causa, motivo)
+}
+
 // infoMedia è l'archivio media come l'hanno visto i controlli prima dello stop.
 type infoMedia struct {
 	presente bool
 	dev, ino uint64
 }
 
-// controllaTornaIndietro fa tutti i controlli prima di toccare il servizio e dà l'archivio media visto. Ogni errore è
-// un rifiuto («fallito»); con la versione di prima senza la capacità l'errore avvolge ErrSenzaCapacita.
-func (a *ambiente) controllaTornaIndietro(ctx context.Context, g *giro) (infoMedia, error) {
-	ric, u, prima := g.ric, g.utente, g.ric.Versione
+// controllaRiferimento è il primo dei controlli del torna-indietro, in sola lettura: l'aggiornamento di riferimento
+// secondo il file di stato dell'aiutante, contro current e la richiesta. Se va, mette g.riferimento.
+func (a *ambiente) controllaRiferimento(g *giro) error {
+	ric, prima := g.ric, g.ric.Versione
 	if g.da == "" {
-		return infoMedia{}, pubblico("nessuna versione corrente")
+		return pubblico("nessuna versione corrente")
 	}
 	// L'aggiornamento di riferimento è l'ultimo esito dell'aiutante, riuscito, da «prima» a current; oppure l'ultimo
 	// esito è un torna-indietro fallito pulito per quello stesso riferimento (slice 214, revisione: si può riprovare),
 	// cioè «fallito» o «fallito-prima» senza dati messi da parte, da current a «prima».
 	s, presente, err := aggiorna.LeggiStato(a.fileStato)
 	if err != nil {
-		return infoMedia{}, err
+		return err
 	}
 	u0 := s.UltimoScambio
 	riprova := presente && u0.Riferimento == ric.Riferimento && u0.Id != ric.Riferimento &&
@@ -180,31 +198,41 @@ func (a *ambiente) controllaTornaIndietro(ctx context.Context, g *giro) (infoMed
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso):
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
 		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
-		return infoMedia{}, rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
+		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
 			" è già tornato alla versione attuale («" + u0.Esito + "», database provato dalla versione di prima in " +
 			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve il tecnico")
 	case riprova && u0.DatiNuovi != "":
-		return infoMedia{}, pubblico("il tentativo di prima ha già messo da parte dei dati (" + u0.DatiNuovi + "): non " +
+		return pubblico("il tentativo di prima ha già messo da parte dei dati (" + u0.DatiNuovi + "): non " +
 			"riprovo, serve il tecnico")
 	case riprova && (u0.Da != g.da || u0.A != prima):
-		return infoMedia{}, pubblico("il tentativo di prima era da " + u0.Da + " a " + u0.A + ", ma current è " + g.da +
+		return pubblico("il tentativo di prima era da " + u0.Da + " a " + u0.A + ", ma current è " + g.da +
 			" e la richiesta dice " + prima + ": non riprovo, serve il tecnico")
 	case riprova:
 	case !presente || u0.Id != ric.Riferimento:
-		return infoMedia{}, pubblico("l'aggiornamento " + ric.Riferimento + " non è l'ultimo registrato dall'aiutante: " +
+		return pubblico("l'aggiornamento " + ric.Riferimento + " non è l'ultimo registrato dall'aiutante: " +
 			"si torna indietro solo dall'ultimo")
 	case u0.Esito != aggiorna.EsitoRiuscito:
-		return infoMedia{}, pubblico("l'aggiornamento " + ric.Riferimento + " non è riuscito («" + u0.Esito + "»)")
+		return pubblico("l'aggiornamento " + ric.Riferimento + " non è riuscito («" + u0.Esito + "»)")
 	case u0.A != g.da:
-		return infoMedia{}, pubblico("current è la versione " + g.da + ", ma l'aggiornamento " + ric.Riferimento +
+		return pubblico("current è la versione " + g.da + ", ma l'aggiornamento " + ric.Riferimento +
 			" ha installato la " + u0.A)
 	case u0.Da == "" || u0.Da != prima || prima == g.da:
 		// L'eccezione al «mai una versione più vecchia» vale solo verso il «da» di quell'aggiornamento.
-		return infoMedia{}, pubblico("dall'aggiornamento " + ric.Riferimento + " si torna solo alla versione " + u0.Da +
+		return pubblico("dall'aggiornamento " + ric.Riferimento + " si torna solo alla versione " + u0.Da +
 			", non alla " + prima)
 	}
 	// Da qui il riferimento è controllato: va negli esiti, così un fallimento pulito si può riprovare.
 	g.riferimento = ric.Riferimento
+	return nil
+}
+
+// controllaTornaIndietro fa tutti i controlli prima di toccare il servizio e dà l'archivio media visto. Ogni errore è
+// un rifiuto («fallito»); con la versione di prima senza la capacità l'errore avvolge ErrSenzaCapacita.
+func (a *ambiente) controllaTornaIndietro(ctx context.Context, g *giro) (infoMedia, error) {
+	ric, u, prima := g.ric, g.utente, g.ric.Versione
+	if err := a.controllaRiferimento(g); err != nil {
+		return infoMedia{}, err
+	}
 	rel := filepath.Join(a.radice, aggiorna.CartellaReleases, prima)
 	if fi, err := os.Lstat(rel); err != nil || !fi.IsDir() {
 		return infoMedia{}, errors.Join(pubblico(aggiorna.CartellaReleases+"/"+prima+" non c'è o non è una cartella vera"), err)

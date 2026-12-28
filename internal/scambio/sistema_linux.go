@@ -149,6 +149,11 @@ func (a *ambiente) prendiLucchetto() (func(), error) {
 // Poi la toglie (unlinkat sul descrittore della cartella) qualunque cosa fosse, anche se la cartella non va bene: con
 // PathExists una richiesta rimasta farebbe riscattare la unit path fino al tetto di avvii di systemd, e la path
 // resterebbe ferma anche per le richieste buone. Richiesta assente: errAssente (o l'errore della cartella).
+//
+// Quando dà una richiesta senza errore la sua cancellazione è durevole (slice 250, D-247): dopo un blackout non
+// ricompare e la unit path non rilancia l'aiutante con il giornale «interrotta». Se non è riuscito SOLO l'fsync della
+// cartella, dà la richiesta e l'utente buoni insieme a un *erroreNonDurevole: esegui registra «fallito». Con ogni
+// altro errore (cartella, lettura, unlinkat, decodifica) l'fsync non riuscito è solo testo in più: nessun esito.
 func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	dfd, err := apriCartellaRichiesta(a.cartellaRichiesta)
 	if err != nil {
@@ -177,12 +182,18 @@ func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	default:
 		b, errLettura = a.leggiDescrittore(fd, utente.Uid)
 	}
-	errTogli := togliRichiesta(dfd)
+	errTogli, errFsync := a.togliRichiesta(dfd)
 	if errCartella != nil || errLettura != nil || errTogli != nil {
-		return Richiesta{}, Utente{}, errors.Join(errCartella, errLettura, errTogli)
+		return Richiesta{}, Utente{}, errors.Join(errCartella, errLettura, errTogli, errFsync)
 	}
 	r, err := DecodificaRichiesta(b)
-	return r, utente, err
+	if err != nil {
+		return Richiesta{}, Utente{}, errors.Join(err, errFsync)
+	}
+	if errFsync != nil {
+		return r, utente, &erroreNonDurevole{errFsync}
+	}
+	return r, utente, nil
 }
 
 // apriCartellaRichiesta apre la cartella della richiesta senza seguire un collegamento.
@@ -195,22 +206,29 @@ func apriCartellaRichiesta(cartella string) (int, error) {
 }
 
 // togliRichiesta toglie la richiesta relativa al descrittore della cartella (mai per percorso: la cartella potrebbe
-// essere stata scambiata dopo l'apertura).
-func togliRichiesta(dfd int) error {
+// essere stata scambiata dopo l'apertura) e rende durevole la cancellazione con l'fsync della stessa cartella (slice
+// 250, D-247), anche se la richiesta era già sparita (ENOENT: chi l'ha tolta può non averlo fatto). I due errori sono
+// distinti: con errTogli l'fsync non si prova. L'fsync è uno solo: dopo un fallimento il kernel può aver già scartato
+// l'errore, e un secondo tentativo direbbe «bene» senza aver scritto niente.
+func (a *ambiente) togliRichiesta(dfd int) (errTogli, errFsync error) {
 	if err := unix.Unlinkat(dfd, NomeRichiesta, 0); err != nil && !errors.Is(err, unix.ENOENT) {
-		return fmt.Errorf("scambio: non riesco a togliere la richiesta: %w", err)
+		return fmt.Errorf("scambio: non riesco a togliere la richiesta: %w", err), nil
 	}
-	return nil
+	if err := a.fsyncCartella(dfd); err != nil {
+		return nil, fmt.Errorf("scambio: fsync della cartella della richiesta: %w", err)
+	}
+	return nil, nil
 }
 
-// scartaRichiesta toglie la richiesta senza leggerla (quando il giro non può comunque andare).
+// scartaRichiesta toglie la richiesta senza leggerla (quando il giro non può comunque andare), con lo stesso fsync:
+// se non riesce è un errore come gli altri, senza esito (non c'è un id).
 func (a *ambiente) scartaRichiesta() error {
 	dfd, err := apriCartellaRichiesta(a.cartellaRichiesta)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unix.Close(dfd) }() // solo lettura
-	return togliRichiesta(dfd)
+	return errors.Join(a.togliRichiesta(dfd))
 }
 
 // utenteDellaCartella: proprietario della cartella (non root; cartella non scrivibile da gruppo e altri) e il suo

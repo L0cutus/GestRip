@@ -781,9 +781,17 @@ dove cadono meglio (coordinatore, 07/11/2026).
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
-   **Precisazione (28/12/2026), letta nel codice:** dopo aver tolto `richiesta.json` non c'è l'fsync della cartella, quindi un blackout
-   può farla ricomparire anche quando era già stata letta. La 217a non lo prova: prima del taglio la ricetta fa scrivere tutto su disco.
-   Proposta come slice a basso rischio, prima dello sblocco automatico della voce 55.
+   **Chiusa la prima parte (D-247, slice 250, 28/12/2026):** anche una richiesta già letta poteva ricomparire dopo un blackout, perché
+   la sua cancellazione non aveva l'fsync della cartella. Ora c'è, prima di toccare versioni, database e servizio; se fallisce il giro
+   finisce con «fallito». La 217a non lo prova: prima del taglio la ricetta fa scrivere tutto su disco.
+   **Restano aperti**, letti nel codice:
+   - il blackout fra la scrittura della richiesta e la sua lettura: lì il file è legittimo e l'fsync non basta, l'aiutante dovrebbe
+     riconoscere che il comando non c'è più. Da fare con lo sblocco automatico della voce 55;
+   - a tempo scaduto il comando toglie la richiesta senza fsync (`cmd/gestrip/aggiorna.go:651`): stesso difetto, lato comando;
+   - se cadono la pulizia delle temporanee o la lettura di `current`, un torna-indietro scrive «fallito» senza l'aggiornamento di
+     riferimento: non si può riprovare e può coprire un «rientrato»;
+   - fsync fallito e subito dopo un blackout: la richiesta può ancora ricomparire ed essere eseguita, anche se l'operazione è già chiusa
+     con «fallito» (misurato dal revisore rimettendo la stessa richiesta). Rimedio possibile: rifiutare un id già registrato.
 57. **L'aiutante degli aggiornamenti non riesce a lanciare la versione nuova (217a, 24/12/2026). Misurato sulla VM di prova.**
    Dentro `gestrip-scambio.service` il lancio di `gestrip versione` come utente del servizio dà «operation not permitted»: ogni
    aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. **Blocca gli aggiornamenti: da risolvere prima del

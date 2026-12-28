@@ -372,7 +372,12 @@ func TestRitornoFsyncNonRiesce(t *testing.T) {
 	p := nuovaProva(t)
 	p.richiedi(t, "1.3.0")
 	p.erroriUnaVolta["binario"] = errFinto
-	p.a.fsyncCartella = func(int) error { return errFinto }
+	p.a.fsyncCartella = func(fd int) error {
+		if percorsoDi(t, fd) == p.a.cartellaRichiesta {
+			return fsyncDescrittore(fd) // la richiesta tolta (slice 250): il guasto è dopo le rinomine
+		}
+		return errFinto
+	}
 	esito, err := p.a.esegui(context.Background())
 	p.fallitoCon(t, esito, err, "non reso durevole")
 	s, _ := p.stato(t)

@@ -28,6 +28,8 @@ func (a *ambiente) rimettiIlDatabase(*giro) (string, error) { return "", errSolo
 
 func (a *ambiente) tornaIndietro(context.Context, *giro) (string, error) { return "", errSoloLinux }
 
+func (a *ambiente) richiestaNonDurevole(*giro, error) (string, error) { return "", errSoloLinux }
+
 // erroreRitorno c'è anche qui perché flusso.go lo usa.
 type erroreRitorno struct {
 	err                   error
