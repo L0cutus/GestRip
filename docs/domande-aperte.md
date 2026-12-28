@@ -762,17 +762,28 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Possibile correzione: usare per tutte le foto il link per posizione (`?t=…&exp=…`), che la rotta accetta già e che la
    D-162 usa per i nomi ripetuti; i link già aperti col nome continuerebbero a valere. **In lista, senza correzione**
    (coordinatore, 24/12/2026).
-54. **Versione in crash: l'aiutante aspetta 15 minuti (B2; ricetta della 217, 24/12/2026). Dedotto dal codice, da
-   provare.** Se la versione nuova esce subito con errore, `Restart=` la riavvia ogni 30 secondi e `gestrip.service` resta
+54. **Versione in crash: l'aiutante aspetta 15 minuti (B2; ricetta della 217, 24/12/2026). Misurato sulla VM di prova il
+   27/12/2026.** Se la versione nuova esce subito con errore, `Restart=` la riavvia ogni 30 secondi e `gestrip.service` resta
    «activating», mai «failed». L'aiutante guarda solo «failed», quindi torna indietro dopo tutto il `TempoAvvio`: negozio
-   fermo 16-18 minuti invece di pochi. Si misura nella 217a.
+   fermo a lungo invece di pochi minuti. **Misurato nella 217a:** 15 minuti e 7 secondi in tutto, 30 avvii falliti, mai «failed», poi
+   ritorno automatico pulito alla versione e al database di prima.
 55. **Dopo un blackout in attesa o a metà ritorno nessun comando rimette database e versione (ricetta della 217,
    24/12/2026). Dedotto dal codice, da provare.** Al riavvio il giornale è «interrotta» e `serve` non parte. `giornale
    risolvi` toglie il blocco ma non rimette né `gestrip.db` né `current`: oggi lo fa un tecnico a mano. **Da risolvere prima
    del negozio** (coordinatore, 24/12/2026): una slice dopo la 217a.
+   **Misurato nella 217a (27/12/2026), solo per il blackout durante la copia del pacchetto:** versione e database restano intatti, ma il
+   giornale è «interrotta» e GestRip non parte finché qualcuno non dà `giornale risolvi`. I tagli in attesa e a metà ritorno restano dedotti.
+   **Parere (28/12/2026), letto nel codice:** in quel caso solo potrebbe sbloccarsi da sé, se sono vere tutte insieme: aggiornamento
+   interrotto con identificativo X, `current` sulla versione di partenza, nessuna copia `scambio-prima/X`, nessun `gestrip.db.dopo-X`,
+   nessun esito X in stato.json, nessuna `richiesta.json`, aiutante fermo. stato.json da solo non basta: è uguale in tutti i tagli.
+   Il torna-indietro resta escluso, e al titolare va lasciato un avviso. **Prima va chiusa la voce 56**; lo sblocco si decide dopo il resto
+   della 217 (coordinatore, 28/12/2026).
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
+   **Precisazione (28/12/2026), letta nel codice:** dopo aver tolto `richiesta.json` non c'è l'fsync della cartella, quindi un blackout
+   può farla ricomparire anche quando era già stata letta. La 217a non lo prova: prima del taglio la ricetta fa scrivere tutto su disco.
+   Proposta come slice a basso rischio, prima dello sblocco automatico della voce 55.
 57. **L'aiutante degli aggiornamenti non riesce a lanciare la versione nuova (217a, 24/12/2026). Misurato sulla VM di prova.**
    Dentro `gestrip-scambio.service` il lancio di `gestrip versione` come utente del servizio dà «operation not permitted»: ogni
    aggiornamento finisce «fallito» e GestRip resta sulla versione di prima. **Blocca gli aggiornamenti: da risolvere prima del
@@ -780,7 +791,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    dell'unità l'aiutante parte senza CAP_SETUID, quindi non può cambiare utente. **Meccanismo letto nel sorgente di systemd:** lo
    toglie systemd quando c'è `User=`, anche `root`, insieme a un vincolo seccomp. **Corretta nella
    slice 239 (D-239):** l'unità non ha più `User=` e tiene tutti i vincoli; provata in CI con systemd vero (259.9): con `User=root` il
-   cambio d'utente fallisce, senza riesce. La voce resta aperta fino alla 217a rifatta sulla VM.
+   cambio d'utente fallisce, senza riesce. **Chiusa il 27/12/2026:** nella 217a rifatta sulla
+   VM, con systemd vero, l'aggiornamento e il ritorno riescono.
 58. **Gli aggiornamenti non portano le unità di systemd (slice 239, 26/12/2026). Letto nel codice.** `gestrip aggiorna` cambia solo la
    versione in `releases/`: un'unità corretta arriva a un PC già posato solo rilanciando `posa.sh` con la `deploy/` nuova. Oggi non ci
    sono PC in negozio con la posa; da decidere prima che ce ne siano.
@@ -824,10 +836,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
 
    La riga ritentata porta l'ora in cui si scrive, non quella del ritiro. Con un segno presente anche l'inizio del controllo e
    l'avvio aspettano il database, tenendo occupata la cartella dei download.
-62. **Il logo e le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Il logo del negozio
-   (`internal/web/marchio.go:46`, «immagine del negozio non letta») ha la stessa forma delle foto prima della D-245: se il browser
-   cambia pagina durante la lettura, ERROR nel registro e 500 (letto nel codice, non provato). Lo stesso schema c'è nelle pagine
-   («pagina dell'artigiano non letta» e simili) e nell'immagine della firma (`firma.go`, che scrive anche il testo dell'errore). Fuori dal perimetro della 245, non toccati.
+62. **Le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Se il browser cambia pagina durante
+   una lettura, resta una riga ERROR («pagina dell'artigiano non letta» e simili). **Chiusa per logo, icone e immagine della firma**
+   (D-246, slice 248). **Restano le pagine:** in `internal/web` le righe ERROR sono 324, di cui circa 120 di lettura (contate con una
+   ricerca nel testo, 28/12/2026); una cinquantina di queste scrive anche il testo dell'errore, che può contenere percorsi. Meglio un
+   punto unico che 120 modifiche a mano: da studiare in una slice a parte (coordinatore, 28/12/2026).
 
 ## Note per lo standalone
 

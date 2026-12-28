@@ -56,7 +56,7 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 		m, err = f.buste.LeggiFotoPersonale(r.Context(), busta, foto, buste.VarianteMiniatura, c)
 	}
 	if err != nil {
-		f.fotoNonLetta(r, "foto non letta", err)
+		f.letturaNonRiuscita(r, "foto non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -73,18 +73,19 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(m.Byte) // come sopra
 }
 
-// fotoNonLetta scrive nel registro l'errore err della lettura di una foto (slice 245, D-245), per tutti i gestori delle foto;
-// la risposta non la decide lei. Un guasto è la riga ERROR con il messaggio dato e il tipo dell'errore, mai il suo testo, che
-// può avere un percorso. Se il browser ha annullato la richiesta (ha cambiato pagina) e l'errore viene da lì non è un
-// guasto: resta una riga di debug. Servono tutte e due le cose: un guasto diverso su una richiesta annullata, una scadenza e
-// un annullamento che non è della richiesta restano ERROR. Il driver di SQLite, l'attesa di una connessione e le miniature
-// danno proprio l'errore del contesto (misurato nella 245), quindi basta context.Canceled.
-func (f *facciaWeb) fotoNonLetta(r *http.Request, messaggio string, err error) {
+// letturaNonRiuscita scrive nel registro l'errore err di una lettura chiesta dal browser: le foto (slice 245, D-245), le
+// immagini del negozio e la firma (slice 248, D-246); la risposta non la decide lei. Un guasto è la riga ERROR con il
+// messaggio dato, gli attributi in più e il tipo dell'errore nel campo campoTipo; mai il suo testo, che può avere un
+// percorso. Se il browser ha annullato la richiesta (ha cambiato pagina) e l'errore viene da lì non è un guasto: resta una
+// riga di debug. Servono tutte e due le cose: un guasto diverso su una richiesta annullata, una scadenza e un annullamento
+// che non è della richiesta restano ERROR. Il driver di SQLite, l'attesa di una connessione e le miniature danno proprio
+// l'errore del contesto (misurato nella 245), quindi basta context.Canceled.
+func (f *facciaWeb) letturaNonRiuscita(r *http.Request, messaggio, campoTipo string, err error, attributi ...any) {
 	if errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled) {
-		f.registro.Debug("richiesta di una foto annullata dal browser")
+		f.registro.Debug("lettura annullata dal browser")
 		return
 	}
-	f.registro.Error(messaggio, "tipo", tipoErrore(err))
+	f.registro.With(attributi...).Error(messaggio, campoTipo, tipoErrore(err))
 }
 
 // tipoErrore è il tipo di err per il registro, senza gli involucri di fmt.Errorf («*fmt.wrapError» non dice niente).

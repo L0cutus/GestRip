@@ -135,8 +135,9 @@ func (f *facciaWeb) immagineFirma(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	png, err := f.buste.LeggiFirma(r.Context(), r.PathValue("id"), contestoFoto(r))
 	if err != nil {
-		// read/3 con la riga d'audit che non si scrive: lo standalone risponde lo stesso 404.
-		f.registro.Error("lettura della firma non registrata", "errore", err.Error())
+		// read/3 con la riga d'audit che non si scrive: lo standalone risponde lo stesso 404, anche se è il browser ad aver
+		// annullato la richiesta.
+		f.letturaNonRiuscita(r, "lettura della firma non registrata", "tipo", err)
 	}
 	if png == nil || err != nil {
 		// send_resp senza tipo, come il 404 delle foto (foto.go): niente Content-Type né sniffing, e

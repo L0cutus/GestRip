@@ -213,7 +213,7 @@ func (f *facciaWeb) serviFotoStorica(w http.ResponseWriter, r *http.Request, v b
 	scad, _ := parametroQuery(r.URL.RawQuery, "exp")
 	m, err := f.buste.LeggiFotoStorica(r.Context(), r.PathValue("slug"), r.PathValue("file"), firma, scad, v, contestoCliente(r))
 	if err != nil {
-		f.fotoNonLetta(r, "foto storica non letta", err)
+		f.letturaNonRiuscita(r, "foto storica non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

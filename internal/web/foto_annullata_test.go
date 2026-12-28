@@ -158,6 +158,8 @@ type proveFotoAnnullate struct {
 	// mai sono i valori che il registro non deve avere: token, firme, nomi di file, chiavi, cartelle.
 	mai []string
 	reg *registroSicuro
+	// flush: nell'ultima risposta di chiedi le intestazioni sono partite prima del corpo, quindi senza lunghezza.
+	flush bool
 }
 
 func nuoveProveFotoAnnullate(t *testing.T) *proveFotoAnnullate {
@@ -237,6 +239,7 @@ func (p *proveFotoAnnullate) chiedi(t *testing.T, r rottaFotoProva, h http.Handl
 	prima := len(p.reg.String())
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
+	p.flush = w.Flushed
 	return risposta{codice: w.Code, corpo: w.Body.String(), h: w.Header()}, senzaIdRichiesta(p.reg.String()[prima:])
 }
 
@@ -247,7 +250,7 @@ func letture(t *testing.T, d *db.DB) int {
 }
 
 // rigaAnnullata è la riga di una richiesta annullata: di debug (serve registra da INFO) e senza l'errore.
-var rigaAnnullata = regexp.MustCompile(`(?m)level=DEBUG msg="richiesta di una foto annullata dal browser"$`)
+var rigaAnnullata = regexp.MustCompile(`(?m)level=DEBUG msg="lettura annullata dal browser"$`)
 
 // controlla: la risposta è sempre la pagina 500 senza byte di foto, come prima della 245, e il registro non ha niente di
 // riservato. Con tipo vuoto la richiesta è annullata: nessuna riga ERROR, solo quella di debug. Altrimenti una sola riga ERROR, con il messaggio

@@ -1867,9 +1867,13 @@ Via del coordinatore del 17/11, tutto approvato:
   scrive, le foto di `/r/`, `/artigiano/` e `/lotto/` rispondono la pagina d'errore 500 senza byte, invece del 404 «Foto
   non disponibile» dello standalone: nessuna foto esce senza la sua riga. Per `/r/` (062) e `/artigiano/` (084) il Go
   faceva già così senza una D: omissione sanata. Nessuna riga nel banco: il caso non si provoca da HTTP.
-- **D-245 (voci 12 e 25, slice 245, 27/12/2026).** Nei gestori delle foto (`fotoNonLetta` in `internal/web/foto.go`) una
+- **D-245 (voci 12 e 25, slice 245, 27/12/2026).** Nei gestori delle foto (`letturaNonRiuscita` in `internal/web/foto.go`) una
   richiesta annullata dal browser non lascia una riga ERROR nel registro; ogni altro errore sì, con il tipo dell'errore e mai il
-  suo testo. La risposta non cambia: resta il 500 della D-100. Il logo e le pagine no (voce 62).
+  suo testo. La risposta non cambia: resta il 500 della D-100. Le pagine no (voce 62).
+- **D-246 (voce 62, slice 248, 28/12/2026).** La regola della D-245 vale anche per le immagini del negozio (logo e icone) e per
+  l'immagine della firma: annullata dal browser, nessuna riga ERROR. I guasti veri restano ERROR, con il tipo dell'errore; per la firma
+  non c'è più il testo dell'errore nel registro. Le risposte non cambiano: 500 per il negozio, 404 per la firma, che non esce mai senza la sua
+  riga d'audit.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

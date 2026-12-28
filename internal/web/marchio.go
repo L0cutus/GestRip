@@ -43,7 +43,8 @@ func (f *facciaWeb) serviImmagineNegozio(tipo, ripiego string) http.HandlerFunc 
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		case err != nil:
-			f.registro.Error("immagine del negozio non letta", "tipo", tipo)
+			// «tipo» è quale immagine, come nella riga di sopra: il tipo dell'errore ha un altro nome.
+			f.letturaNonRiuscita(r, "immagine del negozio non letta", "errore_tipo", err, "tipo", tipo)
 			Errore(w, r)
 			return
 		case !ok:

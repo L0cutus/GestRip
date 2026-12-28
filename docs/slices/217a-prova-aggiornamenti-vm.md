@@ -1,4 +1,4 @@
-# 217a — Prova vera degli aggiornamenti sulla VM di prova, prima parte (T5.4, C-108): NON riuscita, ferma ad A5
+# 217a — Prova vera degli aggiornamenti sulla VM di prova, prima parte (T5.4): non riuscita il 24/12, riuscita in parte il 27/12
 
 - **Via:** giro del 24/12/2026 (4ª slice su 5). Sì di Stefano alla C-108 il 24/12, per sei azioni solo dentro la VM di prova.
 - **Quando:** 24/12/2026, accesa alle 21:01 circa e «stopped» alle 21:04:54.
@@ -65,3 +65,25 @@ Voce 57 di `docs/domande-aperte.md`. Le voci 54-56 restano dedotte dal codice: B
 
 ## Per il manuale
 Niente: nessun comportamento cambia.
+
+# Seconda prova: 27/12/2026 (C-115), riuscita in parte
+
+- **Quando:** VM accesa alle 21:01 e «stopped» alle 21:20. **Codice:** nessuna modifica. Pacchetti e ricetta con le impronte approvate.
+- **Modello:** il capo-slice, su Opus.
+
+| Passo | Esito |
+|---|---|
+| A0-A4 letture, unità della D-239 posata, backup, accesso | come atteso |
+| A5 aggiornamento buono `0.225.10` → `0.225.11` | come atteso, 4,6 s: il punto caduto il 24/12 (voce 57 chiusa) |
+| A6 ritorno guidato | come atteso, 4,5 s: database di prima, accessi annullati |
+| A7 versione che esce subito con errore | come atteso: ritorno automatico pulito dopo 15 min 7 s, 30 avvii falliti; database integri |
+| A9 corrente tolta a metà copia (135 MiB su circa 1025) | come atteso: versione e database intatti, giornale «interrotta», GestRip fermo |
+| chiusura di A9, A10 (stesso pacchetto dopo il taglio), A8 (rientro automatico) | **non eseguiti** |
+
+- **Perché ci si è fermati:** all'inizio di A9 la potatura (D-226, tiene tre versioni) ha tolto `0.225.0`. Il programma ha fatto quello che deve;
+  la ricetta la dava per conservata come punto di ritorno, quindi la prova non era più quella approvata.
+- **Protezioni dell'aiutante, viste durante A7:** segreti vuoti, `/usr` in sola lettura, `/home` vuota, nessun disco in `/dev`, backup rifiutato
+  mentre lavora. **Non provata:** la sola lettura di `/var/lib/gestrip/cache`, perché sulla VM la cartella non c'è.
+- **Limite:** prima del taglio la ricetta fa scrivere i file su disco, quindi A9 non prova la perdita delle ultime scritture (voce 56).
+- **Avviso già visto il 24/12:** la pagina dice che sulla chiavetta non si può scrivere, perché l'unità del servizio non la monta ancora (230).
+- **Cosa resta:** chiusura di A9, A10, A8 e la 217b, con una ricetta nuova e un sì nuovo.

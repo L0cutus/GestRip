@@ -2,7 +2,8 @@
 
 - **Via:** giro del 27/12/2026 (4ª e ultima slice). Perimetro approvato dal coordinatore.
 - **Voci dell'inventario:** nessuna cambia stato. **Codice di produzione:** nessuna riga. **Banco:** non serve.
-- **Modello:** capo-slice su Opus, senza sottoagenti: una riga per test, con l'aiuto della 246. **Nessuna revisione indipendente.**
+- **Modello:** capo-slice su Opus, senza sottoagenti: una riga per test, con l'aiuto della 246. Nessun revisore
+  separato durante la slice; il coordinatore ha riletto il diff dopo il commit e l'ha approvato (nota del 28/12/2026).
 
 ## Cosa cambia
 Come nella 246, questi test cercavano un valore corto in tutta la pagina, anche nel token CSRF, che è a caso. Ora lo cercano nella pagina

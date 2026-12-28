@@ -312,7 +312,7 @@ func (f *facciaWeb) fotoVendita(w http.ResponseWriter, r *http.Request) {
 	}
 	m, err := f.vendite.LeggiFotoPersonale(r.Context(), id, r.PathValue("posizione"), contestoDi(r))
 	if err != nil {
-		f.fotoNonLetta(r, "foto della vendita non letta", err)
+		f.letturaNonRiuscita(r, "foto della vendita non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

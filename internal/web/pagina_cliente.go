@@ -280,7 +280,7 @@ func (f *facciaWeb) fotoCliente(w http.ResponseWriter, r *http.Request) {
 	}
 	m, err := f.buste.LeggiFotoCliente(r.Context(), r.PathValue("token"), r.PathValue("foto"), v, contestoCliente(r))
 	if err != nil {
-		f.fotoNonLetta(r, "foto del cliente non letta", err)
+		f.letturaNonRiuscita(r, "foto del cliente non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
