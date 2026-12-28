@@ -152,15 +152,14 @@ type rifiutoDopoIlRientro string
 
 func (e rifiutoDopoIlRientro) Error() string { return string(e) }
 
-// richiestaNonDurevole chiude il giro quando la richiesta è stata tolta ma l'fsync della sua cartella non è riuscito
-// (slice 250, D-247): «fallito», niente verifica, servizio, current e database non toccati. Per il torna-indietro si
-// guarda prima lo stato dell'aiutante (sola lettura): con il riferimento controllato il «fallito» si può riprovare, e
-// dopo «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente (slice 214b, D-225).
-func (a *ambiente) richiestaNonDurevole(g *giro, causa error) (string, error) {
-	const motivo = "richiesta tolta ma la cancellazione non è resa durevole (fsync della sua cartella non riuscito): " +
-		"niente scambio, servizio non toccato"
+// rifiutaSubito chiude il giro prima di verifica, servizio, current e database: la richiesta è stata tolta ma l'fsync
+// della sua cartella non è riuscito (slice 250, D-247), oppure non sono riuscite la pulizia delle temporanee o la
+// lettura di current (slice 254, D-251). L'esito è «fallito» con il motivo dato. Per il torna-indietro si guarda prima
+// lo stato dell'aiutante (sola lettura): con il riferimento controllato il «fallito» si può riprovare, e dopo
+// «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente (slice 214b, D-225).
+func (a *ambiente) rifiutaSubito(g *giro, causa error, motivo string) (string, error) {
 	if g.ric.Tipo == TipoTornaIndietro {
-		// Gli altri rifiuti non contano qui: il motivo resta l'fsync, il riferimento resta vuoto.
+		// Gli altri rifiuti non contano qui: il motivo resta quello dato, il riferimento resta vuoto.
 		err := a.controllaRiferimento(g)
 		var dr rifiutoDopoIlRientro
 		if errors.As(err, &dr) {
@@ -177,30 +176,32 @@ type infoMedia struct {
 }
 
 // controllaRiferimento è il primo dei controlli del torna-indietro, in sola lettura: l'aggiornamento di riferimento
-// secondo il file di stato dell'aiutante, contro current e la richiesta. Se va, mette g.riferimento.
+// secondo il file di stato dell'aiutante, contro current e la richiesta. Se va, mette g.riferimento. Il rifiuto dopo un
+// rientro viene prima di tutto, anche senza current (slice 254, D-251): chi chiama non deve riscrivere lo stato.
 func (a *ambiente) controllaRiferimento(g *giro) error {
 	ric, prima := g.ric, g.ric.Versione
-	if g.da == "" {
-		return pubblico("nessuna versione corrente")
-	}
-	// L'aggiornamento di riferimento è l'ultimo esito dell'aiutante, riuscito, da «prima» a current; oppure l'ultimo
-	// esito è un torna-indietro fallito pulito per quello stesso riferimento (slice 214, revisione: si può riprovare),
-	// cioè «fallito» o «fallito-prima» senza dati messi da parte, da current a «prima».
 	s, presente, err := aggiorna.LeggiStato(a.fileStato)
-	if err != nil {
-		return err
-	}
 	u0 := s.UltimoScambio
-	riprova := presente && u0.Riferimento == ric.Riferimento && u0.Id != ric.Riferimento &&
-		(u0.Esito == aggiorna.EsitoFallito || u0.Esito == aggiorna.EsitoFallitoPrima)
-	switch {
-	case presente && u0.Riferimento == ric.Riferimento &&
-		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso):
+	if err == nil && presente && u0.Riferimento == ric.Riferimento &&
+		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
 		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
 			" è già tornato alla versione attuale («" + u0.Esito + "», database provato dalla versione di prima in " +
 			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve il tecnico")
+	}
+	if g.da == "" {
+		return pubblico("nessuna versione corrente")
+	}
+	if err != nil {
+		return err
+	}
+	// L'aggiornamento di riferimento è l'ultimo esito dell'aiutante, riuscito, da «prima» a current; oppure l'ultimo
+	// esito è un torna-indietro fallito pulito per quello stesso riferimento (slice 214, revisione: si può riprovare),
+	// cioè «fallito» o «fallito-prima» senza dati messi da parte, da current a «prima».
+	riprova := presente && u0.Riferimento == ric.Riferimento && u0.Id != ric.Riferimento &&
+		(u0.Esito == aggiorna.EsitoFallito || u0.Esito == aggiorna.EsitoFallitoPrima)
+	switch {
 	case riprova && u0.DatiNuovi != "":
 		return pubblico("il tentativo di prima ha già messo da parte dei dati (" + u0.DatiNuovi + "): non " +
 			"riprovo, serve il tecnico")

@@ -29,8 +29,10 @@ import (
 // (ritorno). Ogni rifiuto prima della fermata non tocca il servizio.
 //
 // La cancellazione della richiesta è durevole prima di verifica, installazione, current, database e servizio (non
-// prima della pulizia e della potatura): se il suo fsync non riesce il giro finisce lì, con «fallito» (senza esito
-// per un torna-indietro dopo «rientrato» o «rientro-in-corso»: richiestaNonDurevole).
+// prima della pulizia e della potatura): se il suo fsync non riesce il giro finisce lì, con «fallito». Anche una
+// pulizia o una lettura di current non riuscite finiscono il giro con «fallito». Per un torna-indietro questi tre
+// «fallito» passano da rifiutaSubito (slice 254, D-251): portano il riferimento se si può controllare, e dopo
+// «rientrato» o «rientro-in-corso» non si scrivono.
 func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	if !a.èRoot() {
 		return "", ErrNonRoot
@@ -63,18 +65,28 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 
 	g := &giro{a: a, ric: ric, utente: utente}
 	if errPulizia != nil {
-		return g.fallito(errors.Join(errPulizia, errFsync), "pulizia delle temporanee non riuscita, niente installato")
+		causa := errors.Join(errPulizia, errFsync)
+		if ric.Tipo == TipoTornaIndietro {
+			// Slice 254 (D-251): current serve per controllare il riferimento; se non si legge, il riferimento resta vuoto.
+			corrente, err := aggiorna.Corrente(a.radice)
+			if err == nil {
+				g.da = corrente.String()
+			}
+			causa = errors.Join(causa, err)
+		}
+		return a.rifiutaSubito(g, causa, "pulizia delle temporanee non riuscita, niente installato")
 	}
 	corrente, err := aggiorna.Corrente(a.radice)
 	switch {
 	case errors.Is(err, aggiorna.ErrNessunaCorrente):
 	case err != nil:
-		return g.fallito(errors.Join(err, errFsync), "current non leggibile, niente installato")
+		return a.rifiutaSubito(g, errors.Join(err, errFsync), "current non leggibile, niente installato")
 	default:
 		g.da = corrente.String()
 	}
 	if errFsync != nil {
-		return a.richiestaNonDurevole(g, errFsync)
+		return a.rifiutaSubito(g, errFsync, "richiesta tolta ma la cancellazione non è resa durevole (fsync della sua "+
+			"cartella non riuscito): niente scambio, servizio non toccato")
 	}
 	// gestrip torna-indietro (slice 214, D-224): niente pacchetto, niente installazione.
 	if ric.Tipo == TipoTornaIndietro {
