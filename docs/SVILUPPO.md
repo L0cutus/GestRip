@@ -1920,6 +1920,11 @@ Via del coordinatore del 17/11, tutto approvato:
   che manca) non ferma più `serve`: il motore locale resta configurato e «giù», mai tolto, così il testo dei dettati non passa all'AI esterna. Il
   titolare ha un avviso nelle pagine finché il motore non è pronto; la causa è nel registro. Il candidato resta severo, e restano i rifiuti per
   permessi, chiavi sconosciute, percorso relativo, file non eseguibile e porte.
+- **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in
+  una stessa risposta di systemd il servizio è `activating`/`auto-restart`, senza processo, e `NRestarts` è salito di almeno 3 dal minimo visto in quell'attesa
+  (92 secondi nello studio). Mai il valore assoluto, che uno stop durante l'attesa del riavvio non azzera; mai con un processo vivo. Con
+  `auto-restart-queued` il riavvio è già contato ma non ancora partito: si aspetta. Conto o `SubState` illeggibili:
+  si aspetta come prima. Non vale nel ritorno, nel torna-indietro e nel rientro. Unità e tempi invariati.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra
@@ -7074,7 +7079,7 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   stop gestrip.service` (percorso fisso `/usr/bin/systemctl`, solo `PATH` nell'ambiente, 3 minuti per comando) →
   `Scambia` → `start --no-block` → **attesa della nuova** → `AggiornaMassimo` → esito.
 - **Attesa della nuova**, un solo tempo massimo, `TempoAvvio` = 15 minuti (la migrazione all'avvio ci sta dentro): ogni
-  2 s `systemctl show -p ActiveState -p MainPID`; con `active` e un processo, `/healthz` (5 s a prova) deve dare 200
+  2 s `systemctl show -p ActiveState -p SubState -p MainPID -p NRestarts` (il ciclo di riavvii della versione nuova: D-254); con `active` e un processo, `/healthz` (5 s a prova) deve dare 200
   con corpo esatto `ok` e poi `/proc/<MainPID>/exe` deve essere **lo stesso file** (dispositivo e inode, `os.SameFile`)
   di `releases/<v>/bin/gestrip`: un altro processo dell'utente del servizio potrebbe aver preso la porta mentre
   `gestrip` era fermo. `failed` o un processo che non è il binario nuovo → subito «non risponde». Se al tempo massimo il

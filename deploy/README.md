@@ -209,8 +209,14 @@ Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice 225a, D-23
 - `Restart=on-failure`, `RestartSec=30s`: un'uscita con errore o un segnale (anche il processo principale ucciso per
   memoria) riparte dopo 30 secondi, senza fine. Un guasto passeggero si ripara da solo: per esempio il giornale fermo,
   appena il tecnico lo risolve, o una porta presa per un attimo. Uno stop (dell'aiutante, del tecnico, di systemd) non
-  è un errore e non riparte. Per l'aiutante un servizio che si riavvia è «activating», non «failed»: aspetta fino al
-  `TempoAvvio` e poi fa il ritorno, come per una versione che non risponde.
+  è un errore e non riparte. Per l'aiutante un servizio che si riavvia è «activating», non «failed». Nell'attesa della
+  versione nuova dopo un aggiornamento, se systemd conta 3 riavvii (`NRestarts`, `scambio.RiavviiMassimi`) da quando
+  l'aiutante aspetta e in quel momento il servizio aspetta il riavvio dopo (`auto-restart`) senza un processo vivo, l'aiutante fa subito il ritorno: circa un minuto e mezzo
+  invece dei 15 minuti di `TempoAvvio` (D-254). Se in quella risposta c'è un processo vivo non scatta: potrebbe migrare il
+  database. In ogni altra attesa (la vecchia nel ritorno, la versione di prima nel torna-indietro, l'attuale nel rientro) e
+  se systemd non dice il conto, si aspetta fino al `TempoAvvio`. Un test controlla che 3 volte `RestartSec` stia ben sotto
+  il `TempoAvvio`. A decidere è l'aiutante della versione **installata**: vale dall'aggiornamento dopo quello che porta
+  questa regola.
 - `TimeoutStartSec=10min`: sotto il `TempoAvvio` dell'aiutante (15 minuti, vincolo della 211b), così quando
   l'aiutante smette di aspettare e ferma, systemd ha già rinunciato all'avvio. Con `Type=exec` copre solo la partenza
   del binario (la migrazione del database avviene dopo, dentro l'attesa dell'aiutante); il vincolo resta vero anche se

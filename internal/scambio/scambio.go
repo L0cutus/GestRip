@@ -84,6 +84,10 @@ const (
 	// Vincolo per la T5.4: il TimeoutStartSec di gestrip.service deve stare sotto questo tempo, così systemd ha già
 	// rinunciato all'avvio quando l'aiutante lo ferma.
 	TempoAvvio = 15 * time.Minute
+	// RiavviiMassimi: nella sola attesa della versione nuova dopo un aggiornamento, dopo tanti riavvii automatici contati
+	// da systemd durante l'attesa si torna indietro senza aspettare TempoAvvio (slice 258, D-254). Con RestartSec=30s sono
+	// quattro avvii falliti in un minuto e mezzo; una porta o un database occupati per un momento ne danno uno o due.
+	RiavviiMassimi = 3
 	// IntervalloAvvio è la pausa fra due controlli durante l'attesa.
 	IntervalloAvvio = 2 * time.Second
 	// TempoProvaSalute è il tempo massimo di una singola richiesta a /healthz.
@@ -107,10 +111,16 @@ type Utente struct {
 	Uid, Gid uint32
 }
 
-// StatoServizio è quello che systemd dice di gestrip.service: ActiveState e MainPID (0 se non c'è).
+// StatoServizio è quello che systemd dice di gestrip.service in una sola risposta: ActiveState, SubState, MainPID (0 se non c'è)
+// e NRestarts, i riavvii automatici contati, che valgono solo con RiavviiNoti. Il numero da solo non dice niente: con
+// systemd 255 uno stop mentre si aspetta il riavvio non lo azzera, e la versione avviata dopo riparte dal conto di quella di
+// prima (con il 259 riparte da zero).
 type StatoServizio struct {
-	Attivo string
-	PID    int
+	Attivo      string
+	Sotto       string // SubState; vuoto se non noto
+	PID         int
+	Riavvii     int
+	RiavviiNoti bool
 }
 
 // Servizio ferma, avvia (senza aspettare) e interroga gestrip.service (quello vero è systemctl).

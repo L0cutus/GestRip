@@ -221,7 +221,7 @@ func TestServizioSystemctlVero(t *testing.T) {
 	dir := t.TempDir()
 	traccia := filepath.Join(dir, "traccia")
 	bin := copione(t, `echo "$@" >> `+traccia+`; env | /usr/bin/sort >> `+traccia+`
-[ "$2" = show ] && printf 'ActiveState=active\nMainPID=4321\n'
+[ "$2" = show ] && printf 'ActiveState=active\nSubState=running\nMainPID=4321\nNRestarts=2\n'
 exit 0`)
 	s := servizioSystemctl{programma: bin, tempo: 5 * time.Second}
 	if err := s.Ferma(context.Background()); err != nil {
@@ -231,7 +231,7 @@ exit 0`)
 		t.Fatal(err)
 	}
 	st, err := s.Stato(context.Background())
-	if err != nil || st != (StatoServizio{Attivo: "active", PID: 4321}) {
+	if err != nil || st != (StatoServizio{Attivo: "active", Sotto: "running", PID: 4321, Riavvii: 2, RiavviiNoti: true}) {
 		t.Fatalf("%+v %v", st, err)
 	}
 	b, _ := os.ReadFile(traccia)
@@ -245,7 +245,7 @@ exit 0`)
 		}
 	}
 	attesi := []string{"--no-ask-password stop " + NomeServizio, "--no-ask-password start --no-block " + NomeServizio,
-		"--no-ask-password show -p ActiveState -p MainPID " + NomeServizio}
+		"--no-ask-password show -p ActiveState -p SubState -p MainPID -p NRestarts " + NomeServizio}
 	if strings.Join(comandi, "|") != strings.Join(attesi, "|") {
 		t.Fatalf("comandi %q", comandi)
 	}
@@ -264,9 +264,23 @@ exit 0`)
 
 func TestLeggiShow(t *testing.T) {
 	buoni := map[string]StatoServizio{
-		"ActiveState=active\nMainPID=12\n":    {Attivo: "active", PID: 12},
-		"MainPID=0\nActiveState=activating":   {Attivo: "activating"},
-		"ActiveState=failed\nMainPID=0\n\n\n": {Attivo: "failed"},
+		"ActiveState=active\nMainPID=12\n":                 {Attivo: "active", PID: 12},
+		"MainPID=0\nActiveState=activating":                {Attivo: "activating"},
+		"ActiveState=failed\nMainPID=0\n\n\n":              {Attivo: "failed"},
+		"NRestarts=3\nMainPID=0\nActiveState=activating\n": {Attivo: "activating", Riavvii: 3, RiavviiNoti: true},
+		"ActiveState=active\nMainPID=12\nNRestarts=0\n":    {Attivo: "active", PID: 12, RiavviiNoti: true},
+	}
+	// NRestarts è in più (slice 258): se manca (sopra) o non è un numero solo, i riavvii non sono noti e il resto vale.
+	for _, r := range []string{"NRestarts=", "NRestarts=x", "NRestarts=-1", "NRestarts=+4", "NRestarts=4 ", "NRestarts=4.0",
+		"NRestarts=[not set]", "NRestarts=99999999999999999999", "NRestarts=4\nNRestarts=4", "NRestarts=4\nNRestarts=5",
+		"NRestarts=\nNRestarts=5", "NRestarts=4\nNRestarts=5\nNRestarts=6"} {
+		// In mezzo e in fondo: lo spazio dell'ultima riga conta come gli altri.
+		buoni["ActiveState=activating\n"+r+"\nMainPID=0\n"] = StatoServizio{Attivo: "activating"}
+		buoni["ActiveState=activating\nMainPID=0\n"+r+"\n"] = StatoServizio{Attivo: "activating"}
+	}
+	for r, sotto := range map[string]string{"SubState=auto-restart": "auto-restart", "SubState=auto-restart ": "auto-restart ", "SubState=": "",
+		"SubState=auto-restart\nSubState=auto-restart": "", "SubState=a\nSubState=b\nSubState=auto-restart": ""} {
+		buoni["ActiveState=activating\nMainPID=0\n"+r+"\n"] = StatoServizio{Attivo: "activating", Sotto: sotto}
 	}
 	for testo, atteso := range buoni {
 		if st, err := leggiShow([]byte(testo)); err != nil || st != atteso {
@@ -275,7 +289,8 @@ func TestLeggiShow(t *testing.T) {
 	}
 	for _, testo := range []string{"", "ActiveState=active", "MainPID=1", "ActiveState=active\nMainPID=x",
 		"ActiveState=active\nMainPID=-3", "ActiveState=active\nMainPID=1\nMainPID=2", "ActiveState=active\nMainPID=1\nAltro=2",
-		"ActiveState=active\nMainPID 1"} {
+		"ActiveState=active\nMainPID 1", "ActiveState=active\nMainPID=1\nNRestarts", "NRestarts=3", "MainPID=0\nNRestarts=3",
+		"ActiveState=active\nActiveState=active\nMainPID=1\nNRestarts=3", "ActiveState=active\nMainPID=x\nNRestarts=3"} {
 		if _, err := leggiShow([]byte(testo)); err == nil {
 			t.Fatalf("%q accettato", testo)
 		}

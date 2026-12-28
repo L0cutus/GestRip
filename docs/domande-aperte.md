@@ -772,10 +772,19 @@ dove cadono meglio (coordinatore, 07/11/2026).
    D-162 usa per i nomi ripetuti; i link già aperti col nome continuerebbero a valere. **In lista, senza correzione**
    (coordinatore, 24/12/2026).
 54. **Versione in crash: l'aiutante aspetta 15 minuti (B2; ricetta della 217, 24/12/2026). Misurato sulla VM di prova il
-   27/12/2026.** Se la versione nuova esce subito con errore, `Restart=` la riavvia ogni 30 secondi e `gestrip.service` resta
+   27/12/2026.** Se la versione nuova esce con errore a ogni avvio, `Restart=` la riavvia ogni 30 secondi e `gestrip.service` resta
    «activating», mai «failed». L'aiutante guarda solo «failed», quindi torna indietro dopo tutto il `TempoAvvio`: negozio
    fermo a lungo invece di pochi minuti. **Misurato nella 217a:** 15 minuti e 7 secondi in tutto, 30 avvii falliti, mai «failed», poi
    ritorno automatico pulito alla versione e al database di prima.
+   **Corretta nel codice (D-254, slice 258, 28/12/2026), da riprovare sulla VM:** nell'attesa della versione nuova dopo un aggiornamento si
+   torna indietro appena systemd conta 3 riavvii da quando si aspetta (`NRestarts` meno il minimo visto), con il servizio
+   «activating» (`SubState=auto-restart`) e senza processo: 92 secondi nello studio, con un'unità utente e `RestartSec=30s`. Mai se in quella
+   risposta c'è un processo vivo, che potrebbe migrare il database. Il motivo nell'esito è «la versione nuova non resta in funzione: N riavvii in … secondi». Nel ritorno, nel
+   torna-indietro e nel rientro si aspetta ancora fino a 15 minuti: lì non si toglie a una versione buona il tempo di riprendersi.
+   **Restano:**
+   - l'aiutante che decide è quello della versione installata: il primo aggiornamento verso questa versione aspetta ancora 15 minuti;
+   - se `serve` uscisse senza errore, `Restart=on-failure` non lo riavvierebbe: servizio «inactive» e attesa di 15 minuti;
+   - una versione che cade solo dopo qualche minuto a ogni avvio arriva a 3 riavvii tardi, o ai 15 minuti.
 55. **Dopo un blackout in attesa o a metà ritorno nessun comando rimette database e versione (ricetta della 217,
    24/12/2026). Dedotto dal codice, da provare.** Al riavvio il giornale è «interrotta» e `serve` non parte. `giornale
    risolvi` toglie il blocco ma non rimette né `gestrip.db` né `current`: oggi lo fa un tecnico a mano. **Da risolvere prima

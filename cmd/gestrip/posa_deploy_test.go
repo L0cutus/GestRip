@@ -101,6 +101,11 @@ func TestTempiDelServizio(t *testing.T) {
 		t.Errorf("TimeoutStopSec %v non sta sotto TempoSystemctl %v", d, scambio.TempoSystemctl)
 	}
 	riavvio := durataSystemd(t, valoreDi(serv, "RestartSec"))
+	// La versione nuova in crash (slice 258, D-254): RiavviiMassimi riavvii devono passare ben prima del tempo massimo, al
+	// più in un quarto; con un RestartSec più lungo la soglia non servirebbe.
+	if d := scambio.RiavviiMassimi * riavvio; 4*d > scambio.TempoAvvio {
+		t.Errorf("%d riavvii ogni %v fanno %v: non stanno ben sotto TempoAvvio %v", scambio.RiavviiMassimi, riavvio, d, scambio.TempoAvvio)
+	}
 	intervallo := durataSystemd(t, valoreDi(serv, "StartLimitIntervalSec"))
 	tetto, err := strconv.Atoi(valoreDi(serv, "StartLimitBurst"))
 	if err != nil || tetto <= int(intervallo/riavvio)+1+2 {

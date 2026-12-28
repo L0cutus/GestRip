@@ -199,7 +199,7 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	err = a.servizio.Avvia(ctx)
 	ultimo := StatoServizio{}
 	if err == nil {
-		ultimo, err = a.aspettaLaVersione(ctx, binario)
+		ultimo, err = a.aspettaLaVersione(ctx, binario, RiavviiMassimi)
 	}
 	if interrotto.Load() {
 		return g.interrotto(ctx, err)
@@ -208,7 +208,11 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 		// D-214 risposta 5: la vecchia sui dati già migrati è vietata; si torna alla vecchia solo con il database di
 		// prima (ritorno, D-222).
 		motivo := "la versione nuova non risponde"
-		if ultimo.Attivo == "activating" {
+		var ciclo *erroreCiclo
+		switch {
+		case errors.As(err, &ciclo):
+			motivo = ciclo.motivo()
+		case ultimo.Attivo == "activating":
 			motivo = "la versione nuova era ancora in avvio dopo il tempo massimo"
 		}
 		return a.ritorno(ctx, g, err, motivo, &interrotto)
@@ -274,7 +278,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	}
 	err = a.servizio.Avvia(fermo)
 	if err == nil {
-		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da))
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
 	if interrotto.Load() {
@@ -295,20 +299,54 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
 }
 
+// senzaSoglia: aspettaLaVersione non guarda i riavvii e aspetta fino al tempo massimo.
+const senzaSoglia = 0
+
+// erroreCiclo: la versione nuova non resta in funzione e systemd continua a riavviarla (slice 258, D-254). da e a
+// sono NRestarts, il minimo visto e l'ultimo; dopo è il tempo passato dall'inizio dell'attesa.
+type erroreCiclo struct {
+	da, a int
+	dopo  time.Duration
+}
+
+// Error porta i numeri di systemd: va nel giornale accanto al motivo.
+func (e *erroreCiclo) Error() string {
+	return fmt.Sprintf("ciclo di riavvii: NRestarts da %d a %d, servizio «activating» senza processo", e.da, e.a)
+}
+
+// motivo è il testo per l'esito.
+func (e *erroreCiclo) motivo() string {
+	return fmt.Sprintf("la versione nuova non resta in funzione: %d riavvii in %.0f secondi", e.a-e.da, e.dopo.Seconds())
+}
+
 // aspettaLaVersione aspetta, al più a.tempoAvvio, che gestrip.service sia attivo con un processo principale, che
 // /healthz risponda «ok» e che quel processo esegua proprio il binario dato (la nuova nel giro, la vecchia dopo il
 // ritorno: un altro processo potrebbe aver preso la porta mentre il servizio era fermo). Un servizio «failed» o un
 // processo che non è quel binario si rifiutano subito. Dà l'ultimo stato visto.
-func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string) (StatoServizio, error) {
+//
+// Con soglia sopra zero (slice 258, D-254) finisce prima, con un *erroreCiclo, anche quando in una stessa risposta di
+// systemd il servizio è «activating», «auto-restart», senza processo e i riavvii contati da quando si aspetta sono almeno
+// soglia. «auto-restart» è l'attesa dopo un avvio fallito; il conto sale già con «auto-restart-queued», quando l'avvio dopo,
+// magari sano, deve ancora partire: lì si aspetta. Un servizio che esce subito con errore aspetta il riavvio dopo e non diventa mai «failed». Si conta dal minimo visto
+// durante l'attesa, mai il valore assoluto (StatoServizio); con un processo vivo, che potrebbe migrare il database, o senza
+// il conto si aspetta. La soglia si accende solo per la versione nuova dopo un aggiornamento: dopo c'è il ritorno. Le
+// altre attese passano senzaSoglia, per lasciare a una versione buona tutto il tempo di riprendersi.
+func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string, soglia int) (StatoServizio, error) {
 	partenza := clock.Parti()
 	var ultimo StatoServizio
+	minimo := -1 // i riavvii più bassi visti in questa attesa; -1: non ancora noti
 	for {
 		st, err := a.servizio.Stato(ctx)
 		if err == nil {
 			ultimo = st
+			if st.RiavviiNoti && (minimo < 0 || st.Riavvii < minimo) {
+				minimo = st.Riavvii
+			}
 			switch {
 			case st.Attivo == "failed":
 				return st, errors.New("il servizio è fallito all'avvio")
+			case soglia > 0 && st.Attivo == "activating" && st.Sotto == "auto-restart" && st.PID == 0 && st.RiavviiNoti && st.Riavvii-minimo >= soglia:
+				return st, &erroreCiclo{da: minimo, a: st.Riavvii, dopo: partenza.Trascorso()}
 			case st.Attivo != "active" || st.PID <= 0:
 				err = fmt.Errorf("servizio %q, processo %d", st.Attivo, st.PID)
 			default:

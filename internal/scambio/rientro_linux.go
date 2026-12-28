@@ -90,7 +90,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	}
 	err := a.servizio.Avvia(fermo)
 	if err == nil {
-		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, attuale))
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, attuale), senzaSoglia)
 	}
 	if interrotto.Load() || err != nil {
 		perché := " ma la versione " + attuale + " non risponde"

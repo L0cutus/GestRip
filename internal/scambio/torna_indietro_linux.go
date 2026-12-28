@@ -122,7 +122,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	}
 	err = a.servizio.Avvia(fermo)
 	if err == nil {
-		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima))
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
 	}
 	fatto := "torna-indietro fatto (versione " + prima + ", database di prima, tutti i login annullati)"
 	if segnale := interrotto.Load(); segnale || err != nil {

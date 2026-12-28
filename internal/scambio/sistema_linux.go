@@ -316,21 +316,41 @@ func (s servizioSystemctl) Avvia(ctx context.Context) error {
 	return err
 }
 
-// Stato legge ActiveState e MainPID con systemctl show.
+// Stato legge ActiveState, SubState, MainPID e NRestarts con un solo systemctl show.
 func (s servizioSystemctl) Stato(ctx context.Context) (StatoServizio, error) {
-	out, err := s.esegui(ctx, "show", "-p", "ActiveState", "-p", "MainPID", NomeServizio)
+	out, err := s.esegui(ctx, "show", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "-p", "NRestarts", NomeServizio)
 	if err != nil {
 		return StatoServizio{}, err
 	}
 	return leggiShow(out)
 }
 
-// leggiShow legge le righe «ActiveState=…» e «MainPID=…» (in qualunque ordine, tutte e due, una volta sola).
+// leggiShow legge le righe «ActiveState=…» e «MainPID=…» (in qualunque ordine, tutte e due, una volta sola) e
+// «SubState=…» e «NRestarts=…», che sono in più (slice 258, D-254): se mancano, sono ripetute o NRestarts non è un numero
+// non sono note e il resto vale lo stesso.
 func leggiShow(out []byte) (StatoServizio, error) {
 	var st StatoServizio
 	visti := map[string]bool{}
-	for _, riga := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for _, riga := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
 		k, v, ok := strings.Cut(riga, "=")
+		if ok && k == "SubState" {
+			st.Sotto = v
+			if visti[k] {
+				st.Sotto = ""
+			}
+			visti[k] = true
+			continue
+		}
+		if ok && k == "NRestarts" {
+			// 31 bit: sta in un int ovunque. ParseUint rifiuta anche i segni.
+			n, err := strconv.ParseUint(v, 10, 31)
+			st.Riavvii, st.RiavviiNoti = int(n), err == nil && !visti[k]
+			if !st.RiavviiNoti {
+				st.Riavvii = 0
+			}
+			visti[k] = true
+			continue
+		}
 		if !ok || visti[k] {
 			return StatoServizio{}, fmt.Errorf("systemctl show: riga inattesa %q", riga)
 		}
