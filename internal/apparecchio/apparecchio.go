@@ -41,6 +41,8 @@ const (
 	// Aggiornamenti da internet (slice 213, D-223).
 	chiaveCanaleAggiornamenti    = "aggiornamenti_canale"
 	chiaveIndirizzoAggiornamenti = "aggiornamenti_indirizzo"
+	// ChiaveDemo accende il modo demo, insieme al segno del negozio finto nel database (slice 268, D-263).
+	ChiaveDemo = "demo"
 )
 
 // Famiglie dei sidecar dell'IA (PIANO §1.8, slice 111). L'estrazione ha la ricetta fissa (slice 203, D-206): il nome
@@ -130,6 +132,12 @@ type Configurazione struct {
 	//
 	//	aggiornamenti_indirizzo = https://host[:porta][/percorso]
 	IndirizzoAggiornamenti string
+	// Demo è la riga «demo = si» (slice 268, D-263), metà dell'accensione del modo demo: l'altra metà è il segno del
+	// negozio finto nel database (db.SegnoNegozioFinto). Con una sola delle due serve non parte. Sul PC del negozio la
+	// riga non c'è.
+	//
+	//	demo = si
+	Demo bool
 }
 
 // Canale è il canale degli aggiornamenti della macchina: quello della riga aggiornamenti_canale, stabile se manca.
@@ -229,6 +237,11 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 				return Configurazione{}, fmt.Errorf("%s, riga %d: %w", percorso, n, err)
 			}
 			c.IndirizzoAggiornamenti = s
+		case ChiaveDemo:
+			if v != "si" && v != "no" {
+				return Configurazione{}, fmt.Errorf("%s, riga %d: %s vuole «si» o «no» (senza accento), non %q", percorso, n, k, v)
+			}
+			c.Demo = v == "si"
 		default:
 			f, campo, ok := chiaveSidecar(k)
 			if !ok {

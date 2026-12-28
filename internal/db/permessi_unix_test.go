@@ -4,11 +4,13 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // permessi dà i permessi di un file, o os.ModeIrregular se non c'è.
@@ -113,6 +115,31 @@ func TestApriRifiutaUnPercorsoNonRegolare(t *testing.T) {
 	if d, err := Apri(fifo); err == nil {
 		chiudi(t, d)
 		t.Error("una FIFO aperta come database")
+	}
+}
+
+// Il segno della demo si legge prima di Apri: una FIFO con uno scrittore aperto e zitto si rifiuta, non si aspetta.
+func TestSegnoNelFileNonAspettaUnaFIFO(t *testing.T) {
+	fifo := filepath.Join(t.TempDir(), "gestrip.db")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scrittore, err := os.OpenFile(fifo, os.O_RDWR, 0) // in lettura e scrittura non aspetta l'altro capo
+	if err != nil {
+		t.Fatal(err)
+	}
+	esito := make(chan error, 1)
+	go func() { _, err := SegnoNelFile(fifo); esito <- err }()
+	select {
+	case err := <-esito:
+		if err == nil || !strings.Contains(err.Error(), "non è un file regolare") {
+			t.Errorf("FIFO: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("la lettura del segno aspetta lo scrittore")
+	}
+	if err := scrittore.Close(); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -242,5 +269,39 @@ func TestPrivato(t *testing.T) {
 	}
 	if got := permessi(t, q+"-wal"); got != os.ModeIrregular {
 		t.Errorf("-wal creato da privato: %v", got)
+	}
+}
+
+// Il segno si legge dallo stesso file che Apri apre, anche con un «..» dopo un link simbolico (slice 268): se no un
+// negozio vero potrebbe essere rifiutato per il segno di un altro file.
+func TestSegnoNelFileStessoFileDiApri(t *testing.T) {
+	dir := t.TempDir()
+	altrove := filepath.Join(dir, "altrove")
+	if err := os.MkdirAll(filepath.Join(altrove, "dentro"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(altrove, "dentro"), filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	finto, err := Apri(filepath.Join(altrove, "gestrip.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, errSegno := finto.Scrittura.Exec("PRAGMA application_id = 0x46494E54")
+	if err := errors.Join(errSegno, finto.Chiudi()); err != nil {
+		t.Fatal(err)
+	}
+	vero, err := Apri(filepath.Join(dir, "gestrip.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := vero.Chiudi(); err != nil {
+		t.Fatal(err)
+	}
+	if segno, err := SegnoNelFile(dir + "/link/../gestrip.db"); err != nil || segno {
+		t.Fatalf("segno %v, errore %v: letto un file diverso da quello di Apri", segno, err)
+	}
+	if segno, err := SegnoNelFile(filepath.Join(altrove, "gestrip.db")); err != nil || !segno {
+		t.Fatalf("segno %v, errore %v: il negozio finto doveva averlo", segno, err)
 	}
 }

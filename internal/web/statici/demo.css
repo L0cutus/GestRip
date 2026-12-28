@@ -1,0 +1,18 @@
+/* Il modo demo (slice 268, D-263): si carica solo lì, così app.css (e il suo indirizzo) non cambia per il negozio. La
+   fascia resta in cima mentre si scorre, sopra ogni riquadro; quello che di solito si ferma in cima si ferma sotto. */
+:root { --fascia-demo: 3.25rem; }
+.fascia-demo { position: sticky; top: 0; z-index: 10000; box-sizing: border-box; min-height: var(--fascia-demo);
+  display: flex; align-items: center; justify-content: center; padding: .375rem 1rem; background: #7c2d12; color: #fff;
+  font: 600 .875rem/1.3 system-ui, sans-serif; text-align: center; }
+.workshop-header, .gs-back-bar { top: var(--fascia-demo); }
+.flash.flash-sospesa { top: calc(var(--fascia-demo) + .5rem); }
+.gs-viewer-frame { top: var(--fascia-demo) !important; }
+.gs-lettore { padding-top: calc(var(--fascia-demo) + 1rem) !important; }
+.privacy-demo { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem; line-height: 1.6; }
+/* Le foto non si caricano: niente comandi che farebbero partire una foto vera verso un rifiuto. */
+.foto-accettazione, .caricamento-foto, #photo-form { display: none !important; }
+@media (max-width: 40rem) {
+  :root { --fascia-demo: 5.5rem; }
+  .fascia-demo { font-size: .8125rem; }
+}
+@media print { .fascia-demo { position: static; } }

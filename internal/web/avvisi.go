@@ -331,14 +331,14 @@ func (f *facciaWeb) inviaAvviso(w http.ResponseWriter, r *http.Request) {
 			st.dati.Info, st.cambiata = msgAvvisoSenzaLink, true
 		}
 		if strings.Contains(r.Header.Get("Accept"), "application/json") {
-			corpo, _ := json.Marshal(map[string]string{"url": inv.URL}) // una mappa di testi: non fallisce
+			corpo, _ := json.Marshal(map[string]string{"url": f.senzaNumero(inv.URL)}) // una mappa di testi: non fallisce
 			f.salva(w, statoDi(r))
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(corpo)
 			return
 		}
-		f.vaiA(w, r, inv.URL)
+		f.vaiA(w, r, f.senzaNumero(inv.URL))
 	case errors.Is(err, buste.ErrBustaNonTrovata):
 		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
 	case errors.Is(err, buste.ErrAvvisoVuoto):

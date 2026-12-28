@@ -180,6 +180,9 @@ func (f *facciaWeb) speciale(mux *http.ServeMux, pattern string, chi permesso, h
 // registra dichiara la rotta per la tabella e segna la superficie delle sue pagine (guscio.go).
 func (f *facciaWeb) registra(mux *http.ServeMux, pattern string, chi permesso, guscio bool, h http.Handler) {
 	f.rotte = append(f.rotte, rottaDichiarata{pattern: pattern, chi: chi, guscio: guscio})
+	if f.demo && chiusaInDemo(pattern) {
+		h = http.HandlerFunc(f.rifiutaInDemo) // al posto di tutta la catena: né corpo, né sessione, né CSRF
+	}
 	h = conSuperficie(superficieDi(pattern, guscio), h)
 	mux.Handle(pattern, h)
 }

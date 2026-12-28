@@ -98,7 +98,7 @@ func giornoOVuoto(s *string) string {
 
 // datiDelLottoPubblico scrive la pagina dal lotto letto; gettone è quello della richiesta, per gli indirizzi delle
 // foto (~p"/lotto/#{@token}/buste/…").
-func datiDelLottoPubblico(p buste.PaginaLottoPubblico, gettone string) datiLottoPubblico {
+func (f *facciaWeb) datiDelLottoPubblico(p buste.PaginaLottoPubblico, gettone string) datiLottoPubblico {
 	n := len(p.Buste)
 	d := datiLottoPubblico{NomeNegozio: nomeDelNegozio(p.Profilo), Oreficeria: p.Oreficeria,
 		Giorno: clock.Formatta(p.Aperto, "02/01/2006"), Completato: p.Completato, ConTotale: p.ConTotale(),
@@ -126,7 +126,7 @@ func datiDelLottoPubblico(p buste.PaginaLottoPubblico, gettone string) datiLotto
 		}
 	}
 	if p.Profilo.Presente && p.Profilo.Telefono != nil && *p.Profilo.Telefono != "" {
-		d.Telefono, d.HrefTel = *p.Profilo.Telefono, attributoTel(*p.Profilo.Telefono)
+		d.Telefono, d.HrefTel = *p.Profilo.Telefono, f.attributoTel(*p.Profilo.Telefono)
 	}
 	base := "/lotto/" + segmentoPhoenix(gettone) + "/buste/"
 	for _, x := range p.Buste {
@@ -158,7 +158,7 @@ func (f *facciaWeb) paginaLottoPubblica(w http.ResponseWriter, r *http.Request) 
 		f.letturaNonRiuscita(r, "pagina pubblica del lotto non letta", "tipo", err)
 		Errore(w, r)
 	default:
-		f.mostraPubblica(w, r, "lotto_pubblico", http.StatusOK, datiDelLottoPubblico(p, gettone))
+		f.mostraPubblica(w, r, "lotto_pubblico", http.StatusOK, f.datiDelLottoPubblico(p, gettone))
 	}
 }
 

@@ -121,6 +121,9 @@ type Dipendenze struct {
 	// Ripristino è la conferma «questa è ora la macchina vera» della pagina Impostazioni → Backup → ripristino
 	// (slice 131); nil: la pagina risponde con l'errore.
 	Ripristino RipristinoDelNegozio
+	// Demo è il modo demo (slice 268, D-263, demo.go): la fascia su ogni pagina, le sole scritture di scrittureInDemo, i
+	// link WhatsApp senza numero, nessun link tel:, il freno degli accessi che non chiude fuori il dipendente comune.
+	Demo bool
 }
 
 // facciaWeb tiene quello che serve alle rotte di una faccia.
@@ -176,6 +179,10 @@ type facciaWeb struct {
 	remoto        CopiaRemotaDelNegozio  // la configurazione della copia remota, nil se non c'è (backup_remoto.go)
 	copiaIsolata  bool                   // serve partito su una copia isolata (ripristino.go)
 	ripristino    RipristinoDelNegozio   // la conferma del ripristino, nil se non c'è (ripristino.go)
+	demo          bool                   // il modo demo (demo.go)
+	interna       bool                   // la faccia interna: la pagina del rifiuto della demo ha il link alla lista
+	sottoIlFreno  *codaVerifiche         // le password verificate insieme nella demo, sotto il freno (demo.go)
+	oltreIlFreno  *codaVerifiche         // e oltre il freno (passaIlFreno)
 }
 
 func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
@@ -206,7 +213,9 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 	return &facciaWeb{utenti: d.Utenti, sessioni: sessioniPer(d.ChiaveSessione, nome), csrf: c, orologio: d.Orologio, limiti: d.Limiti,
 		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, emergenza: d.Emergenza, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), linkVendite: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, legame: legameBusta{chiave: db.SottoChiave(d.ChiaveCSRF, "legame-busta-emergenza")}, registro: registro, aggiornamento: d.Aggiornamento, messiDaParte: d.MessiDaParte, tornaIndietro: d.TornaIndietro, aggiornamenti: d.Aggiornamenti, prenotazione: d.Prenotazione, ritorno: d.RitornoNotte,
 		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, estrazione: d.EstrazioneLocale, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
-		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego)}, nil
+		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego),
+		demo: d.Demo, interna: nome == "interna",
+		sottoIlFreno: nuovaCodaVerifiche(postiSottoIlFreno), oltreIlFreno: nuovaCodaVerifiche(postiOltreIlFreno)}, nil
 }
 
 // Interna è la faccia interna (gestione), solo nella tailnet: /login e il reset stanno solo qui
@@ -368,5 +377,9 @@ func costruisciPubblica(d Dipendenze, extra func(*facciaWeb, *http.ServeMux)) (h
 	} else {
 		f.registraCliente(mux)
 	}
-	return facciaConFiltro(mux, d.Registro, conNoindex(limitePubblico(d.Limiti, f.registraBlocco))), f, nil
+	limite := limitePubblico(d.Limiti, f.registraBlocco)
+	if f.demo {
+		limite = primaIlRifiutoDemo(mux, limite)
+	}
+	return facciaConFiltro(mux, d.Registro, conNoindex(limite)), f, nil
 }

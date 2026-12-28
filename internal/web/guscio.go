@@ -264,6 +264,8 @@ type guscio struct {
 	// interna, nil senza un evento aperto. Lo mette mostraConInfo (bannerEmergenza, emergenza.go), non guscioPer: la
 	// pagina dell'indice gli passa l'evento che ha già letto.
 	Emergenza *bannerEmergenzaVista
+	// Demo è il testo della fascia del modo demo (slice 268), su ogni pagina di ogni superficie; "" fuori dalla demo.
+	Demo string
 }
 
 // preparaGuscio sceglie, dopo la registrazione delle rotte, le voci del menu e le schede che hanno
@@ -291,7 +293,7 @@ func (f *facciaWeb) preparaGuscio() {
 // su una pagina interna: il chiamante risponde 500, come lo standalone (shop_name/0 solleva nel layout).
 func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 	s := superficieRichiesta(r)
-	g := guscio{ColoreBarra: inchiostro, Installabile: s != superficiePubblica}
+	g := guscio{ColoreBarra: inchiostro, Installabile: s != superficiePubblica, Demo: f.fasciaDemo()}
 	if s != superficieInterna {
 		return g, true
 	}
@@ -513,7 +515,7 @@ type fileAsset struct {
 // cssTemi), privacy.css (la stampa dell'informativa) e processore-audio.js (l'AudioWorklet del microfono, che app.js
 // carica dall'indirizzo scritto al posto di "__PROCESSORE__", come jsQR).
 var assetPerNome, percorsiAsset = caricaAsset(map[string]string{"temi.css": cssTemi()},
-	"jsqr.min.js", "processore-audio.js", "app.css", "app.js", "settings-tabs.css", "pwa.js", "tema.js", "temi.css", "privacy.css")
+	"jsqr.min.js", "processore-audio.js", "app.css", "app.js", "settings-tabs.css", "pwa.js", "tema.js", "temi.css", "privacy.css", "demo.css")
 
 // segnapostoJsQR e segnapostoProcessore sono i testi di app.js che diventano gli indirizzi di jsqr.min.js e di
 // processore-audio.js (stringhe JSON).

@@ -46,9 +46,9 @@ func (f *facciaWeb) inviaLotto(w http.ResponseWriter, r *http.Request) {
 	var modello buste.ErrModelloLotto
 	switch {
 	case err == nil:
-		q := &riquadroInviato{Messaggio: x.Messaggio, Scegli: buste.IndirizzoWaMe("", x.Messaggio), Link: x.Link}
+		q := &riquadroInviato{Messaggio: x.Messaggio, Scegli: f.indirizzoWaMe("", x.Messaggio), Link: x.Link}
 		if x.Numero != "" {
-			q.WhatsApp = buste.IndirizzoWaMe(x.Numero, x.Messaggio)
+			q.WhatsApp = f.indirizzoWaMe(x.Numero, x.Messaggio)
 		}
 		f.mostraLottoCon(w, r, x.Lotto, "", msgLottoInviato, "", "", q)
 	case errors.As(err, &rifiuto), errors.As(err, &membro):

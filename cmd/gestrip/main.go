@@ -793,6 +793,11 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			return fmt.Errorf("configurazione del PC: %w", err)
 		}
 	}
+	// Il modo demo vuole la riga del file e il segno nel database, tutti e due (slice 268, D-263): prima di ogni altra
+	// cosa che apra o cambi il database.
+	if err := controllaDemo(conf.Demo, o.DB); err != nil {
+		return err
+	}
 	// Il programma dell'estrazione dai dettati che manca non ferma serve (slice 260, D-255): il sidecar resta configurato
 	// e giù, così il testo del dettato non va all'AI esterna per l'estrazione. Vale solo per il testo: l'audio del «Detta
 	// a voce» va comunque al trascrittore confermato dal titolare, se c'è (D-199, D-221).
@@ -896,6 +901,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			err = errors.Join(err, e)
 		}
 	}()
+	if err := controllaDemoAperto(ctx, conf.Demo, d, o.DB); err != nil {
+		return fermatoOErrore(ctx, err)
+	}
 	// Da qui serve usa il contesto: lo stop durante le migrazioni o il salvataggio della chiave
 	// non è un errore (fermatoOErrore).
 	applicate, err := d.Migra(ctx, clock.Sistema{})
@@ -916,6 +924,16 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		_, _ = fmt.Fprintf(avvisi, "gestrip: COPIA ISOLATA (ripristinata il %s da %s): email, Telegram (invio e lettura), lavori "+
 			"automatici, backup automatici e copia remota spenti; le pagine pubbliche rispondono «in manutenzione» finché il "+
 			"titolare non conferma che questa è la macchina vera\n", iso.RipristinatoIl, iso.Archivio)
+	}
+	// Il modo demo (slice 268, D-263) spegne quello che spegne la copia isolata, negli stessi punti (spento), e in più
+	// stampanti, assistente e sidecar; la faccia pubblica resta aperta. Le righe del file che farebbero partire qualcosa
+	// si dimenticano qui, una volta per tutto quello che segue.
+	demo := conf.Demo
+	spento := isolata || demo
+	if demo {
+		_, _ = fmt.Fprintln(avvisi, avvisoDemo)
+		conf.Sidecar, conf.ModelloEstrazione, conf.ProgrammaEstrazioneAssente = nil, "", false
+		conf.ChiavettaBackup, conf.IndirizzoAggiornamenti = "", ""
 	}
 	// La chiave del server si crea alla prima partenza e poi resta (sessioni e CSRF, 008b); una
 	// chiave rovinata ferma l'avvio prima di aprire le facce.
@@ -972,7 +990,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if provider == nil {
 		provider = providerDiServe(d, endpointTelegram)
 	}
-	if isolata {
+	if spento {
 		// Nessun provider: la coda non gira (le righe restano in coda), il lettore Telegram non parte, le prove dalle
 		// pagine dei provider non trovano un canale. Vale anche con i provider dei test.
 		provider = map[string]uscita.Provider{}
@@ -988,6 +1006,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// confermare. Il banner e il rifiuto di «Esegui adesso» valgono per tutto il processo partito isolato, anche dopo
 	// la conferma: solo un serve nuovo rilegge lo stato.
 	dip.Ripristino, dip.CopiaIsolata = backup.NuovaConferma(d, clock.Sistema{}), isolata
+	if dip.Demo = demo; demo {
+		dip.Stampanti, dip.Assistente = nil, nil
+	}
 	if isolata {
 		// Il modello remoto dell'assistente è spento (D-118 (c)); i sidecar locali restano.
 		if a, ok := dip.Assistente.(*assist.Impostazioni); ok {
@@ -1019,7 +1040,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		orologioLavori = o.orologioLavori
 	}
 	pianificatore := jobs.Nuovo(d, orologioLavori, coda, lavoriAutomatici(d, coda, registro)).ConRegistro(registro.With("lavoro", "pianificatore"))
-	if isolata {
+	if spento {
 		// «Esegui adesso» rifiuta (D-118 (b)): una riga accodata ora partirebbe dopo la conferma senza essere vista.
 		pianificatore.ConCopiaIsolata()
 	}
@@ -1050,7 +1071,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// Nella copia isolata nessuna chiavetta: la chiavetta del file dell'apparecchio è della macchina dove gira la copia
 	// (magari quella vera), e «Esegui adesso» dice «non configurato».
 	chiavetta := conf.ChiavettaBackup
-	if isolata {
+	if spento {
 		chiavetta = ""
 	}
 	notturno := backup.NuovoNotturno(d, ms.archivio, chiavetta, clock.Sistema{}).
@@ -1058,7 +1079,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// Con -senza-lavori-automatici il lavoro notturno non gira: nel banner rosso del titolare (slice 126) tacciono
 	// «non configurato», «backup vecchio» e «prova mancante» (nessun backup automatico è atteso: sviluppo e banco);
 	// gli altri problemi suonano. La pagina Backup li mostra tutti.
-	if o.SenzaLavoriAutomatici || isolata {
+	if o.SenzaLavoriAutomatici || spento {
 		notturno.ConLavoroSpento()
 	}
 	dip.Backup = notturno
@@ -1066,7 +1087,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// gestrip backup-remoto (backup.FissaRemoto). Legata allo stop (ctx): una prova lenta (fino a un minuto) finisce
 	// subito allo stop, prima dei 10 s che lo spegnimento dei server HTTP le concede (revisione 129, M1).
 	dip.CopiaRemota = backup.NuovaConfigurazioneRemota(d, clock.Sistema{}).ConStop(ctx)
-	if isolata {
+	if spento {
 		// Niente sezione della copia remota: né prove di collegamento né configurazioni verso la Storage Box.
 		dip.CopiaRemota = nil
 	}
@@ -1078,7 +1099,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// connessione). Il banner del titolare legge la versione pronta in memoria.
 	var aggiornamentiDaInternet *aggiornamenti.Controllore
 	motivoSpento := motivoNelRegistro
-	if !isolata && !o.SenzaLavoriAutomatici {
+	if !spento && !o.SenzaLavoriAutomatici {
 		aggiornamentiDaInternet, motivoSpento = controlloAggiornamentiCon(conf, filepath.Dir(o.DB), versione.Versione, d,
 			registro.With("lavoro", "aggiornamenti"))
 	}
@@ -1090,7 +1111,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// La pulizia dei resti degli aggiornamenti (slice 216a, D-226): stesse condizioni dei lavori automatici; il banner
 	// del titolare legge in memoria i dati messi da parte vicini ai 90 giorni.
 	var resti *pulizia.Pulitore
-	if !isolata && !o.SenzaLavoriAutomatici {
+	if !spento && !o.SenzaLavoriAutomatici {
 		resti = puliziaDeiResti(conf, o.DB, d, registro.With("lavoro", "pulizia_aggiornamenti"))
 		if o.fileStato != "" {
 			resti.FileStato = o.fileStato
@@ -1106,7 +1127,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	}
 	// La pagina «Torna alla versione di prima» del titolare (slice 215a, D-228): l'anteprima calcolata solo quando la
 	// pagina si apre. Non nella copia isolata.
-	if !isolata {
+	if !spento {
 		dip.TornaIndietro = anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}
 	}
 	// La pagina «Aggiornamenti» del titolare (slice 216b, D-226): anche nella copia isolata (si guarda soltanto), con
@@ -1124,11 +1145,14 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		pagina.spento = spentoPerLaPagina(motivoSpento)
 	}
 	dip.Aggiornamenti = pagina
+	if demo {
+		dip.Aggiornamenti = nil // lo stato è quello della macchina, non del negozio finto: la pagina dice che qui non c'è
+	}
 	// «Aggiorna stanotte» (slice 213b, D-229) e «Torna indietro stanotte» (slice 215b, D-231): nessuno dei due nella
 	// copia isolata né con -senza-lavori-automatici, tutti e due anche con il controllo degli aggiornamenti spento
 	// (prenotazioniDiServe). Assegnati solo se offerti: un puntatore nil nell'interfaccia non è nil.
 	if pr, rit := prenotazioniDiServe(filepath.Dir(o.DB), aggiornamentiDaInternet, d, clock.Sistema{},
-		anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}, isolata, o.SenzaLavoriAutomatici); rit != nil {
+		anteprimaDiServe{a: amb, d: d, tempo: tornaindietro.TempoMassimoConteggi}, spento, o.SenzaLavoriAutomatici); rit != nil {
 		dip.Prenotazione, dip.RitornoNotte = pr, rit
 	}
 	di, dp := dip, dip
@@ -1216,8 +1240,8 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	// Con l'opzione non parte nemmeno il backup notturno (slice 124): «Esegui adesso» resta. Né gli avvisi
 	// dell'allarme dei backup al negozio (slice 127): nel banco e nello sviluppo non si accoda niente.
 	switch {
-	case isolata:
-		// Copia isolata: né pianificatore, né backup notturno, né avvisi dei backup (l'avviso è già scritto sopra).
+	case spento:
+		// Copia isolata o demo: né pianificatore, né backup notturno, né avvisi dei backup (l'avviso è già scritto sopra).
 	case o.SenzaLavoriAutomatici:
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: lavori automatici spenti (%s): ritardi, solleciti, briefing, "+
 			"backup notturno, avvisi dei backup al negozio e controllo degli aggiornamenti non partono da soli e il banner dei backup non segnala backup "+

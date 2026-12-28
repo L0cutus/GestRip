@@ -83,7 +83,7 @@ func (f *facciaWeb) portaleRitirato(w http.ResponseWriter, r *http.Request) {
 	}
 	d := datiPortale{NomeNegozio: nomeDelNegozio(p)}
 	if p.Telefono != nil {
-		d.ConTelefono, d.Telefono, d.HrefTel = true, *p.Telefono, attributoTel(*p.Telefono)
+		d.ConTelefono, d.Telefono, d.HrefTel = true, *p.Telefono, f.attributoTel(*p.Telefono)
 	}
 	f.mostraPubblica(w, r, "portale_ritirato", http.StatusGone, d)
 }
@@ -179,6 +179,10 @@ func fraseContatti(p buste.ProfiloNegozio) string {
 
 // privacy è GET /privacy (show/2).
 func (f *facciaWeb) privacy(w http.ResponseWriter, r *http.Request) {
+	if f.demo {
+		f.mostraPubblica(w, r, "privacy_demo", http.StatusOK, datiPrivacyDemo{Paragrafi: testoPrivacyDemo})
+		return
+	}
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
 		f.letturaNonRiuscita(r, "profilo del negozio non letto", "tipo", err)

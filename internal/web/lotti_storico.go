@@ -258,7 +258,7 @@ func (f *facciaWeb) reinviaLotto(w http.ResponseWriter, r *http.Request) {
 	if !scelto {
 		numero = x.Numero
 	}
-	f.rispondiWaMe(w, r, buste.IndirizzoWaMe(numero, x.Messaggio))
+	f.rispondiWaMe(w, r, f.indirizzoWaMe(numero, x.Messaggio))
 }
 
 // rispondiWaMe porta a wa.me dopo una scrittura: con Accept: application/json il JSON {"url": …} (app.js manda la

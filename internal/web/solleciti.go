@@ -171,7 +171,7 @@ func (f *facciaWeb) registraSollecito(w http.ResponseWriter, r *http.Request) {
 		numero = buste.NumeroWhatsApp(telefonoDi(g))
 		fallthrough
 	case "scegli":
-		indirizzo := buste.IndirizzoWaMe(numero, testoSollecito(g))
+		indirizzo := f.indirizzoWaMe(numero, testoSollecito(g))
 		w.Header().Set("Cache-Control", "no-store")
 		if strings.Contains(r.Header.Get("Accept"), "application/json") {
 			corpo, _ := json.Marshal(map[string]string{"url": indirizzo}) // una mappa di testi: non fallisce

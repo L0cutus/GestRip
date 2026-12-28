@@ -190,7 +190,7 @@ func (f *facciaWeb) paginaScheda(w http.ResponseWriter, r *http.Request) {
 		Errore(w, r)
 		return
 	}
-	d, err := datiDellaScheda(s, titolareDi(r))
+	d, err := f.datiDellaScheda(s, titolareDi(r))
 	if err != nil {
 		f.registro.Error("busta con una data illeggibile")
 		Errore(w, r)
@@ -226,7 +226,7 @@ func titolareDi(r *http.Request) bool {
 
 // datiDellaScheda scrive la busta come il riquadro dello standalone; titolare decide il menu del
 // link.
-func datiDellaScheda(s buste.Scheda, titolare bool) (datiScheda, error) {
+func (f *facciaWeb) datiDellaScheda(s buste.Scheda, titolare bool) (datiScheda, error) {
 	d := datiScheda{
 		ID: s.ID, CompraOro: s.CompraOro, Cliente: s.NomeCliente, B2B: s.B2B(), Stato: etichettaStato(s.Stato),
 		Descrizione: s.Descrizione, NotePubbliche: s.NotePubbliche, NoteInterne: s.NoteInterne, Artigiano: "—",
@@ -244,7 +244,7 @@ func datiDellaScheda(s buste.Scheda, titolare bool) (datiScheda, error) {
 	}
 	numeroDellaScheda(&d, s)
 	if dest, ok := s.Destinatario(); ok {
-		d.Recapito, d.HrefTel = dest.Telefono, attributoTel(dest.Telefono)
+		d.Recapito, d.HrefTel = dest.Telefono, f.attributoTel(dest.Telefono)
 		d.PerOreficeria, d.NomeOreficeria = dest.Parte == buste.ParteOreficeria, dest.Nome
 	} else if dest.Parte == buste.ParteOreficeria {
 		d.ParolaParte = "l'oreficeria"
@@ -348,7 +348,12 @@ func primiGrafemi(s string, n int) string {
 // attributoTel è href="tel:<telefono>" come lo scrive Phoenix: il telefono com'è («tel:333 111»),
 // scappato come valore di un attributo fra virgolette doppie (& < > " '). In un href html/template
 // lo normalizzerebbe come indirizzo («%20»); il prefisso «tel:» fisso esclude ogni altro schema.
-func attributoTel(telefono string) template.HTMLAttr {
+//
+// Nel modo demo (slice 268) è vuoto: il numero resta testo, senza un link che chiama.
+func (f *facciaWeb) attributoTel(telefono string) template.HTMLAttr {
+	if f.demo {
+		return ""
+	}
 	return template.HTMLAttr(`href="tel:` + html.EscapeString(telefono) + `"`)
 }
 

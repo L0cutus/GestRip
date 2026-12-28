@@ -235,11 +235,25 @@ func (f *facciaWeb) entra(w http.ResponseWriter, r *http.Request) {
 	if attesaAcc > 0 || attesaIP > 0 {
 		f.limiti.Rilascia(ratelimit.LoginAccount, account, bAcc)
 		f.limiti.Rilascia(ratelimit.LoginIndirizzo, ip, bIP)
+		if u, ok := f.passaIlFreno(r.Context(), email[len(email)-1], password[len(password)-1]); ok { // solo in demo
+			f.apriAccesso(w, r, u)
+			return
+		}
 		f.mostra(w, r, "login", http.StatusTooManyRequests, msgTroppi(max(attesaAcc, attesaIP)))
 		return
 	}
-	u, ok, err := f.utenti.Autentica(r.Context(), email[len(email)-1], password[len(password)-1])
+	u, ok, posto, err := f.autentica(r.Context(), email[len(email)-1], password[len(password)-1])
+	if !posto { // solo in demo: troppe verifiche insieme, la password non è stata guardata e il tentativo non conta
+		f.limiti.Rilascia(ratelimit.LoginAccount, account, bAcc)
+		f.limiti.Rilascia(ratelimit.LoginIndirizzo, ip, bIP)
+		f.mostra(w, r, "login", http.StatusTooManyRequests, msgTroppi(attesaDiVerifica))
+		return
+	}
 	if err != nil {
+		if f.demo && r.Context().Err() != nil { // in demo un accesso annullato rende i posti, che sono di tutti
+			f.limiti.Rilascia(ratelimit.LoginAccount, account, bAcc)
+			f.limiti.Rilascia(ratelimit.LoginIndirizzo, ip, bIP)
+		}
 		// Come lo standalone, dove un'eccezione nel controller non sistema i posti: restano
 		// occupati fino a fine finestra, senza mai contare per un blocco (review della 009b).
 		Errore(w, r)
@@ -266,6 +280,12 @@ func (f *facciaWeb) entra(w http.ResponseWriter, r *http.Request) {
 	// Login riuscito: il posto dell'indirizzo torna libero, l'account si azzera.
 	f.limiti.Rilascia(ratelimit.LoginIndirizzo, ip, bIP)
 	f.limiti.Azzera(ratelimit.LoginAccount, account)
+	f.apriAccesso(w, r, u)
+}
+
+// apriAccesso è la fine di un accesso riuscito: l'accesso registrato, la sessione nuova sul server e nel cookie, il
+// segreto CSRF nuovo e il ritorno alla pagina chiesta prima, o a /.
+func (f *facciaWeb) apriAccesso(w http.ResponseWriter, r *http.Request, u accounts.Utente) {
 	if err := f.utenti.RegistraAccesso(r.Context(), u.ID); err != nil {
 		Errore(w, r)
 		return

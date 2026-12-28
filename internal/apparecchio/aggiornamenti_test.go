@@ -50,3 +50,17 @@ func TestCanaleEIndirizzoAggiornamenti(t *testing.T) {
 		}
 	}
 }
+
+// La riga «demo» (slice 268, D-263): si o no, scritti così; ogni altro valore, o la riga due volte, è un errore.
+func TestRigaDemo(t *testing.T) {
+	for testo, atteso := range map[string]bool{"": false, "demo = no\n": false, "demo = si\n": true} {
+		if c, err := LeggiCon(scrivi(t, testo), Regole{}); err != nil || c.Demo != atteso {
+			t.Errorf("%q: %v %v", testo, c.Demo, err)
+		}
+	}
+	for _, testo := range []string{"demo = sì\n", "demo = 1\n", "demo = \n", "demo = SI\n", "demo = si\ndemo = si\n"} {
+		if _, err := LeggiCon(scrivi(t, testo), Regole{}); err == nil {
+			t.Errorf("%q accettata", testo)
+		}
+	}
+}

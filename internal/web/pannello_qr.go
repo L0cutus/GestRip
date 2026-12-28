@@ -200,7 +200,7 @@ func (f *facciaWeb) avvisaDopoValutazione(w http.ResponseWriter, r *http.Request
 	if err == nil {
 		x, err := f.buste.RigaPerQR(r.Context(), id)
 		if err == nil {
-			d.Apertura = &aperturaQR{rigaQR: rigaDellaScansione(x), URL: inv.URL}
+			d.Apertura = &aperturaQR{rigaQR: rigaDellaScansione(x), URL: f.senzaNumero(inv.URL)}
 			d.Esito = esitoQROK
 			w.Header().Set("Cache-Control", "no-store")
 			if inv.LinkRevocato {

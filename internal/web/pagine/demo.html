@@ -1,0 +1,16 @@
+{{/* Le due pagine del modo demo (slice 268, D-263, demo.go): il 403 di una funzione chiusa e la /privacy della prova. I
+testi sono in demo_testi.go. */}}{{define "demo_chiusa"}}{{template "testa" .}}{{with .Dati}}<main class="esito-pubblico">
+<div class="esito-pubblico-corpo">
+<h1>Funzione spenta</h1>
+<p id="demo-closed">{{.Frase}}</p>
+<p>{{if .Lista}}<a href="/">Torna alla lista</a>{{else}}Torna indietro per continuare la prova.{{end}}</p>
+</div>
+</main>
+{{end}}{{template "coda" .}}{{end}}
+{{define "privacy_demo"}}{{template "testa" .}}{{with .Dati}}<main class="privacy-demo">
+<article id="demo-privacy">
+<h1>Privacy del negozio di prova</h1>
+{{range .Paragrafi}}<p>{{.}}</p>
+{{end}}</article>
+</main>
+{{end}}{{template "coda" .}}{{end}}

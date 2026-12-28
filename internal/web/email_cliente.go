@@ -63,6 +63,9 @@ type datiAzioneEmail struct {
 // disponibile (D-16). Un errore nel leggerlo non toglie la pagina: il riquadro manca e resta una riga
 // nel registro.
 func (f *facciaWeb) riquadroEmail(r *http.Request, id int64, storico bool) *buste.RiquadroEmail {
+	if f.demo {
+		return nil // le sue rotte sono chiuse e nessuna email parte (slice 268)
+	}
 	ok, err := f.buste.EmailDisponibile(r.Context(), f.pubblico)
 	if err == nil && ok {
 		var q *buste.RiquadroEmail

@@ -2,6 +2,7 @@
 /to-be-deleted-after-use/
 # Binari e output di build
 /bin/
+/gestrip
 /dist/
 *.test
 *.out

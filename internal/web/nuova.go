@@ -577,7 +577,7 @@ func (f *facciaWeb) generaBusta(w http.ResponseWriter, r *http.Request) {
 		NotePubbliche: valori["public_notes"], NoteInterne: valori["internal_notes"], Preventivo: valori["estimate_euros"],
 		CompraOro: valori["compro_oro"], CodiceQR: valori["qr_code"], GemelleConfermate: gemelleAvvisate,
 		FormaConfermata: formaAvvisata, Dettato: cattura,
-		FotoDaConfermare: !fotoScelte(conteggio) && !m.senzaFoto, // D-117
+		FotoDaConfermare: !f.demo && !fotoScelte(conteggio) && !m.senzaFoto, // D-117; nella demo le foto non si caricano
 	}, contestoDi(r))
 	salvata = err == nil
 	if salvata && creata.Raccolta == buste.RaccoltaNonScritta {

@@ -38,6 +38,9 @@ const (
 // canale disponibile. Un errore nel leggerlo non toglie la pagina: il riquadro manca e resta una riga nel
 // registro.
 func (f *facciaWeb) riquadroTelegramCliente(r *http.Request, id int64, storico bool) *buste.RiquadroTelegram {
+	if f.demo {
+		return nil // le sue rotte sono chiuse e nessun messaggio parte (slice 268)
+	}
 	ok, err := f.buste.TelegramDisponibile(r.Context(), f.pubblico)
 	if err == nil && ok {
 		var q *buste.RiquadroTelegram

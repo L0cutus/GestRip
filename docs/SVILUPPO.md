@@ -1912,6 +1912,15 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-249 (voce 56, slice 255, 28/12/2026).** L'aiutante non esegue una richiesta con l'id dell'ultimo scambio registrato in stato.json, con
   qualunque esito, anche di transizione: la toglie, non riscrive lo stato e lascia il motivo nel giornale di systemd. Il confronto viene prima
   di ogni «fallito». Con lo stato assente o illeggibile si va avanti come prima.
+- **D-263 (slice 267 e 268, 28/12/2026).** Il modo demo vuole due chiavi: `demo = si` in `apparecchio.conf` e il segno del negozio finto nel database
+  (`db.SegnoNegozioFinto`). Con una sola `serve` non parte, prima di aprire o migrare; un segno rimasto nel `-wal` lo trova un secondo controllo prima
+  delle migrazioni. Acceso, `serve` spegne quello che spegne la copia isolata (stessi punti, `spento`) e in più stampanti, assistente e sidecar; la
+  faccia pubblica resta aperta. In `internal/web/demo.go`: `scrittureInDemo` elenca ogni POST (permesso o chiuso), `lettureConEffetti` i GET che
+  scrivono e `lettureSenzaEffetti` gli altri; **una rotta non elencata è chiusa**, GET compresi, e fa cadere una prova. Le chiuse danno 403 prima di
+  corpo, sessione, database e limite della faccia pubblica. I link WhatsApp si compongono
+  solo con `indirizzoWaMe`/`senzaNumero`. Oltre il freno degli accessi passa solo la password giusta del dipendente; le verifiche
+  insieme sono al più quattro (due sotto il freno, due oltre) con dieci richieste in attesa per coda, poi 429. Un accesso annullato rende i posti.
+  I testi sono in `demo_testi.go`, il foglio della fascia in `demo.css` (a parte: `app.css` e il suo indirizzo non cambiano).
 - **D-261 (slice 265, 28/12/2026).** Prenotare e annullare per la notte, aggiornamento o ritorno: se il cambio del file o il commit dell'audit non
   riesce si rimettono i byte di prima; se non riesce neanche quello, o il suo fsync, la pagina dice che lo stato non è sicuro e va riletta. L'ora si
   legge una volta, con il lucchetto dei download e quello di scrittura del database in mano, e vale per il file, l'audit e la conferma. Se alla
@@ -6552,6 +6561,7 @@ dal database e dal backup (`internal/apparecchio`). Righe `chiave = valore`, com
   # aggiornamenti_canale = stabile
   # aggiornamenti_indirizzo = https://server-degli-aggiornamenti.example/gestrip
   ```
+- `demo = si|no`: il modo demo, solo con il database del negozio finto (slice 268, D-263). Sul PC del negozio la riga non c'è.
 - `sidecar_estrazione_modello`, `sidecar_estrazione_programma`, `sidecar_estrazione_porta`, `sidecar_estrazione_salute`
   e `modelli_cartella` (la ricetta fissa dell'estrazione, slice 203), `sidecar_trascrizione`, `sidecar_trascrizione_porta`,
   `sidecar_trascrizione_salute` (riga libera, slice 111): i sidecar dell'IA che `serve` avvia (sezioni «Sidecar

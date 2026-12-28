@@ -224,6 +224,7 @@ func elencoDelRepo() Elenco {
 			"internal/web/pagine/*.html",
 			"internal/web/statici/app.css",
 			"internal/web/statici/app.js",
+			"internal/web/statici/demo.css",
 			"internal/web/statici/icon-192.png",
 			"internal/web/statici/icon-512.png",
 			"internal/web/statici/privacy.css",

@@ -19,11 +19,19 @@
 {{end}}<link rel="apple-touch-icon" href="/branding/icon-192.png">
 <script src="{{asset "pwa.js"}}"></script>
 {{end}}{{if .Guscio.Interna}}<link rel="stylesheet" href="{{asset "temi.css"}}">
-{{template "scriptTema" .}}{{end}}</head>
+{{template "scriptTema" .}}{{end}}{{if .Guscio.Demo}}{{template "testaDemo"}}{{end}}</head>
 <body>
-{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{with .Guscio.MessiDaParte}}{{template "messiDaParte" .}}{{end}}{{if .Guscio.SenzaEstrazione}}{{template "senzaEstrazione"}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
+{{with .Guscio.Demo}}{{template "fasciaDemo" .}}{{end}}{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{with .Guscio.MessiDaParte}}{{template "messiDaParte" .}}{{end}}{{if .Guscio.SenzaEstrazione}}{{template "senzaEstrazione"}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
 {{end}}{{if .Errore}}<div role="alert" class="flash flash-errore">{{.Errore}}</div>
 {{end}}{{with .Telegram}}{{template "popupTelegram" .}}{{end}}{{end}}
+{{/* Il modo demo (slice 268, D-263): il foglio della fascia e, per i telefoni, niente numeri trasformati in link dal
+browser. La fascia è la prima cosa del body su ogni pagina, senza pulsante per chiuderla; riceve il suo testo
+(testoFasciaDemo, demo_testi.go). */}}
+{{define "testaDemo"}}<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="{{asset "demo.css"}}">
+{{end}}
+{{define "fasciaDemo"}}<div id="demo-band" role="note" class="fascia-demo">{{.}}</div>
+{{end}}
 {{/* Il banner del registro di emergenza aperto (slice 180, EME-21), Layouts.emergency_banner/1 dello standalone: in
 cima al body, sopra la barra, con lo stesso id, role e testo; il link è un href semplice (una pagina intera). Le classi di
 Tailwind (border-l-4 border-amber-600 bg-amber-100 px-4 py-3 text-sm text-amber-950; font-semibold underline) sono

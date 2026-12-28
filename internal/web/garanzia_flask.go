@@ -44,7 +44,7 @@ func (f *facciaWeb) paginaGaranziaFlask(w http.ResponseWriter, r *http.Request) 
 		f.letturaNonRiuscita(r, "pagina del vecchio QR non letta", "tipo", err)
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
-		d := datiProiezioneGaranzia(g)
+		d := f.datiProiezioneGaranzia(g)
 		d.Sostituita = false // sempre la corrente (la proiezione lo dice già: qui per costruzione)
 		d.Foto = fotoDellaPaginaFlask(r.PathValue("id"), g)
 		f.mostraPubblica(w, r, "garanzia", http.StatusOK, d)

@@ -95,8 +95,8 @@ func strisciaGaranzia(g vendite.PaginaGaranzia) (string, string) {
 // versione aggiornata. Il link «Consulta la versione corrente» c'è solo sulla pagina di una revisione sostituita con la
 // corrente aperta (current_href con :if={@sale.replaced}): l'href ha il token della pagina, mai quello della corrente. Le
 // foto (token_photos/3, slice 163) hanno il token del percorso, con /current/photos/ sulla versione aggiornata.
-func datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) datiGaranzia {
-	d := datiProiezioneGaranzia(g)
+func (f *facciaWeb) datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) datiGaranzia {
+	d := f.datiProiezioneGaranzia(g)
 	if g.Sostituita && g.CorrenteAperta && !corrente {
 		d.LinkCorrente = percorsoPubblicoGaranzia + token + "/current"
 	}
@@ -112,7 +112,7 @@ func datiDellaGaranzia(g vendite.PaginaGaranzia, token string, corrente bool) da
 
 // datiProiezioneGaranzia è la parte della pagina che viene dalla sola proiezione pubblica (la stessa per /w/ e per i
 // vecchi QR /g/ della 164): testi, striscia, «sostituita» e contatti; senza link alla corrente e senza foto.
-func datiProiezioneGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
+func (f *facciaWeb) datiProiezioneGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
 	d := datiGaranzia{Negozio: g.VenditoreNome, Documento: "Documento " + g.Codice + " · acquisto del " + giornoOVuoto(&g.DataVendita),
 		Sostituita: g.Sostituita, Descrizione: g.Descrizione, Riferimento: presenteGaranzia(g.NumeroSerie), Acquirente: g.AcquirenteNome,
 		Mesi: strconv.FormatInt(g.MesiGaranzia, 10) + " mesi", Condizioni: g.Condizioni,
@@ -121,7 +121,7 @@ func datiProiezioneGaranzia(g vendite.PaginaGaranzia) datiGaranzia {
 	d.Striscia, d.ClasseStato = strisciaGaranzia(g)
 	if d.Telefono != "" {
 		// telephone/1: «tel:» e il numero senza spazi. html/template non lascia passare lo schema tel: in un href.
-		d.HrefTelefono = attributoTel(strings.ReplaceAll(d.Telefono, " ", ""))
+		d.HrefTelefono = f.attributoTel(strings.ReplaceAll(d.Telefono, " ", ""))
 	}
 	return d
 }
@@ -160,7 +160,7 @@ func (f *facciaWeb) documentoGaranzia(w http.ResponseWriter, r *http.Request, co
 		f.letturaNonRiuscita(r, "pagina della garanzia non letta", "tipo", err)
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
-		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g, token, corrente))
+		f.mostraPubblica(w, r, "garanzia", http.StatusOK, f.datiDellaGaranzia(g, token, corrente))
 	}
 }
 

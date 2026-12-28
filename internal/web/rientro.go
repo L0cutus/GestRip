@@ -126,7 +126,7 @@ func (f *facciaWeb) rientroRifiutato(w http.ResponseWriter, r *http.Request, id 
 		Errore(w, r)
 		return
 	}
-	d, err := datiDellaScheda(s, titolareDi(r))
+	d, err := f.datiDellaScheda(s, titolareDi(r))
 	if err != nil {
 		f.registro.Error("busta con una data illeggibile")
 		Errore(w, r)
