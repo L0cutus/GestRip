@@ -201,6 +201,7 @@ func (f *facciaWeb) paginaScheda(w http.ResponseWriter, r *http.Request) {
 		valori, nulli := valoriDellaBusta(s)
 		m, err := f.moduloDellaBusta(r.Context(), s, valori, nulli)
 		if err != nil {
+			f.letturaNonRiuscita(r, "modulo della busta non letto", "tipo", err)
 			Errore(w, r)
 			return
 		}

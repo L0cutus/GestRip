@@ -70,6 +70,7 @@ func statoUtente(v accounts.VoceUtente) string {
 func (f *facciaWeb) paginaUtenti(w http.ResponseWriter, r *http.Request) {
 	d, err := f.datiUtenti(w, r, r.URL.Query().Get("disattivati") == "1")
 	if err != nil {
+		f.letturaNonRiuscita(r, "account non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}

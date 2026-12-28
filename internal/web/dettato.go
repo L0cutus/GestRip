@@ -30,7 +30,7 @@ import (
 //     com'è arrivato, senza toccarlo; senza JavaScript non è arrivato niente e il modulo è quello nuovo.
 //
 // Riservatezza: il dettato, i nomi e i telefoni non vanno mai nel registro del server; un guasto si
-// registra con una frase fissa. L'audit (assist.extract, soli conteggi) lo scrive assist.
+// registra con una frase fissa, il tipo dell'errore e i suoi codici. L'audit (assist.extract, soli conteggi) lo scrive assist.
 
 // datiDettato è la casella del dettato (assist_text) e il messaggio sotto (assist_status).
 type datiDettato struct {
@@ -100,6 +100,15 @@ func valoriDellaProposta(p assist.Proposta) (map[string]string, map[string]bool)
 	return v, segnati
 }
 
+// scadenzaAI dice se err è il modello o il trascrittore che non ha risposto in tempo. Per chi scrive è un rifiuto come gli
+// altri, ma nel registro è un guasto (D-258). assist dà solo un motivo fisso.
+func scadenzaAI(err error) bool {
+	var modello assist.ErrModello
+	var trascrittore assist.ErrTrascrittore
+	return errors.As(err, &modello) && modello.Motivo == "ai:transport::timeout" ||
+		errors.As(err, &trascrittore) && trascrittore.Motivo == "stt:transport::timeout"
+}
+
 // estraiDettato è POST /nuova/estrai (l'evento assist_extract).
 func (f *facciaWeb) estraiDettato(w http.ResponseWriter, r *http.Request) {
 	m := leggiModuloMandato(r)
@@ -113,17 +122,19 @@ func (f *facciaWeb) estraiDettato(w http.ResponseWriter, r *http.Request) {
 	}
 	messaggio := assist.MessaggioDiRifiuto(err)
 	if err != nil && messaggio == "" {
-		// Non è un rifiuto dell'estrazione: il database (configurazione, negozio o audit) non risponde.
-		switch {
-		case errors.Is(err, assist.ErrNegozio):
+		// Non è un rifiuto dell'estrazione: il database (configurazione o negozio) non risponde.
+		if errors.Is(err, assist.ErrNegozio) {
 			f.letturaNonRiuscita(r, "dettato: clienti e oreficerie non letti", "tipo", err)
-		case !errors.Is(err, context.Canceled):
-			f.registro.Error("dettato: estrazione non riuscita")
+		} else {
+			f.letturaNonRiuscita(r, "dettato: estrazione non riuscita", "tipo", err)
 		}
 		Errore(w, r)
 		return
 	}
 	if err != nil {
+		if scadenzaAI(err) {
+			f.letturaNonRiuscita(r, "dettato: il servizio AI non ha risposto in tempo", "tipo", err)
+		}
 		f.rifiutoDelDettato(w, r, m, testo, messaggio)
 		return
 	}

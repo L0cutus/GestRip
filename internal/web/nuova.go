@@ -435,6 +435,7 @@ func fotoScelte(s string) bool {
 func (f *facciaWeb) paginaNuova(w http.ResponseWriter, r *http.Request) {
 	d, err := f.moduloNuova(r.Context(), map[string]string{"accepted_on": clock.Oggi(f.orologio).String()}, nil, casuale(), casuale())
 	if err != nil {
+		f.letturaNonRiuscita(r, "modulo della nuova busta non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

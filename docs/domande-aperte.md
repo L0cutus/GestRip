@@ -860,9 +860,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
 62. **Le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Se il browser cambia pagina durante
    una lettura, resta una riga ERROR («pagina dell'artigiano non letta» e simili). **Chiusa per logo, icone e immagine della firma**
    (D-246, slice 248). **Chiusa per 131 letture delle pagine e dei PDF e per la
-   ricerca con il QR** (D-253, slice 257). **Restano, per la slice 263:** il documento di cortesia, che scrive anche il testo dell'errore; cinque
-   letture che non lasciano nessuna riga nemmeno per un guasto vero; la conferma dell'email dal link (solo il GET), le etichette, il reinvio
-   del lotto, due riletture (pannello QR e avvisi Telegram), dettato e trascrizione. **Resta in lista:** un annullamento che cade durante
+   ricerca con il QR** (D-253, slice 257). **Chiuse nella slice 263** (D-258) le letture rimaste
+   fuori: documento di cortesia, cinque letture mute, conferma dell'email dal link, etichette, reinvio del lotto, pannello QR, avvisi
+   Telegram, dettato e trascrizione. **Per una slice dopo:** ancora mute per un guasto vero la busta nuova ridisegnata dopo «Genera
+   busta», lo stesso ridisegno in due punti di `dettato.go` e l'elenco degli account in `inviti.go`; nel documento di cortesia con una
+   foto guasta manca la posizione della foto (un numero, mai il nome del file). **Resta in lista:** un annullamento che cade durante
    il commit può dare `sql.ErrTxDone`, che è ancora ERROR (raro, visto in `/audit`).
 
 ## Note per lo standalone

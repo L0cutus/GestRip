@@ -196,7 +196,7 @@ func (f *facciaWeb) stampaEConferma(w http.ResponseWriter, r *http.Request) {
 		f.tornaAllaConsegna(w, r, c.ID, "", msgAggiungiAlmenoUna)
 		return
 	case err != nil:
-		f.registro.Error("PDF delle etichette della consegna da stampare non fatto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "PDF delle etichette della consegna da stampare non fatto", "tipo", err)
 		f.tornaAllaConsegna(w, r, c.ID, "", msgEtichetteConsegnaPDF)
 		return
 	}

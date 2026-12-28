@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/ratelimit"
@@ -171,7 +172,8 @@ type provePagine struct {
 	interna, pubblica *browser
 }
 
-func nuoveProvePagine(t *testing.T) *provePagine {
+// nuoveProvePagine fa le due facce; cambia ritocca le dipendenze prima.
+func nuoveProvePagine(t *testing.T, cambia ...func(*provePagine, *Dipendenze)) *provePagine {
 	t.Helper()
 	c := paginaClienteProva(t)
 	inserisciConti(t, c.d, contiBase)
@@ -179,6 +181,9 @@ func nuoveProvePagine(t *testing.T) *provePagine {
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, slog.New(slog.NewTextHandler(p.reg, &slog.HandlerOptions{Level: slog.LevelDebug})), accounts.NuoviUtenti(c.d, c.o))
 	dd.Orologio, dd.Limiti = c.o, ratelimit.Nuovo(c.o)
 	dd.Buste = bustePagine{c.b, p.b}
+	for _, f := range cambia {
+		f(p, &dd)
+	}
 	hp, err := Pubblica(dd)
 	if err != nil {
 		t.Fatal(err)
@@ -203,6 +208,16 @@ func nuoveProvePagine(t *testing.T) *provePagine {
 // metodo del colpo dev'essere stato chiamato.
 func (p *provePagine) chiedi(t *testing.T, b *browser, metodo, percorso string, form url.Values, c colpo) (risposta, string) {
 	t.Helper()
+	if metodo == http.MethodPost {
+		form = cloneValues(form)
+		form.Set("_csrf_token", b.token)
+	}
+	return p.colpisci(t, metodo+" "+percorso, c, func() risposta { return b.vai(metodo, percorso, form, nil) })
+}
+
+// colpisci è chiedi per una richiesta qualunque, fatta da manda.
+func (p *provePagine) colpisci(t *testing.T, cosa string, c colpo, manda func() risposta) (risposta, string) {
+	t.Helper()
 	p.b.mu.Lock()
 	p.b.attivo, p.b.ctx, p.b.preso = &c, nuovoContestoGuidato(), 0
 	p.b.mu.Unlock()
@@ -211,14 +226,10 @@ func (p *provePagine) chiedi(t *testing.T, b *browser, metodo, percorso string, 
 		p.b.attivo, p.b.ctx = nil, nil
 		p.b.mu.Unlock()
 	}()
-	if metodo == http.MethodPost {
-		form = cloneValues(form)
-		form.Set("_csrf_token", b.token)
-	}
 	prima := len(p.reg.String())
-	x := b.vai(metodo, percorso, form, nil)
+	x := manda()
 	if p.b.preso != 1 {
-		t.Fatalf("%s %s: %s chiamato %d volte", metodo, percorso, c.metodo, p.b.preso)
+		t.Fatalf("%s: %s chiamato %d volte", cosa, c.metodo, p.b.preso)
 	}
 	return x, senzaIdRichiesta(p.reg.String()[prima:])
 }
@@ -449,7 +460,7 @@ func TestLottoPubblicoAnnullatoNellaChiusura(t *testing.T) {
 
 // inventario: RIP-S-43, CLI-15, ORE-06, RIP-S-05
 // Quello che scrive resta ERROR anche se il browser ha annullato la richiesta: /labels.pdf, che salva il contatore; la
-// conferma dell'email, sia il GET che controlla sia il POST che conferma (hanno la stessa riga); la pulizia dei lotti vuoti
+// conferma dell'email dal POST (il GET legge soltanto: TestConfermaEmailAnnullata); la pulizia dei lotti vuoti
 // di un GET; un POST.
 func TestScrittureAnnullateRestanoErrore(t *testing.T) {
 	p := nuoveProvePagine(t)
@@ -462,7 +473,6 @@ func TestScrittureAnnullateRestanoErrore(t *testing.T) {
 	}{
 		{"etichette QR", "GET", "/labels.pdf?da=1&a=2&anno=2026&continua=1", "GeneraEtichette", `msg="etichette QR non fatta" errore=`, p.interna, 503},
 		{"etichette QR, metodo vero", "GET", "/labels.pdf?da=1&a=2&anno=2026&continua=1", "GeneraEtichette", `msg="etichette QR non fatta" errore=`, p.interna, 503},
-		{"conferma dell'email, controllo", "GET", "/stato/email-conferma?t=x", "ControllaConferma", `msg="conferma dell'email non letta"`, p.pubblica, 500},
 		{"conferma dell'email", "POST", "/stato/email-conferma", "ConfermaEmail", `msg="conferma dell'email non letta"`, p.pubblica, 500},
 		{"pulizia dei lotti", "GET", "/ready-lots", "PulisciLottiVuoti", `msg="lotti vuoti non puliti" errore=`, p.interna, 500},
 		{"pin", "POST", "/repairs/" + itoa(p.busta.ID) + "/pin", "CambiaFissata", `msg="pin della busta non cambiato"`, p.interna, 302},
@@ -484,7 +494,7 @@ func TestScrittureAnnullateRestanoErrore(t *testing.T) {
 // inventario: ACC-19
 // Un errore che unisce l'annullamento della richiesta a un guasto è un guasto: la riga ERROR, con i codici. Restano muti
 // l'annullamento da solo, unito a sé stesso o avvolto, e quello dentro gli errori del programma che dicono solo quale
-// passo non è riuscito (apertura, anteprima, PDF, ricevuta).
+// passo non è riuscito (apertura, anteprima, PDF, ricevuta, clienti del dettato).
 func TestLetturaAnnullataConGuasto(t *testing.T) {
 	c := paginaClienteProva(t)
 	eseguiSQL(t, c.d, `CREATE TABLE prova_unica (n INTEGER UNIQUE)`)
@@ -512,6 +522,7 @@ func TestLetturaAnnullataConGuasto(t *testing.T) {
 		{"anteprima", annullata, fmt.Errorf("%w: %w", buste.ErrAnteprimaNonRegistrata, avvolto), ""},
 		{"PDF", annullata, fmt.Errorf("%w: %w", buste.ErrPDFNonFatto, avvolto), ""},
 		{"ricevuta", annullata, fmt.Errorf("%w: %w", buste.ErrRicevutaNonFatta, avvolto), ""},
+		{"dettato", annullata, fmt.Errorf("%w: %w", assist.ErrNegozio, avvolto), ""},
 		{"con il disco", annullata, errors.Join(context.Canceled, syscall.EIO), "tipo=*errors.joinError errno=5 errno_nome=EIO"},
 		{"con la scadenza", annullata, errors.Join(context.Canceled, context.DeadlineExceeded), "tipo=*errors.joinError"},
 		{"con SQLite", annullata, errors.Join(unico, context.Canceled), "tipo=*errors.joinError codice_sqlite=2067"},

@@ -172,7 +172,8 @@ func (f *facciaWeb) dopoCambio(r *http.Request, c buste.Cambio, scheda bool, dop
 	case c.TelegramNonPreparata != nil:
 		var m *buste.ModelloNonValido
 		if !errors.As(c.TelegramNonPreparata, &m) {
-			f.registro.Error("notifica Telegram non preparata")
+			// Una lettura: lo stato è già cambiato e confermato, qui si rilegge la busta per comporre l'avviso.
+			f.letturaNonRiuscita(r, "notifica Telegram non preparata", "tipo", c.TelegramNonPreparata)
 		}
 		st.dati.Errore, st.cambiata = "Notifica Telegram non preparata: "+motivoTelegram(c.TelegramNonPreparata), true
 	}

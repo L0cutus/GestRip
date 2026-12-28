@@ -1892,6 +1892,10 @@ Via del coordinatore del 17/11, tutto approvato:
   risale in `/sys` da partizioni, LVM, LUKS, RAID e btrfs; un disco in comune, o un disco che non si riesce a trovare, è un rifiuto che dice
   quale lato e perché. Loop, zram e FUSE sono rifiutati, tranne `fuseblk` (NTFS) quando il numero del dispositivo porta a un disco vero.
   NVMe in multipath solo se via PCIe. Un secondo disco interno passa. `-cartella` e la regola della cifratura non cambiano.
+- **D-258 (voce 62, slice 263, 28/12/2026).** La regola della D-253 vale anche per il documento di cortesia (via il testo dell'errore), cinque
+  letture che prima non lasciavano righe, la conferma dell'email dal link (solo il GET), le etichette prima della stampa, il reinvio del
+  lotto, due riletture (pannello QR, avvisi Telegram), dettato e trascrizione. Una scadenza del servizio AI è ERROR; gli altri suoi
+  rifiuti restano solo nel registro attività. Nel registro mai testo dettato, trascritto, risposta dell'AI o testo dell'errore.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

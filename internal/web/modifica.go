@@ -334,6 +334,7 @@ func (f *facciaWeb) ridisegnaModificaCon(w http.ResponseWriter, r *http.Request,
 	}
 	m, err := f.moduloDellaBusta(r.Context(), s, valori, nulli)
 	if err != nil {
+		f.letturaNonRiuscita(r, "modulo della busta non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

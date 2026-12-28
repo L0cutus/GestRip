@@ -569,7 +569,7 @@ func (f *facciaWeb) stampaEtichettaBusta(w http.ResponseWriter, r *http.Request)
 		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
 		return
 	case err != nil:
-		f.registro.Error("PDF dell'etichetta da stampare non fatto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "PDF dell'etichetta da stampare non fatto", "tipo", err)
 		f.vaiAConErrore(w, r, f.dopoRifiuto(r, id, conSegno), msgEtichettaPDF)
 		return
 	}

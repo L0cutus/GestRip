@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 	"modernc.org/sqlite"
 
+	"github.com/L0cutus/gestrip/internal/assist"
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clientip"
@@ -79,7 +80,7 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 }
 
 // letturaNonRiuscita scrive nel registro l'errore err di una lettura chiesta dal browser: le foto (slice 245, D-245), le
-// immagini del negozio e la firma (slice 248, D-246), le pagine e i PDF (slice 257, D-253); la risposta non la decide lei.
+// immagini del negozio e la firma (slice 248, D-246), le pagine e i PDF (slice 257, D-253; slice 263, D-258); la risposta non la decide lei.
 // Un guasto è la riga ERROR con il messaggio dato, gli attributi in più, il tipo dell'errore nel campo campoTipo e i suoi
 // codici (codiciErrore); mai il suo testo, che può avere un percorso. Se il browser ha annullato la richiesta (ha cambiato
 // pagina) e l'errore viene solo da lì (soloAnnullamento) non è un guasto: resta una riga di debug. Servono tutte e due le
@@ -96,7 +97,7 @@ func (f *facciaWeb) letturaNonRiuscita(r *http.Request, messaggio, campoTipo str
 
 // involucriDiLettura sono gli errori del programma che una lettura unisce alla causa per dire quale passo non è riuscito:
 // da soli non sono un guasto in più. Uno nuovo che manca qui lascia una riga ERROR di troppo, mai una di meno.
-var involucriDiLettura = []error{buste.ErrAperturaNonRiuscita, buste.ErrAnteprimaNonRegistrata, buste.ErrPDFNonFatto, buste.ErrRicevutaNonFatta}
+var involucriDiLettura = []error{buste.ErrAperturaNonRiuscita, buste.ErrAnteprimaNonRegistrata, buste.ErrPDFNonFatto, buste.ErrRicevutaNonFatta, assist.ErrNegozio}
 
 // soloAnnullamento dice se err è un annullamento e nient'altro: fra le cause in fondo ai suoi involucri c'è
 // context.Canceled e le altre, se ci sono, sono involucriDiLettura. errors.Is non basta: di un annullamento unito a un

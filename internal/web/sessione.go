@@ -159,6 +159,7 @@ func (f *facciaWeb) conSessione(h http.Handler) http.Handler {
 				var err error
 				u, ok, err = f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione, st.dati.Nonce)
 				if err != nil {
+					f.letturaNonRiuscita(r, "sessione non letta", "tipo", err)
 					Errore(w, r)
 					return
 				}

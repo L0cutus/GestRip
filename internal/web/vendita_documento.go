@@ -175,14 +175,15 @@ func (f *facciaWeb) documentoVendita(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, stampe.ErrFotoCortesia) || errors.Is(err, vendite.ErrFotoDocumento) && !errors.Is(err, vendite.ErrSenzaArchivio):
 		// D-154: una foto sigillata illeggibile (stampe) o che manca o non si legge dall'archivio (vendite), dopo il controllo del token (niente oracoli): il messaggio
-		// chiaro, la causa nel registro dell'applicazione (gli errori non portano mai il token).
-		f.registro.Error("documento di cortesia non fatto", "errore", err.Error())
+		// chiaro, il tipo e i codici della causa nel registro dell'applicazione.
+		f.letturaNonRiuscita(r, "documento di cortesia non fatto", "tipo", err)
 		rifiutaDocumento(w, msgDocumentoFotoIllegibile)
 		return
 	default:
-		// Guasto del database, dell'audit, del motore o vendite senza archivio: la causa nel registro dell'applicazione,
-		// per il personale il 404 di sempre.
-		f.registro.Error("documento di cortesia non fatto", "errore", err.Error())
+		// Guasto del database, dell'audit, del motore o vendite senza archivio: il tipo e i codici nel registro
+		// dell'applicazione (niente ERROR se è il browser ad aver annullato: legge e scrive solo la sua riga d'audit), per
+		// il personale il 404 di sempre.
+		f.letturaNonRiuscita(r, "documento di cortesia non fatto", "tipo", err)
 		rifiutaDocumento(w, msgDocumentoNonDisponibile)
 		return
 	}

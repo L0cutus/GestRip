@@ -318,7 +318,7 @@ func clipSuServer(t *testing.T, p *dettatoProva, pezzo, attesa, letturaServer ti
 // 1500 è l'attesa scaduta.
 func TestClipAttesaOltreIlPezzo(t *testing.T) {
 	p := nuovaClip(t, true)
-	b, _, _ := clipSuServer(t, p, 300*time.Millisecond, 1050*time.Millisecond, 60*time.Second)
+	b, _, reg := clipSuServer(t, p, 300*time.Millisecond, 1050*time.Millisecond, 60*time.Second)
 	p.m.ProgrammaSTT(modellofinto.Risposta{RitardoMs: 800, Contenuto: modellofinto.Testo("anello da stringere")})
 	if e := esitoDi(t, mandaClip(b, clipWeb(3000), "audio/webm")); e.Tipo != "ok" || e.Testo != "anello da stringere" {
 		t.Errorf("800 ms: %+v %s", e, ultimoAuditWeb(t, p.d, "assist.transcribe"))
@@ -326,6 +326,9 @@ func TestClipAttesaOltreIlPezzo(t *testing.T) {
 	p.m.ProgrammaSTT(modellofinto.Risposta{RitardoMs: 1500})
 	if e := esitoDi(t, mandaClip(b, clipWeb(3000), "audio/webm")); e.Messaggio != "⚠ Trascrizione non disponibile, scrivi a mano e premi Estrai." {
 		t.Errorf("1500 ms: %+v", e)
+	}
+	if s := reg.String(); strings.Count(s, "level=ERROR") != 1 || !strings.Contains(s, `level=ERROR msg="dettatura: il servizio AI non ha risposto in tempo" tipo=assist.ErrTrascrittore`) {
+		t.Errorf("registro: %s", s)
 	}
 	if g := ultimoAuditWeb(t, p.d, "assist.transcribe"); g != `stt|error|{"bytes":3000,"reason":"stt:transport::timeout"}` {
 		t.Errorf("audit %q", g)

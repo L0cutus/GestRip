@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -141,12 +140,13 @@ func (f *facciaWeb) trascriviClip(w http.ResponseWriter, r *http.Request) {
 	switch messaggio := assist.MessaggioDiTrascrizione(err); {
 	case err != nil && messaggio == "":
 		// Non è un rifiuto della trascrizione: il database (configurazione) non risponde.
-		if !errors.Is(err, context.Canceled) {
-			f.registro.Error("dettatura: trascrizione non riuscita")
-		}
+		f.letturaNonRiuscita(r, "dettatura: trascrizione non riuscita", "tipo", err)
 		Errore(w, r)
 		return
 	case err != nil:
+		if scadenzaAI(err) {
+			f.letturaNonRiuscita(r, "dettatura: il servizio AI non ha risposto in tempo", "tipo", err)
+		}
 		esito = esitoClip{Tipo: "error", Messaggio: messaggio}
 	case t.NienteVoce:
 		esito.Tipo = "error"

@@ -200,19 +200,25 @@ func (f *facciaWeb) confermaEmail(w http.ResponseWriter, r *http.Request) {
 			Azione:    "/stato/email-conferma", Token: tok, Pulsante: "Conferma", IDPulsante: "email-confirm-button"})
 		return
 	}
-	f.esitoConferma(w, r, e, err)
+	if !f.esitoConferma(w, r, e, err) {
+		f.letturaNonRiuscita(r, "conferma dell'email non letta", "tipo", err)
+		Errore(w, r)
+	}
 }
 
 // confermaEmailPost è POST /stato/email-conferma (email_confirm_post/2): la conferma.
 func (f *facciaWeb) confermaEmailPost(w http.ResponseWriter, r *http.Request) {
 	intestazioniPubbliche(w)
 	e, err := f.buste.ConfermaEmail(r.Context(), tokenEmail(r), contestoCliente(r))
-	f.esitoConferma(w, r, e, err)
+	if !f.esitoConferma(w, r, e, err) {
+		f.registro.Error("conferma dell'email non letta") // scrive: ERROR anche a richiesta annullata
+		Errore(w, r)
+	}
 }
 
 // esitoConferma è confirmed/2. Un vecchio link dello standalone (D-02) è un link non valido: dura 48
-// ore e la frase dice già come averne uno nuovo.
-func (f *facciaWeb) esitoConferma(w http.ResponseWriter, r *http.Request, e buste.EsitoConferma, err error) {
+// ore e la frase dice già come averne uno nuovo. false: err è un guasto, e la risposta è ancora da scrivere.
+func (f *facciaWeb) esitoConferma(w http.ResponseWriter, r *http.Request, e buste.EsitoConferma, err error) bool {
 	switch {
 	case err == nil:
 		link := ""
@@ -230,9 +236,9 @@ func (f *facciaWeb) esitoConferma(w http.ResponseWriter, r *http.Request, e bust
 		f.mostraEsitoEmail(w, r, http.StatusGone, false, "Link non valido o scaduto",
 			"Richiedi un nuovo link dalla pagina della tua riparazione (bottone «Reinvia conferma»).", "")
 	default:
-		f.registro.Error("conferma dell'email non letta")
-		Errore(w, r)
+		return false
 	}
+	return true
 }
 
 // disattivaEmail è GET /stato/email-disattiva (email_stop/2): la pagina con «Disattiva», che non

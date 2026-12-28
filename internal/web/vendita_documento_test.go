@@ -454,7 +454,7 @@ func TestDocumentoPDFSenzaIndirizzo(t *testing.T) {
 // inventario: VEN-19
 // D-154 e photo_data/1: una foto sigillata con byte illeggibili, o che manca nell'archivio, ferma il documento con il 404
 // «Documento non generato: una foto della revisione non si legge.» (solo con il token giusto: con un token sbagliato il
-// 404 di sempre); la causa (la foto e il motivo) va nel registro dell'applicazione, senza il token; niente audit.
+// 404 di sempre); il tipo e i codici della causa vanno nel registro dell'applicazione, senza il testo né il token; niente audit.
 func TestDocumentoPDFFotoGuaste(t *testing.T) {
 	p, a := facciaDocumento(t, pubblicoVendite)
 	b := titolareDentro(t, p.h)
@@ -466,15 +466,16 @@ func TestDocumentoPDFFotoGuaste(t *testing.T) {
 	rev := p.revisioneConToken(t, id, 1, tokenProva1, illeggibile)
 	negato(t, "illeggibile, token sbagliato", scarica(b, sid(id), "", "revision_id", sid(rev), "public_token", tokenProva2), msgDocumentoNonDisponibile)
 	negato(t, "illeggibile", scarica(b, sid(id), "", "revision_id", sid(rev), "public_token", tokenProva1), msgDocumentoFotoIllegibile)
-	if s := p.reg.String(); !strings.Contains(s, "documento di cortesia non fatto") || !strings.Contains(s, "foto 1") {
+	if s := p.reg.String(); !strings.Contains(s, `level=ERROR msg="documento di cortesia non fatto" tipo=`) || strings.Contains(s, "foto 1") {
 		t.Errorf("registro: %s", s)
 	}
+	tokenMaiVisto(t, p, tokenProva1, tokenProva2) // prima di svuotare il registro
 	p.reg.Reset()
 	mancante := strings.Repeat("ab", 32)
 	altra := p.vendita(t, "2026-10-16", "eBay", "Spilla inventata", "Acquirente Due", "", 2026, 4, nil, false)
 	rev2 := p.revisioneConToken(t, altra, 1, tokenProva2, mancante)
 	negato(t, "mancante", scarica(b, sid(altra), "", "revision_id", sid(rev2), "public_token", tokenProva2), msgDocumentoFotoIllegibile)
-	if s := p.reg.String(); !strings.Contains(s, "documento di cortesia non fatto") || !strings.Contains(s, "foto 1") ||
+	if s := p.reg.String(); !strings.Contains(s, `level=ERROR msg="documento di cortesia non fatto" tipo=`) || strings.Contains(s, "foto 1") ||
 		strings.Contains(s, mancante) {
 		t.Errorf("registro: %s", s)
 	}
@@ -485,7 +486,7 @@ func TestDocumentoPDFFotoGuaste(t *testing.T) {
 }
 
 // inventario: VEN-19
-// Un guasto delle vendite è il 404 di sempre, con la causa nel registro dell'applicazione; senza le vendite il 404.
+// Un guasto delle vendite è il 404 di sempre, con il tipo della causa nel registro dell'applicazione e mai il suo testo; senza le vendite il 404.
 func TestDocumentoPDFGuasti(t *testing.T) {
 	senzaArchivio := fmt.Errorf("%w: foto 1: %w", vendite.ErrFotoDocumento, vendite.ErrSenzaArchivio)
 	for nome, v := range map[string]Vendite{"guaste": venditeGuaste{}, "assenti": nil,
@@ -501,14 +502,11 @@ func TestDocumentoPDFGuasti(t *testing.T) {
 		b := nuovoBrowser(t, h)
 		b.entra(emailProva, passwordProva)
 		negato(t, nome, scarica(b, "7", "", "revision_id", "1", "public_token", tokenProva1), msgDocumentoNonDisponibile)
-		atteso := "database guasto"
-		switch nome {
-		case "assenti":
+		atteso := `level=ERROR msg="documento di cortesia non fatto" tipo=`
+		if nome == "assenti" {
 			atteso = "documento di cortesia senza le vendite"
-		case "senza archivio":
-			atteso = "archivio delle foto mancante"
 		}
-		if !strings.Contains(reg.String(), atteso) || strings.Contains(reg.String(), tokenProva1) {
+		if s := reg.String(); !strings.Contains(s, atteso) || strings.Contains(s, "database guasto") || strings.Contains(s, "archivio delle foto") || strings.Contains(s, tokenProva1) {
 			t.Errorf("%s: registro %q", nome, reg.String())
 		}
 	}

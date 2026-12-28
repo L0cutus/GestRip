@@ -148,7 +148,11 @@ func (f *facciaWeb) qrAvanza(w http.ResponseWriter, r *http.Request) {
 		// qr_select con la busta riletta: i pulsanti veri del suo stato di adesso.
 		ora, err := f.buste.RigaPerQR(r.Context(), id)
 		if err != nil {
-			d.Errore = f.rifiutoQR(err)
+			d.Errore = msgQRNonTrovata
+			if !errors.Is(err, buste.ErrBustaNonTrovata) {
+				f.letturaNonRiuscita(r, "busta del pannello QR non riletta", "tipo", err)
+				d.Errore = msgQRNonConsentita
+			}
 			f.mostraQRKO(w, r, "", d)
 			return
 		}

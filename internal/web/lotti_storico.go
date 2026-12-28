@@ -204,7 +204,7 @@ func (f *facciaWeb) preparaReinvio(w http.ResponseWriter, r *http.Request) {
 			f.mostraLottoStorico(w, r, l, m, "", nil)
 			return
 		}
-		f.registro.Error("reinvio non preparato", "errore", err.Error())
+		f.letturaNonRiuscita(r, "reinvio non preparato", "tipo", err)
 		Errore(w, r)
 		return
 	}
