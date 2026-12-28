@@ -271,14 +271,15 @@ func TestEccezioneDelRientro(t *testing.T) {
 
 // Le prove qui sotto vengono dalle mutazioni della 214b.
 
-// La riprova si rifiuta anche con «rientro-in-corso» rimasto per lo stesso aggiornamento, con dove sta il database
-// provato; un rientro di un altro aggiornamento non dà quel rifiuto.
+// La riprova si rifiuta anche con «rientro-in-corso» rimasto per lo stesso aggiornamento, senza dire che è
+// finito; un rientro di un altro aggiornamento non dà quel rifiuto.
 func TestTornaIndietroRiprovaDopoIlRientroInCorso(t *testing.T) {
 	p := nuovaProvaTorna(t)
 	esitoRientro(t, p.fileStato, aggiorna.EsitoRientroInCorso)
 	_, err := p.torna("", false)
-	if err == nil || !strings.Contains(err.Error(), "è già tornato alla versione attuale") ||
-		!strings.Contains(err.Error(), filepath.Join(datiMessiDiProva, scambio.CartellaPrimaProvata)) {
+	if err == nil || !strings.Contains(err.Error(), "si è fermato mentre rimetteva la versione attuale («rientro-in-corso»") ||
+		strings.Contains(err.Error(), "è già tornato") || !strings.Contains(err.Error(), "non si sa quale database è al suo posto") ||
+		!strings.Contains(err.Error(), datiMessiDiProva+".") || strings.Contains(err.Error(), scambio.CartellaPrimaProvata) {
 		t.Fatalf("riprova con «rientro-in-corso»: %v", err)
 	}
 	q := nuovaProvaTorna(t)

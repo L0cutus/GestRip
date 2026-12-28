@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/db"
@@ -303,6 +304,7 @@ func TestPrenotaRitornoPoiNotte(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.aiutante = ritornatoDallAiutante
+	p.orologio.Sposta(time.Hour) // le 23:00 di Roma
 	if out, err := p.notte(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

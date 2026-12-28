@@ -54,7 +54,7 @@ func nuovaProvaNotte(t *testing.T) *provaNotte {
 	p.a.chiavettaNotte = "/mnt/chiavetta-inventata"
 	n := &provaNotte{provaAggiorna: p, file: prenotazione.Percorso(p.dati)}
 	if err := prenotazione.Scrivi(n.file, prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna,
-		Versione: "1.5.0", SHA256: sha, Utente: "titolare@example.com", Quando: oraChiusa.Add(-12 * time.Hour)}); err != nil {
+		Versione: "1.5.0", SHA256: sha, Utente: "titolare@example.com", Quando: oraChiusa.Add(-36 * time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -189,7 +189,8 @@ func TestNotteFallitoPrimaDellaFermata(t *testing.T) {
 }
 
 // Rifiuti passeggeri prima dell'inizio del giornale: niente fatto, uscita 1, la prenotazione resta valida con
-// l'ultimo tentativo e il motivo; la notte dopo si riprova.
+// l'ultimo tentativo e il motivo; la notte dopo si riprova. Il lucchetto dei download occupato è a parte: non scrive
+// niente (TestNotteOccupataNonScrive).
 func TestNotteRifiutiPassaggeri(t *testing.T) {
 	casi := []struct {
 		nome    string
@@ -222,13 +223,6 @@ func TestNotteRifiutiPassaggeri(t *testing.T) {
 			}
 			return func() { _ = l.Rilascia() }
 		}, "operazione"},
-		{"cartella dei download in uso", func(t *testing.T, p *provaNotte) func() {
-			l, err := aggiornamenti.BloccaCartella(cartellaDownload(p.dati))
-			if err != nil {
-				t.Fatal(err)
-			}
-			return func() { _ = l.Close() }
-		}, "in uso"},
 		{"richiesta di scambio già presente", func(t *testing.T, p *provaNotte) func() {
 			if err := os.WriteFile(filepath.Join(p.cartella, scambio.NomeRichiesta), []byte("{}"), 0o600); err != nil {
 				t.Fatal(err)
@@ -625,7 +619,7 @@ func TestNotteAnnullataPrimaDelLucchetto(t *testing.T) {
 	}
 }
 
-// Senza lucchetto (occupato), se serve ha cambiato il file intanto notte non lo riscrive: la prenotazione nuova resta.
+// Senza lucchetto (occupato) notte non scrive: la prenotazione che serve ha cambiato intanto resta com'è.
 func TestNotteNonCopreUnaPrenotazioneNuova(t *testing.T) {
 	p := nuovaProvaNotte(t)
 	l, err := aggiornamenti.BloccaCartella(cartellaDownload(p.dati))
@@ -642,7 +636,7 @@ func TestNotteNonCopreUnaPrenotazioneNuova(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := p.notte(); err == nil || !strings.Contains(err.Error(), "cambiata intanto") {
+	if _, err := p.notte(); err == nil || !strings.Contains(err.Error(), "in uso") {
 		t.Fatalf("%v", err)
 	}
 	if pr, _ := p.leggiPrenotazione(t); pr.Utente != "altro@example.com" || pr.UltimoTentativo != nil {

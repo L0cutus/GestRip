@@ -54,7 +54,7 @@ type provaRitorno struct {
 
 func ritornoPrenotato() prenotazione.Prenotazione {
 	return prenotazione.Prenotazione{Operazione: prenotazione.OperazioneTornaIndietro, Riferimento: idAggiorna,
-		Attuale: "1.5.0", DiPrima: "1.4.0", Utente: "titolare@example.com", Quando: oraChiusa.Add(-12 * time.Hour)}
+		Attuale: "1.5.0", DiPrima: "1.4.0", Utente: "titolare@example.com", Quando: oraChiusa.Add(-36 * time.Hour)}
 }
 
 func nuovaProvaRitorno(t *testing.T) *provaRitorno {
@@ -142,7 +142,8 @@ func TestNotteRitornoRiuscito(t *testing.T) {
 }
 
 // Rifiuti passeggeri prima dell'inizio del giornale: niente toccato, uscita 1, la prenotazione resta valida con
-// l'ultimo tentativo e il motivo in italiano.
+// l'ultimo tentativo e il motivo in italiano. Il lucchetto dei download occupato è a parte: non scrive niente
+// (TestNotteOccupataNonScrive).
 func TestNotteRitornoRifiutiPassaggeri(t *testing.T) {
 	casi := []struct {
 		nome    string
@@ -172,16 +173,6 @@ func TestNotteRitornoRifiutiPassaggeri(t *testing.T) {
 			}
 			return func() { _ = l.Rilascia() }
 		}, "backup"},
-		{"cartella dei download in uso", func(t *testing.T, p *provaRitorno) func() {
-			if err := os.Mkdir(cartellaDownload(p.dati), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			l, err := aggiornamenti.BloccaCartella(cartellaDownload(p.dati))
-			if err != nil {
-				t.Fatal(err)
-			}
-			return func() { _ = l.Close() }
-		}, "in uso"},
 		{"richiesta di scambio già presente", func(t *testing.T, p *provaRitorno) func() {
 			if err := os.WriteFile(filepath.Join(p.cartella, scambio.NomeRichiesta), []byte("{}"), 0o600); err != nil {
 				t.Fatal(err)

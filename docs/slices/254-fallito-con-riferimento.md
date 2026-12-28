@@ -15,7 +15,7 @@ Gli aggiornamenti normali non cambiano.
 In `internal/scambio`: `flusso.go`, `torna_indietro_linux.go`, `sistema_altri.go`; test nuovo `torna_indietro_pulizia_linux_test.go`.
 
 ## Prove e mutazioni
-- Tre guasti per sette stati precedenti, con fsync riuscito o caduto. Gli aggiornamenti normali passano identici anche sul codice di prima.
+- Tre guasti per dieci stati precedenti, con fsync riuscito o caduto. Gli aggiornamenti normali passano identici anche sul codice di prima.
 - Mutazioni dell'implementatore: 16 valide, 16 uccise.
 - Revisione: 1 alta, 2 medie, 2 basse. L'alta (la stessa richiesta ricomparsa potrebbe rimettere il database vecchio) la chiude la 255, pubblicata
   insieme. Corretti i test che riprovavano con lo stesso id e i casi mancanti. In lista, voce 56, l'errore passeggero di lettura dello stato.

@@ -1,0 +1,15 @@
+# Prenotazione fatta a (UTC) | la pagina dice | gestrip notte la fa partire da (UTC). Letta da internal/web e da cmd/gestrip.
+2026-12-15T21:59:59Z | stasera | 2026-12-15T22:00:00Z
+2026-12-15T21:59:59.999999999Z | stasera | 2026-12-15T22:00:00Z
+2026-12-15T22:00:00Z | domani sera | 2026-12-16T22:00:00Z
+2026-12-15T22:00:01Z | domani sera | 2026-12-16T22:00:00Z
+2026-12-15T22:59:59Z | domani sera | 2026-12-16T22:00:00Z
+2026-12-15T23:00:00Z | stasera | 2026-12-16T22:00:00Z
+2026-12-15T23:30:00Z | stasera | 2026-12-16T22:00:00Z
+2026-12-31T22:30:00Z | domani sera | 2027-01-01T22:00:00Z
+2026-10-24T21:30:00Z | domani sera | 2026-10-25T22:00:00Z
+2026-10-25T00:30:00Z | stasera | 2026-10-25T22:00:00Z
+2026-10-25T21:30:00Z | stasera | 2026-10-25T22:00:00Z
+2027-03-27T22:30:00Z | domani sera | 2027-03-28T21:00:00Z
+2027-03-28T20:59:59Z | stasera | 2027-03-28T21:00:00Z
+2027-03-28T21:00:00Z | domani sera | 2027-03-29T21:00:00Z

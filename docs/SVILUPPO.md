@@ -1898,6 +1898,14 @@ Via del coordinatore del 17/11, tutto approvato:
   rifiuti restano solo nel registro attività. Nel registro mai testo dettato, trascritto, risposta dell'AI o testo dell'errore.
 - **D-257 (slice 262, 28/12/2026).** `THIRD_PARTY_NOTICES` riporta anche il PATENTS di libwebp 1.6.0, copiato dal repo ufficiale e controllato con
   l'impronta. Le licenze che accompagnano llama.cpp si decidono con la 231: il file non promette più una cartella `licenses/` che oggi non c'è.
+- **D-260 (voce 56, slice 264, 28/12/2026).** La prenotazione della notte, di un aggiornamento o di un ritorno, parte dalla prima volta che a Roma sono
+  le 23:00 dopo che è stata fatta; fatta alle 23:00 o dopo parte la sera dopo, come dice la pagina. Prima `gestrip notte` esce con 0 e non scrive
+  niente, anche lanciato a mano. Se risulta fatta più di un giorno dopo adesso decade, con il
+  motivo nella pagina. Rifatta mentre `gestrip notte` parte (byte diversi sotto il lucchetto): in quel giro niente, vale dal giro dopo.
+- **D-259 (voce 56, slice 264, 28/12/2026).** Senza il lucchetto della cartella dei download `gestrip notte` non scrive mai una prenotazione
+  attiva, né dell'aggiornamento né del ritorno: chi ha il lucchetto può toglierla in quel momento, e riscriverla la farebbe ripartire la notte
+  dopo. Un file sparito in una lettura è «nessuna prenotazione». Con la cartella dei download non vera (un collegamento) decade anche il ritorno,
+  con il motivo nella pagina: non passa da sola; gli errori di disco o permessi sì. Prezzo: a lucchetto occupato il motivo è solo nel giornale di systemd.
 - **D-251 (voce 56, slice 254, 28/12/2026).** Solo torna-indietro, nell'aiutante: se la pulizia delle temporanee non riesce si legge `current` e si
   controlla il riferimento prima di scrivere «fallito», che così si può riprovare. Con `current` illeggibile il «fallito» resta senza
   riferimento. Dopo «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente, anche senza `current` (D-225).
@@ -8115,7 +8123,9 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
 - **`gestrip notte`**, senza argomenti (uno qualsiasi: uscita 2), percorsi fissi come `aggiorna`, root rifiutato:
   1. prenotazione assente: «Nessuna operazione prenotata per stanotte» (dalla 215b; prima «Nessun aggiornamento prenotato»), uscita 0, **niente scritto** (nemmeno
      cartelle); decaduta: uscita 0 senza scrivere; illeggibile: uscita 1 senza toccarla;
-  2. lucchetto dei download (occupato: rifiuto passeggero) e **rilettura** della prenotazione sotto il lucchetto;
+     fatta dopo le ultime 23:00: «parte dal <data> 23:00», uscita 0 senza scrivere (264, D-260);
+     cambiata fra le due letture del file, o prima del lucchetto: uscita 1 senza toccarla (264);
+  2. lucchetto dei download (occupato: rifiuto passeggero, senza scrivere niente dalla 264) e **rilettura** della prenotazione sotto il lucchetto;
   3. il pacchetto `<download>/<versione>` c'è (cartella vera) e l'impronta del manifest è quella prenotata;
   4. il giro di `gestrip aggiorna` nello stesso processo (`ambienteAggiorna.esegui` su una copia dell'ambiente: stessa
      finestra D-215 con `MargineApertura`, stessa verifica e ammissione, backup verificato sulla chiavetta, giornale,
@@ -8123,7 +8133,7 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
      `downloadBloccato`, `dopoInizia` (chiamata subito dopo `giornale.IniziaConId`, prima del backup) e
      `tettoPrimaDellaRichiesta`.
 - **Destino della prenotazione:**
-  - **rifiuto passeggero prima dell'inizio del giornale** (lucchetto dei backup, del giornale o dei download occupato,
+  - **rifiuto passeggero prima dell'inizio del giornale** (lucchetto dei backup o del giornale occupato,
     negozio aperto o che apre fra poco, chiavetta non configurata o non utilizzabile, `backup_chiavetta` diversa dalla
     chiavetta che l'unità rende scrivibile (`chiavettaDellUnità`, `/media/gestrip-backup`: «la chiavetta dei backup è
     configurata in <x>, ma l'aggiornamento notturno può scrivere solo in /media/gestrip-backup: chiama il tecnico»),
@@ -8152,9 +8162,11 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
     l'aggiornamento fallisce: l'esito sta nel giornale e in `stato.json` come per `aggiorna`. Se non si riesce a
     toglierla, il giornale si chiude subito «fallita con ritorno pulito» senza backup né richiesta (meglio rifarla la
     notte dopo che rischiare un secondo aggiornamento non voluto).
-  - Le scritture fatte **senza** il lucchetto dei download (cartella occupata o assente) avvengono solo se il file ha
-    ancora i byte letti all'inizio: una prenotazione appena cambiata dal titolare non si copre con quella vecchia
-    (finestra di microsecondi accettata: al peggio si perde un motivo, mai un aggiornamento in più).
+  - **Senza il lucchetto dei download** (slice 264, D-259) `gestrip notte` non scrive mai una prenotazione attiva: se è
+    occupato o non si prende, il motivo sta solo nel giornale di systemd, la prenotazione resta com'è e la pagina non
+    mostra quel tentativo. Un file sparito in una qualunque lettura è «nessuna prenotazione» e non si riscrive mai.
+    Senza lucchetto si scrive solo «decaduta», dove la cartella non c'è o non è vera: non fa partire niente; al peggio
+    copre una prenotazione rifatta in quell'istante, che va fatta di nuovo.
 - **Tetto prima della richiesta** (`tettoPrimaDellaRichiestaNotte`, 3 ore): dall'avvio di `esegui` alla richiesta di
   scambio. Passato il tetto il backup si ferma (contesto con causa), il giornale si chiude «fallita con ritorno pulito»
   e la richiesta non si scrive, con il testo del tetto nel giornale («passato il tempo massimo prima della richiesta
@@ -8260,7 +8272,7 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   semplice, «riprova»); poi file e audit nella stessa
   transazione della 213b. **Limite:** il lucchetto della cartella dei download resta preso per tutta la prenotazione
   (fino a 5 s di conteggi più 5 s di marcatore): se il POST coincide con le 23:00, `gestrip notte` trova il lucchetto
-  occupato e rimanda di un giorno (la prenotazione resta, con il motivo). Il file:
+  occupato e rimanda di un giorno (la prenotazione resta; dalla 264 il motivo sta solo nel giornale di systemd). Il file:
 
   ```
   {"formato":1,"operazione":"torna-indietro","riferimento":"<id di 32 cifre>","attuale":"1.5.0","di_prima":"1.4.0",
@@ -8284,8 +8296,9 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   prenotazione **decaduta** dell'altra operazione si sostituisce. `Annulla` toglie solo la propria operazione
   (`ErrAltraOperazione` se no), anche decaduta.
 - **`gestrip notte`** (`notteRitorno`), se l'operazione è `torna-indietro`:
-  1. lucchetto della cartella dei download (creata se non c'è) per tutto il giro; occupato: rifiuto passeggero;
-     rilettura sotto il lucchetto (diventata l'altra operazione in quell'istante: niente stanotte, non la tocca);
+  1. lucchetto della cartella dei download (creata se non c'è) per tutto il giro; occupato: rifiuto passeggero, senza
+     scrivere niente (264); non vera (un collegamento): decade (264);
+     rilettura sotto il lucchetto (cambiata in quell'istante, anche solo rifatta: niente stanotte, non la tocca, 264);
   2. giornale fermo → decade; `aggiornamentoDaDisfare` con un rifiuto strutturale (una `*decadenza`) o diverso da
      quello prenotato (id, attuale, di prima) → decade; con una lettura non riuscita per permessi o I/O → rimanda;
   3. chiavetta dell'unità (`chiavettaDellaNotte`, la stessa della 213b);
@@ -8298,7 +8311,7 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
 - **Destino** (come la 213b), deciso con errori tipizzati e non dal testo: `aggiornamentoDaDisfare` e i suoi controlli
   danno una `*decadenza` per i rifiuti strutturali e un errore semplice per le letture che possono andare a posto da
   sole (`passeggero`: `fs.ErrPermission` o `EIO`; `rifiutoDi`). **Resta** con `ultimo_tentativo` e il motivo in
-  italiano: negozio aperto o che apre fra poco, chiavetta, lucchetti, richiesta presente, `versione` della versione di
+  italiano: negozio aperto o che apre fra poco, chiavetta, lucchetti dei backup e del giornale, richiesta presente, `versione` della versione di
   prima che non si lancia o scade, `stato.json` o storico del giornale che non si leggono per permessi o I/O (lo
   storico ora avvolge l'errore con `%w`), `Lstat`/`OpenFile` della copia di prima, della sua cartella o della release
   con `EACCES`/`EIO` («… adesso non si legge»). **Decade:** riferimento o versione di prima cambiati (un aggiornamento
@@ -8320,8 +8333,8 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
   Uscita: «Ritorno prenotato non partito stanotte…» / «La prenotazione del ritorno è decaduta…».
 - **Se la prenotazione non si toglie** (`togliPrenotazione` in `dopoInizia` non riesce), per tutte e due le
   operazioni: il giornale appena iniziato si chiude «fallita con ritorno pulito» («prenotazione notturna non tolta,
-  niente aggiornato» o «… niente cambiato»), niente è cambiato, e la prenotazione resta valida. La notte
-  dopo si riprova: per l'aggiornamento come una prenotazione nuova, per il ritorno con il percorso «riprova» della 214 (un torna-indietro «fallita con
+  niente aggiornato» o «… niente cambiato»), niente è cambiato, e la prenotazione resta valida (se il
+  file è già tolto e cade solo l'fsync della cartella, può non esserci più: va rifatta). La notte dopo si riprova: per l'aggiornamento come una prenotazione nuova, per il ritorno con il percorso «riprova» della 214 (un torna-indietro «fallita con
   ritorno pulito» dietro l'aggiornamento da disfare).
 - **TimeoutStartSec** resta `300min`: ora `tempoMassimoNotte = max(tempoMassimoAggiornaNotte,
   tempoMassimoRitornoNotte)`, ciascuno tetto + `tempoAttesaEsito` + margine (oggi uguali); il marcatore (5 s) sta nel

@@ -374,6 +374,13 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 	u := s.UltimoScambio
 	if presente && u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoRientrato || u.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più e la versione di prima non ha risposto.
+		if u.Esito == aggiorna.EsitoRientroInCorso {
+			// Scritto prima di rimettere i dati: fermo lì, non si sa quale database è al suo posto (slice 254).
+			return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre rimetteva la "+
+				"versione attuale («%s»: la versione %s non rispondeva): non si sa quale database è al suo posto, i dati messi da "+
+				"parte erano in %s. Il torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r),
+				visibile(u.Esito), visibile(r.Da), visibile(u.DatiNuovi))}
+		}
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s è già tornato alla versione attuale "+
 			"(«%s»: la versione %s non rispondeva; il database provato da lei è in %s): il torna-indietro non si riprova, "+
 			"serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(r.Da),

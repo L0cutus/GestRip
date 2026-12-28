@@ -144,6 +144,10 @@ func TestRichiestaNonRipetutaSiEsegue(t *testing.T) {
 				!strings.Contains(err.Error(), "file di stato dell'aggiornamento illeggibile") {
 				t.Fatalf("%v %v", err, p.chiamate)
 			}
+			// L'aggiornamento va avanti fino a installare la versione; il torna-indietro senza stato si rifiuta.
+			if c.riferimento == "" && !slices.Equal(p.chiamate[:min(2, len(p.chiamate))], []string{"verifica", "copia"}) {
+				t.Fatalf("aggiornamento rifiutato prima di cominciare: %v", p.chiamate)
+			}
 		})
 	}
 	t.Run("aggiornamento/stato assente", func(t *testing.T) {

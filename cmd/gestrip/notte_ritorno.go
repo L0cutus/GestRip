@@ -7,6 +7,7 @@ package main
 // docs/SVILUPPO.md, «Torna indietro stanotte (slice 215b, D-231)».
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -47,19 +48,26 @@ func finestraDelRitornoPrenotato(adesso time.Time, r aggiorna.Regola) aggiorna.F
 	return aggiorna.FinestraDiScambio(adesso, r, aggiorna.MargineApertura)
 }
 
+// errCartellaNonVera: al posto della cartella dei download c'è altro (un collegamento, un file). Non passa da sola, e il
+// ritorno prenotato decade; gli altri errori del lucchetto (disco, permessi) possono passare.
+var errCartellaNonVera = errors.New("la cartella dei download degli aggiornamenti non è una cartella vera (forse un " +
+	"collegamento): chiama il tecnico")
+
+// lstatDownload è il controllo della cartella dei download (un aggancio per i test).
+var lstatDownload = os.Lstat
+
 // bloccaDownloadCreando prende il lucchetto della cartella dei download (lo stesso della 213b: serve lo prende per
 // prenotare e annullare, notte per tutto il giro), creandola 0700 se non c'è: l'aggiornamento da disfare può non
-// essere venuto da lì. Una cartella che non è vera (un collegamento) è un errore; occupata: prenotazione.ErrInUso.
+// essere venuto da lì. Una cartella che non è vera è errCartellaNonVera; occupata: prenotazione.ErrInUso.
 func bloccaDownloadCreando(dati string) (*os.File, error) {
 	dl := cartellaDownload(dati)
 	if err := os.Mkdir(dl, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return nil, fmt.Errorf("cartella dei download degli aggiornamenti: %w", err)
 	}
-	if fi, err := os.Lstat(dl); err != nil {
+	if fi, err := lstatDownload(dl); err != nil {
 		return nil, fmt.Errorf("cartella dei download degli aggiornamenti: %w", err)
 	} else if !fi.IsDir() {
-		return nil, errors.New("la cartella dei download degli aggiornamenti non è una cartella vera (forse un " +
-			"collegamento): chiama il tecnico")
+		return nil, errCartellaNonVera
 	}
 	l, err := aggiornamenti.BloccaCartella(dl)
 	if errors.Is(err, aggiornamenti.ErrOccupata) {
@@ -132,10 +140,11 @@ func (a *ambienteAggiorna) ambienteDelRitornoNotte(file string, p prenotazione.P
 	return b
 }
 
-// notteRitorno è gestrip notte con il ritorno prenotato (p, letto da notte con i suoi byte letti). Ordine:
+// notteRitorno è gestrip notte con il ritorno prenotato (p, letto da notte con i suoi byte letti; adesso è l'ora dell'inizio di notte). Ordine:
 //
-//  1. lucchetto della cartella dei download (creata se non c'è), tenuto fino alla fine; occupato: rifiuto passeggero;
-//     sotto il lucchetto la prenotazione si rilegge;
+//  1. lucchetto della cartella dei download (creata se non c'è), tenuto fino alla fine; occupato o non preso per un
+//     errore di disco o permessi: rifiuto passeggero senza scrivere niente (rimandaSenzaLucchetto); una cartella che
+//     non è vera: la prenotazione decade (vedi decadi); sotto il lucchetto la prenotazione si rilegge, e se è cambiata stanotte niente;
 //  2. giornale fermo, o aggiornamento da disfare (aggiornamentoDaDisfare) che non c'è più o non è quello prenotato:
 //     la prenotazione decade; una lettura non riuscita per permessi o I/O la rimanda;
 //  3. la chiavetta dell'unità (come per l'aggiornamento);
@@ -143,31 +152,37 @@ func (a *ambienteAggiorna) ambienteDelRitornoNotte(file string, p prenotazione.P
 //     della regola del ritorno prenotato, sotto i lucchetti il ricontrollo del ritorno e del marcatore della versione
 //     di prima (controlloDelRitorno) e la prenotazione tolta appena il giornale è iniziato.
 //
-// Destino: rifiuto prima dell'inizio del giornale → resta con l'ultimo tentativo; una *decadenza (aggiornamento da
-// disfare cambiato o sparito, copia di prima sparita o in WAL, versione di prima tolta o senza marcatore) o il giornale
-// fermo → decade; dopo l'inizio del giornale non c'è più, e l'esito è nel giornale. Codici d'uscita di torna-indietro.
-func (a *ambienteAggiorna) notteRitorno(ctx context.Context, out io.Writer, file string, letti []byte, p prenotazione.Prenotazione) error {
+// Destino: rifiuto con il lucchetto preso e prima dell'inizio del giornale → resta con l'ultimo tentativo; una
+// *decadenza (aggiornamento da disfare cambiato o sparito, copia di prima sparita o in WAL, versione di prima tolta o
+// senza marcatore) o il giornale fermo → decade; dopo l'inizio del giornale non c'è più, e l'esito è nel giornale.
+// Codici d'uscita di torna-indietro.
+func (a *ambienteAggiorna) notteRitorno(ctx context.Context, out io.Writer, file string, letti []byte, p prenotazione.Prenotazione, adesso time.Time) error {
 	dati := filepath.Dir(a.db)
 	if primaDelLucchettoNotte != nil {
 		primaDelLucchettoNotte()
 	}
 	ld, err := bloccaDownloadCreando(dati)
 	if errors.Is(err, prenotazione.ErrInUso) {
-		return a.rimanda(out, file, letti, p, errors.New("la cartella dei download degli aggiornamenti era in uso (un "+
+		return a.rimandaSenzaLucchetto(out, p, errors.New("la cartella dei download degli aggiornamenti era in uso (un "+
 			"controllo degli aggiornamenti o un'altra operazione)"))
 	}
+	if errors.Is(err, errCartellaNonVera) {
+		return a.decadi(out, file, letti, p, err.Error())
+	}
 	if err != nil {
-		return a.rimanda(out, file, letti, p, err)
+		return a.rimandaSenzaLucchetto(out, p, err)
 	}
 	defer func() { _ = ld.Close() }() // solo il lucchetto: tenuto fino all'esito
-	q, letti, err := leggiPrenotazioneNotte(file)
+	q, dopo, err := leggiPrenotazioneNotte(file)
 	if err != nil || !q.presente || !q.Attiva() {
 		return q.niente(out, err)
 	}
-	if q.Operazione != prenotazione.OperazioneTornaIndietro {
+	if !bytes.Equal(letti, dopo) {
 		return errCambiataAdesso
 	}
-	p = q.Prenotazione
+	if dataSballata(p, adesso) {
+		return a.decadi(out, file, letti, p, motivoDataSballata)
+	}
 	if s := giornale.Leggi(dati).Stato; s.Fermo() {
 		return a.giornaleFermo(out, file, letti, p, s)
 	}

@@ -185,6 +185,7 @@ func TestPrenotaPoiNotte(t *testing.T) {
 		pa.scambia(t, "1.5.0")
 		registraEsito(t, pa.fileStato, aggiorna.EsitoRiuscito, idAggiorna, "riuscito")
 	}
+	p.orologio.Sposta(time.Hour) // le 23:00 di Roma
 	if out, err := p.notte(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
