@@ -409,6 +409,36 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 	return n.registra(ctx, riga, eg, err)
 }
 
+// Per i dischi nello storico del backup e delle prove va solo il motivo per il titolare.
+func erroreStorico(err error) string {
+	var testo string
+	switch {
+	case dischiRifiutati(err):
+		testo = testoChiavetta(err)
+	case err != nil:
+		testo = strings.TrimSpace(err.Error())
+	}
+	if testo == "" {
+		return "errore senza testo"
+	}
+	if len(testo) > maxErroreEsecuzione {
+		testo = strings.ToValidUTF8(testo[:maxErroreEsecuzione], "")
+	}
+	return testo
+}
+
+// Al tecnico servono anche i numeri, la causa e gli eventuali errori uniti al
+// rifiuto, in particolare quello della verifica dell'archivio alla conferma.
+func (n *Notturno) logRifiutoDisco(err error, operazione, avvio, esito string) bool {
+	var r *rifiutoDisco
+	if !errors.As(err, &r) {
+		return false
+	}
+	n.log.Warn(operazione+": controllo dei dischi fallito", "avvio", avvio, "esito", esito,
+		"chiavetta", r.chiavetta, "dati", r.dati, "causa", r.causa, "errore", err)
+	return true
+}
+
 // registra scrive la riga dello storico con l'esito del giro: ok, avviso (riuscito con un errore dopo) o
 // fallito. La riga si scrive anche se lo stop è arrivato intanto: quello che il backup ha fatto resta scritto.
 func (n *Notturno) registra(ctx context.Context, riga Esecuzione, eg EsitoGiro, errGiro error) (Esecuzione, bool, error) {
@@ -422,22 +452,14 @@ func (n *Notturno) registra(ctx context.Context, riga Esecuzione, eg EsitoGiro, 
 	default:
 		riga.Esito = EsitoFallito
 	}
-	if riga.Esito != EsitoOK {
-		riga.Errore = "errore senza testo"
-		if errGiro != nil && strings.TrimSpace(errGiro.Error()) != "" {
-			riga.Errore = strings.TrimSpace(errGiro.Error())
-		}
-		if len(riga.Errore) > maxErroreEsecuzione {
-			riga.Errore = strings.ToValidUTF8(riga.Errore[:maxErroreEsecuzione], "")
-		}
-	}
-	// Nel registro del server esito e tipo; il motivo intero è nello storico (percorsi della chiavetta, mai dati
-	// dei clienti, ma più lungo di una riga).
 	if riga.Esito == EsitoOK {
 		n.log.Info("backup riuscito", "avvio", riga.Avvio)
 	} else {
-		n.log.Warn("backup non riuscito o con un avviso: il motivo è nello storico dei backup", "avvio", riga.Avvio,
-			"esito", riga.Esito, "tipo", fmt.Sprintf("%T", errGiro))
+		riga.Errore = erroreStorico(errGiro)
+		if !n.logRifiutoDisco(errGiro, "backup", riga.Avvio, riga.Esito) {
+			n.log.Warn("backup non riuscito o con un avviso: il motivo è nello storico dei backup", "avvio", riga.Avvio,
+				"esito", riga.Esito, "tipo", fmt.Sprintf("%T", errGiro))
+		}
 	}
 	var archivio any
 	if riga.Archivio != "" {

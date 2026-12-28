@@ -1888,6 +1888,10 @@ Via del coordinatore del 17/11, tutto approvato:
   la ricerca con il QR: annullate dal browser, nessuna riga ERROR. Un guasto o una scadenza sono sempre ERROR, anche uniti all'annullamento,
   con tipo e codici e mai il testo dell'errore. Vale anche per le letture che scrivono la loro riga d'audit e per la pagina pubblica del
   lotto, che può chiuderlo: annullate a metà, la transazione torna indietro. Le risposte non cambiano.
+- **D-252 (voce 9a, slice 256, 28/12/2026).** La chiavetta dei backup e i dati devono stare su dischi fisici noti e tutti diversi. Il programma
+  risale in `/sys` da partizioni, LVM, LUKS, RAID e btrfs; un disco in comune, o un disco che non si riesce a trovare, è un rifiuto che dice
+  quale lato e perché. Loop, zram e FUSE sono rifiutati, tranne `fuseblk` (NTFS) quando il numero del dispositivo porta a un disco vero.
+  NVMe in multipath solo se via PCIe. Un secondo disco interno passa. `-cartella` e la regola della cifratura non cambiano.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

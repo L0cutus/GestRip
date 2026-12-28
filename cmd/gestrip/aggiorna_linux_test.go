@@ -1275,3 +1275,25 @@ func TestAggiornaRitornoInCorsoRimasto(t *testing.T) {
 		t.Fatalf("giornale %v", let.Stato)
 	}
 }
+
+func TestAggiornaETornaIndietroRifiutoChiavetta(t *testing.T) {
+	for _, motivo := range []error{backup.ErrStessoDisco, backup.ErrNonChiavetta, backup.ErrDiscoNonIdentificato} {
+		for _, ritorno := range []bool{false, true} {
+			controlla := func(string, string) error { return motivo }
+			var err error
+			if ritorno {
+				p := nuovaProvaTorna(t)
+				p.a.controllaChiavetta = controlla
+				_, err = p.torna("TORNA-INDIETRO", true)
+			} else {
+				p := nuovaProvaAggiorna(t)
+				p.a.controllaChiavetta = controlla
+				_, err = p.esegui()
+			}
+			if !errors.Is(err, motivo) || strings.Contains(err.Error(), "..") || strings.Contains(err.Error(), "\n") ||
+				!strings.Contains(err.Error(), "Non ho toccato niente") {
+				t.Errorf("ritorno %t, motivo %v: %v", ritorno, motivo, err)
+			}
+		}
+	}
+}

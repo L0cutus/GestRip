@@ -10,14 +10,13 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/L0cutus/gestrip/internal/disco"
 )
 
 // prefissoLUKS comincia l'uuid device-mapper di un volume aperto da cryptsetup con LUKS
 // (CRYPT-LUKS2-…, o CRYPT-LUKS1-…). dm-crypt senza LUKS (CRYPT-PLAIN-…) non basta.
 const prefissoLUKS = "CRYPT-LUKS"
-
-// livelliMassimi limita la discesa in slaves/ (LVM su RAID su LUKS…): oltre è un giro tondo.
-const livelliMassimi = 16
 
 // OpzioneSenzaVolumeCifrato è l'opzione di «gestrip serve» che salta il controllo, solo per lo
 // sviluppo e il banco. Il rifiuto non la nomina: sull'apparecchio nessuno deve leggere come si
@@ -204,7 +203,7 @@ func dispositiviDi(radice string, m montaggio) ([]string, error) {
 	if m.tipo != "btrfs" || !strings.HasPrefix(m.sorgente, "/dev/") {
 		return nil, errors.New("non è un disco")
 	}
-	nome, err := nomeDellaSorgente(radice, m.sorgente)
+	nome, err := disco.NomeDellaSorgente(radice, m.sorgente, cercaMapper)
 	if err != nil {
 		return nil, err
 	}
@@ -228,42 +227,19 @@ func dispositiviDi(radice string, m montaggio) ([]string, error) {
 	return nil, fmt.Errorf("i dischi del btrfs su %s non si trovano in /sys/fs/btrfs", nome)
 }
 
-// nomeDellaSorgente dà il nome del kernel (dm-0, nvme1n1p2…) della sorgente in /dev di un
-// montaggio. I link sotto /dev (/dev/disk/by-uuid/…, /dev/mapper/…) si risolvono; se non ci sono,
-// /dev/mapper/NOME si cerca dal dm/name.
-func nomeDellaSorgente(radice, sorgente string) (string, error) {
-	radiceReale, err := filepath.EvalSymlinks(radice)
+// cercaMapper prende il primo dispositivo con quel nome, come prima della slice 256.
+func cercaMapper(classe, nome string) (string, error) {
+	voci, err := os.ReadDir(classe)
 	if err != nil {
-		return "", err
+		return "", errors.New("/sys/class/block non si legge")
 	}
-	devReale := filepath.Join(radiceReale, "dev")
-	if r, err := filepath.EvalSymlinks(filepath.Join(radiceReale, sorgente)); err == nil {
-		if rel, err := filepath.Rel(devReale, r); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
-			sorgente = "/dev/" + rel
+	for _, v := range voci {
+		b, err := os.ReadFile(filepath.Join(classe, v.Name(), "dm/name"))
+		if err == nil && strings.TrimSpace(string(b)) == nome {
+			return v.Name(), nil
 		}
 	}
-	classe := filepath.Join(radice, "sys/class/block")
-	if nome, ok := strings.CutPrefix(sorgente, "/dev/mapper/"); ok && !strings.Contains(nome, "/") {
-		voci, err := os.ReadDir(classe)
-		if err != nil {
-			return "", errors.New("/sys/class/block non si legge")
-		}
-		for _, v := range voci {
-			b, err := os.ReadFile(filepath.Join(classe, v.Name(), "dm/name"))
-			if err == nil && strings.TrimSpace(string(b)) == nome {
-				return v.Name(), nil
-			}
-		}
-		return "", errors.New("dispositivo assente in /sys/class/block")
-	}
-	nome := strings.TrimPrefix(sorgente, "/dev/")
-	if strings.Contains(nome, "/") || nome == "" || nome == "." || nome == ".." {
-		return "", errors.New("sorgente non riconosciuta")
-	}
-	if _, err := os.Stat(filepath.Join(classe, nome)); err != nil {
-		return "", errors.New("dispositivo assente in /sys/class/block")
-	}
-	return nome, nil
+	return "", errors.New("dispositivo assente in /sys/class/block")
 }
 
 // cifrato dice perché il dispositivo in /sys d non è cifrato, o "" se lo è: è un device-mapper
@@ -274,22 +250,22 @@ func cifrato(d string, livello int) string {
 	if err == nil {
 		nome = filepath.Base(reale)
 	}
-	if livello > livelliMassimi {
+	if livello > disco.LivelliMassimi {
 		return "troppi livelli di dispositivi sotto " + nome
 	}
 	if b, err := os.ReadFile(filepath.Join(d, "dm/uuid")); err == nil && strings.HasPrefix(strings.TrimSpace(string(b)), prefissoLUKS) {
 		return ""
 	}
 	// Una partizione sta nella cartella del suo disco: vale quello che c'è sotto il disco.
-	if _, e := os.Stat(filepath.Join(d, "partition")); e == nil && err == nil {
-		return cifrato(filepath.Dir(reale), livello+1)
+	if padre, _ := disco.PadrePartizione(d, reale); padre != "" && err == nil {
+		return cifrato(padre, livello+1)
 	}
-	sotto, err := os.ReadDir(filepath.Join(d, "slaves"))
+	sotto, err := disco.Sottostanti(d)
 	if err != nil || len(sotto) == 0 {
 		return nome + " non è cifrato"
 	}
 	for _, s := range sotto {
-		if motivo := cifrato(filepath.Join(d, "slaves", s.Name()), livello+1); motivo != "" {
+		if motivo := cifrato(s, livello+1); motivo != "" {
 			return motivo
 		}
 	}

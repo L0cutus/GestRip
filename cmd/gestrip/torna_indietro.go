@@ -134,7 +134,7 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 			"PC): prima di tornare indietro serve un backup verificato sulla chiavetta. Non ho toccato niente")
 	}
 	if err := a.controllaChiavetta(conf.ChiavettaBackup, dati); err != nil {
-		return fmt.Errorf("la chiavetta dei backup non si può usare: %w. Non ho toccato niente", err)
+		return chiavettaInutilizzabile(err)
 	}
 	if err := databaseEsistente(a.db); err != nil {
 		return err

@@ -383,7 +383,7 @@ func TestGiroCompletoSullaChiavetta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.sis.dev[dati] = 1
+	s.sis.dev[dati] = devDati
 	o := clock.NuovoFinto(alle(2026, 11, 16, 2, 30))
 	p.s.Orologio = o
 	ctx := context.Background()

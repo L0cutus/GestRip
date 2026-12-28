@@ -198,6 +198,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    invece di svuotare il registro, declassare le righe a una destinazione che non sblocca, così la rotazione le
    conosce ancora (è il Dubbio 1 della 123; resta la regola «solo archivi con una riga del registro»). Dettagli in
    `docs/slices/123-chiavetta-rotazione.md`, «Revisione».
+   **Chiuso il punto (a)** (D-252, slice 256, 28/12/2026). **Restano in lista:** due namespace dello stesso NVMe passano come dischi diversi;
+   bcache, md con nome e btrfs con sorgente `/dev/root` sono rifiutati; i backup «ok» già registrati da una partizione dello stesso disco
+   restano validi; il manuale deve dire che un secondo disco interno protegge dal guasto ma non dal furto.
 10. **Backup: difetti BASSI della 124 (revisione Opus, 25/11/2026), per la 126.** (a) Spostare `backup.ora` a
    un'ora più presto durante il giorno (per esempio alle 15:00 da 02:30 a 11:00) fa partire subito il backup del
    turno di oggi, in orario di negozio: il turno nuovo risulta da fare. La pagina che scrive l'ora dovrà dirlo o

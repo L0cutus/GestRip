@@ -142,6 +142,13 @@ func (g Giro) Esegui(ctx context.Context) (e EsitoGiro, err error) {
 	// «chiavetta» solo se la chiavetta ha passato i controlli all'inizio e li ripassa adesso, con l'archivio
 	// dentro (dalla 122 una riga 'ok' sulla chiavetta sblocca le cancellazioni dopo un import).
 	destinazione, errConferma := dest.DestinazioneDaRegistrare(r.File)
+	// D-252: se alla conferma non si possono garantire dischi separati, non si registra
+	// neanche come «cartella», nemmeno se nel frattempo è fallita anche la verifica.
+	if dischiRifiutati(errConferma) {
+		errOut := g.dire("BACKUP NON RIUSCITO: %s\nL'archivio resta in %s, ma non conta come backup.\n",
+			testoChiavetta(errConferma), r.File)
+		return e, errors.Join(errConferma, err, errOut)
+	}
 	if err != nil {
 		// Anche la verifica fallita va nel registro (slice 122): non sblocca niente, la vede la pagina (126).
 		errReg := g.registra(ctx, r, v, err, destinazione)

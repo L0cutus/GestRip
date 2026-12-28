@@ -37,7 +37,7 @@ func nuovaProvaNotturno(t *testing.T, adesso time.Time) *provaNotturno {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.sis.dev[dati], s.sis.dev[p.dir] = 1, 1
+	s.sis.dev[dati], s.sis.dev[p.dir] = devDati, devDati
 	o := clock.NuovoFinto(adesso)
 	p.s.Orologio = o
 	return &provaNotturno{p: p, s: s, o: o, n: NuovoNotturno(p.s.DB, p.s.Archivio, s.chiavetta, o)}

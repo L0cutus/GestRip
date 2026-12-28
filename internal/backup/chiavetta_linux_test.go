@@ -21,6 +21,7 @@ import (
 // sistemaFinto dà a ogni percorso il dispositivo di dev (gli altri: errore), la tabella dei montaggi info e
 // l'esito di scrivibile.
 type sistemaFinto struct {
+	albero        *alberoDischi
 	dev           map[string]uint64
 	devAperta     map[string]uint64 // fstat di una cartella aperta, se diverso dallo stat del percorso
 	info          string
@@ -40,8 +41,14 @@ func (s *sistemaFinto) identitaAperta(f *os.File) (identitaFile, error) {
 	}
 	return s.identita(f.Name())
 }
+func (s *sistemaFinto) radice() string            { return s.albero.radice }
 func (s *sistemaFinto) montaggi() ([]byte, error) { return []byte(s.info), nil }
 func (s *sistemaFinto) scrivibile(string) error   { return s.errScrivibile }
+
+var (
+	devDati      = unix.Mkdev(259, 2)
+	devChiavetta = unix.Mkdev(8, 17)
+)
 
 // scena è una chiavetta finta: dati, la cartella sopra la chiavetta e la chiavetta, con un sistema che la
 // dice montata da /dev/sdb1 (exfat) e i dati sul disco interno.
@@ -73,8 +80,9 @@ func nuovaScena(t *testing.T, nome string) *scena {
 		t.Fatal(err)
 	}
 	s := &scena{dati: dati, sopra: sopra, chiavetta: ch, sis: &sistemaFinto{
-		dev:  map[string]uint64{dati: 1, sopra: 1, ch: 7},
-		info: rigaRadice() + rigaChiavetta(ch),
+		albero: nuoviDischi(t),
+		dev:    map[string]uint64{dati: devDati, sopra: devDati, ch: devChiavetta},
+		info:   rigaRadice() + rigaChiavetta(ch),
 	}}
 	vecchio := sistemaMontaggi
 	sistemaMontaggi = s.sis
@@ -92,10 +100,10 @@ func TestControllaChiavetta(t *testing.T) {
 		err    error
 	}{
 		{"buona", func(*scena) {}, nil},
-		{"non un punto di montaggio (stesso dispositivo della cartella sopra)", func(s *scena) { s.sis.dev[s.chiavetta] = 1; s.sis.dev[s.dati] = 3 }, ErrNonMontata},
+		{"non un punto di montaggio (stesso dispositivo della cartella sopra)", func(s *scena) { s.sis.dev[s.chiavetta] = devDati; s.sis.dev[s.dati] = 3 }, ErrNonMontata},
 		{"dispositivo diverso ma non nella tabella", func(s *scena) { s.sis.info = rigaRadice() }, ErrNonMontata},
 		{"tabella con un'altra cartella", func(s *scena) { s.sis.info = rigaRadice() + rigaChiavetta(s.chiavetta+"x") }, ErrNonMontata},
-		{"stesso dispositivo dei dati", func(s *scena) { s.sis.dev[s.dati] = 7 }, ErrStessoDisco},
+		{"stesso dispositivo dei dati", func(s *scena) { s.sis.dev[s.dati] = devChiavetta }, ErrStessoDisco},
 		{"bind mount del disco dei dati", func(s *scena) {
 			s.sis.info = rigaRadice() + "40 22 259:2 /home/x " + s.chiavetta + " rw shared:2 - ext4 /dev/nvme0n1p2 rw\n"
 		}, ErrStessoDisco},
@@ -130,7 +138,7 @@ func TestControllaChiavetta(t *testing.T) {
 			k, err := controllaChiavetta(s.sis, s.chiavetta, s.dati)
 			switch {
 			case c.nome == "buona":
-				if err != nil || k.Cartella != s.chiavetta || k.TipoFS != "exfat" || k.Sorgente != "/dev/sdb1" || k.dev != 7 {
+				if err != nil || k.Cartella != s.chiavetta || k.TipoFS != "exfat" || k.Sorgente != "/dev/sdb1" || k.dev != devChiavetta {
 					t.Fatalf("%+v %v", k, err)
 				}
 			case c.err == nil:
@@ -237,7 +245,7 @@ func TestDestinazioneDaRegistrare(t *testing.T) {
 	}
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
-			s.sis.dev[s.chiavetta] = 7
+			s.sis.dev[s.chiavetta] = devChiavetta
 			s.sis.info = rigaRadice() + rigaChiavetta(s.chiavetta)
 			d, err := ApriChiavetta(s.chiavetta, s.dati)
 			if err != nil {
@@ -254,7 +262,7 @@ func TestDestinazioneDaRegistrare(t *testing.T) {
 			}
 		})
 	}
-	s.sis.dev[s.chiavetta] = 7
+	s.sis.dev[s.chiavetta] = devChiavetta
 	s.sis.info = rigaRadice() + rigaChiavetta(s.chiavetta)
 	c, err := BloccaDestinazione(s.chiavetta, s.dati)
 	if err != nil {
@@ -443,7 +451,7 @@ func TestCifraScaricaLaCache(t *testing.T) {
 // di nuovo «chiavetta» (rimontata con lo stesso maggiore:minore).
 func TestChiavettaSmontataPrimaDelLucchetto(t *testing.T) {
 	s := nuovaScena(t, "chiavetta")
-	s.sis.devAperta = map[string]uint64{s.chiavetta: 1}
+	s.sis.devAperta = map[string]uint64{s.chiavetta: devDati}
 	if d, err := ApriChiavetta(s.chiavetta, s.dati); !errors.Is(err, ErrChiavettaCambiata) {
 		if d != nil {
 			_ = d.Chiudi()
@@ -461,7 +469,7 @@ func TestChiavettaSmontataPrimaDelLucchetto(t *testing.T) {
 	if err := os.WriteFile(file, []byte("archivio finto"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s.sis.devAperta = map[string]uint64{s.chiavetta: 1}
+	s.sis.devAperta = map[string]uint64{s.chiavetta: devDati}
 	if dest, err := d.DestinazioneDaRegistrare(file); dest != db.DestinazioneCartella || !errors.Is(err, ErrChiavettaCambiata) {
 		t.Errorf("registrata come %s: %v", dest, err)
 	}

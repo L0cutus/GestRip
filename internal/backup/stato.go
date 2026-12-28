@@ -17,7 +17,7 @@ import (
 // risolve).
 //
 // Lo stato si legge con poche righe di database (storico delle esecuzioni, registro dei backup, registro delle
-// prove) e i controlli della chiavetta della 123 (stat, statfs, access e la tabella dei montaggi di /proc): niente
+// prove) e i controlli della chiavetta della 123 (stat, statfs, access, /sys e i montaggi di /proc): niente
 // che legga o scriva file sulla chiavetta, niente ricalcolo degli archivi.
 
 // EtaMassimaBackup è l'età oltre la quale l'ultimo backup buono accende l'allarme (risposta H, la stessa regola
@@ -94,8 +94,8 @@ func (n *Notturno) ConLavoroSpento() *Notturno {
 	return n
 }
 
-// ControllaChiavetta fa i controlli della chiavetta della 123 (punto di montaggio, dispositivo diverso dai dati,
-// /dev/…, scrivibile) senza aprirla né prenderne il lucchetto: solo stat, statfs, access e /proc/self/mountinfo.
+// ControllaChiavetta verifica montaggio, scrittura e separazione dei dischi fisici
+// da quelli dei dati senza aprire la chiavetta né prenderne il lucchetto.
 func ControllaChiavetta(cartella, dati string) error {
 	_, err := controllaChiavetta(sistemaMontaggi, cartella, dati)
 	return err
@@ -186,8 +186,13 @@ func (s Stato) Problemi() []Problema {
 		v = append(v, Problema{ProblemaChiavetta, testoChiavetta(s.Chiavetta)})
 	}
 	if len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Esito == EsitoFallito {
+		// Se il problema del disco è ancora presente, il banner lo dice già sopra.
+		motivo := "Il motivo è nella pagina Backup: sistemato il problema, premi «Esegui adesso»."
+		if s.Chiavetta == nil && motivoDiscoNelloStorico(s.Esecuzioni[0].Errore) {
+			motivo = s.Esecuzioni[0].Errore
+		}
 		v = append(v, Problema{ProblemaBackupFallito, "L'ultimo backup (" + clock.Timbro(s.Esecuzioni[0].IniziatoIl) +
-			") non è riuscito. Il motivo è nella pagina Backup: sistemato il problema, premi «Esegui adesso»."})
+			") non è riuscito. " + motivo})
 	}
 	switch {
 	case !s.CeBackup:
@@ -356,6 +361,10 @@ func testoRemoto(codice string, quando time.Time) string {
 // usabile, o un controllo che non riesce per un motivo dell'apparecchio (cartella dei dati, tabella dei montaggi):
 // allora non dice che la chiavetta manca. Mai il percorso.
 func testoChiavetta(err error) string {
+	var r *rifiutoDisco
+	if errors.As(err, &r) {
+		return r.testo
+	}
 	switch {
 	case errors.Is(err, ErrNonMontata), errors.Is(err, ErrDestinazione):
 		return "La chiavetta dei backup non c'è o non risponde: controlla che sia inserita bene nel PC. " +
@@ -363,8 +372,12 @@ func testoChiavetta(err error) string {
 	case errors.Is(err, ErrChiavettaSolaLettura):
 		return "La chiavetta dei backup è inserita ma non si può scrivere (protetta o montata in sola lettura): " +
 			"controllala e reinseriscila. Finché non si sistema, il backup non si fa."
-	case errors.Is(err, ErrStessoDisco), errors.Is(err, ErrNonChiavetta):
-		return "Al posto della chiavetta dei backup c'è qualcos'altro: il backup non si fa. Chiedi assistenza."
+	case errors.Is(err, ErrStessoDisco):
+		return testoStessoDisco
+	case errors.Is(err, ErrNonChiavetta):
+		return testoNonChiavetta
+	case errors.Is(err, ErrDiscoNonIdentificato):
+		return testoDiscoNonIdentificato
 	}
 	return "Il controllo della chiavetta dei backup non riesce per un problema del PC, non della chiavetta: " +
 		"il backup non si fa. Chiedi assistenza."

@@ -19,6 +19,13 @@ import (
 	"github.com/L0cutus/gestrip/internal/db"
 )
 
+const (
+	testoStessoDisco = "La cartella dei backup è sullo stesso disco dei dati. " +
+		"Se il disco si guasta, perdi anche la copia. Usa un altro disco."
+	testoDiscoNonIdentificato = "Il backup non si fa perché non riesco a capire su quale disco sta " +
+		"la cartella dei backup o quella dei dati. Riprova e, se succede ancora, chiedi assistenza."
+)
+
 // Gli errori della destinazione e della chiavetta.
 var (
 	// ErrDestinazioneOccupata: un altro backup scrive o ruota nella stessa cartella (flock della cartella).
@@ -26,10 +33,14 @@ var (
 	// ErrNonMontata: la cartella non è il punto di montaggio di un file system suo.
 	ErrNonMontata = errors.New("backup: la cartella non è il punto di montaggio di una chiavetta (è montata?)")
 	// ErrStessoDisco: la cartella sta sullo stesso dispositivo dei dati: non salva niente se il disco si rompe.
-	ErrStessoDisco = errors.New("backup: la cartella sta sullo stesso disco dei dati, non è una chiavetta")
-	// ErrNonChiavetta: il file system montato non viene da un dispositivo a blocchi (/dev/…): memoria
-	// (tmpfs), rete, overlay.
-	ErrNonChiavetta = errors.New("backup: la cartella non è montata da un dispositivo (/dev/…): non è una chiavetta")
+	//lint:ignore ST1005 è una frase intera, la stessa che la pagina mostra al titolare
+	ErrStessoDisco = errors.New("backup: " + testoStessoDisco)
+	// ErrDiscoNonIdentificato: non si conoscono tutti i dischi fisici dei dati e della chiavetta.
+	//lint:ignore ST1005 è una frase intera, la stessa che la pagina mostra al titolare
+	ErrDiscoNonIdentificato = errors.New("backup: " + testoDiscoNonIdentificato)
+	// ErrNonChiavetta: memoria (tmpfs), rete o altra sorgente che non è un dispositivo.
+	//lint:ignore ST1005 è una frase intera, la stessa che la pagina mostra al titolare
+	ErrNonChiavetta = errors.New("backup: " + testoNonChiavetta)
 	// ErrChiavettaSolaLettura: montata in sola lettura o non scrivibile dall'utente del programma.
 	ErrChiavettaSolaLettura = errors.New("backup: la chiavetta non è scrivibile")
 	// ErrChiavettaCambiata: fra l'inizio e la fine del backup la chiavetta non è più la stessa (tolta,
@@ -58,10 +69,10 @@ type voceCartella struct {
 }
 
 // sistema è quello che il controllo della chiavetta chiede al kernel: identità (stat, seguendo i
-// collegamenti, e fstat di una cartella aperta), la tabella dei montaggi (/proc/self/mountinfo) e se si può
-// scrivere. Una variabile per i
-// test, che simulano «stesso dispositivo», «non montata», «tmpfs» senza montare niente.
+// collegamenti, e fstat di una cartella aperta), la tabella dei montaggi (/proc/self/mountinfo),
+// la radice per /sys e se si può scrivere. I test simulano anche i dischi senza montare niente.
 type sistema interface {
+	radice() string
 	identita(p string) (identitaFile, error)
 	identitaAperta(f *os.File) (identitaFile, error)
 	montaggi() ([]byte, error)
@@ -70,10 +81,16 @@ type sistema interface {
 
 var sistemaMontaggi sistema = sistemaVero{}
 
+func (sistemaVero) radice() string { return "/" }
+
 // montaggio è una riga di /proc/self/mountinfo (proc(5)): numero maggiore:minore, punto di montaggio,
 // opzioni del montaggio, tipo e sorgente del file system.
 type montaggio struct {
 	majmin, punto, opzioni, tipo, sorgente string
+}
+
+func fuseSenzaBlocchi(tipo string) bool {
+	return strings.HasPrefix(tipo, "fuse") && tipo != "fuseblk"
 }
 
 // leggiMontaggi legge /proc/self/mountinfo: «id genitore maj:min radice punto opzioni [campi…] - tipo
@@ -173,6 +190,7 @@ func percorsoVero(p string) (string, error) {
 //   - dispositivo diverso da quello della cartella dei dati: diverso st_dev, diverso maggiore:minore e
 //     diversa sorgente nella tabella dei montaggi (un bind mount di una cartella dei dati non passa);
 //   - sorgente che è un dispositivo a blocchi (/dev/…): niente tmpfs, rete, overlay;
+//   - dischi fisici della chiavetta e dei dati tutti identificati, nessuno in comune;
 //   - non montata in sola lettura e scrivibile dall'utente del programma.
 //
 // Lo spazio lo controlla Cifra con la stima dell'archivio (la rotazione viene dopo: se manca spazio il
@@ -208,7 +226,8 @@ func controllaChiavetta(sis sistema, cartella, dati string) (Chiavetta, error) {
 		return Chiavetta{}, fmt.Errorf("%w: %s ha lo stesso dispositivo della cartella sopra", ErrNonMontata, vera)
 	}
 	if idC.dev == idD.dev {
-		return Chiavetta{}, fmt.Errorf("%w: %s", ErrStessoDisco, vera)
+		numero := numeroDispositivo(idC.dev)
+		return Chiavetta{}, &rifiutoDisco{ErrStessoDisco, testoStessoDisco, numero, numero, errors.New("stesso dispositivo da stat")}
 	}
 	b, err := sis.montaggi()
 	if err != nil {
@@ -232,11 +251,17 @@ func controllaChiavetta(sis sistema, cartella, dati string) (Chiavetta, error) {
 	if !ok {
 		return Chiavetta{}, errors.New("backup: il montaggio della cartella dei dati non è nella tabella dei montaggi")
 	}
-	if mc.majmin == md.majmin || mc.sorgente == md.sorgente {
-		return Chiavetta{}, fmt.Errorf("%w: %s (%s) e i dati (%s)", ErrStessoDisco, vera, mc.sorgente, md.sorgente)
+	if mc.majmin == md.majmin {
+		return Chiavetta{}, &rifiutoDisco{ErrStessoDisco, testoStessoDisco, mc.majmin, md.majmin,
+			errors.New("stesso numero nella tabella dei montaggi")}
 	}
-	if !strings.HasPrefix(mc.sorgente, "/dev/") {
-		return Chiavetta{}, fmt.Errorf("%w: %s è montata da %q (%s)", ErrNonChiavetta, vera, mc.sorgente, mc.tipo)
+	if mc.sorgente == md.sorgente {
+		return Chiavetta{}, &rifiutoDisco{ErrStessoDisco, testoStessoDisco, mc.majmin, md.majmin,
+			errors.New("stessa sorgente nella tabella dei montaggi")}
+	}
+	if !strings.HasPrefix(mc.sorgente, "/dev/") && mc.tipo != "overlay" && !fuseSenzaBlocchi(mc.tipo) {
+		return Chiavetta{}, &rifiutoDisco{ErrNonChiavetta, testoNonChiavetta, mc.majmin, md.majmin,
+			fmt.Errorf("chiavetta: montaggio %s senza dispositivo a blocchi", mc.tipo)}
 	}
 	for _, o := range strings.Split(mc.opzioni, ",") {
 		if o == "ro" {
@@ -245,6 +270,20 @@ func controllaChiavetta(sis sistema, cartella, dati string) (Chiavetta, error) {
 	}
 	if err := sis.scrivibile(vera); err != nil {
 		return Chiavetta{}, fmt.Errorf("%w: %w", ErrChiavettaSolaLettura, err)
+	}
+	dischiC, problema := dischiFisici(sis.radice(), mc, idC.dev)
+	if problema != nil {
+		return Chiavetta{}, problema.rifiuto(cartellaBackup, mc, md)
+	}
+	dischiD, problema := dischiFisici(sis.radice(), md, idD.dev)
+	if problema != nil {
+		return Chiavetta{}, problema.rifiuto(cartellaDati, mc, md)
+	}
+	for disco := range dischiC {
+		if dischiD[disco] {
+			return Chiavetta{}, &rifiutoDisco{ErrStessoDisco, testoStessoDisco, mc.majmin, md.majmin,
+				fmt.Errorf("disco fisico in comune: %s", disco)}
+		}
 	}
 	return Chiavetta{Cartella: vera, Sorgente: mc.sorgente, TipoFS: mc.tipo, dev: idC.dev}, nil
 }

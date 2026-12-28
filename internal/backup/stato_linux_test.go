@@ -136,7 +136,7 @@ func TestProblemi(t *testing.T) {
 	}
 	// I testi della chiavetta: assente, sola lettura, un altro disco.
 	for err, frase := range map[error]string{ErrNonMontata: "non c'è o non risponde", ErrDestinazione: "non c'è o non risponde",
-		ErrChiavettaSolaLettura: "non si può scrivere", ErrStessoDisco: "qualcos'altro", ErrNonChiavetta: "qualcos'altro"} {
+		ErrChiavettaSolaLettura: "non si può scrivere", ErrStessoDisco: "è sullo stesso disco dei dati", ErrNonChiavetta: "qualcos'altro"} {
 		if got := testoChiavetta(fmt.Errorf("avvolto: %w", err)); !strings.Contains(got, frase) {
 			t.Errorf("%v: %q", err, got)
 		}

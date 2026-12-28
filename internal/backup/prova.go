@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -270,15 +269,11 @@ func (n *Notturno) registraProva(ctx context.Context, riga db.ProvaRipristino, e
 	}
 	riga.MediaRovinati = len(ep.Verificato.MediaRovinati)
 	if !riga.Riuscita {
-		riga.Errore = "errore senza testo"
-		if t := strings.TrimSpace(errProva.Error()); t != "" {
-			riga.Errore = t
+		riga.Errore = erroreStorico(errProva)
+		if !n.logRifiutoDisco(errProva, "prova di ripristino", riga.Avvio, EsitoFallito) {
+			n.log.Warn("prova di ripristino non riuscita: il motivo è nel registro delle prove", "avvio", riga.Avvio,
+				"tipo", fmt.Sprintf("%T", errProva))
 		}
-		if len(riga.Errore) > maxErroreEsecuzione {
-			riga.Errore = strings.ToValidUTF8(riga.Errore[:maxErroreEsecuzione], "")
-		}
-		n.log.Warn("prova di ripristino non riuscita: il motivo è nel registro delle prove", "avvio", riga.Avvio,
-			"tipo", fmt.Sprintf("%T", errProva))
 	} else {
 		n.log.Info("prova di ripristino riuscita", "avvio", riga.Avvio, "media_rovinati", riga.MediaRovinati)
 	}

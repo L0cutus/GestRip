@@ -118,6 +118,13 @@ func testoRoot(utente string) string {
 		"operazioni e lucchetti restano suoi"
 }
 
+func chiavettaInutilizzabile(err error) error {
+	if strings.HasSuffix(err.Error(), ".") {
+		return fmt.Errorf("%w Non ho toccato niente", err)
+	}
+	return fmt.Errorf("la chiavetta dei backup non si può usare: %w. Non ho toccato niente", err)
+}
+
 // errChiavettaNonConfigurata: senza chiavetta dei backup niente aggiornamento (D-220 K).
 var errChiavettaNonConfigurata = errors.New("la chiavetta dei backup non è configurata (backup_chiavetta nel file di " +
 	"configurazione del PC): prima di aggiornare serve un backup verificato sulla chiavetta. Non ho toccato niente")
@@ -165,7 +172,7 @@ type ambienteAggiorna struct {
 	// cronometro fa partire un cronometro monotono e ne dà il tempo trascorso (clock.Parti): la scadenza dell'attesa
 	// non dipende dall'ora del sistema.
 	cronometro func() func() time.Duration
-	// controllaChiavetta è backup.ControllaChiavetta (montata, dispositivo diverso dai dati, scrivibile).
+	// controllaChiavetta è backup.ControllaChiavetta (montata, scrivibile, su dischi fisici separati dai dati).
 	controllaChiavetta func(cartella, dati string) error
 	// gidDi è il gruppo principale dell'utente uid secondo il database degli utenti (come l'aiutante della 211b).
 	gidDi func(uid uint32) (uint32, error)
@@ -451,7 +458,7 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return errChiavettaNonConfigurata
 	}
 	if err := a.controllaChiavetta(conf.ChiavettaBackup, filepath.Dir(a.db)); err != nil {
-		return fmt.Errorf("la chiavetta dei backup non si può usare: %w. Non ho toccato niente", err)
+		return chiavettaInutilizzabile(err)
 	}
 	if err := databaseEsistente(a.db); err != nil {
 		return err
