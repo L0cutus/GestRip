@@ -1901,6 +1901,9 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-251 (voce 56, slice 254, 28/12/2026).** Solo torna-indietro, nell'aiutante: se la pulizia delle temporanee non riesce si legge `current` e si
   controlla il riferimento prima di scrivere «fallito», che così si può riprovare. Con `current` illeggibile il «fallito» resta senza
   riferimento. Dopo «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente, anche senza `current` (D-225).
+- **D-249 (voce 56, slice 255, 28/12/2026).** L'aiutante non esegue una richiesta con l'id dell'ultimo scambio registrato in stato.json, con
+  qualunque esito, anche di transizione: la toglie, non riscrive lo stato e lascia il motivo nel giornale di systemd. Il confronto viene prima
+  di ogni «fallito». Con lo stato assente o illeggibile si va avanti come prima.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

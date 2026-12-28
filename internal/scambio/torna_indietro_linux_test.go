@@ -120,7 +120,7 @@ func (c copiaVietata) Copia(context.Context, string, string, Utente) error {
 
 func (p *provaTorna) richiediTorna(t *testing.T, ver, rif string) {
 	t.Helper()
-	b, err := CodificaRichiesta(Richiesta{Tipo: TipoTornaIndietro, Id: idDiProva, Versione: ver, Riferimento: rif})
+	b, err := CodificaRichiesta(Richiesta{Tipo: TipoTornaIndietro, Id: p.id, Versione: ver, Riferimento: rif})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -793,6 +793,7 @@ func TestTornaIndietroDueFallitiPoiRiuscito(t *testing.T) {
 		t.Fatalf("stato dopo il primo tentativo %+v", s)
 	}
 	// 2: la fermata non riesce → «fallito-prima» con il riferimento, niente toccato.
+	p.idNuovo(t)
 	p.richiediTorna(t, "1.0.0", idRiferimento)
 	p.errori["ferma"] = errFinto
 	esito, err = p.a.esegui(context.Background())
@@ -802,6 +803,7 @@ func TestTornaIndietroDueFallitiPoiRiuscito(t *testing.T) {
 		t.Fatalf("stato dopo il secondo tentativo %+v", s)
 	}
 	// 3: riesce.
+	p.idNuovo(t)
 	p.richiediTorna(t, "1.0.0", idRiferimento)
 	esito, err = p.a.esegui(context.Background())
 	if esito != aggiorna.EsitoRitornato || err != nil {

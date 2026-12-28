@@ -103,6 +103,7 @@ type prova struct {
 	pub       minisign.PublicKey
 	priv      minisign.PrivateKey
 	utente    Utente
+	id        string   // l'id della prossima richiesta (idDiProva, poi idNuovo a ogni riprova)
 	versioneV []string // binari e versioni passati al controllo della versione
 	// errori finti per passo; erroriUnaVolta: solo alla prima chiamata del passo (poi tolti); panico: il passo in
 	// cui simulare un blackout.
@@ -179,7 +180,7 @@ func (s servizioFinto) Stato(ctx context.Context) (StatoServizio, error) {
 type copiaFinta struct{ p *prova }
 
 func (c copiaFinta) Copia(ctx context.Context, binario, id string, u Utente) error {
-	if u != c.p.utente || binario != binarioDi(c.p.a.radice, "1.0.0") || id != idDiProva {
+	if u != c.p.utente || binario != binarioDi(c.p.a.radice, "1.0.0") || id != c.p.id {
 		c.p.versioneV = append(c.p.versioneV, "copia con utente o binario sbagliati")
 	}
 	if err := c.p.passoCtx(ctx, "copiadb"); err != nil {
@@ -255,7 +256,7 @@ func nuovaProva(t *testing.T) *prova {
 		t.Fatal(err)
 	}
 	// Gruppo diverso dall'uid e dal gruppo della cartella: deve venire dal database degli utenti (qui finto).
-	p := &prova{errori: map[string]error{}, erroriUnaVolta: map[string]error{}, libero: 1 << 40, utente: Utente{Uid: uint32(os.Getuid()), Gid: uint32(os.Getgid()) + 7000}}
+	p := &prova{id: idDiProva, errori: map[string]error{}, erroriUnaVolta: map[string]error{}, libero: 1 << 40, utente: Utente{Uid: uint32(os.Getuid()), Gid: uint32(os.Getgid()) + 7000}}
 	p.sorgente, p.pub, p.priv = pacchettoFirmato(t, "1.3.0")
 	p.a = &ambiente{
 		radice:            radice,
@@ -379,11 +380,22 @@ func senzaRipetizioni(c []string) []string {
 // richiedi scrive la richiesta valida per la versione data (0600, come con UMask=0077).
 func (p *prova) richiedi(t *testing.T, ver string) {
 	t.Helper()
-	b, err := CodificaRichiesta(Richiesta{Id: idDiProva, Versione: ver, Sorgente: p.sorgente})
+	b, err := CodificaRichiesta(Richiesta{Id: p.id, Versione: ver, Sorgente: p.sorgente})
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.scriviRichiesta(t, b)
+}
+
+// idNuovo cambia l'id della prossima richiesta, come fa il comando vero a ogni riprova (slice 255, D-249: con l'id
+// dell'ultimo scambio la richiesta non si esegue).
+func (p *prova) idNuovo(t *testing.T) {
+	t.Helper()
+	var b [aggiorna.LunghezzaId / 2]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		t.Fatal(err)
+	}
+	p.id = hex.EncodeToString(b[:])
 }
 
 func (p *prova) scriviRichiesta(t *testing.T, b []byte) {
@@ -452,7 +464,7 @@ func (p *prova) esitoCon(t *testing.T, voluto, esito string, err error, atteso s
 	}
 	s, presente := p.stato(t)
 	u := s.UltimoScambio
-	if !presente || u.Esito != voluto || u.Id != idDiProva || u.A == "" ||
+	if !presente || u.Esito != voluto || u.Id != p.id || u.A == "" ||
 		!strings.Contains(u.Messaggio, atteso) || u.Quando.IsZero() {
 		t.Fatalf("esito registrato %+v, atteso %s con %q", u, voluto, atteso)
 	}

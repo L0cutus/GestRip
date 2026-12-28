@@ -186,6 +186,12 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
 		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
+		if u0.Esito == aggiorna.EsitoRientroInCorso {
+			// Scritto prima di rimettere i dati: se il giro si è fermato lì, non si sa quale database è al suo posto.
+			return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
+				"rimetteva la versione attuale («" + u0.Esito + "»): non si sa quale database è al suo posto, i dati messi da parte " +
+				"sono in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
+		}
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
 			" è già tornato alla versione attuale («" + u0.Esito + "», database provato dalla versione di prima in " +
 			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve il tecnico")

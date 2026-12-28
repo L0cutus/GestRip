@@ -135,6 +135,7 @@ func TestRichiestaNonDurevole(t *testing.T) {
 			t.Fatalf("esito %+v", s.UltimoScambio)
 		}
 		p.a.fsyncCartella = vera
+		p.idNuovo(t)
 		p.richiediTorna(t, "1.0.0", idRiferimento)
 		if esito, err := p.a.esegui(context.Background()); esito != aggiorna.EsitoRitornato || err != nil {
 			t.Fatalf("riprova: %q %v", esito, err)

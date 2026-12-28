@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -16,13 +17,13 @@ import (
 )
 
 // esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
-// registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225);
-// l'errore dice perché non è
-// andata (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con
-// «ritornato»).
+// registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225, una
+// richiesta già eseguita: D-249); l'errore dice perché non è andata (anche con «riuscito», se dopo lo scambio non si è
+// potuto scrivere il massimo o l'esito; sempre con «ritornato»).
 //
 // Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta, con
-// la cancellazione resa durevole: slice 250, D-247), current, verifica da root, versione
+// la cancellazione resa durevole: slice 250, D-247), confronto del suo id con l'ultimo scambio registrato (slice 255,
+// D-249: uguale, il giro finisce senza esito), current, verifica da root, versione
 // della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, database e spazio per la sua
 // copia, poi e solo poi il servizio: ferma, copia del database di prima (binario vecchio, utente del servizio),
 // scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
@@ -61,6 +62,10 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		return "", errPulizia
 	case err != nil:
 		return "", err
+	}
+	// Prima di ogni ramo che scrive «fallito»: lo stato di una richiesta già eseguita non si riscrive (slice 255, D-249).
+	if err := a.giàEseguita(ric); err != nil {
+		return "", errors.Join(err, errPulizia, errFsync)
 	}
 
 	g := &giro{a: a, ric: ric, utente: utente}
@@ -441,6 +446,22 @@ func unisci(a, b string) string {
 		return b
 	}
 	return a + "; " + b
+}
+
+// giàEseguita dà un errore se l'ultimo scambio registrato ha già l'id della richiesta, con qualunque esito, anche di
+// transizione (slice 255, D-249): chi scrive la richiesta fa ogni volta un id nuovo, quindi è la stessa richiesta
+// ricomparsa (la sua cancellazione non era durevole e poi è mancata la corrente). Un giro interrotto non si riprende
+// rifacendo la richiesta. Sola lettura; con lo stato assente o illeggibile non c'è niente da confrontare e si va avanti.
+func (a *ambiente) giàEseguita(ric Richiesta) error {
+	s, presente, err := aggiorna.LeggiStato(a.fileStato)
+	u := s.UltimoScambio
+	if err != nil || !presente || u.Id == "" || u.Id != ric.Id {
+		return nil
+	}
+	return fmt.Errorf("richiesta già eseguita, non la ripeto: l'id %s è quello dell'ultimo scambio registrato (esito «%s», "+
+		"versione d'arrivo %s, %s). Di solito il file ricompare dopo un'interruzione di corrente. Richiesta tolta; "+
+		"servizio, database, current e stato non toccati: vale l'esito già registrato",
+		u.Id, u.Esito, u.A, u.Quando.UTC().Format(time.RFC3339))
 }
 
 // potaLeVersioni toglie da releases le versioni vecchie (slice 216a, D-226: aggiorna.PotaVersioni). Ogni versione tolta

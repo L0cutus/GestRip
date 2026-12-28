@@ -66,6 +66,12 @@ func (p *prova) byteDelloStato(t *testing.T) []byte {
 	return b
 }
 
+// testoDelRientro: un rientro interrotto non si racconta come finito.
+var testoDelRientro = map[string]string{
+	aggiorna.EsitoRientrato:      "è già tornato alla versione attuale",
+	aggiorna.EsitoRientroInCorso: "si è fermato mentre rimetteva la versione attuale («rientro-in-corso»): non si sa quale database è al suo posto",
+}
+
 func TestTornaIndietroPuliziaOCurrentRotti(t *testing.T) {
 	const datiDiPrima = "/var/lib/gestrip/messi-da-parte/x"
 	guasti := []struct {
@@ -92,6 +98,13 @@ func TestTornaIndietroPuliziaOCurrentRotti(t *testing.T) {
 		{"fallito che si può riprovare", func(t *testing.T, p *provaTorna) {
 			p.statoDiPrima(t, aggiorna.EsitoFallito, idRiferimento, "")
 		}, true, false},
+		{"fallito-prima che si può riprovare", func(t *testing.T, p *provaTorna) {
+			p.statoDiPrima(t, aggiorna.EsitoFallitoPrima, idRiferimento, "")
+		}, true, false},
+		// Conta current, non la versione di questo binario.
+		{"riuscito con il programma diverso da current", func(_ *testing.T, p *provaTorna) {
+			p.a.programma = "1.2.0"
+		}, true, false},
 		{"fallito con dati messi da parte", func(t *testing.T, p *provaTorna) {
 			p.statoDiPrima(t, aggiorna.EsitoFallito, idRiferimento, datiDiPrima)
 		}, false, false},
@@ -103,6 +116,9 @@ func TestTornaIndietroPuliziaOCurrentRotti(t *testing.T) {
 		}, false, true},
 		{"rientrato di un altro riferimento", func(t *testing.T, p *provaTorna) {
 			p.statoDiPrima(t, aggiorna.EsitoRientrato, strings.Repeat("2", 32), datiDiPrima)
+		}, false, false},
+		{"rientro-in-corso di un altro riferimento", func(t *testing.T, p *provaTorna) {
+			p.statoDiPrima(t, aggiorna.EsitoRientroInCorso, strings.Repeat("2", 32), datiDiPrima)
 		}, false, false},
 	}
 	for _, g := range guasti {
@@ -143,7 +159,7 @@ func TestTornaIndietroPuliziaOCurrentRotti(t *testing.T) {
 					if s.nonScrivere {
 						if esito != "" || err == nil || !strings.Contains(err.Error(), g.motivo) ||
 							!strings.Contains(err.Error(), "stato non scritto") ||
-							!strings.Contains(err.Error(), "è già tornato alla versione attuale") {
+							!strings.Contains(err.Error(), testoDelRientro[s.nome]) {
 							t.Fatalf("%q %v", esito, err)
 						}
 						p.chiamateUguali(t, fsyncRichiesta)
@@ -171,12 +187,13 @@ func TestTornaIndietroPuliziaOCurrentRotti(t *testing.T) {
 	}
 }
 
-// Il «fallito» con il riferimento permette davvero di riprovare: due pulizie cadute di fila, poi il giro riesce.
+// Il «fallito» con il riferimento permette davvero di riprovare, con un id nuovo ogni volta: due pulizie cadute di fila, poi il giro riesce.
 func TestTornaIndietroRiprovaDopoLaPulizia(t *testing.T) {
 	p := nuovaProvaTorna(t)
 	ripara := p.rompiLaPulizia(t)
 	for i := range 2 {
 		if i > 0 {
+			p.idNuovo(t)
 			p.richiediTorna(t, "1.0.0", idRiferimento)
 		}
 		esito, err := p.a.esegui(context.Background())
@@ -184,6 +201,7 @@ func TestTornaIndietroRiprovaDopoLaPulizia(t *testing.T) {
 		p.nienteToccato(t)
 	}
 	ripara()
+	p.idNuovo(t)
 	p.richiediTorna(t, "1.0.0", idRiferimento)
 	if esito, err := p.a.esegui(context.Background()); esito != aggiorna.EsitoRitornato || err != nil {
 		t.Fatalf("riprova: %q %v", esito, err)

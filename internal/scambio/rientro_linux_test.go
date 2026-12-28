@@ -714,16 +714,17 @@ func TestRientroEsitoNonScritto(t *testing.T) {
 // Il rifiuto NON scrive niente in stato.json (D-225, decisione 3): «rientrato» resta, byte per byte, con il suo
 // riferimento, perché l'eccezione di serve per l'attuale dipende da lui.
 func TestRientroRiprovaRifiutata(t *testing.T) {
-	riprova := func(t *testing.T, p *provaRientro) {
+	riprova := func(t *testing.T, p *provaRientro, testo string) {
 		t.Helper()
 		prima, err := os.ReadFile(p.a.fileStato)
 		if err != nil {
 			t.Fatal(err)
 		}
 		p.chiamate = nil
+		p.idNuovo(t)
 		p.richiediTorna(t, "1.0.0", idRiferimento)
 		esito, err := p.a.esegui(context.Background())
-		if esito != "" || err == nil || !strings.Contains(err.Error(), "è già tornato alla versione attuale") ||
+		if esito != "" || err == nil || !strings.Contains(err.Error(), testo) ||
 			!strings.Contains(err.Error(), "serve il tecnico") || !strings.Contains(err.Error(), "stato non scritto") {
 			t.Fatalf("riprova: %q %v", esito, err)
 		}
@@ -741,7 +742,7 @@ func TestRientroRiprovaRifiutata(t *testing.T) {
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoRientrato, esito, err, "prima-provata")
 	p.copiaVuota(t)
-	riprova(t, p)
+	riprova(t, p, testoDelRientro[aggiorna.EsitoRientrato])
 	if s, _ := p.stato(t); !strings.Contains(p.ultimoRifiuto, filepath.Join(s.UltimoScambio.DatiNuovi, CartellaPrimaProvata)) {
 		t.Fatalf("rifiuto senza prima-provata: %q", p.ultimoRifiuto)
 	}
@@ -756,7 +757,7 @@ func TestRientroRiprovaRifiutata(t *testing.T) {
 		Riferimento: idRiferimento, DatiNuovi: "/var/lib/gestrip/messi-da-parte/x"}); err != nil {
 		t.Fatal(err)
 	}
-	riprova(t, q)
+	riprova(t, q, testoDelRientro[aggiorna.EsitoRientroInCorso])
 }
 
 // Vicini sostituiti (revisione della 214b, decisione 6): un -wal del database dell'attuale messo da parte che non è
