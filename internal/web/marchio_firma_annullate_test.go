@@ -328,5 +328,5 @@ func TestFirmaAnnullataDuranteLAudit(t *testing.T) {
 	eseguiSQL(t, r.d, `CREATE TRIGGER audit_rotto BEFORE INSERT ON eventi_audit WHEN NEW.azione = 'repair.signature_viewed'
 		BEGIN SELECT RAISE(ABORT, 'audit rotto'); END`)
 	x, reg = p.chiedi(t, r.rottaFotoProva, h, context.Background())
-	p.controllaImmagineNonLetta(t, "audit guasto", r, x, reg, "*sqlite.Error")
+	p.controllaImmagineNonLetta(t, "audit guasto", r, x, reg, "*sqlite.Error codice_sqlite=1811")
 }

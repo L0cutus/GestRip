@@ -24,13 +24,13 @@ func (f *facciaWeb) etichetta(w http.ResponseWriter, r *http.Request) {
 	if comeAllegato(r.URL.RawQuery) {
 		tipo = "attachment"
 	}
-	f.inviaPDF(w, r, pdf, err, "etichetta", disposizione(tipo, buste.NomeFileEtichetta(e.Numero)))
+	f.inviaPDF(w, r, pdf, err, "etichetta", disposizione(tipo, buste.NomeFileEtichetta(e.Numero)), false)
 }
 
 // schedaPDF è GET /repairs/{id}/scheda.pdf.
 func (f *facciaWeb) schedaPDF(w http.ResponseWriter, r *http.Request) {
 	pdf, s, err := f.buste.SchedaPDF(r.Context(), r.PathValue("id"), contestoFoto(r), stampe.SchedaPDF)
-	f.inviaPDF(w, r, pdf, err, "scheda", disposizione("inline", buste.NomeFileSchedaPDF(s.Numero)))
+	f.inviaPDF(w, r, pdf, err, "scheda", disposizione("inline", buste.NomeFileSchedaPDF(s.Numero)), false)
 }
 
 // comeAllegato dice se la query chiede l'allegato: l'ultima assegnazione di download (come Plug) ha

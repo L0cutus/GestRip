@@ -196,17 +196,17 @@ func campiRemoto(m moduloRemoto, sbagliato, errore string) []campoRemoto {
 
 // datiCopiaRemota è la sezione della copia remota con il modulo m (nil: quello della configurazione salvata),
 // nel secondo passo se passo2, con l'errore sul campo sbagliato.
-func (f *facciaWeb) datiCopiaRemota(ctx context.Context, m *moduloRemoto, passo2 bool, sbagliato, errore string) *datiRemoto {
+func (f *facciaWeb) datiCopiaRemota(r *http.Request, m *moduloRemoto, passo2 bool, sbagliato, errore string) *datiRemoto {
 	if f.remoto == nil {
 		return nil
 	}
 	d := &datiRemoto{Passo2: passo2}
-	c, ok, err := f.remoto.Leggi(ctx)
+	c, ok, err := f.remoto.Leggi(r.Context())
 	switch {
 	case err != nil && ok:
 		d.ConfigIlleggibile = true
 	case err != nil:
-		f.registro.Error("configurazione della copia remota non letta", "tipo", fmt.Sprintf("%T", err))
+		f.letturaNonRiuscita(r, "configurazione della copia remota non letta", "tipo", err)
 		d.ConfigIlleggibile = true
 	case ok:
 		d.Configurata, d.Salvata = true, c
@@ -242,7 +242,7 @@ func (f *facciaWeb) mostraRemoto(w http.ResponseWriter, r *http.Request, m modul
 	if sbagliato != "" {
 		campoErr = errore
 	}
-	f.mostraBackup(w, r, errore, info, f.datiCopiaRemota(r.Context(), &m, passo2, sbagliato, campoErr))
+	f.mostraBackup(w, r, errore, info, f.datiCopiaRemota(r, &m, passo2, sbagliato, campoErr))
 }
 
 // creaChiaveSFTP crea la chiave dell'apparecchio (o lascia quella che c'è) e torna alla pagina.

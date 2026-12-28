@@ -199,7 +199,7 @@ func (f *facciaWeb) registroVendite(w http.ResponseWriter, r *http.Request) {
 	}
 	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
-		f.registro.Error("registro delle vendite non letto")
+		f.letturaNonRiuscita(r, "registro delle vendite non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

@@ -53,7 +53,7 @@ func (f *facciaWeb) rispostaPaginaArtigiano(w http.ResponseWriter, r *http.Reque
 	case errors.Is(err, buste.ErrBustaNonTrovata):
 		RifiutoPubblico(w, r, rifiutoRiparazione, false)
 	case err != nil:
-		f.registro.Error("pagina dell'artigiano non letta")
+		f.letturaNonRiuscita(r, "pagina dell'artigiano non letta", "tipo", err)
 		Errore(w, r)
 	default:
 		f.mostraPaginaArtigiano(w, r, p, src)

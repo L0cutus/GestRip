@@ -41,7 +41,7 @@ func (f *facciaWeb) paginaGaranziaFlask(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, vendite.ErrGaranziaNonDisponibile):
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	case err != nil:
-		f.registro.Error("pagina del vecchio QR non letta")
+		f.letturaNonRiuscita(r, "pagina del vecchio QR non letta", "tipo", err)
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
 		d := datiProiezioneGaranzia(g)

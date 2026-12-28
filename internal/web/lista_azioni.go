@@ -121,7 +121,7 @@ func (f *facciaWeb) chiediConsegna(w http.ResponseWriter, r *http.Request, id in
 		f.vaiAConErrore(w, r, lista, msgTransizione)
 		return
 	case err != nil:
-		f.registro.Error("busta della conferma di consegna non letta")
+		f.letturaNonRiuscita(r, "busta della conferma di consegna non letta", "tipo", err)
 		f.vaiAConErrore(w, r, lista, msgTransizione)
 		return
 	case x.Stato != buste.PassiRapidi["consegnata"] || x.CompraOro:

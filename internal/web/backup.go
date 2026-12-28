@@ -381,7 +381,7 @@ func datiPaginaBackup(s backup.Stato) datiBackup {
 
 // paginaBackup è GET /settings/backup: lo stato sempre fresco, che rinnova anche il banner.
 func (f *facciaWeb) paginaBackup(w http.ResponseWriter, r *http.Request) {
-	f.mostraBackup(w, r, "", "", f.datiCopiaRemota(r.Context(), nil, false, "", ""))
+	f.mostraBackup(w, r, "", "", f.datiCopiaRemota(r, nil, false, "", ""))
 }
 
 // mostraBackup disegna la pagina Backup con l'errore o il messaggio di questa risposta e la sezione della copia

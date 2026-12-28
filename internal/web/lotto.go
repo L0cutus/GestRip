@@ -81,7 +81,7 @@ func (f *facciaWeb) lottoDellaRotta(w http.ResponseWriter, r *http.Request) (bus
 		f.vaiAConErrore(w, r, rottaPaginaLotti, msgLottoNonTrovato)
 		return l, false
 	case err != nil:
-		f.registro.Error("lotto non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "lotto non letto", "tipo", err)
 		Errore(w, r)
 		return l, false
 	}
@@ -106,7 +106,7 @@ func (f *facciaWeb) mostraLotto(w http.ResponseWriter, r *http.Request, l buste.
 func (f *facciaWeb) mostraLottoCon(w http.ResponseWriter, r *http.Request, l buste.LottoAvviso, errore, esito, scritto, scrittoQR string, q *riquadroInviato) {
 	bb, err := f.buste.BusteDelLotto(r.Context(), l.ID)
 	if err != nil {
-		f.registro.Error("buste del lotto non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste del lotto non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -116,7 +116,7 @@ func (f *facciaWeb) mostraLottoCon(w http.ResponseWriter, r *http.Request, l bus
 	if d.Modificabile {
 		cc, err := f.buste.CandidateDelLotto(r.Context(), l)
 		if err != nil {
-			f.registro.Error("candidate del lotto non lette", "errore", err.Error())
+			f.letturaNonRiuscita(r, "candidate del lotto non lette", "tipo", err)
 			Errore(w, r)
 			return
 		}
@@ -193,7 +193,7 @@ func (f *facciaWeb) ridisegnaLotto(w http.ResponseWriter, r *http.Request, id in
 			f.vaiAConErrore(w, r, rottaPaginaLotti, msgLottoNonTrovato)
 			return
 		}
-		f.registro.Error("lotto non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "lotto non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

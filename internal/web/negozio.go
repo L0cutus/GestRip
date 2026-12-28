@@ -172,38 +172,38 @@ func (f *facciaWeb) mostraNegozio(w http.ResponseWriter, r *http.Request, errore
 	if valori == nil {
 		var err error
 		if valori, err = f.buste.ProfiloPerModulo(r.Context()); err != nil {
-			f.registro.Error("profilo del negozio non letto", "errore", err.Error())
+			f.letturaNonRiuscita(r, "profilo del negozio non letto", "tipo", err)
 			Errore(w, r)
 			return
 		}
 	}
 	imp, err := f.buste.LeggiImpostazioniHome(r.Context())
 	if err != nil {
-		f.registro.Error("impostazioni di operatività non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "impostazioni di operatività non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	p, err := f.buste.PaginaStima(r.Context())
 	if err != nil {
-		f.registro.Error("stima dei tempi non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "stima dei tempi non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	logo, err := f.sezioneLogo(r)
 	if err != nil {
-		f.registro.Error("logo del negozio non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "logo del negozio non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	aspetto, err := f.buste.LeggiAspetto(r.Context())
 	if err != nil {
-		f.registro.Error("colori della barra non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "colori della barra non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	profilo, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
-		f.registro.Error("profilo del negozio non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "profilo del negozio non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

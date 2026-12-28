@@ -75,7 +75,7 @@ func (f *facciaWeb) caricaFotoCoda(w http.ResponseWriter, r *http.Request) {
 	if ok {
 		var err error
 		if ok, err = f.buste.EsisteBusta(r.Context(), id); err != nil {
-			f.registro.Error("busta non letta")
+			f.letturaNonRiuscita(r, "busta non letta", "tipo", err)
 			Errore(w, r)
 			return
 		}

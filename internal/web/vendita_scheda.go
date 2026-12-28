@@ -108,7 +108,7 @@ func (f *facciaWeb) schedaVendita(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, conQuery(rottaRegistroVendite, parametriRegistro(filtri, filtri.Pagina)), msgVenditaNonTrovata)
 		return
 	case err != nil:
-		f.registro.Error("vendita non letta")
+		f.letturaNonRiuscita(r, "vendita non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -128,7 +128,7 @@ func (f *facciaWeb) mostraScheda(w http.ResponseWriter, r *http.Request, s vendi
 func (f *facciaWeb) disegnaSchedaVendita(w http.ResponseWriter, r *http.Request, s vendite.Scheda, errore string, conLink bool, valori map[string]string, errori map[string][]string, ritocca func(*datiVendite)) {
 	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
-		f.registro.Error("registro delle vendite non letto")
+		f.letturaNonRiuscita(r, "registro delle vendite non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

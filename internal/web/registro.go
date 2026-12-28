@@ -43,7 +43,7 @@ func (f *facciaWeb) paginaRegistro(w http.ResponseWriter, r *http.Request) {
 	errore := ""
 	p, err := f.consultazione.Consulta(r.Context(), q, contestoDi(r))
 	if err != nil {
-		f.registro.Error("registro non disponibile", "errore", err)
+		f.letturaNonRiuscita(r, "registro non disponibile", "tipo", err)
 		errore = msgAuditNonDisponibile
 		p = audit.Pagina{Pagina: 1, Pagine: 1, Filtri: audit.Filtri{Giorni: 30}}
 	}

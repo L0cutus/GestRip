@@ -69,7 +69,7 @@ func (f *facciaWeb) scansionaBusta(w http.ResponseWriter, r *http.Request) {
 	}
 	bb, err := f.buste.BusteDellaConsegna(r.Context(), id)
 	if err != nil {
-		f.registro.Error("buste della consegna non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste della consegna non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}

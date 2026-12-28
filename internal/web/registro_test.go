@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -297,8 +298,36 @@ func TestRegistroNonDisponibile(t *testing.T) {
 	}
 }
 
+// inventario: ADM-16
+// Il guasto vero, con il registro vero: la riga dell'apertura che non si scrive è una riga ERROR con il tipo e il codice di
+// SQLite, senza il suo testo.
+func TestRegistroNonDisponibileRigaErrore(t *testing.T) {
+	reg := &registroSicuro{}
+	var d *db.DB
+	b := titolareDentro(t, conConsultazioneE(t, contiBase, slog.New(slog.NewTextHandler(reg, nil)), func(x *db.DB, o clock.Orologio) Consultazione {
+		d = x
+		return audit.Nuovo(x, o)
+	}))
+	eseguiSQL(t, d, `CREATE TEMP TRIGGER no_audit BEFORE INSERT ON eventi_audit WHEN NEW.azione = 'audit.viewed' BEGIN SELECT RAISE(ABORT, 'testo riservato'); END`)
+	prima := len(reg.String())
+	if r := b.vai("GET", "/audit", nil, nil); r.codice != http.StatusOK || !strings.Contains(r.corpo, msgAuditNonDisponibile) {
+		t.Errorf("rifiuto: %d %s", r.codice, r.corpo)
+	}
+	righe := reg.String()[prima:]
+	if strings.Count(righe, "level=ERROR") != 1 || !strings.Contains(righe, `level=ERROR msg="registro non disponibile" tipo=*sqlite.Error codice_sqlite=1811`+"\n") ||
+		strings.Contains(righe, "riservato") {
+		t.Errorf("attesa una riga ERROR con il codice:\n%s", righe)
+	}
+}
+
 // conConsultazione è la faccia interna con account veri e il registro che dà c.
 func conConsultazione(t *testing.T, conti []contoProva, c func(*db.DB, clock.Orologio) Consultazione) http.Handler {
+	t.Helper()
+	return conConsultazioneE(t, conti, nessunRegistro, c)
+}
+
+// conConsultazioneE è conConsultazione con le righe del server in l.
+func conConsultazioneE(t *testing.T, conti []contoProva, l *slog.Logger, c func(*db.DB, clock.Orologio) Consultazione) http.Handler {
 	t.Helper()
 	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
 	if err != nil {
@@ -310,7 +339,7 @@ func conConsultazione(t *testing.T, conti []contoProva, c func(*db.DB, clock.Oro
 		t.Fatal(err)
 	}
 	inserisciConti(t, d, conti)
-	dd := dipendenzeProva(&sondaFinta{pronto: true}, nessunRegistro, accounts.NuoviUtenti(d, o))
+	dd := dipendenzeProva(&sondaFinta{pronto: true}, l, accounts.NuoviUtenti(d, o))
 	dd.Orologio, dd.Limiti, dd.Consultazione = o, ratelimit.Nuovo(o), c(d, o)
 	return mustInterna(t, dd)
 }

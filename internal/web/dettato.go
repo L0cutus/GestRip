@@ -116,7 +116,7 @@ func (f *facciaWeb) estraiDettato(w http.ResponseWriter, r *http.Request) {
 		// Non è un rifiuto dell'estrazione: il database (configurazione, negozio o audit) non risponde.
 		switch {
 		case errors.Is(err, assist.ErrNegozio):
-			f.registro.Error("dettato: clienti e oreficerie non letti")
+			f.letturaNonRiuscita(r, "dettato: clienti e oreficerie non letti", "tipo", err)
 		case !errors.Is(err, context.Canceled):
 			f.registro.Error("dettato: estrazione non riuscita")
 		}
@@ -166,7 +166,7 @@ func (f *facciaWeb) rifiutoDelDettato(w http.ResponseWriter, r *http.Request, m 
 	var gemelle *buste.GemelleAperte
 	if m.gemelleAvvisate != "" {
 		if gemelle, err = f.buste.GemelleAperteDi(r.Context(), m.gemelleAvvisate); err != nil {
-			f.registro.Error("dettato: avviso dell'etichetta non letto")
+			f.letturaNonRiuscita(r, "dettato: avviso dell'etichetta non letto", "tipo", err)
 			Errore(w, r)
 			return
 		}

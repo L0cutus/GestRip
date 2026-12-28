@@ -137,7 +137,7 @@ func (f *facciaWeb) mostraNuovaVendita(w http.ResponseWriter, r *http.Request, e
 	}
 	d, err := f.datiRegistroVendite(r.Context(), filtriDellIndirizzo(r))
 	if err != nil {
-		f.registro.Error("registro delle vendite non letto")
+		f.letturaNonRiuscita(r, "registro delle vendite non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -248,7 +248,7 @@ func (f *facciaWeb) mostraVenditaConModulo(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		f.registro.Error("vendita non letta")
+		f.letturaNonRiuscita(r, "vendita non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

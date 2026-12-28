@@ -74,7 +74,7 @@ func (f *facciaWeb) rispostaPoll(w http.ResponseWriter, r *http.Request, ms []bu
 		RifiutoPubblico(w, r, rifiutoRiparazione, false)
 		return
 	case err != nil:
-		f.registro.Error("conversazione del cliente non letta")
+		f.letturaNonRiuscita(r, "conversazione del cliente non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

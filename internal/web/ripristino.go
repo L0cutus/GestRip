@@ -83,10 +83,10 @@ func elencoRiaccesi(p []string) string {
 }
 
 // datiDelRipristino legge lo stato e prepara la pagina; manda sono gli id da ridisegnare come «Manda».
-func (f *facciaWeb) datiDelRipristino(ctx context.Context, manda map[int64]bool) datiRipristino {
-	st, err := f.ripristino.Stato(ctx)
+func (f *facciaWeb) datiDelRipristino(r *http.Request, manda map[int64]bool) datiRipristino {
+	st, err := f.ripristino.Stato(r.Context())
 	if err != nil {
-		f.registro.Error("stato del ripristino non letto", "tipo", fmt.Sprintf("%T", err))
+		f.letturaNonRiuscita(r, "stato del ripristino non letto", "tipo", err)
 		return datiRipristino{Illeggibile: true}
 	}
 	if !st.Isolata {
@@ -124,7 +124,7 @@ func (f *facciaWeb) paginaRipristino(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *facciaWeb) mostraRipristino(w http.ResponseWriter, r *http.Request, errore string, manda map[int64]bool) {
-	d := f.datiDelRipristino(r.Context(), manda)
+	d := f.datiDelRipristino(r, manda)
 	if d.Illeggibile && errore == "" {
 		errore = msgStatoNonLetto
 	}

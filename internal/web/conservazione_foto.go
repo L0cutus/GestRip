@@ -43,7 +43,7 @@ type datiConservazioneFoto struct {
 func (f *facciaWeb) mostraConservazioneFoto(w http.ResponseWriter, r *http.Request, codice int, errore string, m *buste.ModuloConservazioneFoto, errori buste.ErroriConservazioneFoto) {
 	p, err := f.buste.ConservazioneFoto(r.Context())
 	if err != nil {
-		f.registro.Error("conservazione delle foto non letta", "tipo", fmt.Sprintf("%T", err))
+		f.letturaNonRiuscita(r, "conservazione delle foto non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

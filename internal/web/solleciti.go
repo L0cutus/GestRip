@@ -115,14 +115,14 @@ func (f *facciaWeb) paginaSolleciti(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := f.buste.SollecitiPendenti(r.Context(), giorni)
 	if err != nil {
-		f.registro.Error("solleciti pendenti non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "solleciti pendenti non letti", "tipo", err)
 		f.salva(w, st) // il segno tolto resta tolto anche con la pagina d'errore
 		Errore(w, r)
 		return
 	}
 	if !dopoSollecito {
 		if err := f.buste.RegistraVistaSolleciti(r.Context(), s.Giorni, s.Totale, contestoDi(r)); err != nil {
-			f.registro.Error("lettura dei solleciti non registrata")
+			f.letturaNonRiuscita(r, "lettura dei solleciti non registrata", "tipo", err)
 			Errore(w, r)
 			return
 		}

@@ -124,7 +124,7 @@ func (f *facciaWeb) mostraTesti(w http.ResponseWriter, r *http.Request, codice i
 		if !ok {
 			var err error
 			if testo, err = f.buste.TestoModello(r.Context(), fam); err != nil {
-				f.registro.Error("testi dei messaggi non letti")
+				f.letturaNonRiuscita(r, "testi dei messaggi non letti", "tipo", err)
 				Errore(w, r)
 				return
 			}

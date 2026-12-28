@@ -124,7 +124,7 @@ func (f *facciaWeb) trascriviClip(w http.ResponseWriter, r *http.Request) {
 	// La clip è arrivata: la sessione si ricontrolla prima di mandarla al trascrittore (get_session_user).
 	_, ok, err := f.utenti.DiSessione(r.Context(), st.dati.Utente, st.dati.Versione, st.dati.Nonce)
 	if err != nil {
-		f.registro.Error("sessione non riletta")
+		f.letturaNonRiuscita(r, "sessione non riletta", "tipo", err)
 		Errore(w, r)
 		return
 	}

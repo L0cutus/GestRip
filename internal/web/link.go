@@ -127,7 +127,7 @@ func (f *facciaWeb) proprietarioDellaBusta(w http.ResponseWriter, r *http.Reques
 		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
 		return "", false
 	case err != nil:
-		f.registro.Error("busta non letta")
+		f.letturaNonRiuscita(r, "busta non letta", "tipo", err)
 		Errore(w, r)
 		return "", false
 	}

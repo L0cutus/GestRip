@@ -57,7 +57,7 @@ func (f *facciaWeb) scansionaNelLotto(w http.ResponseWriter, r *http.Request) {
 	}
 	bb, err := f.buste.BusteDelLotto(r.Context(), id)
 	if err != nil {
-		f.registro.Error("buste del lotto non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste del lotto non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}

@@ -117,26 +117,26 @@ func troncaDescrizione(s string) string {
 func (f *facciaWeb) mostraConsegne(w http.ResponseWriter, r *http.Request, errore, scelto string) {
 	aa, err := f.buste.ArtigianiDelMenu(r.Context())
 	if err != nil {
-		f.registro.Error("artigiani delle consegne non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "artigiani delle consegne non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	cc, err := f.buste.ConsegneInRaccolta(r.Context())
 	if err != nil {
-		f.registro.Error("consegne in raccolta non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "consegne in raccolta non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	vecchie, err := f.buste.ConsegneRimasteAperte(r.Context())
 	if err != nil {
-		f.registro.Error("consegne rimaste aperte non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "consegne rimaste aperte non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	d := datiConsegne{Storico: f.haRotta(rottaStoricoConsegne), Solleciti: f.haRotta(rottaSollecitiConsegne)}
 	if d.Solleciti {
 		if d.Pendenti, err = f.buste.ContaSollecitiPendenti(r.Context()); err != nil {
-			f.registro.Error("solleciti pendenti non contati", "errore", err.Error())
+			f.letturaNonRiuscita(r, "solleciti pendenti non contati", "tipo", err)
 			Errore(w, r)
 			return
 		}
@@ -223,7 +223,7 @@ func (f *facciaWeb) consegnaDellaRotta(w http.ResponseWriter, r *http.Request) (
 		f.vaiAConErrore(w, r, rottaPaginaConsegne, err.Error())
 		return c, false
 	case err != nil:
-		f.registro.Error("consegna non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "consegna non letta", "tipo", err)
 		Errore(w, r)
 		return c, false
 	}
@@ -234,7 +234,7 @@ func (f *facciaWeb) consegnaDellaRotta(w http.ResponseWriter, r *http.Request) (
 func (f *facciaWeb) mostraConsegna(w http.ResponseWriter, r *http.Request, c buste.ConsegnaArtigiano, errore, scritto string) {
 	bb, err := f.buste.BusteDellaConsegna(r.Context(), c.ID)
 	if err != nil {
-		f.registro.Error("buste della consegna non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste della consegna non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -246,7 +246,7 @@ func (f *facciaWeb) mostraConsegna(w http.ResponseWriter, r *http.Request, c bus
 	if !d.Confermata {
 		scelte, err := f.buste.ScelteStampa(r.Context())
 		if err != nil {
-			f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+			f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 			Errore(w, r)
 			return
 		}

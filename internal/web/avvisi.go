@@ -239,7 +239,7 @@ func (f *facciaWeb) paginaAvviso(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, torna, msgBustaNonTrovata)
 		return
 	case err != nil:
-		f.registro.Error("busta del popup dell'avviso non letta")
+		f.letturaNonRiuscita(r, "busta del popup dell'avviso non letta", "tipo", err)
 		Errore(w, r)
 		return
 	case o.lista && z.Chiusa:
@@ -388,7 +388,7 @@ func (f *facciaWeb) ridisegnaAvviso(w http.ResponseWriter, r *http.Request, id i
 		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
 		return
 	case err != nil:
-		f.registro.Error("busta del popup dell'avviso non letta")
+		f.letturaNonRiuscita(r, "busta del popup dell'avviso non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

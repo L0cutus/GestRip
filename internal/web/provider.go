@@ -250,7 +250,7 @@ func (f *facciaWeb) mostraProvider(w http.ResponseWriter, r *http.Request, rif *
 		tg, err = f.riquadroTelegram(r.Context(), rifTg)
 	}
 	if err != nil {
-		f.registro.Error("pagina dei provider non letta")
+		f.letturaNonRiuscita(r, "pagina dei provider non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

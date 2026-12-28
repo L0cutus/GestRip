@@ -62,10 +62,10 @@ func (f *facciaWeb) report(w http.ResponseWriter, r *http.Request) {
 	case errors.As(err, &mancanti):
 		rifiutaReport(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, buste.ErrPDFNonFatto):
-		f.registro.Error("report non fatto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "report non fatto", "tipo", err)
 		rifiutaReport(w, http.StatusServiceUnavailable, msgPDFNonDisponibile)
 	case err != nil:
-		f.registro.Error("report non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "report non letto", "tipo", err)
 		Errore(w, r)
 	default:
 		h := w.Header()

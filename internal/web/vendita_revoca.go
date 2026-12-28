@@ -136,7 +136,7 @@ func (f *facciaWeb) ridisegnaRevoca(w http.ResponseWriter, r *http.Request, id i
 		return
 	}
 	if err != nil {
-		f.registro.Error("vendita non letta")
+		f.letturaNonRiuscita(r, "vendita non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

@@ -97,7 +97,7 @@ func (f *facciaWeb) rifiutoSenzaIndirizzo(w http.ResponseWriter, r *http.Request
 	case errors.Is(err, vendite.ErrVenditaNonTrovata):
 		f.vaiAConErrore(w, r, registro, msgOperazioneNonConsent)
 	case err != nil:
-		f.registro.Error("vendita non letta")
+		f.letturaNonRiuscita(r, "vendita non letta", "tipo", err)
 		Errore(w, r)
 	case s.Stato != vendite.StatoEmessa:
 		f.vaiA(w, r, scheda)
@@ -115,7 +115,7 @@ func (f *facciaWeb) ridisegnaCorrezione(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if err != nil {
-		f.registro.Error("vendita non letta")
+		f.letturaNonRiuscita(r, "vendita non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

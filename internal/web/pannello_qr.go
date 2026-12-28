@@ -102,7 +102,7 @@ func (f *facciaWeb) rigaDelPannello(w http.ResponseWriter, r *http.Request, d da
 		f.mostraQRKO(w, r, "", d)
 		return 0, buste.RigaQR{}, false
 	case err != nil:
-		f.registro.Error("busta del pannello QR non letta")
+		f.letturaNonRiuscita(r, "busta del pannello QR non letta", "tipo", err)
 		Errore(w, r)
 		return 0, buste.RigaQR{}, false
 	}
@@ -205,7 +205,7 @@ func (f *facciaWeb) avvisaDopoValutazione(w http.ResponseWriter, r *http.Request
 			f.mostraConInfo(w, r, "cercaqr", http.StatusOK, "", esito, d)
 			return
 		}
-		f.registro.Error("busta del pannello QR non letta dopo l'avviso")
+		f.letturaNonRiuscita(r, "busta del pannello QR non letta dopo l'avviso", "tipo", err)
 	}
 	st := statoDi(r)
 	var modello buste.ErrModelloRitiro

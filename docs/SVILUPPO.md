@@ -1884,6 +1884,10 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-250 (voce 56, slice 253, 28/12/2026).** `gestrip aggiorna` e `gestrip torna-indietro`, quando l'aiutante non risponde in tempo,
   chiudono il giornale, tolgono `richiesta.json` e poi fanno un solo fsync della cartella, anche se il file era già sparito. Se la rimozione
   fallisce, niente fsync; se fallisce l'fsync, il motivo si aggiunge al messaggio. L'uscita resta 3. È la D-247 dal lato del comando.
+- **D-253 (voce 62, slice 257, 28/12/2026).** La regola della D-245 vale per tutte le letture delle pagine e dei PDF approvate (131 righe) e per
+  la ricerca con il QR: annullate dal browser, nessuna riga ERROR. Un guasto o una scadenza sono sempre ERROR, anche uniti all'annullamento,
+  con tipo e codici e mai il testo dell'errore. Vale anche per le letture che scrivono la loro riga d'audit e per la pagina pubblica del
+  lotto, che può chiuderlo: annullate a metà, la transazione torna indietro. Le risposte non cambiano.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

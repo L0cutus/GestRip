@@ -130,7 +130,7 @@ func (f *facciaWeb) paginaCliente(w http.ResponseWriter, r *http.Request) {
 		RifiutoPubblico(w, r, rifiutoRiparazione, false)
 		return
 	case err != nil:
-		f.registro.Error("pagina del cliente non letta")
+		f.letturaNonRiuscita(r, "pagina del cliente non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

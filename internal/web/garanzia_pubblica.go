@@ -157,7 +157,7 @@ func (f *facciaWeb) documentoGaranzia(w http.ResponseWriter, r *http.Request, co
 	case errors.Is(err, vendite.ErrGaranziaNonDisponibile):
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	case err != nil:
-		f.registro.Error("pagina della garanzia non letta")
+		f.letturaNonRiuscita(r, "pagina della garanzia non letta", "tipo", err)
 		RifiutoPubblico(w, r, rifiutoDocumento, true)
 	default:
 		f.mostraPubblica(w, r, "garanzia", http.StatusOK, datiDellaGaranzia(g, token, corrente))

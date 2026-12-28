@@ -262,7 +262,7 @@ func (f *facciaWeb) disegnaScheda(w http.ResponseWriter, r *http.Request, errore
 	// La galleria (slice 038): le foto della busta come le vede il personale, tutte (RepairPhotos.list).
 	foto, err := f.buste.ElencoFoto(r.Context(), d.ID)
 	if err != nil {
-		f.registro.Error("foto della busta non lette")
+		f.letturaNonRiuscita(r, "foto della busta non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -270,7 +270,7 @@ func (f *facciaWeb) disegnaScheda(w http.ResponseWriter, r *http.Request, errore
 	// I giri dall'artigiano (slice 082): il riquadro solo con un giro passato.
 	giri, err := f.buste.GiriDellArtigiano(r.Context(), d.ID)
 	if err != nil {
-		f.registro.Error("giri della busta non letti")
+		f.letturaNonRiuscita(r, "giri della busta non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -278,12 +278,12 @@ func (f *facciaWeb) disegnaScheda(w http.ResponseWriter, r *http.Request, errore
 	// I solleciti all'artigiano (slice 083): il riquadro solo con un sollecito.
 	ss, err := f.buste.SollecitiDellaBusta(r.Context(), d.ID)
 	if err != nil {
-		f.registro.Error("solleciti della busta non letti")
+		f.letturaNonRiuscita(r, "solleciti della busta non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	d.Solleciti = sollecitiVisti(ss)
-	if d.CodaEtichetta = f.codaEtichettaBusta(r.Context()); d.CodaEtichetta != "" {
+	if d.CodaEtichetta = f.codaEtichettaBusta(r); d.CodaEtichetta != "" {
 		d.InvioStampa = casuale()
 	}
 	if st := statoDi(r); st.dati.ErroriFotoBusta == d.ID {

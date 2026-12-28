@@ -186,13 +186,13 @@ func (f *facciaWeb) home(w http.ResponseWriter, r *http.Request) {
 // suono di quella ricerca (esitoRicercaScritta), "" per la home.
 func (f *facciaWeb) disegnaLista(w http.ResponseWriter, r *http.Request, filtri buste.Filtri, chiavi []string, conEsito bool, esitoQR string) {
 	if err := f.buste.RegistraLista(r.Context(), chiavi, contestoDi(r)); err != nil {
-		f.registro.Error("lettura della lista non registrata")
+		f.letturaNonRiuscita(r, "lettura della lista non registrata", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	l, err := f.buste.Lista(r.Context(), filtri)
 	if err != nil {
-		f.registro.Error("lista delle buste non letta")
+		f.letturaNonRiuscita(r, "lista delle buste non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -200,7 +200,7 @@ func (f *facciaWeb) disegnaLista(w http.ResponseWriter, r *http.Request, filtri 
 	// (list_external_oreficerie/0, list_artisans/0 in refresh/1).
 	sc, err := f.buste.Scelte(r.Context())
 	if err != nil {
-		f.registro.Error("scelte della lista non lette")
+		f.letturaNonRiuscita(r, "scelte della lista non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -208,7 +208,7 @@ func (f *facciaWeb) disegnaLista(w http.ResponseWriter, r *http.Request, filtri 
 	if l.Filtri.Galleria {
 		g, err := f.galleriaDi(r, l)
 		if err != nil {
-			f.registro.Error("galleria della lista non letta")
+			f.letturaNonRiuscita(r, "galleria della lista non letta", "tipo", err)
 			Errore(w, r)
 			return
 		}

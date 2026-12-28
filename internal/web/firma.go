@@ -95,7 +95,7 @@ func (f *facciaWeb) paginaFirma(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, buste.ErrNonConsegnabile):
 		f.vaiAConErrore(w, r, percorsoDellaScheda(id), buste.ErrNonConsegnabile.Error())
 	case err != nil:
-		f.registro.Error("pagina di firma non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "pagina di firma non letta", "tipo", err)
 		Errore(w, r)
 	default:
 		f.mostraCon(w, r, "firma", http.StatusOK, "", datiFirma{PaginaFirma: p, Dichiarazione: buste.DichiarazioneFirma})

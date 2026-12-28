@@ -9,9 +9,14 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
+	"modernc.org/sqlite"
 
 	"github.com/L0cutus/gestrip/internal/audit"
 	"github.com/L0cutus/gestrip/internal/buste"
@@ -74,18 +79,80 @@ func (f *facciaWeb) paginaFoto(w http.ResponseWriter, r *http.Request) {
 }
 
 // letturaNonRiuscita scrive nel registro l'errore err di una lettura chiesta dal browser: le foto (slice 245, D-245), le
-// immagini del negozio e la firma (slice 248, D-246); la risposta non la decide lei. Un guasto è la riga ERROR con il
-// messaggio dato, gli attributi in più e il tipo dell'errore nel campo campoTipo; mai il suo testo, che può avere un
-// percorso. Se il browser ha annullato la richiesta (ha cambiato pagina) e l'errore viene da lì non è un guasto: resta una
-// riga di debug. Servono tutte e due le cose: un guasto diverso su una richiesta annullata, una scadenza e un annullamento
-// che non è della richiesta restano ERROR. Il driver di SQLite, l'attesa di una connessione e le miniature danno proprio
-// l'errore del contesto (misurato nella 245), quindi basta context.Canceled.
+// immagini del negozio e la firma (slice 248, D-246), le pagine e i PDF (slice 257, D-253); la risposta non la decide lei.
+// Un guasto è la riga ERROR con il messaggio dato, gli attributi in più, il tipo dell'errore nel campo campoTipo e i suoi
+// codici (codiciErrore); mai il suo testo, che può avere un percorso. Se il browser ha annullato la richiesta (ha cambiato
+// pagina) e l'errore viene solo da lì (soloAnnullamento) non è un guasto: resta una riga di debug. Servono tutte e due le
+// cose: un guasto diverso su una richiesta annullata, anche unito all'annullamento, una scadenza e un annullamento che non
+// è della richiesta restano ERROR. Le scritture dei moduli non passano di qui; la riga d'audit di una lettura e la
+// chiusura del lotto (lotto_pubblico.go) sì. Che le letture ci passino lo controlla TestLettureSenzaRigaErroreDiretta.
 func (f *facciaWeb) letturaNonRiuscita(r *http.Request, messaggio, campoTipo string, err error, attributi ...any) {
-	if errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled) {
+	if errors.Is(r.Context().Err(), context.Canceled) && soloAnnullamento(err) {
 		f.registro.Debug("lettura annullata dal browser")
 		return
 	}
-	f.registro.With(attributi...).Error(messaggio, campoTipo, tipoErrore(err))
+	f.registro.With(attributi...).Error(messaggio, append([]any{campoTipo, tipoErrore(err)}, codiciErrore(err)...)...)
+}
+
+// involucriDiLettura sono gli errori del programma che una lettura unisce alla causa per dire quale passo non è riuscito:
+// da soli non sono un guasto in più. Uno nuovo che manca qui lascia una riga ERROR di troppo, mai una di meno.
+var involucriDiLettura = []error{buste.ErrAperturaNonRiuscita, buste.ErrAnteprimaNonRegistrata, buste.ErrPDFNonFatto, buste.ErrRicevutaNonFatta}
+
+// soloAnnullamento dice se err è un annullamento e nient'altro: fra le cause in fondo ai suoi involucri c'è
+// context.Canceled e le altre, se ci sono, sono involucriDiLettura. errors.Is non basta: di un annullamento unito a un
+// guasto vede solo il primo. Il driver di SQLite, l'attesa di una connessione e le miniature danno proprio l'errore del
+// contesto (misurato nella 245 e nella 257), da solo o avvolto; un Rollback dopo l'annullamento dà sql.ErrTxDone, ma
+// nessuna lettura lo unisce alla causa.
+func soloAnnullamento(err error) bool {
+	annullato := false
+	for _, causa := range causeErrore(err) {
+		switch {
+		case causa == context.Canceled: // l'errore nudo: un tipo che dice di essere anche altro resta un guasto
+			annullato = true
+		case !slices.Contains(involucriDiLettura, causa):
+			return false
+		}
+	}
+	return annullato
+}
+
+// causeErrore sono gli errori in fondo a err, che non ne avvolgono altri.
+func causeErrore(err error) []error {
+	var dentro []error
+	switch x := err.(type) {
+	case interface{ Unwrap() error }:
+		if e := x.Unwrap(); e != nil {
+			dentro = []error{e}
+		}
+	case interface{ Unwrap() []error }:
+		dentro = x.Unwrap()
+	}
+	if len(dentro) == 0 {
+		return []error{err}
+	}
+	var cause []error
+	for _, e := range dentro {
+		cause = append(cause, causeErrore(e)...)
+	}
+	return cause
+}
+
+// codiciErrore sono i campi che dicono la causa di err senza il suo testo, quando ci sono, anche dentro altri errori: il
+// codice di SQLite (il driver dà quello esteso) e il numero dell'errore di sistema con il suo nome.
+func codiciErrore(err error) []any {
+	var campi []any
+	var sq *sqlite.Error
+	if errors.As(err, &sq) {
+		campi = append(campi, "codice_sqlite", sq.Code())
+	}
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		campi = append(campi, "errno", int(errno))
+		if nome := unix.ErrnoName(errno); nome != "" {
+			campi = append(campi, "errno_nome", nome)
+		}
+	}
+	return campi
 }
 
 // tipoErrore è il tipo di err per il registro, senza gli involucri di fmt.Errorf («*fmt.wrapError» non dice niente).

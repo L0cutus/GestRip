@@ -264,7 +264,7 @@ func (f *facciaWeb) dopoSalvaEAvverti(r *http.Request, id int64, esito buste.Mod
 	z, err := f.apriAvviso(r, id, buste.ScopoControparte)
 	if err != nil {
 		if !errors.Is(err, buste.ErrBustaNonTrovata) {
-			f.registro.Error("busta del popup dopo «Salva e avverti» non letta")
+			f.letturaNonRiuscita(r, "busta del popup dopo «Salva e avverti» non letta", "tipo", err)
 		}
 		return "", false
 	}
@@ -307,12 +307,12 @@ func (f *facciaWeb) ridisegnaModificaCon(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if errors.Is(err, buste.ErrAperturaNonRiuscita) {
-		f.registro.Error("apertura della busta non registrata")
+		f.letturaNonRiuscita(r, "apertura della busta non registrata", "tipo", err)
 		f.vaiAConErrore(w, r, "/", msgBustaNonAperta)
 		return
 	}
 	if err != nil {
-		f.registro.Error("busta non letta")
+		f.letturaNonRiuscita(r, "busta non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

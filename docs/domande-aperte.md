@@ -856,9 +856,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Dalla slice 249 un test cade se il `Sync` della cartella sparisce; se si sposta prima della rinomina non se ne accorge nessuno.
 62. **Le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Se il browser cambia pagina durante
    una lettura, resta una riga ERROR («pagina dell'artigiano non letta» e simili). **Chiusa per logo, icone e immagine della firma**
-   (D-246, slice 248). **Restano le pagine:** in `internal/web` le righe ERROR sono 324, di cui circa 120 di lettura (contate con una
-   ricerca nel testo, 28/12/2026); una cinquantina di queste scrive anche il testo dell'errore, che può contenere percorsi. Meglio un
-   punto unico che 120 modifiche a mano: da studiare in una slice a parte (coordinatore, 28/12/2026).
+   (D-246, slice 248). **Chiusa per 131 letture delle pagine e dei PDF e per la
+   ricerca con il QR** (D-253, slice 257). **Restano, per la slice 263:** il documento di cortesia, che scrive anche il testo dell'errore; cinque
+   letture che non lasciano nessuna riga nemmeno per un guasto vero; la conferma dell'email dal link (solo il GET), le etichette, il reinvio
+   del lotto, due riletture (pannello QR e avvisi Telegram), dettato e trascrizione. **Resta in lista:** un annullamento che cade durante
+   il commit può dare `sql.ErrTxDone`, che è ancora ERROR (raro, visto in `/audit`).
 
 ## Note per lo standalone
 

@@ -214,7 +214,7 @@ func (f *facciaWeb) mandaDocumentoEmergenza(w http.ResponseWriter, r *http.Reque
 		rifiutaDocumento(w, msgDocumentoEmergenza)
 		return
 	default:
-		f.registro.Error("documento d'emergenza non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "documento d'emergenza non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

@@ -46,12 +46,12 @@ func (f *facciaWeb) anteprimaCliente(w http.ResponseWriter, r *http.Request) {
 		testoSenzaTipo(w, http.StatusNotFound, rifiutoRiparazione)
 		return
 	case errors.Is(err, buste.ErrAnteprimaNonRegistrata):
-		f.registro.Error("anteprima del cliente non registrata")
+		f.letturaNonRiuscita(r, "anteprima del cliente non registrata", "tipo", err)
 		f.salva(w, st)
 		testoSenzaTipo(w, http.StatusServiceUnavailable, msgAnteprimaNonDisponibile)
 		return
 	case err != nil:
-		f.registro.Error("anteprima del cliente non letta")
+		f.letturaNonRiuscita(r, "anteprima del cliente non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

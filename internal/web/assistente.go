@@ -181,7 +181,7 @@ func (f *facciaWeb) mostraAssistenteCon(w http.ResponseWriter, r *http.Request, 
 	}
 	p, err := f.assistente.Pagina(r.Context())
 	if err != nil {
-		f.registro.Error("pagina dell'assistente non letta")
+		f.letturaNonRiuscita(r, "pagina dell'assistente non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -203,7 +203,7 @@ func (f *facciaWeb) mostraAssistenteCon(w http.ResponseWriter, r *http.Request, 
 	d.Estrazione = riquadroDi(assist.FamigliaEstrazione, p.Estrazione, rifAI)
 	d.Trascrizione = riquadroDi(assist.FamigliaTrascrizione, p.Trascrizione, rifSTT)
 	if d.Raccolta, err = f.riquadroRaccoltaDi(r, conferma); err != nil {
-		f.registro.Error("raccolta dei dettati non letta")
+		f.letturaNonRiuscita(r, "raccolta dei dettati non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

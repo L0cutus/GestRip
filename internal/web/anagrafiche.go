@@ -106,13 +106,13 @@ func (f *facciaWeb) haRotta(pattern string) bool {
 func (f *facciaWeb) mostraAnagrafiche(w http.ResponseWriter, r *http.Request, errore string, scritti scrittiAnagrafiche) {
 	aa, err := f.buste.Artigiani(r.Context())
 	if err != nil {
-		f.registro.Error("anagrafica degli artigiani non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "anagrafica degli artigiani non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	oo, err := f.buste.Oreficerie(r.Context())
 	if err != nil {
-		f.registro.Error("anagrafica delle oreficerie non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "anagrafica delle oreficerie non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

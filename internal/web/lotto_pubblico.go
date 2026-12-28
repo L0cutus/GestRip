@@ -153,7 +153,9 @@ func (f *facciaWeb) paginaLottoPubblica(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, buste.ErrLottoNonDisponibile):
 		RifiutoPubblico(w, r, rifiutoLotto, false)
 	case err != nil:
-		f.registro.Error("pagina pubblica del lotto non letta")
+		// Aprire la pagina può anche chiudere il lotto: annullata a metà, la transazione torna indietro e si rifà alla lettura
+		// dopo; già scritta, resta.
+		f.letturaNonRiuscita(r, "pagina pubblica del lotto non letta", "tipo", err)
 		Errore(w, r)
 	default:
 		f.mostraPubblica(w, r, "lotto_pubblico", http.StatusOK, datiDelLottoPubblico(p, gettone))

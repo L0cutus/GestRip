@@ -46,7 +46,7 @@ func (f *facciaWeb) riquadroTelegramCliente(r *http.Request, id int64, storico b
 		}
 	}
 	if err != nil {
-		f.registro.Error("riquadro Telegram non letto")
+		f.letturaNonRiuscita(r, "riquadro Telegram non letto", "tipo", err)
 	}
 	return nil
 }

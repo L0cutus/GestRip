@@ -137,7 +137,7 @@ func (f *facciaWeb) smista(w http.ResponseWriter, r *http.Request, filtri buste.
 	}
 	n, ids, err := f.buste.Selezione(r.Context(), filtri, 1)
 	if err != nil {
-		f.registro.Error("ricerca della lista non letta")
+		f.letturaNonRiuscita(r, "ricerca della lista non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -181,7 +181,7 @@ func indirizzoListaOHome(f buste.Filtri) string {
 func (f *facciaWeb) paginaQR(w http.ResponseWriter, r *http.Request, filtri buste.Filtri) (datiCercaQR, bool) {
 	sc, err := f.buste.Scelte(r.Context())
 	if err != nil {
-		f.registro.Error("scelte della ricerca non lette")
+		f.letturaNonRiuscita(r, "scelte della ricerca non lette", "tipo", err)
 		Errore(w, r)
 		return datiCercaQR{}, false
 	}
@@ -205,6 +205,8 @@ func (f *facciaWeb) mostraQR(w http.ResponseWriter, r *http.Request, codiceHTTP 
 }
 
 // cercaQR è POST /cerca-qr, il modulo del campo unico: la scansione o la ricerca scritta.
+// Legge e registra repair.qr_lookup prima di rispondere: annullata dal browser non è un guasto, come le letture con
+// apertura (letturaNonRiuscita, D-253).
 func (f *facciaWeb) cercaQR(w http.ResponseWriter, r *http.Request) {
 	valore := valoreDelModulo(r)
 	filtri := buste.LeggiFiltri(valore)
@@ -248,7 +250,7 @@ func (f *facciaWeb) cercaQR(w http.ResponseWriter, r *http.Request) {
 		mostra(http.StatusOK)
 		return
 	case err != nil:
-		f.registro.Error("ricerca per QR non riuscita")
+		f.letturaNonRiuscita(r, "ricerca per QR non riuscita", "tipo", err)
 		d.Errore = "Ricerca non riuscita."
 		mostra(http.StatusInternalServerError)
 		return

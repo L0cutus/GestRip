@@ -275,7 +275,7 @@ func segnapostoOpzioni(id string, dichiarate []printing.OpzioneCoda) string {
 func (f *facciaWeb) paginaStampanti(w http.ResponseWriter, r *http.Request) {
 	s, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -301,7 +301,7 @@ func (f *facciaWeb) mostraStampanti(w http.ResponseWriter, r *http.Request, codi
 func (f *facciaWeb) salvaStampanti(w http.ResponseWriter, r *http.Request) {
 	salvate, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -390,7 +390,7 @@ func (f *facciaWeb) stampaEtichette(w http.ResponseWriter, r *http.Request) {
 	}
 	scelte, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -403,7 +403,7 @@ func (f *facciaWeb) stampaEtichette(w http.ResponseWriter, r *http.Request) {
 	if continua, _ := ultimo(r, "continua"); continua != "1" {
 		m, err := f.buste.ModuloEtichette(r.Context())
 		if err != nil {
-			f.registro.Error("modulo delle etichette non letto", "errore", err.Error())
+			f.letturaNonRiuscita(r, "modulo delle etichette non letto", "tipo", err)
 			Errore(w, r)
 			return
 		}
@@ -484,7 +484,7 @@ func (f *facciaWeb) codaEtichetteQR(r *http.Request) string {
 	}
 	s, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		return ""
 	}
 	return s.QR.Coda
@@ -510,7 +510,7 @@ func (f *facciaWeb) paginaStampaEtichette(w http.ResponseWriter, r *http.Request
 	}
 	m, err := f.buste.ModuloEtichette(r.Context())
 	if err != nil {
-		f.registro.Error("modulo delle etichette non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "modulo delle etichette non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -531,7 +531,7 @@ func (f *facciaWeb) stampaEtichettaBusta(w http.ResponseWriter, r *http.Request)
 	conSegno := f.segnoDelModulo(r, id)
 	scelte, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -604,13 +604,13 @@ func (f *facciaWeb) stampaEtichettaBusta(w http.ResponseWriter, r *http.Request)
 }
 
 // codaEtichettaBusta è la coda della stampa dell'etichetta busta per la scheda, "" se non c'è.
-func (f *facciaWeb) codaEtichettaBusta(ctx context.Context) string {
+func (f *facciaWeb) codaEtichettaBusta(r *http.Request) string {
 	if f.stampanti == nil {
 		return ""
 	}
-	s, err := f.buste.ScelteStampa(ctx)
+	s, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		return ""
 	}
 	return s.Busta.Coda

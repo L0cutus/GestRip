@@ -129,20 +129,20 @@ func indirizzoPaginaStorico(f buste.FiltriStorico, pagina int64) string {
 func (f *facciaWeb) paginaStorico(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.RawQuery
 	if err := f.buste.RegistraStorico(r.Context(), chiaviRegistroDi(q, buste.ChiaviRegistroStorico), contestoDi(r)); err != nil {
-		f.registro.Error("lettura dello storico delle consegne non registrata")
+		f.letturaNonRiuscita(r, "lettura dello storico delle consegne non registrata", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	filtri := buste.LeggiFiltriStorico(func(nome string) (string, bool) { return testoPlug(q, nome) })
 	aa, err := f.buste.Artigiani(r.Context())
 	if err != nil {
-		f.registro.Error("artigiani dello storico non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "artigiani dello storico non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	s, err := f.buste.StoricoConsegne(r.Context(), filtri)
 	if err != nil {
-		f.registro.Error("storico delle consegne non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "storico delle consegne non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -204,7 +204,7 @@ func (f *facciaWeb) dettaglioStorico(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := f.buste.RegistraDettaglioStorico(r.Context(), id, contestoDi(r)); err != nil {
-		f.registro.Error("lettura del dettaglio dello storico non registrata")
+		f.letturaNonRiuscita(r, "lettura del dettaglio dello storico non registrata", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -214,7 +214,7 @@ func (f *facciaWeb) dettaglioStorico(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, rottaStorico, err.Error())
 		return
 	case err != nil:
-		f.registro.Error("dettaglio dello storico non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "dettaglio dello storico non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

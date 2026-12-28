@@ -129,7 +129,7 @@ func (f *facciaWeb) paginaStorica(w http.ResponseWriter, r *http.Request) {
 		RifiutoPubblico(w, r, rifiutoRiparazione, false)
 		return
 	case err != nil:
-		f.registro.Error("pagina storica non letta")
+		f.letturaNonRiuscita(r, "pagina storica non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

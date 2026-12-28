@@ -50,13 +50,13 @@ type datiLotti struct {
 func (f *facciaWeb) mostraLotti(w http.ResponseWriter, r *http.Request, errore string) {
 	oo, err := f.buste.Oreficerie(r.Context())
 	if err != nil {
-		f.registro.Error("oreficerie dei lotti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "oreficerie dei lotti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	ll, err := f.buste.LottiApertiOggi(r.Context())
 	if err != nil {
-		f.registro.Error("lotti aperti non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "lotti aperti non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}

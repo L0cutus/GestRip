@@ -40,7 +40,7 @@ func (f *facciaWeb) mostraCestinoDurata(w http.ResponseWriter, r *http.Request, 
 	} else {
 		g, err := f.buste.GiorniCestino(r.Context())
 		if err != nil {
-			f.registro.Error("durata del cestino non letta", "tipo", fmt.Sprintf("%T", err))
+			f.letturaNonRiuscita(r, "durata del cestino non letta", "tipo", err)
 			Errore(w, r)
 			return
 		}

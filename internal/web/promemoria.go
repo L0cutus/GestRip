@@ -110,7 +110,7 @@ func (f *facciaWeb) mostraPromemoria(w http.ResponseWriter, r *http.Request, err
 	}
 	pg, err := f.lavori.Pagina(r.Context())
 	if err != nil {
-		f.registro.Error("pagina dei promemoria non letta", "errore", err.Error())
+		f.letturaNonRiuscita(r, "pagina dei promemoria non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

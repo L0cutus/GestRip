@@ -71,7 +71,7 @@ func (f *facciaWeb) riquadroEmail(r *http.Request, id int64, storico bool) *bust
 		}
 	}
 	if err != nil {
-		f.registro.Error("riquadro email non letto")
+		f.letturaNonRiuscita(r, "riquadro email non letto", "tipo", err)
 	}
 	return nil
 }
@@ -286,7 +286,7 @@ const (
 func (f *facciaWeb) emailAccesa(r *http.Request) bool {
 	ok, err := f.buste.EmailDisponibile(r.Context(), f.pubblico)
 	if err != nil {
-		f.registro.Error("stato dell'email non letto per il ripiego")
+		f.letturaNonRiuscita(r, "stato dell'email non letto per il ripiego", "tipo", err)
 	}
 	return err == nil && ok
 }

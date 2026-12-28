@@ -304,7 +304,7 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 	aspetto, err := f.buste.LeggiAspetto(r.Context())
 	if err != nil {
 		// Appearance.read/0 solleva nel layout dello standalone: la pagina è quella d'errore.
-		f.registro.Error("colori della barra non letti", "errore", err.Error())
+		f.letturaNonRiuscita(r, "colori della barra non letti", "tipo", err)
 		return g, false
 	}
 	g.StileBarra, g.BarraColorata = template.CSS(aspetto.CSS()), aspetto.Colorata()
@@ -361,7 +361,7 @@ var etichetteCampanella = map[string]string{"message": "💬 Messaggio", "approv
 func (f *facciaWeb) campanella(r *http.Request) *campanellaVista {
 	c, err := f.buste.LeggiCampanella(r.Context())
 	if err != nil {
-		f.registro.Error("campanella non letta")
+		f.letturaNonRiuscita(r, "campanella non letta", "tipo", err)
 		return nil
 	}
 	v := &campanellaVista{Totale: c.Totale}
@@ -413,7 +413,7 @@ func (f *facciaWeb) impostazioni(w http.ResponseWriter, r *http.Request) {
 func (f *facciaWeb) nomeNegozioPerApp(r *http.Request) (string, bool) {
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
-		f.registro.Error("profilo del negozio non letto per il guscio")
+		f.letturaNonRiuscita(r, "profilo del negozio non letto per il guscio", "tipo", err)
 		return "", false
 	}
 	return nomeDelNegozio(p), true
@@ -457,7 +457,7 @@ func jsonComeJason(v any) []byte {
 func (f *facciaWeb) serviManifest(w http.ResponseWriter, r *http.Request) {
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
-		f.registro.Error("profilo del negozio non letto per il manifest")
+		f.letturaNonRiuscita(r, "profilo del negozio non letto per il manifest", "tipo", err)
 		Errore(w, r)
 		return
 	}

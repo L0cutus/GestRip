@@ -28,15 +28,23 @@ const msgPDFNonDisponibile = "PDF non disponibile"
 // ricevuta è GET /repairs/{id}/receipt.pdf.
 func (f *facciaWeb) ricevuta(w http.ResponseWriter, r *http.Request) {
 	pdf, dati, err := f.buste.Ricevuta(r.Context(), r.PathValue("id"), contestoFoto(r), stampe.Ricevuta)
-	f.inviaPDF(w, r, pdf, err, "ricevuta", disposizioneAllegato(buste.NomeFileRicevuta(dati.Numero)))
+	f.inviaPDF(w, r, pdf, err, "ricevuta", disposizioneAllegato(buste.NomeFileRicevuta(dati.Numero)), false)
 }
 
 // inviaPDF è la risposta dei controller dei PDF: gli errori di get_repair!/1, il 503 «PDF non
 // disponibile» senza tipo (send_resp) se il PDF o la sua riga non riescono, altrimenti i byte con
 // private, no-store, application/pdf e il Content-Disposition dato. cosa nomina il documento nel
-// registro.
-func (f *facciaWeb) inviaPDF(w http.ResponseWriter, r *http.Request, pdf []byte, err error, cosa, disp string) {
+// registro. scrive dice che il PDF viene con una scrittura (/labels.pdf salva il contatore): allora un errore è sempre la
+// riga ERROR, anche se il browser ha annullato la richiesta; gli altri PDF sono letture (letturaNonRiuscita, D-253).
+func (f *facciaWeb) inviaPDF(w http.ResponseWriter, r *http.Request, pdf []byte, err error, cosa, disp string, scrive bool) {
 	h := w.Header()
+	nonRiuscito := func(messaggio string) {
+		if scrive {
+			f.registro.Error(messaggio, "errore", err.Error())
+			return
+		}
+		f.letturaNonRiuscita(r, messaggio, "tipo", err)
+	}
 	switch {
 	case errors.Is(err, buste.ErrIdNonValido):
 		paginaErrore(w, r, http.StatusBadRequest, "Bad Request")
@@ -45,11 +53,11 @@ func (f *facciaWeb) inviaPDF(w http.ResponseWriter, r *http.Request, pdf []byte,
 		NonTrovata(w, r)
 		return
 	case errors.Is(err, buste.ErrRicevutaNonFatta), errors.Is(err, buste.ErrPDFNonFatto):
-		f.registro.Error(cosa+" non fatta", "errore", err.Error())
+		nonRiuscito(cosa + " non fatta")
 		rispostaSenzaTipo(w, http.StatusServiceUnavailable, msgPDFNonDisponibile)
 		return
 	case err != nil:
-		f.registro.Error(cosa+" non letta", "errore", err.Error())
+		nonRiuscito(cosa + " non letta")
 		Errore(w, r)
 		return
 	}

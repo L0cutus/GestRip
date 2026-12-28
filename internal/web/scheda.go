@@ -182,11 +182,11 @@ func (f *facciaWeb) paginaScheda(w http.ResponseWriter, r *http.Request) {
 		f.vaiAConErrore(w, r, "/", msgBustaNonTrovata)
 		return
 	case errors.Is(err, buste.ErrAperturaNonRiuscita):
-		f.registro.Error("apertura della busta non registrata")
+		f.letturaNonRiuscita(r, "apertura della busta non registrata", "tipo", err)
 		f.vaiAConErrore(w, r, "/", msgBustaNonAperta)
 		return
 	case err != nil:
-		f.registro.Error("busta non letta")
+		f.letturaNonRiuscita(r, "busta non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

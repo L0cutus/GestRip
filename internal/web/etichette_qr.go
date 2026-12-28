@@ -120,7 +120,7 @@ func (f *facciaWeb) mostraModuloEtichette(w http.ResponseWriter, r *http.Request
 func (f *facciaWeb) mostraModuloCon(w http.ResponseWriter, r *http.Request, codice int, foglio *buste.FoglioEtichette, troppe *buste.TroppeEtichette, errore string) {
 	m, err := f.buste.ModuloEtichette(r.Context())
 	if err != nil {
-		f.registro.Error("modulo delle etichette non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "modulo delle etichette non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -174,7 +174,7 @@ func (f *facciaWeb) etichetteQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pdf, err := f.buste.GeneraEtichette(r.Context(), foglio, contestoFoto(r), stampe.EtichetteQR)
-	f.inviaPDF(w, r, pdf, err, "etichette QR", disposizioneAllegato(buste.NomeFileEtichetteQR(foglio)))
+	f.inviaPDF(w, r, pdf, err, "etichette QR", disposizioneAllegato(buste.NomeFileEtichetteQR(foglio)), true)
 }
 
 // queryFoglio è la query del foglio letto, per «Continua» della pagina del nuovo anno: i valori
@@ -206,7 +206,7 @@ func (f *facciaWeb) datiFoglioChiesto(r *http.Request, m buste.ModuloEtichette, 
 func (f *facciaWeb) nuovoAnnoPrima(w http.ResponseWriter, r *http.Request, foglio buste.FoglioEtichette) bool {
 	m, err := f.buste.ModuloEtichette(r.Context())
 	if err != nil {
-		f.registro.Error("modulo delle etichette non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "modulo delle etichette non letto", "tipo", err)
 		Errore(w, r)
 		return true
 	}

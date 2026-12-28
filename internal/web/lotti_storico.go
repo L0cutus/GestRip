@@ -102,7 +102,7 @@ func timbroDi(t *time.Time) string {
 func (f *facciaWeb) paginaStoricoLotti(w http.ResponseWriter, r *http.Request) {
 	ll, err := f.buste.StoricoLotti(r.Context())
 	if err != nil {
-		f.registro.Error("storico dei lotti non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "storico dei lotti non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -128,7 +128,7 @@ func (f *facciaWeb) lottoDelloStoricoDellaRotta(w http.ResponseWriter, r *http.R
 		f.vaiAConErrore(w, r, rottaPaginaStoricoLotti, err.Error())
 		return l, false
 	case err != nil:
-		f.registro.Error("lotto dello storico non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "lotto dello storico non letto", "tipo", err)
 		Errore(w, r)
 		return l, false
 	}
@@ -139,7 +139,7 @@ func (f *facciaWeb) lottoDelloStoricoDellaRotta(w http.ResponseWriter, r *http.R
 func (f *facciaWeb) mostraLottoStorico(w http.ResponseWriter, r *http.Request, l buste.LottoAvviso, errore, esito string, q *riquadroReinvio) {
 	bb, err := f.buste.BusteDelLotto(r.Context(), l.ID)
 	if err != nil {
-		f.registro.Error("buste del lotto non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste del lotto non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -163,7 +163,7 @@ func (f *facciaWeb) ridisegnaLottoStorico(w http.ResponseWriter, r *http.Request
 			f.vaiAConErrore(w, r, rottaPaginaStoricoLotti, err.Error())
 			return
 		}
-		f.registro.Error("lotto dello storico non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "lotto dello storico non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -233,7 +233,7 @@ func (f *facciaWeb) reinviaLotto(w http.ResponseWriter, r *http.Request) {
 		// un altro reinvio o «Spegni il link» il link sarebbe morto (D-189, solo Go).
 		vale, err := f.buste.ReinvioInVigore(r.Context(), l.ID, x)
 		if err != nil {
-			f.registro.Error("reinvio non riletto", "errore", err.Error())
+			f.letturaNonRiuscita(r, "reinvio non riletto", "tipo", err)
 			Errore(w, r)
 			return
 		}

@@ -319,7 +319,7 @@ func TestFotoRichiestaAnnullata(t *testing.T) {
 		eseguiSQL(t, r.d, `CREATE TRIGGER audit_rotto BEFORE INSERT ON eventi_audit WHEN NEW.azione LIKE '%photo%'
 			BEGIN SELECT RAISE(ABORT, 'audit rotto'); END`)
 		x, reg := p.chiedi(t, r, h, context.Background())
-		p.controlla(t, "audit guasto", r, x, reg, "*sqlite.Error")
+		p.controlla(t, "audit guasto", r, x, reg, "*sqlite.Error codice_sqlite=1811")
 		eseguiSQL(t, r.d, `DROP TRIGGER audit_rotto`)
 		prima := letture(t, r.d)
 		if x, reg := p.chiedi(t, r, h, context.Background()); x.codice != http.StatusOK || !strings.HasPrefix(x.corpo, "\xff\xd8") ||

@@ -123,7 +123,7 @@ func (f *facciaWeb) registraCestino(mux *http.ServeMux) {
 func (f *facciaWeb) paginaCestino(w http.ResponseWriter, r *http.Request) {
 	c, err := f.buste.Cestino(r.Context())
 	if err != nil {
-		f.registro.Error("cestino non letto")
+		f.letturaNonRiuscita(r, "cestino non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}

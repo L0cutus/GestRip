@@ -77,7 +77,7 @@ func (datiPortale) titoloPagina() string { return "Portale non più attivo" }
 func (f *facciaWeb) portaleRitirato(w http.ResponseWriter, r *http.Request) {
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
-		f.registro.Error("profilo del negozio non letto")
+		f.letturaNonRiuscita(r, "profilo del negozio non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -181,19 +181,19 @@ func fraseContatti(p buste.ProfiloNegozio) string {
 func (f *facciaWeb) privacy(w http.ResponseWriter, r *http.Request) {
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())
 	if err != nil {
-		f.registro.Error("profilo del negozio non letto")
+		f.letturaNonRiuscita(r, "profilo del negozio non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	giorni, err := f.buste.GiorniCestino(r.Context())
 	if err != nil {
-		f.registro.Error("giorni del cestino non letti")
+		f.letturaNonRiuscita(r, "giorni del cestino non letti", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	foto, err := f.buste.ConservazioneFoto(r.Context())
 	if err != nil {
-		f.registro.Error("conservazione delle foto non letta")
+		f.letturaNonRiuscita(r, "conservazione delle foto non letta", "tipo", err)
 		Errore(w, r)
 		return
 	}

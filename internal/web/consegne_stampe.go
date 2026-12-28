@@ -85,7 +85,7 @@ func (f *facciaWeb) etichetteConsegna(w http.ResponseWriter, r *http.Request) {
 	if comeAllegato(r.URL.RawQuery) {
 		tipo = "attachment"
 	}
-	f.inviaPDF(w, r, pdf, err, "etichette della consegna", disposizione(tipo, buste.NomeFileEtichetteConsegna(id)))
+	f.inviaPDF(w, r, pdf, err, "etichette della consegna", disposizione(tipo, buste.NomeFileEtichetteConsegna(id)), false)
 }
 
 // confermaLaConsegna è la conferma di «✓ Conferma senza stampare» per la consegna c: la pagina rifiuta una
@@ -98,7 +98,7 @@ func (f *facciaWeb) confermaLaConsegna(w http.ResponseWriter, r *http.Request, c
 	}
 	bb, err := f.buste.BusteDellaConsegna(r.Context(), c.ID)
 	if err != nil {
-		f.registro.Error("buste della consegna non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste della consegna non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -129,7 +129,7 @@ func (f *facciaWeb) stampaEConferma(w http.ResponseWriter, r *http.Request) {
 	}
 	scelte, err := f.buste.ScelteStampa(r.Context())
 	if err != nil {
-		f.registro.Error("scelte delle stampanti non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "scelte delle stampanti non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -161,7 +161,7 @@ func (f *facciaWeb) stampaEConferma(w http.ResponseWriter, r *http.Request) {
 	defer fine("")
 	bb, err := f.buste.BusteDellaConsegna(r.Context(), c.ID)
 	if err != nil {
-		f.registro.Error("buste della consegna non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste della consegna non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}

@@ -167,7 +167,7 @@ func (f *facciaWeb) bannerEmergenza(r *http.Request, dati any) (*bannerEmergenza
 		}
 		var err error
 		if e, err = f.emergenza.EventoCorrente(r.Context()); err != nil {
-			f.registro.Error("evento d'emergenza corrente non letto", "errore", err.Error())
+			f.letturaNonRiuscita(r, "evento d'emergenza corrente non letto", "tipo", err)
 			return nil, false
 		}
 	}
@@ -243,13 +243,13 @@ func (f *facciaWeb) mostraIndiceEmergenza(w http.ResponseWriter, r *http.Request
 	}
 	corrente, err := f.emergenza.EventoCorrente(r.Context())
 	if err != nil {
-		f.registro.Error("evento d'emergenza corrente non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "evento d'emergenza corrente non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
 	storico, err := f.emergenza.Storico(r.Context())
 	if err != nil {
-		f.registro.Error("storico del registro di emergenza non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "storico del registro di emergenza non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -401,7 +401,7 @@ func (f *facciaWeb) mostraEventoEmergenza(w http.ResponseWriter, r *http.Request
 		f.vaiAConErrore(w, r, rottaEmergenza, msgEventoEmergenzaNonTrovato)
 		return
 	case err != nil:
-		f.registro.Error("evento d'emergenza non letto", "errore", err.Error())
+		f.letturaNonRiuscita(r, "evento d'emergenza non letto", "tipo", err)
 		Errore(w, r)
 		return
 	}
@@ -436,7 +436,7 @@ func (f *facciaWeb) mostraEventoEmergenza(w http.ResponseWriter, r *http.Request
 	case e.Fine == nil:
 		a, err := f.aggiungiRiga(r, e.ID, s)
 		if err != nil {
-			f.registro.Error("buste disponibili non lette", "errore", err.Error())
+			f.letturaNonRiuscita(r, "buste disponibili non lette", "tipo", err)
 			Errore(w, r)
 			return
 		}

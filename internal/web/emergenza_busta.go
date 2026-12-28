@@ -219,7 +219,7 @@ func (f *facciaWeb) scegliEmergenza(w http.ResponseWriter, r *http.Request) {
 	tenute := scelteTenute(r)
 	dd, err := f.emergenza.Disponibili(r.Context())
 	if err != nil {
-		f.registro.Error("buste disponibili non lette", "errore", err.Error())
+		f.letturaNonRiuscita(r, "buste disponibili non lette", "tipo", err)
 		Errore(w, r)
 		return
 	}
