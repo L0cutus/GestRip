@@ -1,10 +1,16 @@
 # GestRip
 
-> **⚠ In sviluppo, non ancora utilizzabile.** Questo è il rifacimento in Go di GestRip: molte
-> funzioni mancano ancora e non c'è nessuna versione da installare. Il negozio per cui nasce usa
-> ancora l'altra versione del programma.
+> **⚠ In sviluppo, non ancora utilizzabile.** Questo è il rifacimento in Go di GestRip. La maggior
+> parte delle funzioni per il lavoro di tutti i giorni è scritta: buste, foto, stampe, messaggi ai
+> clienti, artigiani, oreficerie, vendite con garanzia, backup. Ora si lavora soprattutto
+> sull'installazione e sugli aggiornamenti. **Non c'è ancora nessuna versione da installare**, e il
+> negozio per cui nasce usa ancora l'altra versione del programma.
+>
+> Mancano ancora, tra l'altro: l'installazione da chiavetta, una parte del registro d'emergenza (per
+> esempio l'annullamento di una riga sbagliata) e i suggerimenti dei clienti già registrati mentre si
+> scrive una nuova busta.
 
-📖 **Manuale d'uso online** (ancora parziale, con i video): **https://l0cutus.github.io/GestRip/**
+📖 **Manuale d'uso online** (con i video; manca il capitolo sul registro d'emergenza): **https://l0cutus.github.io/GestRip/**
 
 Così funziona oggi la versione in uso in negozio; questa versione Go farà lo stesso.
 
@@ -31,7 +37,7 @@ Come sarà:
 
 ### Il manuale e i video
 
-Il manuale d'uso, ancora in scrittura, si legge online su **https://l0cutus.github.io/GestRip/**, dove i video
+Il manuale d'uso, a cui manca il capitolo sul registro d'emergenza, si legge online su **https://l0cutus.github.io/GestRip/**, dove i video
 si guardano direttamente nel browser; i file stanno in [`docs/manuale/`](docs/manuale/00-sommario.md). Alcuni
 brevi video mostrano il programma con dati inventati (qui sotto i file nel repo, che GitHub fa solo scaricare):
 
