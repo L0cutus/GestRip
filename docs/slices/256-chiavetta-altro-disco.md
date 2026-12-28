@@ -31,3 +31,9 @@ parte comune sta in `internal/disco`.
 - La chiavetta dei backup deve essere un disco diverso da quello dei dati: un'altra partizione dello stesso disco non va bene, e il programma lo dice.
 - Se il programma non capisce su quale disco sta la chiavetta, il backup non si fa e il riquadro rosso dice il motivo.
 - Un secondo disco dentro il PC protegge dal guasto ma non dal furto: la chiavetta va tolta e portata via.
+
+## Codice provato dal banco e codice pubblicato
+Dopo il banco (codice `496623d`, commit locale con 256 e 263) sono cambiati i documenti e tre commenti `//lint:ignore ST1005` in
+`internal/backup/chiavetta.go`, per staticcheck: `git diff 496623d 584fd21 -- . ':!docs'` dà solo quelle tre righe.
+Impronta SHA-256 del resto, uguale per i due (elenco `git ls-tree -r` senza `docs/`, con `chiavetta.go` contato senza quei commenti):
+`d8199245c10fd30079f54f5f750d40abf7424bb90f93ecc70b56ccee56128113`.
