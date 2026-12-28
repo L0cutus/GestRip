@@ -75,6 +75,14 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestNeedDaemonReloadConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ricarica.txt"
           grep -q '^--- PASS: TestNeedDaemonReloadConSystemdVero ' "$RUNNER_TEMP/ricarica.txt"
+      - name: ritiro di una versione con fsync rotto
+        # Slice 249 (voce 61): un filtro seccomp fa fallire fsync in un processo figlio. Il test gira anche nel passo «test», dove
+        # un salto non si vede: qui si pretende la riga del PASS, un salto è rosso.
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 5m -run '^TestRitiroSincronizzaLaCartella$' ./internal/aggiornamenti | tee "$RUNNER_TEMP/ritiro.txt"
+          grep -q '^--- PASS: TestRitiroSincronizzaLaCartella ' "$RUNNER_TEMP/ritiro.txt"
       - name: test Python (tools/bert-ner)
         # Gira anche se i test Go sono caduti: sono indipendenti.
         if: ${{ !cancelled() }}

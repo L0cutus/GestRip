@@ -836,6 +836,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
 
    La riga ritentata porta l'ora in cui si scrive, non quella del ritiro. Con un segno presente anche l'inizio del controllo e
    l'avvio aspettano il database, tenendo occupata la cartella dei download.
+   Dalla slice 249 un test cade se il `Sync` della cartella sparisce; se si sposta prima della rinomina non se ne accorge nessuno.
 62. **Le pagine trattano ancora la richiesta annullata come un guasto (slice 245, 27/12/2026).** Se il browser cambia pagina durante
    una lettura, resta una riga ERROR («pagina dell'artigiano non letta» e simili). **Chiusa per logo, icone e immagine della firma**
    (D-246, slice 248). **Restano le pagine:** in `internal/web` le righe ERROR sono 324, di cui circa 120 di lettura (contate con una
