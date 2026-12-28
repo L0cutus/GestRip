@@ -148,6 +148,12 @@ func serveConSidecar(t *testing.T, conf string, cat *modelli.Catalogo) ([]*sidec
 // serveConSidecarE è serveConSidecar che dà anche le dipendenze della faccia interna a conDip (se c'è).
 func serveConSidecarE(t *testing.T, conf string, cat *modelli.Catalogo, conDip func(web.Dipendenze)) ([]*sidecar.Supervisore, string, func() error) {
 	t.Helper()
+	return serveConSidecarAvvisi(t, conf, cat, conDip, nil)
+}
+
+// serveConSidecarAvvisi è serveConSidecarE con gli avvisi d'avvio scritti in avvisi (nil: lo standard error).
+func serveConSidecarAvvisi(t *testing.T, conf string, cat *modelli.Catalogo, conDip func(web.Dipendenze), avvisi io.Writer) ([]*sidecar.Supervisore, string, func() error) {
+	t.Helper()
 	ctx, ferma := context.WithCancel(context.Background())
 	pronto := make(chan string, 1)
 	finito := make(chan error, 1)
@@ -156,7 +162,7 @@ func serveConSidecarE(t *testing.T, conf string, cat *modelli.Catalogo, conDip f
 		finito <- serve(ctx, opzioniServe{SenzaVolumeCifrato: true, DB: filepath.Join(t.TempDir(), "gestrip.db"),
 			Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", Config: configurazione(t, conf),
 			catalogo: cat, effimere: &effimereDiProva, conSidecar: func(s *sidecar.Supervisore) { sup = append(sup, s) },
-			conDipendenze: conDip},
+			conDipendenze: conDip, avvisi: avvisi},
 			func(i, _ net.Addr) { pronto <- i.String() })
 	}()
 	var interna string

@@ -254,6 +254,9 @@ type guscio struct {
 	// MessiDaParte è il banner dei dati messi da parte vicini alla cancellazione dei 90 giorni (slice 216a, D-226): solo
 	// per il titolare, sulle pagine interne del banner dei backup, vuoto senza voci.
 	MessiDaParte []messaDaParteVista
+	// SenzaEstrazione è il banner «l'estrazione automatica dai dettati non è disponibile» (slice 260, D-255): solo per il
+	// titolare, sulle pagine interne del banner dei backup.
+	SenzaEstrazione bool
 	// CopiaIsolata è il banner della copia ripristinata ancora isolata (slice 131, D-118 (d)): per tutto il
 	// personale, sulle pagine interne, finché serve non riparte; nil fuori da una copia isolata.
 	CopiaIsolata *copiaIsolataVista
@@ -332,6 +335,7 @@ func (f *facciaWeb) guscioPer(r *http.Request, nome string) (guscio, bool) {
 		g.AllarmeBackup = f.allarmeBackup(r)
 		g.Aggiornamento = f.bannerAggiornamento()
 		g.MessiDaParte = f.bannerMessiDaParte()
+		g.SenzaEstrazione = f.bannerSenzaEstrazione()
 	}
 	if utente != 0 {
 		g.CopiaIsolata = f.bannerCopiaIsolata(r, nome, titolare)

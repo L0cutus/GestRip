@@ -104,6 +104,11 @@ type Configurazione struct {
 	// quello che l'assistente mette nelle richieste all'AI del negozio (slice 201e-1); vuoto senza il sidecar
 	// dell'estrazione (e con Regole.SoloForma, come Sidecar).
 	ModelloEstrazione string
+	// ProgrammaEstrazioneAssente dice che alla lettura il programma dell'estrazione non c'era sul disco (slice 260,
+	// D-255). Il sidecar resta in Sidecar, uguale: il supervisore lo tiene «giù» e il testo
+	// del dettato non va all'AI esterna per l'estrazione (l'audio e il trascrittore sono un'altra strada: D-199, D-221).
+	// Sempre falso con Regole.SoloForma, che il disco non lo guarda.
+	ProgrammaEstrazioneAssente bool
 	// CartellaModelli è la riga modelli_cartella (vuota se manca: allora vale modelli.CartellaDiDefault).
 	CartellaModelli string
 	// ChiavettaBackup è il punto di montaggio della chiavetta dei backup notturni (slice 124): un percorso
@@ -143,7 +148,8 @@ func (c Configurazione) Canale() string {
 // regolare (leggiFile): come i segreti (segreti.LeggiFile), solo che leggerlo può chiunque.
 //
 // Chi fa quali controlli (slice 203): Leggi, e LeggiCon con Regole senza SoloForma (serve, il banco), controlla tutto:
-// la forma di ogni riga, il programma dell'estrazione sul disco (file regolare eseguibile), il nome del modello nel
+// la forma di ogni riga, il programma dell'estrazione sul disco (file regolare eseguibile; se manca del tutto non è un
+// errore ma ProgrammaEstrazioneAssente, slice 260), il nome del modello nel
 // catalogo incorporato e le porte fuori dall'intervallo effimero letto da /proc. Con Regole.SoloForma (IndirizzoInterno
 // per i comandi dei link della console, CartellaModelli per «gestrip modelli») si controlla solo la forma: niente
 // disco, /proc o catalogo, e Sidecar resta vuoto, perché quei comandi non avviano sidecar e non devono fallire per
@@ -252,6 +258,7 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 		}
 		c.Sidecar = append(c.Sidecar, s)
 		c.ModelloEstrazione = estrazione.modello
+		c.ProgrammaEstrazioneAssente = estrazione.programmaAssente
 	}
 	if s := trascrizione; s != nil {
 		f := famigliaTrascrizione
@@ -386,7 +393,8 @@ func chiaveSidecar(k string) (famiglia, campo string, ok bool) {
 
 // leggiEstrazione mette il valore v nel campo della ricetta dell'estrazione. La vecchia riga libera della 111 si
 // rifiuta: gli argomenti ora li compone GestRip.
-// Con soloForma del programma si guarda solo che il percorso sia assoluto.
+// Con soloForma del programma si guarda solo che il percorso sia assoluto. Un programma che non c'è non è un rifiuto
+// (slice 260, D-255): si segna, e il sidecar resta configurato.
 func leggiEstrazione(e *estrazioneLetta, campo, v string, soloForma bool) error {
 	e.viste = true
 	switch campo {
@@ -403,9 +411,11 @@ func leggiEstrazione(e *estrazioneLetta, campo, v string, soloForma bool) error 
 			return errors.New("serve il percorso assoluto del programma (llama-server)")
 		}
 		if !soloForma {
-			if err := controllaProgramma(v); err != nil {
+			err := controllaProgramma(v)
+			if err != nil && !errors.Is(err, errProgrammaAssente) {
 				return err
 			}
+			e.programmaAssente = err != nil
 		}
 		e.programma = v
 	case "porta":

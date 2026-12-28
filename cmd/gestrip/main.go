@@ -25,7 +25,8 @@
 //	sidecar_estrazione_porta = 27301
 //
 // L'estrazione ha la ricetta fissa (slice 203): NOME è un modello del catalogo (gestrip modelli elenco), gli argomenti
-// li compone GestRip e il modello si verifica prima di ogni avvio; le porte stanno fuori da quelle effimere.
+// li compone GestRip e il modello si verifica prima di ogni avvio; le porte stanno fuori da quelle effimere. Se il
+// programma non c'è serve parte lo stesso, con l'estrazione ferma e un avviso al titolare (slice 260).
 //
 // serve parte solo se la cartella del database sta su un volume cifrato (LUKS, OPS-12), se le due
 // facce ascoltano su loopback e se nell'ambiente non c'è un segreto come valore (SECRET_KEY_BASE,
@@ -778,6 +779,13 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			return fmt.Errorf("configurazione del PC: %w", err)
 		}
 	}
+	// Il programma dell'estrazione dai dettati che manca non ferma serve (slice 260, D-255): il sidecar resta configurato
+	// e giù, così il testo del dettato non va all'AI esterna per l'estrazione. Vale solo per il testo: l'audio del «Detta
+	// a voce» va comunque al trascrittore confermato dal titolare, se c'è (D-199, D-221).
+	if conf.ProgrammaEstrazioneAssente {
+		_, _ = fmt.Fprintln(avvisi, "gestrip: ATTENZIONE: il programma dell'estrazione dai dettati non esiste "+
+			"(sidecar_estrazione_programma): l'estrazione è ferma finché non torna al suo posto; questo non ferma GestRip")
+	}
 	if o.ComandiStampa != "" && !filepath.IsAbs(o.ComandiStampa) {
 		return fmt.Errorf("-comandi-stampa: serve una cartella assoluta, non %q", o.ComandiStampa)
 	}
@@ -984,6 +992,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		supervisori = append(supervisori, sup)
 		if a, ok := dip.Assistente.(*assist.Impostazioni); ok && c.Nome == apparecchio.SidecarEstrazione {
 			a.Locale = motoreDelSidecar{s: sup, modello: conf.ModelloEstrazione}
+		}
+		if conf.ProgrammaEstrazioneAssente && c.Nome == apparecchio.SidecarEstrazione {
+			dip.EstrazioneLocale = estrazioneSenzaProgramma{sup}
 		}
 	}
 	// Il pianificatore dei lavori automatici (Jobs.Scheduler, JOB-02, slice 094) sulla stessa coda (i canali attivi sono

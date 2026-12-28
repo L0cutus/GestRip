@@ -37,7 +37,7 @@ func LeggiPerIlCandidato(percorso string) (PerIlCandidato, error) {
 }
 
 // ControllaProgramma è il controllo del programma dell'estrazione della 203: percorso assoluto di un file regolare ed
-// eseguibile.
+// eseguibile. Per il candidato un programma che manca è un rifiuto, anche dopo la 260 (D-255).
 func ControllaProgramma(p string) error { return controllaProgramma(p) }
 
 // ControllaPortaCandidato controlla la porta del candidato come quelle dei sidecar della 203: da sidecar.PortaMinima a

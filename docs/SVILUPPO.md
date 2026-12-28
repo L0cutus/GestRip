@@ -1916,6 +1916,10 @@ Via del coordinatore del 17/11, tutto approvato:
   riesce si rimettono i byte di prima; se non riesce neanche quello, o il suo fsync, la pagina dice che lo stato non è sicuro e va riletta. L'ora si
   legge una volta, con il lucchetto dei download e quello di scrittura del database in mano, e vale per il file, l'audit e la conferma. Se alla
   conferma le 23:00 di quella sera sono già passate la pagina non promette «stasera»: dice che può partire stasera o domani sera.
+- **D-255 (voce 63, slice 260, 28/12/2026).** Il programma dell'estrazione dai dettati che non c'è sul disco (anche un collegamento rotto o una cartella
+  che manca) non ferma più `serve`: il motore locale resta configurato e «giù», mai tolto, così il testo dei dettati non passa all'AI esterna. Il
+  titolare ha un avviso nelle pagine finché il motore non è pronto; la causa è nel registro. Il candidato resta severo, e restano i rifiuti per
+  permessi, chiavi sconosciute, percorso relativo, file non eseguibile e porte.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra

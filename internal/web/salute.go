@@ -112,6 +112,9 @@ type Dipendenze struct {
 	// Assistente è la pagina «Assistente e dettatura» (slice 107): configurazione dell'estrazione e della
 	// trascrizione e prova del modello; nil: la pagina risponde con l'errore.
 	Assistente Assistente
+	// EstrazioneLocale c'è solo se serve è partito senza il programma dell'estrazione dai dettati (slice 260, D-255), per
+	// il banner del titolare; nil: niente banner.
+	EstrazioneLocale EstrazioneLocale
 	// CopiaIsolata dice che serve è partito su una copia ripristinata non ancora confermata (slice 130 e 131): il
 	// banner «Questa è una copia isolata» per tutto il personale finché serve non riparte, anche dopo la conferma.
 	CopiaIsolata bool
@@ -158,6 +161,7 @@ type facciaWeb struct {
 	inCorso       *stampeInCorso         // i lavori di stampa che non hanno ancora risposto
 	uscita        ProviderInvio          // la coda in uscita della pagina dei provider, nil se non c'è (provider.go)
 	assistente    Assistente             // la pagina dell'assistente, nil se non c'è (assistente.go)
+	estrazione    EstrazioneLocale       // l'estrazione senza il suo programma, nil se non c'è (assistente.go)
 	sottofondo    func(func())           // i lavori dopo la risposta (email_cliente.go)
 	postiRipiego  chan struct{}          // i lavori del ripiego in corso o in attesa, al più postiLavoriRipiego
 	lavori        LavoriAutomatici       // il pianificatore della pagina dei promemoria, nil se non c'è (promemoria.go)
@@ -201,7 +205,7 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 	}
 	return &facciaWeb{utenti: d.Utenti, sessioni: sessioniPer(d.ChiaveSessione, nome), csrf: c, orologio: d.Orologio, limiti: d.Limiti,
 		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, emergenza: d.Emergenza, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), linkVendite: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, legame: legameBusta{chiave: db.SottoChiave(d.ChiaveCSRF, "legame-busta-emergenza")}, registro: registro, aggiornamento: d.Aggiornamento, messiDaParte: d.MessiDaParte, tornaIndietro: d.TornaIndietro, aggiornamenti: d.Aggiornamenti, prenotazione: d.Prenotazione, ritorno: d.RitornoNotte,
-		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
+		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, estrazione: d.EstrazioneLocale, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
 		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego)}, nil
 }
 

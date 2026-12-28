@@ -22,6 +22,16 @@ func (m motoreDelSidecar) Indirizzo() string { return m.s.Indirizzo() }
 
 func (m motoreDelSidecar) Modello() string { return m.modello }
 
+// estrazioneSenzaProgramma è il banner del titolare (web.EstrazioneLocale) quando serve è partito senza il programma
+// dell'estrazione sul disco (slice 260, D-255). Guarda solo la fase di adesso: c'è finché il sidecar non è pronto, anche se
+// il programma rimesso parte e muore, e torna se poi cade. Il file rimesso al suo posto lo trova il supervisore al
+// tentativo dopo, senza controlli in più e senza riavviare serve.
+type estrazioneSenzaProgramma struct{ s *sidecar.Supervisore }
+
+func (e estrazioneSenzaProgramma) NonDisponibile() bool {
+	return e.s.Stato().Fase != sidecar.FasePronto
+}
+
 // faseLocale: pronto è «pronta»; il controllo del modello, l'avvio e lo spento sono «in avvio»; l'attesa dopo una
 // caduta, l'arresto e una fase nuova sono «giù». Lo spento in serve c'è solo fra l'apertura delle facce e la partenza
 // del supervisore (pochi istanti all'accensione) o alla chiusura di GestRip: non è un guasto da far chiamare il

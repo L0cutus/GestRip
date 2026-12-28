@@ -116,6 +116,7 @@ type estrazioneLetta struct {
 	modello, programma, salute string
 	porta                      int
 	viste                      bool
+	programmaAssente           bool // il programma non c'è sul disco (slice 260)
 }
 
 // ArgomentiEstrazione sono gli argomenti di llama-server per l'estrazione, sempre gli stessi: quelli della corsa vera
@@ -172,6 +173,10 @@ func controlloModello(cartella string, v modelli.Voce, r *modelli.Ricordo) func(
 	}
 }
 
+// errProgrammaAssente: il programma dell'estrazione non c'è (nemmeno in fondo a un collegamento, o manca una sua
+// cartella). Alla lettura del file dell'apparecchio non è un rifiuto (slice 260, D-255); per il candidato sì.
+var errProgrammaAssente = errors.New("non esiste")
+
 // controllaProgramma: percorso assoluto di un file regolare ed eseguibile. Un collegamento si segue (os.Stat): va bene
 // se porta a un file regolare eseguibile, perché /opt/gestrip/current/ sarà probabilmente un collegamento alla
 // versione installata; nel Comando resta il percorso scritto. Eseguibile vuol dire almeno un bit x: se l'utente del
@@ -183,7 +188,7 @@ func controllaProgramma(p string) error {
 	fi, err := os.Stat(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf("il programma %s non esiste", p)
+		return fmt.Errorf("il programma %s %w", p, errProgrammaAssente)
 	case err != nil:
 		return fmt.Errorf("il programma non si legge: %w", err)
 	case !fi.Mode().IsRegular():

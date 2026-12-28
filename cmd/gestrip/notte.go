@@ -215,7 +215,7 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 // chiavettaDellaNotte: con ProtectSystem=strict l'unità può scrivere solo in chiavettaNotte, quindi backup_chiavetta
 // deve dire quella (un rifiuto passeggero se no). Vuota: il rifiuto «non è configurata» lo danno esegui e tornaIndietro.
 func (a *ambienteAggiorna) chiavettaDellaNotte() error {
-	conf, err := apparecchio.Leggi(a.config)
+	conf, err := apparecchio.LeggiCon(a.config, a.regole)
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}

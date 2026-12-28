@@ -181,15 +181,11 @@ func TestProgrammaEstrazione(t *testing.T) {
 	if err := os.Symlink(nonEseguibile, collegamentoNo); err != nil {
 		t.Fatal(err)
 	}
-	rotto := filepath.Join(t.TempDir(), "llama-server")
-	if err := os.Symlink(filepath.Join(t.TempDir(), "manca"), rotto); err != nil {
-		t.Fatal(err)
-	}
+	// Il programma che manca non è più un rifiuto: TestProgrammaEstrazioneAssente.
 	for _, caso := range []struct{ programma, vuole string }{
 		{"llama-server", "percorso assoluto"},
 		{"./bin/llama-server", "percorso assoluto"},
-		{filepath.Join(t.TempDir(), "manca"), "non esiste"},
-		{rotto, "non esiste"},
+		{filepath.Join(buono, "llama-server"), "il programma non si legge"}, // un file al posto di una cartella
 		{t.TempDir(), "non è un file regolare"},
 		{nonEseguibile, "non è eseguibile"},
 		{collegamentoNo, "non è eseguibile"},
@@ -198,6 +194,22 @@ func TestProgrammaEstrazione(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), caso.vuole) || !strings.Contains(err.Error(), "sidecar_estrazione_programma") {
 			t.Errorf("%q: %v; voglio %q", caso.programma, err, caso.vuole)
 		}
+	}
+}
+
+// Una cartella che non si può attraversare: il programma non si legge, non è «assente» (slice 260).
+func TestProgrammaEstrazioneCartellaChiusa(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("da root i permessi non fermano la lettura")
+	}
+	chiusa := t.TempDir()
+	if err := os.Chmod(chiusa, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(chiusa, 0o700) })
+	_, err := LeggiCon(scrivi(t, ricetta(filepath.Join(chiusa, "llama-server"), "")), regoleProva())
+	if err == nil || !strings.Contains(err.Error(), "il programma non si legge") {
+		t.Errorf("cartella chiusa: %v", err)
 	}
 }
 

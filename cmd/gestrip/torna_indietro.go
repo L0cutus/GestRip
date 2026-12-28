@@ -125,7 +125,7 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	}
 
-	conf, err := apparecchio.Leggi(a.config)
+	conf, err := apparecchio.LeggiCon(a.config, a.regole)
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}

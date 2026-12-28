@@ -21,7 +21,7 @@
 {{end}}{{if .Guscio.Interna}}<link rel="stylesheet" href="{{asset "temi.css"}}">
 {{template "scriptTema" .}}{{end}}</head>
 <body>
-{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{with .Guscio.MessiDaParte}}{{template "messiDaParte" .}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
+{{with .Guscio.Emergenza}}{{template "bannerEmergenza" .}}{{end}}{{if .Guscio.Interna}}{{template "barra" .}}{{end}}{{with .Guscio.CopiaIsolata}}{{template "copiaIsolata" .}}{{end}}{{with .Guscio.AllarmeBackup}}{{template "allarmeBackup" .}}{{end}}{{with .Guscio.Aggiornamento}}{{template "aggiornamentoPronto" .}}{{end}}{{with .Guscio.MessiDaParte}}{{template "messiDaParte" .}}{{end}}{{if .Guscio.SenzaEstrazione}}{{template "senzaEstrazione"}}{{end}}{{if .Info}}<div role="status" class="flash flash-info">{{.Info}}</div>
 {{end}}{{if .Errore}}<div role="alert" class="flash flash-errore">{{.Errore}}</div>
 {{end}}{{with .Telegram}}{{template "popupTelegram" .}}{{end}}{{end}}
 {{/* Il banner del registro di emergenza aperto (slice 180, EME-21), Layouts.emergency_banner/1 dello standalone: in
@@ -66,6 +66,13 @@ altri banner, fuori dalle classi .flash e senza role="alert". Riceve []messaDaPa
 {{range .}}<li>I dati{{if .Versione}} della versione {{.Versione}}{{end}} in {{.Cosa}} saranno cancellati il {{.Data}}. Se servono, chiama il tecnico prima del {{.Data}}.</li>
 {{end}}</ul>
 <p><a href="/settings/aggiornamenti">Apri Impostazioni → Aggiornamenti</a></p>
+</aside>
+{{end}}
+{{/* Il banner dell'estrazione dai dettati senza il suo programma (slice 260, D-255): solo il titolare, sulle pagine
+interne del banner dei backup, una riga con lo stile dei dati messi da parte. Come gli altri banner, fuori dalle classi
+.flash e senza role="alert". */}}
+{{define "senzaEstrazione"}}<aside id="extraction-unavailable" class="messi-da-parte" aria-label="Estrazione dai dettati">
+<p>⚠ L'estrazione automatica dai dettati non è disponibile. Il resto di GestRip funziona. Chiama il tecnico.</p>
 </aside>
 {{end}}
 {{/* Il banner della copia isolata (slice 131, D-118 (d)): tutto il personale, le pagine interne, finché serve non

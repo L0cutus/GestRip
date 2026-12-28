@@ -871,6 +871,21 @@ dove cadono meglio (coordinatore, 07/11/2026).
    busta», lo stesso ridisegno in due punti di `dettato.go` e l'elenco degli account in `inviti.go`; nel documento di cortesia con una
    foto guasta manca la posizione della foto (un numero, mai il nome del file). **Resta in lista:** un annullamento che cade durante
    il commit può dare `sql.ErrTxDone`, che è ancora ERROR (raro, visto in `/audit`).
+63. **Un modello configurato che non è nel catalogo ferma `serve` (slice 260, D-255, 28/12/2026). Da decidere PRIMA di riempire il
+   catalogo dei modelli.** Oggi il catalogo è vuoto; quando avrà delle voci, un aggiornamento che ne toglie o ne rinomina una
+   fermerebbe tutto il gestionale all'avvio, come faceva il programma dell'estrazione assente prima della 260.
+64. **`apparecchio.conf` che manca: `serve` parte con la configurazione vuota (revisione della 260, 28/12/2026; c'era già
+   prima). Da decidere PRIMA del negozio.** Nessun avviso dice che il file manca. Senza le righe dell'AI del negozio il testo dei
+   dettati torna all'AI esterna, se il titolare ne aveva confermato una. Si perdono anche: l'indirizzo della faccia interna
+   (link di reset e inviti) e quello della faccia pubblica (link del cliente); la chiavetta dei backup (niente backup notturno, e
+   qui di norma il banner rosso «backup automatico non configurato» c'è; `aggiorna` e `torna-indietro` si rifiutano); l'indirizzo degli
+   aggiornamenti (controllo spento) e il canale (vale stabile); la cartella dei modelli (vale quella predefinita) e i programmi
+   dell'AI con le loro porte. Le porte delle due facce no: non stanno in quel file. «Manca» e «non si legge» sono trattati in
+   modo diverso: un file che c'è ma non si legge, è un collegamento o ha i permessi sbagliati ferma l'avvio.
+65. **Ritorno a una versione precedente alla 260 con il programma dell'estrazione assente (revisione della 260, 28/12/2026).
+   Da chiudere prima della seconda versione in negozio.** `gestrip torna-indietro` (e quello prenotato per la notte) lo autorizza,
+   se quella versione ha il marcatore richiesto, ma poi la versione di prima rifiuta di partire senza quel programma: l'aiutante se ne accorge dopo lo scambio e deve rientrare
+   nella versione attuale. Letto nel codice, non provato.
 
 ## Note per lo standalone
 

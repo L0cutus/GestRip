@@ -44,6 +44,17 @@ type Assistente interface {
 	Trascrivi(ctx context.Context, audio []byte, tipo string, a audit.Contesto) (assist.Trascrizione, error)
 }
 
+// EstrazioneLocale è l'estrazione dai dettati partita senza il suo programma sul disco (slice 260, D-255). NonDisponibile
+// non legge il disco: si chiama a ogni pagina del titolare.
+type EstrazioneLocale interface {
+	NonDisponibile() bool
+}
+
+// bannerSenzaEstrazione dice se il titolare vede il banner dell'estrazione non disponibile (il chiamante guarda il ruolo).
+func (f *facciaWeb) bannerSenzaEstrazione() bool {
+	return f.estrazione != nil && f.estrazione.NonDisponibile()
+}
+
 const paginaAssistentePercorso = "/settings/assistente"
 
 // I testi di AssistLive; l'introduzione e il testo dell'estrazione riscritti dalla slice 201e-1 (D-197, D-217: l'AI del

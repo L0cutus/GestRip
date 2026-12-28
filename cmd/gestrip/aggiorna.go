@@ -154,7 +154,10 @@ func cartellaDaAggiornare(args []string) (string, error) {
 // test cartelle temporanee e finti. Nessun percorso viene da opzioni o variabili d'ambiente: il giornale deve essere
 // quello che legge serve, la richiesta quella che guarda gestrip-scambio.path.
 type ambienteAggiorna struct {
-	db, config                           string
+	db, config string
+	// regole sono quelle della lettura del file dell'apparecchio: vuote (quelle vere) nel programma, il catalogo dei
+	// modelli di prova nei test (slice 260).
+	regole                               apparecchio.Regole
 	radice, fileStato, cartellaRichiesta string
 	// programma è la versione di questo binario (versione.Versione): la versione «da».
 	programma string
@@ -446,7 +449,7 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return fmt.Errorf("non riesco a sapere la versione più alta già installata, niente aggiornamento: %w", err)
 	}
 	// Il file dell'apparecchio si legge prima dell'ammissione: dà il canale della macchina (slice 213, D-223).
-	conf, err := apparecchio.Leggi(a.config)
+	conf, err := apparecchio.LeggiCon(a.config, a.regole)
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}
