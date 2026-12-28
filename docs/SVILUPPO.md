@@ -1912,6 +1912,10 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-249 (voce 56, slice 255, 28/12/2026).** L'aiutante non esegue una richiesta con l'id dell'ultimo scambio registrato in stato.json, con
   qualunque esito, anche di transizione: la toglie, non riscrive lo stato e lascia il motivo nel giornale di systemd. Il confronto viene prima
   di ogni «fallito». Con lo stato assente o illeggibile si va avanti come prima.
+- **D-261 (slice 265, 28/12/2026).** Prenotare e annullare per la notte, aggiornamento o ritorno: se il cambio del file o il commit dell'audit non
+  riesce si rimettono i byte di prima; se non riesce neanche quello, o il suo fsync, la pagina dice che lo stato non è sicuro e va riletta. L'ora si
+  legge una volta, con il lucchetto dei download e quello di scrittura del database in mano, e vale per il file, l'audit e la conferma. Se alla
+  conferma le 23:00 di quella sera sono già passate la pagina non promette «stasera»: dice che può partire stasera o domani sera.
 - **D-101 (ORE-13, slice 093, Stefano 17/11/2026).** Il messaggio del reinvio preparato con «Prepara di nuovo il
   messaggio» vale 30 minuti e per l'accesso che l'ha preparato; dopo un riavvio, la scadenza, da un'altra sessione, dopo
   un rifiuto al tocco o dopo un nuovo accesso, il tocco su «Apri WhatsApp» / «Scegli contatto» non registra e mostra
@@ -8077,6 +8081,7 @@ Il titolare installa la versione scaricata dalla 213 senza tecnico: la prenota d
 un file scritto da `serve`: un timer). Codice in `internal/prenotazione` (il file), `cmd/gestrip/notte.go` (il
 comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la parte della pagina),
 `internal/web/notte.go` e `pagine/aggiornamenti.html` (pulsanti e testi), `deploy/gestrip-notte.*` (unità).
+Scritture che cadono a metà e ora della conferma: D-261 (slice 265).
 
 - **Pulsante** «Aggiorna stanotte» nella pagina Aggiornamenti (sezione `id="updates-night"`), solo titolare, POST con
   CSRF (`POST /settings/aggiornamenti/stanotte`, campo `versione`): c'è solo con una versione scaricata e controllata
@@ -8084,7 +8089,7 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   mai nella copia isolata né con `-senza-lavori-automatici`). Con una prenotazione valida: «Prenotato per stasera
   alle 23:00: aggiornamento alla versione X (prenotato da … il …)», «**Lascia il PC acceso stanotte**: …» e il
   pulsante «Annulla la prenotazione» (`POST /settings/aggiornamenti/stanotte/annulla`); dalle 23:00 di Roma in poi
-  (minuto esatto compreso) la pagina dice «domani sera» (quella sera `gestrip notte` è già passato). Non «stanotte»:
+  (minuto esatto compreso) la pagina dice «domani sera» (quella sera non la prende: D-260). Non «stanotte»:
   fra mezzanotte e l'alba non si capirebbe quale notte. Se la versione pronta è un'altra (più nuova)
   il pulsante resta e la nuova prenotazione sostituisce quella vecchia. Dalla 215b con il ritorno prenotato (valido)
   il pulsante non c'è e `Prenota` rifiuta (`ErrAltraOperazione`): una prenotazione alla volta, senza sostituzioni
@@ -8093,7 +8098,9 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
 - **Audit:** `updates.booked` (prenotazione) e `updates.booking_cancelled` (annullamento), risorsa `update`, id la
   versione, attore l'email del titolare, dati `version` e `sha256` (o `lapsed` per l'annullamento). Nessuna lista o
   CHECK delle azioni da aggiornare (la tabella `eventi_audit` accetta ogni azione). Riga d'audit e file nella stessa
-  transazione: prima la riga, poi il file, poi il commit; se il commit non riesce si rimettono i byte di prima del file.
+  transazione: prima la riga, poi il file, poi il commit; se il cambio o il commit non riesce si rimettono i byte di prima del file (D-261).
+  Non è un'operazione sola per il disco: un arresto fra il file e il commit lascia il file cambiato senza la riga, e un blackout
+  subito dopo può perdere l'ultima riga (SQLite in WAL con `synchronous=NORMAL`).
 - **Il file** `prenotazione.json` nella cartella dei dati (in negozio `/var/lib/gestrip/prenotazione.json`), non nel
   database: lo legge e lo toglie anche `gestrip notte` prima di aprire il database, e non viaggia con i backup (un
   ripristino altrove non si porta dietro una prenotazione di un'altra macchina). Dell'utente del servizio, 0600,
@@ -8114,7 +8121,7 @@ comando), `cmd/gestrip/notte_pagina.go` (prenotare e annullare in `serve`, la pa
   ripetuto, campi obbligatori non null, formato e operazione noti, versione, impronta, utente e motivi validi, file
   normale (non un collegamento), dell'utente del processo, non scrivibile da gruppo e altri, al più 16 KiB. Un file
   che non va è **illeggibile**: `gestrip notte` non esegue niente e non lo tocca (uscita 1), la pagina dice «la
-  prenotazione … non si legge, quindi stanotte non parte niente: chiedi al tecnico» senza pulsanti, e `serve` non la
+  prenotazione … non si legge: finché resta così non parte niente. Chiedi al tecnico» senza pulsanti, e `serve` non la
   sovrascrive né la toglie (la guarda il tecnico).
 - **Lucchetto:** prenotare e annullare prendono senza aspettare il lucchetto della cartella dei download (213); occupato
   → «un'operazione sugli aggiornamenti è in corso (di notte è l'aggiornamento prenotato stesso…): riprova più tardi». `gestrip notte` lo tiene per tutto il giro, attesa dell'esito compresa: mentre

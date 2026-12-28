@@ -106,6 +106,9 @@ var (
 	// ErrDiPrimaNonVa: il programma della versione di prima non c'è, dice un'altra versione, risponde fuori formato o
 	// non si può lanciare: non può tornare da sola, il ritorno lo fa il tecnico (slice 215b, terzo giro).
 	ErrDiPrimaNonVa = errors.New("la versione di prima non può tornare da sola")
+	// ErrStatoIncerto: il cambio non è riuscito e non è riuscito nemmeno rimettere la prenotazione di prima: non si sa
+	// quale delle due resta nel file. La pagina non dice «non riuscita», dice di rileggere.
+	ErrStatoIncerto = errors.New("stato della prenotazione incerto")
 )
 
 // Tentativo è un momento con il suo motivo: l'ultimo tentativo non partito, o la decadenza.
@@ -507,7 +510,8 @@ func Togli(file string) error {
 	return nil
 }
 
-func sincronizzaCartella(dir string) error {
+// sincronizzaCartella è l'fsync della cartella dopo la rinomina o la rimozione (un aggancio per i test).
+var sincronizzaCartella = func(dir string) error {
 	d, err := os.Open(dir)
 	if err != nil {
 		return err

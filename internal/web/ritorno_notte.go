@@ -30,12 +30,13 @@ type RitornoVisto struct {
 }
 
 // RitornoNotte è il ritorno prenotato di serve. Stato è la prenotazione che c'è, di qualsiasi operazione (nil se non
-// c'è). Prenota dà la versione di prima del ritorno visto, o rifiuta con prenotazione.ErrSenzaMarcatore, ErrAltraOperazione,
-// ErrGiàPrenotata, ErrNonDisfacibile, ErrInUso o un errore che avvolge ErrIlleggibile; Annulla con ErrNessuna,
-// ErrAltraOperazione, ErrInUso o ErrIlleggibile.
+// c'è). Prenota dà la versione di prima del ritorno visto e l'istante scritto nella prenotazione (come
+// PrenotazioneNotte), o rifiuta con prenotazione.ErrSenzaMarcatore, ErrAltraOperazione, ErrGiàPrenotata,
+// ErrNonDisfacibile, ErrInUso o un errore che avvolge ErrIlleggibile; Annulla con ErrNessuna, ErrAltraOperazione,
+// ErrInUso o ErrIlleggibile. Tutti e due con ErrStatoIncerto se non si sa che cosa è rimasto.
 type RitornoNotte interface {
 	Stato(ctx context.Context) *StatoPrenotazione
-	Prenota(ctx context.Context, a audit.Contesto, visto RitornoVisto) (string, error)
+	Prenota(ctx context.Context, a audit.Contesto, visto RitornoVisto) (diPrima string, quando time.Time, err error)
 	Annulla(ctx context.Context, a audit.Contesto) error
 }
 
@@ -147,11 +148,12 @@ func (f *facciaWeb) prenotaRitorno(w http.ResponseWriter, r *http.Request) {
 	}
 	rif, _ := ultimo(r, "riferimento")
 	vista, _ := ultimo(r, "di_prima")
-	diPrima, err := f.ritorno.Prenota(r.Context(), contestoDi(r), RitornoVisto{Riferimento: rif, DiPrima: vista})
+	diPrima, presa, err := f.ritorno.Prenota(r.Context(), contestoDi(r), RitornoVisto{Riferimento: rif, DiPrima: vista})
 	switch {
 	case err == nil:
-		st.dati.Info = fmt.Sprintf("Ritorno alla versione %s prenotato per %s alle %s. %s: se è spento, quella notte il "+
-			"ritorno non parte e si riprova la notte dopo.", diPrima, quandoParte(f.orologio.Adesso()), prenotazione.Ora, testoPCAcceso)
+		st.dati.Info = f.confermaPrenotata("Ritorno alla versione "+diPrima, "il ritorno", presa)
+	case errors.Is(err, prenotazione.ErrStatoIncerto):
+		st.dati.Errore = f.statoIncerto(err)
 	case errors.Is(err, prenotazione.ErrSenzaMarcatore):
 		st.dati.Errore = fmt.Sprintf(msgRitornoSenzaMarcatore, tornaindietro.Parola)
 	case errors.Is(err, prenotazione.ErrDiPrimaNonVa):
@@ -183,6 +185,8 @@ func (f *facciaWeb) annullaRitorno(w http.ResponseWriter, r *http.Request) {
 	switch err := f.ritorno.Annulla(r.Context(), contestoDi(r)); {
 	case err == nil:
 		st.dati.Info = msgRitornoAnnullato
+	case errors.Is(err, prenotazione.ErrStatoIncerto):
+		st.dati.Errore = f.statoIncerto(err)
 	case errors.Is(err, prenotazione.ErrNessuna):
 		st.dati.Errore = msgRitornoNiente
 	case errors.Is(err, prenotazione.ErrAltraOperazione):

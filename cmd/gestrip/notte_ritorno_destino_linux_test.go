@@ -227,7 +227,7 @@ func TestRitornoSenzaControlloDegliAggiornamenti(t *testing.T) {
 	if agg == nil || rit == nil {
 		t.Fatalf("%v %v", agg, rit)
 	}
-	if err := agg.Prenota(context.Background(), "1.6.0", titolareProva); !errors.Is(err, prenotazione.ErrNonPronta) {
+	if _, err := agg.Prenota(context.Background(), "1.6.0", titolareProva); !errors.Is(err, prenotazione.ErrNonPronta) {
 		t.Fatalf("aggiornamento senza controllo: %v", err)
 	}
 	vecchio := prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna, Versione: "1.6.0",
@@ -241,7 +241,7 @@ func TestRitornoSenzaControlloDegliAggiornamenti(t *testing.T) {
 	if ap := rit.torna.Anteprima(context.Background()); ap.Niente != "" || ap.Conteggi != tornaindietro.ConteggiFatti {
 		t.Fatalf("anteprima %+v", ap)
 	}
-	if diPrima, err := rit.Prenota(context.Background(), titolareProva, vistoProva); err != nil || diPrima != "1.4.0" {
+	if diPrima, _, err := rit.Prenota(context.Background(), titolareProva, vistoProva); err != nil || diPrima != "1.4.0" {
 		t.Fatalf("%q %v", diPrima, err)
 	}
 	for _, c := range []struct{ isolata, senzaLavori bool }{{true, false}, {false, true}} {

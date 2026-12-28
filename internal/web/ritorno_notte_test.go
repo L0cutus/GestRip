@@ -36,15 +36,17 @@ type ritornoFinto struct {
 	attori               []string
 	visti                []RitornoVisto
 	err                  error
+	presa                time.Time // come in prenotazioneFinta
+	dopo                 func()
 }
 
 func (r *ritornoFinto) Stato(context.Context) *StatoPrenotazione { return r.stato }
 
-func (r *ritornoFinto) Prenota(_ context.Context, c audit.Contesto, visto RitornoVisto) (string, error) {
+func (r *ritornoFinto) Prenota(_ context.Context, c audit.Contesto, visto RitornoVisto) (string, time.Time, error) {
 	r.prenotati++
 	r.visti = append(r.visti, visto)
 	r.attori = append(r.attori, c.Attore)
-	return "1.4.0", r.err
+	return "1.4.0", istanteFinto(r.presa, r.dopo), r.err
 }
 
 func (r *ritornoFinto) Annulla(_ context.Context, c audit.Contesto) error {

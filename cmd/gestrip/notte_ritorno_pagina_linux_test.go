@@ -54,7 +54,7 @@ func datiAudit(t *testing.T, d *db.DB, azione string) string {
 func TestPrenotaRitornoDiServe(t *testing.T) {
 	p, r, d := provaRitornoServe(t)
 	ctx := context.Background()
-	diPrima, err := r.Prenota(ctx, titolareProva, vistoProva)
+	diPrima, _, err := r.Prenota(ctx, titolareProva, vistoProva)
 	if err != nil || diPrima != "1.4.0" {
 		t.Fatalf("%q %v", diPrima, err)
 	}
@@ -197,7 +197,7 @@ func TestPrenotaRitornoRifiuti(t *testing.T) {
 			if c.visto != nil {
 				visto = *c.visto
 			}
-			_, err := r.Prenota(context.Background(), titolareProva, visto)
+			_, _, err := r.Prenota(context.Background(), titolareProva, visto)
 			if err == nil || (c.err != nil && !errors.Is(err, c.err)) {
 				t.Fatalf("%v", err)
 			}
@@ -221,7 +221,7 @@ func TestUnaPrenotazioneAllaVolta(t *testing.T) {
 		t.Fatal(err)
 	}
 	prima, _ := os.ReadFile(n.file)
-	if err := s.Prenota(ctx, "1.5.0", titolareProva); !errors.Is(err, prenotazione.ErrAltraOperazione) {
+	if _, err := s.Prenota(ctx, "1.5.0", titolareProva); !errors.Is(err, prenotazione.ErrAltraOperazione) {
 		t.Fatalf("aggiorna sopra il ritorno: %v", err)
 	}
 	if err := s.Annulla(ctx, titolareProva); !errors.Is(err, prenotazione.ErrAltraOperazione) {
@@ -239,7 +239,7 @@ func TestUnaPrenotazioneAllaVolta(t *testing.T) {
 	if err := prenotazione.Scrivi(n.file, dec); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Prenota(ctx, "1.5.0", titolareProva); err != nil {
+	if _, err := s.Prenota(ctx, "1.5.0", titolareProva); err != nil {
 		t.Fatalf("aggiorna sopra il ritorno decaduto: %v", err)
 	}
 	if pr, _ := n.leggiPrenotazione(t); pr.Operazione != prenotazione.OperazioneAggiorna || !pr.Attiva() {
@@ -263,7 +263,7 @@ func TestUnaPrenotazioneAllaVolta(t *testing.T) {
 	if err := prenotazione.Scrivi(p.file, agg); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Prenota(ctx, titolareProva, vistoProva); err != nil {
+	if _, _, err := r.Prenota(ctx, titolareProva, vistoProva); err != nil {
 		t.Fatalf("ritorno sopra l'aggiornamento decaduto: %v", err)
 	}
 	if pr, _ := p.leggiPrenotazione(t); pr.Operazione != prenotazione.OperazioneTornaIndietro || !pr.Attiva() {
@@ -286,7 +286,7 @@ func TestVisitaNonLanciaLaVersioneDiPrima(t *testing.T) {
 	if _, err := os.Lstat(traccia); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("versione di prima lanciata da una visita")
 	}
-	if _, err := r.Prenota(ctx, titolareProva, vistoProva); err != nil {
+	if _, _, err := r.Prenota(ctx, titolareProva, vistoProva); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(traccia); err != nil || string(b) != "x\n" {
@@ -297,7 +297,7 @@ func TestVisitaNonLanciaLaVersioneDiPrima(t *testing.T) {
 // Dalla pagina alla notte: il ritorno prenotato da serve è quello che gestrip notte esegue fino all'esito.
 func TestPrenotaRitornoPoiNotte(t *testing.T) {
 	p, r, d := provaRitornoServe(t)
-	if _, err := r.Prenota(context.Background(), titolareProva, vistoProva); err != nil {
+	if _, _, err := r.Prenota(context.Background(), titolareProva, vistoProva); err != nil {
 		t.Fatal(err)
 	}
 	if err := d.Chiudi(); err != nil { // come gestrip notte, che serve non tiene aperto

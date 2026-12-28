@@ -26,12 +26,26 @@ type prenotazioneFinta struct {
 	annullate int
 	attori    []string
 	err       error
+	// presa è l'istante preso da serve (martediPromemoria se vuoto); dopo gira prima di rispondere.
+	presa time.Time
+	dopo  func()
 }
 
-func (p *prenotazioneFinta) Prenota(_ context.Context, v string, c audit.Contesto) error {
+func (p *prenotazioneFinta) Prenota(_ context.Context, v string, c audit.Contesto) (time.Time, error) {
 	p.prenotate = append(p.prenotate, v)
 	p.attori = append(p.attori, c.Attore)
-	return p.err
+	return istanteFinto(p.presa, p.dopo), p.err
+}
+
+// istanteFinto fa dopo e dà presa, o martediPromemoria se è vuota (l'ora delle dipendenze di prova).
+func istanteFinto(presa time.Time, dopo func()) time.Time {
+	if dopo != nil {
+		dopo()
+	}
+	if presa.IsZero() {
+		return martediPromemoria
+	}
+	return presa
 }
 
 func (p *prenotazioneFinta) Annulla(_ context.Context, c audit.Contesto) error {

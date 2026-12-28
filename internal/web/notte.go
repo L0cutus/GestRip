@@ -23,9 +23,11 @@ import (
 // PrenotazioneNotte è la prenotazione dell'aggiornamento notturno di serve. Prenota rifiuta con
 // prenotazione.ErrNonPronta (la versione non è più quella pronta), prenotazione.ErrInUso (cartella dei download sotto
 // lucchetto) o un errore che avvolge prenotazione.ErrIlleggibile (la prenotazione che c'è non si legge); Annulla con
-// prenotazione.ErrNessuna, ErrInUso o ErrIlleggibile.
+// prenotazione.ErrNessuna, ErrInUso o ErrIlleggibile. Tutti e due con prenotazione.ErrStatoIncerto se non si sa che
+// cosa è rimasto. Prenota dà l'istante scritto nella prenotazione, preso con i lucchetti in mano, e risponde dopo averli
+// lasciati (quandoPrenotata).
 type PrenotazioneNotte interface {
-	Prenota(ctx context.Context, versione string, a audit.Contesto) error
+	Prenota(ctx context.Context, versione string, a audit.Contesto) (time.Time, error)
 	Annulla(ctx context.Context, a audit.Contesto) error
 }
 
@@ -63,18 +65,59 @@ const (
 	msgAnnullata          = "Prenotazione annullata: l'aggiornamento non parte."
 	msgNienteDaAnnullare  = "Non c'è nessuna prenotazione da annullare."
 	msgAnnullaNonRiuscito = "Annullamento non riuscito: riprova; se succede ancora chiedi al tecnico."
+	// msgStatoIncerto: il cambio non è riuscito e non si sa se è rimasto (prenotazione.ErrStatoIncerto).
+	msgStatoIncerto = "Non è sicuro se la prenotazione è cambiata o no: ricarica la pagina e guarda che cosa risulta prenotato. Se non è quello che vuoi, prenota o annulla di nuovo; se succede ancora chiedi al tecnico."
 	// testoPCAcceso: il timer ha Persistent=false, quindi una notte con il PC spento si salta (e si riprova la notte
 	// dopo, la prenotazione resta).
 	testoPCAcceso = "Lascia il PC acceso stanotte"
 )
 
-// quandoParte è «stasera», o «domani sera» dalle 23:00 di Roma in poi (minuto esatto compreso: quella di stasera è
-// già partita). Non «stanotte»: fra mezzanotte e l'alba non si capirebbe quale notte.
+// quandoParte è la sera in cui parte una prenotazione fatta adesso: «stasera», o «domani sera» dalle 23:00 di Roma in poi
+// (minuto esatto compreso, D-260). Una fatta prima delle 23:00 può ancora dover partire stasera: il giro comincia fino a
+// un minuto dopo. Non «stanotte»: fra mezzanotte e l'alba non si capirebbe quale notte.
 func quandoParte(adesso time.Time) string {
 	if clock.Locale(adesso).Format("15:04") >= prenotazione.Ora {
 		return "domani sera"
 	}
 	return "stasera"
+}
+
+// quandoPrenotata è la sera in cui parte la prenotazione fatta nell'istante presa (quello scritto nel file: gestrip
+// notte conta da lì), detta a chi legge adesso; "" se le 23:00 di quella sera sono già passate (slice 265, D-261).
+// Allora il giro di stasera può essere passato senza trovarla, e parte domani, o può doverla ancora leggere, e parte
+// stasera: il timer ha fino a un minuto di ritardo. adesso va preso dopo che serve ha lasciato i lucchetti: se è prima
+// delle 23:00, a quell'ora il file era già scritto e i lucchetti di serve liberi.
+func quandoPrenotata(presa, adesso time.Time) string {
+	sere := 0 // da oggi alla sera della partenza
+	if quandoParte(presa) != "stasera" {
+		sere = 1
+	}
+	sere -= clock.DataDi(adesso).Sub(clock.DataDi(presa))
+	switch {
+	case sere > 0:
+		return "domani sera"
+	case sere == 0 && quandoParte(adesso) == "stasera":
+		return "stasera"
+	}
+	return ""
+}
+
+// confermaPrenotata è la conferma dopo una prenotazione riuscita: cosa è «Aggiornamento alla versione X» o «Ritorno alla
+// versione X», chi «l'aggiornamento» o «il ritorno».
+func (f *facciaWeb) confermaPrenotata(cosa, chi string, presa time.Time) string {
+	sera := quandoPrenotata(presa, f.orologio.Adesso())
+	if sera == "" {
+		return fmt.Sprintf("%s prenotato proprio mentre passavano le %s: può partire già stasera, se no parte domani sera "+
+			"alle %s. Lascia il PC acceso tutte e due le sere.", cosa, prenotazione.Ora, prenotazione.Ora)
+	}
+	return fmt.Sprintf("%s prenotato per %s alle %s. %s: se è spento, quella notte %s non parte e si riprova la notte dopo.",
+		cosa, sera, prenotazione.Ora, testoPCAcceso, chi)
+}
+
+// statoIncerto scrive nel registro il dettaglio di un errore prenotazione.ErrStatoIncerto e dà il testo della pagina.
+func (f *facciaWeb) statoIncerto(err error) string {
+	f.registro.Error("prenotazione notturna in stato incerto", "errore", err.Error())
+	return msgStatoIncerto
 }
 
 // ritorno dice se la prenotazione è del ritorno (215b).
@@ -164,16 +207,18 @@ func (f *facciaWeb) prenotaStanotte(w http.ResponseWriter, r *http.Request) {
 	st := statoDi(r)
 	v, _ := ultimo(r, "versione")
 	v = strings.TrimSpace(v)
+	var presa time.Time
 	var err error
 	if v == "" {
 		err = prenotazione.ErrNonPronta
 	} else {
-		err = f.prenotazione.Prenota(r.Context(), v, contestoDi(r))
+		presa, err = f.prenotazione.Prenota(r.Context(), v, contestoDi(r))
 	}
 	switch {
 	case err == nil:
-		st.dati.Info = fmt.Sprintf("Aggiornamento alla versione %s prenotato per %s alle %s. %s: se è spento, quella "+
-			"notte l'aggiornamento non parte e si riprova la notte dopo.", v, quandoParte(f.orologio.Adesso()), prenotazione.Ora, testoPCAcceso)
+		st.dati.Info = f.confermaPrenotata("Aggiornamento alla versione "+v, "l'aggiornamento", presa)
+	case errors.Is(err, prenotazione.ErrStatoIncerto):
+		st.dati.Errore = f.statoIncerto(err)
 	case errors.Is(err, prenotazione.ErrNonPronta):
 		st.dati.Errore = msgPrenotaNonPronta
 	case errors.Is(err, prenotazione.ErrAltraOperazione):
@@ -200,6 +245,8 @@ func (f *facciaWeb) annullaStanotte(w http.ResponseWriter, r *http.Request) {
 	switch err := f.prenotazione.Annulla(r.Context(), contestoDi(r)); {
 	case err == nil:
 		st.dati.Info = msgAnnullata
+	case errors.Is(err, prenotazione.ErrStatoIncerto):
+		st.dati.Errore = f.statoIncerto(err)
 	case errors.Is(err, prenotazione.ErrNessuna):
 		st.dati.Errore = msgNienteDaAnnullare
 	case errors.Is(err, prenotazione.ErrAltraOperazione):

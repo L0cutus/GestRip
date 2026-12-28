@@ -64,7 +64,7 @@ func righeAudit(t *testing.T, d *db.DB, azione string) []string {
 func TestPrenotaEAnnullaDiServe(t *testing.T) {
 	p, s, d := provaPrenota(t)
 	ctx := context.Background()
-	if err := s.Prenota(ctx, "1.5.0", titolareProva); err != nil {
+	if _, err := s.Prenota(ctx, "1.5.0", titolareProva); err != nil {
 		t.Fatal(err)
 	}
 	pr, presente := p.leggiPrenotazione(t)
@@ -147,7 +147,7 @@ func TestPrenotaDiServeRifiuti(t *testing.T) {
 				}
 			}
 			prima, _ := os.ReadFile(p.file)
-			err := s.Prenota(context.Background(), c.versione, titolareProva)
+			_, err := s.Prenota(context.Background(), c.versione, titolareProva)
 			if err == nil || (c.err != nil && !errors.Is(err, c.err)) {
 				t.Fatalf("%v", err)
 			}
@@ -177,7 +177,7 @@ func TestPrenotaDiServeRifiuti(t *testing.T) {
 // Dalla pagina alla notte: la prenotazione fatta da serve è quella che gestrip notte esegue fino all'esito.
 func TestPrenotaPoiNotte(t *testing.T) {
 	p, s, _ := provaPrenota(t)
-	if err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
+	if _, err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
 		t.Fatal(err)
 	}
 	p.aiutante = func(t *testing.T, pa *provaAggiorna) {
@@ -217,7 +217,8 @@ func TestPaginaLeggeLaPrenotazione(t *testing.T) {
 		t.Fatal(err)
 	}
 	st = pag.Stato(context.Background())
-	if st.Prenotazione == nil || !strings.Contains(st.Prenotazione.Problema, "chiedi al tecnico") || st.Prenotazione.Versione != "" {
+	if st.Prenotazione == nil || st.Prenotazione.Problema != "la prenotazione per la notte "+
+		"(aggiornamento o ritorno) non si legge: finché resta così non parte niente. Chiedi al tecnico" || st.Prenotazione.Versione != "" {
 		t.Fatalf("%+v", st.Prenotazione)
 	}
 	if err := os.Remove(p.file); err != nil {
@@ -237,14 +238,14 @@ func TestPrenotaCommitNonRiuscito(t *testing.T) {
 		_ = tx.Rollback()
 		return errors.New("commit finto rotto")
 	}
-	if err := s.Prenota(context.Background(), "1.5.0", titolareProva); err == nil {
+	if _, err := s.Prenota(context.Background(), "1.5.0", titolareProva); err == nil {
 		t.Fatal("nessun errore")
 	}
 	if _, err := os.Lstat(p.file); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("file rimasto senza audit: %v", err)
 	}
 	commitPrenotazione = vecchio
-	if err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
+	if _, err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
 		t.Fatal(err)
 	}
 	prima, _ := os.ReadFile(p.file)
@@ -267,7 +268,7 @@ func TestPrenotaCommitNonRiuscito(t *testing.T) {
 // ErrIlleggibile (la pagina dice «non riuscita») e non la sovrascrive.
 func TestPrenotaPrenotazioneNonApribile(t *testing.T) {
 	p, s, _ := provaPrenota(t)
-	if err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
+	if _, err := s.Prenota(context.Background(), "1.5.0", titolareProva); err != nil {
 		t.Fatal(err)
 	}
 	prima, _ := os.ReadFile(p.file)
@@ -275,7 +276,7 @@ func TestPrenotaPrenotazioneNonApribile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(p.file, 0o600) })
-	err := s.Prenota(context.Background(), "1.5.0", titolareProva)
+	_, err := s.Prenota(context.Background(), "1.5.0", titolareProva)
 	if err == nil || errors.Is(err, prenotazione.ErrIlleggibile) || errors.Is(err, prenotazione.ErrNonPronta) {
 		t.Fatalf("%v", err)
 	}
@@ -296,7 +297,7 @@ func TestPrenotaDiServeVersioneDiversa(t *testing.T) {
 	if _, err := prenotazione.ImprontaManifest(altra); err != nil {
 		t.Fatalf("la cartella della 1.4.9 non si legge: %v", err)
 	}
-	if err := s.Prenota(context.Background(), "1.4.9", titolareProva); !errors.Is(err, prenotazione.ErrNonPronta) {
+	if _, err := s.Prenota(context.Background(), "1.4.9", titolareProva); !errors.Is(err, prenotazione.ErrNonPronta) {
 		t.Fatalf("%v", err)
 	}
 	if _, err := os.Lstat(p.file); !errors.Is(err, os.ErrNotExist) {

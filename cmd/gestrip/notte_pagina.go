@@ -9,11 +9,13 @@ package main
 // sola alla volta.
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -83,30 +85,30 @@ func (s *prenotazioneDiServe) blocca() (func(), error) {
 // Prenota prenota per la notte la versione v, se è quella pronta: con il lucchetto dei download, impronta del suo
 // manifest, prenotazione scritta (una sola: sostituisce un aggiornamento prenotato prima e una prenotazione decaduta,
 // mai un ritorno valido: prenotazione.ErrAltraOperazione) e riga updates.booked. Una prenotazione che c'è e non si
-// legge non si sovrascrive (la guarda il tecnico).
-func (s *prenotazioneDiServe) Prenota(ctx context.Context, v string, a audit.Contesto) error {
+// legge non si sovrascrive (la guarda il tecnico). Dà l'istante scritto nella prenotazione (conAudit).
+func (s *prenotazioneDiServe) Prenota(ctx context.Context, v string, a audit.Contesto) (time.Time, error) {
 	if p, ok := s.pronto(); !ok || p != v {
-		return prenotazione.ErrNonPronta
+		return time.Time{}, prenotazione.ErrNonPronta
 	}
 	lascia, err := s.blocca()
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
 	defer lascia()
 	file := prenotazione.Percorso(s.dati)
 	if q, presente, err := prenotazione.Leggi(file); err != nil {
-		return err
+		return time.Time{}, err
 	} else if presente && q.Attiva() && q.Operazione != prenotazione.OperazioneAggiorna {
-		return prenotazione.ErrAltraOperazione
+		return time.Time{}, prenotazione.ErrAltraOperazione
 	}
 	sha, err := prenotazione.ImprontaManifest(filepath.Join(cartellaDownload(s.dati), v))
 	if err != nil {
-		return fmt.Errorf("%w: %w", prenotazione.ErrNonPronta, err)
+		return time.Time{}, fmt.Errorf("%w: %w", prenotazione.ErrNonPronta, err)
 	}
-	p := prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna, Versione: v, SHA256: sha, Utente: a.Attore,
-		Quando: s.orologio.Adesso()}
-	return s.conAudit(ctx, a, azionePrenotata, v, map[string]any{"version": v, "sha256": sha}, func() error {
-		return prenotazione.Scrivi(file, p)
+	p := prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna, Versione: v, SHA256: sha, Utente: a.Attore}
+	return s.conAudit(ctx, a, azionePrenotata, v, map[string]any{"version": v, "sha256": sha}, func(adesso time.Time) error {
+		p.Quando = adesso
+		return scriviDiServe(file, p)
 	})
 }
 
@@ -134,12 +136,15 @@ func (s *prenotazioneDiServe) annulla(ctx context.Context, a audit.Contesto, op 
 	case p.Operazione != op:
 		return prenotazione.ErrAltraOperazione
 	}
-	togli := func() error { return prenotazione.Togli(file) }
+	azione, v := azioneAnnullata, p.Versione
+	dati := map[string]any{"version": p.Versione, "lapsed": !p.Attiva()}
 	if op == prenotazione.OperazioneTornaIndietro {
-		return s.conAudit(ctx, a, azioneRitornoAnnullato, p.Attuale, map[string]any{"version": p.Attuale,
-			"previous_version": p.DiPrima, "reference": p.Riferimento, "lapsed": !p.Attiva()}, togli)
+		azione, v = azioneRitornoAnnullato, p.Attuale
+		dati = map[string]any{"version": p.Attuale, "previous_version": p.DiPrima, "reference": p.Riferimento,
+			"lapsed": !p.Attiva()}
 	}
-	return s.conAudit(ctx, a, azioneAnnullata, p.Versione, map[string]any{"version": p.Versione, "lapsed": !p.Attiva()}, togli)
+	_, err = s.conAudit(ctx, a, azione, v, dati, func(time.Time) error { return togliDiServe(file) })
+	return err
 }
 
 // ritornoDiServe è web.RitornoNotte: «Torna indietro stanotte» della pagina «Torna alla versione di prima» (slice
@@ -162,54 +167,57 @@ func (r *ritornoDiServe) Stato(context.Context) *web.StatoPrenotazione {
 // (ErrNonDisfacibile; anche se non è il ritorno che il titolare ha visto: riferimento o versione di prima diversi), la
 // versione di prima che dichiara il marcatore (ErrSenzaMarcatore; controllato solo qui e di
 // notte, mai a una visita della pagina), poi file e riga updates.rollback_booked con i conteggi mostrati al titolare
-// (ricalcolati adesso: sono quelli del momento della prenotazione). Dà la versione di prima.
-func (r *ritornoDiServe) Prenota(ctx context.Context, a audit.Contesto, visto web.RitornoVisto) (string, error) {
+// (ricalcolati adesso: sono quelli del momento della prenotazione). Dà la versione di prima
+// e l'istante scritto nella prenotazione (conAudit).
+func (r *ritornoDiServe) Prenota(ctx context.Context, a audit.Contesto, visto web.RitornoVisto) (string, time.Time, error) {
 	s := r.prenotazioni
 	l, err := bloccaDownloadCreando(s.dati)
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
 	defer func() { _ = l.Close() }() // solo il lucchetto
 	file := prenotazione.Percorso(s.dati)
 	if q, presente, err := prenotazione.Leggi(file); err != nil {
-		return "", err
+		return "", time.Time{}, err
 	} else if presente && q.Attiva() {
 		if q.Operazione == prenotazione.OperazioneTornaIndietro {
-			return "", prenotazione.ErrGiàPrenotata
+			return "", time.Time{}, prenotazione.ErrGiàPrenotata
 		}
-		return "", prenotazione.ErrAltraOperazione
+		return "", time.Time{}, prenotazione.ErrAltraOperazione
 	}
 	ap := r.torna.Anteprima(ctx)
 	switch {
 	case ap.Niente != "":
-		return "", fmt.Errorf("%w: %s", prenotazione.ErrNonDisfacibile, ap.Niente)
+		return "", time.Time{}, fmt.Errorf("%w: %s", prenotazione.ErrNonDisfacibile, ap.Niente)
 	case ap.Conteggi != tornaindietro.ConteggiFatti:
-		return "", fmt.Errorf("%w: i conteggi di cosa si perde non si sono potuti fare", prenotazione.ErrNonDisfacibile)
+		return "", time.Time{}, fmt.Errorf("%w: i conteggi di cosa si perde non si sono potuti fare", prenotazione.ErrNonDisfacibile)
 	case ap.Riferimento != visto.Riferimento || ap.DiPrima != visto.DiPrima:
-		return "", fmt.Errorf("%w: la situazione è cambiata dopo che la pagina è stata aperta", prenotazione.ErrNonDisfacibile)
+		return "", time.Time{}, fmt.Errorf("%w: la situazione è cambiata dopo che la pagina è stata aperta", prenotazione.ErrNonDisfacibile)
 	}
 	if err := controllaVersioneDiPrima(ctx, r.torna.a.radice, ap.DiPrima); errors.Is(err, scambio.ErrSenzaCapacita) {
-		return "", fmt.Errorf("%w: %w", prenotazione.ErrSenzaMarcatore, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w", prenotazione.ErrSenzaMarcatore, err)
 	} else if err != nil && !marcatorePasseggero(err) {
 		// Un'altra versione, programma che manca o fuori formato, non si lancia: come di notte, non può tornare da sola.
-		return "", fmt.Errorf("%w: %w", prenotazione.ErrDiPrimaNonVa, err)
+		return "", time.Time{}, fmt.Errorf("%w: %w", prenotazione.ErrDiPrimaNonVa, err)
 	} else if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
 	p := prenotazione.Prenotazione{Operazione: prenotazione.OperazioneTornaIndietro, Riferimento: ap.Riferimento,
-		Attuale: ap.Adesso, DiPrima: ap.DiPrima, Utente: a.Attore, Quando: s.orologio.Adesso()}
+		Attuale: ap.Adesso, DiPrima: ap.DiPrima, Utente: a.Attore}
 	conti := make([]map[string]any, 0, len(ap.Perdite.Voci))
 	for _, v := range ap.Perdite.Voci {
 		conti = append(conti, map[string]any{"what": v.Cosa, "now": v.Adesso, "before": v.Prima})
 	}
 	dati := map[string]any{"version": ap.Adesso, "previous_version": ap.DiPrima, "reference": ap.Riferimento,
 		"counts": conti, "events_after": ap.Perdite.EventiDopo}
-	if err := s.conAudit(ctx, a, azioneRitornoPrenotato, ap.Adesso, dati, func() error {
-		return prenotazione.Scrivi(file, p)
-	}); err != nil {
-		return "", err
+	quando, err := s.conAudit(ctx, a, azioneRitornoPrenotato, ap.Adesso, dati, func(adesso time.Time) error {
+		p.Quando = adesso
+		return scriviDiServe(file, p)
+	})
+	if err != nil {
+		return "", time.Time{}, err
 	}
-	return ap.DiPrima, nil
+	return ap.DiPrima, quando, nil
 }
 
 // Annulla toglie il ritorno prenotato (anche decaduto), con il lucchetto dei download e la riga
@@ -226,41 +234,100 @@ func (r *ritornoDiServe) Annulla(ctx context.Context, a audit.Contesto) error {
 // commitPrenotazione chiude la transazione dell'audit della prenotazione (un aggancio per i test del ripristino).
 var commitPrenotazione = func(tx *sql.Tx) error { return tx.Commit() }
 
+// Le scritture della prenotazione di serve: il cambio (scriviDiServe, togliDiServe) e i byte di prima rimessi
+// (rimettiDiServe, o togliDiServe se prima il file non c'era). Agganci per i test: un errore dopo la rinomina o la
+// rimozione, un ripristino che non riesce.
+var (
+	scriviDiServe  = prenotazione.Scrivi
+	togliDiServe   = prenotazione.Togli
+	rimettiDiServe = prenotazione.ScriviByte
+)
+
+// tempoMassimoCambio limita l'attesa del lucchetto di scrittura del database e l'inizio del commit. Otto secondi: più dei
+// 5 di busy_timeout (internal/db), così un database occupato risponde con il suo errore, e meno dei 10 che serve aspetta
+// all'arresto. Non ferma un fsync, un ripristino o un commit già cominciati: con il disco fermo serve può chiudersi prima
+// che finiscano.
+const tempoMassimoCambio = 8 * time.Second
+
+// tempoCambio è il tempo che conAudit applica davvero (tempoMassimoCambio; una variabile solo per i test).
+var tempoCambio = tempoMassimoCambio
+
+// istante è un orologio fermo: la riga d'audit ha la stessa ora della prenotazione.
+type istante time.Time
+
+func (i istante) Adesso() time.Time { return time.Time(i) }
+
 // conAudit scrive la riga d'audit e cambia il file nella stessa transazione: prima la riga, poi il file, poi il
-// commit. Se il file non cambia la transazione si annulla; se il commit non riesce si rimettono i byte di prima del
-// file (o lo si toglie), così file e audit non si contraddicono.
-func (s *prenotazioneDiServe) conAudit(ctx context.Context, a audit.Contesto, azione, v string, dati map[string]any, cambia func() error) error {
+// commit. Se il cambio o il commit non riesce la transazione si annulla e il file torna com'era (rimettiPrima), così
+// file e audit non si contraddicono. Si chiama con il lucchetto dei download preso, e la transazione prende quello di
+// scrittura del database: solo allora si guarda l'ora, che è una sola per il file, l'audit e chi chiama (slice 265,
+// D-261). Presa prima, un'attesa a cavallo delle 23:00 farebbe dire «stasera» a una prenotazione scritta dopo. L'ora è
+// troncata ai microsecondi, quelli che tiene l'audit, così i tre valori sono identici.
+//
+// Il browser che interrompe (ctx) ferma l'attesa del database, così il lucchetto dei download si lascia subito e non fa
+// saltare il giro delle 23:00; se ha interrotto prima che la transazione ci sia non si cambia niente. Da lì in poi non
+// conta più, solo tempoMassimoCambio: un'altra pagina può leggere il file appena cambiato, e un rollback
+// lo rimetterebbe com'era dopo che il titolare lo ha visto.
+func (s *prenotazioneDiServe) conAudit(ctx context.Context, a audit.Contesto, azione, v string, dati map[string]any,
+	cambia func(adesso time.Time) error) (time.Time, error) {
 	file := prenotazione.Percorso(s.dati)
 	prima, err := prenotazione.LeggiByte(file)
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
-	tx, err := s.d.Scrittura.BeginTx(ctx, nil)
+	cambio, lascia := context.WithTimeout(context.WithoutCancel(ctx), tempoCambio)
+	defer lascia()
+	scollega := context.AfterFunc(ctx, lascia)
+	defer scollega()
+	tx, err := s.d.Scrittura.BeginTx(cambio, nil) // il rollback segue il contesto dato qui
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
 	defer func() { _ = tx.Rollback() }() // dopo il Commit non fa niente
-	if err := audit.Nuovo(s.d, s.orologio).Scrivi(ctx, tx, a, azione, "update", v, "ok", dati); err != nil {
-		return err
+	// Prima si scollega, poi si guarda ctx: un'interruzione arrivata fin qui ferma tutto, anche se la funzione collegata
+	// non è ancora partita; una dopo non conta più.
+	scollega()
+	if err := ctx.Err(); err != nil {
+		return time.Time{}, err
 	}
-	if err := cambia(); err != nil {
-		return err
+	adesso := s.orologio.Adesso().Truncate(time.Microsecond)
+	if err := audit.Nuovo(s.d, istante(adesso)).Scrivi(cambio, tx, a, azione, "update", v, "ok", dati); err != nil {
+		return time.Time{}, err
+	}
+	if err := cambia(adesso); err != nil {
+		return time.Time{}, rimettiPrima(file, prima, err)
 	}
 	if err := commitPrenotazione(tx); err != nil {
-		var errR error
-		if prima == nil {
-			errR = prenotazione.Togli(file)
-		} else {
-			errR = prenotazione.ScriviByte(file, prima)
-		}
-		return errors.Join(fmt.Errorf("audit della prenotazione: %w", err), errR)
+		return time.Time{}, rimettiPrima(file, prima, fmt.Errorf("audit della prenotazione: %w", err))
 	}
-	return nil
+	return adesso, nil
 }
 
-// testoPrenotazioneIlleggibile è il problema della pagina con una prenotazione che non si legge (mai il contenuto).
-const testoPrenotazioneIlleggibile = "la prenotazione per la notte (aggiornamento o ritorno) non si legge, quindi " +
-	"stanotte non parte niente: chiedi al tecnico"
+// rimettiPrima rimette nel file i byte di prima (nil: lo toglie) dopo un cambio non riuscito per causa, e dà l'errore
+// per la pagina: causa se il file è di sicuro com'era, se no un errore che avvolge prenotazione.ErrStatoIncerto. Un
+// cambio caduto prima della rinomina o della rimozione non ha toccato il file (mai vuoto, se c'è): non si riscrive niente.
+// È incerto anche quando i byte sono tornati ma è caduto l'fsync della cartella: il file adesso è quello di prima, ma
+// dopo un blackout potrebbe esserci quello nuovo, e «non riuscita» sarebbe una promessa che non si può fare.
+func rimettiPrima(file string, prima []byte, causa error) error {
+	if adesso, err := prenotazione.LeggiByte(file); err == nil && bytes.Equal(adesso, prima) {
+		return causa
+	}
+	var err error
+	if prima == nil {
+		err = togliDiServe(file)
+	} else {
+		err = rimettiDiServe(file, prima)
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %w; la prenotazione di prima non rimessa: %w", prenotazione.ErrStatoIncerto, causa, err)
+	}
+	return causa
+}
+
+// testoPrenotazioneIlleggibile è il problema della pagina con una prenotazione che non si legge (mai il contenuto). Non
+// promette che stanotte non parte: un errore di lettura può passare prima delle 23:00.
+const testoPrenotazioneIlleggibile = "la prenotazione per la notte (aggiornamento o ritorno) non si legge: " +
+	"finché resta così non parte niente. Chiedi al tecnico"
 
 // partePrenotazione è il nome della parte nel registro e negli agganci dei test.
 const partePrenotazione = "prenotazione"
