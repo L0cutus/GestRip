@@ -267,21 +267,20 @@ func (b bancoRiavvii) prepara(t *testing.T, cadute, ritardo int) {
 	}
 }
 
-// aspettaFraDueAvvii aspetta che systemd conti più di RiavviiMassimi riavvii e torna appena ne vede uno nuovo: così manca
-// quasi tutto RestartSec al prossimo, e la fermata che segue cade nell'attesa e non su un processo vivo.
+// aspettaFraDueAvvii aspetta che systemd conti più di RiavviiMassimi riavvii e torna appena il servizio entra nell'attesa del
+// prossimo (appenaCaduto): così manca quasi tutto RestartSec, e la fermata che segue cade nell'attesa e non su un processo vivo.
 func (b bancoRiavvii) aspettaFraDueAvvii(t *testing.T, s Servizio) {
 	t.Helper()
-	prima := RiavviiMassimi
-	var st StatoServizio
-	for range 300 {
+	var prima, st StatoServizio
+	for i := range 300 {
 		var err error
 		if st, err = s.Stato(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if st.RiavviiNoti && st.Riavvii > prima && st.Attivo == "activating" && st.Sotto == "auto-restart" && st.PID == 0 {
+		if i > 0 && st.Riavvii > RiavviiMassimi && appenaCaduto(prima, st) {
 			return
 		}
-		prima = max(prima, st.Riavvii)
+		prima = st
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("il servizio di prova non supera %d riavvii: %+v", RiavviiMassimi, st)

@@ -36,10 +36,11 @@ func testoUnitàCheLaTiene(segno string) string {
 }
 
 // testoProgrammaInCrash: se il processo prova non c'è più esce senza errore, e con Restart=on-failure systemd non lo riavvia
-// (una prova interrotta non lascia un servizio che cade per sempre). Finché c'è dir/guasto esce con errore senza toccare altro; poi, finché in dir/cadute c'è un numero sopra zero lo cala di uno ed esce con errore; poi aspetta
+// (una prova interrotta non lascia un servizio che cade per sempre). Finché c'è dir/guasto esce con errore senza toccare altro,
+// dopo due decimi: così le letture vedono anche l'avvio, come su un runner lento; poi, finché in dir/cadute c'è un numero sopra zero lo cala di uno ed esce con errore; poi aspetta
 // dir/ritardo secondi, crea dir/pronto (la salute) e resta vivo per vita secondi.
 func testoProgrammaInCrash(dir, vita string, prova int) string {
-	return "[ -d /proc/" + strconv.Itoa(prova) + " ] || exit 0\ncd '" + dir + "' || exit 9\n[ -e guasto ] && exit 1\nread -r n < cadute || exit 9\nif [ \"$n\" -gt 0 ]; then echo $((n - 1)) > cadute; exit 1; fi\n" +
+	return "[ -d /proc/" + strconv.Itoa(prova) + " ] || exit 0\ncd '" + dir + "' || exit 9\n[ -e guasto ] && { sleep 0.2; exit 1; }\nread -r n < cadute || exit 9\nif [ \"$n\" -gt 0 ]; then echo $((n - 1)) > cadute; exit 1; fi\n" +
 		"read -r r < ritardo || exit 9\nsleep \"$r\"\n: > pronto\nexec sleep " + vita + "\n"
 }
 
@@ -69,6 +70,15 @@ func (s *servizioCheRicorda) Stato(ctx context.Context) (StatoServizio, error) {
 		s.letture = append(s.letture, st)
 	}
 	return st, err
+}
+
+// appenaCaduto: st è l'attesa del prossimo avvio e la lettura prima non era la stessa attesa. Il numero da solo non basta: sale
+// già con «auto-restart-queued», quindi una lettura durante l'avvio lo mostra prima dell'attesa che segue (CI del 28/12/2026).
+func appenaCaduto(prima, st StatoServizio) bool {
+	inAttesa := func(s StatoServizio) bool {
+		return s.RiavviiNoti && s.Attivo == "activating" && s.Sotto == "auto-restart" && s.PID == 0
+	}
+	return inAttesa(st) && (!inAttesa(prima) || prima.Riavvii != st.Riavvii)
 }
 
 // controllaLetture: ce n'è almeno una, systemd dice sempre NRestarts e il servizio non è mai «failed».
@@ -181,6 +191,29 @@ func TestGiudiziDeiRiavvii(t *testing.T) {
 	} {
 		if err := c.giudice(c.letture, c.esito); (err == nil) != c.buono {
 			t.Errorf("%s: %v", c.nome, err)
+		}
+	}
+}
+
+func TestAppenaCaduto(t *testing.T) {
+	inCoda := StatoServizio{Attivo: "activating", Sotto: "auto-restart-queued", Riavvii: 5, RiavviiNoti: true}
+	ignoto := fraDueAvvii(5)
+	ignoto.RiavviiNoti = false
+	for _, c := range []struct {
+		nome      string
+		prima, st StatoServizio
+		voluto    bool
+	}{
+		{"attesa dopo un avvio già contato", inFunzione(5), fraDueAvvii(5), true},
+		{"attesa dopo il riavvio in coda", inCoda, fraDueAvvii(5), true},
+		{"avvio non visto", fraDueAvvii(4), fraDueAvvii(5), true},
+		{"stessa attesa", fraDueAvvii(5), fraDueAvvii(5), false},
+		{"in coda", fraDueAvvii(4), inCoda, false},
+		{"processo vivo", fraDueAvvii(4), inFunzione(5), false},
+		{"conto non noto", inFunzione(5), ignoto, false},
+	} {
+		if avuto := appenaCaduto(c.prima, c.st); avuto != c.voluto {
+			t.Errorf("%s: %v", c.nome, avuto)
 		}
 	}
 }

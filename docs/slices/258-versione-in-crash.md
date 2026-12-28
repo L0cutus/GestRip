@@ -30,6 +30,9 @@
   (`GESTRIP_PROVA_RIAVVII=utente`), quattro casi in 22 secondi. Nel terzo il conto dopo lo stop è ripartito da 4 e la versione sana è passata.
   Con le unità di sistema e systemd 259 gira la prima volta in CI: un salto lì è rosso.
   La CI usa Ubuntu 26.04 (systemd 259), che all'avvio dopo uno stop azzera il conto; Ubuntu 24.04 (systemd 255) no: la prova vale con tutti e due.
+- **Prima CI rossa (28/12, corsa 52396391800), solo quel passo:** con systemd 259 il caso 1, cioè la regola, è passato. È caduta l'attesa che prepara il caso 3,
+  un difetto della prova: una lettura fatta mentre il processo ripartiva mostrava il conto già salito e faceva scartare l'attesa buona. Riprodotto su pc-fisso
+  (systemd 255) con un programma che cade dopo due decimi; corretta con `appenaCaduto`, che ha un suo test. Nessun file del programma cambiato.
 - **Da fare con un sì a parte:** ripetere la prova A7 sulla VM (attesi circa 2 minuti più la copia).
 
 ## Per il manuale
