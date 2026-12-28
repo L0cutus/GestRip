@@ -108,7 +108,16 @@ da dare sul PC»).
 
 ## La password dimenticata
 
-**La pagina vale solo per il titolare.** Un dipendente che dimentica la password lo dice al titolare.
+**La pagina vale solo per il titolare.** Un dipendente che dimentica la password lo dice al titolare, che gli dà un accesso nuovo
+in Impostazioni → «Utenti»:
+
+1. sulla riga del dipendente preme **«Disattiva»** e conferma;
+2. in «Aggiungi un account» scrive **la stessa email**, il nome e il ruolo, e preme «Aggiungi e genera il link»;
+3. dà **subito** il link al dipendente, che lo apre e sceglie una password nuova: vale 15 minuti e una volta sola.
+
+L'ordine conta: finché l'account di prima è attivo, la pagina rifiuta l'invito con «Questa email è già registrata su un
+account.». La password di prima non vale più. Nasce un account nuovo e quello di prima resta fra i disattivati; il lavoro
+già fatto non si perde e nel registro delle attività resta sotto la stessa email.
 
 Nella pagina di accesso, sotto «Accedi», c'è **«Password dimenticata?»**. Apre la pagina **«Hai dimenticato la
 password?»** con un solo pulsante, **«Invia link reset»**: non c'è nessun campo da riempire, perché il link non va

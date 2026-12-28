@@ -608,6 +608,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    verificato. Raccomandazione: misurare cosa fa lo standalone; se è uguale, lasciare così e scrivere nel manuale la
    strada che funziona; una strada nuova sarebbe una D.
    **Stefano, 08/12/2026: raccomandazione accettata** (misurare prima lo standalone).
+   **Chiusa (slice 251, 28/12/2026):** la strada è quella, uguale nei due programmi (standalone letto in codice e test, Go provato con un
+   test). Il cap. 14 dice i passaggi; nessuna D.
 37. **Nome sotto l'icona dell'app sul telefono (slice 177, 08/12/2026), da verificare nella T5.** Nel manifest il nome
    lungo è quello del negozio, il nome breve è fisso «GestRip»: su Android sotto l'icona di solito compare il nome breve.
    La ricevuta 170 dice che si vede il nome del negozio; il manuale usa una frase prudente. Da guardare con la prova HTTPS
