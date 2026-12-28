@@ -1,0 +1,435 @@
+//go:build linux
+
+package main
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/prenotazione"
+	"github.com/L0cutus/gestrip/internal/scambio"
+)
+
+const (
+	idRipresa    = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	idRipresaAlt = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
+type provaRipresa struct {
+	db, dati, stato string
+	l               *luoghiRipresa
+	o               *clock.Finto
+}
+
+// nuovaRipresa: un'operazione interrotta da 1.4.0 ad arrivo, con current sulla versione data.
+func nuovaRipresa(t *testing.T, operazione, arrivo, current string) *provaRipresa {
+	t.Helper()
+	base := t.TempDir()
+	p := &provaRipresa{dati: filepath.Join(base, "dati"), stato: filepath.Join(base, "stato", "stato.json"),
+		o: clock.NuovoFinto(time.Date(2026, 12, 28, 22, 0, 0, 0, time.UTC))}
+	p.db = filepath.Join(p.dati, "gestrip.db")
+	p.l = &luoghiRipresa{radice: filepath.Join(base, "opt"), richieste: filepath.Join(p.dati, "scambio"),
+		segno: filepath.Join(base, "stato", scambio.NomeRipresa), accensione: func() (string, error) { return "prima", nil }}
+	for _, d := range []string{p.dati, p.l.richieste, filepath.Dir(p.stato), filepath.Join(p.l.radice, "releases", current)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("releases/"+current, filepath.Join(p.l.radice, "current")); err != nil {
+		t.Fatal(err)
+	}
+	must(t, os.WriteFile(p.db, []byte("database finto"), 0o600))
+	l, err := giornale.Prendi(p.dati)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = giornale.IniziaConId(l, p.o, operazione, "1.4.0", arrivo, idRipresa, []string{passoBackup, passoAvvio})
+	if err := errors.Join(err, l.Rilascia()); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func (p *provaRipresa) esito(t *testing.T, sc aggiorna.Scambio) {
+	t.Helper()
+	sc.Quando = p.o.Adesso()
+	if err := aggiorna.RegistraScambio(p.stato, sc); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (p *provaRipresa) avvia(programma string) string {
+	var b bytes.Buffer
+	riprendiAllAvvio(p.db, &b, programma, p.stato, p.l, p.o)
+	return b.String()
+}
+
+func (p *provaRipresa) richiesta(t *testing.T) *scambio.Richiesta {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(p.l.richieste, scambio.NomeRichiesta))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := scambio.DecodificaRichiesta(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &r
+}
+
+// Ogni esito finale con current sulle due versioni: si chiude solo dove l'esito dice, e serve poi parte.
+func TestRipresaServeChiude(t *testing.T) {
+	const torna = operazioneTornaIndietro
+	for _, c := range []struct {
+		operazione, arrivo, esito, current string
+		voluto                             giornale.Stato
+		testo                              string
+	}{
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRiuscito, "1.5.0", giornale.Riuscita, "già finito bene"},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRiuscito, "1.4.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornato, "1.4.0", giornale.FallitaConRitorno, "già tornato"},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornato, "1.5.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoFallitoPrima, "1.4.0", giornale.FallitaConRitorno, "non sono stati toccati"},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoFallitoPrima, "1.5.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.5.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoRientroInCorso, "1.3.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRientrato, "1.4.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.3.0", giornale.Riuscita, "già finito bene"},
+		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.4.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.4.0", giornale.FallitaConRitorno, "serve il tecnico"},
+		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.3.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoFallitoPrima, "1.4.0", giornale.FallitaConRitorno, "non sono stati toccati"},
+		{torna, "1.3.0", aggiorna.EsitoRientroInCorso, "1.4.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoRiuscito, "1.3.0", giornale.Interrotta, ""},
+	} {
+		t.Run(c.operazione+" "+c.esito+" "+c.current, func(t *testing.T) {
+			p := nuovaRipresa(t, c.operazione, c.arrivo, c.current)
+			sc := aggiorna.Scambio{Esito: c.esito, Id: idRipresa, Da: "1.4.0", A: c.arrivo}
+			if c.operazione == torna {
+				sc.Riferimento = idRipresaAlt
+			}
+			p.esito(t, sc)
+			avvisi := p.avvia(c.current)
+			let := giornale.Leggi(p.dati)
+			if let.Stato != c.voluto || p.richiesta(t) != nil {
+				t.Fatalf("giornale %v, richiesta %v\n%s", let.Stato, p.richiesta(t), avvisi)
+			}
+			err := controllaGiornaleCon(p.db, &bytes.Buffer{}, c.current, p.stato)
+			if (err == nil) != (c.voluto != giornale.Interrotta) {
+				t.Errorf("serve parte: %v", err)
+			}
+			if c.testo == "" {
+				return
+			}
+			if u := ultimaDelGiornale(p.dati); !strings.Contains(u.Esito, inizioRichiusa) || !strings.Contains(u.Esito, c.testo) {
+				t.Errorf("pagina: %q", u.Esito)
+			}
+			// Un altro avvio non cambia più niente.
+			prima, _ := os.ReadFile(let.Percorso)
+			if a := p.avvia(c.current); a != "" {
+				t.Errorf("secondo avvio: %s", a)
+			}
+			if dopo, _ := os.ReadFile(let.Percorso); !bytes.Equal(prima, dopo) {
+				t.Error("secondo avvio: giornale riscritto")
+			}
+		})
+	}
+}
+
+func TestRipresaServeChiede(t *testing.T) {
+	scambioDi := func(esito, id, dati string) aggiorna.Scambio {
+		return aggiorna.Scambio{Esito: esito, Id: id, Da: "1.4.0", A: "1.5.0", DatiNuovi: dati}
+	}
+	for _, c := range []struct {
+		nome               string
+		current, programma string
+		stato              *aggiorna.Scambio
+		chiede             bool
+	}{
+		{"niente nello stato", "1.4.0", "1.4.0", nil, true},
+		{"stato di un'altra operazione", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresaAlt, "")), true},
+		{"fallito pulito", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "")), true},
+		{"fallito con dati da parte", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "/x/y")), false},
+		{"ritorno in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), false},
+		{"current sulla nuova", "1.5.0", "1.5.0", nil, false},
+		{"programma che non è current", "1.4.0", "1.5.0", nil, false},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", c.current)
+			if c.stato != nil {
+				p.esito(t, *c.stato)
+			}
+			avvisi := p.avvia(c.programma)
+			r := p.richiesta(t)
+			if (r != nil) != c.chiede || (r != nil && *r != scambio.Richiesta{Tipo: scambio.TipoRiprendi, Id: idRipresa}) {
+				t.Fatalf("richiesta %+v\n%s", r, avvisi)
+			}
+			if s := giornale.Leggi(p.dati).Stato; s != giornale.Interrotta {
+				t.Errorf("giornale %v", s)
+			}
+			if err := controllaGiornaleCon(p.db, &bytes.Buffer{}, c.programma, p.stato); err == nil {
+				t.Error("serve parte prima del controllo dell'aiutante")
+			}
+		})
+	}
+}
+
+func TestRipresaServeNonInsiste(t *testing.T) {
+	// Una richiesta già presente resta com'è, byte per byte.
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	file := filepath.Join(p.l.richieste, scambio.NomeRichiesta)
+	if err := os.WriteFile(file, []byte("di un altro"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p.avvia("1.4.0")
+	if b, _ := os.ReadFile(file); string(b) != "di un altro" {
+		t.Errorf("richiesta sovrascritta: %s", b)
+	}
+	// Già provato in questa accensione: niente; alla prossima sì.
+	p = nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	if err := os.WriteFile(p.l.segno, []byte(`{"id":"`+idRipresa+`","accensione":"prima"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p.avvia("1.4.0"); p.richiesta(t) != nil {
+		t.Error("chiesto due volte nella stessa accensione")
+	}
+	p.l.accensione = func() (string, error) { return "seconda", nil }
+	if p.avvia("1.4.0"); p.richiesta(t) == nil {
+		t.Error("non chiesto alla nuova accensione")
+	}
+	// Un serve su un'altra cartella non parla con l'aiutante.
+	if luoghiDellaMacchina(p.db) != nil || luoghiDellaMacchina(dbDiDefault) == nil {
+		t.Error("luoghi della macchina")
+	}
+}
+
+// La prenotazione rimasta da un blackout subito dopo l'inizio decade, così non riparte da sola la notte dopo.
+func TestRipresaPrenotazioneDecade(t *testing.T) {
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+	file := prenotazione.Percorso(p.dati)
+	if err := prenotazione.Scrivi(file, prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna, Versione: "1.5.0",
+		SHA256: strings.Repeat("a", 64), Utente: "titolare@example.invalid", Quando: p.o.Adesso().Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	// Finché non si riesce a farla decadere, il giornale resta fermo.
+	vera := scriviPrenotazione
+	t.Cleanup(func() { scriviPrenotazione = vera })
+	scriviPrenotazione = func(string, prenotazione.Prenotazione) error { return errors.New("disco finto") }
+	p.avvia("1.4.0")
+	if s := giornale.Leggi(p.dati).Stato; s != giornale.Interrotta {
+		t.Errorf("chiuso con la prenotazione ancora attiva: %v", s)
+	}
+	scriviPrenotazione = vera
+	avvisi := p.avvia("1.4.0")
+	q, presente, err := prenotazione.Leggi(file)
+	if err != nil || !presente || q.Attiva() {
+		t.Errorf("prenotazione ancora attiva: %+v %v %v\n%s", q, presente, err, avvisi)
+	}
+	if s := giornale.Leggi(p.dati).Stato; s != giornale.FallitaConRitorno {
+		t.Errorf("giornale %v", s)
+	}
+}
+
+// Un esito finale che non corrisponde al giornale in un campo solo non chiude niente.
+func TestRipresaEsitoIncoerente(t *testing.T) {
+	const torna = operazioneTornaIndietro
+	for _, c := range []struct {
+		nome, operazione, arrivo, current string
+		sc                                aggiorna.Scambio
+	}{
+		{"arrivo diverso", operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Da: "1.4.0", A: "1.6.0"}},
+		{"partenza diversa", operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Da: "1.3.0", A: "1.5.0"}},
+		{"riferimento in un aggiornamento", operazioneAggiornamento, "1.5.0", "1.4.0",
+			aggiorna.Scambio{Esito: aggiorna.EsitoRitornato, Da: "1.4.0", A: "1.5.0", Riferimento: idRipresaAlt}},
+		{"torna-indietro senza riferimento", torna, "1.3.0", "1.4.0", aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Da: "1.4.0", A: "1.3.0"}},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			p := nuovaRipresa(t, c.operazione, c.arrivo, c.current)
+			c.sc.Id = idRipresa
+			p.esito(t, c.sc)
+			avvisi := p.avvia(c.current)
+			if s := giornale.Leggi(p.dati).Stato; s != giornale.Interrotta || p.richiesta(t) != nil || !strings.Contains(avvisi, "non corrisponde") {
+				t.Errorf("giornale %v\n%s", s, avvisi)
+			}
+		})
+	}
+}
+
+// Con tutti e due i lucchetti tenuti da altri, una versione lanciata a mano che non è current non passa dall'eccezione della
+// D-207; quella corrente sì, come nel giro normale.
+func TestRipresaVersioneFuoriPosto(t *testing.T) {
+	for _, c := range []struct {
+		current string
+		parte   bool
+	}{{"1.4.0", false}, {"1.5.0", true}} {
+		p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", c.current)
+		r := giornale.Leggi(p.dati).Reg
+		lg, err := giornale.Prendi(p.dati)
+		must(t, err)
+		op, err := giornale.Riprendi(lg, p.o, r)
+		must(t, err)
+		must(t, op.Passo(2))
+		la, err := giornale.PrendiAggiornamento(p.dati)
+		must(t, err)
+		if ok, _ := eccezioneDellAggiornamento(giornale.Leggi(p.dati), "1.5.0", p.stato); !ok {
+			t.Fatal("la prova non arriva all'eccezione")
+		}
+		if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l); (err == nil) != c.parte {
+			t.Errorf("current %s: %v", c.current, err)
+		}
+		if !c.parte { // anche serve intero, che chiama il controllo prima dell'eccezione
+			err := avviaServe(t, opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.5.0",
+				fileStatoScambio: p.stato, ripresa: p.l})
+			if err == nil || !strings.Contains(err.Error(), "non quella corrente") {
+				t.Errorf("serve: %v", err)
+			}
+		}
+		must(t, errors.Join(op.Fine(giornale.EsitoRiuscita, ""), la.Rilascia(), lg.Rilascia()))
+		if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l); err != nil {
+			t.Errorf("operazione finita: %v", err)
+		}
+	}
+}
+
+// Con il lucchetto dei download tenuto (gestrip notte) non si chiude se la prenotazione è di questa operazione; una diversa resta
+// com'è e non trattiene niente.
+func TestRipresaPrenotazioneDiUnAltraOperazione(t *testing.T) {
+	for _, sua := range []bool{false, true} {
+		p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+		p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+		file := prenotazione.Percorso(p.dati)
+		versione, voluto := "1.6.0", giornale.FallitaConRitorno
+		if sua {
+			versione, voluto = "1.5.0", giornale.Interrotta
+		}
+		must(t, prenotazione.Scrivi(file, prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna, Versione: versione,
+			SHA256: strings.Repeat("a", 64), Utente: "titolare@example.invalid", Quando: p.o.Adesso().Add(-time.Hour)}))
+		prima, err := os.ReadFile(file)
+		must(t, err)
+		ld, err := bloccaDownloadCreando(p.dati)
+		must(t, err)
+		p.avvia("1.4.0")
+		dopo, err := os.ReadFile(file)
+		must(t, err)
+		if s := giornale.Leggi(p.dati).Stato; s != voluto || !bytes.Equal(prima, dopo) {
+			t.Errorf("sua %v: giornale %v, prenotazione %s", sua, s, dopo)
+		}
+		must(t, ld.Close())
+	}
+}
+
+// Un altro aggiornamento alla stessa versione finisce fra i primi controlli e i lucchetti: si rifiuta prima di iniziare il
+// giornale, così la ripresa può credere sua la versione che trova in releases.
+func TestAggiornaRicontrollaSottoILucchetti(t *testing.T) {
+	p := nuovaProvaAggiorna(t)
+	p.a.controllaChiavetta = func(string, string) error {
+		return os.MkdirAll(filepath.Join(p.radice, aggiorna.CartellaReleases, "1.5.0"), 0o755)
+	}
+	_, err := p.esegui()
+	if s := giornale.Leggi(p.dati).Stato; err == nil || s != giornale.Nessuna || len(p.eventi) != 0 {
+		t.Errorf("%v, giornale %v, %v", err, s, p.eventi)
+	}
+}
+
+// Senza il database al suo posto l'esito già scritto non chiude niente: serve ne creerebbe uno vuoto.
+func TestRipresaServeSenzaDatabase(t *testing.T) {
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
+	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+	must(t, os.Remove(p.db))
+	if a := p.avvia("1.5.0"); giornale.Leggi(p.dati).Stato != giornale.Interrotta {
+		t.Errorf("chiuso: %s", a)
+	}
+}
+
+// Il ritorno prenotato con la cartella dei download che manca: gestrip notte la creerebbe, quindi la crea e la blocca anche
+// serve. Decade solo la prenotazione con lo stesso riferimento.
+func TestRipresaPrenotazioneDelRitorno(t *testing.T) {
+	for _, suo := range []bool{true, false} {
+		p := nuovaRipresa(t, operazioneTornaIndietro, "1.3.0", "1.4.0")
+		p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.3.0", Riferimento: idRipresaAlt})
+		rif := idRipresaAlt
+		if !suo {
+			rif = strings.Repeat("c", 32)
+		}
+		file := prenotazione.Percorso(p.dati)
+		must(t, prenotazione.Scrivi(file, prenotazione.Prenotazione{Operazione: prenotazione.OperazioneTornaIndietro, Riferimento: rif,
+			Attuale: "1.4.0", DiPrima: "1.3.0", Utente: "titolare@example.invalid", Quando: p.o.Adesso().Add(-time.Hour)}))
+		occupata := false
+		vera := scriviPrenotazione
+		t.Cleanup(func() { scriviPrenotazione = vera })
+		scriviPrenotazione = func(f string, q prenotazione.Prenotazione) error {
+			_, err := bloccaDownloadCreando(p.dati)
+			occupata = errors.Is(err, prenotazione.ErrInUso)
+			return vera(f, q)
+		}
+		p.avvia("1.4.0")
+		q, _, err := prenotazione.Leggi(file)
+		if err != nil || q.Attiva() == suo || occupata != suo || giornale.Leggi(p.dati).Stato != giornale.FallitaConRitorno {
+			t.Errorf("suo %v: attiva %v, cartella bloccata %v, %v", suo, q.Attiva(), occupata, err)
+		}
+	}
+}
+
+// Con un'operazione interrotta un comando nuovo si ferma prima di prendere il lucchetto dell'aggiornamento.
+func TestAggiornaFermoPrimaDelSecondoLucchetto(t *testing.T) {
+	p := nuovaProvaAggiorna(t)
+	l, err := giornale.Prendi(p.dati)
+	must(t, err)
+	_, err = giornale.IniziaConId(l, p.orologio, operazioneAggiornamento, "1.4.0", "1.5.0", idRipresa, passiAggiornamento)
+	must(t, errors.Join(err, l.Rilascia()))
+	_, err = p.esegui()
+	var fermo *giornale.ErrFermo
+	if !errors.As(err, &fermo) {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(p.dati, giornale.NomeLucchettoAggiornamento)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("il lucchetto dell'aggiornamento è stato preso: %v", err)
+	}
+}
+
+// Un «fallito» con la versione corrente incerta è «fallita senza ritorno» anche se adesso current è sulla partenza.
+func TestAggiornaCurrentIncerto(t *testing.T) {
+	p := nuovaProvaAggiorna(t)
+	p.aiutante = func(t *testing.T, p *provaAggiorna) {
+		registraEsito(t, p.fileStato, aggiorna.EsitoFallito, p.leggiRichiesta(t).Id, aggiorna.InizioCurrentIncerto+"disco rotto")
+	}
+	if _, err := p.esegui(); err == nil || giornale.Leggi(p.dati).Stato != giornale.FallitaSenzaRitorno {
+		t.Errorf("%v, giornale %v", err, giornale.Leggi(p.dati).Stato)
+	}
+}
+
+func TestTornaIndietroFermoPrimaDelSecondoLucchetto(t *testing.T) {
+	p := nuovaProvaTorna(t)
+	// L'operazione interrotta compare fra i primi controlli e i lucchetti.
+	p.a.controllaChiavetta = func(string, string) error {
+		l, err := giornale.Prendi(p.dati)
+		if err != nil {
+			return err
+		}
+		_, err = giornale.IniziaConId(l, p.orologio, operazioneAggiornamento, "1.4.0", "1.5.0", idRipresa, passiAggiornamento)
+		_ = os.Remove(filepath.Join(p.dati, giornale.NomeLucchettoAggiornamento)) // quello dell'aggiornamento di prima
+		return errors.Join(err, l.Rilascia())
+	}
+	_, err := p.torna("TORNA-INDIETRO", true)
+	if giornale.Leggi(p.dati).Reg.Id != idRipresa {
+		t.Fatal("la prova non arriva ai lucchetti")
+	}
+	if _, errL := os.Lstat(filepath.Join(p.dati, giornale.NomeLucchettoAggiornamento)); err == nil || !errors.Is(errL, fs.ErrNotExist) {
+		t.Errorf("%v; lucchetto dell'aggiornamento: %v", err, errL)
+	}
+}

@@ -311,6 +311,9 @@ func ultimaDelGiornale(dati string) web.UltimaOperazione {
 	if u.Operazione == "" {
 		u.Operazione = "operazione senza nome"
 	}
+	if testo, ok := richiusaDaSola(r); ok { // slice 269
+		u.Esito += ". " + testo
+	}
 	switch {
 	case r.Finita != nil:
 		u.Quando = *r.Finita

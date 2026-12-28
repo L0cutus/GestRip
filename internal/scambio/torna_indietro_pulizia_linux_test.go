@@ -212,7 +212,7 @@ func TestTornaIndietroRiprovaDopoLaPulizia(t *testing.T) {
 }
 
 // Senza current (assente, non illeggibile) vale la stessa regola: dopo un rientro non si scrive niente, altrimenti
-// «fallito» senza riferimento con il motivo di sempre, anche se lo stato non si legge.
+// «fallito» senza riferimento con il motivo di sempre; con lo stato che non si legge non si scrive niente (slice 269).
 func TestTornaIndietroSenzaCurrent(t *testing.T) {
 	for _, pulizia := range []bool{false, true} {
 		nome := "pulizia riuscita"
@@ -262,7 +262,7 @@ func TestTornaIndietroSenzaCurrent(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := p.a.esegui(context.Background())
-		if err == nil || !strings.Contains(err.Error(), "servizio non toccato: nessuna versione corrente") {
+		if err == nil || !strings.Contains(err.Error(), "lo stato dell'aiutante non si legge") {
 			t.Fatalf("errore %v", err)
 		}
 	})

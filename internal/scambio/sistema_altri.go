@@ -30,6 +30,16 @@ func (a *ambiente) tornaIndietro(context.Context, *giro) (string, error) { retur
 
 func (a *ambiente) rifiutaSubito(*giro, error, string) (string, error) { return "", errSoloLinux }
 
+func (a *ambiente) riprendi(context.Context, string, Utente) (string, error) {
+	return "", errSoloLinux
+}
+
+func (a *ambiente) segnaTentativo(string) error { return errSoloLinux }
+
+func (a *ambiente) segnaInstallazione(string, string) error { return errSoloLinux }
+
+func (a *ambiente) ancoraAtteso(string) error { return errSoloLinux }
+
 // erroreRitorno c'è anche qui perché flusso.go lo usa.
 type erroreRitorno struct {
 	err                   error

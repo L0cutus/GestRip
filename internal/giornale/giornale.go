@@ -30,12 +30,20 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
+)
+
+// Le operazioni che passano dall'aiutante dello scambio, come stanno nel giornale: le scrivono gestrip aggiorna e gestrip
+// torna-indietro, le legge anche l'aiutante quando chiude un'operazione interrotta (slice 269).
+const (
+	OperazioneAggiornamento = "aggiornamento"
+	OperazioneTornaIndietro = "torna-indietro"
 )
 
 const (
@@ -380,6 +388,17 @@ func PrendiAggiornamento(dati string) (*LucchettoAggiornamento, error) {
 	return &LucchettoAggiornamento{f: f}, nil
 }
 
+// TieniAggiornamento prende il lucchetto dell'aggiornamento di dati senza mai creare il file: lo usa l'aiutante, che è root
+// e non deve lasciare file suoi nella cartella dell'utente del servizio (slice 269, D-266). Tenuto → ErrOccupato; se il
+// file manca l'errore avvolge os.ErrNotExist.
+func TieniAggiornamento(dati string) (*LucchettoAggiornamento, error) {
+	f, err := bloccaFileEsistente(filepath.Join(dati, NomeLucchettoAggiornamento))
+	if err != nil {
+		return nil, err
+	}
+	return &LucchettoAggiornamento{f: f}, nil
+}
+
 // Rilascia lascia il lucchetto dell'aggiornamento. Una seconda volta, o su nil, non fa niente.
 func (l *LucchettoAggiornamento) Rilascia() error {
 	if l == nil || l.f == nil {
@@ -448,6 +467,33 @@ func IniziaConId(l *Lucchetto, o clock.Orologio, operazione, da, a, id string, p
 		return nil, err
 	}
 	return op, nil
+}
+
+// NonFermo rifiuta con *ErrFermo se il giornale ferma, come farebbe Inizia. I comandi lo chiamano prima di prendere il
+// lucchetto dell'aggiornamento: con tutti e due i lucchetti in mano, anche per un istante, l'operazione interrotta di un
+// altro sembrerebbe viva a serve (eccezione della D-207) e all'aiutante (slice 269).
+func NonFermo(l *Lucchetto) error {
+	if !l.preso() {
+		return errSenzaLucchetto
+	}
+	if let := leggi(l.dati, false); let.Stato.Fermo() {
+		return &ErrFermo{Lettura: let}
+	}
+	return nil
+}
+
+// Riprendi dà l'operazione interrotta r, per scriverne l'esito (slice 269, D-264): serve la usa quando l'esito dell'aiutante
+// per lo stesso id c'è già. Rilegge il giornale sotto il lucchetto: se non è «interrotta», o non è più identico a quello
+// letto prima, è un errore e non scrive niente.
+func Riprendi(l *Lucchetto, o clock.Orologio, r *Registrazione) (*Operazione, error) {
+	if !l.preso() {
+		return nil, errSenzaLucchetto
+	}
+	let := leggi(l.dati, false)
+	if let.Stato != Interrotta || !idValido(r.Id) || !reflect.DeepEqual(let.Reg, r) {
+		return nil, fmt.Errorf("giornale: l'operazione %s non è più quella interrotta (il giornale dice «%s»)", r.Id, let.Stato)
+	}
+	return &Operazione{l: l, orologio: o, reg: *let.Reg}, nil
 }
 
 // Passo scrive che il passo n (da 1) sta per cominciare. I passi vanno solo avanti; si può saltarne. Con un errore

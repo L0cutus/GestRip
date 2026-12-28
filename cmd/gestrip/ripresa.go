@@ -1,0 +1,270 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/prenotazione"
+	"github.com/L0cutus/gestrip/internal/scambio"
+)
+
+// All'avvio serve prova a chiudere da solo un aggiornamento o un torna-indietro interrotto (slice 269, D-264, D-266, voci 55
+// e 56). Due casi soli:
+//   - l'aiutante ha già scritto l'esito finale di quell'operazione e current è dove l'esito dice: si scrive la fine nel
+//     giornale e si parte;
+//   - current è ancora la versione di partenza: si chiede all'aiutante di controllare che il database non sia mai stato
+//     toccato («riprendi»). Se lo conferma scrive l'esito e riavvia serve, che ricade nel primo caso.
+// In ogni altro caso non si fa niente e vale il fermo di sempre (controllaGiornale).
+
+// luoghiRipresa sono i percorsi della ripresa; i test ne passano di finti.
+type luoghiRipresa struct {
+	radice, richieste, segno string
+	accensione               func() (string, error)
+}
+
+// luoghiDellaMacchina vale solo per il database della macchina: un serve su un'altra cartella (sviluppo, banco, copia
+// isolata) non parla con l'aiutante.
+func luoghiDellaMacchina(db string) *luoghiRipresa {
+	if p, err := filepath.Abs(db); err != nil || filepath.Dir(p) != scambio.CartellaDati {
+		return nil
+	}
+	return &luoghiRipresa{radice: scambio.Radice, richieste: scambio.CartellaRichiesta, segno: scambio.FileRipresa,
+		accensione: scambio.Accensione}
+}
+
+// inizioRichiusa apre il motivo nel giornale di un'operazione chiusa così: la pagina «Aggiornamenti» lo riconosce.
+const inizioRichiusa = "Si è interrotto, di solito perché è mancata la corrente. "
+
+// chiusura è la fine da scrivere nel giornale per un esito dell'aiutante.
+type chiusura struct {
+	current string // dove deve essere current
+	esito   giornale.Esito
+	testo   string
+}
+
+// versioneFuoriPosto ferma serve se un'operazione del giornale non ha ancora un esito e questo programma non è la versione
+// corrente. L'eccezione della D-207 si fida dei due lucchetti tenuti, ma nella ripresa quello dell'aggiornamento lo tiene
+// l'aiutante e quello del giornale può averlo un altro comando: senza questo controllo una versione lanciata a mano da
+// releases partirebbe sui dati di un'altra. Nel giro normale serve parte sempre da current.
+func versioneFuoriPosto(let giornale.Lettura, programma string, l *luoghiRipresa) error {
+	if l == nil {
+		return nil
+	}
+	r := let.Reg
+	if r == nil || r.Esito != "" || r.Risolta != nil ||
+		(r.Operazione != operazioneAggiornamento && r.Operazione != operazioneTornaIndietro) {
+		return nil
+	}
+	c, err := aggiorna.Corrente(l.radice)
+	if err != nil {
+		return fmt.Errorf("c'è un'operazione senza esito e la versione corrente non si legge: GestRip non parte: %w", err)
+	}
+	if c.String() != programma {
+		return fmt.Errorf("c'è un'operazione senza esito e questa è la versione %s, non quella corrente (%s): GestRip non parte",
+			programma, c)
+	}
+	return nil
+}
+
+// esitoCoerente: l'esito parla proprio dell'operazione r, con tutti i campi che l'aiutante scrive per lei.
+func esitoCoerente(r *giornale.Registrazione, sc aggiorna.Scambio) bool {
+	return sc.Id == r.Id && sc.Da == r.Da && sc.A == r.A && (sc.Riferimento != "") == (r.Operazione == operazioneTornaIndietro) &&
+		(sc.Esito != aggiorna.EsitoFallitoPrima || sc.DatiNuovi == "")
+}
+
+// chiusuraPer dice come si chiude l'operazione r con quell'esito dell'aiutante; falso se l'esito non è finale o non basta.
+func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
+	pulita, bene := giornale.EsitoFallitaConRitorno, giornale.EsitoRiuscita
+	switch r.Operazione {
+	case operazioneAggiornamento:
+		switch esito {
+		case aggiorna.EsitoRiuscito:
+			return chiusura{r.A, bene, "L'aggiornamento però era già finito bene: GestRip è alla versione " + r.A + "."}, true
+		case aggiorna.EsitoRitornato:
+			return chiusura{r.Da, pulita, "La versione " + r.A + " non rispondeva e GestRip era già tornato alla " + r.Da +
+				" con i dati di prima dell'aggiornamento."}, true
+		case aggiorna.EsitoFallitoPrima:
+			return chiusura{r.Da, pulita, "L'aggiornamento non è stato fatto: GestRip è rimasto alla versione " + r.Da +
+				" e i dati non sono stati toccati. Si può riprovare."}, true
+		}
+	case operazioneTornaIndietro:
+		switch esito {
+		case aggiorna.EsitoRitornato:
+			return chiusura{r.A, bene, "Il ritorno però era già finito bene: GestRip è alla versione " + r.A + "."}, true
+		case aggiorna.EsitoRientrato:
+			return chiusura{r.Da, pulita, "La versione " + r.A + " non rispondeva e GestRip era già tornato alla " + r.Da +
+				" con i suoi dati. Il ritorno non si riprova: serve il tecnico."}, true
+		case aggiorna.EsitoFallitoPrima:
+			return chiusura{r.Da, pulita, "Il ritorno non è stato fatto: GestRip è rimasto alla versione " + r.Da +
+				" e i dati non sono stati toccati. Si può riprovare."}, true
+		}
+	}
+	return chiusura{}, false
+}
+
+// riprendiAllAvvio fa quello che si può per un giornale «interrotta». Non dà errori: quello che non va è una riga negli
+// avvisi, e poi decide controllaGiornale come sempre.
+func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) {
+	if l == nil {
+		return
+	}
+	dati := filepath.Dir(db)
+	let := giornale.Leggi(dati)
+	r := let.Reg
+	if let.Stato != giornale.Interrotta || !aggiorna.IdValido(r.Id) || r.Da == r.A ||
+		(r.Operazione != operazioneAggiornamento && r.Operazione != operazioneTornaIndietro) {
+		return
+	}
+	dillo := func(formato string, a ...any) {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: operazione interrotta: "+formato+"\n", a...)
+	}
+	c, err := aggiorna.Corrente(l.radice)
+	if err != nil {
+		dillo("versione corrente illeggibile: %v", err)
+		return
+	}
+	if c.String() != programma {
+		return
+	}
+	s, presente, err := aggiorna.LeggiStato(fileStato)
+	if err != nil {
+		dillo("stato dell'aiutante illeggibile: %v", err)
+		return
+	}
+	suo := presente && s.UltimoScambio.Id == r.Id
+	if suo {
+		if ch, ok := chiusuraPer(r, s.UltimoScambio.Esito); ok {
+			if !esitoCoerente(r, s.UltimoScambio) {
+				dillo("l'esito «%s» nello stato non corrisponde all'operazione del giornale: non la chiudo", s.UltimoScambio.Esito)
+				return
+			}
+			if ch.current != programma {
+				dillo("l'esito è «%s» ma la versione corrente è %s: non la chiudo", s.UltimoScambio.Esito, programma)
+				return
+			}
+			// Un database che manca non è un'operazione finita: db.Apri ne creerebbe uno vuoto.
+			if fi, err := os.Lstat(db); err != nil || !fi.Mode().IsRegular() {
+				dillo("il database non è al suo posto: non la chiudo")
+				return
+			}
+			if err := chiudiInterrotta(dati, fileStato, r, s.UltimoScambio, ch, avvisi, o); err != nil {
+				dillo("non riesco a chiuderla: %v", err)
+				return
+			}
+			dillo("chiusa (%s). %s%s", cosaEra(r), inizioRichiusa, ch.testo)
+			return
+		}
+		if s.UltimoScambio.Esito != aggiorna.EsitoFallito || s.UltimoScambio.DatiNuovi != "" {
+			return
+		}
+	}
+	if r.Da != programma {
+		return
+	}
+	chiesto, err := chiediRipresa(l, r.Id)
+	switch {
+	case err != nil:
+		dillo("non riesco a chiedere il controllo all'aiutante: %v", err)
+	case chiesto:
+		dillo("ho chiesto all'aiutante di controllare che i dati non siano stati toccati; se è così GestRip riparte da solo fra poco")
+	}
+}
+
+// chiediRipresa scrive la richiesta «riprendi», al più una volta per accensione del PC e mai sopra una che c'è già (la
+// scrive con un collegamento, che non sovrascrive).
+func chiediRipresa(l *luoghiRipresa, id string) (bool, error) {
+	acc, err := l.accensione()
+	if err != nil {
+		return false, err
+	}
+	if già, err := scambio.GiàTentata(l.segno, id, acc); err != nil || già {
+		return false, err
+	}
+	if _, err := os.Lstat(filepath.Join(l.richieste, scambio.NomeRichiesta)); !errors.Is(err, fs.ErrNotExist) {
+		return false, err // c'è già: la legge l'aiutante
+	}
+	scritta, err := scriviRichiesta(l.richieste, scambio.Richiesta{Tipo: scambio.TipoRiprendi, Id: id})
+	if errors.Is(err, fs.ErrExist) {
+		return false, nil
+	}
+	return scritta, err
+}
+
+// chiudiInterrotta scrive la fine nel giornale, sotto il suo lucchetto, se lo stato dice ancora l'esito già letto. Prima fa
+// decadere la prenotazione di quella stessa operazione (blackout fra l'inizio del giornale e la sua rimozione): non deve
+// ripartire da sola la notte dopo; una prenotazione diversa resta. Se non ci riesce non chiude. Se quella prenotazione c'è
+// prende anche il lucchetto dei download, prima dell'altro come gestrip notte, che con quello in mano la legge e la
+// riscrive; occupato: si riprova al prossimo avvio di serve.
+func chiudiInterrotta(dati, fileStato string, r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura, avvisi io.Writer, o clock.Orologio) (err error) {
+	file := prenotazione.Percorso(dati)
+	sua := func() (letti []byte, p prenotazione.Prenotazione, _ bool, err error) {
+		if letti, err = prenotazione.LeggiByte(file); err != nil || letti == nil {
+			return nil, p, false, err
+		}
+		if p, err = prenotazione.Decodifica(letti); err != nil {
+			// Illeggibile: gestrip notte non la esegue comunque.
+			_, _ = fmt.Fprintf(avvisi, "gestrip: operazione interrotta: prenotazione illeggibile, la lascio com'è: %v\n", err)
+			return nil, p, false, nil
+		}
+		return letti, p, p.Attiva() && prenotata(r, sc, p), nil
+	}
+	_, _, prima, err := sua()
+	if err != nil {
+		return err
+	}
+	if prima {
+		ld, err := bloccaDownloadCreando(dati)
+		if err != nil {
+			return fmt.Errorf("c'è la sua prenotazione e la cartella dei download non si blocca: %w", err)
+		}
+		defer func() { _ = ld.Close() }() // solo il lucchetto
+	}
+	l, err := giornale.Prendi(dati)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, l.Rilascia()) }()
+	op, err := giornale.Riprendi(l, o, r)
+	if err != nil {
+		return err
+	}
+	if s, presente, err := aggiorna.LeggiStato(fileStato); err != nil || !presente || s.UltimoScambio != sc {
+		return errors.Join(errors.New("lo stato dell'aiutante è cambiato intanto"), err)
+	}
+	letti, p, adesso, err := sua()
+	switch {
+	case err != nil:
+		return err
+	case adesso && !prima:
+		return errors.New("la sua prenotazione è comparsa intanto")
+	case adesso:
+		p.Decaduta = &prenotazione.Tentativo{Quando: o.Adesso(), Motivo: prenotazione.Motivo("l'operazione si è interrotta, " +
+			"di solito perché è mancata la corrente: se serve ancora, prenota di nuovo")}
+		if err := scriviSeUguale(file, letti, p); err != nil {
+			return fmt.Errorf("prenotazione: %w", err)
+		}
+	}
+	return op.Fine(ch.esito, inizioRichiusa+ch.testo)
+}
+
+// prenotata dice se p è la prenotazione dell'operazione r, con l'esito sc: stesso tipo, stesse versioni, stesso riferimento.
+func prenotata(r *giornale.Registrazione, sc aggiorna.Scambio, p prenotazione.Prenotazione) bool {
+	if r.Operazione == operazioneTornaIndietro {
+		return p.Operazione == prenotazione.OperazioneTornaIndietro && p.Attuale == r.Da && p.DiPrima == r.A &&
+			p.Riferimento == sc.Riferimento
+	}
+	return p.Operazione == prenotazione.OperazioneAggiorna && p.Versione == r.A
+}
+
+// richiusaDaSola dà il testo per la pagina di un'operazione chiusa da chiudiInterrotta.
+func richiusaDaSola(r *giornale.Registrazione) (string, bool) {
+	return r.Errore, r.Esito != "" && strings.HasPrefix(r.Errore, inizioRichiusa)
+}

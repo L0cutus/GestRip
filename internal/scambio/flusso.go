@@ -49,8 +49,11 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	defer libera()
 
 	_, errPulizia := aggiorna.PulisciTemporanee(a.radice)
-	if errPulizia == nil {
-		a.potaLeVersioni()
+	// La potatura non si fa per una ripresa (slice 269): se poi rifiuta, sul disco non deve essere cambiato niente.
+	pota := func() {
+		if errPulizia == nil {
+			a.potaLeVersioni()
+		}
 	}
 	ric, utente, err := a.leggiRichiesta()
 	var nonDurevole *erroreNonDurevole
@@ -59,16 +62,46 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	case errors.As(err, &nonDurevole):
 		errFsync = err // la richiesta è buona: l'esito si registra più sotto
 	case errors.Is(err, errAssente):
+		pota()
 		return "", errPulizia
 	case err != nil:
+		pota()
 		return "", err
+	}
+	// La ripresa di un'operazione interrotta (slice 269): prima di giàEseguita, perché l'id è quello di prima e l'ultimo
+	// scambio registrato può avere già lui. Con un errore prima (pulizia, fsync) non si
+	// riprende, ma il tentativo conta: si riprova alla prossima accensione.
+	if ric.Tipo == TipoRiprendi {
+		if err := errors.Join(errPulizia, errFsync); err != nil {
+			return "", fmt.Errorf("ripresa non fatta, niente toccato: %w", errors.Join(err, a.segnaTentativo(ric.Id)))
+		}
+		return a.riprendi(ctx, ric.Id, utente)
 	}
 	// Prima di ogni ramo che scrive «fallito»: lo stato di una richiesta già eseguita non si riscrive (slice 255, D-249).
 	if err := a.giàEseguita(ric); err != nil {
+		pota()
 		return "", errors.Join(err, errPulizia, errFsync)
 	}
 
 	g := &giro{a: a, ric: ric, utente: utente}
+	// Il comando che ha scritto la richiesta non c'è più (blackout fra la scrittura e la lettura, voce 56): non si
+	// esegue niente, e se il quadro è chiaro si chiude l'operazione interrotta.
+	atteso, errAtteso := a.comandoAspetta(ric.Id)
+	if errAtteso == nil && !atteso {
+		if err := errors.Join(errPulizia, errFsync); err != nil {
+			return "", fmt.Errorf("richiesta non eseguita: il comando che l'ha scritta non c'è più; ripresa non fatta: %w",
+				errors.Join(err, a.segnaTentativo(ric.Id)))
+		}
+		return a.riprendi(ctx, ric.Id, utente)
+	}
+	pota()
+	if errAtteso != nil {
+		if corrente, err := aggiorna.Corrente(a.radice); err == nil {
+			g.da = corrente.String() // serve per controllare il riferimento, come qui sotto
+		}
+		return a.rifiutaSubito(g, errors.Join(errAtteso, errPulizia, errFsync), "non si sa se il comando che ha chiesto lo "+
+			"scambio aspetta ancora: niente installato, servizio non toccato")
+	}
 	if errPulizia != nil {
 		causa := errors.Join(errPulizia, errFsync)
 		if ric.Tipo == TipoTornaIndietro {
@@ -115,6 +148,10 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	}
 	if a.dopoVerifica != nil {
 		a.dopoVerifica()
+	}
+	// Prima di copiare: la ripresa dopo un blackout toglie da releases solo una versione che risulta copiata da questo giro.
+	if err := a.segnaInstallazione(ric.Id, ric.Versione); err != nil {
+		return g.fallito(err, "segno dell'installazione non scritto, niente installato")
 	}
 	err = a.installa(a.radice, ric.Sorgente, r, a.programma, canale, a.fileStato)
 	if errors.Is(err, aggiorna.ErrInstallataSenzaFsync) {
@@ -165,6 +202,10 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	}()
 	v := g.ric.Versione
 
+	// Verifica e copia possono durare: se intanto il comando ha smesso di aspettare, il servizio non si tocca (voce 56).
+	if err := a.ancoraAtteso(g.ric.Id); err != nil {
+		return g.fallito(err, "niente scambio, servizio non toccato")
+	}
 	err := a.servizio.Ferma(ctx)
 	if interrotto.Load() {
 		return g.interrotto(ctx, err)
@@ -183,12 +224,15 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	}
 	var nota string
 	if err := a.scambia(a.radice, v); err != nil {
-		// Scambia può fallire DOPO lo scambio (collegamento vecchio non tolto, fsync della radice): si guarda dove
-		// punta current davvero.
-		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != v {
-			if interrotto.Load() {
-				return g.interrotto(ctx, err)
-			}
+		// L'errore dice da solo dov'è current, senza rileggerlo: cambiato ma non durevole (si annulla, prima di ogni altra
+		// cosa, segnali compresi), cambiato e durevole con il collegamento vecchio rimasto (si va avanti), non cambiato.
+		switch {
+		case errors.Is(err, aggiorna.ErrScambioNonDurevole):
+			return a.annullaLoScambio(ctx, g, err)
+		case errors.Is(err, aggiorna.ErrCollegamentoVecchio):
+		case interrotto.Load():
+			return g.interrotto(ctx, err)
+		default:
 			return g.fallitoPrima(ctx, err, "scambio di current non riuscito, riavviata la vecchia")
 		}
 		nota = "current scambiato ma con un errore: " + testoPerStato(err)
@@ -224,6 +268,23 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 		messaggio = unisci(messaggio, "massimo non aggiornato: "+testoPerStato(errMassimo))
 	}
 	return aggiorna.EsitoRiuscito, errors.Join(errMassimo, g.registra(aggiorna.EsitoRiuscito, messaggio))
+}
+
+// annullaLoScambio: il cambio di current non è durevole (slice 269, D-264). La nuova non si avvia: se scrivesse nel database
+// e poi mancasse la corrente, current potrebbe tornare alla vecchia con quei dati, e sembrerebbe un database mai toccato. Il
+// database qui è intatto, quindi si rimette current sulla vecchia e l'esito è «fallito-prima». Se nemmeno questo cambio è
+// durevole, o current non si legge, non si avvia niente: gestrip aggiorna riconosce InizioCurrentIncerto e scrive «fallita
+// senza ritorno», che ferma tutte e due le versioni anche dopo un riavvio.
+func (a *ambiente) annullaLoScambio(ctx context.Context, g *giro, causa error) (string, error) {
+	err := a.scambia(a.radice, g.da)
+	// Serve la conferma che questo cambio è sul disco: vedere current sulla vecchia non basta, può esserci tornato prima.
+	if (err == nil || errors.Is(err, aggiorna.ErrCollegamentoVecchio)) && !errors.Is(err, aggiorna.ErrScambioNonDurevole) {
+		return g.fallitoPrima(ctx, errors.Join(causa, err), "cambio di versione non reso durevole sul disco: nuova mai avviata, "+
+			"riavviata la vecchia. Il disco va controllato")
+	}
+	g.installata = false // current può puntarci: releases/<v> resta
+	return g.fallito(errors.Join(causa, err), aggiorna.InizioCurrentIncerto+"cambio non reso durevole sul disco, né in "+
+		"avanti né indietro: nuova mai avviata, database non toccato, servizio fermo. Il disco va controllato")
 }
 
 // ritorno (slice 212, D-222): la nuova non risponde. Ordine: si ferma la nuova; PRIMA il database (quello di adesso

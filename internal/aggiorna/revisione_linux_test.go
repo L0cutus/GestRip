@@ -477,3 +477,61 @@ func TestSincronizzaReleases(t *testing.T) {
 		t.Fatal("fsync di un releases che non c'è riuscito")
 	}
 }
+
+// current che non si rilegge dopo lo scambio e non si riesce a rimettere: è cambiato, e chi chiama deve saperlo.
+func TestScambiaCheNonSiRimette(t *testing.T) {
+	r := conVersioni(t, "1.2.0", "1.3.0")
+	if err := Scambia(r, "1.2.0"); err != nil {
+		t.Fatal(err)
+	}
+	cur := filepath.Join(r, NomeCorrente)
+	conAggancio(t, &dopoControlloCorrente, func() {
+		_ = os.Remove(cur)
+		_ = os.WriteFile(cur, []byte("di qualcuno"), 0o644)
+	})
+	vera, volte := scambiaNomi, 0
+	conAggancio(t, &scambiaNomi, func(a, b string) error {
+		if volte++; volte == 2 {
+			return syscall.EIO
+		}
+		return vera(a, b)
+	})
+	if err := Scambia(r, "1.3.0"); !errors.Is(err, ErrScambioNonDurevole) || corrente(t, r) != "1.3.0" {
+		t.Fatalf("%v, current %s", err, corrente(t, r))
+	}
+}
+
+// I guasti dopo lo scambio (slice 269): l'fsync della radice si fa anche se il collegamento vecchio non si toglie, e solo il
+// suo guasto è ErrScambioNonDurevole.
+func TestScambiaGuastiDopoLoScambio(t *testing.T) {
+	for _, c := range []struct {
+		nome           string
+		vecchio, fsync bool
+	}{{"collegamento vecchio", true, false}, {"fsync", false, true}, {"tutti e due", true, true}} {
+		t.Run(c.nome, func(t *testing.T) {
+			r := conVersioni(t, "1.2.0", "1.3.0")
+			if err := Scambia(r, "1.2.0"); err != nil {
+				t.Fatal(err)
+			}
+			if c.vecchio {
+				conAggancio(t, &togliCollegamento, func(string) error { return syscall.EPERM })
+			}
+			fsync := 0
+			conAggancio(t, &sincronizza, func(f *os.File) error {
+				if f.Name() == r {
+					fsync++
+					if c.fsync {
+						return syscall.EIO
+					}
+				}
+				return f.Sync()
+			})
+			err := Scambia(r, "1.3.0")
+			if fsync != 1 || corrente(t, r) != "1.3.0" || errors.Is(err, ErrScambioNonDurevole) != c.fsync ||
+				errors.Is(err, syscall.EIO) != c.fsync || errors.Is(err, syscall.EPERM) != c.vecchio ||
+				errors.Is(err, ErrCollegamentoVecchio) != c.vecchio {
+				t.Fatalf("fsync %d, current %s, errore %v", fsync, corrente(t, r), err)
+			}
+		})
+	}
+}

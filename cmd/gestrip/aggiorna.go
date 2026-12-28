@@ -40,7 +40,7 @@ import (
 // richiesta: da lì in poi l'aiutante può fermare la versione vecchia e avviare la nuova in ogni momento, e la nuova
 // parte solo grazie all'eccezione della D-207 (giornale.go, eccezioneDellAggiornamento), che vuole proprio questo passo.
 const (
-	operazioneAggiornamento = "aggiornamento"
+	operazioneAggiornamento = giornale.OperazioneAggiornamento
 	passoBackup             = "backup a caldo verificato"
 	passoAvvio              = "avvio e controllo"
 )
@@ -493,6 +493,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return err
 	}
 	defer func() { err = errors.Join(err, lg.Rilascia()) }() // dopo Fine: il lucchetto tiene tutto il giro
+	if err := giornale.NonFermo(lg); err != nil {
+		return err // prima del lucchetto dell'aggiornamento (vedi NonFermo)
+	}
 	// Il lucchetto dell'aggiornamento: solo aggiorna lo tiene, ed è quello che sonda l'eccezione di serve. Preso dopo
 	// quello del giornale, lasciato prima (i defer vanno all'indietro).
 	la, err := giornale.PrendiAggiornamento(dati)
@@ -500,6 +503,14 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return err
 	}
 	defer func() { err = errors.Join(err, la.Rilascia()) }()
+	// Di nuovo sotto i lucchetti (slice 269): un altro aggiornamento finito nel frattempo può aver installato questa stessa
+	// versione, e la ripresa dopo un blackout la crederebbe copiata da questo giro e mai usata.
+	if massimo, err = aggiorna.MassimoInstallato(a.radice, a.fileStato); err != nil {
+		return fmt.Errorf("non riesco a sapere la versione più alta già installata, niente aggiornamento: %w", err)
+	}
+	if err := aggiorna.Ammissibile(a.programma, massimo, conf.Canale(), r.Manifest); err != nil {
+		return err
+	}
 	lb, err := backup.PrendiLucchetto(dati)
 	if err != nil {
 		return err
@@ -606,7 +617,7 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 	}
 	motivo := "l'aiutante dello scambio dice «" + sc.Esito + "»: " + sc.Messaggio
 	c, errC := a.correnteDopoLoScambio(a.radice)
-	if errC != nil || c != a.programma {
+	if errC != nil || c != a.programma || strings.HasPrefix(sc.Messaggio, aggiorna.InizioCurrentIncerto) {
 		if err := op.Fine(giornale.EsitoFallitaSenzaRitorno, motivo); err != nil {
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
 		}

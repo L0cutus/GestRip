@@ -85,6 +85,16 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestNeedDaemonReloadConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ricarica.txt"
           grep -q '^--- PASS: TestNeedDaemonReloadConSystemdVero ' "$RUNNER_TEMP/ricarica.txt"
+      - name: ripresa dopo un blackout con systemd vero
+        # Slice 269 (D-266): serve, la unit path e l'aiutante veri con le unità di deploy/. Come i passi sopra: si pretende
+        # la riga del PASS, un salto è rosso.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_RIPRESA: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestRipresaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ripresa.txt"
+          grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"
       - name: ritiro di una versione con fsync rotto
         # Slice 249 (voce 61): un filtro seccomp fa fallire fsync in un processo figlio. Il test gira anche nel passo «test», dove
         # un salto non si vede: qui si pretende la riga del PASS, un salto è rosso.

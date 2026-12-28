@@ -30,13 +30,28 @@ const prefissoCorrenteTemporaneo = "." + NomeCorrente + ".tmp-"
 var (
 	// scambiaNomi scambia atomicamente due nomi (RENAME_EXCHANGE).
 	scambiaNomi = scambiaNomiOS
+	// togliCollegamento toglie il collegamento uscito dallo scambio.
+	togliCollegamento = os.Remove
 	// dopoControlloCorrente si chiama fra il controllo di current e la rinomina (nil nel programma).
 	dopoControlloCorrente func()
 )
 
+// ErrScambioNonDurevole: current è stato cambiato, ma il risultato non è sicuro sul disco: un blackout può riportarlo
+// all'altra versione. Chi chiama non deve avviare la versione nuova (slice 269, D-264). Ogni altro errore di Scambia,
+// tranne ErrCollegamentoVecchio, vuol dire che questa chiamata non ha cambiato current.
+var ErrScambioNonDurevole = errors.New("aggiorna: scambio di " + NomeCorrente + " non reso durevole")
+
+// ErrCollegamentoVecchio: current è cambiato in modo durevole, ma il collegamento vecchio, con il suo nome temporaneo, è rimasto.
+var ErrCollegamentoVecchio = errors.New("aggiorna: scambio fatto, collegamento vecchio non tolto")
+
+// InizioCurrentIncerto apre il messaggio di un «fallito» in cui non si sa a quale versione punterà current dopo un blackout:
+// gestrip aggiorna scrive «fallita senza ritorno» dovunque punti adesso (slice 269).
+const InizioCurrentIncerto = "versione corrente incerta: "
+
 // Scambia fa puntare current a releases/<versione>: un collegamento simbolico relativo nuovo con un nome temporaneo
 // nella radice prende il posto di current in modo atomico (in ogni istante current punta alla versione vecchia o alla
-// nuova), poi fsync della radice. Rifiuta (con *pacchetto.Rifiuto) una versione scritta male, releases che non è una
+// nuova), poi fsync della radice, anche quando il collegamento vecchio non si toglie; se l'fsync cade l'errore avvolge
+// ErrScambioNonDurevole. Rifiuta (con *pacchetto.Rifiuto) una versione scritta male, releases che non è una
 // cartella (anche un collegamento simbolico a una cartella), releases/<versione> che non c'è o non è una cartella, e un
 // current che c'è ma non è un collegamento simbolico, che non si tocca.
 //
@@ -81,6 +96,7 @@ func Scambia(radice, v string) error {
 	if dopoControlloCorrente != nil {
 		dopoControlloCorrente()
 	}
+	var errVecchio error
 	if !esiste {
 		if err := rinominaSenzaSostituire(tmp, corrente); err != nil {
 			_ = os.Remove(tmp) // già in errore; se resta, lo toglie PulisciTemporanee
@@ -97,20 +113,23 @@ func Scambia(radice, v string) error {
 		// Ora tmp è il current di prima: deve essere un collegamento simbolico.
 		if uscito, err := os.Lstat(tmp); err != nil || uscito.Mode()&fs.ModeSymlink == 0 {
 			if err := scambiaNomi(tmp, corrente); err != nil {
-				return fmt.Errorf("aggiorna: %s è diventato qualcos'altro durante lo scambio e non riesco a rimetterlo: ora è %s: %w",
-					NomeCorrente, tmp, err)
+				return fmt.Errorf("%w: %s è diventato qualcos'altro (o non si legge) e non riesco a rimetterlo: ora è %s: %w",
+					ErrScambioNonDurevole, NomeCorrente, tmp, err)
 			}
 			_ = os.Remove(tmp) // il nostro collegamento nuovo; se resta, lo toglie PulisciTemporanee
+			if err := sincronizzaCartella(radice); err != nil {
+				return fmt.Errorf("%w: rimesso com'era, ma fsync di %s: %w", ErrScambioNonDurevole, radice, err)
+			}
 			return rifiuta("%s è diventato qualcos'altro durante lo scambio: non lo sostituisco, va spostato a mano", NomeCorrente)
 		}
-		if err := os.Remove(tmp); err != nil { // il collegamento vecchio
-			return fmt.Errorf("aggiorna: %s scambiato, ma il collegamento vecchio %s non si toglie: %w", NomeCorrente, tmp, err)
+		if err := togliCollegamento(tmp); err != nil {
+			errVecchio = fmt.Errorf("%w (%s): %w", ErrCollegamentoVecchio, tmp, err)
 		}
 	}
 	if err := sincronizzaCartella(radice); err != nil {
-		return fmt.Errorf("aggiorna: fsync di %s dopo lo scambio: %w", radice, err)
+		return errors.Join(fmt.Errorf("%w: fsync di %s: %w", ErrScambioNonDurevole, radice, err), errVecchio)
 	}
-	return nil
+	return errVecchio
 }
 
 // Corrente dice a quale versione punta current. ErrNessunaCorrente se current non c'è; un errore se non è un

@@ -144,7 +144,7 @@ func TestGuastoAOgniPasso(t *testing.T) {
 	})
 }
 
-// Scambia che fallisce DOPO aver scambiato current (collegamento vecchio non tolto, fsync della radice): current è già
+// Scambia che fallisce DOPO aver scambiato current in modo durevole (collegamento vecchio non tolto): current è già
 // sulla nuova, quindi si va avanti con la nuova (avvio, attesa, massimo) e l'esito è «riuscito» con la nota.
 func TestScambioAMeta(t *testing.T) {
 	p := nuovaProva(t)
@@ -154,7 +154,7 @@ func TestScambioAMeta(t *testing.T) {
 		if err := aggiorna.Scambia(radice, v); err != nil {
 			return err
 		}
-		return errFinto
+		return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 	}
 	esito, err := p.a.esegui(context.Background())
 	if esito != aggiorna.EsitoRiuscito || err != nil {

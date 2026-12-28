@@ -1920,6 +1920,11 @@ Via del coordinatore del 17/11, tutto approvato:
   che manca) non ferma più `serve`: il motore locale resta configurato e «giù», mai tolto, così il testo dei dettati non passa all'AI esterna. Il
   titolare ha un avviso nelle pagine finché il motore non è pronto; la causa è nel registro. Il candidato resta severo, e restano i rifiuti per
   permessi, chiavi sconosciute, percorso relativo, file non eseguibile e porte.
+- **D-264 e D-266 (slice 269, 28/12/2026, voci 55 e 56).** Un aggiornamento o un ritorno interrotto si chiude da solo in due casi: l'esito finale era già in
+  `stato.json`, oppure il database non è mai stato toccato. Nel secondo `serve` chiede («riprendi», una volta per accensione: `ripresa.json` con id e
+  boot_id) e l'aiutante certifica con `fallito-prima`, tenendo il lucchetto dell'aggiornamento; il giornale lo chiude sempre `serve`. Ogni dubbio è un
+  rifiuto. Perché il quadro sia sicuro la versione nuova non parte mai con un cambio di `current` non durevole (`ErrScambioNonDurevole`), e con
+  un'operazione senza esito `serve` parte solo se è la versione di `current`.
 - **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in
   una stessa risposta di systemd il servizio è `activating`/`auto-restart`, senza processo, e `NRestarts` è salito di almeno 3 dal minimo visto in quell'attesa
   (92 secondi nello studio). Mai il valore assoluto, che uno stop durante l'attesa del riavvio non azzera; mai con un processo vivo. Con

@@ -140,7 +140,9 @@ func TestRichiestaNonRipetutaSiEsegue(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err := p.a.esegui(context.Background())
-			if err == nil || strings.Contains(err.Error(), motivoRipetuta) || !slices.Contains(p.chiamate, "esito") ||
+			if err == nil || strings.Contains(err.Error(), motivoRipetuta) ||
+				// Il torna-indietro senza stato non scrive niente: potrebbe coprire un «rientrato» (slice 269).
+				slices.Contains(p.chiamate, "esito") != (c.riferimento == "") ||
 				!strings.Contains(err.Error(), "file di stato dell'aggiornamento illeggibile") {
 				t.Fatalf("%v %v", err, p.chiamate)
 			}

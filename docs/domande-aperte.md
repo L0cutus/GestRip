@@ -799,6 +799,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    nessun esito X in stato.json, nessuna `richiesta.json`, aiutante fermo. stato.json da solo non basta: è uguale in tutti i tagli.
    Il torna-indietro resta escluso, e al titolare va lasciato un avviso. **Prima va chiusa la voce 56**; lo sblocco si decide dopo il resto
    della 217 (coordinatore, 28/12/2026).
+   **Chiusi con la slice 269 (D-264, D-266) i casi in cui il database non è mai stato toccato** e quelli in cui l'esito era già scritto: GestRip riparte da
+   solo. **Restano fermi** i tagli in attesa della versione nuova e a metà ritorno, torna-indietro o rientro.
+   **Da fare con quei tagli (coordinatore, 28/12/2026; letto nel codice, c'era già prima della 269):** anche nel ritorno, nel torna-indietro e nel rientro il
+   servizio si avvia pure se il cambio di `current` non è durevole. Dopo un blackout `current` può tornare all'altra versione, con il database usato da
+   questa. A giornale interrotto si resta fermi (la 269 vuole `current` dove dice l'esito); a giornale già chiuso l'altra versione parte, e dopo un rientro è una versione vecchia sui dati della
+   nuova, fermata solo se lo schema è più nuovo. **Proposta:** la stessa regola dell'andata, niente avvio senza cambio durevole, con un secondo
+   tentativo di fsync e poi «fallita senza ritorno».
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
@@ -810,15 +817,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    **Chiusa la pulizia delle temporanee non riuscita (D-251, slice 254, 28/12/2026):** il «fallito» di un torna-indietro porta il riferimento, quindi
    si può riprovare, e non copre più un «rientrato».
    **Chiusa la richiesta ripetuta (D-249, slice 255, 28/12/2026):** una richiesta con l'id dell'ultimo scambio registrato non si esegue più.
+   **Chiusi con la slice 269 (D-266):** la richiesta letta quando il comando non aspetta più (resta una finestra di millisecondi prima della fermata), il
+   blackout fra la scrittura della richiesta e la sua lettura, il «fallito» che copriva un «rientrato».
    **Restano aperti**, letti nel codice:
-   - se l'aiutante ha già aperto la richiesta nell'istante in cui scade l'attesa del comando, può leggerla anche dopo la rimozione e fare
-     lo scambio a giornale già chiuso (letto dal revisore della 253, difetto di prima; l'attesa è di 110 minuti). Da correggere
-     prima del negozio (coordinatore, 28/12/2026);
-   - il blackout fra la scrittura della richiesta e la sua lettura: lì il file è legittimo e l'fsync non basta, l'aiutante dovrebbe
-     riconoscere che il comando non c'è più. Da fare con lo sblocco automatico della voce 55;
    - con `current` illeggibile un torna-indietro scrive ancora «fallito» senza l'aggiornamento di riferimento: non si può riprovare;
-   - se la lettura dello stato fallisce un istante e quella dopo riesce, il «fallito» può coprire un «rientrato» (revisore della 254).
-     Da correggere prima del negozio (coordinatore, 28/12/2026);
    - la richiesta ripetuta si riconosce solo dall'ultimo scambio registrato: se la corrente manca dopo l'fsync fallito e prima che «fallito»
      sia scritto, o se intanto se n'è registrato un altro, quella ricomparsa si esegue (slice 255).
 57. **L'aiutante degli aggiornamenti non riesce a lanciare la versione nuova (217a, 24/12/2026). Misurato sulla VM di prova.**

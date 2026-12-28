@@ -35,7 +35,7 @@ import (
 // Il giornale del torna-indietro: nome dell'operazione e passi. Il passo «ritorno e controllo» si scrive PRIMA della
 // richiesta: l'eccezione di serve per la versione di prima (eccezioneDelTornaIndietro) vuole proprio questo passo.
 const (
-	operazioneTornaIndietro = "torna-indietro"
+	operazioneTornaIndietro = giornale.OperazioneTornaIndietro
 	passoRitorno            = "ritorno e controllo"
 )
 
@@ -165,6 +165,9 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	}
 	defer func() { err = errors.Join(err, lg.Rilascia()) }() // dopo Fine: il lucchetto tiene tutto il giro
+	if err := giornale.NonFermo(lg); err != nil {
+		return err // prima del lucchetto dell'aggiornamento (vedi NonFermo)
+	}
 	la, err := giornale.PrendiAggiornamento(dati)
 	if err != nil {
 		return err

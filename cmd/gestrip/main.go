@@ -101,6 +101,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/emergenza"
 	"github.com/L0cutus/gestrip/internal/firmeflask"
 	"github.com/L0cutus/gestrip/internal/firmephoenix"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/imaging"
 	"github.com/L0cutus/gestrip/internal/importer"
 	"github.com/L0cutus/gestrip/internal/jobs"
@@ -567,6 +568,8 @@ type opzioniServe struct {
 	// versione e fileStatoScambio sostituiscono nei test versione.Versione e scambio.FileStato per il giornale
 	// (eccezione dell'aggiornamento, slice 211c); vuoti: quelli veri.
 	versione, fileStatoScambio string
+	// ripresa sostituisce nei test i percorsi della ripresa (slice 269); nil: luoghiDellaMacchina.
+	ripresa *luoghiRipresa
 }
 
 // avvioDeiTest è inAvvio per il processo figlio dei test (figlio_linux_test.go); nil fuori dai test.
@@ -768,7 +771,18 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if o.fileStatoScambio != "" {
 		fileStato = o.fileStatoScambio
 	}
-	if err := controllaGiornaleCon(o.DB, avvisi, programma, fileStato); err != nil {
+	// Prima si prova a chiudere un'operazione interrotta che non ha toccato i dati o che era già finita (slice 269).
+	ripresa := o.ripresa
+	if ripresa == nil {
+		ripresa = luoghiDellaMacchina(o.DB)
+	}
+	riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+	// Una lettura sola per i due controlli: non devono decidere su due giornali diversi.
+	let := giornale.Leggi(filepath.Dir(o.DB))
+	if err := versioneFuoriPosto(let, programma, ripresa); err != nil {
+		return err
+	}
+	if err := controllaLettura(let, o.DB, avvisi, programma, fileStato); err != nil {
 		return err
 	}
 	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca

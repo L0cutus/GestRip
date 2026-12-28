@@ -38,6 +38,10 @@ const (
 	FileStato = CartellaStato + "/stato.json"
 	// NomeLucchetto è il file del lucchetto (flock) in CartellaStato.
 	NomeLucchetto = "lucchetto"
+	// NomeRipresa e FileRipresa: il segno dell'ultimo tentativo di ripresa (slice 269, D-266). È un file a parte perché un
+	// campo in più nello stato lo renderebbe illeggibile a una versione vecchia.
+	NomeRipresa = "ripresa.json"
+	FileRipresa = CartellaStato + "/" + NomeRipresa
 	// CartellaDati è la cartella dei dati di serve, dell'utente del servizio: il database, il giornale, la richiesta
 	// e le copie per il ritorno (slice 212). È la cartella di dbDiDefault in cmd/gestrip (lo controlla un test).
 	CartellaDati = "/var/lib/gestrip"
@@ -283,6 +287,10 @@ type ambiente struct {
 	registro io.Writer
 	collega  func(dfdDa int, da string, dfdA int, a string) error
 	chown    func(fd int, u Utente) error
+	// comandoAspetta dice se gestrip aggiorna o gestrip torna-indietro sta aspettando l'esito di quell'id; accensione è
+	// l'identificativo dell'accensione del PC (boot_id). Slice 269.
+	comandoAspetta func(id string) (bool, error)
+	accensione     func() (string, error)
 	// dopoIMedia si chiama dopo i collegamenti dei media, prima del database (nil nel programma).
 	dopoIMedia func()
 }

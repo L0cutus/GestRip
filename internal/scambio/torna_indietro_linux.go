@@ -75,6 +75,9 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	// Dallo stop a «ritorno-in-corso» nessun segnale ferma i passi (pochi secondi, come il ritorno della 212).
 	fermo := context.WithoutCancel(ctx)
 
+	if err := a.ancoraAtteso(g.ric.Id); err != nil { // slice 269, come in finestraDelServizio
+		return g.fallito(err, "torna-indietro non fatto, servizio non toccato")
+	}
 	if err := a.servizio.Ferma(fermo); err != nil {
 		return g.fallitoPrima(fermo, err, "fermata del servizio non riuscita: niente toccato, riavviata la versione "+g.da)
 	}
@@ -147,7 +150,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 }
 
 // rifiutoDopoIlRientro è il rifiuto di un torna-indietro dopo «rientrato» o «rientro-in-corso» con lo stesso
-// riferimento (slice 214b): tornaIndietro non scrive niente in stato.json.
+// riferimento (slice 214b), o con lo stato che non si legge (slice 269): tornaIndietro non scrive niente in stato.json.
 type rifiutoDopoIlRientro string
 
 func (e rifiutoDopoIlRientro) Error() string { return string(e) }
@@ -180,9 +183,13 @@ type infoMedia struct {
 // rientro viene prima di tutto, anche senza current (slice 254, D-251): chi chiama non deve riscrivere lo stato.
 func (a *ambiente) controllaRiferimento(g *giro) error {
 	ric, prima := g.ric, g.ric.Versione
-	s, presente, err := aggiorna.LeggiStato(a.fileStato)
+	s, presente, err := a.leggiStatoConCalma()
+	if err != nil {
+		// Slice 269 (voce 56): un «fallito» scritto senza aver letto lo stato potrebbe coprire un «rientrato».
+		return rifiutoDopoIlRientro("lo stato dell'aiutante non si legge (" + err.Error() + "): non scrivo niente")
+	}
 	u0 := s.UltimoScambio
-	if err == nil && presente && u0.Riferimento == ric.Riferimento &&
+	if presente && u0.Riferimento == ric.Riferimento &&
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
 		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
@@ -198,9 +205,6 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 	}
 	if g.da == "" {
 		return pubblico("nessuna versione corrente")
-	}
-	if err != nil {
-		return err
 	}
 	// L'aggiornamento di riferimento è l'ultimo esito dell'aiutante, riuscito, da «prima» a current; oppure l'ultimo
 	// esito è un torna-indietro fallito pulito per quello stesso riferimento (slice 214, revisione: si può riprovare),

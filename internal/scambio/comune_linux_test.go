@@ -110,6 +110,7 @@ type prova struct {
 	errori         map[string]error
 	erroriUnaVolta map[string]error
 	panico         string
+	uccidi         func() // al posto del panico: il processo si uccide davvero
 	// stati: quello che dice il servizio finto, uno per chiamata (l'ultimo resta); di base attivo con un processo.
 	stati []StatoServizio
 	// saluteKo: quante prove della salute falliscono prima di riuscire.
@@ -129,6 +130,9 @@ type blackout struct{}
 func (p *prova) passo(nome string) error {
 	p.chiamate = append(p.chiamate, nome)
 	if p.panico == nome {
+		if p.uccidi != nil {
+			p.uccidi()
+		}
 		panic(blackout{})
 	}
 	if err := p.erroriUnaVolta[nome]; err != nil {
@@ -327,6 +331,9 @@ func nuovaProva(t *testing.T) *prova {
 			}
 			return p.libero, p.errori["spazio"]
 		},
+		// Il comando che ha scritto la richiesta aspetta (slice 269); i test della ripresa lo cambiano.
+		comandoAspetta:  func(string) (bool, error) { return true, nil },
+		accensione:      func() (string, error) { return "accensione-1", nil },
 		rinominaIn:      rinominaSenzaSovrascrivereIn,
 		fsyncCartella:   fsyncDescrittore,
 		tempoAvvio:      300 * time.Millisecond,

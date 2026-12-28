@@ -12,6 +12,8 @@ var errSoloLinux = errors.New("giornale: lucchetto delle operazioni solo su Linu
 
 func bloccaFile(string) (*os.File, error) { return nil, errSoloLinux }
 
+func bloccaFileEsistente(string) (*os.File, error) { return nil, errSoloLinux }
+
 // lucchettoTenuto fuori da Linux dice di no: un'operazione senza esito resta «interrotta», che ferma.
 func lucchettoTenuto(string) bool { return false }
 

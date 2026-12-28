@@ -123,7 +123,11 @@ func controllaGiornale(db string, avvisi io.Writer) error {
 // dello scambio dati (i test li cambiano). Un giornale «in corso» non ferma solo nell'eccezione della D-207 per
 // l'aggiornamento (eccezioneDellAggiornamento).
 func controllaGiornaleCon(db string, avvisi io.Writer, programma, fileStato string) error {
-	let := giornale.Leggi(filepath.Dir(db))
+	return controllaLettura(giornale.Leggi(filepath.Dir(db)), db, avvisi, programma, fileStato)
+}
+
+// controllaLettura è controllaGiornaleCon su un giornale già letto.
+func controllaLettura(let giornale.Lettura, db string, avvisi io.Writer, programma, fileStato string) error {
 	if ok, perché := eccezioneDellAggiornamento(let, programma, fileStato); ok {
 		chi := "la versione nuova"
 		switch {

@@ -64,6 +64,8 @@ func ambienteVero(programma string) (*ambiente, error) {
 		fstat:               unix.Fstat,
 		gidDi:               gidDalDatabase,
 		registro:            os.Stderr,
+		comandoAspetta:      func(id string) (bool, error) { return comandoAspettaVero(CartellaDati, id) },
+		accensione:          Accensione,
 		collega:             collegaSenzaSeguire,
 		chown: func(fd int, u Utente) error {
 			return unix.Fchown(fd, int(u.Uid), int(u.Gid))
