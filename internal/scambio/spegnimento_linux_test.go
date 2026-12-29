@@ -5,13 +5,10 @@ package scambio
 import (
 	"context"
 	"errors"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/giornale"
@@ -35,10 +32,7 @@ func spegniAllaProva(t *testing.T, p *prova, k int, segnale bool) *int {
 			spento, chiamate = true, len(p.chiamate)
 		}
 		if segnale {
-			if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
-				return err
-			}
-			time.Sleep(50 * time.Millisecond)
+			segnala(t)
 		}
 		return errFinto
 	})
@@ -112,10 +106,7 @@ func TestSpegnimentoPrimaDellAvvio(t *testing.T) {
 	p.a.siSpegne = func() bool { return true }
 	p.a.scambia = func(r, v string) error {
 		err := scambia(r, v)
-		if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
-			t.Error(err)
-		}
-		time.Sleep(50 * time.Millisecond)
+		segnala(t)
 		return err
 	}
 	esito, err := p.a.esegui(t.Context())
@@ -133,10 +124,7 @@ func TestSpegnimentoDopoLaRisposta(t *testing.T) {
 		stesso := p.a.stessoBinario
 		p.a.stessoBinario = func(pid int, binario string) error {
 			err := stesso(pid, binario)
-			if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
-				t.Error(err)
-			}
-			time.Sleep(50 * time.Millisecond)
+			segnala(t)
 			return err
 		}
 		if esito, err := p.a.esegui(t.Context()); esito != aggiorna.EsitoRiuscito || err != nil {
@@ -152,10 +140,7 @@ func TestSpegnimentoDopoLaRispostaTornaIndietro(t *testing.T) {
 	stesso := p.a.stessoBinario
 	p.a.stessoBinario = func(pid int, binario string) error {
 		err := stesso(pid, binario)
-		if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
-			t.Error(err)
-		}
-		time.Sleep(50 * time.Millisecond)
+		segnala(t)
 		return err
 	}
 	esito, err := p.a.esegui(t.Context())
@@ -199,10 +184,7 @@ func TestSpegnimentoDuranteLeRinomine(t *testing.T) {
 		p.a.scambia = func(r, x string) error {
 			err := scambia(r, x)
 			if x == v {
-				if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
-					t.Error(err)
-				}
-				time.Sleep(50 * time.Millisecond)
+				segnala(t)
 			}
 			return err
 		}
