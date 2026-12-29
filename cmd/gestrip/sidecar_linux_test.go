@@ -116,10 +116,12 @@ func ricettaDiProva(t *testing.T, porta int) (string, *modelli.Catalogo, string)
 }
 
 // portaLiberaServe è una porta libera a caso fra 20000 e 32000, sotto l'intervallo effimero
-// (revisione della 111, M1), senza le porte di gestrip-switch e llm-switch.
+// (revisione della 111, M1), senza le porte di gestrip-switch e llm-switch e senza quelle fisse dei file di prova
+// (27301-27303): pescata una di quelle, la prova del candidato trova la sua porta già «di un sidecar».
 func portaLiberaServe(t *testing.T) int {
 	t.Helper()
-	vietate := map[int]bool{43651: true, 43653: true, 43660: true, 43661: true, 43662: true, 43671: true}
+	vietate := map[int]bool{43651: true, 43653: true, 43660: true, 43661: true, 43662: true, 43671: true,
+		27301: true, 27302: true, 27303: true}
 	for range 200 {
 		p := 20000 + rand.IntN(12000)
 		if vietate[p] {
