@@ -339,6 +339,9 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 			err = fmt.Errorf("current non è sicuro sul disco: %w", err)
 		}
 	}
+	if err == nil {
+		err = ctx.Err() // prima di contare la ripresa: un segnale arrivato fin qui non deve consumarne una
+	}
 	giàDeciso := err == nil && g.statoPresente && g.stato.UltimoScambio.Id == id // «dati-in-movimento»: lo dice il quadro
 	esaurita := false
 	if err == nil && !giàDeciso {
@@ -350,7 +353,7 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 		}
 	}
 	if err == nil {
-		err = ctx.Err() // un segnale arrivato fin qui: niente è cominciato
+		err = ctx.Err() // un segnale mentre si scriveva il segno: niente è cominciato
 	}
 	if err != nil {
 		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo, "")))

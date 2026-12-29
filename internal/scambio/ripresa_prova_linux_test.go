@@ -795,7 +795,7 @@ func TestProvaGiàAlLavoroInterrotta(t *testing.T) {
 	}
 }
 
-// Un segnale mentre si scrive il segno: niente è cominciato. La nuova non si riprova, si riaccende solo la pagina di blocco.
+// Un segnale durante i controlli sotto i lucchetti: niente è cominciato. La nuova non si riprova, si riaccende solo la pagina di blocco.
 func TestProvaSegnalePrimaDellAvvio(t *testing.T) {
 	for _, inMovimento := range []bool{false, true} {
 		n := inProva(t, inMovimento)
@@ -807,6 +807,9 @@ func TestProvaSegnalePrimaDellAvvio(t *testing.T) {
 		}
 		if e, err := n.riprendi(); e != "" || !errors.Is(err, context.Canceled) || n.acceso || n.avvii != 1 || n.eventi[len(n.eventi)-1] != "avvia" {
 			t.Fatalf("movimento %v: %q %v, avvii %d: %v", inMovimento, e, err, n.avvii, n.eventi)
+		}
+		if !inMovimento && n.segno().Riprese != 0 {
+			t.Errorf("ripresa contata senza un avvio: %+v", n.segno())
 		}
 		n.riaccendiIlPC(2)
 		if e, err := n.riprendi(); e == "" {
