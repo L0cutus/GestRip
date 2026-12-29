@@ -837,6 +837,17 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	}
 	ctx, annulla := context.WithTimeoutCause(ctx, durataODi(r.TempoMassimo, TempoMassimoCopiaRemota), errTempoMassimo)
 	defer annulla()
+	// Un errore del server di prima, se intanto la configurazione è cambiata, non è una copia fallita ma saltata (273).
+	partito := false
+	defer func() {
+		var saltata *copiaRemotaSaltata
+		if err == nil || partito || ctx.Err() != nil {
+			return
+		}
+		if errC := r.ancoraQuella(ctx, d.Lettura, CodiceRemotoConfigurazione); errors.As(errC, &saltata) {
+			err = errC
+		}
+	}()
 	s, err := r.collega(ctx, firma)
 	if err != nil {
 		return e, err
@@ -866,10 +877,12 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 			return e, errRemoto(CodiceRemotoSpazio, ErrSpazioRemoto)
 		}
 	}
-	// Da qui il caricamento non si interrompe più per un cambio della configurazione.
+	// Da qui il caricamento non si interrompe più per un cambio della configurazione; se va male, il file a metà che
+	// abbiamo appena creato si toglie lo stesso.
 	if err := r.ancoraQuella(ctx, d.Lettura, CodiceRemotoConfigurazione); err != nil {
 		return e, err
 	}
+	partito = true
 	if err := s.carica(ctx, dest, nome, finale+".pending", ris); err != nil {
 		return e, err
 	}

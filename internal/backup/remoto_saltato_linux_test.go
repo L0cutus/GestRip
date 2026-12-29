@@ -282,6 +282,86 @@ func TestStopETempoDuranteLaRilettura(t *testing.T) {
 	}
 }
 
+// Il server di prima dà errore dopo il cambio, a caricamento non partito: saltata, non fallita. Senza un cambio l'errore
+// resta il suo.
+func TestCopiaSaltataConUnErroreDelServer(t *testing.T) {
+	for _, k := range []struct {
+		nome, codice string
+		cambia       bool
+		guasto       func(c *copiaProva, cambia func())
+	}{
+		{"connessione", CodiceRemotoRete, true, func(c *copiaProva, cambia func()) {
+			c.rm.Componi = func(context.Context, string) (net.Conn, error) { cambia(); return nil, errors.New("rifiutata") }
+		}},
+		{"connessione, senza cambio", CodiceRemotoRete, false, func(c *copiaProva, cambia func()) {
+			c.rm.Componi = func(context.Context, string) (net.Conn, error) { cambia(); return nil, errors.New("rifiutata") }
+		}},
+		{"spazio", CodiceRemotoSpazio, true, func(c *copiaProva, cambia func()) {
+			c.srv.Imposta(sftpfinto.Guasti{Liberi: 1000, DopoLista: cambia})
+		}},
+		{"caricamento già partito", CodiceRemotoCaricamento, true, func(c *copiaProva, cambia func()) {
+			c.srv.Imposta(sftpfinto.Guasti{SpazioFinito: 1000, AllaPrimaScrittura: cambia})
+		}},
+	} {
+		t.Run(k.nome, func(t *testing.T) {
+			c := nuovaCopiaProva(t)
+			at := alle(2026, 11, 26, 2, 30)
+			ris, v := c.archivioGrande(t, at, 50_000)
+			k.guasto(c, func() {
+				if k.cambia {
+					if err := TogliConfigRemota(context.Background(), c.d); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+			_, err := c.copia(t, context.Background(), ris, v, at.Add(10*time.Minute))
+			var s *copiaRemotaSaltata
+			if k.cambia && k.codice != CodiceRemotoCaricamento {
+				if !errors.As(err, &s) || s.motivo != saltataSpenta {
+					t.Errorf("non saltata: %v (%s)", err, codice(err))
+				}
+			} else if err == nil || errors.As(err, &s) || codice(err) != k.codice {
+				t.Errorf("errore %v (%s), atteso %s", err, codice(err), k.codice)
+			}
+			if v := c.sulServer(t); len(v) != 0 {
+				t.Errorf("sul server %v", v)
+			}
+		})
+	}
+}
+
+// La configurazione si rilegge prima di ogni .pending tolto, non una volta sola.
+func TestPendingRilettaPerOgnuno(t *testing.T) {
+	c := nuovaCopiaProva(t)
+	var nomi []string
+	for g := range 3 {
+		n := NomeArchivio(alle(2026, 11, 20+g, 2, 30)) + ".pending"
+		if err := os.WriteFile(c.srv.Locale(path.Join(cartellaRemota, n)), []byte("mezzo"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		nomi = append(nomi, n)
+	}
+	firma, err := LeggiChiaveSFTP(c.dati)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.rm.collega(context.Background(), firma)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.chiudi()
+	volte, basta := 0, errors.New("basta")
+	tolti, err := s.pulisciPending(cartellaRemota, func() error {
+		if volte++; volte > 1 {
+			return basta
+		}
+		return nil
+	})
+	if !errors.Is(err, basta) || !slices.Equal(tolti, nomi[:1]) || !slices.Equal(c.sulServer(t), nomi[1:]) {
+		t.Errorf("tolti %v, rimasti %v: %v", tolti, c.sulServer(t), err)
+	}
+}
+
 // Il comando dice la stessa cosa a chi guarda, e mai «riuscita».
 func TestCopiaSaltataDettaAChiGuarda(t *testing.T) {
 	c := nuovaCopiaProva(t)
