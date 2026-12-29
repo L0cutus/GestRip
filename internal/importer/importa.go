@@ -429,14 +429,16 @@ func costruisci(ctx context.Context, copia, nuovo, media string, impronta [32]by
 	return verificaNuovo(ctx, nuovo, rep)
 }
 
+// dsnVerificaNuovo: FULL è già il predefinito di SQLite, qui è scritto perché non dipenda da quello (D-284).
+func dsnVerificaNuovo(nuovo string) string { return db.URIDi(nuovo) + "?_pragma=synchronous(FULL)" }
+
 // verificaNuovo porta il database finito in journal DELETE e poi, con un collegamento nuovo,
 // controlla integrità e chiavi esterne. Il passaggio a DELETE serve: il nome si dà a un file solo,
 // e db.Chiudi, che di solito porta il WAL nel file, lo lascia accanto se il checkpoint trova il
 // file occupato (non un errore, per db). serve lo rimette in WAL.
 func verificaNuovo(ctx context.Context, nuovo string, rep *Report) error {
-	dsn := db.URIDi(nuovo)
 	apri := func() (*sql.DB, error) {
-		c, err := sql.Open("sqlite", dsn)
+		c, err := sql.Open("sqlite", dsnVerificaNuovo(nuovo))
 		if err != nil {
 			return nil, err
 		}

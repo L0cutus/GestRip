@@ -58,9 +58,14 @@ func URIDi(percorso string) string {
 	return "file:" + p
 }
 
+// dsn è il collegamento al database del programma. synchronous(FULL), non NORMAL (voce 80, D-284): con il WAL NORMAL
+// sincronizza solo ai checkpoint, e un blackout può togliere transazioni già confermate a chi lavora; con FULL ogni
+// commit fa un fsync del WAL prima di tornare. Serve anche a chi, dopo il commit, toglie un file (le foto sostituite,
+// internal/media): la riga nuova dev'essere sul disco prima che il file vecchio sparisca. Vale per tutti, import e
+// ripristino compresi: il costo è un fsync per transazione.
 func dsn(percorso string, sola bool) string {
 	q := url.Values{}
-	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)"} {
+	for _, p := range []string{"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(FULL)"} {
 		q.Add("_pragma", p)
 	}
 	if sola {

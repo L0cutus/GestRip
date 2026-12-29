@@ -52,9 +52,14 @@ func (d *DB) CopiaPerIlRitorno(ctx context.Context, dest string, o clock.Orologi
 	return errors.Join(err, f.Close())
 }
 
+// dsnCopiaPerIlRitorno: FULL è già il predefinito di SQLite, qui è scritto perché non dipenda da quello (D-284).
+func dsnCopiaPerIlRitorno(dest string) string {
+	return URIDi(dest) + "?_pragma=journal_mode(DELETE)&_pragma=foreign_keys(1)&_pragma=synchronous(FULL)&_txlock=immediate"
+}
+
 // preparaCopiaPerIlRitorno rinnova la chiave nella copia, la lascia in journal DELETE e la controlla.
 func preparaCopiaPerIlRitorno(ctx context.Context, dest, adesso string, attese int) (err error) {
-	c, err := sql.Open("sqlite", URIDi(dest)+"?_pragma=journal_mode(DELETE)&_pragma=foreign_keys(1)&_txlock=immediate")
+	c, err := sql.Open("sqlite", dsnCopiaPerIlRitorno(dest))
 	if err != nil {
 		return err
 	}

@@ -8205,8 +8205,8 @@ Scritture che cadono a metà e ora della conferma: D-261 (slice 265).
   versione, attore l'email del titolare, dati `version` e `sha256` (o `lapsed` per l'annullamento). Nessuna lista o
   CHECK delle azioni da aggiornare (la tabella `eventi_audit` accetta ogni azione). Riga d'audit e file nella stessa
   transazione: prima la riga, poi il file, poi il commit; se il cambio o il commit non riesce si rimettono i byte di prima del file (D-261).
-  Non è un'operazione sola per il disco: un arresto fra il file e il commit lascia il file cambiato senza la riga, e un blackout
-  subito dopo può perdere l'ultima riga (SQLite in WAL con `synchronous=NORMAL`).
+  Non è un'operazione sola per il disco: un arresto fra il file e il commit lascia il file cambiato senza la riga. Dalla
+  282 (`synchronous=FULL`) un blackout dopo il commit non perde più la riga.
 - **Il file** `prenotazione.json` nella cartella dei dati (in negozio `/var/lib/gestrip/prenotazione.json`), non nel
   database: lo legge e lo toglie anche `gestrip notte` prima di aprire il database, e non viaggia con i backup (un
   ripristino altrove non si porta dietro una prenotazione di un'altra macchina). Dell'utente del servizio, 0600,
