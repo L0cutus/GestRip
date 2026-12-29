@@ -191,18 +191,21 @@ const (
 )
 
 // ancoraQuella rilegge la configurazione e vuole che sia ancora quella del giro: un backup può durare ore. Salvata di
-// nuovo uguale va bene. Lo stop o il tempo scaduto durante la lettura restano tali.
-func (r *Remoto) ancoraQuella(ctx context.Context, q db.Interrogatore) error {
+// nuovo uguale va bene; se no è copiaRemotaSaltata con il codice dato. Lo stop (senza codice, come in collega) o il tempo
+// massimo scaduto durante la lettura restano tali.
+func (r *Remoto) ancoraQuella(ctx context.Context, q db.Interrogatore, codice string) error {
 	c, _, configurata, err := LeggiConfigRemota(ctx, q)
 	switch {
+	case errors.Is(context.Cause(ctx), errTempoMassimo):
+		return errRemoto(CodiceRemotoRete, fmt.Errorf("%w (%w)", ErrTempoRemoto, errTempoMassimo))
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		return &copiaRemotaSaltata{motivo: saltataIlleggibile, err: err}
+		return errRemoto(codice, &copiaRemotaSaltata{motivo: saltataIlleggibile, err: err})
 	case !configurata:
-		return &copiaRemotaSaltata{motivo: saltataSpenta}
+		return errRemoto(codice, &copiaRemotaSaltata{motivo: saltataSpenta})
 	case c != r.Config:
-		return &copiaRemotaSaltata{motivo: saltataCambiata}
+		return errRemoto(codice, &copiaRemotaSaltata{motivo: saltataCambiata})
 	}
 	return nil
 }
@@ -825,8 +828,8 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 		return e, errRemoto(CodiceRemotoAltro, errors.New("backup: la copia remota vuole l'archivio verificato della chiavetta"))
 	}
 	// Prima di collegarsi: il server di prima potrebbe non esserci più, e il motivo non è la rete (273).
-	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
-		return e, errRemoto(CodiceRemotoConfigurazione, err)
+	if err := r.ancoraQuella(ctx, d.Lettura, CodiceRemotoConfigurazione); err != nil {
+		return e, err
 	}
 	firma, err := LeggiChiaveSFTP(r.Dati)
 	if err != nil {
@@ -843,14 +846,12 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	if err := s.cartella(cartella); err != nil {
 		return e, err
 	}
-	// Prima di toccare il server: anche togliere i .pending è una cancellazione (273). Da qui il caricamento non si
-	// interrompe più per un cambio della configurazione.
-	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
-		return e, s.causa(errRemoto(CodiceRemotoConfigurazione, err))
-	}
-	e.PendingTolti, err = s.pulisciPending(cartella)
+	// Anche togliere i .pending è una cancellazione (273).
+	e.PendingTolti, err = s.pulisciPending(cartella, func() error {
+		return r.ancoraQuella(ctx, d.Lettura, CodiceRemotoConfigurazione)
+	})
 	if err != nil {
-		return e, s.causa(errRemoto(CodiceRemotoAltro, err))
+		return e, err
 	}
 	nome := filepath.Base(ris.File)
 	finale := path.Join(cartella, nome)
@@ -864,6 +865,10 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 		if st, err := s.sftp.StatVFS(cartella); err == nil && st.Bavail*st.Frsize < uint64(ris.ByteCifrati)+MargineSpazioRemoto {
 			return e, errRemoto(CodiceRemotoSpazio, ErrSpazioRemoto)
 		}
+	}
+	// Da qui il caricamento non si interrompe più per un cambio della configurazione.
+	if err := r.ancoraQuella(ctx, d.Lettura, CodiceRemotoConfigurazione); err != nil {
+		return e, err
 	}
 	if err := s.carica(ctx, dest, nome, finale+".pending", ris); err != nil {
 		return e, err
@@ -921,8 +926,8 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	}
 	e.Registrato = true
 	// Il caricamento può essere durato ore: sul server di prima non si cancella (273).
-	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
-		return e, s.causa(errRemoto(CodiceRemotoRotazione, err))
+	if err := r.ancoraQuella(ctx, d.Lettura, CodiceRemotoRotazione); err != nil {
+		return e, err
 	}
 	e.Rotazione, err = s.ruota(ctx, d, cartella, finale, ris, adesso.Adesso())
 	if err != nil {
@@ -1031,19 +1036,23 @@ func leggiArchivio(dest *Destinazione, nome string, byte int64, w *io.PipeWriter
 }
 
 // pulisciPending toglie dalla cartella remota i .pending rimasti da un caricamento interrotto: solo i nomi esatti,
-// solo file normali. Con il lucchetto dei backup preso nessun altro backup di questo apparecchio carica qui.
-func (s *sessione) pulisciPending(cartella string) ([]string, error) {
+// solo file normali. Con il lucchetto dei backup preso nessun altro backup di questo apparecchio carica qui. ancora si
+// chiede prima di ogni cancellazione: un suo errore la ferma e torna com'è.
+func (s *sessione) pulisciPending(cartella string, ancora func() error) ([]string, error) {
 	voci, err := s.sftp.ReadDir(cartella)
 	if err != nil {
-		return nil, fmt.Errorf("elenco della cartella remota: %w", err)
+		return nil, s.causa(errRemoto(CodiceRemotoAltro, fmt.Errorf("elenco della cartella remota: %w", err)))
 	}
 	var tolti []string
 	for _, fi := range ordinate(voci) {
 		if _, ok := istanteDelNome(rePending, fi.Name()); !ok || !fi.Mode().IsRegular() {
 			continue
 		}
+		if err := ancora(); err != nil {
+			return tolti, err
+		}
 		if err := s.sftp.Remove(path.Join(cartella, fi.Name())); err != nil {
-			return tolti, fmt.Errorf("pulizia dei .pending remoti: %w", err)
+			return tolti, s.causa(errRemoto(CodiceRemotoAltro, fmt.Errorf("pulizia dei .pending remoti: %w", err)))
 		}
 		tolti = append(tolti, fi.Name())
 	}

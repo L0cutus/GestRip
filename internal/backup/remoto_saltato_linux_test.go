@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net"
 	"os"
@@ -106,7 +107,7 @@ func TestCopiaRemotaCambiataABackupPartito(t *testing.T) {
 		}},
 		{"salvata uguale", "", func(g *giroSaltato) error { return ScriviConfigRemota(ctx, g.c.d, g.cfg, g.o.Adesso()) }},
 	}
-	for _, quando := range []string{"prima di collegarsi", "prima dei pending", "durante il caricamento"} {
+	for _, quando := range []string{"prima di collegarsi", "prima dei pending", "dopo l'elenco", "prima di caricare", "durante il caricamento"} {
 		for _, k := range cambi {
 			t.Run(k.nome+" "+quando, func(t *testing.T) {
 				g := nuovoGiroSaltato(t)
@@ -126,6 +127,20 @@ func TestCopiaRemotaCambiataABackupPartito(t *testing.T) {
 					g.prepara(nil)
 					g.c.srv.Imposta(sftpfinto.Guasti{AlLstat: func(p string) {
 						if p == cartellaRemota {
+							cambia()
+						}
+					}})
+				case "dopo l'elenco":
+					g.prepara(nil)
+					g.c.srv.Imposta(sftpfinto.Guasti{DopoLista: cambia})
+				case "prima di caricare": // l'ultima cosa chiesta al server è se c'è già un .pending con il nome nuovo
+					g.prepara(nil)
+					if err := os.Remove(g.c.srv.Locale(path.Join(cartellaRemota, g.pending))); err != nil {
+						t.Fatal(err)
+					}
+					prima = g.c.sulServer(t)
+					g.c.srv.Imposta(sftpfinto.Guasti{AlLstat: func(p string) {
+						if strings.HasSuffix(p, ".pending") {
 							cambia()
 						}
 					}})
@@ -233,24 +248,37 @@ func (g *giroSaltato) nottiDopo(t *testing.T, nome string) {
 	}
 }
 
-// Lo stop durante la rilettura resta uno stop, non una configurazione illeggibile.
-func TestCopiaRemotaStopDuranteLaRilettura(t *testing.T) {
-	for _, collegata := range []bool{false, true} {
-		c := nuovaCopiaProva(t)
-		at := alle(2026, 11, 26, 2, 30)
-		ris, v := c.archivioGrande(t, at, 5000)
-		ctx, annulla := context.WithCancel(context.Background())
-		if collegata {
-			c.srv.Imposta(sftpfinto.Guasti{AlLstat: func(string) { annulla() }})
-		} else {
-			annulla()
-		}
-		_, err := c.copia(t, ctx, ris, v, at.Add(10*time.Minute))
-		annulla()
-		var s *copiaRemotaSaltata
-		if !errors.Is(err, context.Canceled) || errors.As(err, &s) {
-			t.Errorf("collegata %v: %v", collegata, err)
-		}
+// rigaDuranteLaLettura fa girare durante prima della lettura e poi la fa davvero: lo stop o il tempo scaduto arrivano
+// quando la rilettura è già cominciata.
+type rigaDuranteLaLettura struct {
+	db.Interrogatore
+	durante func()
+}
+
+func (q rigaDuranteLaLettura) QueryRowContext(ctx context.Context, s string, a ...any) *sql.Row {
+	q.durante()
+	return q.Interrogatore.QueryRowContext(ctx, s, a...)
+}
+
+// Lo stop e il tempo massimo durante la rilettura restano tali, non una configurazione illeggibile, anche se il
+// sorvegliante non se n'è ancora accorto.
+func TestStopETempoDuranteLaRilettura(t *testing.T) {
+	c := nuovaCopiaProva(t)
+	var s *copiaRemotaSaltata
+
+	ctx, annulla := context.WithCancel(context.Background())
+	defer annulla()
+	err := c.rm.ancoraQuella(ctx, rigaDuranteLaLettura{c.d.Lettura, annulla}, CodiceRemotoConfigurazione)
+	var conCodice *ErrRemoto
+	if !errors.Is(err, context.Canceled) || errors.As(err, &s) || errors.As(err, &conCodice) {
+		t.Errorf("stop: %v", err)
+	}
+
+	ctx, annullaTempo := context.WithTimeoutCause(context.Background(), 20*time.Millisecond, errTempoMassimo)
+	defer annullaTempo()
+	err = c.rm.ancoraQuella(ctx, rigaDuranteLaLettura{c.d.Lettura, func() { <-ctx.Done() }}, CodiceRemotoConfigurazione)
+	if !errors.Is(err, ErrTempoRemoto) || errors.As(err, &s) || codice(err) != CodiceRemotoRete {
+		t.Errorf("tempo massimo: %v (%s)", err, codice(err))
 	}
 }
 
