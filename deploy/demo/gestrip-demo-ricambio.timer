@@ -1,0 +1,11 @@
+# gestrip-demo-ricambio.timer (slice 270, D-267): un controllo ogni due minuti. Ogni quanto la demo si azzera NON sta qui: sta
+# solo in demo_ricambio, in /etc/gestrip-demo/apparecchio.conf, da dove lo leggono il controllo e i testi della demo.
+[Unit]
+Description=GestRip: controllo della demo pubblica ogni due minuti
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

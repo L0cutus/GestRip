@@ -1,0 +1,34 @@
+# gestrip-demo-ricambio.service (slice 270, D-267): un giro di controllo della demo. Azzera se è passata la durata di
+# demo_ricambio o se lo spazio sta finendo, e finisce un ricambio rimasto a metà. Di solito guarda ed esce.
+[Unit]
+Description=GestRip: controllo e ricambio della demo pubblica
+RequiresMountsFor=/var/lib/gestrip-demo
+AssertPathIsMountPoint=/var/lib/gestrip-demo
+
+[Service]
+Type=oneshot
+# Nessuna riga sull'utente, come gestrip-scambio.service (D-239): gira da root per systemctl, e i file della demo li tocca un
+# figlio con l'utente gestrip-demo. Con un utente scritto qui e questi vincoli il cambio di utente non riuscirebbe.
+ExecStart=/opt/gestrip-demo/bin/demo-ricambio controllo
+# Sopra la somma dei tempi del giro più lungo: creazione, due fermate e due avvii con l'attesa della salute.
+TimeoutStartSec=20min
+# Il negozio nuovo creato qui conta in questa memoria.
+MemoryMax=512M
+MemorySwapMax=0
+CPUQuota=150%
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/gestrip-demo
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native

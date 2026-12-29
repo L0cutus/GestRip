@@ -95,6 +95,16 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestRipresaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ripresa.txt"
           grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"
+      - name: demo pubblica con systemd vero
+        # Slice 270 (D-267): posa-demo.sh, le unità di deploy/demo/ e l'area in memoria, con l'uscita verso la rete negata. Come i
+        # passi sopra: si pretende la riga del PASS, un salto è rosso. Dopo la ripresa: quella pulisce tutto quello che posa.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_DEMO: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestDemoConSystemdVero$' ./tools/demo-ricambio | tee "$RUNNER_TEMP/demo.txt"
+          grep -q '^--- PASS: TestDemoConSystemdVero ' "$RUNNER_TEMP/demo.txt"
       - name: ritiro di una versione con fsync rotto
         # Slice 249 (voce 61): un filtro seccomp fa fallire fsync in un processo figlio. Il test gira anche nel passo «test», dove
         # un salto non si vede: qui si pretende la riga del PASS, un salto è rosso.

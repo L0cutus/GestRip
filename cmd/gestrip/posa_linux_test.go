@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 )
 
 // deploy/posa.sh (slice 225a) in una radice finta (POSA_RADICE) con comandi finti: systemctl, useradd, getent e
@@ -656,15 +658,45 @@ func TestPosaRifiuta(t *testing.T) {
 	}
 }
 
-// Nessun file di deploy/ nomina l'opzione che salta il controllo del volume cifrato: in negozio non si usa mai.
-func TestDeploySenzaOpzioneDelVolume(t *testing.T) {
-	voci, err := os.ReadDir(filepath.Join("..", "..", "deploy"))
+// Nessun file di deploy/ del negozio nomina l'opzione che salta il controllo del volume cifrato, accende il modo demo o
+// conosce la demo: in negozio non si usano mai. La demo sta tutta in deploy/demo/ (slice 270, D-267), che posa.sh non guarda.
+func TestDeployDelNegozio(t *testing.T) {
+	deploy := filepath.Join("..", "..", "deploy")
+	voci, err := os.ReadDir(deploy)
 	must(t, err)
+	accende, guardati := regexp.MustCompile(`(?i)demo\s*=|gestrip-demo|deploy/demo/posa`), 0
 	for _, v := range voci {
-		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", v.Name()))
+		if v.IsDir() {
+			if v.Name() != "demo" {
+				t.Errorf("deploy/%s: una cartella che questa prova non guarda", v.Name())
+			}
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(deploy, v.Name()))
 		must(t, err)
+		guardati++
 		if strings.Contains(string(b), "senza-volume-cifrato") {
 			t.Errorf("deploy/%s nomina senza-volume-cifrato", v.Name())
+		}
+		if m := accende.FindString(string(b)); m != "" {
+			t.Errorf("deploy/%s nomina la demo: %q", v.Name(), m)
+		}
+	}
+	if guardati < 7 {
+		t.Errorf("guardati solo %d file", guardati)
+	}
+	// Quello che posa.sh scrive da sé in apparecchio.conf, letto con le regole vere.
+	r, env := nuovaRadice(t)
+	if out, err := posa(t, env, r.versione); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	c, err := apparecchio.LeggiCon(r.radice+"/etc/gestrip/apparecchio.conf", apparecchio.Regole{SoloForma: true})
+	if err != nil || c.Demo || c.DemoRicambio != 0 {
+		t.Errorf("la configurazione del negozio: %+v %v", c, err)
+	}
+	for p := range fotoDellaRadice(t, r.radice) {
+		if strings.Contains(p, "demo") {
+			t.Errorf("posa.sh ha messo %s", p)
 		}
 	}
 }

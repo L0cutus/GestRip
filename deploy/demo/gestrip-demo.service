@@ -1,0 +1,51 @@
+# gestrip-demo.service (slice 270, D-267): la demo pubblica, `gestrip serve` su un negozio finto. MAI sulla macchina di un
+# negozio: la posa (posa-demo.sh) si rifiuta. Utente, programmi, dati, configurazione e porte sono solo suoi. I vincoli sono
+# quelli di deploy/gestrip.service; qui sotto solo i motivi di quello che cambia. Tutto in deploy/demo/README.md.
+[Unit]
+Description=GestRip: demo pubblica con un negozio finto
+# L'area in memoria, a dimensione fissa: senza, la demo scriverebbe sul disco vero e non parte.
+RequiresMountsFor=/var/lib/gestrip-demo
+AssertPathIsMountPoint=/var/lib/gestrip-demo
+# Riprova per sempre: una demo caduta si rialza da sola, al più con il ricambio dopo.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=gestrip-demo
+Group=gestrip-demo
+# Dà l'area all'utente della demo a ogni avvio (appena montata è di root) ed è la sola cartella che si può scrivere.
+StateDirectory=gestrip-demo
+StateDirectoryMode=0700
+# Dopo un riavvio della macchina l'area è vuota: il negozio finto nasce qui, prima di serve.
+ExecStartPre=/opt/gestrip-demo/bin/demo-ricambio avvio
+# Senza volume cifrato: i dati sono inventati e stanno in memoria.
+ExecStart=/opt/gestrip-demo/bin/gestrip serve -db /var/lib/gestrip-demo/negozio/gestrip.db -config /etc/gestrip-demo/apparecchio.conf -interna 127.0.0.1:27111 -pubblica 127.0.0.1:27112 -senza-volume-cifrato
+Restart=on-failure
+RestartSec=10s
+TimeoutStartSec=2min
+TimeoutStopSec=30s
+# Quello che serve scrive nell'area (256 MB al più) conta nella sua memoria.
+MemoryMax=768M
+MemorySwapMax=0
+CPUQuota=150%
+TasksMax=256
+OOMPolicy=continue
+# Niente in uscita: solo loopback, dove sta chi fa il TLS davanti alla demo.
+IPAddressDeny=any
+IPAddressAllow=localhost
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

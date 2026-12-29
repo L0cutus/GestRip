@@ -1,0 +1,11 @@
+# L'area della demo (slice 270, D-267): dati in memoria con un tetto, così i visitatori non riempiono il disco del server.
+# Un negozio finto pesa circa 1 MB: ce ne stanno due anche con il primo cresciuto fino alla soglia del ricambio (100 MB).
+# systemd vuole che il file si chiami come il percorso: la posa lo installa come var-lib-gestrip\x2ddemo.mount.
+[Unit]
+Description=GestRip: area in memoria della demo pubblica
+
+[Mount]
+What=tmpfs
+Where=/var/lib/gestrip-demo
+Type=tmpfs
+Options=size=256M,mode=0755,nosuid,nodev,noexec
