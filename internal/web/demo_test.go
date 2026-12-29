@@ -520,7 +520,7 @@ func controllaPagina(t *testing.T, cosa string, r risposta) {
 	t.Helper()
 	// Le risposte d'errore senza pagina (404 e 500 dello standalone: solo una frase, senza <html>) non hanno la fascia.
 	if strings.HasPrefix(r.h.Get("Content-Type"), "text/html") && r.location == "" && strings.Contains(r.corpo, "<") {
-		if n := strings.Count(r.corpo, `<div id="demo-band" role="note" class="fascia-demo">`+testoFasciaDemo+`</div>`); n != 1 {
+		if n := strings.Count(r.corpo, `<div id="demo-band" role="note" class="fascia-demo">`+testoFasciaDemo(2*time.Hour)+`</div>`); n != 1 {
 			t.Errorf("%s: %d fasce della demo", cosa, n)
 		}
 		if !strings.Contains(r.corpo, `content="telephone=no"`) {
@@ -1292,7 +1292,7 @@ func TestDemoPrivacyESpenta(t *testing.T) {
 			t.Fatalf("demo %v: privacy %d", demo, privacy.codice)
 		}
 		if demo {
-			for _, s := range testoPrivacyDemo {
+			for _, s := range testoPrivacyDemo(2 * time.Hour) {
 				contiene(t, "privacy", privacy.corpo, "<p>"+html.EscapeString(s)+"</p>")
 			}
 			nonContiene(t, "privacy", privacy.corpo, "Bottega di Prova", "bottega@esempio.it")
@@ -1306,5 +1306,85 @@ func TestDemoPrivacyESpenta(t *testing.T) {
 		if r := dentro.vai("POST", "/settings/logo", nil, nil); strings.Contains(r.corpo, msgSpentoInDemo) {
 			t.Error("demo spenta: una rotta è chiusa dalla demo")
 		}
+	}
+}
+
+// A tetto pieno nessuna pagina, foto, documento o link sbagliato scrive nel registro delle azioni (slice 270): una lettura
+// nuova che scrive una riga fuori dall'elenco di internal/audit/visite.go cade qui. Le modifiche si scrivono sempre.
+func TestDemoTettoDelleVisite(t *testing.T) {
+	x := nuovaProvaDemo(t)
+	dip, pub := nuovoBrowser(t, x.interna), nuovoBrowser(t, x.pubblica)
+	if r := dip.prova(dipendenteDemo, pwDemo); !redirectA(r, "/") {
+		t.Fatalf("accesso: %d", r.codice)
+	}
+	x.percorsi(t, x.lottoInviato(t, dip))
+	righe := func() int { return contaSQL(t, x.d, `SELECT count(*) FROM eventi_audit`) }
+	giro := func(cosa string) (scritte int) {
+		for n, r := range x.rotte {
+			perc, get := strings.CutPrefix(r.pattern, "GET ")
+			if !get || !aperteNellaDemo[r.pattern] {
+				continue
+			}
+			if v := x.ind[r.pattern]; v != "" {
+				perc = v
+			}
+			b := dip
+			if n >= x.diPubblica {
+				b = pub
+			}
+			prima := righe()
+			b.vai("GET", strings.TrimSuffix(perc, "{$}"), nil, nil)
+			if n := righe() - prima; n > 0 {
+				scritte += n
+				if x.d.Visite != nil {
+					t.Errorf("%s: %s scrive %d righe a tetto pieno: %s", cosa, r.pattern, n,
+						x.uno(t, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`))
+				}
+			}
+		}
+		return scritte
+	}
+	if n := giro("senza tetto"); n < 20 {
+		t.Fatalf("senza tetto solo %d righe: la prova non guarda niente", n)
+	}
+	if err := audit.LimitaVisite(context.Background(), x.d, 1); err != nil {
+		t.Fatal(err)
+	}
+	giro("a tetto pieno")
+	prima := righe()
+	for _, p := range []string{"/r/sbagliato", "/w/sbagliato", "/g/9?t=x", "/lotto/sbagliato", "/artigiano/1?t=x", "/stato/9999/26?pw=x"} {
+		for range 30 { // oltre il limite della faccia pubblica: c'è anche la riga del blocco
+			pub.vai("GET", p, nil, nil)
+		}
+	}
+	dip.vai("POST", "/cerca-qr", url.Values{"codice": {"non-c-e"}}, nil)
+	if n := righe() - prima; n != 0 {
+		t.Errorf("link sbagliati e ricerche: %d righe a tetto pieno, l'ultima %s", n, x.uno(t, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`))
+	}
+	if _, err := x.b.CambiaFissata(context.Background(), 1, audit.Contesto{Attore: dipendenteDemo}); err != nil {
+		t.Fatal(err)
+	}
+	if n := righe() - prima; n != 1 {
+		t.Errorf("una modifica a tetto pieno: %d righe, voluta una", n)
+	}
+}
+
+// La durata nei testi (slice 270): una sola fonte, e senza la durata le facce della demo non si costruiscono.
+func TestDemoDurataNeiTesti(t *testing.T) {
+	for ore, vuole := range map[int]string{1: "Ogni ora", 2: "Ogni due ore", 10: "Ogni dieci ore", 11: "Ogni 11 ore", 24: "Ogni 24 ore"} {
+		d := time.Duration(ore) * time.Hour
+		contiene(t, "fascia", testoFasciaDemo(d), " "+vuole+" si cancella tutto")
+		contiene(t, "privacy", strings.Join(testoPrivacyDemo(d), "\n"), "\n"+vuole+" i dati della prova")
+	}
+	dd := dipendenzeProva(&sondaFinta{pronto: true}, slog.New(slog.DiscardHandler), &utentiFinti{attivo: true})
+	dd.Demo, dd.DemoRicambio = true, 0
+	if _, err := Interna(dd); err == nil {
+		t.Error("faccia interna della demo costruita senza la durata")
+	}
+	if _, err := Pubblica(dd); err == nil {
+		t.Error("faccia pubblica della demo costruita senza la durata")
+	}
+	if dd.Demo = false; mustInterna(t, dd) == nil {
+		t.Error("a demo spenta la durata non serve")
 	}
 }

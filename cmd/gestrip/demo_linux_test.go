@@ -120,6 +120,20 @@ func TestServeDemoAccensioneDoppia(t *testing.T) {
 	}
 }
 
+// Con «demo = si» la durata è obbligatoria: senza, serve non parte e non tocca niente (slice 270). Senza la demo la riga
+// non serve e, se c'è, non cambia niente: il serve di TestServeDemoCasoPositivo la ha.
+func TestServeDemoVuoleLaDurata(t *testing.T) {
+	p := databaseDemo(t, true, true)
+	prima := cartellaCome(t, filepath.Dir(p))
+	o := opzioniServe{SenzaVolumeCifrato: true, DB: p, Config: configurazione(t, "demo = si\n"), Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", avvisi: io.Discard}
+	if err := demoRifiutata(t, "senza durata", o); err == nil || !strings.Contains(err.Error(), "«demo_ricambio = 2h»") {
+		t.Errorf("errore %v", err)
+	}
+	if dopo := cartellaCome(t, filepath.Dir(p)); dopo != prima {
+		t.Errorf("database toccato:\n%s\n%s", prima, dopo)
+	}
+}
+
 // Un segno rimasto solo nel -wal (un processo ucciso) nell'intestazione del file non si vede: lo trova il secondo
 // controllo, a database aperto e prima delle migrazioni.
 func TestServeDemoSegnoNelWal(t *testing.T) {
@@ -295,7 +309,7 @@ func TestServeDemoCasoPositivo(t *testing.T) {
 	p := databaseDemo(t, true, false)
 	configuraTutto(t, p, canali.porta)
 	var partiti sync.Map
-	a := serveIsolatoCon(t, p, &partiti, func(o *opzioniServe) { o.Config = configurazione(t, "") })
+	a := serveIsolatoCon(t, p, &partiti, func(o *opzioniServe) { o.Config = configurazione(t, "demo = no\ndemo_ricambio = 2h\n") })
 	for fine := time.Now().Add(15 * time.Second); canali.letture.Load() == 0 || canali.invii.Load() == 0 || canali.posta.Load() == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(fine) {
 			t.Errorf("fuori dalla demo: letture %d, invii %d, SMTP %d", canali.letture.Load(), canali.invii.Load(), canali.posta.Load())
@@ -307,6 +321,9 @@ func TestServeDemoCasoPositivo(t *testing.T) {
 	}
 	if _, ok := partiti.Load("lavori automatici"); !ok {
 		t.Error("fuori dalla demo il pianificatore non parte")
+	}
+	if a.dip.DemoRicambio != 0 {
+		t.Error("la durata arriva alle pagine anche fuori dalla demo")
 	}
 	if a.dip.Demo || a.dip.Stampanti == nil || a.dip.Assistente == nil || a.dip.CopiaRemota == nil || a.dip.TornaIndietro == nil || a.dip.Aggiornamenti == nil {
 		t.Errorf("fuori dalla demo mancano dipendenze: %+v", a.dip)
@@ -334,11 +351,25 @@ func TestServeDemo(t *testing.T) {
 	}
 	p := databaseDemo(t, true, true)
 	configuraTutto(t, p, canali.porta)
+	// Le quote quasi piene: 200 sessioni aperte e una sola visita ancora da scrivere.
+	conDatabase(t, p, func(d *db.DB) {
+		u := accounts.NuoviUtenti(d, clock.Sistema{})
+		for i := range sessioniInDemo {
+			if err := u.ApriSessione(context.Background(), 1, fmt.Sprint("vecchia-", i), time.Now().Add(time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := d.Scrittura.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < ?)
+			INSERT INTO eventi_audit (attore, azione, risorsa, id_risorsa, esito, dati, creato_il)
+			SELECT 'demo', 'repair.viewed', 'repair', '1', 'ok', '{}', '2026-01-01T09:00:00.000000Z' FROM n`, visiteInDemo-1); err != nil {
+			t.Fatal(err)
+		}
+	})
 	programma := filepath.Join(t.TempDir(), "sidecar-finto")
 	if err := os.WriteFile(programma, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	conf := "demo = si\nbackup_chiavetta = /mnt/chiavetta-inventata\naggiornamenti_indirizzo = https://aggiornamenti.example.invalid\n" +
+	conf := "demo = si\ndemo_ricambio = 3h\nbackup_chiavetta = /mnt/chiavetta-inventata\naggiornamenti_indirizzo = https://aggiornamenti.example.invalid\n" +
 		"sidecar_trascrizione = " + programma + " {porta}\nsidecar_trascrizione_porta = 27311\n"
 	a := serveIsolatoCon(t, p, &partiti, func(o *opzioniServe) {
 		o.Config = configurazione(t, conf)
@@ -352,6 +383,10 @@ func TestServeDemo(t *testing.T) {
 		if c, corpo := richiesta(t, "GET", u); c != http.StatusOK || !bytes.Contains([]byte(corpo), fascia) || strings.Contains(corpo, "manutenzione") {
 			t.Errorf("%s: %d", u, c)
 		}
+	}
+	// La durata dei testi è quella della riga.
+	if _, corpo := richiesta(t, "GET", a.pubblica+"/privacy"); strings.Count(corpo, "Ogni tre ore") != 2 {
+		t.Error("fascia e privacy non dicono la durata di demo_ricambio")
 	}
 	d := a.dip
 	if !d.Demo || d.CopiaIsolata || d.Stampanti != nil || d.Assistente != nil || d.CopiaRemota != nil || d.TornaIndietro != nil || d.RitornoNotte != nil ||
@@ -389,6 +424,16 @@ func TestServeDemo(t *testing.T) {
 	if canali.letture.Load() != 0 || canali.invii.Load() != 0 || canali.posta.Load() != 0 {
 		t.Errorf("richieste ricevute: letture Telegram %d, invii %d, SMTP %d", canali.letture.Load(), canali.invii.Load(), canali.posta.Load())
 	}
+	// Le quote (slice 270): serve le accende davvero.
+	conDatabase(t, p, func(d *db.DB) {
+		var n int
+		if err := d.Lettura.QueryRow(`SELECT count(*) FROM sessioni`).Scan(&n); err != nil || n != sessioniInDemo {
+			t.Errorf("sessioni aperte %d, volute %d: %v", n, sessioniInDemo, err)
+		}
+		if err := d.Lettura.QueryRow(`SELECT count(*) FROM eventi_audit WHERE azione = 'repair.index_viewed'`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("visite scritte %d, voluta una sola, l'ultima prima del tetto: %v", n, err)
+		}
+	})
 	partiti.Range(func(k, _ any) bool { t.Errorf("partito nella demo: %v", k); return true })
 	conDatabase(t, p, func(d *db.DB) {
 		var n int

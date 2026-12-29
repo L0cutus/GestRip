@@ -37,6 +37,9 @@ type DB struct {
 	Scrittura *sql.DB
 	Lettura   *sql.DB
 	percorso  string
+	// Visite è il tetto alle righe di visita del registro delle azioni (slice 270, solo nel modo demo); nil: nessun tetto.
+	// Sta qui perché i registri aperti sullo stesso database sono molti e il conto è uno.
+	Visite *TettoVisite
 
 	chiusura    sync.Once
 	errChiusura error

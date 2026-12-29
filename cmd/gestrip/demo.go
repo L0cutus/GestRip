@@ -19,6 +19,25 @@ import (
 const avvisoDemo = "gestrip: MODO DEMO (negozio finto): email, Telegram (invio e lettura), lavori automatici, backup, copia " +
 	"remota, aggiornamenti, stampanti, assistente e sidecar spenti; scritture solo quelle permesse nella demo"
 
+// Le quote della demo (slice 270, D-267), fra un azzeramento e l'altro: chiunque può entrare e aprire pagine senza fine.
+const (
+	// sessioniInDemo sono gli accessi aperti insieme; uno in più chiude il più vecchio.
+	sessioniInDemo = 200
+	// visiteInDemo sono le righe di visita nel registro delle azioni (al più una decina di MB); oltre si scrivono solo le
+	// modifiche.
+	visiteInDemo = 20_000
+)
+
+// controllaRicambio vuole la durata con «demo = si»: la fascia e la privacy la promettono, demo-ricambio la applica.
+// Senza la demo la riga non serve, e se c'è non fa niente.
+func controllaRicambio(conf apparecchio.Configurazione) error {
+	if conf.Demo && conf.DemoRicambio == 0 {
+		return fmt.Errorf("modo demo: nel file dell'apparecchio manca ogni quanto si azzera, per esempio «%s = 2h»: non parto. "+
+			"Niente è stato toccato", apparecchio.ChiaveDemoRicambio)
+	}
+	return nil
+}
+
 // controllaDemo confronta le due metà prima di aprire il database: legge solo l'intestazione del file, e un rifiuto non
 // lo tocca. Senza la riga un file che manca o non si legge non è affare suo: lo dice db.Apri, come sempre.
 func controllaDemo(demo bool, percorso string) error {

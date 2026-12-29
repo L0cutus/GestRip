@@ -25,6 +25,8 @@ type Utenti struct {
 	d   *db.DB
 	o   clock.Orologio
 	reg *audit.Registro
+	// tettoSessioni è quante sessioni restano aperte insieme (ConTettoSessioni); 0: nessun tetto.
+	tettoSessioni int
 }
 
 // NuoviUtenti dà gli account del database d.

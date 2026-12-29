@@ -318,7 +318,7 @@ func (f *facciaWeb) fasciaDemo() string {
 	if !f.demo {
 		return ""
 	}
-	return testoFasciaDemo
+	return testoFasciaDemo(f.demoRicambio)
 }
 
 // indirizzoWaMe è buste.IndirizzoWaMe per le pagine: nel modo demo il numero non si usa mai e wa.me chiede il contatto.

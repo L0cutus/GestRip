@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 )
 
 // SegnoNegozioFinto è il PRAGMA application_id che tools/negoziofinto mette nel suo database («FINT» in ASCII, slice 267):
@@ -52,3 +53,20 @@ func LeggiSegno(ctx context.Context, q Interrogatore) (bool, error) {
 	err := q.QueryRowContext(ctx, `PRAGMA application_id`).Scan(&id)
 	return id == SegnoNegozioFinto, err
 }
+
+// TettoVisite conta le righe di visita scritte nel registro delle azioni e dice quando non se ne scrivono più (slice 270,
+// D-267). Quali righe sono visite lo sa internal/audit.
+type TettoVisite struct {
+	massimo int64
+	scritte atomic.Int64
+}
+
+// NuovoTettoVisite è un tetto di massimo righe con già righe scritte.
+func NuovoTettoVisite(massimo, già int64) *TettoVisite {
+	t := &TettoVisite{massimo: massimo}
+	t.scritte.Store(già)
+	return t
+}
+
+// Prendi conta una visita e dice se c'era ancora posto.
+func (t *TettoVisite) Prendi() bool { return t.scritte.Add(1) <= t.massimo }

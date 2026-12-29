@@ -804,6 +804,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err := controllaDemo(conf.Demo, o.DB); err != nil {
 		return err
 	}
+	if err := controllaRicambio(conf); err != nil {
+		return err
+	}
 	// Il programma dell'estrazione dai dettati che manca non ferma serve (slice 260, D-255): il sidecar resta configurato
 	// e giù, così il testo del dettato non va all'AI esterna per l'estrazione. Vale solo per il testo: l'audio del «Detta
 	// a voce» va comunque al trascrittore confermato dal titolare, se c'è (D-199, D-221).
@@ -1014,6 +1017,11 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	dip.Ripristino, dip.CopiaIsolata = backup.NuovaConferma(d, clock.Sistema{}), isolata
 	if dip.Demo = demo; demo {
 		dip.Stampanti, dip.Assistente = nil, nil
+		dip.DemoRicambio = conf.DemoRicambio
+		dip.Utenti = accounts.NuoviUtenti(d, clock.Sistema{}).ConTettoSessioni(sessioniInDemo)
+		if err := audit.LimitaVisite(ctx, d, visiteInDemo); err != nil {
+			return errors.Join(fermatoOErrore(ctx, err), li.Close(), lp.Close())
+		}
 	}
 	if isolata {
 		// Il modello remoto dell'assistente è spento (D-118 (c)); i sidecar locali restano.

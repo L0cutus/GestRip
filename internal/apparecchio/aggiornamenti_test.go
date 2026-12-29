@@ -3,6 +3,7 @@ package apparecchio
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // Canale e indirizzo degli aggiornamenti da internet (slice 213, D-223): proprietà della macchina, nel file
@@ -61,6 +62,23 @@ func TestRigaDemo(t *testing.T) {
 	for _, testo := range []string{"demo = sì\n", "demo = 1\n", "demo = \n", "demo = SI\n", "demo = si\ndemo = si\n"} {
 		if _, err := LeggiCon(scrivi(t, testo), Regole{}); err == nil {
 			t.Errorf("%q accettata", testo)
+		}
+	}
+}
+
+// La riga demo_ricambio (slice 270, D-267): ore intere da 1h a 24h; il resto è un errore. Con «demo = si» e senza la riga la
+// lettura riesce, e il rifiuto è di serve.
+func TestDemoRicambio(t *testing.T) {
+	for testo, atteso := range map[string]time.Duration{"": 0, "demo = si\n": 0, "demo_ricambio = 1h\n": time.Hour,
+		"demo = si\ndemo_ricambio = 2h\n": 2 * time.Hour, "demo = no\ndemo_ricambio = 24h\n": 24 * time.Hour} {
+		c, err := Leggi(scrivi(t, testo))
+		if err != nil || c.DemoRicambio != atteso {
+			t.Errorf("%q: %v %v", testo, c.DemoRicambio, err)
+		}
+	}
+	for _, v := range []string{"", "2", "0h", "25h", "-1h", "+2h", "02h", "2 h", "90m", "1h30m", "2H", "2h\ndemo_ricambio = 2h"} {
+		if c, err := Leggi(scrivi(t, "demo = si\ndemo_ricambio = "+v+"\n")); err == nil || c.DemoRicambio != 0 {
+			t.Errorf("%q accettata: %v", v, c.DemoRicambio)
 		}
 	}
 }

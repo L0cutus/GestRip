@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -215,6 +216,47 @@ func TestNormalizzaEmail(t *testing.T) {
 	} {
 		if got := NormalizzaEmail(in); got != atteso {
 			t.Errorf("NormalizzaEmail(%q) = %q", in, got)
+		}
+	}
+}
+
+// Il tetto delle sessioni del modo demo (slice 270, D-267): l'accesso numero 201 chiude il più vecchio e solo quello, anche se
+// l'orologio torna indietro e anche fra account diversi. Senza il tetto le sessioni restano tutte.
+func TestTettoDelleSessioni(t *testing.T) {
+	for _, tetto := range []int{200, 0} {
+		u, d := utentiProva(t)
+		o := orologio()
+		u.o = o
+		u.ConTettoSessioni(tetto)
+		vale := func(id int64, s string) bool {
+			_, ok, err := u.DiSessione(ctx, id, 0, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ok
+		}
+		apriSessione(t, u, 1, "prima")
+		for i := range 199 {
+			apriSessione(t, u, 1, fmt.Sprint("s", i))
+		}
+		if !vale(1, "prima") {
+			t.Fatalf("tetto %d: con 200 sessioni la prima è già chiusa", tetto)
+		}
+		o.Sposta(-time.Hour)
+		apriSessione(t, u, 1, "duecentouno")
+		if vale(1, "prima") != (tetto == 0) || !vale(1, "s0") || !vale(1, "duecentouno") {
+			t.Errorf("tetto %d: prima %v, seconda %v, nuova %v", tetto, vale(1, "prima"), vale(1, "s0"), vale(1, "duecentouno"))
+		}
+		var n int
+		if err := d.Lettura.QueryRow(`SELECT count(*) FROM sessioni`).Scan(&n); err != nil || tetto > 0 && n != tetto || tetto == 0 && n != 201 {
+			t.Errorf("tetto %d: %d righe %v", tetto, n, err)
+		}
+		// Un'uscita lascia il posto: l'accesso dopo non chiude nessuno.
+		if err := u.ChiudiSessione(ctx, "duecentouno"); err != nil {
+			t.Fatal(err)
+		}
+		if apriSessione(t, u, 1, "dopo"); !vale(1, "s0") || !vale(1, "dopo") {
+			t.Errorf("tetto %d: dopo un'uscita l'accesso nuovo ha chiuso una sessione", tetto)
 		}
 	}
 }

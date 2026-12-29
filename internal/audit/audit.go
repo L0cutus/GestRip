@@ -41,8 +41,11 @@ func (r *Registro) Scrivi(ctx context.Context, ex Esecutore, c Contesto, azione,
 }
 
 // ScriviConID è Scrivi che dà anche l'id della riga scritta: lo vuole chi lega qualcosa a quella riga
-// (il link di conferma dell'email porta l'id della richiesta, slice 070).
+// (il link di conferma dell'email porta l'id della richiesta, slice 070). Una visita oltre il tetto della demo dà 0.
 func (r *Registro) ScriviConID(ctx context.Context, ex Esecutore, c Contesto, azione, risorsa string, id any, esito string, dati map[string]any) (int64, error) {
+	if visite[azione] && r.d.Visite != nil && !r.d.Visite.Prendi() {
+		return 0, nil // solo nel modo demo, oltre il tetto (visite.go)
+	}
 	j := []byte("{}")
 	if len(dati) > 0 {
 		var err error

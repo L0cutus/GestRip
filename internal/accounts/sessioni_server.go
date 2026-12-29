@@ -42,7 +42,21 @@ func (u *Utenti) ApriSessione(ctx context.Context, id int64, sessione string, sc
 		improntaSessione(sessione), id, scade.UTC().Format(db.FormatoIstante), ora); err != nil {
 		return err
 	}
+	if u.tettoSessioni > 0 {
+		// rowid è l'ordine degli accessi (il nuovo ha sempre il più alto), anche se l'orologio torna indietro.
+		if _, err = tx.ExecContext(ctx, `DELETE FROM sessioni WHERE rowid IN (SELECT rowid FROM sessioni ORDER BY rowid DESC LIMIT -1 OFFSET ?)`,
+			u.tettoSessioni); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// ConTettoSessioni limita le sessioni aperte insieme, di tutti gli account: oltre n un accesso nuovo chiude la più vecchia
+// (slice 270, D-267). Solo per il modo demo, dove tutti usano lo stesso account; va chiamata prima di aprire le facce.
+func (u *Utenti) ConTettoSessioni(n int) *Utenti {
+	u.tettoSessioni = n
+	return u
 }
 
 // ChiudiSessione cancella la riga della sessione (ACC-03, «Esci»); una sessione che non c'è più non è un errore.

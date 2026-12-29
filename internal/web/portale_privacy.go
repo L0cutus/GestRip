@@ -180,7 +180,7 @@ func fraseContatti(p buste.ProfiloNegozio) string {
 // privacy è GET /privacy (show/2).
 func (f *facciaWeb) privacy(w http.ResponseWriter, r *http.Request) {
 	if f.demo {
-		f.mostraPubblica(w, r, "privacy_demo", http.StatusOK, datiPrivacyDemo{Paragrafi: testoPrivacyDemo})
+		f.mostraPubblica(w, r, "privacy_demo", http.StatusOK, datiPrivacyDemo{Paragrafi: testoPrivacyDemo(f.demoRicambio)})
 		return
 	}
 	p, err := f.buste.LeggiProfiloNegozio(r.Context())

@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/modelli"
 	"github.com/L0cutus/gestrip/internal/sidecar"
@@ -43,6 +44,8 @@ const (
 	chiaveIndirizzoAggiornamenti = "aggiornamenti_indirizzo"
 	// ChiaveDemo accende il modo demo, insieme al segno del negozio finto nel database (slice 268, D-263).
 	ChiaveDemo = "demo"
+	// ChiaveDemoRicambio è ogni quanto la demo si azzera (slice 270, D-267): obbligatoria con «demo = si».
+	ChiaveDemoRicambio = "demo_ricambio"
 )
 
 // Famiglie dei sidecar dell'IA (PIANO §1.8, slice 111). L'estrazione ha la ricetta fissa (slice 203, D-206): il nome
@@ -138,6 +141,12 @@ type Configurazione struct {
 	//
 	//	demo = si
 	Demo bool
+	// DemoRicambio è la riga demo_ricambio (slice 270, D-267), 0 se manca: l'unica fonte della durata fra un azzeramento
+	// e l'altro. La leggono lo strumento demo-ricambio, che azzera, e i testi della demo, che lo promettono. La lettura
+	// non la pretende con Demo: lo fa serve, che così resta nel modo demo anche per il rifiuto.
+	//
+	//	demo_ricambio = 2h
+	DemoRicambio time.Duration
 }
 
 // Canale è il canale degli aggiornamenti della macchina: quello della riga aggiornamenti_canale, stabile se manca.
@@ -242,6 +251,13 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 				return Configurazione{}, fmt.Errorf("%s, riga %d: %s vuole «si» o «no» (senza accento), non %q", percorso, n, k, v)
 			}
 			c.Demo = v == "si"
+		case ChiaveDemoRicambio:
+			ore, ok := strings.CutSuffix(v, "h")
+			o, err := strconv.Atoi(ore)
+			if !ok || err != nil || o < 1 || o > 24 || strconv.Itoa(o) != ore {
+				return Configurazione{}, fmt.Errorf("%s, riga %d: %s vuole ore intere da 1h a 24h, non %q", percorso, n, k, v)
+			}
+			c.DemoRicambio = time.Duration(o) * time.Hour
 		default:
 			f, campo, ok := chiaveSidecar(k)
 			if !ok {

@@ -156,7 +156,8 @@ func dipendenzeProva(s Sonda, l *slog.Logger, u Utenti) Dipendenze {
 	return Dipendenze{Sonda: s, Registro: l, Utenti: u, Orologio: o, Limiti: ratelimit.Nuovo(o), Audit: &registroFinto{}, Recupero: recuperoFinto{}, Inviti: invitiFinti{}, PrimoTitolare: primoFinto{}, Consultazione: consultazioneFinta{}, Buste: busteFinte{}, Vendite: venditeFinte{}, Emergenza: emergenzaFinta{},
 		ChiaveSessione: []byte("sottochiave-sessione-di-prova-lunga-32-byte"),
 		ChiaveCSRF:     []byte("sottochiave-csrf-di-prova-lunga-almeno-32-b"),
-		ChiaveGalleria: []byte("sottochiave-galleria-di-prova-lunga-32-byte")}
+		ChiaveGalleria: []byte("sottochiave-galleria-di-prova-lunga-32-byte"),
+		DemoRicambio:   2 * time.Hour} // conta solo con Demo
 }
 
 func internaProva(s Sonda, l *slog.Logger) http.Handler {

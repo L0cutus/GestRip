@@ -124,6 +124,8 @@ type Dipendenze struct {
 	// Demo è il modo demo (slice 268, D-263, demo.go): la fascia su ogni pagina, le sole scritture di scrittureInDemo, i
 	// link WhatsApp senza numero, nessun link tel:, il freno degli accessi che non chiude fuori il dipendente comune.
 	Demo bool
+	// DemoRicambio è ogni quanto la demo si azzera, per i suoi testi (slice 270); obbligatoria con Demo.
+	DemoRicambio time.Duration
 }
 
 // facciaWeb tiene quello che serve alle rotte di una faccia.
@@ -180,6 +182,7 @@ type facciaWeb struct {
 	copiaIsolata  bool                   // serve partito su una copia isolata (ripristino.go)
 	ripristino    RipristinoDelNegozio   // la conferma del ripristino, nil se non c'è (ripristino.go)
 	demo          bool                   // il modo demo (demo.go)
+	demoRicambio  time.Duration          // ogni quanto la demo si azzera, per i testi (demo_testi.go)
 	interna       bool                   // la faccia interna: la pagina del rifiuto della demo ha il link alla lista
 	sottoIlFreno  *codaVerifiche         // le password verificate insieme nella demo, sotto il freno (demo.go)
 	oltreIlFreno  *codaVerifiche         // e oltre il freno (passaIlFreno)
@@ -198,6 +201,9 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 	if d.Audit == nil {
 		return nil, errors.New("web: manca il registro delle azioni")
 	}
+	if d.Demo && d.DemoRicambio <= 0 {
+		return nil, errors.New("web: modo demo senza la durata fra un azzeramento e l'altro")
+	}
 	registro := d.Registro
 	if registro == nil {
 		registro = slog.New(slog.DiscardHandler)
@@ -214,7 +220,7 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 		audit: d.Audit, recupero: d.Recupero, inviti: d.Inviti, primo: d.PrimoTitolare, interno: d.IndirizzoInterno, config: d.Configurazione, consultazione: d.Consultazione, buste: d.Buste, vendite: d.Vendite, emergenza: d.Emergenza, pubblico: d.IndirizzoPubblico, caricamenti: d.Caricamenti, tempoPezzo: tempoPezzo, clip: &clipInCorso{}, tempoCoda: tempoPezzoCoda, esiti: nuovoDepositoEsiti(d.Orologio), linkVendite: nuovoDepositoEsiti(d.Orologio), catture: nuovoDepositoCatture(d.Orologio), segni: nuovoDepositoSegni(d.Orologio), notifiche: nuovoDepositoNotifiche(d.Orologio), reinvii: nuovoDepositoReinvii(d.Orologio), galleria: gettoneGalleria{chiave: d.ChiaveGalleria}, legame: legameBusta{chiave: db.SottoChiave(d.ChiaveCSRF, "legame-busta-emergenza")}, registro: registro, aggiornamento: d.Aggiornamento, messiDaParte: d.MessiDaParte, tornaIndietro: d.TornaIndietro, aggiornamenti: d.Aggiornamenti, prenotazione: d.Prenotazione, ritorno: d.RitornoNotte,
 		stampanti: d.Stampanti, inCorso: nuoveStampeInCorso(), uscita: d.Uscita, assistente: d.Assistente, estrazione: d.EstrazioneLocale, sottofondo: sottofondo, lavori: d.Lavori, backup: d.Backup, allarme: &cacheAllarme{}, remoto: d.CopiaRemota,
 		copiaIsolata: d.CopiaIsolata, ripristino: d.Ripristino, postiRipiego: make(chan struct{}, postiLavoriRipiego),
-		demo: d.Demo, interna: nome == "interna",
+		demo: d.Demo, demoRicambio: d.DemoRicambio, interna: nome == "interna",
 		sottoIlFreno: nuovaCodaVerifiche(postiSottoIlFreno), oltreIlFreno: nuovaCodaVerifiche(postiOltreIlFreno)}, nil
 }
 
