@@ -85,13 +85,13 @@ func (a area) controlla() error {
 	if !filepath.IsAbs(a.base) || filepath.Clean(a.base) != a.base {
 		return fmt.Errorf("%q: serve un percorso assoluto e pulito", a.base)
 	}
+	if dentro(a.base, scambio.CartellaDati) || dentro(scambio.CartellaDati, a.base) {
+		return fmt.Errorf("%s è la cartella del negozio, o la contiene: non tocco niente", a.base)
+	}
 	if vera, err := filepath.EvalSymlinks(a.base); err != nil {
 		return err
 	} else if vera != a.base {
 		return fmt.Errorf("%s passa da un collegamento: non tocco niente", a.base)
-	}
-	if dentro(a.base, scambio.CartellaDati) || dentro(scambio.CartellaDati, a.base) {
-		return fmt.Errorf("%s è la cartella del negozio, o la contiene: non tocco niente", a.base)
 	}
 	for _, n := range []string{inUso, nuovo, daButtare} {
 		if fi, err := os.Lstat(a.in(n)); err == nil && !fi.IsDir() {

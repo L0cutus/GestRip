@@ -1,0 +1,58 @@
+# deploy/demo/: la demo pubblica
+
+Un GestRip con un negozio finto, aperto a chiunque, che si azzera da solo (D-263, D-267). **Mai sulla macchina di un
+negozio:** `posa-demo.sh` si rifiuta, e `deploy/posa.sh` non conosce questi file.
+
+| File | Che cosa fa |
+|---|---|
+| `posa-demo.sh` | crea utente, cartelle e configurazione, copia i programmi e le unità; accende solo con `--avvia` |
+| `gestrip-demo.service` | `gestrip serve` sul negozio finto, su `127.0.0.1:27111` (interna) e `27112` (pubblica) |
+| `gestrip-demo-ricambio.timer` e `.service` | ogni due minuti `demo-ricambio controllo` |
+| `gestrip-demo-area.mount` | l'area in memoria da 256 MB su `/var/lib/gestrip-demo` (installata come `var-lib-gestrip\x2ddemo.mount`) |
+
+## Posa
+
+```sh
+CGO_ENABLED=0 go build -tags nodynamic -o programmi/ ./cmd/gestrip ./tools/negoziofinto ./tools/demo-ricambio
+sudo deploy/demo/posa-demo.sh programmi             # posa, non accende
+sudo install -o gestrip-demo -g gestrip-demo -m 0400 /dev/stdin /etc/gestrip-demo/password
+sudo deploy/demo/posa-demo.sh --avvia programmi
+```
+
+La password (almeno 12 caratteri, una riga) è quella che si dà ai visitatori con `demo@example.invalid`: sta solo in quel
+file, leggibile solo dalla demo, e resta la stessa a ogni ricambio. La posa si rilancia con i programmi nuovi per aggiornarli.
+
+Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è in questi file.
+
+## Uso
+
+- **Azzerare adesso:** `sudo /opt/gestrip-demo/bin/demo-ricambio subito`. Accende la demo anche se era ferma.
+- **Cambiare la durata:** `demo_ricambio` in `/etc/gestrip-demo/apparecchio.conf` (ore intere, da `1h` a `24h`), poi `subito`. È
+  l'unico posto: da lì la leggono il ricambio, la fascia e la `/privacy`.
+- **Cambiare la password:** riscrivere il file, poi `subito`.
+- **Spegnere:** `sudo systemctl disable --now gestrip-demo-ricambio.timer gestrip-demo.service`. Il controllo non riaccende una
+  demo fermata a mano, salvo che un ricambio fosse a metà: per questo si ferma anche il timer.
+- **Vedere che cosa è successo:** `journalctl -u gestrip-demo -u gestrip-demo-ricambio`.
+
+## Come funziona il ricambio
+
+In `/var/lib/gestrip-demo` ci sono `negozio/` (in uso), `nuovo/` (in preparazione) e `butta/` (da cancellare). Si crea e si
+controlla `nuovo/` con la demo accesa, si ferma, si scambiano le due cartelle con una sola chiamata, si riavvia, si aspetta
+`/healthz` e si cancella il vecchio. Se la creazione non riesce la demo non si ferma. Se il nuovo non risponde entro un minuto
+si rimette il vecchio. Se il nuovo non ci sta, si toglie prima il vecchio e il nuovo nasce all'avvio.
+
+Si azzera quando è passata la durata, quando restano meno di 64 MB liberi o quando il database supera i 100 MB; fra due
+tentativi automatici passano almeno cinque minuti. Un ricambio interrotto lascia `in-corso`, e il controllo dopo lo finisce.
+
+Il comando gira da root solo per `systemctl`: i file della demo li tocca un figlio con l'utente `gestrip-demo`, e i passi si
+rifiutano da root. Ogni passo si rifiuta se la cartella è quella del negozio, se passa da un collegamento o se contiene un
+database senza il segno del negozio finto.
+
+## Perché queste righe
+
+- **In memoria:** un visitatore non riempie il disco del server, e dopo un riavvio la demo rinasce (`ExecStartPre`). Senza il
+  montaggio non parte (`AssertPathIsMountPoint`). Quello che ci si scrive conta nel `MemoryMax` di chi lo scrive.
+- **`-senza-volume-cifrato`:** i dati sono inventati. Solo qui: una prova controlla che il negozio non lo usi.
+- **`IPAddressDeny=any` con `localhost`:** niente connessioni in uscita. Un risolutore DNS che ascolta su loopback si
+  raggiunge ancora.
+- **Nessun `User=` nel ricambio:** D-239, come `gestrip-scambio.service`.

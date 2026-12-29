@@ -400,7 +400,7 @@ func TestServeDemo(t *testing.T) {
 		t.Errorf("banner dei backup nella demo: %+v %v", st.Allarme(), err)
 	}
 	tit := dentroDemo(t, a.interna, "direzione@example.invalid")
-	for _, perc := range []string{"/", "/settings/promemoria", "/settings/backup", "/settings/backup/ripristino", "/settings/providers", "/settings/aggiornamenti",
+	for _, perc := range []string{"/", "/", "/", "/settings/promemoria", "/settings/backup", "/settings/backup/ripristino", "/settings/providers", "/settings/aggiornamenti",
 		"/settings/aggiornamenti/torna-indietro", "/settings/stampanti"} {
 		if c, corpo := tit("GET", perc, nil); c != http.StatusOK || !strings.Contains(corpo, string(fascia)) {
 			t.Errorf("titolare %s: %d", perc, c)

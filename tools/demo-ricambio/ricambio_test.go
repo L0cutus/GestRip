@@ -109,6 +109,11 @@ func apriBanco(dir string) *banco {
 	b.r = ricambio{
 		attesa: 300 * time.Millisecond, registro: b.log,
 		passo: func(ctx context.Context, nome string) (string, error) {
+			if nome == "scambia" || nome == "svuota" {
+				if _, err := os.Stat(attiva); err == nil {
+					return "", errors.New("cartelle cambiate sotto una demo accesa")
+				}
+			}
 			var out bytes.Buffer
 			err := b.a.passo(ctx, nome, &out)
 			return out.String(), err
@@ -283,20 +288,28 @@ func TestCreazioneFallita(t *testing.T) {
 		t.Errorf("systemctl %v: la demo non si doveva toccare", args)
 		return vero(ctx, args...)
 	}
+	b.r.registro = io.Discard
 	if err := b.r.ricambia(ctx, "prova"); err == nil || !strings.Contains(err.Error(), "resta su quello di prima") {
 		t.Errorf("errore %v", err)
 	}
 	if b.numero(t) != "1" || b.voci(t) != inUso || !b.attiva() {
 		t.Errorf("negozio %s, voci %q, attiva %v", b.numero(t), b.voci(t), b.attiva())
 	}
-	// Un negozio creato guasto o senza segno non arriva mai in uso.
-	b.r.systemctl = vero
+	// Un negozio creato guasto (l'intestazione è buona, il resto no) o senza segno: la demo non si ferma lo stesso.
 	must(t, os.Remove(filepath.Join(b.dir, "crea-rotto")))
-	must(t, os.Remove(filepath.Join(b.dir, "modello.db")))
-	databaseDiProva(t, filepath.Join(b.dir, "modello.db"), false)
 	b.metti(t, "libero", strconv.Itoa(200*mega))
-	if err := b.r.ricambia(ctx, "prova"); err == nil || b.numero(t) != "1" || !b.attiva() {
-		t.Errorf("negozio senza segno in uso: %v", err)
+	modello := filepath.Join(b.dir, "modello.db")
+	buono, err := os.ReadFile(modello)
+	must(t, err)
+	must(t, os.WriteFile(modello, append(buono[:4096:4096], bytes.Repeat([]byte{0xff}, len(buono)-4096)...), 0o600))
+	for _, caso := range []string{"guasto", "senza segno"} {
+		if caso == "senza segno" {
+			must(t, os.Remove(modello))
+			databaseDiProva(t, modello, false)
+		}
+		if err := b.r.ricambia(ctx, "prova"); err == nil || b.numero(t) != "1" || b.voci(t) != inUso || !b.attiva() {
+			t.Errorf("negozio %s: %v", caso, err)
+		}
 	}
 }
 
@@ -339,6 +352,33 @@ func TestNuovoCheNonRisponde(t *testing.T) {
 	}
 	if _, err := os.Stat(b.a.in(inUso, "scritto-dai-visitatori")); err != nil || b.numero(t) != "1" || b.voci(t) != inUso || !b.attiva() {
 		t.Errorf("negozio %s, voci %q, attiva %v, %v", b.numero(t), b.voci(t), b.attiva(), err)
+	}
+}
+
+// Una cancellazione comincia sempre cambiando nome alla cartella, ancora piena: interrotta a metà, non lascia mai un database
+// buono senza le sue foto dove intero lo prenderebbe per un negozio.
+func TestSiCancellaSoloDaButta(t *testing.T) {
+	b := nuovoBanco(t)
+	visto := false
+	b.a.punto = func(p string) {
+		if p == "da buttare" && !visto {
+			visto = true
+			_, dove := os.Lstat(b.a.in(inUso))
+			_, foto := os.Lstat(b.a.in(daButtare, "media", "foto"))
+			if !errors.Is(dove, fs.ErrNotExist) || foto != nil {
+				t.Errorf("in uso %v, foto da buttare %v", dove, foto)
+			}
+		}
+	}
+	if err := b.a.svuota(); err != nil || !visto || b.voci(t) != "" {
+		t.Errorf("%v, visto %v, voci %q", err, visto, b.voci(t))
+	}
+	if err := b.a.scambia(); err == nil {
+		t.Error("scambio senza un negozio pronto")
+	}
+	must(t, os.Mkdir(b.a.in(nuovo), 0o700))
+	if err := b.a.scambia(); err == nil || b.voci(t) != nuovo {
+		t.Errorf("messa in uso una cartella vuota: %v", err)
 	}
 }
 
@@ -401,9 +441,14 @@ func TestRifiuti(t *testing.T) {
 		}
 	}
 	// Il percorso si guarda prima di tutto, anche se la cartella esiste.
-	for _, base := range []string{scambio.CartellaDati, scambio.CartellaDati + "/demo", "/var/lib", "/", "", "demo", "/tmp/", "/tmp/../tmp"} {
-		if err := (area{base: base}).controlla(); err == nil {
-			t.Errorf("%q accettata", base)
+	b := nuovoBanco(t)
+	giro := filepath.Join(t.TempDir(), "giro")
+	must(t, os.Symlink(b.dir, giro))
+	for base, vuole := range map[string]string{scambio.CartellaDati: "del negozio", scambio.CartellaDati + "/demo": "del negozio",
+		"/var/lib": "del negozio", "/": "del negozio", "": "assoluto", "demo": "assoluto", b.a.base + "/": "assoluto",
+		filepath.Join(giro, "demo"): "passa da un collegamento"} {
+		if err := (area{base: base}).controlla(); err == nil || !strings.Contains(err.Error(), vuole) {
+			t.Errorf("%q: %v", base, err)
 		}
 	}
 	for p, vuole := range map[string]bool{"/var/lib/gestrip": true, "/var/lib/gestrip/x": true, "/var/lib/gestrip-demo": false, "/var/lib": false, "/": false} {
@@ -424,12 +469,13 @@ func veroIn(t *testing.T, dir string) {
 
 func TestComando(t *testing.T) {
 	for _, c := range []struct {
-		args string
-		uid  int
-	}{{"", 0}, {"altro", 0}, {"controllo x", 0}, {"passo", 1000}, {"avvio /var/lib/gestrip", 1000}, {"controllo", 1000}, {"subito", 1000},
-		{"avvio", 0}, {"passo svuota", 0}} {
-		if err := comando(context.Background(), strings.Fields(c.args), c.uid, io.Discard); err == nil {
-			t.Errorf("%q con uid %d accettato", c.args, c.uid)
+		args  string
+		uid   int
+		vuole string
+	}{{"", 0, "uso:"}, {"altro", 0, "uso:"}, {"controllo x", 0, "uso:"}, {"passo", 1000, "uso:"}, {"avvio /var/lib/gestrip", 1000, "uso:"},
+		{"controllo", 1000, "da root"}, {"subito", 1000, "da root"}, {"avvio", 0, "mai root"}, {"passo svuota", 0, "mai root"}} {
+		if err := comando(context.Background(), strings.Fields(c.args), c.uid, io.Discard); err == nil || !strings.Contains(err.Error(), c.vuole) {
+			t.Errorf("%q con uid %d: %v", c.args, c.uid, err)
 		}
 	}
 }

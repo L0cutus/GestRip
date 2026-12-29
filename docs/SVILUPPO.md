@@ -1921,6 +1921,12 @@ Via del coordinatore del 17/11, tutto approvato:
   solo con `indirizzoWaMe`/`senzaNumero`. Oltre il freno degli accessi passa solo la password giusta del dipendente; le verifiche
   insieme sono al più quattro (due sotto il freno, due oltre) con dieci richieste in attesa per coda, poi 429. Un accesso annullato rende i posti.
   I testi sono in `demo_testi.go`, il foglio della fascia in `demo.css` (a parte: `app.css` e il suo indirizzo non cambiano).
+- **D-267 (slice 270, 29/12/2026).** La demo sul server. Con `demo = si` è obbligatoria `demo_ricambio` (ore intere, 1h-24h), unica fonte della durata: la
+  leggono i testi e `tools/demo-ricambio`; il timer scatta ogni due minuti e non la contiene. Solo in demo: 200 sessioni aperte al più
+  (`ConTettoSessioni`) e 20.000 righe di visita nel registro delle azioni (`audit.LimitaVisite`); le modifiche si scrivono sempre. **Una lettura nuova che scrive una
+  riga d'audit va aggiunta a `internal/audit/visite.go`**, se no `TestDemoTettoDelleVisite` cade. Il ricambio cancella, crea e rinomina solo `negozio/`, `nuovo/` e
+  `butta/` dentro `/var/lib/gestrip-demo`, mai da root, e si rifiuta davanti a un database senza il segno. A disco pieno si toglie prima il vecchio. File in
+  `deploy/demo/`, mai sulla macchina di un negozio; prova con systemd in CI (`GESTRIP_PROVA_DEMO=1`).
 - **D-261 (slice 265, 28/12/2026).** Prenotare e annullare per la notte, aggiornamento o ritorno: se il cambio del file o il commit dell'audit non
   riesce si rimettono i byte di prima; se non riesce neanche quello, o il suo fsync, la pagina dice che lo stato non è sicuro e va riletta. L'ora si
   legge una volta, con il lucchetto dei download e quello di scrittura del database in mano, e vale per il file, l'audit e la conferma. Se alla
@@ -6562,6 +6568,7 @@ dal database e dal backup (`internal/apparecchio`). Righe `chiave = valore`, com
   # aggiornamenti_indirizzo = https://server-degli-aggiornamenti.example/gestrip
   ```
 - `demo = si|no`: il modo demo, solo con il database del negozio finto (slice 268, D-263). Sul PC del negozio la riga non c'è.
+- `demo_ricambio = 2h`: ogni quanto la demo si azzera, obbligatoria con `demo = si` (slice 270, D-267).
 - `sidecar_estrazione_modello`, `sidecar_estrazione_programma`, `sidecar_estrazione_porta`, `sidecar_estrazione_salute`
   e `modelli_cartella` (la ricetta fissa dell'estrazione, slice 203), `sidecar_trascrizione`, `sidecar_trascrizione_porta`,
   `sidecar_trascrizione_salute` (riga libera, slice 111): i sidecar dell'IA che `serve` avvia (sezioni «Sidecar
