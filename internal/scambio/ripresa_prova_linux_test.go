@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -750,10 +751,7 @@ func TestProvaRipresaSegnale(t *testing.T) {
 				if !giornale.AggiornamentoInCorso(n.a.cartellaDati) {
 					t.Error("segnale a lucchetti non tenuti")
 				}
-				if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-					t.Error(err)
-				}
-				time.Sleep(50 * time.Millisecond)
+				segnala(t)
 			}
 			n.a.registra = func(f string, s aggiorna.Scambio) error { err := registra(f, s); manda(s.Esito); return err }
 			n.a.rinominaIn = func(d int, da string, e int, a string) error {
@@ -822,15 +820,31 @@ func TestProvaGiàAlLavoroInterrotta(t *testing.T) {
 	}
 }
 
+// segnala manda SIGTERM a questo processo e aspetta che sia arrivato: il runtime lo dà a tutti i canali nello stesso giro. Il margine in più è
+// per la goroutine dell'aiutante che lo legge.
+func segnala(t *testing.T) {
+	t.Helper()
+	arrivato := make(chan os.Signal, 1)
+	signal.Notify(arrivato, syscall.SIGTERM)
+	defer signal.Stop(arrivato)
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Error(err)
+		return
+	}
+	select {
+	case <-arrivato:
+		time.Sleep(200 * time.Millisecond)
+	case <-time.After(10 * time.Second):
+		t.Error("il segnale non è arrivato")
+	}
+}
+
 // Un segnale durante i controlli sotto i lucchetti: niente è cominciato. La nuova non si riprova, si riaccende solo la pagina di blocco.
 func TestProvaSegnalePrimaDellAvvio(t *testing.T) {
 	for _, inMovimento := range []bool{false, true} {
 		n := inProva(t, inMovimento)
 		n.sottoLucchetti = func() {
-			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-				t.Error(err)
-			}
-			time.Sleep(50 * time.Millisecond)
+			segnala(t)
 		}
 		if e, err := n.riprendi(); e != "" || !errors.Is(err, context.Canceled) || n.acceso || n.avvii != 1 || n.eventi[len(n.eventi)-1] != "avvia" {
 			t.Fatalf("movimento %v: %q %v, avvii %d: %v", inMovimento, e, err, n.avvii, n.eventi)
@@ -857,10 +871,7 @@ func TestProvaSegnaleMentreSiScrive(t *testing.T) {
 	n.sottoLucchetti = func() {
 		n.a.adesso = func() time.Time {
 			n.a.adesso = adesso
-			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-				t.Error(err)
-			}
-			time.Sleep(50 * time.Millisecond)
+			segnala(t)
 			return adesso()
 		}
 	}
