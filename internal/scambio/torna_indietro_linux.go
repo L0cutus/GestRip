@@ -186,21 +186,23 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 	s, presente, err := a.leggiStatoConCalma()
 	if err != nil {
 		// Slice 269 (voce 56): un «fallito» scritto senza aver letto lo stato potrebbe coprire un «rientrato».
-		return rifiutoDopoIlRientro("lo stato dell'aiutante non si legge (" + err.Error() + "): non scrivo niente")
+		return rifiutoDopoIlRientro("lo stato dell'aiutante non si legge: non scrivo niente. " +
+			StatoNonLetto(a.fileStato, err).Error())
 	}
 	u0 := s.UltimoScambio
 	if presente && u0.Riferimento == ric.Riferimento && u0.Esito == aggiorna.EsitoDatiInMovimento {
 		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano (DatiInMovimento).
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
-			"spostava i dati («" + u0.Esito + "», id " + u0.Id + "): non si sa quale database è al suo posto, i dati messi da parte sono, in tutto o " +
-			"in parte, in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
+			"spostava i dati («" + u0.Esito + "», id " + u0.Id + "): non si sa quale database è al suo posto. I dati possono anche non " +
+			"essere stati ancora spostati; quelli messi da parte sono, in tutto o in parte, in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
 	}
 	if presente && u0.Riferimento == ric.Riferimento &&
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo
 		// in scambio-prima) e la versione di prima non ha risposto: niente secondo tentativo.
 		if u0.Esito == aggiorna.EsitoRientroInCorso {
-			// Scritto prima di rimettere i dati: se il giro si è fermato lì, non si sa quale database è al suo posto.
+			// Dalla 274 si scrive con i dati e current già rimessi, ma le versioni di prima lo scrivevano prima di spostarli, e
+			// uno stato loro può essere ancora qui: non si sa quale database è al suo posto.
 			return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
 				"rimetteva la versione attuale («" + u0.Esito + "»): non si sa quale database è al suo posto, i dati messi da parte " +
 				"erano in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")

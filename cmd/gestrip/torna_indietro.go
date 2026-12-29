@@ -381,15 +381,15 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 	}
 	s, presente, err := aggiorna.LeggiStato(a.fileStato)
 	if err != nil {
-		return aggiornamentoFatto{}, rifiutoDi(err, fmt.Errorf("non riesco a leggere il file di stato dell'aiutante: %w. "+
-			"Non ho toccato niente", err))
+		return aggiornamentoFatto{}, rifiutoDi(err, fmt.Errorf("niente torna-indietro: %w. Non ho toccato niente",
+			scambio.StatoNonLetto(a.fileStato, err)))
 	}
 	u := s.UltimoScambio
 	if presente && u.Riferimento == r.Id && u.Esito == aggiorna.EsitoDatiInMovimento {
 		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano, come nell'aiutante.
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre spostava i dati "+
-			"(«%s»): non si sa quale database è al suo posto, i dati messi da parte sono, in tutto o in parte, in %s. Il "+
-			"torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.DatiNuovi))}
+			"(«%s»): non si sa quale database è al suo posto. I dati possono anche non essere stati ancora spostati; quelli "+
+			"messi da parte sono, in tutto o in parte, in %s. Il torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.DatiNuovi))}
 	}
 	if err := scambio.DatiInMovimento(dati, u); err != nil {
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("niente torna-indietro: %w. Non ho toccato niente", err)}
@@ -397,7 +397,8 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 	if presente && u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoRientrato || u.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più e la versione di prima non ha risposto.
 		if u.Esito == aggiorna.EsitoRientroInCorso {
-			// Scritto prima di rimettere i dati: fermo lì, non si sa quale database è al suo posto (slice 254).
+			// Una versione di prima della 274 lo scriveva prima di rimettere i dati: fermo lì, non si sa quale database è al suo
+			// posto (slice 254).
 			return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre rimetteva la "+
 				"versione attuale («%s»: la versione %s non rispondeva): non si sa quale database è al suo posto, i dati messi da "+
 				"parte erano in %s. Il torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r),

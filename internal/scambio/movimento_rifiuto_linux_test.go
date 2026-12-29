@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -23,7 +24,10 @@ import (
 // Dopo un «dati-in-movimento» rimasto nello stato non si fa niente di nuovo finché il tecnico non ha risolto a mano proprio
 // quell'operazione (slice 274, D-271).
 
-const idFermo = "77777777777777777777777777777777"
+const (
+	idFermo              = "77777777777777777777777777777777"
+	aggiornamentoInCorso = "risolta, poi un aggiornamento in corso"
+)
 
 // giornaleDi è un giornale vero in una cartella dei dati; ogni passo è un'ora dopo quello di prima.
 type giornaleDi struct {
@@ -52,6 +56,28 @@ func (g *giornaleDi) interrotta(id string) {
 	})
 }
 
+// inCorso è un aggiornamento che un comando vivo sta aspettando: i due lucchetti restano presi fino alla fine della prova.
+func (g *giornaleDi) inCorso(id string) {
+	g.t.Helper()
+	g.ora = g.ora.Add(time.Hour)
+	l, err := giornale.Prendi(g.dati)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	la, err := giornale.PrendiAggiornamento(g.dati)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	g.t.Cleanup(func() { _, _ = la.Rilascia(), l.Rilascia() })
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(g.ora), giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", id, []string{"backup", "avvio"})
+	if err == nil {
+		err = op.Passo(2)
+	}
+	if err != nil {
+		g.t.Fatal(err)
+	}
+}
+
 func (g *giornaleDi) riuscita(id string) {
 	g.t.Helper()
 	g.con(func(l *giornale.Lucchetto, o clock.Orologio) error {
@@ -74,33 +100,41 @@ func (g *giornaleDi) risolvi() (storico string) {
 }
 
 // storie sono i modi in cui il giornale può essere dopo un «dati-in-movimento» di idFermo. rifiuto: le parole che il rifiuto
-// deve dire, nil se si può andare avanti.
+// deve dire, nil se si può andare avanti. senzaTraccia: di idFermo non si sa niente, e il rifiuto dice che cosa copiare dopo un
+// ripristino in una cartella nuova.
 var storie = []struct {
 	nome    string
 	fai     func(g *giornaleDi)
 	rifiuto []string
+
+	senzaTraccia bool
 }{
-	{"interrotta, non risolta", func(g *giornaleDi) { g.interrotta(idFermo) }, []string{giornale.NomeGiornale}},
-	{"nessun giornale", func(*giornaleDi) {}, []string{giornale.NomeGiornale}},
-	{"risolta", func(g *giornaleDi) { g.interrotta(idFermo); g.risolvi() }, nil},
+	{"interrotta, non risolta", func(g *giornaleDi) { g.interrotta(idFermo) }, []string{giornale.NomeGiornale}, false},
+	{"nessun giornale", func(*giornaleDi) {}, []string{giornale.NomeGiornale}, true},
+	{"risolta", func(g *giornaleDi) { g.interrotta(idFermo); g.risolvi() }, nil, false},
 	{"risolta, poi un import e altre operazioni", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		g.risolvi()
 		g.riuscita(strings.Repeat("5", 32))
 		g.riuscita(strings.Repeat("6", 32))
-	}, nil},
+	}, nil, false},
 	{"risolta, poi risolta un'altra", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		g.risolvi()
 		g.interrotta(strings.Repeat("5", 32))
 		g.risolvi()
-	}, nil},
-	{"risolta, poi un aggiornamento in corso", func(g *giornaleDi) {
+	}, nil, false},
+	{"risolta, poi un torna-indietro interrotto", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		g.risolvi()
 		g.interrotta(strings.Repeat("5", 32))
-	}, nil},
-	{"risolta un'altra", func(g *giornaleDi) { g.interrotta(strings.Repeat("5", 32)); g.risolvi() }, []string{giornale.NomeGiornale}},
+	}, nil, false},
+	{aggiornamentoInCorso, func(g *giornaleDi) {
+		g.interrotta(idFermo)
+		g.risolvi()
+		g.inCorso(idDiProva)
+	}, nil, false},
+	{"risolta un'altra", func(g *giornaleDi) { g.interrotta(strings.Repeat("5", 32)); g.risolvi() }, []string{giornale.NomeGiornale}, true},
 	{"nello storico ma mai risolta", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		b, err := os.ReadFile(filepath.Join(g.dati, giornale.NomeGiornale))
@@ -111,28 +145,28 @@ var storie = []struct {
 		if err != nil {
 			g.t.Fatal(err)
 		}
-	}, []string{giornale.NomeGiornale}},
+	}, []string{giornale.NomeGiornale}, false},
 	{"storico che manca", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		s := g.risolvi()
 		if err := os.Remove(filepath.Join(g.dati, s)); err != nil {
 			g.t.Fatal(err)
 		}
-	}, []string{"manca", "giornale-storico-20261219-"}},
+	}, []string{"manca", "giornale-storico-20261219-"}, false},
 	{"storico che non si legge", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		scriviFile(g.t, filepath.Join(g.dati, g.risolvi()), "{")
-	}, []string{"illeggibile", "giornale-storico-20261219-"}},
+	}, []string{"illeggibile", "giornale-storico-20261219-"}, false},
 	{"un altro storico che non si legge", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		g.risolvi()
 		scriviFile(g.t, filepath.Join(g.dati, "giornale-storico-20260101-000000.json"), "{")
-	}, []string{"illeggibile", "giornale-storico-20260101-000000.json"}},
+	}, []string{"illeggibile", "giornale-storico-20260101-000000.json"}, false},
 	{"giornale che non si legge", func(g *giornaleDi) {
 		g.interrotta(idFermo)
 		g.risolvi()
 		scriviFile(g.t, filepath.Join(g.dati, giornale.NomeGiornale), "{")
-	}, []string{"non si legge", giornale.NomeGiornale}},
+	}, []string{"non si legge", giornale.NomeGiornale}, false},
 }
 
 func controllaRifiuto(t *testing.T, err error, parole []string) {
@@ -140,7 +174,8 @@ func controllaRifiuto(t *testing.T, err error, parole []string) {
 	if err == nil {
 		t.Fatal("accettato")
 	}
-	for _, p := range append([]string{"dati-in-movimento", idFermo, "/x/da-parte", "erve il tecnico"}, parole...) {
+	for _, p := range append([]string{"dati-in-movimento", idFermo, "/x/da-parte", "erve il tecnico",
+		"possono anche non essere stati ancora spostati"}, parole...) {
 		if !strings.Contains(err.Error(), p) {
 			t.Errorf("il rifiuto non dice %q: %v", p, err)
 		}
@@ -179,6 +214,11 @@ func TestDatiInMovimentoRifiuto(t *testing.T) {
 				return
 			}
 			controllaRifiuto(t, err, s.rifiuto)
+			for _, p := range []string{"ripristinato un backup in una cartella nuova", "giornale-storico-*.json", "senza sovrascrivere"} {
+				if strings.Contains(fmt.Sprint(err), p) != s.senzaTraccia {
+					t.Errorf("«%s» atteso %v: %v", p, s.senzaTraccia, err)
+				}
+			}
 		})
 	}
 	// Ogni altro esito non riguarda questa funzione.
@@ -204,6 +244,9 @@ func TestAiutanteConDatiInMovimento(t *testing.T) {
 					t.Fatal(err)
 				}
 				s.fai(nuovoGiornaleDi(t, p.a.cartellaDati))
+				if s.nome == aggiornamentoInCorso { // con il giornale e i lucchetti veri del comando
+					p.a.comandoAspetta = func(id string) (bool, error) { return comandoAspettaVero(p.a.cartellaDati, id) }
+				}
 				guasto.rompi(t, p)
 				p.fsyncDellaRichiesta(t, guasto.fsync)
 				stato, dati := p.byteDelloStato(t), foto(t, p.a.cartellaDati)
@@ -333,6 +376,103 @@ func TestMovimentoUcciso(t *testing.T) {
 			}
 			if u := p.ultimo(t); err != nil || e != aggiorna.EsitoFallitoPrima || u.Esito != e || p.chiamate[len(p.chiamate)-1] != "avvia" {
 				t.Fatalf("%q %v %v %+v", e, err, p.chiamate, u)
+			}
+		})
+	}
+}
+
+// Lo stato che non si legge ferma l'aiutante prima di ogni ramo, anche se un attimo dopo si legge di nuovo: niente esito sopra un
+// «dati-in-movimento» che nessuno ha visto. La richiesta si toglie lo stesso.
+func TestAiutanteConLoStatoCheNonSiLegge(t *testing.T) {
+	nonDaRoot(t)
+	for _, tipo := range tipiRipetuta {
+		for _, guasto := range guastiRipetuta {
+			for _, aspetta := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/%s/aspettato=%v", tipo.nome, guasto.nome, aspetta), func(t *testing.T) {
+					p := tipo.prepara(t)
+					p.a.comandoAspetta = func(string) (bool, error) { return aspetta, nil }
+					if err := aggiorna.RegistraScambio(p.a.fileStato, fermo(false)); err != nil {
+						t.Fatal(err)
+					}
+					guasto.rompi(t, p)
+					p.fsyncDellaRichiesta(t, guasto.fsync)
+					stato, dati := p.byteDelloStato(t), foto(t, p.a.cartellaDati)
+					torna := func() {
+						if err := os.Chmod(p.a.fileStato, 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.Chmod(p.a.fileStato, 0); err != nil {
+						t.Fatal(err)
+					}
+					registra := p.a.registra
+					p.a.registra = func(f string, s aggiorna.Scambio) error { torna(); return registra(f, s) }
+					esito, err := p.a.esegui(context.Background())
+					torna()
+					if err == nil || esito != "" {
+						t.Fatalf("%q %v", esito, err)
+					}
+					for _, m := range []string{"il file di stato dell'aiutante " + p.a.fileStato + " non si legge", "erve il tecnico", "non va cancellato", "già stata eseguita"} {
+						if !strings.Contains(err.Error(), m) {
+							t.Errorf("manca %q: %v", m, err)
+						}
+					}
+					if string(stato) != string(p.byteDelloStato(t)) || !uguali(dati, foto(t, p.a.cartellaDati)) ||
+						slices.ContainsFunc(p.chiamate, func(c string) bool { return c != "fsync richiesta" }) {
+						t.Errorf("toccato qualcosa: %v, stato %+v", p.chiamate, p.ultimo(t))
+					}
+					p.richiestaTolta(t)
+				})
+			}
+		}
+	}
+}
+
+// Un errore di un attimo non rifiuta niente e non nasconde niente: si riprova, e poi valgono i controlli di sempre.
+func TestAiutanteConLoStatoCheTornaLeggibile(t *testing.T) {
+	nonDaRoot(t)
+	for _, c := range []struct {
+		nome, dice string
+		stato      func(tipo tipoRipetuta) aggiorna.Scambio
+	}{
+		{"niente di strano", "", func(tipoRipetuta) aggiorna.Scambio {
+			s := fermo(false)
+			s.Esito, s.DatiNuovi = aggiorna.EsitoFallito, ""
+			return s
+		}},
+		{"dati in movimento", "dati-in-movimento", func(tipoRipetuta) aggiorna.Scambio { return fermo(false) }},
+		{"richiesta già eseguita", motivoRipetuta, func(tipoRipetuta) aggiorna.Scambio {
+			s := fermo(false)
+			s.Id, s.Esito, s.DatiNuovi = idDiProva, aggiorna.EsitoFallito, ""
+			return s
+		}},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			tipo := tipiRipetuta[0]
+			p := tipo.prepara(t)
+			if err := aggiorna.RegistraScambio(p.a.fileStato, c.stato(tipo)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(p.a.fileStato, 0); err != nil {
+				t.Fatal(err)
+			}
+			fatto := make(chan error, 1)
+			go func() {
+				time.Sleep(100 * time.Millisecond)
+				fatto <- os.Chmod(p.a.fileStato, 0o644)
+			}()
+			esito, err := p.a.esegui(context.Background())
+			if e := <-fatto; e != nil {
+				t.Fatal(e)
+			}
+			if c.dice == "" {
+				if err != nil || esito != aggiorna.EsitoRiuscito {
+					t.Fatalf("%q %v", esito, err)
+				}
+				return
+			}
+			if err == nil || esito != "" || !strings.Contains(err.Error(), c.dice) || len(p.chiamate) != 0 {
+				t.Fatalf("%q %v %v", esito, err, p.chiamate)
 			}
 		})
 	}

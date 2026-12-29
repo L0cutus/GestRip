@@ -118,7 +118,8 @@ func TestRichiestaRipetutaNonSiEsegue(t *testing.T) {
 	}
 }
 
-// Con un altro id, o senza un ultimo scambio da confrontare, si va avanti come prima.
+// Con un altro id, o senza un ultimo scambio da confrontare, si va avanti come prima. Con lo stato che non si legge no (D-271): non
+// si sa nemmeno se la richiesta è già stata eseguita.
 func TestRichiestaNonRipetutaSiEsegue(t *testing.T) {
 	riuscito := map[string]string{"aggiornamento": aggiorna.EsitoRiuscito, "torna-indietro": aggiorna.EsitoRitornato}
 	for _, c := range tipiRipetuta {
@@ -136,22 +137,19 @@ func TestRichiestaNonRipetutaSiEsegue(t *testing.T) {
 		})
 		t.Run(c.nome+"/stato illeggibile", func(t *testing.T) {
 			p := c.prepara(t)
-			// L'id c'è, ma il file non si legge: non basta per dire che è già stata eseguita.
 			rotto := []byte(`{"ultimo_scambio":{"id":"` + idDiProva + `"}}`)
 			if err := os.WriteFile(p.a.fileStato, rotto, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			_, err := p.a.esegui(context.Background())
-			if err == nil || strings.Contains(err.Error(), motivoRipetuta) ||
-				// Il torna-indietro senza stato non scrive niente: potrebbe coprire un «rientrato» (slice 269).
-				slices.Contains(p.chiamate, "esito") != (c.riferimento == "") ||
+			esito, err := p.a.esegui(context.Background())
+			if err == nil || esito != "" || strings.Contains(err.Error(), motivoRipetuta) || len(p.chiamate) != 0 ||
 				!strings.Contains(err.Error(), "file di stato dell'aggiornamento illeggibile") {
-				t.Fatalf("%v %v", err, p.chiamate)
+				t.Fatalf("%q %v %v", esito, err, p.chiamate)
 			}
-			// L'aggiornamento va avanti fino a installare la versione; il torna-indietro senza stato si rifiuta.
-			if c.riferimento == "" && !slices.Equal(p.chiamate[:min(2, len(p.chiamate))], []string{"verifica", "copia"}) {
-				t.Fatalf("aggiornamento rifiutato prima di cominciare: %v", p.chiamate)
+			if !bytes.Equal(rotto, p.byteDelloStato(t)) || p.corrente(t) != c.da {
+				t.Fatal("toccato qualcosa")
 			}
+			p.richiestaTolta(t)
 		})
 	}
 	t.Run("aggiornamento/stato assente", func(t *testing.T) {
@@ -184,13 +182,13 @@ func TestRichiestaNonRipetutaSiEsegue(t *testing.T) {
 // già rifiutata quando si legge.
 func TestIdVuotoNonCombacia(t *testing.T) {
 	p := nuovaProva(t)
-	if err := p.a.giàEseguita(Richiesta{}); err != nil {
+	if err := giàEseguita(aggiorna.Scambio{}, Richiesta{}); err != nil {
 		t.Fatalf("stato assente: %v", err)
 	}
 	if err := aggiorna.AggiornaMassimo(p.a.fileStato, "1.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.a.giàEseguita(Richiesta{}); err != nil {
+	if err := giàEseguita(p.ultimo(t), Richiesta{}); err != nil {
 		t.Fatalf("stato senza scambi: %v", err)
 	}
 	prima := p.byteDelloStato(t)

@@ -123,7 +123,7 @@ func TestAttesaConDatiInMovimento(t *testing.T) {
 					t.Fatalf("%v", err)
 				}
 				fermo := strings.Contains(err.Error(), "non si sa quale database è al suo posto") && strings.Contains(err.Error(), posto) &&
-					strings.Contains(err.Error(), "Non cancellare niente")
+					strings.Contains(err.Error(), "Non cancellare niente") && strings.Contains(err.Error(), "Possono anche non essere stati ancora spostati")
 				if fermo != (poi == "") || strings.Contains(err.Error(), "aveva già rimesso il database") != (poi != "") ||
 					strings.Contains(err.Error(), "stava rimettendo la versione attuale") {
 					t.Errorf("messaggio: %v", err)
@@ -212,7 +212,8 @@ func TestTornaIndietroConDatiInMovimento(t *testing.T) {
 				must(t, err)
 				_, err = p.torna("TORNA-INDIETRO", true)
 				var d *decadenza
-				if !errors.As(err, &d) || !strings.Contains(err.Error(), "/x/da-parte") {
+				if !errors.As(err, &d) || !strings.Contains(err.Error(), "/x/da-parte") ||
+					(!risolto || c.riferimento == idAggiorna) && !strings.Contains(err.Error(), "possono anche non essere stati ancora spostati") {
 					t.Fatalf("%v", err)
 				}
 				if dice := strings.Contains(err.Error(), c.dice); dice == (risolto && c.riferimento != idAggiorna) {
@@ -227,14 +228,14 @@ func TestTornaIndietroConDatiInMovimento(t *testing.T) {
 	}
 }
 
-// import e restore: rifiuto senza creare niente; dopo la risoluzione, o con uno stato che non c'è o non si legge, si va avanti
-// (qui fino all'errore degli argomenti finti).
+// import: rifiuto senza creare niente; restore: solo un avviso (D-271), scrive in una cartella nuova. Dopo la risoluzione, o con
+// uno stato che non c'è o non si legge, si va avanti tutti e due (qui fino all'errore degli argomenti finti).
 func TestImportERestoreConDatiInMovimento(t *testing.T) {
 	for _, c := range []struct {
 		nome    string
 		prepara func(t *testing.T, dati, stato string)
-		rifiuta bool
-		avviso  bool
+		ferma   bool // l'operazione non è risolta
+		avviso  bool // lo stato non si legge
 	}{
 		{"nessuno stato", func(*testing.T, string, string) {}, false, false},
 		{"non risolta", func(t *testing.T, _, stato string) { inMovimento(t, stato, idFermato, "", "/x/da-parte") }, true, false},
@@ -247,9 +248,7 @@ func TestImportERestoreConDatiInMovimento(t *testing.T) {
 		t.Run(c.nome, func(t *testing.T) {
 			dati, nuova := t.TempDir(), filepath.Join(t.TempDir(), "nuova")
 			stato := filepath.Join(t.TempDir(), "stato.json")
-			vecchiDati, vecchioStato := datiDellaMacchina, statoDellaMacchina
-			datiDellaMacchina, statoDellaMacchina = dati, stato
-			t.Cleanup(func() { datiDellaMacchina, statoDellaMacchina = vecchiDati, vecchioStato })
+			macchinaDiProva(t, dati, stato)
 			c.prepara(t, dati, stato)
 			for nome, f := range map[string]func(io.Writer) error{
 				"restore": func(w io.Writer) error {
@@ -263,13 +262,20 @@ func TestImportERestoreConDatiInMovimento(t *testing.T) {
 			} {
 				var avvisi bytes.Buffer
 				err := f(&avvisi)
-				if err == nil || strings.Contains(err.Error(), "dati-in-movimento") != c.rifiuta {
-					t.Errorf("%s: %v", nome, err)
+				if err == nil {
+					t.Fatalf("%s: senza errore", nome)
 				}
-				if c.rifiuta && (!strings.Contains(err.Error(), "/x/da-parte") || !strings.Contains(err.Error(), "Non ho toccato niente")) {
-					t.Errorf("%s: %v", nome, err)
+				dove := map[bool]string{true: avvisi.String(), false: err.Error()}
+				restore := nome == "restore"
+				if strings.Contains(dove[restore], "dati-in-movimento") != c.ferma || strings.Contains(dove[!restore], "dati-in-movimento") {
+					t.Errorf("%s: %v, avvisi %q", nome, err, avvisi.String())
 				}
-				if strings.Contains(avvisi.String(), "file di stato dell'aiutante non si legge") != c.avviso {
+				if c.ferma && (!strings.Contains(dove[restore], "/x/da-parte") ||
+					!strings.Contains(dove[restore], map[bool]string{true: "Il ripristino va avanti lo stesso", false: "Non ho toccato niente"}[restore])) {
+					t.Errorf("%s: %v, avvisi %q", nome, err, avvisi.String())
+				}
+				if strings.Contains(avvisi.String(), "il file di stato dell'aiutante "+stato+" non si legge") != c.avviso ||
+					strings.Contains(avvisi.String(), "non va cancellato") != c.avviso {
 					t.Errorf("%s: avvisi %q", nome, avvisi.String())
 				}
 				if _, err := os.Lstat(nuova); !errors.Is(err, os.ErrNotExist) {
@@ -280,30 +286,179 @@ func TestImportERestoreConDatiInMovimento(t *testing.T) {
 	}
 }
 
-// La console dopo un rientro fermato con il cambio di versione incerto: il database è già al suo posto, a parte ci sono i media
-// e il database provato. Con ogni altro «fallito» il messaggio di sempre.
-func TestTornaIndietroRientroConCambioIncerto(t *testing.T) {
-	for _, alPosto := range []bool{true, false} {
-		p := nuovaProvaTorna(t)
-		p.aiutante = func(t *testing.T, p *provaAggiorna) {
-			p.leggiRichiestaTorna(t)
-			m := aggiorna.InizioCurrentIncerto + "rientro"
-			if alPosto {
-				m += ": " + aggiorna.NotaAttualeAlSuoPosto + ", ma current"
+// macchinaDiProva mette la cartella dei dati e lo stato della macchina, per import e restore, su quelli di prova.
+func macchinaDiProva(t *testing.T, dati, stato string) {
+	t.Helper()
+	vecchiDati, vecchioStato := datiDellaMacchina, statoDellaMacchina
+	datiDellaMacchina, statoDellaMacchina = dati, stato
+	t.Cleanup(func() { datiDellaMacchina, statoDellaMacchina = vecchiDati, vecchioStato })
+}
+
+// La procedura di deploy/README.md dall'inizio alla fine, con i comandi veri: dati in movimento, restore in una cartella nuova,
+// scambio delle cartelle, risolvi sulla cartella di prima (anche già spostata), copia di giornale.json e del suo storico,
+// conferma del ripristino, aggiornamento. Senza la copia l'aggiornamento resta fermo e il rifiuto dice che cosa copiare.
+// L'aiutante è finto ma fa lo stesso controllo di quello vero (scambio.DatiInMovimento).
+func TestAggiornamentoDopoUnRipristino(t *testing.T) {
+	_, archivio, chiave := archivioConCanaliAccesi(t)
+	for _, c := range []struct {
+		nome                  string
+		risolviDopo, conCopia bool
+	}{
+		{"risolta dopo lo scambio delle cartelle", true, true},
+		{"risolta prima dello scambio delle cartelle", false, true},
+		{"senza la copia", true, false},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			p := nuovaProvaAggiorna(t)
+			macchinaDiProva(t, p.dati, p.fileStato)
+			// L'aggiornamento di prima, rimasto fermo.
+			l, err := giornale.Prendi(p.dati)
+			must(t, err)
+			_, err = giornale.IniziaConId(l, clock.NuovoFinto(oraChiusa), operazioneAggiornamento, "1.4.0", "1.5.0", idFermato, passiAggiornamento)
+			must(t, errors.Join(err, l.Rilascia()))
+			inMovimento(t, p.fileStato, idFermato, "", "/x/da-parte")
+			if _, err := p.esegui(); err == nil {
+				t.Fatal("aggiornamento accettato con il giornale fermo")
 			}
-			must(t, aggiorna.RegistraScambio(p.fileStato, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: idTorna, Da: "1.5.0", A: "1.4.0",
-				Quando: oraChiusa, Messaggio: m, DatiNuovi: datiMessiDiProva, Riferimento: idAggiorna}))
+
+			sopra := t.TempDir()
+			prima, nuova := filepath.Join(sopra, "gestrip-prima"), filepath.Join(sopra, "gestrip")
+			risolvi := func(dati string) {
+				o, err := opzioniDiGiornale([]string{"risolvi", "-db", filepath.Join(dati, "gestrip.db"), "-conferma", "RISOLTO"})
+				must(t, err)
+				must(t, comandoGiornale(o, io.Discard, clock.NuovoFinto(oraChiusa)))
+			}
+			if !c.risolviDopo {
+				risolvi(p.dati)
+			}
+			var avvisi bytes.Buffer
+			must(t, ripristina(context.Background(), opzioniRipristino{Archivio: archivio, Chiave: chiave, Cartella: nuova}, io.Discard, nil, &avvisi))
+			if strings.Contains(avvisi.String(), "dati-in-movimento") != c.risolviDopo {
+				t.Errorf("avvisi del ripristino: %q", avvisi.String())
+			}
+			must(t, os.Rename(p.dati, prima))
+			must(t, os.Rename(nuova, p.dati))
+			must(t, os.Mkdir(p.cartella, 0o700))
+			if c.risolviDopo {
+				risolvi(prima)
+			}
+			if c.conCopia {
+				storico := giornale.Leggi(prima).Reg.Risolta.Storico
+				for _, n := range []string{giornale.NomeGiornale, storico} {
+					b, err := os.ReadFile(filepath.Join(prima, n))
+					must(t, err)
+					f, err := os.OpenFile(filepath.Join(p.dati, n), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+					must(t, err)
+					_, err = f.Write(b)
+					must(t, errors.Join(err, f.Close()))
+				}
+			}
+			must(t, confermaRipristino(context.Background(), opzioniConfermaRipristino{DB: p.db}, io.Discard, strings.NewReader("\nCONFERMO\n")))
+			must(t, controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato))
+
+			p.eventi = nil
+			p.aiutante = func(t *testing.T, p *provaAggiorna) {
+				p.leggiRichiesta(t)
+				s, _, err := aggiorna.LeggiStato(p.fileStato)
+				must(t, errors.Join(err, scambio.DatiInMovimento(p.dati, s.UltimoScambio)))
+				p.scambia(t, "1.5.0")
+				registraEsito(t, p.fileStato, aggiorna.EsitoRiuscito, idAggiorna, "riuscito")
+			}
+			stato, err := os.ReadFile(p.fileStato)
+			must(t, err)
+			_, err = p.esegui()
+			if c.conCopia {
+				if err != nil || giornale.Leggi(p.dati).Stato != giornale.Riuscita {
+					t.Fatalf("%v, giornale %v", err, giornale.Leggi(p.dati).Stato)
+				}
+				must(t, controllaGiornaleCon(p.db, io.Discard, "1.5.0", p.fileStato))
+				return
+			}
+			for _, m := range []string{"dati-in-movimento", "Se è stato ripristinato un backup in una cartella nuova", giornale.NomeGiornale,
+				"giornale-storico-*.json", "senza sovrascrivere niente", "Non ho toccato niente"} {
+				if err == nil || !strings.Contains(err.Error(), m) {
+					t.Errorf("il rifiuto non dice %q: %v", m, err)
+				}
+			}
+			if dopo, _ := os.ReadFile(p.fileStato); !bytes.Equal(stato, dopo) || len(p.eventi) != 0 {
+				t.Errorf("toccato qualcosa: %v", p.eventi)
+			}
+		})
+	}
+}
+
+// Uno stato che non si legge ferma aggiorna e torna-indietro senza toccare niente, anche se smette di leggersi dopo il primo
+// controllo: il messaggio dice quale file è e di non cancellarlo.
+func TestComandiConLoStatoCheNonSiLegge(t *testing.T) {
+	controlla := func(t *testing.T, p *provaAggiorna, giornalePrima []byte, err error) {
+		t.Helper()
+		for _, m := range []string{p.fileStato, "non si legge", "erve il tecnico", "non va cancellato", "Non ho toccato niente"} {
+			if err == nil || !strings.Contains(err.Error(), m) {
+				t.Errorf("manca %q: %v", m, err)
+			}
 		}
+		giornaleDopo, _ := os.ReadFile(filepath.Join(p.dati, giornale.NomeGiornale))
+		if _, errR := os.Lstat(filepath.Join(p.cartella, scambio.NomeRichiesta)); len(p.eventi) != 0 || !errors.Is(errR, os.ErrNotExist) ||
+			!bytes.Equal(giornalePrima, giornaleDopo) {
+			t.Errorf("toccato qualcosa: %v", p.eventi)
+		}
+	}
+	rompi := func(p *provaAggiorna) { must(p.t, os.WriteFile(p.fileStato, []byte("{"), 0o600)) }
+	t.Run("aggiorna, subito", func(t *testing.T) {
+		p := nuovaProvaAggiorna(t)
+		rompi(p)
+		_, err := p.esegui()
+		controlla(t, p, nil, err)
+	})
+	t.Run("aggiorna, dopo il primo controllo", func(t *testing.T) {
+		p := nuovaProvaAggiorna(t)
+		p.a.controllaChiavetta = func(string, string) error { rompi(p); return nil }
+		_, err := p.esegui()
+		controlla(t, p, nil, err)
+	})
+	t.Run("torna-indietro", func(t *testing.T) {
+		p := nuovaProvaTorna(t)
+		rompi(p)
+		prima, errG := os.ReadFile(filepath.Join(p.dati, giornale.NomeGiornale))
+		must(t, errG)
 		_, err := p.torna("TORNA-INDIETRO", true)
-		if codiceAggiorna(err) != uscitaFermo || !strings.Contains(err.Error(), datiMessiDiProva) || !strings.Contains(err.Error(), "non cancellarli") {
-			t.Fatalf("%v", err)
-		}
-		if strings.Contains(err.Error(), "è di nuovo al suo posto nella cartella dei dati. In") != alPosto ||
-			strings.Contains(err.Error(), "ci sono solo i collegamenti dei media") != alPosto ||
-			strings.Contains(err.Error(), scambio.CartellaPrimaProvata) != alPosto ||
-			strings.Contains(err.Error(), "Il database e i media com'erano") == alPosto {
-			t.Errorf("al posto %v: %v", alPosto, err)
-		}
+		controlla(t, p, prima, err)
+	})
+}
+
+// La console dopo un rientro non riuscito, con i messaggi che l'aiutante scrive davvero in ogni ramo (li controlla
+// TestRientroFallitiVeri): dice che il database dell'attuale è al suo posto solo quando c'è.
+func TestTornaIndietroConsoleDopoIlRientro(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "scambio", "testdata", "rientro-falliti.json"))
+	must(t, err)
+	var esempi []struct {
+		Caso, Messaggio string
+		AlPosto         bool   `json:"al_posto"`
+		DatiNuovi       string `json:"dati_nuovi"`
+	}
+	must(t, json.Unmarshal(b, &esempi))
+	if len(esempi) < 10 {
+		t.Fatalf("%d esempi", len(esempi))
+	}
+	for _, e := range esempi {
+		t.Run(e.Caso, func(t *testing.T) {
+			p := nuovaProvaTorna(t)
+			posto := strings.ReplaceAll(e.DatiNuovi, "DATI", "/var/lib/gestrip")
+			p.aiutante = func(t *testing.T, p *provaAggiorna) {
+				p.leggiRichiestaTorna(t)
+				must(t, aggiorna.RegistraScambio(p.fileStato, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: idTorna, Da: "1.5.0", A: "1.4.0",
+					Quando: oraChiusa, Messaggio: strings.ReplaceAll(e.Messaggio, "DATI", "/var/lib/gestrip"), DatiNuovi: posto, Riferimento: idAggiorna}))
+			}
+			_, err := p.torna("TORNA-INDIETRO", true)
+			if codiceAggiorna(err) != uscitaFermo || !strings.Contains(err.Error(), posto) || !strings.Contains(err.Error(), "non cancellarli") {
+				t.Fatalf("%v", err)
+			}
+			if strings.Contains(err.Error(), "è di nuovo al suo posto nella cartella dei dati. In") != e.AlPosto ||
+				strings.Contains(err.Error(), "ci sono solo i collegamenti dei media") != e.AlPosto ||
+				strings.Contains(err.Error(), "Il database e i media com'erano") == e.AlPosto {
+				t.Errorf("al posto %v: %v", e.AlPosto, err)
+			}
+		})
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -343,6 +344,32 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 			s := movimento(p)
 			s.Riferimento = ""
 			p.segnaStato(t, s)
+			p.motivo = "l'esito già scritto non dice quale aggiornamento si stava disfacendo"
+		}},
+		// mettiDaParteIMedia crea sempre la cartella media, prima dello stato (TestMovimentoMediaSempre).
+		{"movimento: senza media", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			togli(t, filepath.Join(movimento(p).DatiNuovi, CartellaMedia))
+		}},
+		{"movimento: media è un file", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			m := filepath.Join(movimento(p).DatiNuovi, CartellaMedia)
+			togli(t, m)
+			scriviFile(t, m, "x")
+		}},
+		{"movimento: media è un collegamento", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			m := filepath.Join(movimento(p).DatiNuovi, CartellaMedia)
+			togli(t, m)
+			if err := os.Symlink(t.TempDir(), m); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"movimento: media scrivibile da altri", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			if err := os.Chmod(filepath.Join(movimento(p).DatiNuovi, CartellaMedia), 0o777); err != nil {
+				t.Fatal(err)
+			}
 		}},
 		{"movimento: cartella di un altro id", true, func(t *testing.T, p *prova) {
 			preparaMovimento(t, p)
@@ -401,6 +428,9 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 			if err == nil || esito != "" {
 				t.Fatalf("accettato: %q, %v", esito, err)
 			}
+			if !strings.Contains(err.Error(), p.motivo) {
+				t.Errorf("motivo %v, voluto %q", err, p.motivo)
+			}
 			dopoStato, _ := os.ReadFile(p.a.fileStato)
 			if !uguali(primaDati, foto(t, p.a.cartellaDati)) || !uguali(primaRadice, foto(t, p.a.radice)) || string(primaStato) != string(dopoStato) {
 				t.Error("un rifiuto ha cambiato qualcosa")
@@ -412,6 +442,52 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 				t.Error("la richiesta è rimasta: la unit path rilancerebbe l'aiutante")
 			}
 		})
+	}
+}
+
+// Il «dati-in-movimento» di un'altra operazione non si copre con l'esito della ripresa, finché non è stata risolta a mano: il
+// giornale lo scrive l'utente del servizio e può parlare di un'operazione nuova che non doveva cominciare (slice 274).
+func TestRipresaConUnAltraInMovimento(t *testing.T) {
+	for _, torna := range []bool{false, true} {
+		for _, risolta := range []bool{false, true} {
+			t.Run(fmt.Sprintf("torna=%v, risolta=%v", torna, risolta), func(t *testing.T) {
+				p := interrotta(t, torna)
+				if risolta {
+					if err := os.Remove(filepath.Join(p.a.cartellaDati, giornale.NomeGiornale)); err != nil {
+						t.Fatal(err)
+					}
+					g := nuovoGiornaleDi(t, p.a.cartellaDati)
+					g.interrotta(idFermo)
+					g.risolvi()
+					a, operazione := "1.3.0", giornale.OperazioneAggiornamento
+					if torna {
+						a, operazione = "0.9.0", giornale.OperazioneTornaIndietro
+					}
+					p.interrompi(t, operazione, "1.0.0", a, idInterrotta, 2)
+				}
+				if err := aggiorna.RegistraScambio(p.a.fileStato, fermo(false)); err != nil {
+					t.Fatal(err)
+				}
+				stato := p.byteDelloStato(t)
+				esito, err := p.chiedi(t, ripresaDi(idInterrotta))
+				if risolta && !torna {
+					if err != nil || esito != aggiorna.EsitoFallitoPrima || p.ultimo(t).Id != idInterrotta {
+						t.Fatalf("%q %v %+v", esito, err, p.ultimo(t))
+					}
+					return
+				}
+				if esito != "" || string(stato) != string(p.byteDelloStato(t)) || len(p.chiamate) != 0 {
+					t.Errorf("esito %q, chiamate %v, stato %+v", esito, p.chiamate, p.ultimo(t))
+				}
+				if risolta { // il torna-indietro si ferma lo stesso: lo stato non parla dell'aggiornamento da disfare
+					if err == nil || !strings.Contains(err.Error(), "non dice quale aggiornamento si stava disfacendo") {
+						t.Errorf("%v", err)
+					}
+					return
+				}
+				controllaRifiuto(t, err, nil)
+			})
+		}
 	}
 }
 

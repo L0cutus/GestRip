@@ -1,0 +1,62 @@
+[
+  {
+    "caso": "annuncio non scritto",
+    "al_posto": false,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima, tutti i login annullati) ma la versione di prima non risponde: servizio fermato; il database e i media di adesso sono in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff; rientro alla versione 1.3.0 non fatto (inizio dello spostamento dei dati non scritto in modo sicuro nello stato): errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "rinomine disfatte",
+    "al_posto": false,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima, tutti i login annullati) ma la versione di prima non risponde: servizio fermato; il database e i media di adesso sono in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff; rientro alla versione 1.3.0 non fatto (cartella dei dati lasciata com'era): errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "rinomine non durevoli",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0: database dell'attuale di nuovo al suo posto nella cartella dei dati ma non reso durevole, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata; current sulla versione di prima 1.0.0, servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "current non cambiato",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0: database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata, ma current non è tornato alla versione 1.3.0: servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "current incerto",
+    "al_posto": true,
+    "messaggio": "versione corrente incerta: torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0: database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata, ma non è certo che current resti sulla versione 1.3.0 dopo un blackout (il disco va controllato): servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "segnale prima dell'avvio",
+    "al_posto": true,
+    "messaggio": "rientro fatto, attuale non avviata per il segnale: torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde; rientro fatto (versione 1.3.0 con i suoi dati, database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata), current sulla versione 1.3.0, servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "esito non scritto",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde; rientro fatto (versione 1.3.0 con i suoi dati, database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata), ma l'esito del rientro non si è scritto: attuale non avviata, servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "attuale che non risponde",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde; rientro fatto (versione 1.3.0 con i suoi dati, database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata) ma la versione 1.3.0 non risponde: servizio fermato: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "segnale durante il controllo dell'attuale",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde; rientro fatto (versione 1.3.0 con i suoi dati, database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata) ma interrotto da un segnale prima della fine del controllo della versione 1.3.0: servizio fermato: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
+    "caso": "attuale che non risponde e non si ferma",
+    "al_posto": true,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde; rientro fatto (versione 1.3.0 con i suoi dati, database dell'attuale di nuovo al suo posto nella cartella dei dati, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata) ma la versione 1.3.0 non risponde: fermata del servizio non riuscita (servizio da controllare): errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  }
+]

@@ -104,6 +104,9 @@ func osserva(t *testing.T, g giroMovimento) *mondo {
 	}
 	a.scambia = func(radice, v string) error {
 		err := scambia(radice, v)
+		if err == nil && m.nelMovimento() {
+			m.daFuori("la rinomina di current verso " + v) // si vede già, ma non è ancora durevole
+		}
 		if err == nil {
 			m.durevole = v
 		}
@@ -191,6 +194,12 @@ func (m *mondo) passo(nome string) {
 		}
 		panic(blackout{})
 	}
+	m.daFuori(nome)
+}
+
+// daFuori è un tentativo di avvio dopo quel passo.
+func (m *mondo) daFuori(nome string) {
+	m.t.Helper()
 	v := m.p.corrente(m.t)
 	if m.senzaAltr || m.acceso || !m.puòPartire(v) {
 		return
@@ -495,5 +504,27 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// La cartella media di messi-da-parte c'è sempre quando si scrive «dati-in-movimento», anche in un negozio senza archivio
+// media: la ripresa la pretende (cartellaDelMovimento).
+func TestMovimentoMediaSempre(t *testing.T) {
+	p := nuovaProvaTorna(t)
+	if err := os.RemoveAll(p.media()); err != nil {
+		t.Fatal(err)
+	}
+	registra, visti := p.a.registra, 0
+	p.a.registra = func(file string, sc aggiorna.Scambio) error {
+		if sc.Esito == aggiorna.EsitoDatiInMovimento {
+			visti++
+			if fi, err := os.Lstat(filepath.Join(sc.DatiNuovi, CartellaMedia)); err != nil || !fi.IsDir() {
+				t.Errorf("media: %v %v", fi, err)
+			}
+		}
+		return registra(file, sc)
+	}
+	if esito, err := p.a.esegui(context.Background()); esito != aggiorna.EsitoRitornato || err != nil || visti != 1 {
+		t.Fatalf("%q %v, visti %d", esito, err, visti)
 	}
 }

@@ -79,8 +79,8 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 			aggiorna.NotaAttualeAlSuoPosto+dove+", ma "+c.guasto+saltati+nota)
 	}
 	notaR := c.nota
-	rimessa := fattoR + " ma la versione di prima non risponde; rientro fatto (versione " + attuale + " con i suoi dati" +
-		dove + ")"
+	rimessa := fattoR + " ma la versione di prima non risponde; rientro fatto (versione " + attuale + " con i suoi dati, " +
+		aggiorna.NotaAttualeAlSuoPosto + dove + ")"
 	if interrotto.Load() {
 		// Un segnale durante la fermata della versione di prima o le rinomine (revisione della 214b, BASSA 4): l'attuale
 		// non si avvia nemmeno.
@@ -89,7 +89,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	}
 	if err := g.registra(aggiorna.EsitoRientroInCorso, rimessa+", current sulla versione "+attuale+", che si avvia e si "+
 		"controlla adesso"+saltati+nota+notaR); err != nil {
-		return g.fallito(errors.Join(causa, err), rimessa+", "+aggiorna.NotaAttualeAlSuoPosto+
+		return g.fallito(errors.Join(causa, err), rimessa+
 			", ma l'esito del rientro non si è scritto: attuale non avviata, "+
 			"servizio fermo"+saltati+nota+notaR)
 	}

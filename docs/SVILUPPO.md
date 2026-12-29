@@ -1911,7 +1911,9 @@ Via del coordinatore del 17/11, tutto approvato:
   riferimento. Dopo «rientrato» o «rientro-in-corso» con lo stesso riferimento non si scrive niente, anche senza `current` (D-225).
 - **D-249 (voce 56, slice 255, 28/12/2026).** L'aiutante non esegue una richiesta con l'id dell'ultimo scambio registrato in stato.json, con
   qualunque esito, anche di transizione: la toglie, non riscrive lo stato e lascia il motivo nel giornale di systemd. Il confronto viene prima
-  di ogni «fallito». Con lo stato assente o illeggibile si va avanti come prima.
+  di ogni «fallito». Con lo stato assente si va avanti come prima. **Con lo stato illeggibile, anche riprovando, no** (cambiata dalla
+  D-271, slice 274): la richiesta si toglie, non si esegue e non si scrive niente, perché un «dati-in-movimento» potrebbe tornare leggibile
+  e un esito lo coprirebbe, e perché non si sa nemmeno se la richiesta è già stata eseguita.
 - **D-263 (slice 267 e 268, 28/12/2026).** Il modo demo vuole due chiavi: `demo = si` in `apparecchio.conf` e il segno del negozio finto nel database
   (`db.SegnoNegozioFinto`). Con una sola `serve` non parte, prima di aprire o migrare; un segno rimasto nel `-wal` lo trova un secondo controllo prima
   delle migrazioni. Acceso, `serve` spegne quello che spegne la copia isolata (stessi punti, `spento`) e in più stampanti, assistente e sidecar; la

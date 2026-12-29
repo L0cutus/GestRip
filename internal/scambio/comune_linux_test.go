@@ -97,6 +97,8 @@ func pacchettoFirmato(t *testing.T, ver string) (string, minisign.PublicKey, min
 
 // prova è un ambiente di prova con il registro delle chiamate.
 type prova struct {
+	// motivo: la frase che un rifiuto deve dire ("" qualunque).
+	motivo    string
 	a         *ambiente
 	chiamate  []string
 	sorgente  string

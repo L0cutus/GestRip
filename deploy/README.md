@@ -356,3 +356,93 @@ che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume 
 Che systemd risponda davvero «yes» a un'unità riscritta e non ricaricata lo prova `TestNeedDaemonReloadConSystemdVero`,
 solo in CI, con un'unità sua.
 `posa.sh` passa anche da `shellcheck`, in `scripts/check` e in CI (`scripts/controlla-script`).
+
+## Dati in movimento e ripristino da un backup (slice 274, D-271)
+
+Se un aggiornamento, un ritorno automatico o un torna-indietro si ferma con «dati-in-movimento» in
+`/var/lib/gestrip-scambio/stato.json`, non si sa quale database è al suo posto: GestRip resta fermo, e aggiornamento,
+torna-indietro e import si rifiutano finché il tecnico non ha controllato e risolto **quell'operazione** a mano. `restore` non
+si rifiuta: avvisa e scrive nella cartella nuova.
+
+Se i dati si rimettono da un backup, la cartella dei dati diventa un'altra e il giornale con la risoluzione resta in quella di
+prima. Senza copiarlo GestRip riparte, ma ogni aggiornamento si rifiuta. La procedura intera, da root, sul PC del negozio:
+
+1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 8 non si avvia niente.
+
+   ```
+   systemctl disable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
+   systemctl is-active gestrip.service gestrip-scambio.service     # tutti e due «inactive» o «failed»
+   ```
+
+2. **Il programma che ripristina è quello di `current`**, lo stesso che poi leggerà i dati. Prima si guarda qual è: dopo
+   un'operazione ferma a metà può essere la versione nuova o quella di prima. Un backup di una versione più nuova si rifiuta, uno
+   più vecchio si migra. Se non è la versione voluta, o non risponde, ci si ferma e si chiama chi segue lo sviluppo.
+
+   ```
+   readlink /opt/gestrip/current
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip versione
+   ```
+
+3. **Il ripristino in una cartella nuova.** `restore` rifiuta root e scrive accanto alla cartella nuova prima di darle il nome,
+   quindi serve una cartella di appoggio di `gestrip`, sullo stesso disco di `/var/lib/gestrip` (i due `stat` devono dare lo stesso
+   numero). L'archivio deve essere leggibile da `gestrip`. La chiave la chiede il comando.
+
+   ```
+   install -d -o gestrip -g gestrip -m 0700 /var/lib/gestrip-ripristino
+   stat -c %d /var/lib/gestrip /var/lib/gestrip-ripristino
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip restore -archivio /percorso/gestrip-backup-….tar.age -cartella /var/lib/gestrip-ripristino/dati
+   ```
+
+4. **Lo scambio delle cartelle.** Quella di prima si sposta, non si cancella mai: ha i dati messi da parte e il giornale. La
+   nuova prende proprietario e permessi che vuole `posa.sh`, con la cartella `scambio/` (la crea solo la posa). Una riga alla volta:
+   se una non riesce ci si ferma lì.
+
+   ```
+   test ! -e /var/lib/gestrip-prima && mv -T /var/lib/gestrip /var/lib/gestrip-prima
+   test ! -e /var/lib/gestrip && mv -T /var/lib/gestrip-ripristino/dati /var/lib/gestrip
+   chown gestrip:gestrip /var/lib/gestrip && chmod 0750 /var/lib/gestrip
+   install -d -o gestrip -g gestrip -m 0700 /var/lib/gestrip/scambio
+   rmdir /var/lib/gestrip-ripristino
+   ```
+
+5. **La risoluzione, sulla cartella di prima.** Solo adesso, così la cartella risolta non è più quella che il servizio aprirebbe.
+   `risolvi` rifiuta root e vuole il `-db` della cartella di prima. Stampa il nome dello storico
+   («conservato così com'era in …/giornale-storico-….json»): serve al punto 6. Se era già stata risolta prima, risponde che non c'è
+   niente da risolvere e il nome dello storico lo dice `giornale stato`.
+
+   ```
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip-prima/gestrip.db
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale risolvi -db /var/lib/gestrip-prima/gestrip.db -conferma RISOLTO -nota "dati ripristinati da un backup"
+   ```
+
+6. **La copia dei due file**, con proprietario e permessi loro e senza sovrascrivere niente. Se esce «FERMATI» quel file c'è già
+   nella cartella nuova: non si va avanti.
+
+   ```
+   for f in giornale.json giornale-storico-AAAAMMGG-hhmmss.json; do
+       if test -e "/var/lib/gestrip/$f"; then echo "FERMATI: $f c'è già"; else cp -p "/var/lib/gestrip-prima/$f" "/var/lib/gestrip/$f"; fi
+   done
+   ls -l /var/lib/gestrip/giornale*.json     # tutti di gestrip:gestrip, come in gestrip-prima
+   ```
+
+7. **La conferma**, come nel capitolo 11 del manuale («La conferma: questa è ora la macchina vera»): i dati ripristinati sono una
+   copia isolata, e una copia isolata non si aggiorna. Dalla console, oppure dopo il punto 8 dalla pagina del titolare (poi si
+   riavvia il servizio):
+
+   ```
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip conferma-ripristino -db /var/lib/gestrip/gestrip.db
+   ```
+
+8. **Si riparte**, e si controlla che il giornale dica «risolta a mano»:
+
+   ```
+   systemctl enable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip/gestrip.db
+   ```
+
+Se la copia del punto 6 è stata saltata, il rifiuto dell'aggiornamento lo dice («Se è stato ripristinato un backup in una cartella
+nuova, vanno copiati qui…»): si fa allora, a servizio fermo. **Limite accettato:** se lo storico è rotto o perso anche nella cartella
+di prima, gli aggiornamenti restano fermi e serve chi segue lo sviluppo.
+
+**Prova:** `TestAggiornamentoDopoUnRipristino` (`cmd/gestrip/dati_in_movimento_linux_test.go`) fa lo stesso giro con i comandi veri di
+GestRip in cartelle temporanee; i comandi di sistema di questa pagina (`runuser`, `install`, `systemctl`) non li prova.

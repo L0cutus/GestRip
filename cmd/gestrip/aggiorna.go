@@ -444,6 +444,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return err
 	}
+	if _, _, err := aggiorna.LeggiStato(a.fileStato); err != nil {
+		return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", scambio.StatoNonLetto(a.fileStato, err))
+	}
 	massimo, err := aggiorna.MassimoInstallato(a.radice, a.fileStato)
 	if err != nil {
 		return fmt.Errorf("non riesco a sapere la versione più alta già installata, niente aggiornamento: %w", err)
@@ -504,11 +507,14 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	}
 	defer func() { err = errors.Join(err, la.Rilascia()) }()
 	// Dopo un'operazione ferma con i dati in movimento non se ne fa un'altra finché il tecnico non l'ha risolta (slice 274): il
-	// controllo è lo stesso dell'aiutante. Uno stato che non si legge lo rifiuta MassimoInstallato qui sotto.
-	if s, _, err := aggiorna.LeggiStato(a.fileStato); err == nil {
-		if err := scambio.DatiInMovimento(dati, s.UltimoScambio); err != nil {
-			return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", err)
-		}
+	// controllo è lo stesso dell'aiutante. Uno stato che non si legge è un rifiuto: un attimo dopo potrebbe
+	// leggersi, e nessuno avrebbe controllato.
+	s, _, err := aggiorna.LeggiStato(a.fileStato)
+	if err != nil {
+		return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", scambio.StatoNonLetto(a.fileStato, err))
+	}
+	if err := scambio.DatiInMovimento(dati, s.UltimoScambio); err != nil {
+		return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", err)
 	}
 	// Di nuovo sotto i lucchetti (slice 269): un altro aggiornamento finito nel frattempo può aver installato questa stessa
 	// versione, e la ripresa dopo un blackout la crederebbe copiata da questo giro e mai usata.
@@ -708,13 +714,14 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 					visibile(datiNuovi) + ": non cancellarli"
 			}
 			if rientro != "" {
+				// Dalla 274 i dati sono già al loro posto, ma una versione di prima lo scriveva prima di spostarli.
 				lettura += "; la versione di prima non rispondeva e l'aiutante stava rimettendo la versione attuale con i " +
-					"suoi dati, che erano in " + visibile(rientro) + " (il database provato dalla versione di prima va in " +
+					"suoi dati (di solito già al loro posto, ma va controllato), che erano in " + visibile(rientro) + " (il database provato dalla versione di prima va in " +
 					visibile(filepath.Join(rientro, scambio.CartellaPrimaProvata)) + "): non cancellare niente"
 			}
 			if spostati != "" {
 				lettura += "; l'aiutante stava spostando i dati («" + aggiorna.EsitoDatiInMovimento + "») e non si sa quale database è " +
-					"al suo posto: quelli messi da parte sono, in tutto o in parte, in " + visibile(spostati) + ". Non cancellare niente"
+					"al suo posto. Possono anche non essere stati ancora spostati; quelli messi da parte sono, in tutto o in parte, in " + visibile(spostati) + ". Non cancellare niente"
 			}
 			return aggiorna.Scambio{}, fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo "+
 				"finché il tecnico non controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
@@ -824,19 +831,25 @@ var datiDellaMacchina = filepath.Dir(dbDiDefault)
 // statoDellaMacchina è il file di stato dell'aiutante per import e restore. Un aggancio per i test.
 var statoDellaMacchina = scambio.FileStato
 
-// rifiutaDatiInMovimento ferma import e restore, con il lucchetto delle operazioni preso, dopo un'operazione
-// rimasta con i dati in movimento e non risolta (slice 274, D-271; scambio.DatiInMovimento). Un file di stato che non si legge non li ferma, come prima: loro non lo scrivono; si dice.
+// rifiutaDatiInMovimento ferma import, con il lucchetto delle operazioni preso, dopo un'operazione rimasta con i dati in
+// movimento e non risolta (slice 274, D-271; scambio.DatiInMovimento). Un file di stato che non si legge non lo ferma: import non
+// lo scrive; si dice.
 func rifiutaDatiInMovimento(avvisi io.Writer) error {
 	s, _, err := aggiorna.LeggiStato(statoDellaMacchina)
 	if err != nil {
-		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: il file di stato dell'aiutante non si legge (%s): non so se un'operazione di "+
-			"prima si è fermata con i dati in movimento\n", visibile(err.Error()))
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: %s\n", visibile(scambio.StatoNonLetto(statoDellaMacchina, err).Error()))
 		return nil
 	}
-	if err := scambio.DatiInMovimento(datiDellaMacchina, s.UltimoScambio); err != nil {
-		return fmt.Errorf("%w. Non ho toccato niente", err)
+	return scambio.DatiInMovimento(datiDellaMacchina, s.UltimoScambio)
+}
+
+// avvisaDatiInMovimento è lo stesso controllo per restore, che non si ferma mai (D-271): scrive in una cartella nuova o vuota e
+// non tocca lo stato dell'aiutante. Dopo, però, gli aggiornamenti restano fermi: la procedura è in deploy/README.md.
+func avvisaDatiInMovimento(avvisi io.Writer) {
+	if err := rifiutaDatiInMovimento(avvisi); err != nil {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: %s. Il ripristino va avanti lo stesso, in una cartella nuova: finché "+
+			"quell'operazione non risulta risolta anche lì, gli aggiornamenti restano fermi\n", visibile(err.Error()))
 	}
-	return nil
 }
 
 // messaggioAggiorna è la riga per stderr: un rifiuto del pacchetto con le sue parole, il resto com'è.

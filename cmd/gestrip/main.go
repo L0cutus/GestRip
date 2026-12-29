@@ -1569,7 +1569,7 @@ func importa(ctx context.Context, o opzioniImport, avvisi io.Writer) (importer.E
 	}
 	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
 	if err := rifiutaDatiInMovimento(avvisi); err != nil {
-		return importer.Esito{}, err
+		return importer.Esito{}, fmt.Errorf("%w. Non ho toccato niente", err)
 	}
 	if o.SenzaVolumeCifrato {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: controllo del volume cifrato spento (%s): i dati stanno in chiaro; "+

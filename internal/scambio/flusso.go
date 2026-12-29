@@ -18,7 +18,7 @@ import (
 
 // esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
 // registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225, una
-// richiesta già eseguita: D-249, uno stato rimasto con i dati in movimento: D-271); l'errore dice perché non è andata
+// richiesta già eseguita: D-249, uno stato rimasto con i dati in movimento o che non si legge: D-271); l'errore dice perché non è andata
 // (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con «ritornato»).
 //
 // Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta, con
@@ -77,19 +77,24 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		}
 		return a.riprendi(ctx, ric.Id, utente)
 	}
-	// Prima di ogni ramo che scrive «fallito»: lo stato di una richiesta già eseguita non si riscrive (slice 255, D-249).
-	if err := a.giàEseguita(ric); err != nil {
+	// Prima di ogni ramo che scrive un esito. Uno stato che non si legge neanche riprovando ferma tutto (slice 274, D-271):
+	// potrebbe tornare leggibile fra poco e un esito coprirebbe un «dati-in-movimento», e non si sa nemmeno se la richiesta è già
+	// stata eseguita. Assente non è un errore.
+	s, _, err := a.leggiStatoConCalma()
+	if err != nil {
+		return "", errors.Join(fmt.Errorf("richiesta %s non eseguita e tolta, servizio non toccato e stato non scritto: %w. Non si sa "+
+			"nemmeno se la richiesta è già stata eseguita", ric.Id, StatoNonLetto(a.fileStato, err)), errPulizia, errFsync)
+	}
+	// Lo stato di una richiesta già eseguita non si riscrive (slice 255, D-249).
+	if err := giàEseguita(s.UltimoScambio, ric); err != nil {
 		pota()
 		return "", errors.Join(err, errPulizia, errFsync)
 	}
-	// E lo stato di un'operazione ferma con i dati in movimento non si copre (slice 274, D-271). Con lo stato che non si legge si
-	// va avanti: lo rileggono i controlli dopo, e nessun esito si scrive sopra uno stato illeggibile.
-	if s, _, err := a.leggiStatoConCalma(); err == nil {
-		if err := DatiInMovimento(a.cartellaDati, s.UltimoScambio); err != nil {
-			pota()
-			return "", errors.Join(fmt.Errorf("richiesta %s non eseguita, servizio non toccato e stato non scritto: %w", ric.Id, err),
-				errPulizia, errFsync)
-		}
+	// E lo stato di un'operazione ferma con i dati in movimento non si copre (slice 274, D-271).
+	if err := DatiInMovimento(a.cartellaDati, s.UltimoScambio); err != nil {
+		pota()
+		return "", errors.Join(fmt.Errorf("richiesta %s non eseguita, servizio non toccato e stato non scritto: %w", ric.Id, err),
+			errPulizia, errFsync)
 	}
 
 	g := &giro{a: a, ric: ric, utente: utente}
@@ -637,14 +642,13 @@ func unisci(a, b string) string {
 	return a + "; " + b
 }
 
-// giàEseguita dà un errore se l'ultimo scambio registrato ha già l'id della richiesta, con qualunque esito, anche di
+// giàEseguita dà un errore se l'ultimo scambio registrato u ha già l'id della richiesta, con qualunque esito, anche di
 // transizione (slice 255, D-249): chi scrive la richiesta fa ogni volta un id nuovo, quindi è la stessa richiesta
 // ricomparsa (la sua cancellazione non era durevole e poi è mancata la corrente). Un giro interrotto non si riprende
-// rifacendo la richiesta. Sola lettura; con lo stato assente o illeggibile non c'è niente da confrontare e si va avanti.
-func (a *ambiente) giàEseguita(ric Richiesta) error {
-	s, presente, err := aggiorna.LeggiStato(a.fileStato)
-	u := s.UltimoScambio
-	if err != nil || !presente || u.Id == "" || u.Id != ric.Id {
+// rifacendo la richiesta. Con lo stato assente non c'è niente da confrontare e si va avanti; uno che non si
+// legge ferma il giro prima (esegui).
+func giàEseguita(u aggiorna.Scambio, ric Richiesta) error {
+	if u.Id == "" || u.Id != ric.Id {
 		return nil
 	}
 	return fmt.Errorf("richiesta già eseguita, non la ripeto: l'id %s è quello dell'ultimo scambio registrato (esito «%s», "+

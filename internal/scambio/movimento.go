@@ -12,8 +12,9 @@ import (
 
 // DatiInMovimento rifiuta un'operazione nuova se l'ultimo scambio u è rimasto «dati-in-movimento» (slice 274, D-271): non si
 // sa quale database è al suo posto, e l'esito di un'operazione nuova coprirebbe l'unica traccia di dove sono i dati. Lo usano
-// l'aiutante, prima di scrivere qualunque esito, e i comandi aggiorna, torna-indietro, import e restore. Il
-// torna-indietro sullo stesso aggiornamento si rifiuta comunque, anche dopo la risoluzione (controllaRiferimento).
+// l'aiutante, prima di scrivere qualunque esito e nella ripresa di un'altra operazione, e i comandi aggiorna, torna-indietro e
+// import; restore ne fa solo un avviso. Il torna-indietro sullo stesso aggiornamento si rifiuta comunque, anche dopo la
+// risoluzione (controllaRiferimento).
 //
 // Il rifiuto cade solo quando il tecnico ha risolto a mano proprio quell'operazione: una risoluzione, nel giornale di adesso o
 // nello storico della cartella dei dati (chi inizia un'operazione archivia il giornale di prima), rimanda a un giornale con lo
@@ -28,7 +29,8 @@ func DatiInMovimento(dati string, u aggiorna.Scambio) error {
 		return nil
 	}
 	return fmt.Errorf("un'operazione di prima si è fermata mentre spostava i dati («%s», da %s a %s, id %s): non si sa quale "+
-		"database è al suo posto, i dati messi da parte sono, in tutto o in parte, in %s. Serve il tecnico: finché non ha "+
+		"database è al suo posto. I dati possono anche non essere stati ancora spostati; quelli messi da parte sono, in tutto o "+
+		"in parte, in %s. Serve il tecnico: finché non ha "+
 		"controllato e risolto quell'operazione a mano non se ne fanno altre (%w)", u.Esito, u.Da, u.A, u.Id, u.DatiNuovi, err)
 }
 
@@ -46,7 +48,9 @@ func risoltaAMano(dati, id string) error {
 		regs = append(regs, *let.Reg)
 	}
 	var rotti error
+	traccia := false
 	for _, r := range regs {
+		traccia = traccia || r.Id == id
 		if r.Risolta == nil {
 			continue
 		}
@@ -64,5 +68,18 @@ func risoltaAMano(dati, id string) error {
 	if rotti != nil {
 		return rotti
 	}
-	return fmt.Errorf("né %s né i giornali di prima accanto dicono che è stata risolta a mano", let.Percorso)
+	err = fmt.Errorf("né %s né i giornali di prima accanto dicono che è stata risolta a mano", let.Percorso)
+	if !traccia {
+		// Qui di quell'operazione non si sa niente: di solito la cartella dei dati è un'altra (procedura in deploy/README.md).
+		err = fmt.Errorf("%w. Se è stato ripristinato un backup in una cartella nuova, vanno copiati qui dalla cartella dei dati di "+
+			"prima %s e il file giornale-storico-*.json a cui rimanda, senza sovrascrivere niente", err, giornale.NomeGiornale)
+	}
+	return err
+}
+
+// StatoNonLetto è il rifiuto con il file di stato dell'aiutante che non si legge (slice 274, D-271): senza, non si può
+// escludere un «dati-in-movimento».
+func StatoNonLetto(file string, err error) error {
+	return fmt.Errorf("il file di stato dell'aiutante %s non si legge (%w): non si sa se un'operazione di prima si è fermata mentre "+
+		"spostava i dati. Se succede ancora serve il tecnico, e quel file non va cancellato", file, err)
 }

@@ -262,7 +262,7 @@ func TestTornaIndietroSenzaCurrent(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := p.a.esegui(context.Background())
-		if err == nil || !strings.Contains(err.Error(), "lo stato dell'aiutante non si legge") {
+		if err == nil || !strings.Contains(err.Error(), "il file di stato dell'aiutante "+p.a.fileStato+" non si legge") {
 			t.Fatalf("errore %v", err)
 		}
 	})

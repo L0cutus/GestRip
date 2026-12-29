@@ -211,7 +211,8 @@ func (a *ambiente) installataDa(id, versione string) bool {
 //   - giornale «interrotta» con quell'id, un aggiornamento o un torna-indietro fra due versioni diverse;
 //   - current sulla versione di partenza;
 //   - nello stato, per quell'id, niente, oppure «fallito» senza dati messi da parte, oppure, solo per un torna-indietro,
-//     «dati-in-movimento» con niente ancora spostato (cartellaDelMovimento, slice 274);
+//     «dati-in-movimento» con niente ancora spostato (cartellaDelMovimento, slice 274). Un «dati-in-movimento» di un'altra
+//     operazione solo se è già stata risolta a mano (DatiInMovimento): l'esito della ripresa lo coprirebbe;
 //   - gestrip.db al suo posto, e nessun pezzo di un database messo da parte da quell'operazione;
 //   - per il torna-indietro, l'aggiornamento da disfare ancora riconoscibile e la sua copia ancora intera.
 func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
@@ -247,6 +248,11 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 		// La partenza può mancare: un «fallito» prima di leggere current.
 		if u0.A != r.A || (u0.Da != r.Da && u0.Da != "") {
 			return nil, fmt.Errorf("l'esito «%s» parla di altre versioni", u0.Esito)
+		}
+	}
+	if !suo {
+		if err := DatiInMovimento(a.cartellaDati, u0); err != nil {
+			return nil, err
 		}
 	}
 	c, err := aggiorna.Corrente(a.radice)
@@ -316,7 +322,8 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 }
 
 // cartellaDelMovimento: i dati_nuovi di «dati-in-movimento» sono proprio la cartella dell'operazione id in messi-da-parte, e
-// c'è. Che dentro ci siano solo i media lo dice già nienteMessoDaParte: dopo un rientro cominciato c'è anche il database
+// c'è, con dentro la cartella media (mettiDaParteIMedia la crea sempre, prima dello stato, anche senza un archivio media). Che non ci
+// sia altro lo dice già nienteMessoDaParte: dopo un rientro cominciato c'è anche il database
 // dell'attuale o prima-provata.
 func (a *ambiente) cartellaDelMovimento(dfd int, id, datiNuovi string, u Utente) error {
 	nome := filepath.Base(datiNuovi)
@@ -332,7 +339,12 @@ func (a *ambiente) cartellaDelMovimento(dfd int, id, datiNuovi string, u Utente)
 	if err != nil {
 		return err
 	}
-	return unix.Close(fd)
+	defer func() { _ = unix.Close(fd) }() // solo lettura
+	mfd, err := a.apriCartellaDellUtente(fd, CartellaMedia, u)
+	if err != nil {
+		return err
+	}
+	return unix.Close(mfd)
 }
 
 // nienteMessoDaParte: nella cartella dei dati non c'è nessun gestrip.db.dopo-<id>…, e nelle cartelle …-<id> di

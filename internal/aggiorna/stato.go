@@ -51,8 +51,9 @@ const (
 	// stato toccato e l'aiutante riavvia la versione di prima.
 	EsitoFallitoPrima = "fallito-prima"
 	// EsitoRientroInCorso: esito di transizione del rientro del torna-indietro (slice 214b, D-225). La versione di
-	// prima non rispondeva ed è ferma; l'aiutante sta rimettendo il database dell'attuale (Scambio.DatiNuovi, con il
-	// riferimento) e current sull'attuale, che poi avvia e controlla; poi «rientrato» o «fallito». gestrip
+	// prima non rispondeva ed è ferma; dalla 274 (D-269) l'aiutante ha già rimesso il database dell'attuale (era in
+	// Scambio.DatiNuovi, con il riferimento) e current sull'attuale, che adesso avvia e controlla. Le versioni di prima della 274
+	// lo scrivevano prima di spostare i dati: trovato fermo, può ancora voler dire dati a metà. Poi «rientrato» o «fallito». gestrip
 	// torna-indietro non lo prende come esito e continua ad aspettare; l'eccezione di serve per la versione attuale
 	// lo accetta, per quella di prima mai.
 	EsitoRientroInCorso = "rientro-in-corso"
