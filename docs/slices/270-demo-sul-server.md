@@ -56,7 +56,8 @@ Un negozio nuovo può pesare al più 96 MB, (256 − 64) / 2: oltre si rifiuta p
 - La pausa dopo un ricambio non riuscito si conta da quando è cominciato, non da quando è fallito.
 - Un firewall che scarta 192.0.2.1 solo per l'utente della demo non fa scattare nemmeno l'avviso della posa, che prova da root.
 - Descrizione e note tutte di accentate, 5.500 l'una, insieme passano i 64 KB: è un 413.
-- `IPAddressDeny` non ferma le domande DNS a un risolutore su loopback.
+- `IPAddressAllow=localhost` lascia raggiungere dalla demo ogni servizio che ascolta su loopback sulla stessa macchina, non solo il DNS. Prima di aprirla si guarda
+  che cosa ascolta lì, e sul server della demo non deve starci altro di delicato.
 - `posa.sh` del negozio non guarda se la macchina ha una demo.
 - `posa-demo.sh` non fa backup dei programmi che sostituisce.
 - Restano da decidere prima di aprire: il contatto nella `/privacy`, i testi della 268, la password, chi mette la demo in rete.

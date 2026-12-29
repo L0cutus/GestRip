@@ -74,8 +74,9 @@ database senza il segno del negozio finto.
 - **In memoria:** un visitatore non riempie il disco del server, e dopo un riavvio la demo rinasce (`ExecStartPre`). Senza il
   montaggio non parte (`AssertPathIsMountPoint`). Quello che ci si scrive conta nel `MemoryMax` di chi lo scrive.
 - **`-senza-volume-cifrato`:** i dati sono inventati. Solo qui: una prova controlla che il negozio non lo usi.
-- **`IPAddressDeny=any` con `localhost`:** niente connessioni in uscita. Un risolutore DNS che ascolta su loopback si
-  raggiunge ancora.
+- **`IPAddressDeny=any` con `localhost`:** niente connessioni in uscita. La demo raggiunge però ogni servizio che ascolta su loopback
+  sulla stessa macchina, non solo il DNS: prima di aprirla si guarda che cosa ascolta lì (`ss -ltnup`), e su questo server non deve
+  starci altro di delicato.
 - **`ExecStartPre=… demo-ricambio rete`:** dove il kernel non ha i filtri BPF per i cgroup, systemd salta il divieto con un avviso
   e avvia lo stesso. Il comando manda un datagramma a un indirizzo di documentazione (192.0.2.1) e pretende il rifiuto del filtro,
   `EPERM`; con ogni altro esito la demo non parte e si vede nel journal. Usa UDP perché un TCP rifiutato dal filtro scade come uno
