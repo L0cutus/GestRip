@@ -7,7 +7,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/giornale"
 )
 
-// BOZZA, da approvare (D-275): le frasi per il titolare di un ritorno finito dalla ripresa (slice 276).
+// Le frasi per il titolare di un ritorno finito dalla ripresa (slice 276), approvate da Stefano parola per parola (C-137, D-277).
 
 // ritornoFinito è in tutte e due le frasi del ritorno: la pagina «Aggiornamenti» le riconosce da qui.
 const ritornoFinito = "è finito: GestRip è alla versione "

@@ -544,7 +544,7 @@ func TestDemoNonRiprende(t *testing.T) {
 	}
 }
 
-// Le frasi di un ritorno finito dalla ripresa (slice 276, BOZZE D-275), nella pagina «Aggiornamenti».
+// Le frasi di un ritorno finito dalla ripresa (slice 276; testi approvati con C-137, D-277), nella pagina «Aggiornamenti».
 func TestRipresaFrasiDelRitorno(t *testing.T) {
 	const aParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 giorni: " +
 		"se ti serve, chiama chi ti aiuta con GestRip. Tutti devono rifare l'accesso."

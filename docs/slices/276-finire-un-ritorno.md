@@ -1,6 +1,6 @@
 # 276 — B2: un ritorno interrotto con il database di prima già rimesso si finisce da solo
 
-- **Via:** coordinatore, 29/12/2026. **Decisioni:** D-269 (parte B2), D-275 (frasi). **Voce:** 71, chiusa; 77, nuova. **Rischio:** alto.
+- **Via:** coordinatore, 29/12/2026. **Decisioni:** D-269 (parte B2), D-275 e D-277 (frasi, C-137). **Voce:** 71, chiusa; 77, nuova. **Rischio:** alto.
 - **Modello:** Opus. **Revisione:** Codex, 3 giri. I primi due «non si unisce» (2 alte, 6 medie, 3 basse), il terzo, solo sulle ultime correzioni, «si unisce». Non accolti, con il sì del coordinatore
   per il primo: spegnere la versione di prima se «ritornato» non si scrive (funziona e ha i dati giusti); riconoscere l'intestazione SQLite (scelta di prima). Il codice non di prova e le prove
   principali li ha letti e approvati il coordinatore; la prova dello spegnimento ordinato è venuta dopo, su sua richiesta.
@@ -13,7 +13,7 @@
   servizio fermo.
 - **Se la versione di prima risponde già** non si tocca niente e il motivo va nel registro. Con il servizio non ci si arriva: solo un `serve` o una richiesta lanciati a mano.
 - **«ritornato» che non si scrive:** la versione di prima resta accesa, il motivo va nel registro, all'accensione dopo si finisce.
-- **Frasi per il titolare** in `cmd/gestrip/frasi_ripresa.go`; `NotaDisco` passa dall'esito al giornale.
+- **Frasi per il titolare** in `cmd/gestrip/frasi_ripresa.go`, approvate da Stefano (C-137, D-277) e confrontate parola per parola con la pagina che ha letto; `NotaDisco` passa dall'esito al giornale.
 - **Voce 71:** «è rimasto com'era» e «lo sta riavviando» al posto di «è ripartito» e «l'ha già riavviato».
 
 ## Resta al tecnico
