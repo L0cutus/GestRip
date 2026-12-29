@@ -336,13 +336,14 @@ func risoltaAMano(dati string, ris *giornale.Risoluzione) web.UltimaOperazione {
 
 // esitiInParole sono gli esiti dello stato dell'aiutante per il titolare.
 var esitiInParole = map[string]string{
-	aggiorna.EsitoRiuscito:       "riuscito",
-	aggiorna.EsitoFallito:        "non riuscito: serve il tecnico",
-	aggiorna.EsitoRitornoInCorso: "ritorno alla versione di prima in corso",
-	aggiorna.EsitoRitornato:      "tornato da solo alla versione di prima, perché la nuova non rispondeva",
-	aggiorna.EsitoFallitoPrima:   "non fatto: fermato prima dello scambio, GestRip è ripartito com'era",
-	aggiorna.EsitoRientroInCorso: "rientro alla versione attuale in corso",
-	aggiorna.EsitoRientrato:      "tornato alla versione attuale, perché quella di prima non rispondeva",
+	aggiorna.EsitoRiuscito:        "riuscito",
+	aggiorna.EsitoFallito:         "non riuscito: serve il tecnico",
+	aggiorna.EsitoRitornoInCorso:  "ritorno alla versione di prima in corso",
+	aggiorna.EsitoRitornato:       "tornato da solo alla versione di prima, perché la nuova non rispondeva",
+	aggiorna.EsitoFallitoPrima:    "non fatto: fermato prima dello scambio, GestRip è ripartito com'era",
+	aggiorna.EsitoRientroInCorso:  "rientro alla versione attuale in corso",
+	aggiorna.EsitoDatiInMovimento: "spostamento dei dati in corso",
+	aggiorna.EsitoRientrato:       "tornato alla versione attuale, perché quella di prima non rispondeva",
 }
 
 // ultimoScambio è l'ultimo scambio del file di stato dell'aiutante (aggiorna.LeggiStato non crea niente).

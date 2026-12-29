@@ -39,7 +39,8 @@ func (c tipoRipetuta) registraEsito(t *testing.T, p *prova, id, esito string) {
 	s := aggiorna.Scambio{Esito: esito, Id: id, Da: c.da, A: c.a, Riferimento: c.riferimento, Messaggio: "di prima",
 		Quando: time.Date(2026, 12, 19, 1, 0, 0, 0, time.UTC)}
 	switch esito {
-	case aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato:
+	case aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato,
+		aggiorna.EsitoDatiInMovimento:
 		s.DatiNuovi = "/var/lib/gestrip/messi-da-parte/x"
 	}
 	if err := aggiorna.RegistraScambio(p.a.fileStato, s); err != nil {
@@ -62,7 +63,8 @@ var guastiRipetuta = []struct {
 
 func TestRichiestaRipetutaNonSiEsegue(t *testing.T) {
 	esiti := []string{aggiorna.EsitoRiuscito, aggiorna.EsitoFallito, aggiorna.EsitoFallitoPrima,
-		aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}
+		aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato,
+		aggiorna.EsitoDatiInMovimento}
 	for _, c := range tipiRipetuta {
 		for _, e := range esiti {
 			for _, g := range guastiRipetuta {

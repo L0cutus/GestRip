@@ -210,7 +210,8 @@ func (a *ambiente) installataDa(id, versione string) bool {
 // valere tutte insieme:
 //   - giornale «interrotta» con quell'id, un aggiornamento o un torna-indietro fra due versioni diverse;
 //   - current sulla versione di partenza;
-//   - nello stato, per quell'id, niente oppure «fallito» senza dati messi da parte;
+//   - nello stato, per quell'id, niente, oppure «fallito» senza dati messi da parte, oppure, solo per un torna-indietro,
+//     «dati-in-movimento» con niente ancora spostato (cartellaDelMovimento, slice 274);
 //   - gestrip.db al suo posto, e nessun pezzo di un database messo da parte da quell'operazione;
 //   - per il torna-indietro, l'aggiornamento da disfare ancora riconoscibile e la sua copia ancora intera.
 func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
@@ -234,7 +235,9 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 		case aggiorna.EsitoRiuscito, aggiorna.EsitoRitornato, aggiorna.EsitoFallitoPrima, aggiorna.EsitoRientrato:
 			return nil, erroreGiàChiusa
 		}
-		if u0.Esito != aggiorna.EsitoFallito || u0.DatiNuovi != "" {
+		// Per l'aggiornamento «dati-in-movimento» non si accetta mai: resta fermo.
+		inMovimento := torna && u0.Esito == aggiorna.EsitoDatiInMovimento && u0.Da == r.Da
+		if !inMovimento && (u0.Esito != aggiorna.EsitoFallito || u0.DatiNuovi != "") {
 			return nil, fmt.Errorf("l'esito scritto è «%s»: i dati possono essere già stati spostati", u0.Esito)
 		}
 		// Un riavvio del solo servizio non dice che cosa c'è davvero sul disco.
@@ -270,6 +273,11 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 	if err := a.nienteMessoDaParte(dfd, id, u); err != nil {
 		return nil, err
 	}
+	if suo && u0.Esito == aggiorna.EsitoDatiInMovimento {
+		if err := a.cartellaDelMovimento(dfd, id, u0.DatiNuovi, u); err != nil {
+			return nil, err
+		}
+	}
 	if !torna {
 		// Se c'è e risulta copiata da questa operazione, non è mai stata usata: current è ancora sulla partenza.
 		if s.Massimo != r.A && a.installataDa(id, r.A) {
@@ -286,7 +294,7 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 	case suo:
 		g.riferimento = u0.Riferimento
 		if g.riferimento == "" {
-			return nil, errors.New("il «fallito» già scritto non dice quale aggiornamento si stava disfacendo")
+			return nil, errors.New("l'esito già scritto non dice quale aggiornamento si stava disfacendo")
 		}
 	case presente && u0.Esito == aggiorna.EsitoRiuscito && u0.A == r.Da && u0.Da == r.A:
 		g.riferimento = u0.Id
@@ -305,6 +313,26 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 		return nil, err
 	}
 	return g, nil
+}
+
+// cartellaDelMovimento: i dati_nuovi di «dati-in-movimento» sono proprio la cartella dell'operazione id in messi-da-parte, e
+// c'è. Che dentro ci siano solo i media lo dice già nienteMessoDaParte: dopo un rientro cominciato c'è anche il database
+// dell'attuale o prima-provata.
+func (a *ambiente) cartellaDelMovimento(dfd int, id, datiNuovi string, u Utente) error {
+	nome := filepath.Base(datiNuovi)
+	if suo, _, ok := LeggiNomeMessiDaParte(nome); !ok || suo != id || datiNuovi != filepath.Join(a.cartellaDati, CartellaMessiDaParte, nome) {
+		return fmt.Errorf("lo stato mette i dati da parte in %s, che non è la cartella di questa operazione", datiNuovi)
+	}
+	pfd, err := a.apriMessiDaParte(dfd, u)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(pfd) }() // solo lettura
+	fd, err := a.apriCartellaDellUtente(pfd, nome, u)
+	if err != nil {
+		return err
+	}
+	return unix.Close(fd)
 }
 
 // nienteMessoDaParte: nella cartella dei dati non c'è nessun gestrip.db.dopo-<id>…, e nelle cartelle …-<id> di

@@ -100,11 +100,11 @@ func TestNuovaInCicloDiRiavvii(t *testing.T) {
 				t.Errorf("causa per il giornale: %v", err)
 			}
 			// Il ritorno di sempre: stesse chiamate, stessi esiti, database e current di prima.
-			if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroCompleto[:8:8]), "ferma", "scambia",
+			if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroCompleto[:8:8]), "ferma", "esito", "ferma", "scambia",
 				"esito", "avvia", "stato", "salute", "binario", "esito")) {
 				t.Errorf("chiamate %v", got)
 			}
-			if !slices.Equal(*esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+			if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
 				t.Errorf("esiti %v", *esiti)
 			}
 			if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, dopoAtteso) != contenutoNuovo ||
@@ -278,7 +278,7 @@ func TestTornaIndietroSenzaSogliaDeiRiavvii(t *testing.T) {
 		t.Fatalf("%q %v", esito, err)
 	}
 	if s.letture["1.0.0"] != cadutePrimaDiPartire ||
-		!slices.Equal(*esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+		!slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
 		t.Fatalf("letture %v, esiti %v", s.letture, *esiti)
 	}
 }
@@ -298,7 +298,7 @@ func TestRientroSenzaSogliaDeiRiavvii(t *testing.T) {
 		t.Error("la versione di prima non è stata aspettata fino al tempo massimo")
 	}
 	if s.letture["1.3.0"] != cadutePrimaDiPartire || !slices.Equal(*esiti,
-		[]string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}) {
+		[]string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}) {
 		t.Fatalf("letture %v, esiti %v", s.letture, *esiti)
 	}
 	if strings.Contains(err.Error(), "NRestarts") {

@@ -316,6 +316,12 @@ func datiTornaIndietro(sc aggiorna.Scambio) string {
 	if sc.DatiNuovi == "" {
 		return ""
 	}
+	if strings.Contains(sc.Messaggio, aggiorna.NotaAttualeAlSuoPosto) {
+		// Slice 274: il rientro si è fermato dopo aver rimesso il database.
+		return " Il database com'era prima del torna-indietro è di nuovo al suo posto nella cartella dei dati. In " +
+			visibile(sc.DatiNuovi) + " ci sono solo i collegamenti dei media e, in " + scambio.CartellaPrimaProvata +
+			", il database provato dalla versione di prima: non cancellarli."
+	}
 	return " Il database e i media com'erano prima del torna-indietro non sono persi: sono in " + visibile(sc.DatiNuovi) +
 		", non cancellarli."
 }
@@ -379,6 +385,15 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 			"Non ho toccato niente", err))
 	}
 	u := s.UltimoScambio
+	if presente && u.Riferimento == r.Id && u.Esito == aggiorna.EsitoDatiInMovimento {
+		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano, come nell'aiutante.
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre spostava i dati "+
+			"(«%s»): non si sa quale database è al suo posto, i dati messi da parte sono, in tutto o in parte, in %s. Il "+
+			"torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.DatiNuovi))}
+	}
+	if err := scambio.DatiInMovimento(dati, u); err != nil {
+		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("niente torna-indietro: %w. Non ho toccato niente", err)}
+	}
 	if presente && u.Riferimento == r.Id && (u.Esito == aggiorna.EsitoRientrato || u.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più e la versione di prima non ha risposto.
 		if u.Esito == aggiorna.EsitoRientroInCorso {

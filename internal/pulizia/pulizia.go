@@ -233,11 +233,11 @@ func (p *Pulitore) leggiContesto(let giornale.Lettura) (contesto, error) {
 }
 
 // protetto dice se il nome (base) è quello dei dati_nuovi di un esito che li vuole intatti: «fallito»,
-// «ritorno-in-corso», «rientro-in-corso» (serve il tecnico o l'aiutante sta ancora lavorando).
+// «ritorno-in-corso», «rientro-in-corso», «dati-in-movimento» (serve il tecnico o l'aiutante sta ancora lavorando).
 func (c contesto) protetto(nome string) bool {
 	u := c.stato.UltimoScambio
 	switch u.Esito {
-	case aggiorna.EsitoFallito, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso:
+	case aggiorna.EsitoFallito, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoDatiInMovimento:
 		return u.DatiNuovi != "" && filepath.Base(u.DatiNuovi) == nome
 	}
 	return false

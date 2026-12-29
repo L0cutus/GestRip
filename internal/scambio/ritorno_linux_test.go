@@ -65,10 +65,10 @@ func TestRitornoRiuscito(t *testing.T) {
 	p.erroriUnaVolta["binario"] = errFinto // la nuova risponde, ma il processo non è il binario nuovo
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoRitornato, esito, err, "i dati della versione nuova sono in "+filepath.Join(p.a.cartellaDati, dopoAtteso))
-	// «ritorno-in-corso» prima di avviare la vecchia, «ritornato» solo dopo che ha risposto.
-	p.chiamateUguali(t, append(slices.Clone(giroFinoAlBinario), "ferma", "scambia", "esito", "avvia", "stato", "salute", "binario",
-		"esito")...)
-	if !slices.Equal(*esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+	// «dati-in-movimento» e una seconda fermata prima di spostare i dati, «ritorno-in-corso» prima di avviare la vecchia, «ritornato» solo dopo che ha risposto.
+	p.chiamateUguali(t, append(slices.Clone(giroFinoAlBinario), "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
+		"salute", "binario", "esito")...)
+	if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
 		t.Fatalf("esiti %v", *esiti)
 	}
 	if p.leggi(t, NomeDatabase+"-journal") != "" || p.leggi(t, dopoAtteso+"-journal") != "-journal" {
@@ -118,8 +118,8 @@ func TestRitornoVecchiaNonRisponde(t *testing.T) {
 	p.errori["salute"] = errFinto
 	esito, err := p.a.esegui(context.Background())
 	p.fallitoCon(t, esito, err, "la versione di prima non risponde")
-	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroFinoAlBinario[:9]), "ferma", "scambia",
-		"esito", "avvia", "stato", "salute", "ferma", "esito")) {
+	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroFinoAlBinario[:9]), "ferma", "esito", "ferma",
+		"scambia", "esito", "avvia", "stato", "salute", "ferma", "esito")) {
 		t.Fatalf("chiamate %v", got)
 	}
 	if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, dopoAtteso) != contenutoNuovo {
@@ -172,7 +172,7 @@ func TestRitornoRinominaAMeta(t *testing.T) {
 			}
 			esito, err := p.a.esegui(context.Background())
 			p.fallitoCon(t, esito, err, "ritorno non riuscito")
-			if !slices.Equal(p.chiamate, append(slices.Clone(giroFinoAlBinario), "ferma", "esito")) {
+			if !slices.Equal(p.chiamate, append(slices.Clone(giroFinoAlBinario), "ferma", "esito", "ferma", "esito")) {
 				t.Fatalf("chiamate %v", p.chiamate)
 			}
 			if p.corrente(t) != "1.3.0" {
@@ -468,8 +468,8 @@ func TestSegnaleDuranteIlRitorno(t *testing.T) {
 		t.Fatal("ritorno non fatto")
 	}
 	k := len(giroFinoAlBinario)
-	if !slices.Equal(p.chiamate[k:k+4], []string{"ferma", "scambia", "esito", "avvia"}) || p.chiamate[len(p.chiamate)-1] != "esito" ||
-		slices.Contains(p.chiamate[k+1:], "ferma") {
+	if !slices.Equal(p.chiamate[k:k+6], []string{"ferma", "esito", "ferma", "scambia", "esito", "avvia"}) || p.chiamate[len(p.chiamate)-1] != "esito" ||
+		slices.Contains(p.chiamate[k+3:], "ferma") {
 		t.Fatalf("chiamate %v", p.chiamate)
 	}
 	if s, _ := p.stato(t); s.UltimoScambio.DatiNuovi == "" {

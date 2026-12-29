@@ -100,6 +100,9 @@ func ripristina(ctx context.Context, o opzioniRipristino, out io.Writer, in io.R
 		return err
 	}
 	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
+	if err := rifiutaDatiInMovimento(richiesta); err != nil {
+		return err
+	}
 	cartella, err := filepath.Abs(o.Cartella)
 	if err != nil {
 		return err

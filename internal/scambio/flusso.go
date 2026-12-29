@@ -18,8 +18,8 @@ import (
 
 // esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
 // registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225, una
-// richiesta già eseguita: D-249); l'errore dice perché non è andata (anche con «riuscito», se dopo lo scambio non si è
-// potuto scrivere il massimo o l'esito; sempre con «ritornato»).
+// richiesta già eseguita: D-249, uno stato rimasto con i dati in movimento: D-271); l'errore dice perché non è andata
+// (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con «ritornato»).
 //
 // Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta, con
 // la cancellazione resa durevole: slice 250, D-247), confronto del suo id con l'ultimo scambio registrato (slice 255,
@@ -81,6 +81,15 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	if err := a.giàEseguita(ric); err != nil {
 		pota()
 		return "", errors.Join(err, errPulizia, errFsync)
+	}
+	// E lo stato di un'operazione ferma con i dati in movimento non si copre (slice 274, D-271). Con lo stato che non si legge si
+	// va avanti: lo rileggono i controlli dopo, e nessun esito si scrive sopra uno stato illeggibile.
+	if s, _, err := a.leggiStatoConCalma(); err == nil {
+		if err := DatiInMovimento(a.cartellaDati, s.UltimoScambio); err != nil {
+			pota()
+			return "", errors.Join(fmt.Errorf("richiesta %s non eseguita, servizio non toccato e stato non scritto: %w", ric.Id, err),
+				errPulizia, errFsync)
+		}
 	}
 
 	g := &giro{a: a, ric: ric, utente: utente}
@@ -287,8 +296,8 @@ func (a *ambiente) annullaLoScambio(ctx context.Context, g *giro, causa error) (
 		"avanti né indietro: nuova mai avviata, database non toccato, servizio fermo. Il disco va controllato")
 }
 
-// ritorno (slice 212, D-222): la nuova non risponde. Ordine: si ferma la nuova; PRIMA il database (quello di adesso
-// e i suoi vicini da parte, la copia di prima al suo posto, fsync), POI current alla vecchia; «ritorno-in-corso»
+// ritorno (slice 212, D-222): la nuova non risponde. Ordine: si ferma la nuova; «dati-in-movimento» e una seconda fermata
+// (annunciaLoSpostamento, slice 274); PRIMA il database (quello di adesso e i suoi vicini da parte, la copia di prima al suo posto, fsync), POI current alla vecchia; «ritorno-in-corso»
 // scritto PRIMA di avviare la vecchia (l'eccezione di serve per la vecchia lo accetta, D-220/D-222; gestrip aggiorna
 // non lo prende come esito e continua ad aspettare); avvio e lo stesso controllo della nuova sul binario vecchio;
 // «ritornato» solo dopo che la vecchia ha risposto. Se la vecchia non risponde si ferma e l'esito diventa «fallito».
@@ -307,13 +316,15 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return g.fallito(errors.Join(causa, err), motivo+"; fermata della nuova non riuscita: niente ritorno, database non "+
 			"toccato, current sulla nuova")
 	}
-	dopo, err := a.rimettiIlDatabase(g)
-	dati := ""
-	if dopo != "" {
-		g.datiNuovi = filepath.Join(a.cartellaDati, dopo)
-		dati = "; i dati della versione nuova sono in " + g.datiNuovi
+	// Il nome dei dati da parte si decide qui, perché va nello stato prima di spostarli.
+	dopo := PrefissoDopo + g.ric.Id + "-" + a.adesso().UTC().Format(FormatoTimbroDopo)
+	posto := filepath.Join(a.cartellaDati, dopo)
+	if guasto, err := g.annunciaLoSpostamento(fermo, posto, motivo+": la versione nuova è ferma; rimetto il database di prima e "+
+		"metto da parte i dati della versione nuova in "+posto); err != nil {
+		return g.fallito(errors.Join(causa, err), motivo+"; "+guasto+": niente ritorno, database non toccato, current sulla nuova")
 	}
-	if err != nil {
+	dati := "; i dati della versione nuova sono in " + posto
+	if err := a.rimettiIlDatabase(g, dopo); err != nil {
 		var er *erroreRitorno
 		switch {
 		case errors.As(err, &er) && er.copiaAlPosto:
@@ -323,6 +334,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 			return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito a metà: la cartella dei dati non è più "+
 				"com'era (dettagli nel giornale di systemd), servizio fermo, current sulla nuova"+dati)
 		}
+		g.datiNuovi = ""
 		return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito, database della nuova lasciato com'era, "+
 			"servizio fermo, current sulla nuova")
 	}
@@ -336,7 +348,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		// Senza l'esito la vecchia non passerebbe il giornale: non la si avvia, gestrip aggiorna non vede esito.
 		return "", errors.Join(causa, err)
 	}
-	err = a.servizio.Avvia(fermo)
+	err := a.servizio.Avvia(fermo)
 	if err == nil {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
@@ -357,6 +369,25 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return aggiorna.EsitoRitornoInCorso, errors.Join(causa, err)
 	}
 	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
+}
+
+// annunciaLoSpostamento, a servizio fermato e prima di ogni rinomina del database, è uguale nei tre giri che lo spostano
+// (ritorno, torna-indietro, rientro; slice 274, D-269): scrive «dati-in-movimento» con il posto dei dati messi da parte, e
+// ferma di nuovo il servizio. Fra la prima fermata e lo stato un avvio da fuori può ancora passare, con il permesso di prima;
+// dopo lo stato non parte più nessuno, quindi la seconda fermata chiude la finestra. Con un errore non si sposta niente,
+// g.datiNuovi torna com'era e guasto dice perché.
+func (g *giro) annunciaLoSpostamento(ctx context.Context, posto, messaggio string) (guasto string, err error) {
+	prima := g.datiNuovi
+	g.datiNuovi, g.annunciato = posto, true
+	if err = g.registra(aggiorna.EsitoDatiInMovimento, messaggio); err != nil {
+		guasto = "inizio dello spostamento dei dati non scritto in modo sicuro nello stato"
+	} else if err = g.a.servizio.Ferma(ctx); err != nil {
+		guasto = "seconda fermata del servizio non riuscita (servizio da controllare)"
+	}
+	if err != nil {
+		g.datiNuovi = prima
+	}
+	return guasto, err
 }
 
 // cambioDopoIlDatabase è com'è andato scambiaDopoIlDatabase. Con err la versione non si avvia, e il messaggio dell'esito è
@@ -396,7 +427,8 @@ func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
 		return cambioDopoIlDatabase{guasto: "current non è tornato alla versione " + v + ": servizio fermo", err: err}
 	}
 	guasto := "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"
-	// L'aiutante non l'ha avviato, ma può averlo fatto qualcuno a mano intanto: il rientro, per esempio, autorizza già l'attuale.
+	// Con «dati-in-movimento» serve non parte e il servizio è già fermato due volte: si ferma ancora perché nel dubbio non deve
+	// girare niente, e l'esito possa dirlo.
 	errF := a.servizio.Ferma(context.Background())
 	if errF != nil {
 		guasto += ": fermata del servizio non riuscita (servizio da controllare)"
@@ -486,7 +518,12 @@ type giro struct {
 	// copia: la copia del database di prima come l'ha controllata copiaPrima (il ritorno la vuole uguale).
 	copia infoFile
 	// datiNuovi: il percorso dei dati della nuova messi da parte dal ritorno ("" prima); va in ogni esito dopo.
+	// Nel rientro è già la cartella vera, e resta anche se non si sposta niente.
 	datiNuovi string
+	// annunciato: si è provato a scrivere «dati-in-movimento» (annunciaLoSpostamento).
+	annunciato bool
+	// scritto: l'ultimo esito è nello stato, durevole.
+	scritto bool
 	// riferimento: nel torna-indietro (slice 214), l'id dell'aggiornamento da disfare, solo dopo averlo controllato;
 	// va in ogni esito dopo (aggiorna.Scambio.Riferimento).
 	riferimento string
@@ -503,6 +540,7 @@ type giro struct {
 func (g *giro) registra(esito, messaggio string) error {
 	err := g.a.registra(g.a.fileStato, aggiorna.Scambio{Esito: esito, Id: g.ric.Id, Da: g.da, A: g.ric.Versione,
 		Quando: g.a.adesso(), Messaggio: messaggio, DatiNuovi: g.datiNuovi, Riferimento: g.riferimento})
+	g.scritto = err == nil
 	if err != nil {
 		return fmt.Errorf("esito non registrato: %w", err)
 	}
@@ -517,10 +555,16 @@ func (g *giro) fallito(causa error, motivo string) (string, error) {
 }
 
 // fallitoPrima: fallito dopo la fermata e prima dello scambio di current (fermata, copia del database o scambio non
-// riusciti, segnale). Il database non è mai stato toccato: si registra «fallito-prima» PRIMA di riavviare la vecchia,
-// perché la sua eccezione di serve lo vuole (D-220, D-222); se poi l'avvio non riesce, lo si aggiunge al messaggio.
+// riusciti, segnale). Il database è quello di prima (mai toccato, o rinomine disfatte per intero): si registra
+// «fallito-prima» PRIMA di riavviare la vecchia, perché la sua eccezione di serve lo vuole (D-220, D-222); se poi l'avvio
+// non riesce, lo si aggiunge al messaggio.
+// Nel torna-indietro si chiama anche dopo «dati-in-movimento», se il database è rimasto com'era: lì si riavvia solo se
+// «fallito-prima» è scritto davvero (slice 274, D-271), altrimenti nello stato può esserci ancora quello e serve non parte.
 func (g *giro) fallitoPrima(ctx context.Context, causa error, motivo string) (string, error) {
 	esito, err := g.chiudi(aggiorna.EsitoFallitoPrima, causa, motivo)
+	if g.annunciato && !g.scritto {
+		return esito, errors.Join(err, errors.New("servizio lasciato fermo: serve il tecnico"))
+	}
 	if errA := g.a.servizio.Avvia(context.WithoutCancel(ctx)); errA != nil {
 		err = errors.Join(err, fmt.Errorf("avvio della versione di prima non riuscito: %w", errA))
 		errR := g.registra(aggiorna.EsitoFallitoPrima, motivo+"; avvio della versione di prima non riuscito: "+testoPerStato(errA))

@@ -238,7 +238,7 @@ func TestEsitiDelRitorno(t *testing.T) {
 func TestRitornoInCorsoEDatiNuovi(t *testing.T) {
 	const dati = "/var/lib/gestrip/gestrip.db.dopo-0123456789abcdef0123456789abcdef-20261220T020000Z"
 	quando := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
-	for _, e := range []string{EsitoRitornoInCorso, EsitoRitornato, EsitoFallito} {
+	for _, e := range []string{EsitoRitornoInCorso, EsitoRitornato, EsitoFallito, EsitoDatiInMovimento} {
 		p := filepath.Join(t.TempDir(), "stato.json")
 		if err := RegistraScambio(p, Scambio{Esito: e, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: quando, DatiNuovi: dati}); err != nil {
 			t.Fatalf("%s: %v", e, err)
@@ -256,10 +256,11 @@ func TestRitornoInCorsoEDatiNuovi(t *testing.T) {
 		t.Fatalf("campo vuoto scritto: %s", b)
 	}
 	for nome, sc := range map[string]Scambio{
-		"con riuscito":      {Esito: EsitoRiuscito, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
-		"con fallito-prima": {Esito: EsitoFallitoPrima, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
-		"relativo":          {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "gestrip.db.dopo"},
-		"non pulito":        {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "/var/lib/../x"},
+		"con riuscito":            {Esito: EsitoRiuscito, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
+		"con fallito-prima":       {Esito: EsitoFallitoPrima, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: dati},
+		"dati-in-movimento senza": {Esito: EsitoDatiInMovimento, Id: idDiProva, A: "1.3.0", Quando: quando},
+		"relativo":                {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "gestrip.db.dopo"},
+		"non pulito":              {Esito: EsitoRitornato, Id: idDiProva, A: "1.3.0", Quando: quando, DatiNuovi: "/var/lib/../x"},
 	} {
 		if err := RegistraScambio(filepath.Join(t.TempDir(), "s.json"), sc); err == nil {
 			t.Errorf("%s: scritto", nome)
@@ -268,6 +269,24 @@ func TestRitornoInCorsoEDatiNuovi(t *testing.T) {
 	letto := fileStato(t, strings.Replace(statoBuono, `"messaggio":""`, `"messaggio":"","dati_nuovi":"`+dati+`"`, 1))
 	if _, _, err := LeggiStato(letto); !errors.Is(err, ErrStatoIlleggibile) {
 		t.Fatalf("dati_nuovi con «riuscito» letto: %v", err)
+	}
+}
+
+// Una versione di prima della slice 274 non conosce «dati-in-movimento»: legge lo stato come illeggibile, e si ferma.
+func TestDatiInMovimentoLettoDaUnaVersioneDiPrima(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "stato.json")
+	if err := RegistraScambio(p, Scambio{Esito: EsitoDatiInMovimento, Id: idDiProva, Da: "1.2.0", A: "1.3.0",
+		Quando: time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC), DatiNuovi: "/var/lib/gestrip/x"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LeggiStato(p); err != nil {
+		t.Fatal(err)
+	}
+	tutti := esitiConosciuti
+	defer func() { esitiConosciuti = tutti }()
+	esitiConosciuti = []string{"riuscito", "fallito", "ritorno-in-corso", "ritornato", "fallito-prima", "rientro-in-corso", "rientrato"}
+	if _, _, err := LeggiStato(p); !errors.Is(err, ErrStatoIlleggibile) {
+		t.Fatalf("letto: %v", err)
 	}
 }
 

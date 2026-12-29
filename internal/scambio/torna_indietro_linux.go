@@ -35,7 +35,8 @@ const profonditaMassimaMedia = 32
 // tornaIndietro è il giro del torna-indietro. Ordine: controlli (stato dell'aggiornamento di riferimento, current,
 // releases della versione di prima, database e vicini, copia, media sullo stesso disco, messi-da-parte) e la versione
 // di prima che dice «sa: torna-indietro-1», tutto prima di toccare il servizio («fallito»); poi stop dell'attuale,
-// collegamenti dei media, PRIMA il database (scambiaIlDatabase), POI current alla versione di prima,
+// collegamenti dei media, «dati-in-movimento» e una seconda fermata (annunciaLoSpostamento, slice 274), PRIMA il database
+// (scambiaIlDatabase), POI current alla versione di prima,
 // «ritorno-in-corso», avvio e controllo della versione di prima, «ritornato». Nessun segnale interrompe i passi dallo
 // stop a «ritorno-in-corso»; un segnale durante il controllo lo tronca e la versione di prima si ferma, come quando
 // non risponde («fallito»). Se invece la versione di prima non risponde (senza segnale) e si ferma, il rientro
@@ -97,17 +98,20 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	}
 	defer func() { _ = unix.Close(cfd) }() // le scritture si chiudono con gli fsync
 	dati := "; il database e i media di adesso sono in " + cartella + saltati
+	restano := "; i collegamenti dei media restano in " + cartella + " (non è stato cancellato niente)" + saltati
+	if guasto, err := g.annunciaLoSpostamento(fermo, cartella, "torna-indietro: GestRip è fermo; metto da parte il database di "+
+		"adesso in "+cartella+", accanto ai media, e rimetto quello di prima"+saltati); err != nil {
+		return g.fallitoPrima(fermo, err, guasto+": database e current non toccati, si resta alla versione "+g.da+restano)
+	}
 	if err := a.mettiDaParteIlDatabase(g, cfd, filepath.Base(cartella)); err != nil {
 		var er *erroreRitorno
 		if errors.As(err, &er) && er.toccato {
-			g.datiNuovi = cartella
 			return g.fallito(err, "torna-indietro non riuscito a metà: la cartella dei dati non è più com'era (dettagli "+
 				"nel giornale di systemd), servizio fermo, current sulla versione "+g.da+dati)
 		}
-		return g.fallitoPrima(fermo, err, "database non rimesso, lasciato com'era: current non toccato, riavviata la "+
-			"versione "+g.da+"; i collegamenti dei media restano in "+cartella+" (non è stato cancellato niente)"+saltati)
+		g.datiNuovi = ""
+		return g.fallitoPrima(fermo, err, "database non rimesso, lasciato com'era: current non toccato, si resta alla versione "+g.da+restano)
 	}
-	g.datiNuovi = cartella
 	g.messo = a.gruppoMesso(cfd, g.utente)
 	c := a.scambiaDopoIlDatabase(prima)
 	if c.err != nil {
@@ -145,8 +149,8 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	return aggiorna.EsitoRitornato, nil
 }
 
-// rifiutoDopoIlRientro è il rifiuto di un torna-indietro dopo «rientrato» o «rientro-in-corso» con lo stesso
-// riferimento (slice 214b), o con lo stato che non si legge (slice 269): tornaIndietro non scrive niente in stato.json.
+// rifiutoDopoIlRientro è il rifiuto di un torna-indietro dopo «rientrato», «rientro-in-corso» o «dati-in-movimento» con lo
+// stesso riferimento (slice 214b e 274), o con lo stato che non si legge (slice 269): tornaIndietro non scrive niente in stato.json.
 type rifiutoDopoIlRientro string
 
 func (e rifiutoDopoIlRientro) Error() string { return string(e) }
@@ -185,6 +189,12 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 		return rifiutoDopoIlRientro("lo stato dell'aiutante non si legge (" + err.Error() + "): non scrivo niente")
 	}
 	u0 := s.UltimoScambio
+	if presente && u0.Riferimento == ric.Riferimento && u0.Esito == aggiorna.EsitoDatiInMovimento {
+		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano (DatiInMovimento).
+		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
+			"spostava i dati («" + u0.Esito + "», id " + u0.Id + "): non si sa quale database è al suo posto, i dati messi da parte sono, in tutto o " +
+			"in parte, in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
+	}
 	if presente && u0.Riferimento == ric.Riferimento &&
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
 		// Slice 214b (D-225): dopo il rientro la copia non c'è più (il database provato è in prima-provata, mai di nuovo

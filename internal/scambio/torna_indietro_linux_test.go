@@ -192,7 +192,7 @@ func (p *provaTorna) nienteMessoDaParte(t *testing.T) {
 	}
 }
 
-var giroTornaFinoAlBinario = []string{"versione " + CapacitaTornaIndietro, "ferma", "scambia", "esito", "avvia", "stato",
+var giroTornaFinoAlBinario = []string{"versione " + CapacitaTornaIndietro, "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
 	"salute", "binario"}
 
 // Il giro buono, con -wal, -shm e -journal accanto al database e un archivio media con sottocartelle, un collegamento
@@ -223,7 +223,7 @@ func TestTornaIndietroRiuscito(t *testing.T) {
 		t.Fatalf("esito %q %v", esito, err)
 	}
 	p.chiamateUguali(t, append(slices.Clone(giroTornaFinoAlBinario), "esito")...)
-	if !slices.Equal(*esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+	if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
 		t.Fatalf("esiti %v", *esiti)
 	}
 	if p.versioneV[0] != binarioDi(p.a.radice, "1.0.0")+" 1.0.0 "+CapacitaTornaIndietro {
@@ -551,9 +551,9 @@ func TestTornaIndietroRinomine(t *testing.T) {
 		chiamate  []string
 		datiNuovi bool
 	}{
-		{"prima rinomina", 1, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "avvia"}, false},
-		{"copia al suo posto, disfatte", 3, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "avvia"}, false},
-		{"disfare non riesce", 3, true, aggiorna.EsitoFallito, []string{"ferma", "esito"}, true},
+		{"prima rinomina", 1, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "ferma", "esito", "avvia"}, false},
+		{"copia al suo posto, disfatte", 3, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "ferma", "esito", "avvia"}, false},
+		{"disfare non riesce", 3, true, aggiorna.EsitoFallito, []string{"ferma", "esito", "ferma", "esito"}, true},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaProvaTorna(t)
@@ -592,8 +592,9 @@ func TestTornaIndietroVecchiaNonRisponde(t *testing.T) {
 	p.errori["salute"] = errFinto
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "ma la versione 1.3.0 non risponde")
-	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, []string{"versione " + CapacitaTornaIndietro, "ferma", "scambia",
-		"esito", "avvia", "stato", "salute", "ferma", "esito", "scambia", "avvia", "stato", "salute", "ferma", "esito"}) {
+	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, []string{"versione " + CapacitaTornaIndietro, "ferma", "esito",
+		"ferma", "scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
+		"salute", "ferma", "esito"}) {
 		t.Fatalf("chiamate %v", got)
 	}
 	if p.corrente(t) != "1.3.0" || p.leggi(t, NomeDatabase) != contenutoNuovo || p.leggi(t, NomeDatabase+"-wal") != walNuovo ||
@@ -612,7 +613,7 @@ func TestTornaIndietroScambioRotto(t *testing.T) {
 	p.errori["scambia"] = errFinto
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "current")
-	p.chiamateUguali(t, "versione "+CapacitaTornaIndietro, "ferma", "scambia", "esito")
+	p.chiamateUguali(t, "versione "+CapacitaTornaIndietro, "ferma", "esito", "ferma", "scambia", "esito")
 	if p.corrente(t) != "1.3.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima {
 		t.Fatal("stato dopo lo scambio rotto")
 	}
@@ -635,7 +636,7 @@ func TestTornaIndietroSegnaleDuranteIPassi(t *testing.T) {
 	if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, p.messa(NomeDatabase)) != contenutoNuovo {
 		t.Fatal("passi interrotti dal segnale")
 	}
-	if !slices.Equal(*esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoFallito}) {
+	if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoFallito}) {
 		t.Fatalf("esiti %v", *esiti)
 	}
 	if i := slices.Index(p.chiamate, "avvia"); i < 0 || !slices.Contains(p.chiamate[i:], "ferma") {
@@ -666,10 +667,10 @@ func TestTornaIndietroScambioConErroreDopo(t *testing.T) {
 	if esito != aggiorna.EsitoRitornato || err != nil {
 		t.Fatalf("esito %q %v", esito, err)
 	}
-	if len(messaggi) != 2 {
+	if len(messaggi) != 3 {
 		t.Fatalf("messaggi %v", messaggi)
 	}
-	for _, m := range messaggi {
+	for _, m := range messaggi[1:] { // il primo, «dati-in-movimento», viene prima dello scambio
 		if !strings.Contains(m, "current scambiato ma con un errore") {
 			t.Fatalf("nota mancante: %q", m)
 		}

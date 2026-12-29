@@ -108,6 +108,9 @@ func TestRipresaServeChiude(t *testing.T) {
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.5.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRientroInCorso, "1.3.0", giornale.Interrotta, ""},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRientrato, "1.4.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.5.0", giornale.Interrotta, ""},
+		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.3.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.3.0", giornale.Riuscita, "già finito bene"},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.4.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.4.0", giornale.FallitaConRitorno, "serve il tecnico"},
@@ -121,6 +124,9 @@ func TestRipresaServeChiude(t *testing.T) {
 			sc := aggiorna.Scambio{Esito: c.esito, Id: idRipresa, Da: "1.4.0", A: c.arrivo}
 			if c.operazione == torna {
 				sc.Riferimento = idRipresaAlt
+			}
+			if c.esito == aggiorna.EsitoDatiInMovimento {
+				sc.DatiNuovi = "/x/y"
 			}
 			p.esito(t, sc)
 			avvisi := p.avvia(c.current)
@@ -165,6 +171,7 @@ func TestRipresaServeChiede(t *testing.T) {
 		{"fallito pulito", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "")), true},
 		{"fallito con dati da parte", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "/x/y")), false},
 		{"ritorno in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), false},
+		{"dati in movimento", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoDatiInMovimento, idRipresa, "/x/y")), false},
 		{"current sulla nuova", "1.5.0", "1.5.0", nil, false},
 		{"programma che non è current", "1.4.0", "1.5.0", nil, false},
 	} {
@@ -185,6 +192,21 @@ func TestRipresaServeChiede(t *testing.T) {
 				t.Error("serve parte prima del controllo dell'aiutante")
 			}
 		})
+	}
+}
+
+// Un torna-indietro fermato con «dati-in-movimento» (slice 274) può non aver ancora spostato niente: lo guarda l'aiutante. Per
+// l'aggiornamento no (tabella sopra).
+func TestRipresaServeChiedeConDatiInMovimento(t *testing.T) {
+	p := nuovaRipresa(t, operazioneTornaIndietro, "1.3.0", "1.4.0")
+	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idRipresa, Da: "1.4.0", A: "1.3.0", DatiNuovi: "/x/y",
+		Riferimento: idRipresaAlt})
+	avvisi := p.avvia("1.4.0")
+	if r := p.richiesta(t); r == nil || *r != (scambio.Richiesta{Tipo: scambio.TipoRiprendi, Id: idRipresa}) {
+		t.Fatalf("richiesta %+v\n%s", r, avvisi)
+	}
+	if err := controllaGiornaleCon(p.db, &bytes.Buffer{}, "1.4.0", p.stato); err == nil {
+		t.Error("serve parte prima del controllo dell'aiutante")
 	}
 }
 

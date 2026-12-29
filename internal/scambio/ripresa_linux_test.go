@@ -177,6 +177,7 @@ func TestRipresaQuadroBuono(t *testing.T) {
 		{nome: "torna-indietro, media già collegati", torna: true, riferimento: idDaDisfare, prepara: func(t *testing.T, p *prova) {
 			scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaMessiDaParte, "20261228-210000-"+idInterrotta, CartellaMedia, "x"), "x")
 		}},
+		{nome: "torna-indietro, dati in movimento ma niente spostato", torna: true, riferimento: idDaDisfare, prepara: preparaMovimento},
 		{nome: "copia del database a metà", prepara: func(t *testing.T, p *prova) {
 			scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaCopie, idInterrotta, NomeDatabase), "metà")
 		}},
@@ -211,6 +212,19 @@ func TestRipresaQuadroBuono(t *testing.T) {
 			}
 		})
 	}
+}
+
+// movimento è lo stato di un torna-indietro fermato fra «dati-in-movimento» e la prima rinomina (slice 274).
+func movimento(p *prova) aggiorna.Scambio {
+	return aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idInterrotta, Da: "1.0.0", A: "0.9.0", Riferimento: idDaDisfare,
+		DatiNuovi: filepath.Join(p.a.cartellaDati, CartellaMessiDaParte, "20261228-210000-"+idInterrotta)}
+}
+
+func preparaMovimento(t *testing.T, p *prova) {
+	t.Helper()
+	s := movimento(p)
+	scriviFile(t, filepath.Join(s.DatiNuovi, CartellaMedia, "x"), "x")
+	p.segnaStato(t, s)
 }
 
 // Ogni condizione tolta da sola è un rifiuto, e non cambia niente né nei dati né nello stato né in current.
@@ -289,6 +303,90 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 		{"torna: current sulla versione di prima (T4)", true, func(t *testing.T, p *prova) { corrente(t, p, "0.9.0") }},
 		{"torna: rientro in corso (T5)", true, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoRientroInCorso, Id: idInterrotta, Da: "1.0.0", A: "0.9.0", DatiNuovi: "/x/y", Riferimento: idDaDisfare})
+		}},
+		{"aggiornamento con i dati in movimento, niente spostato", false, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idInterrotta, Da: "1.0.0", A: "1.3.0",
+				DatiNuovi: dati(p, NomeDatabase+".dopo-"+idInterrotta+"-20261228T210000Z")})
+		}},
+		{"aggiornamento con lo stato di un torna-indietro in movimento", false, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.A = "1.3.0"
+			p.segnaStato(t, s)
+		}},
+		{"movimento: un altro id", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.Id = idDiUnAltro
+			p.segnaStato(t, s)
+		}},
+		{"movimento: un'altra partenza", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.Da = "1.1.0"
+			p.segnaStato(t, s)
+		}},
+		{"movimento: partenza che manca", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.Da = ""
+			p.segnaStato(t, s)
+		}},
+		{"movimento: un altro arrivo", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.A = "0.8.0"
+			p.segnaStato(t, s)
+		}},
+		{"movimento: senza riferimento", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.Riferimento = ""
+			p.segnaStato(t, s)
+		}},
+		{"movimento: cartella di un altro id", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.DatiNuovi = dati(p, CartellaMessiDaParte, "20261228-210000-"+idDiUnAltro)
+			scriviFile(t, filepath.Join(s.DatiNuovi, CartellaMedia, "x"), "x")
+			p.segnaStato(t, s)
+		}},
+		{"movimento: cartella fuori da messi-da-parte", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			s := movimento(p)
+			s.DatiNuovi = dati(p, "20261228-210000-"+idInterrotta)
+			scriviFile(t, filepath.Join(s.DatiNuovi, CartellaMedia, "x"), "x")
+			p.segnaStato(t, s)
+		}},
+		{"movimento: la cartella non c'è", true, func(t *testing.T, p *prova) {
+			scriviFile(t, dati(p, CartellaMessiDaParte, "20261228-210000-"+idDiUnAltro, CartellaMedia, "x"), "x")
+			p.segnaStato(t, movimento(p))
+		}},
+		{"movimento: la cartella è un file", true, func(t *testing.T, p *prova) {
+			scriviFile(t, movimento(p).DatiNuovi, "x")
+			p.segnaStato(t, movimento(p))
+		}},
+		{"movimento: un vicino già spostato", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			scriviFile(t, filepath.Join(movimento(p).DatiNuovi, NomeDatabase+"-wal"), "x")
+		}},
+		{"movimento: rientro a metà, prima-provata", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			if err := os.Mkdir(filepath.Join(movimento(p).DatiNuovi, CartellaPrimaProvata), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"movimento: database che manca", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			togli(t, dati(p, NomeDatabase))
+		}},
+		{"movimento: copia già spostata", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			togli(t, dati(p, CartellaCopie, idDaDisfare, NomeDatabase))
+		}},
+		{"movimento: current sulla versione di prima", true, func(t *testing.T, p *prova) {
+			preparaMovimento(t, p)
+			corrente(t, p, "0.9.0")
 		}},
 		{"torna: riferimento sconosciuto", true, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: idDaDisfare, Da: "0.8.0", A: "1.0.0"})

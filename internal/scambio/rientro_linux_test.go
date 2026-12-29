@@ -108,8 +108,9 @@ type provaRientro struct {
 	inodoCopia uint64
 	mediaPrima map[string]vocMedia
 	esiti      *[]string
-	// dopoRientroInCorso: vero da quando «rientro-in-corso» è registrato (per contare le rinomine del rientro).
-	dopoRientroInCorso bool
+	// nelRientro: vero da quando si registra il «dati-in-movimento» del rientro, il secondo del giro (per contare le sue
+	// rinomine).
+	nelRientro bool
 	// ultimoRifiuto: il testo dell'ultimo rifiuto di una riprova.
 	ultimoRifiuto string
 }
@@ -146,8 +147,8 @@ func nuovaProvaRientro(t *testing.T) *provaRientro {
 	vero := p.a.registra
 	p.a.registra = func(file string, sc aggiorna.Scambio) error {
 		esiti = append(esiti, sc.Esito)
-		if sc.Esito == aggiorna.EsitoRientroInCorso {
-			p.dopoRientroInCorso = true
+		if sc.Esito == aggiorna.EsitoDatiInMovimento && slices.Contains(esiti, aggiorna.EsitoRitornoInCorso) {
+			p.nelRientro = true
 		}
 		return vero(file, sc)
 	}
@@ -232,7 +233,7 @@ func TestRientroRiuscito(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	var rinomine []string
 	p.a.rinominaIn = func(dfdDa int, da string, dfdA int, a string) error {
-		if p.dopoRientroInCorso {
+		if p.nelRientro {
 			rinomine = append(rinomine, filepath.Base(percorsoDi(t, dfdA))+"/"+a)
 		}
 		return rinominaSenzaSovrascrivereIn(dfdDa, da, dfdA, a)
@@ -240,11 +241,12 @@ func TestRientroRiuscito(t *testing.T) {
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoRientrato, esito, err, "prima-provata")
 	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, []string{"versione " + CapacitaTornaIndietro, "ferma",
-		"scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "scambia", "avvia", "stato", "salute", "binario",
+		"esito", "ferma", "scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "salute", "binario",
 		"esito"}) {
 		t.Fatalf("chiamate %v", got)
 	}
-	if !slices.Equal(*p.esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}) {
+	if !slices.Equal(*p.esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoDatiInMovimento,
+		aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}) {
 		t.Fatalf("esiti %v", *p.esiti)
 	}
 	if p.corrente(t) != "1.3.0" {
@@ -311,7 +313,8 @@ func TestRientroAttualeNonRisponde(t *testing.T) {
 	p.attualeMuta = true
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "ma la versione 1.3.0 non risponde")
-	if !slices.Equal(*p.esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
+	if !slices.Equal(*p.esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoDatiInMovimento,
+		aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
 		t.Fatalf("esiti %v", *p.esiti)
 	}
 	if got := senzaRipetizioni(p.chiamate); got[len(got)-2] != "ferma" || got[len(got)-1] != "esito" {
@@ -333,7 +336,7 @@ func TestRientroAttualeNonRispondeFermataRotta(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	p.attualeMuta = true
 	n := 0
-	p.a.servizio = servizioCheContaLeFermate{p.a.servizio, &n, 3}
+	p.a.servizio = servizioCheContaLeFermate{p.a.servizio, &n, 5}
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "ma la versione 1.3.0 non risponde: fermata del servizio non riuscita")
 	if s, _ := p.stato(t); strings.Contains(s.UltimoScambio.Messaggio, "servizio fermato") {
@@ -346,7 +349,7 @@ func TestRientroAttualeNonRispondeFermataRotta(t *testing.T) {
 func TestRientroFermataDellaPrimaRotta(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	n := 0
-	p.a.servizio = servizioCheContaLeFermate{p.a.servizio, &n, 2}
+	p.a.servizio = servizioCheContaLeFermate{p.a.servizio, &n, 3}
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "la versione di prima non risponde: fermata del servizio non riuscita")
 	if s, _ := p.stato(t); strings.Contains(s.UltimoScambio.Messaggio, "servizio fermato") {
@@ -410,7 +413,7 @@ func TestRientroRinomine(t *testing.T) {
 			p := nuovaProvaRientro(t)
 			n := 0
 			p.a.rinominaIn = func(dfdDa int, da string, dfdA int, a string) error {
-				if p.dopoRientroInCorso {
+				if p.nelRientro {
 					n++
 					if n == c.cadeAl || (c.disfaKoAl > 0 && n == c.cadeAl+c.disfaKoAl) {
 						return errFinto
@@ -423,7 +426,7 @@ func TestRientroRinomine(t *testing.T) {
 				p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "rientro alla versione 1.3.0 non fatto")
 				p.statoDiPrimaConIlProvato(t)
 				p.datiNuoviECartella(t)
-				if got := senzaRipetizioni(p.chiamate); slices.Contains(got[8:], "scambia") || slices.Contains(got[8:], "avvia") {
+				if got := senzaRipetizioni(p.chiamate); slices.Contains(got[10:], "scambia") || slices.Contains(got[10:], "avvia") {
 					t.Fatalf("avanti dopo le rinomine disfatte: %v", got)
 				}
 				return
@@ -488,7 +491,7 @@ func TestRientroRinomine(t *testing.T) {
 func TestRientroFsyncRotto(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	p.a.fsyncCartella = func(fd int) error {
-		if p.dopoRientroInCorso && percorsoDi(t, fd) == p.a.cartellaDati {
+		if p.nelRientro && percorsoDi(t, fd) == p.a.cartellaDati {
 			return errFinto
 		}
 		return fsyncDescrittore(fd)
@@ -504,7 +507,7 @@ func TestRientroFsyncRotto(t *testing.T) {
 	if !strings.Contains(u.Messaggio, filepath.Join(p.a.cartellaDati, provataAttesa)) || strings.Contains(u.Messaggio, "login annullati") {
 		t.Fatalf("messaggio %q", u.Messaggio)
 	}
-	if got := senzaRipetizioni(p.chiamate); got[len(got)-1] != "esito" || slices.Contains(got[8:], "avvia") {
+	if got := senzaRipetizioni(p.chiamate); got[len(got)-1] != "esito" || slices.Contains(got[10:], "avvia") {
 		t.Fatalf("chiamate %v", got)
 	}
 }
@@ -515,7 +518,7 @@ func TestRientroScambiaRotto(t *testing.T) {
 	t.Run("prima dello scambio", func(t *testing.T) {
 		p := nuovaProvaRientro(t)
 		p.a.scambia = func(radice, v string) error {
-			if p.dopoRientroInCorso {
+			if p.nelRientro {
 				return errFinto
 			}
 			return aggiorna.Scambia(radice, v)
@@ -531,7 +534,7 @@ func TestRientroScambiaRotto(t *testing.T) {
 			strings.Contains(u.Messaggio, "login annullati") {
 			t.Fatalf("messaggio %q", u.Messaggio)
 		}
-		if got := senzaRipetizioni(p.chiamate); slices.Contains(got[8:], "avvia") {
+		if got := senzaRipetizioni(p.chiamate); slices.Contains(got[10:], "avvia") {
 			t.Fatalf("avviato con current sbagliato: %v", got)
 		}
 	})
@@ -541,7 +544,7 @@ func TestRientroScambiaRotto(t *testing.T) {
 			if err := aggiorna.Scambia(radice, v); err != nil {
 				return err
 			}
-			if p.dopoRientroInCorso {
+			if p.nelRientro {
 				return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 			}
 			return nil
@@ -617,13 +620,15 @@ func TestRientroSegnali(t *testing.T) {
 		}
 	})
 	// Segnale durante la fermata della versione di prima: rinomine e current fatti, l'attuale NON si avvia
-	// (revisione della 214b, BASSA 4): «fallito» subito, database e current dell'attuale.
+	// (revisione della 214b, BASSA 4): «fallito» subito, database e current dell'attuale, senza «rientro-in-corso», che le
+	// permetterebbe di partire (slice 274).
 	t.Run("fermata della versione di prima", func(t *testing.T) {
 		p := nuovaProvaRientro(t)
-		p.a.servizio = servizioRientro{servizioFinto{p.prova}, &p.fermate, 2}
+		p.a.servizio = servizioRientro{servizioFinto{p.prova}, &p.fermate, 3}
 		esito, err := p.a.esegui(context.Background())
 		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "rientro fatto, attuale non avviata per il segnale")
-		if !slices.Equal(*p.esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
+		if !slices.Equal(*p.esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoDatiInMovimento,
+			aggiorna.EsitoFallito}) {
 			t.Fatalf("esiti %v", *p.esiti)
 		}
 		if p.corrente(t) != "1.3.0" {
@@ -631,7 +636,7 @@ func TestRientroSegnali(t *testing.T) {
 		}
 		p.attualeAlSuoPosto(t)
 		p.provatoInPrimaProvata(t)
-		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[7:], []string{"ferma", "esito", "scambia", "esito"}) {
+		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[9:], []string{"ferma", "esito", "ferma", "scambia", "esito"}) {
 			t.Fatalf("chiamate dopo la fermata della versione di prima: %v", got)
 		}
 	})
@@ -640,7 +645,8 @@ func TestRientroSegnali(t *testing.T) {
 		p.a.salute = saluteConSegnaleSullAttuale{saluteRientro{p.prova, &p.attualeMuta}}
 		esito, err := p.a.esegui(context.Background())
 		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "interrotto da un segnale prima della fine del controllo della versione 1.3.0")
-		if !slices.Equal(*p.esiti, []string{aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
+		if !slices.Equal(*p.esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoDatiInMovimento,
+			aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
 			t.Fatalf("esiti %v", *p.esiti)
 		}
 		if p.corrente(t) != "1.3.0" {
@@ -667,14 +673,15 @@ func (s saluteConSegnaleSullAttuale) Prova(ctx context.Context) error {
 	return s.saluteRientro.Prova(ctx)
 }
 
-// Esito non scritto: «rientro-in-corso» → niente rientro, «fallito» come oggi; «rientrato» → l'esito resta
-// «rientro-in-corso» con l'errore, l'attuale resta avviata.
+// Esito non scritto: il «dati-in-movimento» del rientro → niente rientro, «fallito» come oggi; «rientro-in-corso» → database
+// e current già dell'attuale, che non si avvia: «fallito» che lo dice, o «dati-in-movimento» se non si scrive neanche lui;
+// «rientrato» → l'esito resta «rientro-in-corso» con l'errore, l'attuale resta avviata.
 func TestRientroEsitoNonScritto(t *testing.T) {
-	t.Run(aggiorna.EsitoRientroInCorso, func(t *testing.T) {
+	t.Run(aggiorna.EsitoDatiInMovimento, func(t *testing.T) {
 		p := nuovaProvaRientro(t)
 		vero := p.a.registra
 		p.a.registra = func(file string, sc aggiorna.Scambio) error {
-			if sc.Esito == aggiorna.EsitoRientroInCorso {
+			if sc.Esito == aggiorna.EsitoDatiInMovimento && p.corrente(t) == "1.0.0" {
 				return errFinto
 			}
 			return vero(file, sc)
@@ -682,10 +689,39 @@ func TestRientroEsitoNonScritto(t *testing.T) {
 		esito, err := p.a.esegui(context.Background())
 		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "rientro alla versione 1.3.0 non fatto")
 		p.statoDiPrimaConIlProvato(t)
-		if got := senzaRipetizioni(p.chiamate); slices.Contains(got[8:], "scambia") {
+		if got := senzaRipetizioni(p.chiamate); slices.Contains(got[10:], "scambia") {
 			t.Fatalf("rientro senza esito: %v", got)
 		}
 	})
+	for _, resta := range []string{aggiorna.EsitoFallito, aggiorna.EsitoDatiInMovimento} {
+		t.Run(aggiorna.EsitoRientroInCorso+", resta "+resta, func(t *testing.T) {
+			p := nuovaProvaRientro(t)
+			vero := p.a.registra
+			p.a.registra = func(file string, sc aggiorna.Scambio) error {
+				if sc.Esito == aggiorna.EsitoRientroInCorso ||
+					resta == aggiorna.EsitoDatiInMovimento && sc.Esito == aggiorna.EsitoFallito {
+					return errFinto
+				}
+				return vero(file, sc)
+			}
+			esito, err := p.a.esegui(context.Background())
+			if esito != aggiorna.EsitoFallito || !strings.Contains(err.Error(), errFinto.Error()) || !strings.Contains(err.Error(), aggiorna.NotaAttualeAlSuoPosto) ||
+				!strings.Contains(err.Error(), "l'esito del rientro non si è scritto: attuale non avviata") {
+				t.Fatalf("%q %v", esito, err)
+			}
+			if u := p.datiNuoviECartella(t); u.Esito != resta {
+				t.Fatalf("stato %+v", u)
+			}
+			if p.corrente(t) != "1.3.0" {
+				t.Fatal("current")
+			}
+			p.attualeAlSuoPosto(t)
+			p.provatoInPrimaProvata(t)
+			if got := senzaRipetizioni(p.chiamate); slices.Contains(got[10:], "avvia") {
+				t.Fatalf("attuale avviata: %v", got)
+			}
+		})
+	}
 	t.Run(aggiorna.EsitoRientrato, func(t *testing.T) {
 		p := nuovaProvaRientro(t)
 		vero := p.a.registra
@@ -791,7 +827,7 @@ func TestRientroViciniSostituiti(t *testing.T) {
 		d := p.a.cartellaDati
 		fatto := false
 		p.a.rinominaIn = func(dfdDa int, da string, dfdA int, a string) error {
-			if p.dopoRientroInCorso && !fatto && da == NomeDatabase+"-wal" && percorsoDi(t, dfdDa) == d {
+			if p.nelRientro && !fatto && da == NomeDatabase+"-wal" && percorsoDi(t, dfdDa) == d {
 				fatto = true
 				f := filepath.Join(d, NomeDatabase+"-wal")
 				if err := os.WriteFile(f+".nuovo", []byte(walProvato), 0o600); err != nil {
@@ -864,14 +900,14 @@ type servizioCheGuardaIlContesto struct {
 }
 
 func (s servizioCheGuardaIlContesto) Ferma(ctx context.Context) error {
-	if s.p.dopoRientroInCorso && ctx.Err() != nil {
+	if s.p.nelRientro && ctx.Err() != nil {
 		*s.chiuso = append(*s.chiuso, "ferma")
 	}
 	return s.Servizio.Ferma(ctx)
 }
 
 func (s servizioCheGuardaIlContesto) Avvia(ctx context.Context) error {
-	if s.p.dopoRientroInCorso && ctx.Err() != nil {
+	if s.p.nelRientro && ctx.Err() != nil {
 		*s.chiuso = append(*s.chiuso, "avvia")
 	}
 	return s.Servizio.Avvia(ctx)
@@ -909,7 +945,7 @@ func TestRientroErroriConLaCausa(t *testing.T) {
 		t.Fatalf("errore senza la causa: %v", err)
 	}
 	q := nuovaProvaRientro(t)
-	q.a.servizio = servizioRientro{servizioFinto{q.prova}, &q.fermate, 2}
+	q.a.servizio = servizioRientro{servizioFinto{q.prova}, &q.fermate, 3}
 	esito, err = q.a.esegui(context.Background())
 	q.esitoCon(t, aggiorna.EsitoFallito, esito, err, "rientro fatto, attuale non avviata per il segnale")
 	if !strings.Contains(err.Error(), context.Canceled.Error()) {
@@ -926,7 +962,7 @@ func TestRientroMessaggi(t *testing.T) {
 			if err := aggiorna.Scambia(radice, v); err != nil {
 				return err
 			}
-			if p.dopoRientroInCorso {
+			if p.nelRientro {
 				return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 			}
 			return nil
@@ -944,7 +980,7 @@ func TestRientroMessaggi(t *testing.T) {
 	})
 	t.Run("segnale durante la fermata", func(t *testing.T) {
 		p := nuovaProvaRientro(t)
-		p.a.servizio = servizioRientro{servizioFinto{p.prova}, &p.fermate, 2}
+		p.a.servizio = servizioRientro{servizioFinto{p.prova}, &p.fermate, 3}
 		scambiaConErroreDopo(p)
 		esito, err := p.a.esegui(context.Background())
 		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "current scambiato ma con un errore")
@@ -955,7 +991,7 @@ func TestRientroMessaggi(t *testing.T) {
 			t.Fatal(err)
 		}
 		p.a.fsyncCartella = func(fd int) error {
-			if p.dopoRientroInCorso && percorsoDi(t, fd) == p.a.cartellaDati {
+			if p.nelRientro && percorsoDi(t, fd) == p.a.cartellaDati {
 				return errFinto
 			}
 			return fsyncDescrittore(fd)
@@ -976,13 +1012,13 @@ func TestRientroMessaggi(t *testing.T) {
 		p := nuovaProvaRientro(t)
 		vero := p.a.registra
 		p.a.registra = func(file string, sc aggiorna.Scambio) error {
-			if sc.Esito == aggiorna.EsitoRientroInCorso {
+			if sc.Esito == aggiorna.EsitoDatiInMovimento && p.corrente(t) == "1.0.0" {
 				return errFinto
 			}
 			return vero(file, sc)
 		}
 		esito, err := p.a.esegui(context.Background())
-		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "(esito del rientro non scritto)")
+		p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "(inizio dello spostamento dei dati non scritto in modo sicuro nello stato)")
 	})
 }
 
@@ -997,7 +1033,7 @@ func TestRientroDisfaNonDurevole(t *testing.T) {
 		p := nuovaProvaRientro(t)
 		n := 0
 		p.a.rinominaIn = func(dfdDa int, da string, dfdA int, a string) error {
-			if p.dopoRientroInCorso {
+			if p.nelRientro {
 				n++
 				if n == c.cadeAl {
 					return errFinto
@@ -1006,7 +1042,7 @@ func TestRientroDisfaNonDurevole(t *testing.T) {
 			return rinominaSenzaSovrascrivereIn(dfdDa, da, dfdA, a)
 		}
 		p.a.fsyncCartella = func(fd int) error {
-			if p.dopoRientroInCorso && percorsoDi(t, fd) == p.a.cartellaDati {
+			if p.nelRientro && percorsoDi(t, fd) == p.a.cartellaDati {
 				return errFinto
 			}
 			return fsyncDescrittore(fd)
@@ -1025,13 +1061,13 @@ func TestRientroFsync(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	var eventi []string
 	p.a.fsyncCartella = func(fd int) error {
-		if p.dopoRientroInCorso {
+		if p.nelRientro {
 			eventi = append(eventi, "fsync "+percorsoDi(t, fd))
 		}
 		return fsyncDescrittore(fd)
 	}
 	p.a.rinominaIn = func(dfdDa int, da string, dfdA int, a string) error {
-		if p.dopoRientroInCorso {
+		if p.nelRientro {
 			eventi = append(eventi, "rinomina")
 		}
 		return rinominaSenzaSovrascrivereIn(dfdDa, da, dfdA, a)
@@ -1083,7 +1119,7 @@ func TestRientroControlliDiFstat(t *testing.T) {
 			n := 0
 			vero := p.a.fstat
 			p.a.fstat = func(fd int, st *statoFile) error {
-				if err := vero(fd, st); err != nil || !p.dopoRientroInCorso || percorsoDi(t, fd) != bersaglio {
+				if err := vero(fd, st); err != nil || !p.nelRientro || percorsoDi(t, fd) != bersaglio {
 					return err
 				}
 				n++
@@ -1114,7 +1150,7 @@ func TestRientroPrimaProvataGiàCè(t *testing.T) {
 	p := nuovaProvaRientro(t)
 	vero := p.a.registra
 	p.a.registra = func(file string, sc aggiorna.Scambio) error {
-		if sc.Esito == aggiorna.EsitoRientroInCorso {
+		if sc.Esito == aggiorna.EsitoDatiInMovimento && p.corrente(t) == "1.0.0" {
 			if err := os.Mkdir(filepath.Join(p.a.cartellaDati, provataAttesa), 0o700); err != nil {
 				t.Fatal(err)
 			}

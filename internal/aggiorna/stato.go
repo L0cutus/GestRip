@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -59,7 +60,20 @@ const (
 	// punta di nuovo all'attuale, che ha risposto. Il database provato dalla versione di prima è in
 	// Scambio.DatiNuovi/prima-provata. Il torna-indietro non si riprova.
 	EsitoRientrato = "rientrato"
+	// EsitoDatiInMovimento: esito di transizione dei tre giri che spostano il database (ritorno automatico, torna-indietro,
+	// rientro; slice 274, D-269). L'aiutante lo scrive, durevole, prima della prima rinomina e lo copre solo quando current è
+	// durevole sulla versione giusta: finché c'è non si sa quale database è al suo posto e nessuna versione parte. Scambio.DatiNuovi
+	// c'è sempre: dove vanno i dati messi da parte. Una versione di prima della 274 legge lo stato come illeggibile e si ferma.
+	EsitoDatiInMovimento = "dati-in-movimento"
 )
+
+// esitiConosciuti sono gli esiti che questo programma accetta nello stato (una variabile per i test: una versione più vecchia
+// ne conosce meno).
+var esitiConosciuti = []string{EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima,
+	EsitoRientroInCorso, EsitoRientrato, EsitoDatiInMovimento}
+
+// esitiConDati sono gli esiti che possono avere dati_nuovi.
+var esitiConDati = []string{EsitoRitornoInCorso, EsitoRitornato, EsitoFallito, EsitoRientroInCorso, EsitoRientrato, EsitoDatiInMovimento}
 
 // ErrStatoIlleggibile: il file di stato c'è ma non è uno stato valido (troncato, vuoto, null, JSON non valido, campi
 // sconosciuti, ripetuti o mancanti, dati dopo, formato sconosciuto, non un file normale). Chi lo usa deve fermarsi:
@@ -87,7 +101,8 @@ type Scambio struct {
 	Quando    time.Time
 	Messaggio string
 	// DatiNuovi è il percorso assoluto dei dati della nuova messi da parte dal ritorno (slice 212), "" se nessuno.
-	// Facoltativo nel file: si scrive solo se non è vuoto, e c'è solo con «ritorno-in-corso», «ritornato» e «fallito».
+	// Facoltativo nel file: si scrive solo se non è vuoto, e c'è solo con gli esiti di esitiConDati; con
+	// «dati-in-movimento» c'è sempre.
 	DatiNuovi string
 	// Riferimento è l'id dell'aggiornamento di un torna-indietro (slice 214, D-224), "" altrimenti: l'aiutante lo scrive
 	// solo dopo aver controllato che quell'aggiornamento è l'ultimo, così un tentativo fallito pulito si può rifare.
@@ -227,21 +242,21 @@ func (s Stato) problema() string {
 		}
 	}
 	u := s.UltimoScambio
-	switch u.Esito {
-	case "":
+	if u.Esito == "" {
 		if u.Id != "" || u.Da != "" || u.A != "" || !u.Quando.IsZero() || u.Messaggio != "" || u.DatiNuovi != "" ||
 			u.Riferimento != "" {
 			return "ultimo scambio senza esito ma con dati"
 		}
 		return ""
-	case EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima, EsitoRientroInCorso,
-		EsitoRientrato:
-	default:
+	}
+	if !slices.Contains(esitiConosciuti, u.Esito) {
 		return "esito dell'ultimo scambio sconosciuto"
 	}
+	if u.Esito == EsitoDatiInMovimento && u.DatiNuovi == "" {
+		return "dati in movimento senza dati_nuovi"
+	}
 	if u.DatiNuovi != "" {
-		if u.Esito != EsitoRitornoInCorso && u.Esito != EsitoRitornato && u.Esito != EsitoFallito &&
-			u.Esito != EsitoRientroInCorso && u.Esito != EsitoRientrato {
+		if !slices.Contains(esitiConDati, u.Esito) {
 			return "dati_nuovi con un esito che non è del ritorno"
 		}
 		if !filepath.IsAbs(u.DatiNuovi) || filepath.Clean(u.DatiNuovi) != u.DatiNuovi || !utf8.ValidString(u.DatiNuovi) {

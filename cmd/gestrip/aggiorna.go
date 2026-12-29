@@ -503,6 +503,13 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return err
 	}
 	defer func() { err = errors.Join(err, la.Rilascia()) }()
+	// Dopo un'operazione ferma con i dati in movimento non se ne fa un'altra finché il tecnico non l'ha risolta (slice 274): il
+	// controllo è lo stesso dell'aiutante. Uno stato che non si legge lo rifiuta MassimoInstallato qui sotto.
+	if s, _, err := aggiorna.LeggiStato(a.fileStato); err == nil {
+		if err := scambio.DatiInMovimento(dati, s.UltimoScambio); err != nil {
+			return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", err)
+		}
+	}
 	// Di nuovo sotto i lucchetti (slice 269): un altro aggiornamento finito nel frattempo può aver installato questa stessa
 	// versione, e la ripresa dopo un blackout la crederebbe copiata da questo giro e mai usata.
 	if massimo, err = aggiorna.MassimoInstallato(a.radice, a.fileStato); err != nil {
@@ -641,7 +648,8 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 }
 
 // attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa
-// (gestrip aggiorna e gestrip torna-indietro). «ritorno-in-corso» e «rientro-in-corso» non sono esiti: si aspetta. Senza esito entro il tempo
+// (gestrip aggiorna e gestrip torna-indietro). «dati-in-movimento», «ritorno-in-corso» e «rientro-in-corso»
+// non sono esiti: si aspetta. Senza esito entro il tempo
 // «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta e si fa
 // l'fsync della sua cartella (D-250; uscita 3); un SIGTERM
 // lascia il giornale senza esito (uscita 3). dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
@@ -652,19 +660,23 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
 	var disco string     // la nota sul disco di un esito di transizione rimasto (slice 272), per il giornale e il messaggio
 	var rientro string   // da un «rientro-in-corso» rimasto (slice 214b), per lo stesso messaggio
+	var spostati string  // da un «dati-in-movimento» rimasto (slice 274), per lo stesso messaggio
 	for {
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
 			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222). Nemmeno
-			// «rientro-in-corso»: sta rimettendo e controllando l'attuale (slice 214b, D-225).
+			// «rientro-in-corso»: ha rimesso l'attuale e la sta controllando (slice 214b, D-225), né «dati-in-movimento»: sta
+			// spostando i database (slice 274, D-269), e viene anche dopo un «ritorno-in-corso».
 			if strings.Contains(s.UltimoScambio.Messaggio, aggiorna.NotaDisco) {
 				disco = "; ATTENZIONE: " + aggiorna.NotaDisco
 			}
 			switch s.UltimoScambio.Esito {
 			case aggiorna.EsitoRitornoInCorso:
-				datiNuovi, rientro = s.UltimoScambio.DatiNuovi, ""
+				datiNuovi, rientro, spostati = s.UltimoScambio.DatiNuovi, "", ""
 			case aggiorna.EsitoRientroInCorso:
-				datiNuovi, rientro = "", s.UltimoScambio.DatiNuovi
+				datiNuovi, rientro, spostati = "", s.UltimoScambio.DatiNuovi, ""
+			case aggiorna.EsitoDatiInMovimento:
+				datiNuovi, rientro, spostati = "", "", s.UltimoScambio.DatiNuovi
 			default:
 				return s.UltimoScambio, nil
 			}
@@ -699,6 +711,10 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 				lettura += "; la versione di prima non rispondeva e l'aiutante stava rimettendo la versione attuale con i " +
 					"suoi dati, che erano in " + visibile(rientro) + " (il database provato dalla versione di prima va in " +
 					visibile(filepath.Join(rientro, scambio.CartellaPrimaProvata)) + "): non cancellare niente"
+			}
+			if spostati != "" {
+				lettura += "; l'aiutante stava spostando i dati («" + aggiorna.EsitoDatiInMovimento + "») e non si sa quale database è " +
+					"al suo posto: quelli messi da parte sono, in tutto o in parte, in " + visibile(spostati) + ". Non cancellare niente"
 			}
 			return aggiorna.Scambio{}, fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo "+
 				"finché il tecnico non controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
@@ -804,6 +820,24 @@ func prendiLucchettoOperazioni(dati string) (*giornale.Lucchetto, error) {
 // datiDellaMacchina è la cartella dei dati di serve e di aggiorna: restore prende lì il lucchetto delle operazioni
 // (la sua cartella nuova non c'è ancora). Un aggancio per i test.
 var datiDellaMacchina = filepath.Dir(dbDiDefault)
+
+// statoDellaMacchina è il file di stato dell'aiutante per import e restore. Un aggancio per i test.
+var statoDellaMacchina = scambio.FileStato
+
+// rifiutaDatiInMovimento ferma import e restore, con il lucchetto delle operazioni preso, dopo un'operazione
+// rimasta con i dati in movimento e non risolta (slice 274, D-271; scambio.DatiInMovimento). Un file di stato che non si legge non li ferma, come prima: loro non lo scrivono; si dice.
+func rifiutaDatiInMovimento(avvisi io.Writer) error {
+	s, _, err := aggiorna.LeggiStato(statoDellaMacchina)
+	if err != nil {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: il file di stato dell'aiutante non si legge (%s): non so se un'operazione di "+
+			"prima si è fermata con i dati in movimento\n", visibile(err.Error()))
+		return nil
+	}
+	if err := scambio.DatiInMovimento(datiDellaMacchina, s.UltimoScambio); err != nil {
+		return fmt.Errorf("%w. Non ho toccato niente", err)
+	}
+	return nil
+}
 
 // messaggioAggiorna è la riga per stderr: un rifiuto del pacchetto con le sue parole, il resto com'è.
 func messaggioAggiorna(err error) string {

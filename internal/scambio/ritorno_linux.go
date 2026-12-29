@@ -199,31 +199,22 @@ func (e *erroreRitorno) Error() string { return e.err.Error() }
 func (e *erroreRitorno) Unwrap() error { return e.err }
 
 // rimettiIlDatabase, a servizio fermo: il database di adesso e i suoi -wal, -shm, -journal vanno da parte con una
-// rinomina a gestrip.db.dopo-<id>-<UTC> (stessi suffissi, così il gruppo si apre ancora come un database; mai
-// cancellati), poi la copia di prima va al posto del database, poi fsync delle due cartelle (scambiaIlDatabase). Dà il
-// nome dei dati messi da parte (relativo alla cartella dei dati), anche con un errore se qualcosa è rimasto lì (le
-// rinomine non disfatte, o la copia già al suo posto ma senza fsync).
-func (a *ambiente) rimettiIlDatabase(g *giro) (string, error) {
+// rinomina a dopo, gestrip.db.dopo-<id>-<UTC> (stessi suffissi, così il gruppo si apre ancora come un database; mai
+// cancellati), poi la copia di prima va al posto del database, poi fsync delle due cartelle (scambiaIlDatabase). L'errore è
+// sempre un *erroreRitorno: se non dice toccato, con quel nome non è rimasto niente.
+func (a *ambiente) rimettiIlDatabase(g *giro, dopo string) error {
 	u := g.utente
 	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
 	if err != nil {
-		return "", &erroreRitorno{err: err}
+		return &erroreRitorno{err: err}
 	}
 	defer func() { _ = unix.Close(dfd) }() // le scritture si chiudono con l'fsync in scambiaIlDatabase
 	cfd, err := a.apriCopia(dfd, g.ric.Id, u)
 	if err != nil {
-		return "", &erroreRitorno{err: err}
+		return &erroreRitorno{err: err}
 	}
 	defer func() { _ = unix.Close(cfd) }()
-	dopo := NomeDatabase + ".dopo-" + g.ric.Id + "-" + a.adesso().UTC().Format("20060102T150405Z")
-	if err := a.scambiaIlDatabase(u, dfd, cfd, g.copia, dfd, dopo); err != nil {
-		var er *erroreRitorno
-		if errors.As(err, &er) && er.toccato {
-			return dopo, err
-		}
-		return "", err
-	}
-	return dopo, nil
+	return a.scambiaIlDatabase(u, dfd, cfd, g.copia, dfd, dopo)
 }
 
 // scambiaIlDatabase, a servizio fermo: il database della cartella dfd e i suoi -wal, -shm, -journal vanno da parte

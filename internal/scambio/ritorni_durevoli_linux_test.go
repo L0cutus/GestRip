@@ -36,7 +36,7 @@ func giriDopoIlDatabase() []giroDopoIlDatabase {
 		}},
 		{"rientro", "1.0.0", "1.3.0", aggiorna.EsitoRientrato, func(t *testing.T) (*prova, fmt.Stringer, func() bool) {
 			p := nuovaProvaRientro(t)
-			return p.prova, p.registro, func() bool { return p.dopoRientroInCorso }
+			return p.prova, p.registro, func() bool { return p.nelRientro }
 		}},
 	}
 }

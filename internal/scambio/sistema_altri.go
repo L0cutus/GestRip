@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 )
 
 // L'aiutante c'è solo su Linux.
@@ -24,7 +26,7 @@ func (a *ambiente) prendiLucchetto() (func(), error)        { return nil, errSol
 func (a *ambiente) scartaRichiesta() error                  { return errSoloLinux }
 func (a *ambiente) controllaSpazio(Utente) error            { return errSoloLinux }
 func (a *ambiente) copiaPrima(context.Context, *giro) error { return errSoloLinux }
-func (a *ambiente) rimettiIlDatabase(*giro) (string, error) { return "", errSoloLinux }
+func (a *ambiente) rimettiIlDatabase(*giro, string) error   { return errSoloLinux }
 
 func (a *ambiente) tornaIndietro(context.Context, *giro) (string, error) { return "", errSoloLinux }
 
@@ -50,4 +52,8 @@ func (e *erroreRitorno) Error() string { return e.err.Error() }
 
 func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	return Richiesta{}, Utente{}, errSoloLinux
+}
+
+func (a *ambiente) leggiStatoConCalma() (aggiorna.Stato, bool, error) {
+	return aggiorna.LeggiStato(a.fileStato)
 }

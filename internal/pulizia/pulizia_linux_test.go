@@ -274,7 +274,7 @@ func TestNovantaGiorni(t *testing.T) {
 	}
 }
 
-// dati_nuovi di un esito che li vuole intatti («fallito», «ritorno-in-corso», «rientro-in-corso») non si cancellano
+// dati_nuovi di un esito che li vuole intatti («fallito», «ritorno-in-corso», «rientro-in-corso», «dati-in-movimento») non si cancellano
 // mai; con «ritornato» o «rientrato» vale la regola dei 90 giorni.
 func TestDatiNuoviProtetti(t *testing.T) {
 	vecchio := adesso.Add(-giorni(200))
@@ -283,6 +283,7 @@ func TestDatiNuoviProtetti(t *testing.T) {
 		protetto bool
 	}{
 		{aggiorna.EsitoFallito, true}, {aggiorna.EsitoRitornoInCorso, true}, {aggiorna.EsitoRientroInCorso, true},
+		{aggiorna.EsitoDatiInMovimento, true},
 		{aggiorna.EsitoRitornato, false}, {aggiorna.EsitoRientrato, false},
 	}
 	for _, c := range casi {
@@ -310,6 +311,79 @@ func TestDatiNuoviProtetti(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Un «dati-in-movimento» risolto a mano dal tecnico (slice 274): finché l'esito resta nello stato i suoi dati sono protetti,
+// anche dopo la risoluzione; quando un'operazione nuova lo copre valgono le regole di tutti, almeno 90 giorni dalla data nel
+// nome e almeno 14 dal primo avviso, mai prima.
+func TestDatiInMovimentoRisoltoAMano(t *testing.T) {
+	for _, dopo := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dopo=%v", dopo), func(t *testing.T) {
+			x := nuovaProva(t)
+			t0 := adesso.Add(-giorni(400))
+			nome := filepath.Join(scambio.CartellaMessiDaParte, nomeMessi(t0, 1))
+			if dopo {
+				nome = nomeDopo(t0, 1)
+				x.file(t, nome)
+			} else {
+				x.file(t, nome, scambio.NomeDatabase)
+			}
+			x.stato(t, aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: id(1), Riferimento: id(3), Da: "1.1.0", A: "1.0.0",
+				DatiNuovi: filepath.Join(x.dati, nome)})
+			l, err := giornale.Prendi(x.dati)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := giornale.IniziaConId(l, clock.NuovoFinto(t0), giornale.OperazioneTornaIndietro, "1.1.0", "1.0.0", id(1), []string{"uno"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.Rilascia(); err != nil {
+				t.Fatal(err)
+			}
+			if l, err = giornale.Prendi(x.dati); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := giornale.Risolvi(l, clock.NuovoFinto(t0.Add(giorni(1))), "controllato"); err != nil {
+				t.Fatal(err)
+			}
+			if err := l.Rilascia(); err != nil {
+				t.Fatal(err)
+			}
+			for _, g := range []int{80, 95, 200} {
+				x.giro(t, t0.Add(giorni(g)))
+			}
+			if !x.presente(t, nome) || x.righe(t, AzioneInScadenza) != 0 {
+				t.Fatal("dati di «dati-in-movimento» cancellati o avvisati")
+			}
+			// L'aggiornamento dopo, riuscito, copre lo stato: sono già passati più di 90 giorni, ma l'avviso non c'è mai stato.
+			x.operazione(t, t0.Add(giorni(200)), OperazioneAggiornamento, "1.1.0", "1.2.0", id(2), giornale.EsitoRiuscita)
+			x.stato(t, aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: id(2), Da: "1.1.0", A: "1.2.0"})
+			for _, g := range []int{201, 214} {
+				x.giro(t, t0.Add(giorni(g)))
+				if !x.presente(t, nome) || x.righe(t, AzioneInScadenza) != 1 {
+					t.Fatalf("giorno %d: cancellati prima dei 14 giorni dall'avviso, o senza avviso", g)
+				}
+			}
+			x.giro(t, t0.Add(giorni(215)))
+			if x.presente(t, nome) {
+				t.Fatal("non cancellati 14 giorni dopo l'avviso")
+			}
+		})
+	}
+}
+
+// Un dati_nuovi che non c'è (slice 274: spostamento mai cominciato) non ferma il giro e non protegge altro.
+func TestDatiInMovimentoMaiSpostati(t *testing.T) {
+	x := nuovaProva(t)
+	altro := nomeDopo(adesso.Add(-giorni(200)), 1)
+	x.file(t, altro)
+	x.stato(t, aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: id(2), Da: "1.0.0", A: "1.1.0",
+		DatiNuovi: filepath.Join(x.dati, nomeDopo(adesso, 2))})
+	x.giro(t, adesso.Add(-giorni(GiorniAvviso)))
+	x.giro(t, adesso)
+	if x.presente(t, altro) {
+		t.Fatal("la pulizia si è fermata")
 	}
 }
 

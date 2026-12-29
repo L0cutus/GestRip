@@ -59,6 +59,8 @@ func TestMain(m *testing.M) {
 	} else {
 		datiDellaMacchina = filepath.Join(os.TempDir(), "gestrip-test-dati-macchina-assente")
 	}
+	// Lo stesso per lo stato dell'aiutante: accanto a quella cartella non c'è nessun file.
+	statoDellaMacchina = filepath.Join(datiDellaMacchina, "stato-aiutante.json")
 	// Il figlio dei segnali di gestrip aggiorna (slice 211c).
 	if os.Getenv("GESTRIP_TEST_AGGIORNA_SEGNALI") == "1" {
 		os.Exit(figlioSegnaliAggiorna())
@@ -92,6 +94,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	datiDellaMacchina = temporanea
+	statoDellaMacchina = filepath.Join(temporanea, "stato-aiutante.json")
 	codice := m.Run()
 	_ = os.RemoveAll(temporanea) // cartella dei test: solo il file del lucchetto
 	os.Exit(codice)

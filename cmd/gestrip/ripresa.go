@@ -168,7 +168,10 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 			dillo("chiusa (%s). %s%s", cosaEra(r), inizioRichiusa, ch.testo)
 			return
 		}
-		if s.UltimoScambio.Esito != aggiorna.EsitoFallito || s.UltimoScambio.DatiNuovi != "" {
+		// «dati-in-movimento» di un torna-indietro (slice 274): può non essersi spostato ancora niente, lo guarda l'aiutante. Per
+		// l'aggiornamento non lo accetta mai.
+		movimento := r.Operazione == operazioneTornaIndietro && s.UltimoScambio.Esito == aggiorna.EsitoDatiInMovimento
+		if !movimento && (s.UltimoScambio.Esito != aggiorna.EsitoFallito || s.UltimoScambio.DatiNuovi != "") {
 			return
 		}
 	}

@@ -1,0 +1,24 @@
+{
+  "aggiornamento": {
+    "": ["arrivo"],
+    "riuscito": ["arrivo"],
+    "fallito": [],
+    "fallito-prima": ["partenza"],
+    "dati-in-movimento": [],
+    "ritorno-in-corso": ["partenza"],
+    "ritornato": ["partenza"],
+    "rientro-in-corso": [],
+    "rientrato": []
+  },
+  "torna-indietro": {
+    "": [],
+    "riuscito": [],
+    "fallito": [],
+    "fallito-prima": ["partenza"],
+    "dati-in-movimento": [],
+    "ritorno-in-corso": ["arrivo"],
+    "ritornato": ["arrivo"],
+    "rientro-in-corso": ["partenza"],
+    "rientrato": ["partenza"]
+  }
+}

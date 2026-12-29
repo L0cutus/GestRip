@@ -52,6 +52,10 @@ const InizioCurrentIncerto = "versione corrente incerta: "
 // (slice 272, D-269). Il secondo «sì» può essere falso: chi la legge deve far controllare il disco anche se tutto riparte.
 const NotaDisco = "il disco ha sbagliato una scrittura durante il cambio di versione e va controllato, anche se GestRip è ripartito"
 
+// NotaAttualeAlSuoPosto è nel messaggio di un «fallito» del rientro fermato con il database dell'attuale già rimesso (slice 274):
+// chi lo legge non deve cercarlo fra i dati messi da parte.
+const NotaAttualeAlSuoPosto = "database dell'attuale di nuovo al suo posto nella cartella dei dati"
+
 // Scambia fa puntare current a releases/<versione>: un collegamento simbolico relativo nuovo con un nome temporaneo
 // nella radice prende il posto di current in modo atomico (in ogni istante current punta alla versione vecchia o alla
 // nuova), poi fsync della radice, anche quando il collegamento vecchio non si toglie; se l'fsync cade l'errore avvolge

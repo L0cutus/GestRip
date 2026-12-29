@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
@@ -187,6 +188,66 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if s := mostra(t, "gestrip-scambio.path", "ActiveState"); s != "active" {
 		t.Errorf("gestrip-scambio.path è %q", s)
 	}
+
+	// 3. «dati-in-movimento» (slice 274): la prova fa la parte di gestrip aggiorna (giornale in corso, lucchetti tenuti) e
+	// dell'aiutante (stato, current, fermate, avvio con gli stessi comandi). Durante lo spostamento ogni avvio da fuori si
+	// ferma da solo; appena l'esito lo permette la versione giusta parte subito, con un riavvio automatico già in coda.
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	l, err := giornale.Prendi(scambio.CartellaDati)
+	must(t, err)
+	_, err = giornale.Risolvi(l, clock.Sistema{}, "prova")
+	must(t, errors.Join(err, l.Rilascia(), os.Remove(percorso+".dopo-"+id+"-20261228T210000Z-wal")))
+	nuova := filepath.Join(scambio.Radice, "releases", "1.5.0")
+	build = exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
+		"-ldflags=-X github.com/L0cutus/gestrip/internal/versione.Versione=1.5.0", ".")
+	if b, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
+	}
+	comandoDaRoot(t, "install", "-d", "-m", "0755", nuova, nuova+"/bin")
+	comandoDaRoot(t, "install", "-m", "0755", binario, nuova+"/bin/gestrip")
+	corrente := func(v string) { comandoDaRoot(t, "ln", "-sfn", "releases/"+v, scambio.Radice+"/current") }
+	id = strings.Repeat("c", 32)
+	esito := func(e string) {
+		t.Helper()
+		f := filepath.Join(t.TempDir(), "stato.json")
+		must(t, aggiorna.RegistraScambio(f, aggiorna.Scambio{Esito: e, Id: id, Da: "1.4.0", A: "1.5.0", Quando: time.Now().UTC().Truncate(time.Second),
+			Messaggio: "prova", DatiNuovi: percorso + ".dopo-" + id + "-20261229T210000Z"}))
+		comandoDaRoot(t, "install", "-m", "0644", f, scambio.FileStato)
+	}
+	l, err = giornale.Prendi(scambio.CartellaDati)
+	must(t, err)
+	defer func() { _ = l.Rilascia() }()
+	op, err := giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
+	must(t, err)
+	must(t, op.Passo(2))
+	la, err := giornale.PrendiAggiornamento(scambio.CartellaDati)
+	must(t, err)
+	defer func() { _ = la.Rilascia() }()
+	esito(aggiorna.EsitoDatiInMovimento)
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	for _, v := range []string{"1.5.0", "1.5.0", "1.4.0"} { // current cambia prima dell'esito
+		corrente(v)
+		giro := mostra(t, "gestrip.service", "InvocationID")
+		_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+		aspetta("l'avvio da fuori della "+v+" non si è fermato da solo", 20*time.Second, func() bool {
+			return mostra(t, "gestrip.service", "InvocationID") != giro && mostra(t, "gestrip.service", "SubState") == "auto-restart"
+		})
+	}
+	esito(aggiorna.EsitoRitornoInCorso)
+	partenza = time.Now()
+	comandoDaRoot(t, "systemctl", "start", "--no-block", "gestrip.service")
+	// Meno di RestartSec (30 s): parte per questo avvio, non per il riavvio automatico rimasto.
+	aspetta("la versione di prima non risponde", 20*time.Second, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+	t.Logf("partita dopo lo spostamento in %.1f s", time.Since(partenza).Seconds())
+	giro = mostra(t, "gestrip.service", "InvocationID")
+	time.Sleep(35 * time.Second) // oltre RestartSec: il riavvio automatico di prima non la tocca
+	if s := mostra(t, "gestrip.service", "InvocationID"); s != giro || mostra(t, "gestrip.service", "ActiveState") != "active" {
+		t.Errorf("riavviata da sola: %q, poi %q", giro, s)
+	}
+	must(t, op.Fine(giornale.EsitoFallitaConRitorno, "prova"))
 }
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.

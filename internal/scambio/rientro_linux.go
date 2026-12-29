@@ -24,12 +24,15 @@ import (
 // descrittori, rinomine RENAME_NOREPLACE fra cartelle aperte e fsync, come la 212 e la 214.
 
 // rientro, con la versione di prima già fermata (causa: perché non rispondeva). Ordine:
-//  1. «rientro-in-corso» (dati_nuovi e riferimento), PRIMA di ogni rinomina: da qui la versione di prima perde
-//     l'eccezione di serve di «ritorno-in-corso» prima che il database dell'attuale torni al suo posto (deroga
-//     voluta all'ordine della 212); se non si scrive, niente rientro e «fallito» come prima della 214b;
+//  1. «dati-in-movimento» e una seconda fermata (annunciaLoSpostamento, slice 274, D-269), PRIMA di ogni rinomina: la
+//     versione di prima perde l'eccezione di serve di «ritorno-in-corso» prima che il database dell'attuale torni al suo
+//     posto, e l'attuale non ha ancora la sua. Fino alla 274 qui si scriveva già «rientro-in-corso», che lasciava partire
+//     l'attuale mentre i database si muovevano. Se non si scrive, o il servizio non si ferma, niente rientro e «fallito»
+//     come prima della 214b;
 //  2. il database (rimettiLAttuale): rinomine disfatte → «fallito» come prima della 214b; disfa non riuscito o fsync
 //     mancato → «fallito» che dice dove sta ogni file;
-//  3. current all'attuale (scambiaDopoIlDatabase: senza un cambio durevole l'attuale non si avvia, slice 272);
+//  3. current all'attuale (scambiaDopoIlDatabase: senza un cambio durevole l'attuale non si avvia, slice 272), e solo allora
+//     «rientro-in-corso», che le permette di partire: se non si scrive, «fallito» senza avviarla;
 //  4. avvio e lo stesso controllo (TempoAvvio) sul binario dell'attuale → «rientrato»; se non risponde, o un segnale
 //     è arrivato durante il controllo, l'attuale si ferma e «fallito» con il database e current dell'attuale.
 //
@@ -50,17 +53,17 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	// database e i media dell'attuale nella cartella messa da parte.
 	comeOggi := nonRisponde + "; il database e i media di adesso sono in " + cartella + saltati + nota
 	nonFatto := "; rientro alla versione " + attuale + " non fatto"
-	if err := g.registra(aggiorna.EsitoRientroInCorso, "torna-indietro: la versione di prima "+prima+" non risponde "+
+	if guasto, err := g.annunciaLoSpostamento(fermo, cartella, "torna-indietro: la versione di prima "+prima+" non risponde "+
 		"ed è ferma; rimetto la versione "+attuale+" con i suoi dati (dalla cartella messa da parte "+cartella+"; il "+
-		"database provato dalla versione di prima va in "+provata+"), poi la avvio e la controllo"+saltati+nota); err != nil {
-		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" (esito del rientro non scritto)")
+		"database provato dalla versione di prima va in "+provata+")"+saltati+nota); err != nil {
+		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" ("+guasto+")")
 	}
 	if err := a.rimettiLAttuale(g, mfd, filepath.Base(cartella), provata); err != nil {
 		var er *erroreRientro
 		switch {
 		case errors.As(err, &er) && er.alPosto:
-			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+": database "+
-				"dell'attuale di nuovo al suo posto nella cartella dei dati ma non reso durevole, database provato dalla "+
+			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+": "+
+				aggiorna.NotaAttualeAlSuoPosto+" ma non reso durevole, database provato dalla "+
 				"versione di prima in "+provata+"; current sulla versione di prima "+prima+", servizio fermo"+saltati+nota)
 		case errors.As(err, &er) && er.toccato:
 			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+" non riuscito a "+
@@ -72,8 +75,8 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	dove := ", database provato dalla versione di prima in " + provata
 	c := a.scambiaDopoIlDatabase(attuale)
 	if c.err != nil {
-		return g.fallito(errors.Join(causa, c.err), c.inizio+nonRispondeR+"; rientro alla versione "+attuale+": database "+
-			"dell'attuale di nuovo al suo posto nella cartella dei dati"+dove+", ma "+c.guasto+saltati+nota)
+		return g.fallito(errors.Join(causa, c.err), c.inizio+nonRispondeR+"; rientro alla versione "+attuale+": "+
+			aggiorna.NotaAttualeAlSuoPosto+dove+", ma "+c.guasto+saltati+nota)
 	}
 	notaR := c.nota
 	rimessa := fattoR + " ma la versione di prima non risponde; rientro fatto (versione " + attuale + " con i suoi dati" +
@@ -83,6 +86,12 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 		// non si avvia nemmeno.
 		return g.fallito(errors.Join(causa, context.Canceled), "rientro fatto, attuale non avviata per il segnale: "+
 			rimessa+", current sulla versione "+attuale+", servizio fermo"+saltati+nota+notaR)
+	}
+	if err := g.registra(aggiorna.EsitoRientroInCorso, rimessa+", current sulla versione "+attuale+", che si avvia e si "+
+		"controlla adesso"+saltati+nota+notaR); err != nil {
+		return g.fallito(errors.Join(causa, err), rimessa+", "+aggiorna.NotaAttualeAlSuoPosto+
+			", ma l'esito del rientro non si è scritto: attuale non avviata, "+
+			"servizio fermo"+saltati+nota+notaR)
 	}
 	err := a.servizio.Avvia(fermo)
 	if err == nil {
