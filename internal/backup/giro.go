@@ -257,6 +257,10 @@ func (g Giro) copiaRemota(ctx context.Context, dest *Destinazione, r Risultato, 
 		dire("lasciato %s sul server remoto: non è nel registro o non è un file normale, la rotazione 7 + 4 non lo tocca\n", n)
 	}
 	riga.FinitoIl, riga.Archivio = o.Adesso(), er.Archivio
+	var saltata *copiaRemotaSaltata
+	if errors.As(err, &saltata) {
+		return errors.Join(g.copiaSaltata(ctx, riga, er, err, saltata), errOut)
+	}
 	switch {
 	case err == nil:
 		riga.Esito = db.EsitoCopiaOK
@@ -284,6 +288,32 @@ func (g Giro) copiaRemota(ctx context.Context, dest *Destinazione, r Risultato, 
 		err = fmt.Errorf("copia remota: %w", err)
 	}
 	return errors.Join(err, errRiga, errOut)
+}
+
+// copiaSaltata è copiaRemota quando la configurazione non è più quella del giro (273, D-270): dice «saltata» e perché,
+// mai «riuscita». Spenta o cambiata prima del caricamento non scrive righe in copie_remote: l'ha voluto il titolare, e
+// una riga 'fallita' farebbe partire un allarme; il motivo resta nello storico dei backup.
+func (g Giro) copiaSaltata(ctx context.Context, riga db.CopiaRemota, er EsitoCopiaRemota, err error, saltata *copiaRemotaSaltata) error {
+	testo := "copia remota saltata: " + saltata.motivo
+	riga.Esito = db.EsitoCopiaFallita
+	if er.Registrato {
+		testo = "copia remota caricata, ma la rotazione sul server è stata saltata (nessun archivio tolto): " + saltata.motivo
+		riga.Esito = db.EsitoCopiaAvviso
+	}
+	errOut := g.dire("%s\n", testo)
+	// Il testo è quello per il titolare; la causa resta sotto, per errors.Is e il codice.
+	esito := &ErrRemoto{Codice: CodiceRemoto(err), Err: err, testo: testo}
+	if !er.Registrato && saltata.err == nil {
+		return errors.Join(esito, errOut)
+	}
+	riga.Codice, riga.Errore = esito.Codice, testo
+	ctxScrivi, annulla := staccato(ctx)
+	defer annulla()
+	_, errRiga := db.RegistraCopiaRemota(ctxScrivi, g.DB, riga)
+	if errRiga != nil {
+		errRiga = fmt.Errorf("copia remota, riga non scritta: %w", errRiga)
+	}
+	return errors.Join(esito, errRiga, errOut)
 }
 
 // registra scrive nel registro dei backup verificati (db.RegistraVerificaBackup, slice 122) la verifica

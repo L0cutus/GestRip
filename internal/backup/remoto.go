@@ -150,9 +150,15 @@ var (
 type ErrRemoto struct {
 	Codice string
 	Err    error
+	testo  string // se c'è, è il testo intero (Giro.copiaSaltata)
 }
 
-func (e *ErrRemoto) Error() string { return "copia remota: " + e.Err.Error() }
+func (e *ErrRemoto) Error() string {
+	if e.testo != "" {
+		return e.testo
+	}
+	return "copia remota: " + e.Err.Error()
+}
 func (e *ErrRemoto) Unwrap() error { return e.Err }
 
 func errRemoto(codice string, err error) error { return &ErrRemoto{Codice: codice, Err: err} }
@@ -164,6 +170,41 @@ func CodiceRemoto(err error) string {
 		return e.Codice
 	}
 	return CodiceRemotoAltro
+}
+
+// copiaRemotaSaltata è una copia remota (o la sola rotazione sul server) non fatta perché, a backup partito, la
+// configurazione non è più quella del giro (slice 273, D-270). Il testo va nello storico: niente host né percorsi.
+type copiaRemotaSaltata struct {
+	motivo string
+	err    error // la lettura non riuscita; nil se è stata spenta o cambiata
+}
+
+func (e *copiaRemotaSaltata) Error() string { return e.motivo }
+func (e *copiaRemotaSaltata) Unwrap() error { return e.err }
+
+// I motivi di copiaRemotaSaltata.
+const (
+	saltataSpenta   = "è stata spenta mentre il backup era in corso"
+	saltataCambiata = "la sua configurazione è cambiata mentre il backup era in corso. La nuova destinazione parte dal " +
+		"prossimo backup: per farlo subito premi «Esegui adesso» nella pagina Backup"
+	saltataIlleggibile = "la sua configurazione non si legge più"
+)
+
+// ancoraQuella rilegge la configurazione e vuole che sia ancora quella del giro: un backup può durare ore. Salvata di
+// nuovo uguale va bene. Lo stop o il tempo scaduto durante la lettura restano tali.
+func (r *Remoto) ancoraQuella(ctx context.Context, q db.Interrogatore) error {
+	c, _, configurata, err := LeggiConfigRemota(ctx, q)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return &copiaRemotaSaltata{motivo: saltataIlleggibile, err: err}
+	case !configurata:
+		return &copiaRemotaSaltata{motivo: saltataSpenta}
+	case c != r.Config:
+		return &copiaRemotaSaltata{motivo: saltataCambiata}
+	}
+	return nil
 }
 
 // ConfigRemota è la configurazione della copia remota (JSON in ChiaveRemoto).
@@ -770,7 +811,8 @@ func (s *sessione) cartella(c string) error {
 
 // Copia carica sul server l'archivio r della chiavetta dest, verificato (v) e registrato come «chiavetta», lo
 // registra come «sftp» e ruota la cartella remota. La chiama Giro.Esegui solo dopo un backup riuscito sulla
-// chiavetta, con il lucchetto dei backup e quello della chiavetta presi. adesso è l'orologio del registro.
+// chiavetta, con il lucchetto dei backup e quello della chiavetta presi. adesso è l'orologio del registro. Se intanto
+// la configurazione è stata spenta, cambiata o non si legge l'errore è copiaRemotaSaltata (ancoraQuella).
 func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Risultato, v Verificato, adesso clock.Orologio) (e EsitoCopiaRemota, err error) {
 	if r.ErrConfig != nil {
 		return e, errRemoto(CodiceRemotoConfigurazione, r.ErrConfig)
@@ -781,6 +823,10 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	if dest == nil || !dest.Chiavetta() || filepath.Dir(ris.File) != dest.Cartella || ris.ByteCifrati <= 0 ||
 		ris.SHA256 != v.SHA256 || ris.ByteCifrati != v.ByteCifrati {
 		return e, errRemoto(CodiceRemotoAltro, errors.New("backup: la copia remota vuole l'archivio verificato della chiavetta"))
+	}
+	// Prima di collegarsi: il server di prima potrebbe non esserci più, e il motivo non è la rete (273).
+	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
+		return e, errRemoto(CodiceRemotoConfigurazione, err)
 	}
 	firma, err := LeggiChiaveSFTP(r.Dati)
 	if err != nil {
@@ -796,6 +842,11 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	cartella := r.Config.Cartella
 	if err := s.cartella(cartella); err != nil {
 		return e, err
+	}
+	// Prima di toccare il server: anche togliere i .pending è una cancellazione (273). Da qui il caricamento non si
+	// interrompe più per un cambio della configurazione.
+	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
+		return e, s.causa(errRemoto(CodiceRemotoConfigurazione, err))
 	}
 	e.PendingTolti, err = s.pulisciPending(cartella)
 	if err != nil {
@@ -869,6 +920,10 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 		return e, errRemoto(CodiceRemotoRegistro, err)
 	}
 	e.Registrato = true
+	// Il caricamento può essere durato ore: sul server di prima non si cancella (273).
+	if err := r.ancoraQuella(ctx, d.Lettura); err != nil {
+		return e, s.causa(errRemoto(CodiceRemotoRotazione, err))
+	}
 	e.Rotazione, err = s.ruota(ctx, d, cartella, finale, ris, adesso.Adesso())
 	if err != nil {
 		return e, s.causa(errRemoto(CodiceRemotoRotazione, err))

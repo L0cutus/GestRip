@@ -78,6 +78,14 @@ func (c *copiaProva) archivioGrande(t *testing.T, at time.Time, n int) (Risultat
 	return ris, Verificato{File: f, SHA256: ris.SHA256, ByteCifrati: ris.ByteCifrati, Fotografia: Fotografia{Conteggi: map[string]int64{"buste": 1}}}
 }
 
+// salva scrive nel database la configurazione di rm, cambiata dal test: la copia la rilegge (273).
+func (c *copiaProva) salva(t *testing.T) {
+	t.Helper()
+	if err := ScriviConfigRemota(context.Background(), c.d, c.rm.Config, alle(2026, 1, 1, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (c *copiaProva) copia(t *testing.T, ctx context.Context, ris Risultato, v Verificato, adesso time.Time) (EsitoCopiaRemota, error) {
 	t.Helper()
 	dest := c.apri(t)
@@ -168,6 +176,7 @@ func TestCopiaRemotaImprontaSbagliata(t *testing.T) {
 		t.Run(caso.nome, func(t *testing.T) {
 			c := nuovaCopiaProva(t)
 			caso.cambia(&c.rm.Config)
+			c.salva(t)
 			at := alle(2026, 11, 26, 2, 30)
 			ris, v := c.archivioGrande(t, at, 1000)
 			e, err := c.copia(t, context.Background(), ris, v, at)
@@ -493,6 +502,7 @@ func TestRotazioneRemotaDopoIlCambioDiPorta(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.rm.Config.Cartella = caso.server
+			c.salva(t)
 			for g := 90; g >= 1; g-- {
 				c.remotoRegistratoIn(t, alle(2026, 11, 26, 2, 30).AddDate(0, 0, -g), caso.server, caso.registro, true, true)
 			}
