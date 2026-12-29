@@ -572,6 +572,9 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 	}{
 		{operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.InizioProvaRipresa + "x", fraseProvaFinita("1.5.0")},
 		{operazioneAggiornamento, "1.5.0", "1.5.0", "x", inizioRichiusa + "L'aggiornamento però era già finito bene: GestRip è alla versione 1.5.0."},
+		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioAggiornamentoTornato + "x", "L'aggiornamento alla 1.5.0 si era interrotto, " +
+			"di solito perché è mancata la corrente, e non è andato a buon fine. Adesso il ritorno è finito: GestRip è alla versione 1.4.0, con " +
+			"i dati di prima dell'aggiornamento iniziato il 28/12/2026 alle 23:00." + aParte},
 		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioRitornoRipreso + "x", "La versione nuova 1.5.0 non è partita bene, e mentre " +
 			"GestRip tornava alla 1.4.0 si è interrotto tutto, di solito perché è mancata la corrente. Adesso il ritorno è finito: GestRip è alla " +
 			"versione 1.4.0, con i dati di prima dell'aggiornamento iniziato il 28/12/2026 alle 23:00." + aParte},

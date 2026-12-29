@@ -24,6 +24,14 @@ func fraseProvaFinita(nuova string) string {
 		" e i dati ci sono tutti."
 }
 
+// fraseProvaTornata: la prova interrotta non è riuscita nemmeno dopo, o si è interrotta troppe volte (slice 280). BOZZA: aspetta il
+// sì di Stefano.
+func fraseProvaTornata(r *giornale.Registrazione) string {
+	return "L'aggiornamento alla " + r.A + " si era interrotto, di solito perché è mancata la corrente, e non è andato a buon fine. " +
+		"Adesso il ritorno " + ritornoFinito + r.Da + ", con i dati di prima dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) +
+		"." + datiAParte
+}
+
 // fraseDiChiusura è il testo che serve scrive nel giornale quando chiude da solo l'operazione r con l'esito sc.
 func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura) string {
 	testo := inizioRichiusa + ch.testo
@@ -39,6 +47,9 @@ func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura
 	}
 	if sc.Esito == aggiorna.EsitoRiuscito && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa) {
 		testo = fraseProvaFinita(r.A)
+	}
+	if sc.Esito == aggiorna.EsitoRitornato && strings.HasPrefix(sc.Messaggio, aggiorna.InizioAggiornamentoTornato) {
+		testo = fraseProvaTornata(r)
 	}
 	if strings.Contains(sc.Messaggio, aggiorna.NotaDisco) {
 		testo += fraseDisco

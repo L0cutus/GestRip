@@ -60,6 +60,10 @@ const InizioRitornoRipreso = "ritorno finito dopo un'interruzione: "
 // interrotto (slice 280). Anche qui serve ci sceglie la frase.
 const InizioProvaRipresa = "prova finita dopo un'interruzione: "
 
+// InizioAggiornamentoTornato apre il messaggio di un «ritornato» deciso dalla ripresa di una prova interrotta (slice 280): prima
+// dell'interruzione nessuno stava tornando indietro.
+const InizioAggiornamentoTornato = "aggiornamento interrotto e non riuscito: "
+
 // NotaAttualeAlSuoPosto è nel messaggio di un «fallito» del rientro fermato con il database dell'attuale già rimesso (slice 274):
 // chi lo legge non deve cercarlo fra i dati messi da parte.
 const NotaAttualeAlSuoPosto = "database dell'attuale di nuovo al suo posto nella cartella dei dati"

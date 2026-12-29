@@ -352,7 +352,7 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase)); err != nil {
 		t.Errorf("la copia di prima: %v", err)
 	}
-	if b, err := os.ReadFile(filepath.Join(scambio.CartellaStato, scambio.NomeProva)); err != nil || !strings.Contains(string(b), `"ritorno_vietato":true`) {
+	if b, err := os.ReadFile(filepath.Join(scambio.CartellaStato, scambio.NomeProva)); err != nil || !strings.Contains(string(b), `"ritorno_permesso":false`) {
 		t.Errorf("segno della prova: %s %v", b, err)
 	}
 

@@ -260,7 +260,7 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	}
 	// Prima del cambio: non c'è mai la nuova corrente senza il segno. Senza, l'aggiornamento va avanti lo stesso: manca solo il
 	// permesso di tornare indietro dopo un'interruzione (slice 280, D-280).
-	if err := a.segnaProva(g.ric.Id); err != nil {
+	if err := a.segnaProva(g); err != nil {
 		_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: segno della prova non scritto: se si interrompe tutto non si potrà tornare "+
 			"indietro da soli: %v\n", err)
 	}

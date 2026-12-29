@@ -23,7 +23,8 @@ import (
 // La ripresa di un aggiornamento interrotto con la versione nuova già corrente e il database non ancora spostato (slice 280,
 // D-269 parte C, D-280), quadro U5. Due casi:
 //   - nessun esito: la nuova era in prova. Si finisce la prova, cioè la si riavvia e la si controlla. Se risponde l'aggiornamento è
-//     riuscito e nessun dato si sposta; se no si torna indietro, ma solo se è certo che con la nuova non si è lavorato;
+//     riuscito e nessun dato si sposta; se no si torna indietro, ma solo se dopo il tempo della prova nessuno ha scritto nel database.
+//     Quello che la nuova ha scritto in quel tempo va da parte, come nel ritorno di sempre;
 //   - «dati-in-movimento» e niente spostato: l'aiutante aveva già deciso di tornare, e da allora nessuna versione può partire. Si
 //     finisce il ritorno.
 
@@ -38,23 +39,48 @@ const (
 )
 
 // segnoProva è NomeProva: quando è cominciata l'ultima prova della versione nuova, in quale accensione del PC, e se dopo si può
-// ancora tornare indietro. Un ritorno vietato una volta resta vietato.
+// ancora tornare indietro. Un ritorno vietato una volta resta vietato. Il permesso è scritto in positivo: un campo che manca lo nega.
 type segnoProva struct {
-	Id             string    `json:"id"`
-	Accensione     string    `json:"accensione"`
-	Quando         time.Time `json:"quando"`
-	Riprese        int       `json:"riprese"`
-	RitornoVietato bool      `json:"ritorno_vietato"`
+	Id              string    `json:"id"`
+	Accensione      string    `json:"accensione"`
+	Quando          time.Time `json:"quando"`
+	Riprese         int       `json:"riprese"`
+	RitornoPermesso bool      `json:"ritorno_permesso"`
+	// Copia è la copia di prima come l'ha controllata il giro normale appena fatta.
+	Copia segnoCopia `json:"copia"`
+}
+
+// segnoCopia riconosce la copia di prima dopo un riavvio. Il dispositivo no: il suo numero può cambiare da un'accensione all'altra.
+type segnoCopia struct {
+	Inode   uint64    `json:"inode"`
+	Byte    int64     `json:"byte"`
+	Scritta time.Time `json:"scritta"`
+}
+
+func segnoDi(c infoFile) segnoCopia {
+	return segnoCopia{Inode: c.ino, Byte: c.dimensione, Scritta: c.scritto.UTC()}
 }
 
 // segnaProva scrive il segno di un aggiornamento normale, subito prima di cambiare current.
-func (a *ambiente) segnaProva(id string) error {
+func (a *ambiente) segnaProva(g *giro) error {
 	acc, err := a.accensione()
 	if err != nil {
 		return err
 	}
-	return a.scriviSegno(NomeProva, segnoProva{Id: id, Accensione: acc, Quando: a.adesso()})
+	return a.scriviSegno(NomeProva, segnoProva{Id: g.ric.Id, Accensione: acc, Quando: a.adesso(), RitornoPermesso: true, Copia: segnoDi(g.copia)})
 }
+
+// leggiProva dà il segno dell'operazione id; falso se non c'è, non si legge, è incompleto o è di un'altra.
+func (a *ambiente) leggiProva(id string) (segnoProva, bool) {
+	var s segnoProva
+	b, err := os.ReadFile(filepath.Join(a.cartellaStato, NomeProva))
+	if err != nil || jsonv2.Unmarshal(b, &s) != nil || s.Id != id || s.Accensione == "" || s.Quando.IsZero() || s.Riprese < 0 {
+		return segnoProva{Id: id}, false
+	}
+	return s, true
+}
+
+const copiaCambiata = "la copia del database di prima non è più quella controllata prima dell'aggiornamento"
 
 // provaDopo dà il segno da scrivere prima della prossima prova di g. perché dice come mai il ritorno è vietato ("" se si può).
 // Senza un segno di questa operazione (la versione di prima non lo scriveva, o non si legge) è vietato.
@@ -68,14 +94,11 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		return s, "", err
 	}
 	adesso := a.adesso()
-	b, err := os.ReadFile(filepath.Join(a.cartellaStato, NomeProva))
-	if err != nil || jsonv2.Unmarshal(b, &s) != nil || s.Id != g.ric.Id || s.Riprese < 0 {
-		s = segnoProva{Id: g.ric.Id, RitornoVietato: true}
-		perché = "non c'è il segno di quando è cominciata la prova"
-	}
+	s, ok := a.leggiProva(g.ric.Id)
 	switch errV := a.installata(g.da); {
-	case perché != "":
-	case s.RitornoVietato:
+	case !ok:
+		perché = "non c'è il segno di quando è cominciata la prova"
+	case !s.RitornoPermesso:
 		perché = "era già vietato"
 	case s.Accensione == acc:
 		perché = "il computer non si è mai spento: con la versione nuova si può aver lavorato"
@@ -83,10 +106,12 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		perché = "la prova risulta cominciata nel futuro: l'orologio non è affidabile"
 	case scritto.After(s.Quando.Add(margineProva)):
 		perché = "nel database si è scritto dopo il tempo della prova: con la versione nuova si è lavorato"
+	case s.Copia != segnoDi(g.copia):
+		perché = copiaCambiata
 	case errV != nil:
 		perché = errV.Error()
 	}
-	s.RitornoVietato = perché != ""
+	s.RitornoPermesso = perché == ""
 	s.Accensione, s.Quando = acc, adesso
 	return s, perché, nil
 }
@@ -117,7 +142,8 @@ func (a *ambiente) ultimaScrittura(u Utente) (time.Time, error) {
 //   - per quell'id nello stato non c'è niente, oppure «dati-in-movimento» con un posto valido e nessuna scrittura nel database
 //     dopo; di un'altra operazione nessun «dati-in-movimento» ancora aperto;
 //   - current è la versione nuova, installata; per finire un ritorno anche quella di prima lo è;
-//   - gestrip.db è al suo posto e la copia di prima è ancora in scambio-prima, intera;
+//   - gestrip.db è al suo posto e la copia di prima è ancora in scambio-prima, con i controlli di sempre; per finire un ritorno è
+//     anche quella scritta nel segno, se c'è;
 //   - quell'operazione non ha messo da parte niente.
 func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*giro, error) {
 	r, err := a.operazioneAllUltimoPasso(id, atteso)
@@ -188,6 +214,10 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		}
 		if scritto.After(u0.Quando.Add(margineMovimento)) {
 			return nil, errors.New("nel database si è scritto dopo «dati-in-movimento»: qualcuno ci ha lavorato")
+		}
+		// Il segno manca se l'aggiornamento l'ha fatto una versione che non lo scriveva: la decisione di tornare c'era già.
+		if s, ok := a.leggiProva(id); ok && s.Copia != segnoDi(copia) {
+			return nil, errors.New(copiaCambiata)
 		}
 	}
 	return &giro{a: a, ric: Richiesta{Id: id, Versione: r.A}, da: r.Da, utente: u, stato: s, statoPresente: presente, copia: copia,
@@ -275,8 +305,8 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 		if errA == nil {
 			return a.provaRiuscita(fermo, g, lascia)
 		}
-		if interrotto.Load() {
-			return "", fmt.Errorf("prova della versione nuova %s interrotta da un segnale: si finisce alla prossima accensione: %w", nuova, errA)
+		if ctx.Err() != nil { // un segnale, o chi ha chiamato non aspetta più: non è la nuova che non risponde
+			return "", fmt.Errorf("prova della versione nuova %s interrotta: si finisce alla prossima accensione: %w", nuova, errA)
 		}
 		causa, motivo = errA, "la versione nuova "+nuova+" non risponde nemmeno dopo l'interruzione"
 	}
@@ -287,7 +317,11 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 		}
 		return g.fallito(causa, motivo+"; non torno indietro da solo perché "+vietato+": "+come+", database non toccato, current sulla nuova")
 	}
-	esito, err = a.ritorno(ctx, g, causa, aggiorna.InizioRitornoRipreso+motivo, &interrotto)
+	inizio := aggiorna.InizioAggiornamentoTornato
+	if giàDeciso {
+		inizio = aggiorna.InizioRitornoRipreso
+	}
+	esito, err = a.ritorno(ctx, g, causa, inizio+motivo, &interrotto)
 	if esito == aggiorna.EsitoRitornato {
 		err = errors.Join(err, a.riavviaPerChiudere(fermo, lascia))
 	}
