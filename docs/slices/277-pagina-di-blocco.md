@@ -2,7 +2,7 @@
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-274, D-276, D-277 (frasi, C-137), C-134. **Rischio:** medio.
 - **Modello:** Opus. **Revisione:** Codex, due giri in sola lettura: al primo «non si unisce» (2 alte, 2 medie, 2 basse), al secondo «si unisce» con 2 basse sulle prove, corrette.
-  La media su `posa.sh` è la voce 78. Coordinatore: DA SCRIVERE.
+  La media su `posa.sh` è la voce 78. Coordinatore: approvata senza correzioni, anche l'uscita ogni 10 minuti.
 
 ## Cosa cambia
 - **Con il giornale «interrotta», «fallita senza ritorno» o illeggibile** `serve` scrive il messaggio nel registro come prima e, invece di uscire, tiene aperte le due facce con
@@ -30,6 +30,7 @@
 - **La mattina dopo un aggiornamento fallito** l'aiutante lascia il servizio spento: si vede ancora «impossibile connettersi» fino alla 278.
 - Chi rimette a posto `current` o il database senza toccare i due file aspetta fino a 10 minuti, o riavvia il servizio: prima bastavano 30 secondi.
 - `posa.sh` dice «active» anche con la pagina di blocco: voce 78, prima del negozio.
+- Se la chiusura del giornale o la richiesta all'aiutante non riescono mai (per esempio disco pieno) la pagina non compare e resta «impossibile connettersi», come prima (accettato).
 - Fra l'uscita della pagina e il riavvio, circa 30 secondi, il browser non si collega.
 - Il messaggio nel registro dice ancora «un paio di minuti» e «il tecnico»: la pagina e il manuale dicono 20 minuti.
 
