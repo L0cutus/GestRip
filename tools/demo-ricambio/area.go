@@ -171,6 +171,13 @@ func (a area) avvio(ctx context.Context) error {
 			fmt.Fprintf(os.Stderr, "demo-ricambio: il negozio pronto non va bene, ne creo un altro: %v\n", err)
 		}
 	}
+	if ok { // interrotto prima del segno: senza, il primo controllo lo azzererebbe subito
+		if _, err := os.Lstat(a.in(nuovo, segnoNato)); errors.Is(err, fs.ErrNotExist) {
+			if err := a.segnaOra(a.in(nuovo, segnoNato)); err != nil {
+				return err
+			}
+		}
+	}
 	if !ok {
 		if err := a.svuota(); err != nil {
 			return err

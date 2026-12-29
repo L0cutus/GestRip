@@ -410,6 +410,24 @@ func TestPosaVuoleFileDiRoot(t *testing.T) {
 	}
 }
 
+// Due pose insieme: la seconda si rifiuta, anche quando la prima ha già lasciato il lucchetto del ricambio.
+func TestDuePoseInsieme(t *testing.T) {
+	r := nuovaRadiceDiPosa(t)
+	if out, err := r.posa(r.programmi); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	r.password(t, 0o400)
+	// La prima posa è dentro «subito», con il lucchetto del ricambio già lasciato: ne parte una seconda.
+	seconda := "bash " + filepath.Join(deployDemo, "posa-demo.sh") + ` "$NUOVI" >"$F/seconda" 2>&1; echo "seconda: $?" >>"$F/log"`
+	must(t, os.WriteFile(filepath.Join(r.programmi, "demo-ricambio"), []byte("#!/bin/sh\n[ \"$1\" = subito ] || exit 1\n"+seconda+"\n"), 0o755))
+	r.env = append(r.env, "NUOVI="+r.programmi)
+	out, err := r.posa("--avvia", r.programmi)
+	detto, _ := os.ReadFile(filepath.Join(r.finti, "seconda"))
+	if err != nil || !strings.Contains(r.log(), "seconda: 1") || !strings.Contains(string(detto), "un'altra posa") {
+		t.Errorf("%v\n%s\nseconda: %s\nregistro: %s", err, out, detto, r.log())
+	}
+}
+
 // Una traccia qualunque di un negozio, o un dubbio, e la posa si rifiuta prima di cambiare qualunque cosa.
 func TestPosaRifiutaIlNegozio(t *testing.T) {
 	crea := func(p string) func(*testing.T, *radiceDiPosa) {

@@ -48,6 +48,9 @@ Un negozio nuovo può pesare al più 96 MB, (256 − 64) / 2: oltre si rifiuta p
 - Un firewall della macchina che scarta 192.0.2.1 in uscita fa passare la prova della rete anche senza il filtro di systemd: la posa avvisa, non si rifiuta.
 - Un negozio nuovo troppo pesante, creato con l'area già quasi piena, finisce lo spazio prima di passare i 96 MB: sembra disco pieno, si toglie il vecchio e la demo
   resta ferma con l'errore del peso.
+- La pausa dopo un ricambio non riuscito si conta da quando è cominciato, non da quando è fallito.
+- Un firewall che scarta 192.0.2.1 solo per l'utente della demo non fa scattare nemmeno l'avviso della posa, che prova da root.
+- Descrizione e note tutte di accentate, 5.500 l'una, insieme passano i 64 KB: è un 413.
 - `IPAddressDeny` non ferma le domande DNS a un risolutore su loopback.
 - `posa.sh` del negozio non guarda se la macchina ha una demo.
 - `posa-demo.sh` non fa backup dei programmi che sostituisce.

@@ -163,6 +163,10 @@ else
 		rifiuta "$PASSWORD è $s: deve essere un file di $UTENTE, leggibile solo da lui (0400)"
 fi
 
+# Una posa per volta fino alla fine: il lucchetto del ricambio qui sotto si lascia prima.
+exec 8<"$R$ETC"
+flock -n 8 || rifiuta "un'altra posa della demo è in corso"
+
 # Da qui a prima di «subito» nessun ricambio: accendere la demo mentre uno l'ha fermata la farebbe partire sulle cartelle che sta
 # scambiando.
 exec 9<"$R$LUCCHETTO"

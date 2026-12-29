@@ -597,6 +597,26 @@ func TestOrdineDeiSegni(t *testing.T) {
 	}
 }
 
+// Una creazione interrotta fra i controlli e il segno dell'ora: l'avvio mette in uso quel negozio e il controllo dopo non lo
+// azzera. Un segno che c'è già non si sposta: la durata conta da quando il negozio è nato.
+func TestAvvioDàLOraAlPronto(t *testing.T) {
+	ctx := context.Background()
+	for _, manca := range []bool{true, false} {
+		b := nuovoBanco(t)
+		must(t, b.a.passo(ctx, "crea", io.Discard))
+		must(t, os.RemoveAll(b.a.in(inUso)))
+		if manca {
+			must(t, os.Remove(b.a.in(nuovo, segnoNato)))
+		} else {
+			b.invecchia(t, b.a.in(nuovo, segnoNato), 25*time.Hour)
+		}
+		must(t, b.a.passo(ctx, "avvio", io.Discard))
+		if s, err := b.a.stato(); err != nil || b.numero(t) != "2" || (s.Motivo == "") != manca {
+			t.Errorf("segno che manca %v: negozio %s, stato %+v, %v", manca, b.numero(t), s, err)
+		}
+	}
+}
+
 // Manca il negozio in uso e quello pronto non ha passato i controlli: all'avvio si rifanno, e se non va bene se ne crea uno.
 func TestAvvioRicontrollaIlPronto(t *testing.T) {
 	ctx := context.Background()
