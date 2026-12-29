@@ -22,7 +22,8 @@ const fraseDisco = " Il disco di questo computer ha sbagliato una scrittura. Ges
 	"ti aiuta con GestRip."
 
 // fraseProvaFinita: l'aggiornamento finito dalla ripresa (slice 280), approvata da Stefano parola per parola (C-142). «I dati ci sono
-// tutti» vale perché finisciLaProva dà «riuscito» solo con il database al suo posto, niente messo da parte e la nuova che risponde.
+// tutti» vale perché finisciLaProva dà «riuscito» solo con il database al suo posto, niente messo da parte e la nuova che risponde, e
+// perché serve ha appena controllato il database.
 func fraseProvaFinita(nuova string) string {
 	return "L'aggiornamento alla " + nuova + " si era interrotto, di solito perché è mancata la corrente. Adesso " + ritornoFinito + nuova +
 		" e i dati ci sono tutti."
@@ -36,8 +37,14 @@ func fraseProvaTornata(r *giornale.Registrazione) string {
 		"." + datiAParte
 }
 
-// fraseDiChiusura è il testo che serve scrive nel giornale quando chiude da solo l'operazione r con l'esito sc.
-func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura) string {
+// provaFinita: sc è l'aggiornamento finito dalla ripresa, senza niente messo da parte.
+func provaFinita(sc aggiorna.Scambio) bool {
+	return sc.Esito == aggiorna.EsitoRiuscito && sc.DatiNuovi == "" && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa)
+}
+
+// fraseDiChiusura è il testo che serve scrive nel giornale quando chiude da solo l'operazione r con l'esito sc. integro: il database è
+// stato controllato adesso ed è intero; se no «i dati ci sono tutti» non si dice.
+func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura, integro bool) string {
 	testo := inizioRichiusa + ch.testo
 	if sc.Esito == aggiorna.EsitoRitornato && strings.HasPrefix(sc.Messaggio, aggiorna.InizioRitornoRipreso) {
 		if r.Operazione == operazioneTornaIndietro {
@@ -49,7 +56,7 @@ func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura
 				"dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) + "." + datiAParte
 		}
 	}
-	if sc.Esito == aggiorna.EsitoRiuscito && sc.DatiNuovi == "" && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa) {
+	if provaFinita(sc) && integro {
 		testo = fraseProvaFinita(r.A)
 	}
 	if sc.Esito == aggiorna.EsitoRitornato && strings.HasPrefix(sc.Messaggio, aggiorna.InizioAggiornamentoTornato) {

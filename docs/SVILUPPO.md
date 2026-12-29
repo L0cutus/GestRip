@@ -1965,6 +1965,7 @@ Via del coordinatore del 17/11, tutto approvato:
   versione nuova mai aperta (`prova-aperta.json`, scritto da `serve` prima di `apriFacce`: può solo vietare), accensione del PC diversa, ora non nel futuro, database scritto al più 20 minuti dopo quell'ora, copia di prima ancora quella del segno, versione di prima installata. Il segno è `prova.json` (di root, accanto a `ripresa.json`): l'aiutante lo
   scrive prima di cambiare `current`, e la ripresa prima di ogni riavvio. Tre riavvii interrotti, poi si torna indietro o ci si ferma. Un segnale mentre la ripresa aspetta una versione non lascia
   un esito; durante le rinomine aspetta che siano finite.
+  **Prima di scrivere «i dati ci sono tutti»** `serve` controlla il database (`db.Integro`: `quick_check` in sola lettura, al più 60 s, in `riprendiAllAvvio`); se non è «ok» chiude con la frase di sempre e lo scrive nel registro.
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
   blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
   `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima

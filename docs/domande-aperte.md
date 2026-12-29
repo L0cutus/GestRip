@@ -811,6 +811,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    nuova, fermata solo se lo schema è più nuovo. **Proposta:** la stessa regola dell'andata, niente avvio senza cambio durevole, con un secondo
    tentativo di fsync e poi «fallita senza ritorno».
    **Chiuso con la slice 272 (D-269, 29/12/2026).** Restano fermi i blackout in attesa e a metà ritorno: parti B e C della D-269.
+   **Parte C chiusa con la slice 280 (D-280):** dopo un blackout durante la prova della versione nuova l'aggiornamento si finisce da solo, o si torna indietro se la nuova non si era
+   mai aperta. Restano fermi: la nuova che si era aperta e poi non risponde, le rinomine a metà, il rientro.
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.
@@ -1015,6 +1017,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    lavori. Deve guardare anche `/healthz` («ok»), come fa già la procedura in `deploy/README.md`.
 79. **Tabella tagliata sul telefono in «Torna alla versione di prima» (trovata con la slice 279, 29/12/2026). Bassa, da chiudere prima del negozio.** A 390 pixel la tabella «Cosa è
    stato scritto dopo l'aggiornamento» esce dal riquadro e la colonna delle differenze non si legge tutta. Con la parte C della D-269 o con una slice di pagine.
+80. **Dopo un blackout possono mancare le ultime operazioni già confermate (letto nel codice con la slice 280, 29/12/2026). Da chiudere prima del negozio, in una slice sua dopo la
+   parte C (D-281).** Il database usa WAL con `synchronous=NORMAL` (`internal/db/db.go`): resta coerente, ma le ultime transazioni possono non essere ancora sul disco. Direzione
+   del coordinatore: `FULL`. Prima si misura quanto costa per scrittura, importazione e banco compresi.
+81. **Che cosa fare con un database rovinato dopo un blackout (slice 280, 29/12/2026). Da decidere prima del negozio.** La 280 lo controlla solo quando finisce da sola la prova di un
+   aggiornamento, e se è rovinato lo scrive solo nel registro del servizio: GestRip parte lo stesso e il titolare non lo sa. Dopo ogni altro blackout nessuno lo controlla.
 
 ## Note per lo standalone
 

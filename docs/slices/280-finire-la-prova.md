@@ -30,13 +30,18 @@ versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), 
 ## «I dati ci sono tutti»: che cosa è controllato
 - **Dall'aiutante, prima di riavviare la nuova:** `gestrip.db` c'è, non è vuoto ed è dell'utente giusto; niente messo da parte per quell'operazione; la copia di prima c'è.
 - **Dalla versione nuova, prima di rispondere «ok»:** il database si apre (SQLite rilegge da solo il suo `-wal`), l'elenco delle migrazioni è completo e con le impronte giuste, `SELECT 1` risponde.
-- **L'integrità no.** Nessun `quick_check` o `integrity_check` sul database vero: `quick_check` gira solo sulla copia fatta prima di una migrazione. Una pagina rovinata dal disco non si vede.
+- **L'integrità no**: né l'aiutante né `/healthz` la guardano.
+- **Da `serve`, quando chiude il giornale e prima di aprirsi:** un `quick_check` in sola lettura (`db.Integro`), al più 60 secondi. Solo se è «ok» si scrive «i dati ci sono tutti».
+  Database rovinato, tempo scaduto o controllo non riuscito: il giornale si chiude lo stesso con la frase di sempre («era già finito bene»), e il registro del servizio dice perché.
+  Un database rovinato non ferma GestRip: che cosa farne vale per ogni blackout (voce 81). `quick_check` non confronta gli indici con le tabelle.
+- **Uno stop durante il controllo:** niente è chiuso, si rifà al prossimo avvio.
 - **Le ultime scritture:** con `synchronous=NORMAL` e WAL, un blackout può togliere le ultime operazioni confermate poco prima. Il database resta coerente. Vale per ogni blackout, non solo qui.
 
 ## Diverso dal perimetro
 - Il programma della versione nuova non si interroga prima di riavviarla: l'ha già fatto il giro normale, e se non parte lo dice l'attesa.
 
 ## Limiti
+- Un segnale proprio mentre si scrive `prova.json` consuma uno dei tre tentativi, anche se la nuova non è stata riavviata. Si conta prima di avviare apposta, per contare anche i blackout.
 - Orologio spostato indietro dopo l'inizio della prova: il secondo controllo può non accorgersi di niente; resta il primo.
 - Un segno rovinato **e** un giornale con altre versioni, insieme: la contraddizione non si vede, e se la nuova risponde l'aggiornamento si chiude «riuscito». Servono due file guasti.
 - Un disco montato con `lazytime` può perdere l'ora dell'ultima scrittura in un blackout. Non è la scelta di serie.

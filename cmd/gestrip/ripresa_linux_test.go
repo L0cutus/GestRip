@@ -18,6 +18,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/prenotazione"
 	"github.com/L0cutus/gestrip/internal/scambio"
@@ -42,7 +43,7 @@ func nuovaRipresa(t *testing.T, operazione, arrivo, current string) *provaRipres
 		o: clock.NuovoFinto(time.Date(2026, 12, 28, 22, 0, 0, 0, time.UTC))}
 	p.db = filepath.Join(p.dati, "gestrip.db")
 	p.l = &luoghiRipresa{radice: filepath.Join(base, "opt"), richieste: filepath.Join(p.dati, "scambio"),
-		segno: filepath.Join(base, "stato", scambio.NomeRipresa), accensione: func() (string, error) { return "prima", nil }}
+		segno: filepath.Join(base, "stato", scambio.NomeRipresa), accensione: func() (string, error) { return "prima", nil }, integro: db.Integro}
 	for _, d := range []string{p.dati, p.l.richieste, filepath.Dir(p.stato), filepath.Join(p.l.radice, "releases", current)} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -80,7 +81,7 @@ func (p *provaRipresa) esito(t *testing.T, sc aggiorna.Scambio) {
 
 func (p *provaRipresa) avvia(programma string) string {
 	var b bytes.Buffer
-	riprendiAllAvvio(p.db, &b, programma, p.stato, p.l, p.o)
+	riprendiAllAvvio(context.Background(), p.db, &b, programma, p.stato, p.l, p.o)
 	return b.String()
 }
 
@@ -641,20 +642,87 @@ func TestRipresaFraseDatiTutti(t *testing.T) {
 	buono := aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Messaggio: aggiorna.InizioProvaRipresa + "x"}
 	r := &giornale.Registrazione{Operazione: operazioneAggiornamento, Da: "1.4.0", A: "1.5.0"}
 	for nome, c := range map[string]struct {
-		cambia func(*aggiorna.Scambio)
-		esce   bool
+		cambia         func(*aggiorna.Scambio)
+		esce, rovinato bool
 	}{
-		"buono":               {func(*aggiorna.Scambio) {}, true},
-		"dati messi da parte": {func(s *aggiorna.Scambio) { s.DatiNuovi = "/x/y" }, false},
-		"tornato":             {func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRitornato }, false},
-		"fallito":             {func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito }, false},
-		"giro normale":        {func(s *aggiorna.Scambio) { s.Messaggio = "x" }, false},
+		"buono":               {cambia: func(*aggiorna.Scambio) {}, esce: true},
+		"dati messi da parte": {cambia: func(s *aggiorna.Scambio) { s.DatiNuovi = "/x/y" }, esce: false},
+		"tornato":             {cambia: func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRitornato }, esce: false},
+		"fallito":             {cambia: func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito }, esce: false},
+		"non controllato":     {cambia: func(*aggiorna.Scambio) {}, rovinato: true},
+		"giro normale":        {cambia: func(s *aggiorna.Scambio) { s.Messaggio = "x" }, esce: false},
 	} {
 		s := buono
 		c.cambia(&s)
-		if f := fraseDiChiusura(r, s, chiusura{testo: "x"}); strings.Contains(f, "i dati ci sono tutti") != c.esce {
+		if f := fraseDiChiusura(r, s, chiusura{testo: "x"}, !c.rovinato); strings.Contains(f, "i dati ci sono tutti") != c.esce {
 			t.Errorf("%s: %q", nome, f)
 		}
+	}
+}
+
+// Prima di dirlo serve controlla il database vero. Se è rovinato, o non si sa, chiude lo stesso con la frase di sempre e lo scrive nel registro.
+func TestRipresaControllaIlDatabase(t *testing.T) {
+	const tutti, sempre = "i dati ci sono tutti", "L'aggiornamento però era già finito bene: GestRip è alla versione 1.5.0."
+	for nome, c := range map[string]struct {
+		prepara        func(p *provaRipresa)
+		voluta, avviso string
+	}{
+		"intero": {func(p *provaRipresa) {
+			must(t, os.Remove(p.db))
+			d, err := db.Apri(p.db)
+			must(t, err)
+			_, err = d.Migra(t.Context(), p.o)
+			must(t, errors.Join(err, d.Chiudi()))
+		}, tutti, ""},
+		"rovinato":       {func(*provaRipresa) {}, sempre, "è rovinato, va controllato"}, // «database finto»
+		"non eseguibile": {func(p *provaRipresa) { p.l.integro = func(context.Context, string) error { return errors.New("x") } }, sempre, "non so se è intero"},
+		"troppo lento": {func(p *provaRipresa) {
+			p.l.integro = func(ctx context.Context, _ string) error {
+				if fine, ok := ctx.Deadline(); !ok || time.Until(fine) > tempoIntegro {
+					t.Error("senza tempo massimo")
+				}
+				return context.DeadlineExceeded
+			}
+		}, sempre, "non so se è intero"},
+	} {
+		p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
+		p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: idRipresa, Da: "1.4.0", A: "1.5.0", Messaggio: aggiorna.InizioProvaRipresa + "x"})
+		c.prepara(p)
+		avvisi := p.avvia("1.5.0")
+		let := giornale.Leggi(p.dati)
+		if let.Stato != giornale.Riuscita || !strings.Contains(let.Reg.Errore, c.voluta) || (c.voluta != tutti && strings.Contains(let.Reg.Errore, tutti)) {
+			t.Errorf("%s: %v %+v", nome, let.Stato, let.Reg)
+		}
+		if !strings.Contains(avvisi, c.avviso) || strings.Contains(avvisi, "database") != (c.avviso != "") {
+			t.Errorf("%s: registro %q", nome, avvisi)
+		}
+	}
+}
+
+// Uno stop durante il controllo: il giornale resta com'è e si chiude al prossimo avvio. Per un giro normale il controllo non si fa.
+func TestRipresaControlloFermato(t *testing.T) {
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
+	sc := aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Id: idRipresa, Da: "1.4.0", A: "1.5.0", Messaggio: aggiorna.InizioProvaRipresa + "x"}
+	p.esito(t, sc)
+	ctx, annulla := context.WithCancel(t.Context())
+	defer annulla()
+	p.l.integro = func(ctx context.Context, _ string) error { annulla(); return ctx.Err() }
+	if !riprendiAllAvvio(ctx, p.db, io.Discard, "1.5.0", p.stato, p.l, p.o) || giornale.Leggi(p.dati).Stato != giornale.Interrotta {
+		t.Errorf("giornale %v", giornale.Leggi(p.dati).Stato)
+	}
+	// Lo stesso da serve: esce come per ogni stop in avvio, senza errore.
+	ctx, fermaServe := context.WithCancel(t.Context())
+	defer fermaServe()
+	p.l.integro = func(ctx context.Context, _ string) error { fermaServe(); return ctx.Err() }
+	err := serve(ctx, opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.5.0", fileStatoScambio: p.stato, ripresa: p.l}, nil)
+	if !errors.Is(err, errFermatoInAvvio) || giornale.Leggi(p.dati).Stato != giornale.Interrotta {
+		t.Errorf("serve: %v", err)
+	}
+	sc.Messaggio = ""
+	p.esito(t, sc)
+	p.l.integro = func(context.Context, string) error { t.Error("controllato"); return nil }
+	if p.avvia("1.5.0"); giornale.Leggi(p.dati).Stato != giornale.Riuscita {
+		t.Error("non chiusa")
 	}
 }
 
@@ -695,6 +763,7 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 				sc.Messaggio += "; ATTENZIONE: " + aggiorna.NotaDisco
 				voluta += disco
 			}
+			p.l.integro = func(context.Context, string) error { return nil }
 			p.esito(t, sc)
 			avvisi := p.avvia(c.current)
 			if u := ultimaDelGiornale(p.dati); !strings.HasSuffix(u.Esito, ". "+voluta) || !strings.Contains(avvisi, voluta) {

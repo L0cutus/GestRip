@@ -453,7 +453,7 @@ func TestPaginaDiBloccoLucchettoOccupatoPoiLibero(t *testing.T) {
 			o := opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.4.0", fileStatoScambio: p.stato, ripresa: p.l}
 			libera := occupa(t, p.dati)
 			// Anche se si liberasse subito dopo, prima che serve rilegga il giornale, non ci deve essere la pagina.
-			if !riprendiAllAvvio(p.db, io.Discard, "1.4.0", p.stato, p.l, p.o) {
+			if !riprendiAllAvvio(context.Background(), p.db, io.Discard, "1.4.0", p.stato, p.l, p.o) {
 				t.Error("occupato: la ripresa non è da rifare")
 			}
 			for range 2 { // systemd riprova finché è occupato

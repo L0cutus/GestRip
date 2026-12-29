@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -8,9 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/prenotazione"
 	"github.com/L0cutus/gestrip/internal/scambio"
@@ -32,17 +35,21 @@ import (
 type luoghiRipresa struct {
 	radice, richieste, segno string
 	accensione               func() (string, error)
+	integro                  func(context.Context, string) error // il controllo del database (db.Integro)
 }
+
+// tempoIntegro è il tempo massimo del controllo del database prima di dire che i dati ci sono tutti: GestRip intanto non risponde.
+const tempoIntegro = time.Minute
 
 // luoghiDellaMacchina vale solo per il database della macchina: un serve su un'altra cartella (sviluppo, banco, copia
 // isolata) o su un altro file della stessa cartella (un negozio finto, slice 268) non parla con l'aiutante e non chiude il
 // giornale, che è del negozio.
-func luoghiDellaMacchina(db string) *luoghiRipresa {
-	if p, err := filepath.Abs(db); err != nil || p != filepath.Join(scambio.CartellaDati, scambio.NomeDatabase) {
+func luoghiDellaMacchina(percorso string) *luoghiRipresa {
+	if p, err := filepath.Abs(percorso); err != nil || p != filepath.Join(scambio.CartellaDati, scambio.NomeDatabase) {
 		return nil
 	}
 	return &luoghiRipresa{radice: scambio.Radice, richieste: scambio.CartellaRichiesta, segno: scambio.FileRipresa,
-		accensione: scambio.Accensione}
+		accensione: scambio.Accensione, integro: db.Integro}
 }
 
 // inizioRichiusa apre il motivo nel giornale di un'operazione chiusa così: la pagina «Aggiornamenti» lo riconosce.
@@ -126,17 +133,17 @@ func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
 
 // riprendiAllAvvio fa quello che si può per un giornale «interrotta». Non dà errori: quello che non va è una riga negli
 // avvisi, e poi decide controllaGiornale come sempre. daRifare: fra poco può riuscire (il giornale o i download tenuti da un altro
-// comando, una scrittura non riuscita). Allora serve esce e systemd riprova, invece di restare con la pagina di blocco (277).
-func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) (daRifare bool) {
+// comando, una scrittura non riuscita, uno stop durante il controllo del database). Allora serve esce e systemd riprova, invece di restare con la pagina di blocco (277).
+func riprendiAllAvvio(ctx context.Context, percorso string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) (daRifare bool) {
 	if l == nil {
 		return false
 	}
 	// Lo stesso percorso ripulito di luoghiDellaMacchina e di db.Apri: con «link/..» il sistema guarderebbe un altro file.
-	db, err := filepath.Abs(db)
+	percorso, err := filepath.Abs(percorso)
 	if err != nil {
 		return false
 	}
-	dati := filepath.Dir(db)
+	dati := filepath.Dir(percorso)
 	let := giornale.Leggi(dati)
 	if let.Stato == giornale.InCorso {
 		return true // se il comando finisce o muore adesso, qui non si è chiesto niente
@@ -174,11 +181,26 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 				return false
 			}
 			// Un database che manca non è un'operazione finita: db.Apri ne creerebbe uno vuoto.
-			if fi, err := os.Lstat(db); err != nil || !fi.Mode().IsRegular() {
+			if fi, err := os.Lstat(percorso); err != nil || !fi.Mode().IsRegular() {
 				dillo("il database non è al suo posto: non la chiudo")
 				return false
 			}
-			ch.testo = fraseDiChiusura(r, s.UltimoScambio, ch)
+			integro := false
+			if provaFinita(s.UltimoScambio) {
+				// Nessuno usa il database: la versione nuova si è chiusa e l'aiutante ha lasciato i lucchetti. Un database rovinato qui
+				// non ferma niente: che cosa farne vale per ogni blackout (voce 81).
+				err := l.controllaDatabase(ctx, percorso)
+				switch {
+				case ctx.Err() != nil:
+					return true // uno stop: si chiude al prossimo avvio
+				case errors.Is(err, db.ErrRovinato):
+					dillo("ATTENZIONE: il database %s è rovinato, va controllato: %v", percorso, err)
+				case err != nil:
+					dillo("il controllo del database non è riuscito, non so se è intero: %v", err)
+				}
+				integro = err == nil
+			}
+			ch.testo = fraseDiChiusura(r, s.UltimoScambio, ch, integro)
 			if err := chiudiInterrotta(dati, fileStato, r, s.UltimoScambio, ch, avvisi, o); err != nil {
 				dillo("non riesco a chiuderla: %v", err)
 				return true
@@ -208,6 +230,12 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 		dillo("ho chiesto all'aiutante di controllare che i dati non siano stati toccati; se è così GestRip riparte da solo fra poco")
 	}
 	return false
+}
+
+func (l *luoghiRipresa) controllaDatabase(ctx context.Context, percorso string) error {
+	ctx, annulla := context.WithTimeout(ctx, tempoIntegro)
+	defer annulla()
+	return l.integro(ctx, percorso)
 }
 
 // provaDaFinire: current è già la versione nuova e l'aiutante non ha scritto niente di questo aggiornamento, che era all'ultimo passo.

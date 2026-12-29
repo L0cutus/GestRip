@@ -791,7 +791,10 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	partenza := guardaIlFermo(o.DB, fileStato)
 	daRifare := false
 	if !conf.Demo {
-		daRifare = riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+		daRifare = riprendiAllAvvio(ctx, o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+	}
+	if daRifare && ctx.Err() != nil {
+		return fermatoOErrore(ctx, ctx.Err())
 	}
 	// Una lettura sola per i due controlli: non devono decidere su due giornali diversi.
 	let := giornale.Leggi(filepath.Dir(o.DB))

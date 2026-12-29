@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,7 +73,7 @@ func riavvia(t *testing.T, p *provaAggiorna, programma string) error {
 	var avvisi bytes.Buffer
 	l := &luoghiRipresa{radice: p.radice, richieste: p.cartella, segno: filepath.Join(filepath.Dir(p.fileStato), scambio.NomeRipresa),
 		accensione: func() (string, error) { return "accensione-2", nil }}
-	riprendiAllAvvio(p.db, &avvisi, programma, p.fileStato, l, p.orologio)
+	riprendiAllAvvio(context.Background(), p.db, &avvisi, programma, p.fileStato, l, p.orologio)
 	if _, err := os.Lstat(filepath.Join(p.cartella, scambio.NomeRichiesta)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("la ripresa ha scritto una richiesta (%v): %s", err, avvisi.String())
 	}

@@ -343,6 +343,9 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		return err == nil && string(b) == "ok"
 	})
 	t.Logf("prova finita da sola in %.1f s", time.Since(partenza).Seconds())
+	if r := giornale.Leggi(scambio.CartellaDati).Reg; !strings.Contains(r.Errore, "i dati ci sono tutti") { // il database vero è stato controllato
+		t.Errorf("giornale: %q", r.Errore)
+	}
 	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.5.0" {
 		t.Errorf("current %v %v", c, err)
 	}
