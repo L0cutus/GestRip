@@ -48,12 +48,12 @@ const (
 // Messaggi del ritorno prenotato.
 const (
 	msgRitornoParola         = "Per prenotare il ritorno scrivi %s (in maiuscolo, senza spazi) nel campo: niente prenotato."
-	msgRitornoSenzaMarcatore = "La versione di prima non sa ancora mostrare l'esito di un ritorno prenotato: il ritorno lo fa il tecnico dalla console, con il comando gestrip torna-indietro -conferma %s. Niente prenotato."
+	msgRitornoSenzaMarcatore = "La versione di prima non sa ancora mostrare l'esito di un ritorno prenotato: il ritorno lo fa chi ti aiuta con GestRip dalla console, con il comando gestrip torna-indietro -conferma %s. Niente prenotato."
 	msgRitornoAltra          = "C'è già prenotato l'aggiornamento: si fa una cosa per notte. Per prenotare il ritorno annulla prima l'aggiornamento dalla pagina Aggiornamenti."
 	msgRitornoGià            = "Il ritorno è già prenotato."
 	msgRitornoNonDisfacibile = "Ritorno non prenotato (l'aggiornamento da disfare o la versione di prima non sono più quelli mostrati): la situazione è cambiata: ricarica la pagina."
-	msgRitornoDiPrimaNonVa   = "La versione di prima non può tornare da sola: il ritorno lo fa il tecnico dalla console, con il comando gestrip torna-indietro -conferma %s. Niente prenotato."
-	msgRitornoNonRiuscito    = "Prenotazione del ritorno non riuscita: riprova; se succede ancora chiedi al tecnico."
+	msgRitornoDiPrimaNonVa   = "La versione di prima non può tornare da sola: il ritorno lo fa chi ti aiuta con GestRip dalla console, con il comando gestrip torna-indietro -conferma %s. Niente prenotato."
+	msgRitornoNonRiuscito    = "Prenotazione del ritorno non riuscita: riprova; se succede ancora chiedi a chi ti aiuta con GestRip."
 	msgRitornoAnnullato      = "Prenotazione del ritorno annullata: stanotte non si torna indietro."
 	msgRitornoNiente         = "Non c'è nessun ritorno prenotato da annullare."
 	msgRitornoAnnullaAltra   = "La prenotazione che c'è non è un ritorno: l'aggiornamento prenotato si annulla dalla pagina Aggiornamenti."

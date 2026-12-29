@@ -308,7 +308,7 @@ func TestTornaIndietroVersioneDiPrimaSenzaLa214(t *testing.T) {
 	p.errori["versione "+CapacitaTornaIndietro] = fmt.Errorf("%w: finta", ErrSenzaCapacita)
 	prima := fotoMedia(t, p.media())
 	esito, err := p.a.esegui(context.Background())
-	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "si fa a mano con il tecnico")
+	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "si fa a mano, insieme a chi ti aiuta con GestRip")
 	p.chiamateUguali(t, "versione "+CapacitaTornaIndietro, "esito")
 	p.nienteToccato(t)
 	p.nienteMessoDaParte(t)

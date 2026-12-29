@@ -468,12 +468,12 @@ func TestRisolvi(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dati, occupato), []byte("già qui"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r, err := Risolvi(l, orologio, "rimesso a posto a mano dal tecnico")
+	r, err := Risolvi(l, orologio, "rimesso a posto a mano da chi ti aiuta con GestRip")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.Storico == occupato || !strings.HasPrefix(r.Storico, "giornale-storico-20261217-223000") ||
-		r.Nota != "rimesso a posto a mano dal tecnico" || !r.Quando.Equal(oraProva.Add(time.Hour)) || r.StatoPrima == "" {
+		r.Nota != "rimesso a posto a mano da chi ti aiuta con GestRip" || !r.Quando.Equal(oraProva.Add(time.Hour)) || r.StatoPrima == "" {
 		t.Errorf("risoluzione: %+v", r)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dati, occupato)); string(b) != "già qui" {
@@ -688,12 +688,12 @@ func TestRisolviNonFileNormale(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, esatto: `giornale.json è un collegamento (punta a "/dev/null"): non lo tocco. Guarda prima cosa contiene e dove punta; ` +
-			`se non sai cosa sia, non spostarlo e chiama il tecnico.`},
+			`se non sai cosa sia, non spostarlo e chiama chi ti aiuta con GestRip.`},
 		{nome: "collegamento con caratteri bidi", prepara: func(t *testing.T, p string) {
 			if err := os.Symlink("/tmp/a\u202eb\nc", p); err != nil {
 				t.Fatal(err)
 			}
-		}, contiene: []string{`punta a "/tmp/a\u202eb\nc"`, "non spostarlo e chiama il tecnico"},
+		}, contiene: []string{`punta a "/tmp/a\u202eb\nc"`, "non spostarlo e chiama chi ti aiuta con GestRip"},
 			vietati: []string{"\u202e", "\n", "Spostalo", "riparte"}},
 	}
 	for _, c := range casi {

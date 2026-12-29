@@ -99,7 +99,7 @@ appena tocca qualcosa. Gli account disattivati non stanno nella tabella principa
 sotto, l'account disattivato, senza pulsanti.*
 
 **Se il link non si può creare.** I link d'invito sono costruiti sull'indirizzo di GestRip scritto nel file
-di configurazione del PC da chi l'ha installato. Se quella riga manca, la pagina risponde con un messaggio che comincia
+di configurazione del PC da chi ti aiuta con GestRip. Se quella riga manca, la pagina risponde con un messaggio che comincia
 con «Account non aggiunto:» (o «Nessun nuovo link:») e dice quale riga scrivere e come riavviare il programma: è un
 lavoro per chi gestisce l'installazione.
 

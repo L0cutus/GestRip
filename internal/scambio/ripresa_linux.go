@@ -254,7 +254,7 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 		}
 		// Un riavvio del solo servizio non dice che cosa c'è davvero sul disco.
 		if strings.HasPrefix(u0.Messaggio, aggiorna.InizioCurrentIncerto) {
-			return nil, errors.New("il cambio di versione non era sicuro sul disco: serve il tecnico")
+			return nil, errors.New("il cambio di versione non era sicuro sul disco: serve chi ti aiuta con GestRip")
 		}
 		// La partenza può mancare: un «fallito» prima di leggere current.
 		if u0.A != r.A || (u0.Da != r.Da && u0.Da != "") {

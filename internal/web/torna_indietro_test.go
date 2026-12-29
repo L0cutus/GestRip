@@ -109,7 +109,7 @@ func TestPaginaTornaIndietro(t *testing.T) {
 		`<th scope="row">foto</th><td>3000</td><td>3000</td><td>nessuna differenza</td>`,
 		`<th scope="row">clienti</th><td>9</td><td>10</td><td>1 in meno</td>`,
 		`id="rollback-events">27<`,
-		"non si buttano: vengono messi da parte", "un tecnico li può recuperare",
+		"non si buttano: vengono messi da parte", "chi ti aiuta con GestRip li può recuperare",
 		"/var/lib/gestrip/messi-da-parte/", "AAAAMMGG-hhmmss-",
 		"tutti, titolare compreso, devono rifare il login",
 		"I link dati a clienti e artigiani dopo il 15/12/2026 alle 22:00 non funzioneranno più",

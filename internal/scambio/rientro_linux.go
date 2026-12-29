@@ -108,7 +108,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	}
 	messaggio := "torna-indietro non riuscito: la versione di prima " + prima + " non risponde; GestRip è di nuovo " +
 		"sulla versione " + attuale + " con i suoi dati, nessun login da rifare; il database provato dalla versione di " +
-		"prima è in " + provata + "; il torna-indietro non si riprova, serve il tecnico" + saltati + nota + notaR
+		"prima è in " + provata + "; il torna-indietro non si riprova, serve chi ti aiuta con GestRip" + saltati + nota + notaR
 	if err := g.registra(aggiorna.EsitoRientrato, messaggio); err != nil {
 		return aggiorna.EsitoRientroInCorso, errors.Join(causa, err)
 	}

@@ -535,7 +535,7 @@ func TestRegistroRifiutata(t *testing.T) {
 					}
 					p.nessunServizio(t)
 					p.richiestaTolta(t)
-					p.rifiutata(t, c.dice, "erve il tecnico")
+					p.rifiutata(t, c.dice, "erve chi ti aiuta con GestRip")
 					b, err := os.ReadFile(p.fileRegistro())
 					if err != nil {
 						t.Fatal(err)

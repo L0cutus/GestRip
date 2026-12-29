@@ -174,7 +174,7 @@ func controllaRifiuto(t *testing.T, err error, parole []string) {
 	if err == nil {
 		t.Fatal("accettato")
 	}
-	for _, p := range append([]string{"dati-in-movimento", idFermo, "/x/da-parte", "erve il tecnico",
+	for _, p := range append([]string{"dati-in-movimento", idFermo, "/x/da-parte", "erve chi ti aiuta con GestRip",
 		"possono anche non essere stati ancora spostati"}, parole...) {
 		if !strings.Contains(err.Error(), p) {
 			t.Errorf("il rifiuto non dice %q: %v", p, err)
@@ -420,7 +420,7 @@ func TestAiutanteConLoStatoCheNonSiLegge(t *testing.T) {
 					if err == nil || esito != "" {
 						t.Fatalf("%q %v", esito, err)
 					}
-					for _, m := range []string{"il file di stato dell'aiutante " + p.a.fileStato + " non si legge", "erve il tecnico", "non va cancellato", "già stata eseguita"} {
+					for _, m := range []string{"il file di stato dell'aiutante " + p.a.fileStato + " non si legge", "erve chi ti aiuta con GestRip", "non va cancellato", "già stata eseguita"} {
 						if !strings.Contains(err.Error(), m) {
 							t.Errorf("manca %q: %v", m, err)
 						}

@@ -762,14 +762,18 @@ func (g Giro) DiPrimaSulServer(ctx context.Context, eg EsitoGiro) (EsitoRotazion
 }
 
 // codaDiPrima chiude la frase di testoDiPrima: che cosa fare (testo approvato il 29/12/2026; lo cambia la slice 230).
-const codaDiPrima = " Per avere posto prima serve una chiavetta più grande, preparata da chi ha installato GestRip. " +
+const codaDiPrima = " Per avere posto prima serve una chiavetta più grande, preparata da chi ti aiuta con GestRip. " +
+	"Conserva quella piena e non cancellare i file a mano."
+
+// codaDiPrimaVecchia è la coda fino alla slice 279: sta nei motivi già registrati, che vanno riconosciuti ancora.
+const codaDiPrimaVecchia = " Per avere posto prima serve una chiavetta più grande, preparata da chi ha installato GestRip. " +
 	"Conserva quella piena e non cancellare i file a mano."
 
 // reDiPrima è la frase di testoDiPrima in fondo al motivo di un backup fallito: Problemi la riconosce intera, così il
 // nome di un file dentro un altro errore non finisce mai nell'avviso.
 var reDiPrima = regexp.MustCompile(`\. (Sulla chiavetta (?:c'è 1 backup|ci sono [0-9]+ backup) di prima di un ritorno alla versione precedente ` +
 	`\((?:meno di 0,1|[0-9]+,[0-9]) GB\): si (?:toglie da solo|tolgono da soli) a partire dal ` +
-	`(?:[0-9]{2}/[0-9]{2}/[0-9]{4}, dopo un|prossimo) backup riuscito\.` + regexp.QuoteMeta(codaDiPrima) + `)$`)
+	`(?:[0-9]{2}/[0-9]{2}/[0-9]{4}, dopo un|prossimo) backup riuscito\.` + `(?:` + regexp.QuoteMeta(codaDiPrima) + `|` + regexp.QuoteMeta(codaDiPrimaVecchia) + `))$`)
 
 // conArchiviDiPrima aggiunge all'errore di un backup che non ci sta sulla chiavetta quanti archivi di prima di un ritorno
 // ci sono, quanto occupano e da quando si tolgono da soli. Non cancella niente e non dice al titolare di farlo. Se non

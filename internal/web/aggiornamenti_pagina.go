@@ -171,7 +171,7 @@ func operazione(u UltimaOperazione, nessuna string) string {
 	}
 	var b strings.Builder
 	if u.RisoltaAMano {
-		b.WriteString("Risolta a mano dal tecnico il " + quando(u.Quando))
+		b.WriteString("Risolta a mano da chi ti aiuta con GestRip il " + quando(u.Quando))
 		if u.Operazione != "" {
 			b.WriteString(" (era: " + u.Operazione)
 			if u.Da != "" || u.A != "" {

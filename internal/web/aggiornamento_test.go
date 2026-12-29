@@ -103,7 +103,7 @@ func TestBannerMessiDaParte(t *testing.T) {
 		r := tit.vai("GET", p, nil, nil)
 		contiene(t, "titolare "+p, r.corpo, idBannerMessi, "della versione 1.3.0",
 			"messi-da-parte/20261001-101500-00112233445566778899aabbccddeeff", "cancellati il 30/12/2026",
-			"chiama il tecnico prima del 30/12/2026")
+			"chiama chi ti aiuta con GestRip prima del 30/12/2026")
 		nonContiene(t, "pulsante "+p, r.corpo, "tieni ancora")
 	}
 	dip := dipendenteDentro(t, hi)

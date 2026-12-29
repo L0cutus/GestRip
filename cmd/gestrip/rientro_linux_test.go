@@ -71,7 +71,7 @@ func TestTornaIndietroRientrato(t *testing.T) {
 		t.Fatalf("errore %v, codice %d", err, codiceAggiorna(err))
 	}
 	for _, frase := range []string{"la versione di prima 1.4.0 non risponde", "di nuovo sulla versione 1.5.0 con i suoi dati",
-		"nessun login da rifare", "non si riprova", "serve il tecnico", filepath.Join(datiMessiDiProva, scambio.CartellaPrimaProvata)} {
+		"nessun login da rifare", "non si riprova", "serve chi ti aiuta con GestRip", filepath.Join(datiMessiDiProva, scambio.CartellaPrimaProvata)} {
 		if !strings.Contains(err.Error(), frase) {
 			t.Errorf("manca %q: %v", frase, err)
 		}
@@ -99,7 +99,7 @@ func TestTornaIndietroRientrato(t *testing.T) {
 		}
 		_, err := p.torna(conferma, data)
 		if err == nil || codiceAggiorna(err) != 1 || !strings.Contains(err.Error(), "è già tornato alla versione attuale") ||
-			!strings.Contains(err.Error(), "serve il tecnico") {
+			!strings.Contains(err.Error(), "serve chi ti aiuta con GestRip") {
 			t.Fatalf("riprova dopo «rientrato» (conferma %v): %v", data, err)
 		}
 		if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaConRitorno || let.Reg.Id != idTorna {

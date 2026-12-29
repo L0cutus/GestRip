@@ -6,7 +6,7 @@ prenotazione e il suo annullamento (sezione updates-night, solo se serve la offr
 riquadro del ritorno prenotato (updates-rollback-night) con il suo annullamento. Riceve datiAggiornamenti. */}}
 {{define "aggiornamenti"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<h1>Aggiornamenti</h1>
-{{with .Dati}}{{if .NonDisponibile}}<p id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi al tecnico.</p>
+{{with .Dati}}{{if .NonDisponibile}}<p id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi a chi ti aiuta con GestRip.</p>
 {{else}}<dl class="backup-dati">
 <dt>Versione di adesso</dt><dd id="updates-version">{{.Versione}}</dd>
 <dt>Canale</dt><dd id="updates-channel">{{.Canale}}</dd>
@@ -62,7 +62,7 @@ riquadro del ritorno prenotato (updates-rollback-night) con il suo annullamento.
 {{else}}<ul id="updates-set-aside">
 {{range .Gruppi}}<li><code>{{.Cosa}}</code>{{with .Versione}} (della versione {{.}}){{end}}: {{.Dimensione}}{{with .Condivisi}}, {{.}}{{end}}; {{.Quando}}.</li>
 {{end}}</ul>
-{{end}}{{with .Regole}}<p class="sotto">Le copie si tengono le ultime {{.CopieDaTenere}}; i dati messi da parte {{.GiorniConservazione}} giorni, con un avviso {{.GiorniAvviso}} giorni prima. Se servono, chiama il tecnico.</p>
+{{end}}{{with .Regole}}<p class="sotto">Le copie si tengono le ultime {{.CopieDaTenere}}; i dati messi da parte {{.GiorniConservazione}} giorni, con un avviso {{.GiorniAvviso}} giorni prima. Se servono, chiama chi ti aiuta con GestRip.</p>
 {{else}}<p class="sotto">La pulizia automatica qui è spenta: niente si cancella da solo.</p>
 {{end}}{{end}}</section>
 {{if .Notte}}<p class="sotto">Da qui si prenota soltanto l'aggiornamento notturno: il resto si guarda e non cambia.</p>

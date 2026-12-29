@@ -267,7 +267,7 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 	}
 	if lavora {
 		return "", rifiuto(fmt.Errorf("current è già sulla versione di prima %s, il servizio è attivo e risponde: non lo fermo; il giornale resta «interrotta» "+
-			"finché il servizio non si riavvia o il tecnico non lo risolve", g.diPrima()))
+			"finché il servizio non si riavvia o chi ti aiuta con GestRip non lo risolve", g.diPrima()))
 	}
 	if err := a.segnaTentativo(id); err != nil {
 		return "", rifiuto(err)

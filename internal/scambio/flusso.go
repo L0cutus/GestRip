@@ -632,7 +632,7 @@ func (g *giro) fallito(causa error, motivo string) (string, error) {
 func (g *giro) fallitoPrima(ctx context.Context, causa error, motivo string) (string, error) {
 	esito, err := g.chiudi(aggiorna.EsitoFallitoPrima, causa, motivo)
 	if g.annunciato && !g.scritto {
-		return esito, errors.Join(err, errors.New("servizio lasciato fermo: serve il tecnico"))
+		return esito, errors.Join(err, errors.New("servizio lasciato fermo: serve chi ti aiuta con GestRip"))
 	}
 	if errA := g.avvia(context.WithoutCancel(ctx)); errA != nil {
 		err = errors.Join(err, fmt.Errorf("avvio della versione di prima non riuscito: %w", errA))

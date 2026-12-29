@@ -326,7 +326,7 @@ func TestNotteDecade(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = l.Rilascia() // senza Fine: «interrotta», ferma GestRip
-		}, "il giornale delle operazioni è fermo: serve il tecnico; dopo, prenota di nuovo"},
+		}, "il giornale delle operazioni è fermo: serve chi ti aiuta con GestRip; dopo, prenota di nuovo"},
 		{"impronta diversa", func(t *testing.T, p *provaNotte) {
 			pr, _ := p.leggiPrenotazione(t)
 			pr.SHA256 = strings.Repeat("0", 64)
@@ -583,7 +583,7 @@ func TestNotteChiavettaDellUnità(t *testing.T) {
 	}
 	out, err := p.notte()
 	dice := "la chiavetta dei backup è configurata in /mnt/altra-chiavetta, ma l'aggiornamento notturno può scrivere " +
-		"solo in /mnt/chiavetta-inventata: chiama il tecnico"
+		"solo in /mnt/chiavetta-inventata: chiama chi ti aiuta con GestRip"
 	if err == nil || !strings.Contains(err.Error(), dice) || len(p.eventi) != 0 {
 		t.Fatalf("%v\n%s", err, out)
 	}

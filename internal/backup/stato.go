@@ -179,7 +179,7 @@ func ProssimoGiro(adesso time.Time, ora time.Duration) time.Time {
 func (s Stato) Problemi() []Problema {
 	if !s.Configurato {
 		return []Problema{{ProblemaNonConfigurato, "Il backup automatico non è configurato: i dati del negozio non " +
-			"vengono copiati da nessuna parte. Chiedi a chi ha installato GestRip di configurare la chiavetta dei backup."}}
+			"vengono copiati da nessuna parte. Chiedi a chi ti aiuta con GestRip di configurare la chiavetta dei backup."}}
 	}
 	var v []Problema
 	if s.Chiavetta != nil {

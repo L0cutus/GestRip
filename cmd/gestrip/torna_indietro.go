@@ -283,7 +283,7 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 		}
 		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("torna-indietro non riuscito: la versione "+
 			"di prima %s non risponde. GestRip è di nuovo sulla versione %s con i suoi dati, come prima del "+
-			"torna-indietro: nessun login da rifare. Il torna-indietro non si riprova: serve il tecnico. Il database "+
+			"torna-indietro: nessun login da rifare. Il torna-indietro non si riprova: serve chi ti aiuta con GestRip. Il database "+
 			"provato dalla versione di prima è in %s e i collegamenti dei media in %s: non cancellarli (%s)", rif.da,
 			a.programma, visibile(filepath.Join(sc.DatiNuovi, scambio.CartellaPrimaProvata)), visibile(sc.DatiNuovi),
 			visibile(motivo))}
@@ -292,8 +292,8 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 		if err := op.Fine(giornale.EsitoFallitaSenzaRitorno, motivo); err != nil {
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
 		}
-		return fermo("torna-indietro non riuscito a metà: %s.%s GestRip resta fermo con «fallita senza ritorno» finché il "+
-			"tecnico non controlla (gestrip giornale stato)", visibile(motivo), datiTornaIndietro(sc))
+		return fermo("torna-indietro non riuscito a metà: %s.%s GestRip resta fermo con «fallita senza ritorno» finché "+
+			"chi ti aiuta con GestRip non controlla (gestrip giornale stato)", visibile(motivo), datiTornaIndietro(sc))
 	}
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
@@ -364,7 +364,7 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 	dati := filepath.Dir(a.db)
 	let := giornale.Leggi(dati)
 	if let.Stato.Fermo() {
-		r := fmt.Errorf("il giornale delle operazioni ferma GestRip (%s): prima il tecnico lo controlla (gestrip "+
+		r := fmt.Errorf("il giornale delle operazioni ferma GestRip (%s): prima lo controlla chi ti aiuta con GestRip (gestrip "+
 			"giornale stato). Non ho toccato niente", let.Stato)
 		if let.Stato == giornale.InCorso {
 			return aggiornamentoFatto{}, r // un'altra operazione adesso: passeggero (terzo giro della 215b)
@@ -389,7 +389,7 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano, come nell'aiutante.
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre spostava i dati "+
 			"(«%s»): non si sa quale database è al suo posto. I dati possono anche non essere stati ancora spostati; quelli "+
-			"messi da parte sono, in tutto o in parte, in %s. Il torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.DatiNuovi))}
+			"messi da parte sono, in tutto o in parte, in %s. Il torna-indietro non si riprova, serve chi ti aiuta con GestRip. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(u.DatiNuovi))}
 	}
 	if err := scambio.DatiInMovimento(dati, u); err != nil {
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("niente torna-indietro: %w. Non ho toccato niente", err)}
@@ -401,12 +401,12 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 			// posto (slice 254).
 			return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s si è fermato mentre rimetteva la "+
 				"versione attuale («%s»: la versione %s non rispondeva): non si sa quale database è al suo posto, i dati messi da "+
-				"parte erano in %s. Il torna-indietro non si riprova, serve il tecnico. Non ho toccato niente", cosaEra(r),
+				"parte erano in %s. Il torna-indietro non si riprova, serve chi ti aiuta con GestRip. Non ho toccato niente", cosaEra(r),
 				visibile(u.Esito), visibile(r.Da), visibile(u.DatiNuovi))}
 		}
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("il torna-indietro di prima da %s è già tornato alla versione attuale "+
 			"(«%s»: la versione %s non rispondeva; il database provato da lei è in %s): il torna-indietro non si riprova, "+
-			"serve il tecnico. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(r.Da),
+			"serve chi ti aiuta con GestRip. Non ho toccato niente", cosaEra(r), visibile(u.Esito), visibile(r.Da),
 			visibile(filepath.Join(u.DatiNuovi, scambio.CartellaPrimaProvata)))}
 	}
 	riuscito := u.Id == r.Id && u.Esito == aggiorna.EsitoRiuscito && u.A == r.A && u.Da == r.Da
@@ -423,7 +423,7 @@ func (a *ambienteAggiorna) aggiornamentoDaDisfare() (aggiornamentoFatto, error) 
 			"toccato niente", rel, err)
 	} else if err != nil || !fi.IsDir() {
 		return aggiornamentoFatto{}, &decadenza{err: fmt.Errorf("la versione di prima non è più installata (%s non c'è o non "+
-			"è una cartella vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", rel)}
+			"è una cartella vera): il ritorno si fa a mano, insieme a chi ti aiuta con GestRip. Non ho toccato niente", rel)}
 	}
 	if err := a.controllaCopiaDiPrima(dati, r.Id); err != nil {
 		return aggiornamentoFatto{}, err
@@ -490,7 +490,7 @@ func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 			return nonSiLegge(c, err)
 		} else if err != nil || !fi.IsDir() {
 			return &decadenza{err: fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s non c'è o non è "+
-				"una cartella vera): il ritorno si fa a mano con il tecnico. Non ho toccato niente", c)}
+				"una cartella vera): il ritorno si fa a mano, insieme a chi ti aiuta con GestRip. Non ho toccato niente", c)}
 		}
 	}
 	f := filepath.Join(cartella, scambio.NomeDatabase)
@@ -499,7 +499,7 @@ func (a *ambienteAggiorna) controllaCopiaDiPrima(dati, id string) error {
 		return nonSiLegge(f, err)
 	} else if err != nil {
 		return &decadenza{err: fmt.Errorf("la copia del database di prima dell'aggiornamento non c'è (%s): il ritorno si fa a "+
-			"mano con il tecnico. Non ho toccato niente", f)}
+			"mano, insieme a chi ti aiuta con GestRip. Non ho toccato niente", f)}
 	}
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !fi.Mode().IsRegular() || !ok || int64(st.Uid) != int64(a.uid()) || fi.Mode().Perm()&0o077 != 0 || fi.Size() == 0 {
@@ -542,7 +542,7 @@ func copiaDiPrimaNonInWAL(f string, fi fs.FileInfo) error {
 	}
 	if scambio.IntestazioneInWAL(b[:n]) {
 		return &decadenza{err: fmt.Errorf("la copia del database di prima %s è in modalità WAL: è stata aperta da un programma "+
-			"dopo la copia e non è più la copia di prima; il ritorno si fa a mano con il tecnico. Non ho toccato niente", f)}
+			"dopo la copia e non è più la copia di prima; il ritorno si fa a mano, insieme a chi ti aiuta con GestRip. Non ho toccato niente", f)}
 	}
 	return nil
 }

@@ -30,7 +30,7 @@ func DatiInMovimento(dati string, u aggiorna.Scambio) error {
 	}
 	return fmt.Errorf("un'operazione di prima si è fermata mentre spostava i dati («%s», da %s a %s, id %s): non si sa quale "+
 		"database è al suo posto. I dati possono anche non essere stati ancora spostati; quelli messi da parte sono, in tutto o "+
-		"in parte, in %s. Serve il tecnico: finché non ha "+
+		"in parte, in %s. Serve chi ti aiuta con GestRip: finché non ha "+
 		"controllato e risolto quell'operazione a mano non se ne fanno altre (%w)", u.Esito, u.Da, u.A, u.Id, u.DatiNuovi, err)
 }
 
@@ -81,5 +81,5 @@ func risoltaAMano(dati, id string) error {
 // escludere un «dati-in-movimento».
 func StatoNonLetto(file string, err error) error {
 	return fmt.Errorf("il file di stato dell'aiutante %s non si legge (%w): non si sa se un'operazione di prima si è fermata mentre "+
-		"spostava i dati. Se succede ancora serve il tecnico, e quel file non va cancellato", file, err)
+		"spostava i dati. Se succede ancora serve chi ti aiuta con GestRip, e quel file non va cancellato", file, err)
 }

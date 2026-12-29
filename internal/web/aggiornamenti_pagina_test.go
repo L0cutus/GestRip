@@ -218,9 +218,9 @@ func TestOperazioneRisoltaAMano(t *testing.T) {
 		u      UltimaOperazione
 		voluto string
 	}{
-		{UltimaOperazione{RisoltaAMano: true, Quando: q}, "Risolta a mano dal tecnico il 17/12/2026 alle 22:30"},
+		{UltimaOperazione{RisoltaAMano: true, Quando: q}, "Risolta a mano da chi ti aiuta con GestRip il 17/12/2026 alle 22:30"},
 		{UltimaOperazione{RisoltaAMano: true, Quando: q, Operazione: "aggiornamento", Da: "1.4.0", A: "1.5.0"},
-			"Risolta a mano dal tecnico il 17/12/2026 alle 22:30 (era: aggiornamento da 1.4.0 a 1.5.0)"},
+			"Risolta a mano da chi ti aiuta con GestRip il 17/12/2026 alle 22:30 (era: aggiornamento da 1.4.0 a 1.5.0)"},
 	} {
 		if g := operazione(c.u, "nessuna"); g != c.voluto {
 			t.Errorf("%q, voluto %q", g, c.voluto)

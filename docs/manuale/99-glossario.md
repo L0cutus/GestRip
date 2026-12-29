@@ -166,7 +166,7 @@ ricevuta per il cliente si legge «ACCETTATA».
 
 **Dati messi da parte.** Quello che GestRip non butta quando torna a una versione di prima: le buste, le vendite e le
 foto scritte dalla versione tolta. Restano sul PC 90 giorni, con un avviso al titolare prima della cancellazione; li
-recupera il tecnico (capitolo 15).
+recupera chi ti aiuta con GestRip (capitolo 15).
 
 **Dettato.** La descrizione libera di una busta nuova, scritta, incollata o dettata a voce. Per il «Dettato
 AI» deve essere almeno 10 caratteri e al massimo 5000 (capitolo 10).
@@ -222,8 +222,8 @@ La scheda lo dice con il riquadro «🔧 Fuori bottega presso …», la lista co
 Galleria» sopra la lista.
 
 **Giornale delle operazioni.** Il file in cui GestRip annota passo per passo un aggiornamento o un ritorno, così dopo
-un blackout sa dove si era fermato. Se i dati non erano stati toccati riparte da solo; altrimenti resta fermo finché il tecnico non
-controlla con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano dal tecnico il …»
+un blackout sa dove si era fermato. Se i dati non erano stati toccati riparte da solo; altrimenti resta fermo finché chi ti aiuta con GestRip non
+controlla con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano da chi ti aiuta con GestRip il …»
 (capitolo 15).
 
 **Giorni in più.** I giorni che il negozio aggiunge a entrambi i capi della stima dei tempi di una busta. Si
@@ -293,7 +293,7 @@ sola. La prima accensione ne apre uno; spegnere e riaccendere non lo ricarica (c
 può essere grande al massimo 25 MiB.
 
 **Modello dell'AI.** Il file che l'AI del negozio usa per compilare la scheda dal dettato. Lo scarica e lo controlla
-il tecnico con `gestrip modelli`; uno nuovo si prova prima con `gestrip verifica-modello -candidato` (capitoli 10 e 15).
+chi ti aiuta con GestRip con `gestrip modelli`; uno nuovo si prova prima con `gestrip verifica-modello -candidato` (capitoli 10 e 15).
 
 **Notifiche Telegram.** I messaggi che il bot del negozio manda a un cliente che si è iscritto dalla pagina del
 cliente e ha detto «sì»: il cambio di stato (dopo «Invia» nel riquadro) e i messaggi del negozio. Si spengono con
@@ -414,7 +414,7 @@ resta nel registro attività. Le date già registrate non cambiano (capitolo 2).
 rifare» o «Nessun cambio di stato») e la nota scritta dall'artigiano. «Fatto» porta la busta a «Pronta» (capitolo 8).
 
 **Rientro automatico.** Quando, dopo un ritorno alla versione di prima, quella versione non parte, GestRip torna da
-solo alla versione di adesso con tutti i suoi dati. Non si perde niente; per riprovare il ritorno serve il tecnico
+solo alla versione di adesso con tutti i suoi dati. Non si perde niente; per riprovare il ritorno serve chi ti aiuta con GestRip
 (capitolo 15).
 
 **Ripristino.** Rimettere i dati di un backup su un PC nuovo, con il comando `gestrip restore` (o
@@ -429,11 +429,11 @@ vede finché un problema dei backup resta (capitolo 11).
 
 **Ritorno alla versione di prima.** Rimettere la versione di GestRip di prima dell'ultimo aggiornamento, con il
 database com'era all'inizio dell'aggiornamento; quello scritto dopo diventa *dati messi da parte*. Si prenota dalla
-pagina «Torna alla versione di prima» o lo fa il tecnico con `gestrip torna-indietro` (capitolo 15).
+pagina «Torna alla versione di prima» o lo fa chi ti aiuta con GestRip con `gestrip torna-indietro` (capitolo 15).
 
 **Ritorno automatico.** Quando, dopo un aggiornamento, la versione nuova non risponde, GestRip torna da solo alla
-versione di prima con il database di prima. Le scritture fatte dalla versione nuova restano in un file a parte, per il
-tecnico; tutti rifanno il login (capitolo 15).
+versione di prima con il database di prima. Le scritture fatte dalla versione nuova restano in un file a parte, per
+chi ti aiuta con GestRip; tutti rifanno il login (capitolo 15).
 
 **Scheda della busta.** La pagina di GestRip con tutti i dati di una busta, le foto, le stampe e la
 firma (capitolo 2).

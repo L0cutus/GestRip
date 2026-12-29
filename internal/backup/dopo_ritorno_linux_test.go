@@ -1075,8 +1075,8 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 		t.Fatalf("giro: %+v %v %v", e, fatto, err)
 	}
 	frase := "Sulla chiavetta ci sono 3 backup di prima di un ritorno alla versione precedente (meno di 0,1 GB): si tolgono da soli " +
-		"a partire dal 19/02/2027, dopo un backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ha " +
-		"installato GestRip. Conserva quella piena e non cancellare i file a mano."
+		"a partire dal 19/02/2027, dopo un backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ti " +
+		"aiuta con GestRip. Conserva quella piena e non cancellare i file a mano."
 	if !strings.HasSuffix(e.Errore, frase) {
 		t.Errorf("motivo %q", e.Errore)
 	}
@@ -1122,7 +1122,7 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 
 func TestTestoDiPrima(t *testing.T) {
 	adesso := alle(2027, 3, 1, 2, 30)
-	fine := " backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ha installato GestRip. " +
+	fine := " backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ti aiuta con GestRip. " +
 		"Conserva quella piena e non cancellare i file a mano."
 	for s, atteso := range map[string]string{
 		testoDiPrima(1, 3_600_000_000, adesso, adesso): "Sulla chiavetta c'è 1 backup di prima di un ritorno alla versione precedente (3,6 GB): " +
@@ -1137,6 +1137,11 @@ func TestTestoDiPrima(t *testing.T) {
 		}
 		if m := reDiPrima.FindStringSubmatch("errore. " + s); m == nil || m[1] != s {
 			t.Errorf("non riconosciuta: %q", s)
+		}
+		// I motivi registrati prima della slice 279 hanno le parole vecchie, e l'avviso li deve riconoscere ancora.
+		vecchia := strings.Replace(s, "chi ti aiuta con GestRip", "chi ha installato GestRip", 1)
+		if m := reDiPrima.FindStringSubmatch("errore. " + vecchia); vecchia == s || m == nil || m[1] != vecchia {
+			t.Errorf("non riconosciuta: %q", vecchia)
 		}
 	}
 }

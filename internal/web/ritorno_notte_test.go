@@ -167,12 +167,12 @@ func TestPrenotaRitornoConLaParola(t *testing.T) {
 func TestPrenotaRitornoRifiuti(t *testing.T) {
 	for err, dice := range map[error][]string{
 		prenotazione.ErrSenzaMarcatore:  {"non sa ancora", "gestrip torna-indietro -conferma TORNA-INDIETRO"},
-		prenotazione.ErrDiPrimaNonVa:    {"non può tornare da sola: il ritorno lo fa il tecnico", "gestrip torna-indietro -conferma TORNA-INDIETRO"},
+		prenotazione.ErrDiPrimaNonVa:    {"non può tornare da sola: il ritorno lo fa chi ti aiuta con GestRip", "gestrip torna-indietro -conferma TORNA-INDIETRO"},
 		prenotazione.ErrAltraOperazione: {"annulla prima l&#39;aggiornamento"},
 		prenotazione.ErrGiàPrenotata:    {"già prenotato"},
 		prenotazione.ErrNonDisfacibile:  {"la situazione è cambiata: ricarica la pagina"},
 		prenotazione.ErrInUso:           {"riprova più tardi"},
-		prenotazione.ErrIlleggibile:     {"chiedi al tecnico"},
+		prenotazione.ErrIlleggibile:     {"chiedi a chi ti aiuta con GestRip"},
 		errors.New("disco"):             {"non riuscita"},
 	} {
 		r := &ritornoFinto{err: err}
@@ -211,7 +211,7 @@ func TestPulsanteRitornoSoloQuandoSiPuo(t *testing.T) {
 		{"niente da disfare con il ritorno decaduto", niente, &ritornoFinto{stato: decaduto},
 			[]string{`id="rollback-night-lapsed"`, "la copia di prima è sparita"}, nil, false},
 		{"conteggi scaduti", scaduti, &ritornoFinto{}, []string{`id="rollback-night-no-counts"`}, nil, false},
-		{"prenotazione illeggibile", anteprimaPiena(), &ritornoFinto{stato: &StatoPrenotazione{Problema: "non si legge: chiedi al tecnico"}},
+		{"prenotazione illeggibile", anteprimaPiena(), &ritornoFinto{stato: &StatoPrenotazione{Problema: "non si legge: chiedi a chi ti aiuta con GestRip"}},
 			[]string{`id="rollback-night-problem"`, "non si legge"}, nil, false},
 		{"ritorno prenotato", anteprimaPiena(), &ritornoFinto{stato: nonPartito},
 			[]string{`id="rollback-night-booked"`, "Prenotato per stasera alle 23:00: ritorno dalla versione 1.5.0 alla 1.4.0",

@@ -165,7 +165,7 @@ func TestNotteRitornoRifiutiPassaggeri(t *testing.T) {
 		{"chiavetta diversa da quella dell'unità", func(t *testing.T, p *provaRitorno) func() {
 			p.a.chiavettaNotte = "/media/gestrip-backup"
 			return nil
-		}, "chiama il tecnico"},
+		}, "chiama chi ti aiuta con GestRip"},
 		{"lucchetto dei backup occupato", func(t *testing.T, p *provaRitorno) func() {
 			l, err := backup.PrendiLucchetto(p.dati)
 			if err != nil {

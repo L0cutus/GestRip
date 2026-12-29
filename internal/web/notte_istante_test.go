@@ -126,7 +126,7 @@ func TestStatoIncerto(t *testing.T) {
 				tit := o.faccia(t, slog.New(slog.NewTextHandler(&reg, nil)), martediPromemoria, martediPromemoria, err)
 				corpo := o.manda(t, tit, rotta)
 				contiene(t, nome, corpo, "Non è sicuro se la prenotazione è cambiata o no: ricarica la pagina e guarda che cosa "+
-					"risulta prenotato. Se non è quello che vuoi, prenota o annulla di nuovo; se succede ancora chiedi al tecnico.")
+					"risulta prenotato. Se non è quello che vuoi, prenota o annulla di nuovo; se succede ancora chiedi a chi ti aiuta con GestRip.")
 				nonContiene(t, nome, corpo, "non riuscit", "disco finto", "non si legge", o.cosa, "annullata", "annullato")
 				if !strings.Contains(reg.String(), "level=ERROR") || !strings.Contains(reg.String(), "disco finto rotto") {
 					t.Fatalf("registro:\n%s", reg.String())

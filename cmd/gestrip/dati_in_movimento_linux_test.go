@@ -177,7 +177,7 @@ func TestAggiornaConDatiInMovimento(t *testing.T) {
 				}
 				return
 			}
-			if codiceAggiorna(err) != uscitaNienteCambiato || !strings.Contains(err.Error(), "erve il tecnico") ||
+			if codiceAggiorna(err) != uscitaNienteCambiato || !strings.Contains(err.Error(), "erve chi ti aiuta con GestRip") ||
 				!strings.Contains(err.Error(), "/x/da-parte") || !strings.Contains(err.Error(), "Non ho toccato niente") {
 				t.Fatalf("%v", err)
 			}
@@ -193,8 +193,8 @@ func TestAggiornaConDatiInMovimento(t *testing.T) {
 // torna-indietro: lo stesso non si riprova mai, neanche risolto; con quello di un'altra operazione vale il rifiuto di tutti.
 func TestTornaIndietroConDatiInMovimento(t *testing.T) {
 	for _, c := range []struct{ nome, riferimento, dice string }{
-		{"lo stesso", idAggiorna, "Il torna-indietro non si riprova, serve il tecnico"},
-		{"un altro", strings.Repeat("5", 32), "Serve il tecnico: finché non ha controllato e risolto"},
+		{"lo stesso", idAggiorna, "Il torna-indietro non si riprova, serve chi ti aiuta con GestRip"},
+		{"un altro", strings.Repeat("5", 32), "Serve chi ti aiuta con GestRip: finché non ha controllato e risolto"},
 	} {
 		for _, risolto := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, risolto=%v", c.nome, risolto), func(t *testing.T) {
@@ -433,7 +433,7 @@ func trovaNelGiornale(t *testing.T, dati, testo string) string {
 func TestComandiConLoStatoCheNonSiLegge(t *testing.T) {
 	controlla := func(t *testing.T, p *provaAggiorna, giornalePrima []byte, err error) {
 		t.Helper()
-		for _, m := range []string{p.fileStato, "non si legge", "erve il tecnico", "non va cancellato", "Non ho toccato niente"} {
+		for _, m := range []string{p.fileStato, "non si legge", "erve chi ti aiuta con GestRip", "non va cancellato", "Non ho toccato niente"} {
 			if err == nil || !strings.Contains(err.Error(), m) {
 				t.Errorf("manca %q: %v", m, err)
 			}

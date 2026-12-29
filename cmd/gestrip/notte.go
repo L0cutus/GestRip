@@ -58,7 +58,7 @@ var (
 
 // motivoGiornaleFermo è la decadenza con il giornale fermo: dopo la sistemazione del tecnico la prenotazione non deve
 // ripartire da sola (per esempio dopo un blackout fra l'inizio del giornale e il togli della prenotazione).
-const motivoGiornaleFermo = "il giornale delle operazioni è fermo: serve il tecnico; dopo, prenota di nuovo"
+const motivoGiornaleFermo = "il giornale delle operazioni è fermo: serve chi ti aiuta con GestRip; dopo, prenota di nuovo"
 
 // motivoOperazioneInCorso è il rifiuto passeggero con un'altra operazione in corso alle 23:00 (giornale «in corso»,
 // con il suo lucchetto tenuto): la prenotazione resta (terzo giro della 215b, per tutte e due le operazioni).
@@ -221,7 +221,7 @@ func (a *ambienteAggiorna) chiavettaDellaNotte() error {
 	}
 	if c := strings.TrimSpace(conf.ChiavettaBackup); c != "" && filepath.Clean(c) != a.chiavettaNotte {
 		return fmt.Errorf("la chiavetta dei backup è configurata in %s, ma l'aggiornamento notturno può scrivere solo in "+
-			"%s: chiama il tecnico", c, a.chiavettaNotte)
+			"%s: chiama chi ti aiuta con GestRip", c, a.chiavettaNotte)
 	}
 	return nil
 }
@@ -339,7 +339,7 @@ func (p prenotazioneLetta) niente(out io.Writer, err error) error {
 		return err
 	case err != nil:
 		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("la prenotazione notturna non si legge "+
-			"(%w): non faccio niente e non la tocco; la pagina Aggiornamenti lo dice al titolare, il tecnico la guarda e "+
+			"(%w): non faccio niente e non la tocco; la pagina Aggiornamenti lo dice al titolare, chi ti aiuta con GestRip la guarda e "+
 			"la toglie (%s)", err, prenotazione.NomeFile)}
 	case !p.presente:
 		_, _ = fmt.Fprintln(out, "Nessuna operazione prenotata per stanotte (né aggiornamento né ritorno): niente da fare.")

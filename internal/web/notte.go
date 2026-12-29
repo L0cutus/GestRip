@@ -60,13 +60,13 @@ const (
 const (
 	msgPrenotaNonPronta   = "La versione da prenotare non è più quella scaricata e controllata: guarda di nuovo la pagina."
 	msgPrenotaInUso       = "Un'operazione sugli aggiornamenti è in corso (di notte è l'aggiornamento prenotato stesso, che può durare qualche ora; di giorno il controllo degli aggiornamenti): riprova più tardi."
-	msgPrenotaIlleggibile = "La prenotazione che c'è già non si legge: chiedi al tecnico."
-	msgPrenotaNonRiuscita = "Prenotazione non riuscita: riprova; se succede ancora chiedi al tecnico."
+	msgPrenotaIlleggibile = "La prenotazione che c'è già non si legge: chiedi a chi ti aiuta con GestRip."
+	msgPrenotaNonRiuscita = "Prenotazione non riuscita: riprova; se succede ancora chiedi a chi ti aiuta con GestRip."
 	msgAnnullata          = "Prenotazione annullata: l'aggiornamento non parte."
 	msgNienteDaAnnullare  = "Non c'è nessuna prenotazione da annullare."
-	msgAnnullaNonRiuscito = "Annullamento non riuscito: riprova; se succede ancora chiedi al tecnico."
+	msgAnnullaNonRiuscito = "Annullamento non riuscito: riprova; se succede ancora chiedi a chi ti aiuta con GestRip."
 	// msgStatoIncerto: il cambio non è riuscito e non si sa se è rimasto (prenotazione.ErrStatoIncerto).
-	msgStatoIncerto = "Non è sicuro se la prenotazione è cambiata o no: ricarica la pagina e guarda che cosa risulta prenotato. Se non è quello che vuoi, prenota o annulla di nuovo; se succede ancora chiedi al tecnico."
+	msgStatoIncerto = "Non è sicuro se la prenotazione è cambiata o no: ricarica la pagina e guarda che cosa risulta prenotato. Se non è quello che vuoi, prenota o annulla di nuovo; se succede ancora chiedi a chi ti aiuta con GestRip."
 	// testoPCAcceso: il timer ha Persistent=false, quindi una notte con il PC spento si salta (e si riprova la notte
 	// dopo, la prenotazione resta).
 	testoPCAcceso = "Lascia il PC acceso stanotte"

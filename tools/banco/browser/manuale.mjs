@@ -1415,7 +1415,7 @@ const RICETTE = {
   // quelle fisse dei semi).
   'aggiornamenti-giornale-risolto': async (page, {base}) => {
     await vai(page, base, '/settings/aggiornamenti');
-    await page.locator('#updates-journal', {hasText: 'Risolta a mano dal tecnico'}).waitFor();
+    await page.locator('#updates-journal', {hasText: 'Risolta a mano da chi ti aiuta con GestRip'}).waitFor();
     await etichettaDellaRiga(page, 7, 'Ultima operazione del giornale');
   },
   // La riga «Ultimo scambio dell'aiutante» dopo il ritorno automatico alla versione di prima (data e ora fisse dei semi).

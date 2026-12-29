@@ -225,7 +225,7 @@ Un rifiuto scrive il messaggio sotto la casella, in rosso, e non cambia quello c
 - «⚠ AI temporaneamente non disponibile, riprova fra qualche minuto.»
 - «⚠ L'AI del negozio si sta avviando: riprova fra un minuto.» (solo sul PC con l'AI del negozio, nei primi minuti
   dopo l'accensione)
-- «⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico.» (solo sul PC
+- «⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip.» (solo sul PC
   con l'AI del negozio)
 
 Sul PC con l'AI del negozio, quando lei si sta avviando o non risponde, il dettato non viene mandato a nessun
@@ -380,7 +380,7 @@ configurato: non è stato chiesto niente.», «Il modello ha rifiutato: …» co
 
 Con l'AI del negozio la prova va a lei; se non è pronta la pagina dice «L'AI del negozio si sta avviando:
 riprova fra un minuto.» oppure «L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così,
-chiama il tecnico.», e non viene chiesto niente a nessun altro server.
+chiama chi ti aiuta con GestRip.», e non viene chiesto niente a nessun altro server.
 
 ## La raccolta dei dettati (solo il titolare)
 

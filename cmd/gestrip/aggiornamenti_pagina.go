@@ -47,7 +47,7 @@ const (
 func spentoPerLaPagina(motivo string) string {
 	switch motivo {
 	case motivoSenzaIndirizzo:
-		return "manca l'indirizzo del server degli aggiornamenti (lo imposta il tecnico)"
+		return "manca l'indirizzo del server degli aggiornamenti (lo imposta chi ti aiuta con GestRip)"
 	case motivoSviluppo:
 		return "questo è un programma di sviluppo"
 	case motivoSenzaChiavi:
@@ -96,8 +96,8 @@ func (s paginaAggiornamentiDiServe) nonCartella(nome string) {
 const (
 	testoScaduto           = "la lettura ci ha messo troppo e si è fermata, per non rallentare il programma: riprova più tardi"
 	testoSpazioScaduto     = "il conto dello spazio ci ha messo troppo e si è fermato, per non rallentare il programma: riprova più tardi"
-	testoNonRiuscita       = "questa parte non si è potuta leggere per un errore del programma: chiedi al tecnico"
-	testoSpazioNonRiuscito = "lo spazio non si è potuto contare: chiedi al tecnico"
+	testoNonRiuscita       = "questa parte non si è potuta leggere per un errore del programma: chiedi a chi ti aiuta con GestRip"
+	testoSpazioNonRiuscito = "lo spazio non si è potuto contare: chiedi a chi ti aiuta con GestRip"
 	testoNonControllato    = "non controllato (tempo scaduto o errore): riprova più tardi"
 	testoIsolata           = "non si guarda da una copia isolata: qui c'è la copia, non la macchina"
 )
@@ -241,7 +241,7 @@ func (s paginaAggiornamentiDiServe) versioni(cc context.Context, st *web.StatoAg
 		st.VersioniProblema = problema(e, testoScaduto)
 	case v.err != nil:
 		s.log().Warn("aggiornamenti: pagina, versioni installate non lette", "motivo", v.err.Error())
-		st.VersioniProblema = "le versioni installate non si leggono: chiedi al tecnico"
+		st.VersioniProblema = "le versioni installate non si leggono: chiedi a chi ti aiuta con GestRip"
 	default:
 		st.Versioni, st.Corrente = v.tenute, v.corrente
 	}
@@ -299,7 +299,7 @@ func ultimaDelGiornale(dati string) web.UltimaOperazione {
 	let := giornale.Leggi(dati)
 	switch {
 	case let.Stato == giornale.Illeggibile:
-		return web.UltimaOperazione{Problema: "il giornale delle operazioni non si legge: chiedi al tecnico (gestrip giornale stato)"}
+		return web.UltimaOperazione{Problema: "il giornale delle operazioni non si legge: chiedi a chi ti aiuta con GestRip (gestrip giornale stato)"}
 	case let.Reg == nil || let.Stato == giornale.Nessuna:
 		return web.UltimaOperazione{Nessuna: true}
 	}
@@ -337,7 +337,7 @@ func risoltaAMano(dati string, ris *giornale.Risoluzione) web.UltimaOperazione {
 // esitiInParole sono gli esiti dello stato dell'aiutante per il titolare.
 var esitiInParole = map[string]string{
 	aggiorna.EsitoRiuscito:        "riuscito",
-	aggiorna.EsitoFallito:         "non riuscito: serve il tecnico",
+	aggiorna.EsitoFallito:         "non riuscito: serve chi ti aiuta con GestRip",
 	aggiorna.EsitoRitornoInCorso:  "ritorno alla versione di prima in corso",
 	aggiorna.EsitoRitornato:       "tornato da solo alla versione di prima, perché la nuova non rispondeva",
 	aggiorna.EsitoFallitoPrima:    "non fatto: fermato prima dello scambio, GestRip è rimasto com'era",
@@ -351,7 +351,7 @@ func ultimoScambio(file string) web.UltimaOperazione {
 	s, presente, err := aggiorna.LeggiStato(file)
 	switch {
 	case err != nil:
-		return web.UltimaOperazione{Problema: "il file di stato dell'aiutante degli aggiornamenti non si legge: chiedi al tecnico"}
+		return web.UltimaOperazione{Problema: "il file di stato dell'aiutante degli aggiornamenti non si legge: chiedi a chi ti aiuta con GestRip"}
 	case !presente || s.UltimoScambio.Esito == "":
 		return web.UltimaOperazione{Nessuna: true}
 	}

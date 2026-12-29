@@ -171,7 +171,7 @@ func TestProblemi(t *testing.T) {
 	}
 	s := statoBuono()
 	s.Configurato, s.CeBackup, s.CeProva, s.Chiavetta = false, false, false, ErrNonMontata
-	if p := s.Problemi(); len(p) != 1 || !strings.Contains(p[0].Testo, "Chiedi a chi ha installato GestRip di configurare la chiavetta") {
+	if p := s.Problemi(); len(p) != 1 || !strings.Contains(p[0].Testo, "Chiedi a chi ti aiuta con GestRip di configurare la chiavetta") {
 		t.Errorf("non configurato: %v", p)
 	}
 	// Le 26 ore della risposta H come numero, non solo come costante; senza backup il testo lo dice.

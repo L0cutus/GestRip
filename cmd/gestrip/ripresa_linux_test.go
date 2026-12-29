@@ -123,7 +123,7 @@ func TestRipresaServeChiude(t *testing.T) {
 		{torna, "1.3.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.3.0", giornale.Riuscita, "già finito bene"},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.4.0", giornale.Interrotta, ""},
-		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.4.0", giornale.FallitaConRitorno, "serve il tecnico"},
+		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.4.0", giornale.FallitaConRitorno, "serve chi ti aiuta con GestRip"},
 		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.3.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoFallitoPrima, "1.4.0", giornale.FallitaConRitorno, "non sono stati toccati"},
 		{torna, "1.3.0", aggiorna.EsitoRientroInCorso, "1.4.0", giornale.Interrotta, ""},

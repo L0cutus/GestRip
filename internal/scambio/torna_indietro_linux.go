@@ -54,7 +54,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		motivo := "torna-indietro rifiutato, servizio non toccato"
 		if errors.Is(err, ErrSenzaCapacita) {
 			motivo = "la versione di prima " + prima + " non sa tornare indietro da sola (è di prima della 214): il ritorno " +
-				"a questa versione si fa a mano con il tecnico. Servizio non toccato"
+				"a questa versione si fa a mano, insieme a chi ti aiuta con GestRip. Servizio non toccato"
 		}
 		return g.fallito(err, motivo)
 	}
@@ -189,7 +189,7 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano (DatiInMovimento).
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
 			"spostava i dati («" + u0.Esito + "», id " + u0.Id + "): non si sa quale database è al suo posto. I dati possono anche non " +
-			"essere stati ancora spostati; quelli messi da parte sono, in tutto o in parte, in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
+			"essere stati ancora spostati; quelli messi da parte sono, in tutto o in parte, in " + u0.DatiNuovi + ". Non riprovo, serve chi ti aiuta con GestRip")
 	}
 	if presente && u0.Riferimento == ric.Riferimento &&
 		(u0.Esito == aggiorna.EsitoRientrato || u0.Esito == aggiorna.EsitoRientroInCorso) {
@@ -200,11 +200,11 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 			// uno stato loro può essere ancora qui: non si sa quale database è al suo posto.
 			return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +
 				"rimetteva la versione attuale («" + u0.Esito + "»): non si sa quale database è al suo posto, i dati messi da parte " +
-				"erano in " + u0.DatiNuovi + ". Non riprovo, serve il tecnico")
+				"erano in " + u0.DatiNuovi + ". Non riprovo, serve chi ti aiuta con GestRip")
 		}
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento +
 			" è già tornato alla versione attuale («" + u0.Esito + "», database provato dalla versione di prima in " +
-			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve il tecnico")
+			filepath.Join(u0.DatiNuovi, CartellaPrimaProvata) + "): non riprovo, serve chi ti aiuta con GestRip")
 	}
 	if g.da == "" {
 		return pubblico("nessuna versione corrente")
@@ -217,10 +217,10 @@ func (a *ambiente) controllaRiferimento(g *giro) error {
 	switch {
 	case riprova && u0.DatiNuovi != "":
 		return pubblico("il tentativo di prima ha già messo da parte dei dati (" + u0.DatiNuovi + "): non " +
-			"riprovo, serve il tecnico")
+			"riprovo, serve chi ti aiuta con GestRip")
 	case riprova && (u0.Da != g.da || u0.A != prima):
 		return pubblico("il tentativo di prima era da " + u0.Da + " a " + u0.A + ", ma current è " + g.da +
-			" e la richiesta dice " + prima + ": non riprovo, serve il tecnico")
+			" e la richiesta dice " + prima + ": non riprovo, serve chi ti aiuta con GestRip")
 	case riprova:
 	case !presente || u0.Id != ric.Riferimento:
 		return pubblico("l'aggiornamento " + ric.Riferimento + " non è l'ultimo registrato dall'aiutante: " +

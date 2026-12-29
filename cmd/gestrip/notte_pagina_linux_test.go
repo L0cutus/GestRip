@@ -218,7 +218,7 @@ func TestPaginaLeggeLaPrenotazione(t *testing.T) {
 	}
 	st = pag.Stato(context.Background())
 	if st.Prenotazione == nil || st.Prenotazione.Problema != "la prenotazione per la notte "+
-		"(aggiornamento o ritorno) non si legge: finché resta così non parte niente. Chiedi al tecnico" || st.Prenotazione.Versione != "" {
+		"(aggiornamento o ritorno) non si legge: finché resta così non parte niente. Chiedi a chi ti aiuta con GestRip" || st.Prenotazione.Versione != "" {
 		t.Fatalf("%+v", st.Prenotazione)
 	}
 	if err := os.Remove(p.file); err != nil {

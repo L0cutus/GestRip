@@ -71,7 +71,7 @@ altri banner, fuori dalle classi .flash e senza role="alert". Riceve []messaDaPa
 {{define "messiDaParte"}}<aside id="set-aside-expiring" class="messi-da-parte" aria-labelledby="set-aside-expiring-title">
 <p id="set-aside-expiring-title" class="messi-da-parte-titolo">⚠ Dati messi da parte da un aggiornamento: cancellazione vicina</p>
 <ul>
-{{range .}}<li>I dati{{if .Versione}} della versione {{.Versione}}{{end}} in {{.Cosa}} saranno cancellati il {{.Data}}. Se servono, chiama il tecnico prima del {{.Data}}.</li>
+{{range .}}<li>I dati{{if .Versione}} della versione {{.Versione}}{{end}} in {{.Cosa}} saranno cancellati il {{.Data}}. Se servono, chiama chi ti aiuta con GestRip prima del {{.Data}}.</li>
 {{end}}</ul>
 <p><a href="/settings/aggiornamenti">Apri Impostazioni → Aggiornamenti</a></p>
 </aside>
@@ -80,7 +80,7 @@ altri banner, fuori dalle classi .flash e senza role="alert". Riceve []messaDaPa
 interne del banner dei backup, una riga con lo stile dei dati messi da parte. Come gli altri banner, fuori dalle classi
 .flash e senza role="alert". */}}
 {{define "senzaEstrazione"}}<aside id="extraction-unavailable" class="messi-da-parte" aria-label="Estrazione dai dettati">
-<p>⚠ L'estrazione automatica dai dettati non è disponibile. Il resto di GestRip funziona. Chiama il tecnico.</p>
+<p>⚠ L'estrazione automatica dai dettati non è disponibile. Il resto di GestRip funziona. Chiama chi ti aiuta con GestRip.</p>
 </aside>
 {{end}}
 {{/* Il banner della copia isolata (slice 131, D-118 (d)): tutto il personale, le pagine interne, finché serve non

@@ -200,7 +200,7 @@ func TestMessaggiDelLocale(t *testing.T) {
 	if avvio != "⚠ L'AI del negozio si sta avviando: riprova fra un minuto." {
 		t.Errorf("in avvio: %q", avvio)
 	}
-	if giu != "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico." {
+	if giu != "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip." {
 		t.Errorf("giù: %q", giu)
 	}
 	if MessaggioDiRifiuto(fmt.Errorf("x: %w", ErrLocaleGiu)) != giu {

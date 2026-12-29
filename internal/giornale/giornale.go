@@ -581,7 +581,7 @@ func Risolvi(l *Lucchetto, o clock.Orologio, nota string) (Risoluzione, error) {
 			dove = "punta a " + strconv.Quote(dest) // Quote rende visibili controllo, bidi e U+2028/2029
 		}
 		return Risoluzione{}, &erroreNonFileNormale{testo: NomeGiornale + " è un collegamento (" + dove + "): non lo tocco. " +
-			"Guarda prima cosa contiene e dove punta; se non sai cosa sia, non spostarlo e chiama il tecnico."}
+			"Guarda prima cosa contiene e dove punta; se non sai cosa sia, non spostarlo e chiama chi ti aiuta con GestRip."}
 	} else if err == nil && !fi.Mode().IsRegular() {
 		return Risoluzione{}, fmt.Errorf("%w (è %s): non lo tocco. Spostalo a mano fuori dalla cartella dei dati (per "+
 			"esempio in una cartella da controllare), poi rilancia gestrip giornale stato: senza giornale GestRip riparte "+

@@ -231,7 +231,7 @@ stessa busta, da qualunque indirizzo, i vecchi link con la password di quella bu
 quell'ora anche la password giusta mostra «Riparazione non disponibile», come una sbagliata; poi il link torna a
 funzionare da solo. I vecchi link firmati non hanno questo freno.
 
-I vecchi link firmati funzionano solo se chi ha installato GestRip ha copiato il segreto del programma di prima.
+I vecchi link firmati funzionano solo se chi ti aiuta con GestRip ha copiato il segreto del programma di prima.
 Senza, funzionano solo quelli con la password breve.
 
 I vecchi indirizzi del portale delle oreficerie («…/m/…») mostrano «Il portale non è più attivo.» con il nome e il

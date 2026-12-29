@@ -70,7 +70,7 @@ func TestPulsanteAggiornaStanotte(t *testing.T) {
 	contiene(t, "pagina", r.corpo, `id="updates-night"`, `<form id="updates-night-book" action="`+rottaStanotteProva+`" method="post"`,
 		`name="_csrf_token" type="hidden" value="`+tit.token+`"`, `name="versione" type="hidden" value="1.6.0"`,
 		">Aggiorna stanotte</button>", "23:00", "Lascia il PC acceso")
-	nonContiene(t, "pagina", r.corpo, `id="updates-night-cancel"`, "Per installarla chiama il tecnico", `id="updates-night-booked"`,
+	nonContiene(t, "pagina", r.corpo, `id="updates-night-cancel"`, "Per installarla chiama chi ti aiuta con GestRip", `id="updates-night-booked"`,
 		"Da qui si guarda soltanto")
 	// Senza versione pronta e senza prenotazione: niente sezione.
 	st := statoPieno()
@@ -121,7 +121,7 @@ func TestPrenotaStanotteRifiuti(t *testing.T) {
 	for err, dice := range map[error]string{
 		prenotazione.ErrNonPronta:   "non è più quella scaricata",
 		prenotazione.ErrInUso:       "riprova più tardi",
-		prenotazione.ErrIlleggibile: "chiedi al tecnico",
+		prenotazione.ErrIlleggibile: "chiedi a chi ti aiuta con GestRip",
 		errors.New("disco"):         "non riuscita",
 	} {
 		p := &prenotazioneFinta{err: err}
@@ -213,7 +213,7 @@ func TestPaginaPrenotazioneDecadutaEIlleggibile(t *testing.T) {
 	contiene(t, "decaduta", corpo, `id="updates-night-lapsed"`, "Decaduta: il pacchetto della versione 1.5.9 non c&#39;è più",
 		`id="updates-night-book"`, `value="1.6.0"`)
 	nonContiene(t, "decaduta", corpo, `id="updates-night-booked"`, `id="updates-night-cancel"`)
-	st.Prenotazione = &StatoPrenotazione{Problema: "la prenotazione non si legge: chiedi al tecnico"}
+	st.Prenotazione = &StatoPrenotazione{Problema: "la prenotazione non si legge: chiedi a chi ti aiuta con GestRip"}
 	tit, _ = facciaNotte(t, st, &prenotazioneFinta{})
 	corpo = tit.vai("GET", rottaAggiornamentiProva, nil, nil).corpo
 	contiene(t, "illeggibile", corpo, `id="updates-night-problem"`, "la prenotazione non si legge")
@@ -227,5 +227,5 @@ func TestBannerRimandaAllaPagina(t *testing.T) {
 	_, banner, _ := strings.Cut(corpo, idBannerAggiornamento)
 	banner, _, _ = strings.Cut(banner, "</aside>")
 	contiene(t, "banner", banner, "Aggiorna stanotte", `href="/settings/aggiornamenti"`)
-	nonContiene(t, "banner", banner, "chiama il tecnico")
+	nonContiene(t, "banner", banner, "chiama chi ti aiuta con GestRip")
 }

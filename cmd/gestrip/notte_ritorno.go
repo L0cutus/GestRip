@@ -51,7 +51,7 @@ func finestraDelRitornoPrenotato(adesso time.Time, r aggiorna.Regola) aggiorna.F
 // errCartellaNonVera: al posto della cartella dei download c'è altro (un collegamento, un file). Non passa da sola, e il
 // ritorno prenotato decade; gli altri errori del lucchetto (disco, permessi) possono passare.
 var errCartellaNonVera = errors.New("la cartella dei download degli aggiornamenti non è una cartella vera (forse un " +
-	"collegamento): chiama il tecnico")
+	"collegamento): chiama chi ti aiuta con GestRip")
 
 // lstatDownload è il controllo della cartella dei download (un aggancio per i test).
 var lstatDownload = os.Lstat
@@ -105,18 +105,18 @@ func marcatoreDiPrima(ctx context.Context, radice, v string) error {
 		return fmt.Errorf("la versione di prima %s non ha detto cosa sa fare: %w", v, err)
 	case errors.Is(err, scambio.ErrSenzaCapacita):
 		return &decadenza{err: fmt.Errorf("la versione di prima %s non sa mostrare l'esito di un ritorno prenotato (non "+
-			"dice «%s%s»): il ritorno lo fa il tecnico dalla console", v, scambio.PrefissoCapacita, scambio.CapacitaPrenotazione)}
+			"dice «%s%s»): il ritorno lo fa chi ti aiuta con GestRip dalla console", v, scambio.PrefissoCapacita, scambio.CapacitaPrenotazione)}
 	case errors.Is(err, scambio.ErrVersioneDiversa):
 		return &decadenza{err: fmt.Errorf("il programma della versione di prima %s dice di essere un'altra versione (%v): "+
-			"il ritorno si fa a mano con il tecnico", v, err)}
+			"il ritorno si fa a mano, insieme a chi ti aiuta con GestRip", v, err)}
 	case errors.Is(err, fs.ErrNotExist):
-		return &decadenza{err: fmt.Errorf("il programma della versione di prima %s non c'è più: il ritorno si fa a mano "+
-			"con il tecnico", v)}
+		return &decadenza{err: fmt.Errorf("il programma della versione di prima %s non c'è più: il ritorno si fa a mano, "+
+			"insieme a chi ti aiuta con GestRip", v)}
 	}
 	// Non eseguibile (EACCES), non un programma (ENOEXEC), uscito con un errore (*exec.ExitError), uscita fuori
 	// formato (scambio.ErrUscitaVersione) e il resto.
 	return &decadenza{err: fmt.Errorf("il programma della versione di prima %s non si può lanciare o non risponde come "+
-		"deve (%v): il ritorno si fa a mano con il tecnico", v, err)}
+		"deve (%v): il ritorno si fa a mano, insieme a chi ti aiuta con GestRip", v, err)}
 }
 
 // ambienteDelRitornoNotte è la copia dell'ambiente con cui notte fa il ritorno prenotato p: il tetto prima della

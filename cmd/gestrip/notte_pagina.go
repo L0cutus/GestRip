@@ -327,7 +327,7 @@ func rimettiPrima(file string, prima []byte, causa error) error {
 // testoPrenotazioneIlleggibile è il problema della pagina con una prenotazione che non si legge (mai il contenuto). Non
 // promette che stanotte non parte: un errore di lettura può passare prima delle 23:00.
 const testoPrenotazioneIlleggibile = "la prenotazione per la notte (aggiornamento o ritorno) non si legge: " +
-	"finché resta così non parte niente. Chiedi al tecnico"
+	"finché resta così non parte niente. Chiedi a chi ti aiuta con GestRip"
 
 // partePrenotazione è il nome della parte nel registro e negli agganci dei test.
 const partePrenotazione = "prenotazione"

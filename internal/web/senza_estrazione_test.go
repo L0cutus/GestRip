@@ -18,7 +18,7 @@ func (e *estrazioneFinta) NonDisponibile() bool { return e.ferma }
 
 const (
 	idBannerSenzaEstrazione    = `id="extraction-unavailable"`
-	testoBannerSenzaEstrazione = "<p>⚠ L'estrazione automatica dai dettati non è disponibile. Il resto di GestRip funziona. Chiama il tecnico.</p>"
+	testoBannerSenzaEstrazione = "<p>⚠ L'estrazione automatica dai dettati non è disponibile. Il resto di GestRip funziona. Chiama chi ti aiuta con GestRip.</p>"
 )
 
 // senzaBanner: la risposta è quella attesa (stato e un pezzo della pagina) e non ha il banner.

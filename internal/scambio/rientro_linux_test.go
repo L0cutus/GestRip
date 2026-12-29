@@ -761,7 +761,7 @@ func TestRientroRiprovaRifiutata(t *testing.T) {
 		p.richiediTorna(t, "1.0.0", idRiferimento)
 		esito, err := p.a.esegui(context.Background())
 		if esito != "" || err == nil || !strings.Contains(err.Error(), testo) ||
-			!strings.Contains(err.Error(), "serve il tecnico") || !strings.Contains(err.Error(), "stato non scritto") {
+			!strings.Contains(err.Error(), "serve chi ti aiuta con GestRip") || !strings.Contains(err.Error(), "stato non scritto") {
 			t.Fatalf("riprova: %q %v", esito, err)
 		}
 		p.ultimoRifiuto = err.Error()

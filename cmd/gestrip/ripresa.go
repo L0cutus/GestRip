@@ -113,7 +113,7 @@ func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
 			return chiusura{r.A, bene, "Il ritorno però era già finito bene: GestRip è alla versione " + r.A + "."}, true
 		case aggiorna.EsitoRientrato:
 			return chiusura{r.Da, pulita, "La versione " + r.A + " non rispondeva e GestRip era già tornato alla " + r.Da +
-				" con i suoi dati. Il ritorno non si riprova: serve il tecnico."}, true
+				" con i suoi dati. Il ritorno non si riprova: serve chi ti aiuta con GestRip."}, true
 		case aggiorna.EsitoFallitoPrima:
 			return chiusura{r.Da, pulita, "Il ritorno non è stato fatto: GestRip è rimasto alla versione " + r.Da +
 				" e i dati non sono stati toccati. Si può riprovare."}, true

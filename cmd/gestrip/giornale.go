@@ -57,7 +57,7 @@ func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
 	fl.StringVar(&o.DB, "db", dbDiDefault, "file del database (il giornale sta nella sua cartella)")
 	if o.Azione == "risolvi" {
 		fl.StringVar(&o.Conferma, "conferma", "", "la parola "+parolaRisolto+", per sbloccare dopo aver controllato")
-		fl.StringVar(&o.Nota, "nota", "", "cosa ha controllato o rimesso a posto il tecnico (facoltativa)")
+		fl.StringVar(&o.Nota, "nota", "", "cosa ha controllato o rimesso a posto chi ti aiuta con GestRip (facoltativa)")
 	}
 	if err := fl.Parse(args[1:]); err != nil || fl.NArg() != 0 || strings.TrimSpace(o.DB) == "" {
 		return opzioniGiornale{}, errUsoGiornale
@@ -259,7 +259,7 @@ func eccezioneDelTornaIndietro(r *giornale.Registrazione, programma, fileStato s
 func messaggioFermo(let giornale.Lettura, db string) error {
 	var b strings.Builder
 	r := let.Reg
-	nonTocca := "GestRip non riparte da solo e non tocca i dati finché il tecnico non controlla.\n"
+	nonTocca := "GestRip non riparte da solo e non tocca i dati finché chi ti aiuta con GestRip non controlla.\n"
 	riaccendere := "Spegnere e riaccendere non serve: il messaggio resterà questo.\n"
 	switch let.Stato {
 	case giornale.InCorso:
@@ -267,7 +267,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 		fmt.Fprintf(&b, "Cosa è in corso: %s, iniziato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata))
 		fmt.Fprintf(&b, "A che punto è: %s.\n", aCheePasso(r))
 		b.WriteString("Cosa fare: non spegnere il computer. Aspetta qualche minuto (per esempio 10 minuti) e riprova. Se il " +
-			"messaggio resta uguale, chiama il tecnico e fagli lanciare questo comando sul computer del negozio:\n")
+			"messaggio resta uguale, chiama chi ti aiuta con GestRip e fagli lanciare questo comando sul computer del negozio:\n")
 		fmt.Fprintf(&b, "    %s\n", comandoStato(db))
 		b.WriteString("Non cancellare né spostare file nella cartella di GestRip.")
 		return errors.New(b.String())
@@ -280,8 +280,8 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 			(r.Operazione == giornale.OperazioneAggiornamento || r.Operazione == giornale.OperazioneTornaIndietro) {
 			// Le sole operazioni che la ripresa sa controllare, sul database della macchina (slice 269): può ancora ripartire.
 			nonTocca = "Da allora GestRip non tocca i dati.\n"
-			riaccendere = "Se è appena mancata la corrente aspetta un paio di minuti: GestRip controlla da solo se può ripartire. " +
-				"Se il messaggio resta questo, chiama il tecnico: continuare a spegnere e riaccendere di solito non serve.\n"
+			riaccendere = "Se è appena mancata la corrente aspetta 20 minuti: GestRip controlla da solo se può ripartire. " +
+				"Se il messaggio resta questo, chiama chi ti aiuta con GestRip: continuare a spegnere e riaccendere di solito non serve.\n"
 		} else {
 			nonTocca = "Da allora " + nonTocca
 		}
@@ -297,7 +297,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 	}
 	b.WriteString(nonTocca)
 	b.WriteString(riaccendere)
-	b.WriteString("Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:\n")
+	b.WriteString("Cosa fare: chiama chi ti aiuta con GestRip e fagli lanciare questo comando sul computer del negozio:\n")
 	fmt.Fprintf(&b, "    %s\n", comandoStato(db))
 	b.WriteString("Non cancellare né spostare file nella cartella di GestRip.\n")
 	b.WriteString("Sarà lui a decidere come rimettere a posto.")

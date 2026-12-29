@@ -32,5 +32,5 @@ func TestPaginaAggiornamentiTestiVuoti(t *testing.T) {
 	r := titolareDentro(t, facciaAggiornamenti(t, &paginaFinta{st: st})).vai("GET", rottaAggiornamentiProva, nil, nil)
 	contiene(t, "pagina", r.corpo, `id="updates-set-aside-none" class="sotto">Nessuno.</p>`)
 	r = titolareDentro(t, facciaAggiornamenti(t, nil)).vai("GET", rottaAggiornamentiProva, nil, nil)
-	contiene(t, "non disponibile", r.corpo, `id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi al tecnico.</p>`)
+	contiene(t, "non disponibile", r.corpo, `id="updates-unavailable" class="sotto">Su questa copia lo stato degli aggiornamenti non si guarda da qui: chiedi a chi ti aiuta con GestRip.</p>`)
 }

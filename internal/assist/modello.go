@@ -88,7 +88,7 @@ func MessaggioDiRifiuto(err error) string {
 	case errors.Is(err, ErrLocaleInAvvio):
 		return "⚠ L'AI del negozio si sta avviando: riprova fra un minuto."
 	case errors.Is(err, ErrLocaleNonPronto):
-		return "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico."
+		return "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip."
 	}
 	return ""
 }

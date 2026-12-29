@@ -276,8 +276,8 @@ pubblico finiscono con «Niente è partito.»:
   «Aggiornamento oreficeria») ha un errore, per esempio una parola tra graffe che non esiste. Il titolare lo
   corregge in Impostazioni → «Messaggi WhatsApp».
 - «Lotto non inviato: manca «indirizzo_pubblico = …». Niente è partito.» Il messaggio ha «{link}», ma
-  GestRip non conosce il suo indirizzo pubblico. È un'impostazione dell'installazione: va scritta da chi ha
-  installato GestRip, nel file di configurazione, e GestRip va riavviato. Il manuale dell'installazione dice
+  GestRip non conosce il suo indirizzo pubblico. È un'impostazione dell'installazione: va scritta da chi ti
+  aiuta con GestRip, nel file di configurazione, e GestRip va riavviato. Il manuale dell'installazione dice
   come.
 
 ## La pagina che vede l'oreficeria

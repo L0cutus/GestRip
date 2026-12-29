@@ -91,7 +91,7 @@ func TestAssistenteProvaAIDelNegozioNonPronta(t *testing.T) {
 	contiene(t, "in avvio", r.corpo, `<p id="ai-probe" class="assistente-prova text-error">L&#39;AI del negozio si sta avviando: riprova fra un minuto.</p>`)
 	m.stato = assist.StatoLocale{Fase: assist.LocaleGiu}
 	r = b.vai("POST", "/settings/assistente/prova", moduloAssistente(b, "ai"), nil)
-	contiene(t, "giù", r.corpo, `<p id="ai-probe" class="assistente-prova text-error">L&#39;AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico.</p>`)
+	contiene(t, "giù", r.corpo, `<p id="ai-probe" class="assistente-prova text-error">L&#39;AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip.</p>`)
 	if n := len(f.Richieste()); n != 0 {
 		t.Errorf("%d richieste al remoto", n)
 	}
@@ -114,7 +114,7 @@ func TestDettatoAIDelNegozioNonPronta(t *testing.T) {
 		testo, messaggio string
 	}{
 		{assist.LocaleInAvvio, "anello da lucidare per sabato", "⚠ L'AI del negozio si sta avviando: riprova fra un minuto."},
-		{assist.LocaleGiu, "anello da lucidare per sabato", "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico."},
+		{assist.LocaleGiu, "anello da lucidare per sabato", "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip."},
 		{assist.LocaleGiu, "  anello  ", "⚠ Testo troppo corto: servono almeno 10 caratteri."},
 	} {
 		m.stato = assist.StatoLocale{Fase: c.fase}

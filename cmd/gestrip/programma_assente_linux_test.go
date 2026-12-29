@@ -109,7 +109,7 @@ func TestServeSenzaIlProgrammaDellEstrazione(t *testing.T) {
 					t.Fatalf("dettato: %v", err)
 				}
 				if m := assist.MessaggioDiRifiuto(err); errors.Is(err, assist.ErrLocaleGiu) &&
-					m != "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama il tecnico." {
+					m != "⚠ L'AI del negozio non risponde: riprova fra qualche minuto e, se resta così, chiama chi ti aiuta con GestRip." {
 					t.Errorf("messaggio %q", m)
 				}
 				if _, err := imp.Prova(ctx, chi); !errors.Is(err, assist.ErrLocaleNonPronto) {

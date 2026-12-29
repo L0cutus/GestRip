@@ -88,8 +88,8 @@ Cosa succede quando qualcosa non va per il verso giusto:
   tentativi in tutto per notte, poi aspetta la notte dopo. Intanto il titolare vede il riquadro rosso.
 - **Poco spazio sulla chiavetta:** il backup non parte e non cancella niente per fare spazio. Se sulla chiavetta ci
   sono backup di prima di un ritorno alla versione precedente, il riquadro rosso dice quanti sono, quanto occupano e da
-  che giorno cominciano a togliersi da soli. Per avere posto prima serve una chiavetta più grande, preparata da chi ha
-  installato GestRip. Conserva quella piena e non cancellare i file a mano.
+  che giorno cominciano a togliersi da soli. Per avere posto prima serve una chiavetta più grande, preparata da chi ti
+  aiuta con GestRip. Conserva quella piena e non cancellare i file a mano.
 - **Poco spazio sul disco dei dati:** il backup non parte se sul disco del PC restano meno di 10 GB
   liberi oltre al database.
 - **Blackout o chiavetta tolta a metà:** nessun file resta a metà; i pezzi rimasti si tolgono da soli al backup
@@ -286,7 +286,7 @@ spenti c'è solo il riquadro rosso.
 
 | Il riquadro dice… | Cosa fare |
 |---|---|
-| Il backup automatico non è configurato | Chiedi a chi ha installato GestRip di configurare la chiavetta dei backup. |
+| Il backup automatico non è configurato | Chiedi a chi ti aiuta con GestRip di configurare la chiavetta dei backup. |
 | La chiavetta dei backup non c'è o non risponde | Controlla che sia inserita bene nel PC, poi premi «Esegui adesso». |
 | La chiavetta è inserita ma non si può scrivere | Controllala (protezione, sola lettura) e reinseriscila. |
 | Al posto della chiavetta c'è qualcos'altro | Chiedi assistenza. |
@@ -352,10 +352,10 @@ così i comandi della console del [capitolo 14](14-amministrazione.md)) non fann
 - è in corso **un'altra operazione** sui dati (un aggiornamento, un ritorno alla versione di prima, un ripristino o un
   altro di questi comandi): si riprova quando è finita;
 - il **giornale delle operazioni è fermo** (un'operazione si è interrotta a metà o è fallita senza tornare indietro
-  pulita) o c'è una richiesta di aggiornamento rimasta in attesa: prima il tecnico controlla con `gestrip giornale
+  pulita) o c'è una richiesta di aggiornamento rimasta in attesa: prima chi ti aiuta con GestRip controlla con `gestrip giornale
   stato`, che dice anche cosa fare.
 
-`gestrip verifica-backup` si rifiuta solo da root o con un'altra operazione in corso: serve al tecnico per scegliere il
+`gestrip verifica-backup` si rifiuta solo da root o con un'altra operazione in corso: serve a chi ti aiuta con GestRip per scegliere il
 backup da ripristinare anche con il giornale fermo.
 
 In tutti i comandi l'opzione `-db` deve indicare **il file vero del database**: se è un collegamento simbolico il
@@ -364,8 +364,8 @@ comando si rifiuta con «-db … è un collegamento simbolico: indica il file ve
 
 ## Se il PC si rompe: il ripristino passo passo
 
-Il ripristino rimette i dati di un backup su un PC nuovo (o riparato). Di solito lo fa chi ha
-installato il PC, con il titolare accanto per la conferma finale.
+Il ripristino rimette i dati di un backup su un PC nuovo (o riparato). Di solito lo fa chi
+ti aiuta con GestRip, con il titolare accanto per la conferma finale.
 
 ### Cosa serve
 

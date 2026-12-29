@@ -394,7 +394,7 @@ func TestTornaIndietroRifiuti(t *testing.T) {
 				t.Fatal(err)
 			}
 			return nil
-		}, dice: "a mano con il tecnico"},
+		}, dice: "a mano, insieme a chi ti aiuta con GestRip"},
 		{nome: "copia vuota", prepara: func(t *testing.T, p *provaAggiorna) func() {
 			if err := os.WriteFile(copia(p), nil, 0o600); err != nil {
 				t.Fatal(err)

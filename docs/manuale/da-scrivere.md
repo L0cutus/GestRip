@@ -43,8 +43,11 @@ riga delle due regole provvisorie e le figure (sotto).
 ## Aggiornamenti: figure mancanti (218b) *(capitolo 15)*
 
 *Decisione del coordinatore (22/12/2026, D-232, 218b ridotta): la 218b fa sul Go dei backup di `banco manuale` (lavori
-automatici spenti) le figure 15.1–15.4: «Risolta a mano dal tecnico», «Decaduta: …», «Ultimo scambio dell'aiutante»
+automatici spenti) le figure 15.1–15.4: «Risolta a mano da chi ti aiuta con GestRip», «Decaduta: …», «Ultimo scambio dell'aiutante»
 dopo un ritorno automatico e «Adesso non c'è un aggiornamento da disfare.». Le altre restano qui sotto.*
+
+*Da rifare (slice 279, D-277), insieme al banco della parte C della D-269: le figure 15.1–15.4 mostrano ancora «il tecnico», mentre le
+pagine adesso dicono «chi ti aiuta con GestRip».*
 
 ### 218c: Go con i lavori automatici, da decidere in un via a parte
 
