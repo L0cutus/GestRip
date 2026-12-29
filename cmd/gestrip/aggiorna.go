@@ -654,7 +654,7 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
 		}
 		return fermo("aggiornamento non riuscito dopo il cambio di versione: %s.%s GestRip resta fermo con «fallita senza "+
-			"ritorno» finché chi ti aiuta con GestRip non controlla (gestrip giornale stato)", visibile(motivo), datiMessiDaParte(sc))
+			"ritorno» finché non controlla chi ti aiuta (gestrip giornale stato)", visibile(motivo), datiMessiDaParte(sc))
 	}
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
@@ -756,13 +756,13 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 					"al suo posto. Possono anche non essere stati ancora spostati; quelli messi da parte sono, in tutto o in parte, in " + visibile(spostati) + ". Non cancellare niente"
 			}
 			return aggiorna.Scambio{}, fermo("nessun esito dall'aiutante dello scambio entro %s%s: GestRip resta fermo "+
-				"finché chi ti aiuta con GestRip non controlla (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
+				"finché non controlla chi ti aiuta (gestrip giornale stato)%s", durata(a.attesa), lettura, nota(errors.Join(errF, errT)))
 		}
 		if !a.aspetta(ctx, a.intervallo) {
 			// Solo SIGTERM arriva qui (SIGHUP e SIGINT sono ignorati): il giornale resta senza esito, quindi
 			// «interrotta» appena il lucchetto è libero, e GestRip al prossimo avvio si ferma (non si indovina).
 			return aggiorna.Scambio{}, fermo("attesa dell'esito interrotta: il giornale resta senza esito e GestRip non " +
-				"riparte finché chi ti aiuta con GestRip non controlla (gestrip giornale stato)")
+				"riparte finché non controlla chi ti aiuta (gestrip giornale stato)")
 		}
 	}
 }
@@ -782,7 +782,7 @@ func (a *ambienteAggiorna) nienteCambiato(fileRichiesta string) bool {
 func (a *ambienteAggiorna) chiudiRifiutata(op *giornale.Operazione, motivo string) error {
 	testo := "l'aiutante dello scambio ha rifiutato la richiesta senza toccare niente: " + motivo
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, testo); err != nil {
-		return fermo("%s; e il giornale non si scrive (%w): GestRip non riparte finché chi ti aiuta con GestRip non controlla "+
+		return fermo("%s; e il giornale non si scrive (%w): GestRip non riparte finché non controlla chi ti aiuta "+
 			"(gestrip giornale stato)", visibile(testo), err)
 	}
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("richiesta rifiutata, GestRip non è stato toccato ed è "+
@@ -811,7 +811,7 @@ func (a *ambienteAggiorna) chiudi(op *giornale.Operazione, e giornale.Esito, mot
 		testo += ": " + causa.Error()
 	}
 	if err := op.Fine(e, testo); err != nil {
-		return fermo("%s; e il giornale non si scrive (%v): GestRip non riparte finché chi ti aiuta con GestRip non controlla "+
+		return fermo("%s; e il giornale non si scrive (%v): GestRip non riparte finché non controlla chi ti aiuta "+
 			"(gestrip giornale stato)", testo, err)
 	}
 	if e != giornale.EsitoFallitaConRitorno {

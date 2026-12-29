@@ -215,7 +215,7 @@ rispondeva».*
 ### Se GestRip non parte: il giornale fermo
 
 Se un aggiornamento o un ritorno si interrompe a metà e GestRip non può rimettersi a posto da solo, oppure non riesce e non
-torna indietro pulito, GestRip **non riparte** finché chi ti aiuta con GestRip non controlla.
+torna indietro pulito, GestRip **non riparte** finché non controlla chi ti aiuta.
 
 **Nel browser**, al posto del programma, chi lavora in negozio vede la pagina **«GestRip è fermo»**. Dice che cosa è successo
 (interrotto, non riuscito, o non si sa perché il giornale è rovinato), che cosa fare, e in fondo una riga per chi interviene.
@@ -225,19 +225,19 @@ negozio.»
 
 La pagina si vede dopo un blackout, riaccendendo il PC, e anche la mattina dopo un aggiornamento notturno non riuscito: GestRip
 si riaccende solo per mostrarla, senza toccare i dati. Se nel browser non si vede nemmeno la pagina («impossibile connettersi»),
-GestRip è spento del tutto: chiama chi ti aiuta con GestRip lo stesso.
+GestRip è spento del tutto: chiama lo stesso chi ti aiuta.
 
 C'è un caso in cui la pagina non compare: l'aggiornamento non è riuscito, GestRip è tornato alla versione di prima con i suoi
 dati, ma nemmeno quella rispondeva. Allora GestRip riprova a partire davvero, e se ci riesce si lavora come sempre.
 
-**Nel registro del PC** il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
-lanciare a chi ti aiuta con GestRip, e finisce con:
+**Nel registro del PC** il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando che
+deve lanciare chi ti aiuta, e finisce con:
 
 - se è rimasto a metà un aggiornamento o un ritorno: «Se è appena mancata la corrente aspetta 20 minuti: GestRip
   controlla da solo se può ripartire. Se il messaggio resta questo, chiama chi ti aiuta con GestRip: continuare a spegnere e
   riaccendere di solito non serve.»; in tutti gli altri casi: «Spegnere e riaccendere non serve: il messaggio resterà
   questo.»
-- «Cosa fare: chiama chi ti aiuta con GestRip e fagli lanciare questo comando sul computer del negozio:»
+- «Cosa fare: chiama chi ti aiuta con GestRip: deve lanciare questo comando sul computer del negozio:»
 - «Non cancellare né spostare file nella cartella di GestRip.»
 
 Che cosa fare:

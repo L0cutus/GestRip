@@ -222,7 +222,7 @@ La scheda lo dice con il riquadro «🔧 Fuori bottega presso …», la lista co
 Galleria» sopra la lista.
 
 **Giornale delle operazioni.** Il file in cui GestRip annota passo per passo un aggiornamento o un ritorno, così dopo
-un blackout sa dove si era fermato. Se i dati non erano stati toccati riparte da solo; altrimenti resta fermo finché chi ti aiuta con GestRip non
+un blackout sa dove si era fermato. Se i dati non erano stati toccati riparte da solo; altrimenti resta fermo finché chi ti aiuta non
 controlla con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano da chi ti aiuta con GestRip il …»
 (capitolo 15).
 

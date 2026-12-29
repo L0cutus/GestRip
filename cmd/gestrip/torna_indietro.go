@@ -293,7 +293,7 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 			return fermo("%s; e il giornale non si scrive (%v): fermare GestRip a mano e chiamare chi segue lo sviluppo", motivo, err)
 		}
 		return fermo("torna-indietro non riuscito a metà: %s.%s GestRip resta fermo con «fallita senza ritorno» finché "+
-			"chi ti aiuta con GestRip non controlla (gestrip giornale stato)", visibile(motivo), datiTornaIndietro(sc))
+			"non controlla chi ti aiuta (gestrip giornale stato)", visibile(motivo), datiTornaIndietro(sc))
 	}
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)

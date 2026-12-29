@@ -259,7 +259,7 @@ func eccezioneDelTornaIndietro(r *giornale.Registrazione, programma, fileStato s
 func messaggioFermo(let giornale.Lettura, db string) error {
 	var b strings.Builder
 	r := let.Reg
-	nonTocca := "GestRip non riparte da solo e non tocca i dati finché chi ti aiuta con GestRip non controlla.\n"
+	nonTocca := "GestRip non riparte da solo e non tocca i dati finché non controlla chi ti aiuta.\n"
 	riaccendere := "Spegnere e riaccendere non serve: il messaggio resterà questo.\n"
 	switch let.Stato {
 	case giornale.InCorso:
@@ -267,7 +267,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 		fmt.Fprintf(&b, "Cosa è in corso: %s, iniziato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata))
 		fmt.Fprintf(&b, "A che punto è: %s.\n", aCheePasso(r))
 		b.WriteString("Cosa fare: non spegnere il computer. Aspetta qualche minuto (per esempio 10 minuti) e riprova. Se il " +
-			"messaggio resta uguale, chiama chi ti aiuta con GestRip e fagli lanciare questo comando sul computer del negozio:\n")
+			"messaggio resta uguale, chiama chi ti aiuta con GestRip: deve lanciare questo comando sul computer del negozio:\n")
 		fmt.Fprintf(&b, "    %s\n", comandoStato(db))
 		b.WriteString("Non cancellare né spostare file nella cartella di GestRip.")
 		return errors.New(b.String())
@@ -297,7 +297,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 	}
 	b.WriteString(nonTocca)
 	b.WriteString(riaccendere)
-	b.WriteString("Cosa fare: chiama chi ti aiuta con GestRip e fagli lanciare questo comando sul computer del negozio:\n")
+	b.WriteString("Cosa fare: chiama chi ti aiuta con GestRip: deve lanciare questo comando sul computer del negozio:\n")
 	fmt.Fprintf(&b, "    %s\n", comandoStato(db))
 	b.WriteString("Non cancellare né spostare file nella cartella di GestRip.\n")
 	b.WriteString("Sarà lui a decidere come rimettere a posto.")

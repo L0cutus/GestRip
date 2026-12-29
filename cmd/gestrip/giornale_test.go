@@ -51,7 +51,7 @@ func TestServeFermoDalGiornale(t *testing.T) {
 		{"interrotta", func(t *testing.T, dati string) { mettiGiornale(t, dati, interrottaAlPasso2) },
 			[]string{"GestRip non parte", "si è interrotta a metà", "aggiornamento da 1.4.0 a 1.5.0",
 				"17/12/2026 alle 21:30", "passo 2 di 3, «cambio di versione»",
-				"Da allora GestRip non riparte da solo e non tocca i dati finché chi ti aiuta con GestRip non controlla.",
+				"Da allora GestRip non riparte da solo e non tocca i dati finché non controlla chi ti aiuta.",
 				"Spegnere e riaccendere non serve: il messaggio resterà questo.",
 				"Non cancellare né spostare file nella cartella di GestRip.", "chiama chi ti aiuta con GestRip", "gestrip giornale stato"}},
 		{"fallita senza ritorno pulito", func(t *testing.T, dati string) {
@@ -394,7 +394,7 @@ func TestMessaggioFermoFraseDelRiaccendere(t *testing.T) {
 	const (
 		puo    = "Se è appena mancata la corrente aspetta 20 minuti: GestRip controlla da solo se può ripartire. Se il messaggio resta questo, chiama chi ti aiuta con GestRip: continuare a spegnere e riaccendere di solito non serve."
 		nonPuo = "Spegnere e riaccendere non serve: il messaggio resterà questo."
-		fermo  = "GestRip non riparte da solo e non tocca i dati finché chi ti aiuta con GestRip non controlla."
+		fermo  = "GestRip non riparte da solo e non tocca i dati finché non controlla chi ti aiuta."
 	)
 	for _, c := range []struct {
 		nome, operazione, db string

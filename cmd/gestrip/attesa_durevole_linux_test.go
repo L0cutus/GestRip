@@ -54,7 +54,7 @@ var comandiConAttesa = []struct {
 
 func TestAttesaScadutaRichiestaDurevole(t *testing.T) {
 	const (
-		base  = "nessun esito dall'aiutante dello scambio entro 60 minuti: GestRip resta fermo finché chi ti aiuta con GestRip non controlla (gestrip giornale stato)"
+		base  = "nessun esito dall'aiutante dello scambio entro 60 minuti: GestRip resta fermo finché non controlla chi ti aiuta (gestrip giornale stato)"
 		fsync = "richiesta di scambio tolta, ma la cancellazione non è resa durevole (fsync della cartella): "
 	)
 	fsyncRotto := func(p *provaAggiorna) {
