@@ -252,7 +252,6 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 				n.t.Fatal(err)
 			}
 		}, "non si sa se"},
-		"segno verso un'altra": {cambia(func(_ *negozio, s *segnoProva) { s.A = "1.4.0" }), "altre versioni"},
 		"copia scambiata": {func(n *negozio) {
 			c := n.dati(CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase)
 			if err := errors.Join(os.Rename(c, c+".x"), os.WriteFile(c, []byte(contenutoDiPrima), 0o600), os.Remove(c+".x")); err != nil {
@@ -316,19 +315,8 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 			n.restaFerma(e, err, "incompleto: manca "+campo)
 		}
 	}
-	// Il giornale dice un'altra versione di partenza, installata anche lei: la copia non è sua.
-	n := inProva(t, false)
-	scriviFile(t, binarioDi(n.a.radice, "0.9.0"), "x")
-	if err := os.Remove(n.dati(giornale.NomeGiornale)); err != nil {
-		t.Fatal(err)
-	}
-	n.interrompi(t, giornale.OperazioneAggiornamento, "0.9.0", "1.3.0", idInterrotta, 2)
-	n.nuovaSorda = true
-	if e, _ := n.riprendi(); e != aggiorna.EsitoFallito || n.corrente(t) != "1.3.0" || !strings.Contains(n.ultimo(t).Messaggio, "altre versioni") {
-		t.Errorf("giornale con un'altra partenza: %q %+v", e, n.ultimo(t))
-	}
 	// Aperta la versione nuova di un aggiornamento di prima: non conta.
-	n = inProva(t, false)
+	n := inProva(t, false)
 	segnaAperta(n, idDaDisfare)
 	n.nuovaSorda = true
 	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
@@ -553,6 +541,16 @@ func TestProvaNonRipresa(t *testing.T) {
 			s.Id, s.DatiNuovi = idDaDisfare, n.dati(PrefissoDopo+idDaDisfare+"-20261219T014100Z")
 		}),
 	}
+	// Un'altra versione di partenza nel giornale, installata anche lei: la copia non è sua. Nemmeno se la nuova risponde.
+	tutti["giornale con un'altra partenza"] = func(n *negozio) {
+		scriviFile(n.t, binarioDi(n.a.radice, "0.9.0"), "x")
+		registro(agg, "0.9.0", "1.3.0", idInterrotta, 2)(n)
+	}
+	tutti["segno verso un'altra"] = func(n *negozio) {
+		s := n.segno()
+		s.A = "1.4.0"
+		n.scriviSegnoProva(s)
+	}
 	soloMovimento := map[string]func(*negozio){
 		"versione di prima assente": togli(func(n *negozio) string { return filepath.Join(n.a.radice, "releases", "1.0.0") }),
 		"copia scambiata": func(n *negozio) {
@@ -560,12 +558,7 @@ func TestProvaNonRipresa(t *testing.T) {
 			s.Copia.Inode++
 			n.scriviSegnoProva(s)
 		},
-		"segno rotto": func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, NomeProva), "{") },
-		"segno di altre versioni": func(n *negozio) {
-			s := n.segno()
-			s.Da = "0.9.0"
-			n.scriviSegnoProva(s)
-		},
+		"segno rotto":               func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, NomeProva), "{") },
 		"scritto dopo il movimento": func(n *negozio) { scritti(n.t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento+time.Second)) },
 	}
 	for _, inMovimento := range []bool{false, true} {
@@ -750,11 +743,29 @@ func TestProvaRipresaInCiclo(t *testing.T) {
 	n := inProva(t, false)
 	segnaAperta(n, idInterrotta)
 	n.a.tempoAvvio = time.Minute
-	n.a.servizio = &servizioInCiclo{Servizio: n.a.servizio, p: n.prova, cadute: map[string]int{"1.3.0": sempre}, letture: map[string]int{}}
+	ciclo := &servizioInCiclo{Servizio: n.a.servizio, p: n.prova, cadute: map[string]int{"1.3.0": sempre}, letture: map[string]int{}}
+	n.a.servizio = ciclo
 	inizio := time.Now()
 	e, err := n.riprendi()
-	if n.restaFerma(e, err, "già aperta"); time.Since(inizio) > 20*time.Second {
-		t.Errorf("ha aspettato %v", time.Since(inizio))
+	if n.restaFerma(e, err, "già aperta"); time.Since(inizio) > 20*time.Second || !strings.Contains(err.Error(), "riavvi") {
+		t.Errorf("ha aspettato %v: %v", time.Since(inizio), err)
+	}
+	// Una caduta sotto la soglia non basta: poi risponde.
+	n = inProva(t, false)
+	n.a.servizio = &servizioInCiclo{Servizio: n.a.servizio, p: n.prova, cadute: map[string]int{"1.3.0": RiavviiMassimi}, letture: map[string]int{}}
+	if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || err != nil {
+		t.Errorf("sotto la soglia: %q %v", e, err)
+	}
+}
+
+// La nuova sta lavorando e la domanda si interrompe: non vuol dire che non risponde, e non si ferma.
+func TestProvaGiàAlLavoroInterrotta(t *testing.T) {
+	n := inProva(t, false)
+	n.acceso = true
+	ctx, annulla := context.WithCancel(t.Context())
+	n.a.salute = saluteFunzione(func() error { annulla(); return errFinto })
+	if e, err := n.a.riprendi(ctx, idInterrotta, n.utente); e != "" || !errors.Is(err, context.Canceled) || n.fermate != 0 || !n.acceso {
+		t.Errorf("%q %v, fermate %d", e, err, n.fermate)
 	}
 }
 

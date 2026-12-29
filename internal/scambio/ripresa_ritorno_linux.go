@@ -265,7 +265,7 @@ func (a *ambiente) giàAlLavoro(ctx context.Context, v string) (bool, error) {
 		return false, err
 	}
 	if a.salute.Prova(ctx) != nil {
-		return false, nil
+		return false, ctx.Err() // la domanda interrotta non è un no
 	}
 	st, err := a.servizio.Stato(ctx)
 	if err != nil {

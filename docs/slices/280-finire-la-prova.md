@@ -11,9 +11,9 @@
   quindi può solo vietare il ritorno: se c'è per quell'id, o non si legge, è vietato. Prima di quel punto nel database scrivono solo le migrazioni e la chiave del server.
 - **I 20 minuti** dall'inizio della prova restano come secondo controllo sulle scritture nel database.
 - **«Dati-in-movimento» e niente ancora spostato:** finisce il ritorno, senza riavviare la nuova. Se il database è stato scritto più di 5 secondi dopo quell'esito resta fermo.
-- **`prova.json`**, di root: operazione, versioni, accensione, ora, riprese fatte, ritorno permesso, e la copia di prima (inode, byte, ora) com'era appena controllata: se è cambiata non si torna. Un segno incompleto o che non si legge nega il ritorno, anche quello già deciso. Se non si scrive durante un aggiornamento normale l'aggiornamento va avanti, con una riga nel registro.
+- **`prova.json`**, di root: operazione, versioni, accensione, ora, riprese fatte, ritorno permesso, e la copia di prima (inode, byte, ora) com'era appena controllata: se è cambiata non si torna. Se le versioni non sono quelle del giornale non si finisce niente. Un segno incompleto o che non si legge nega il ritorno, anche quello già deciso. Se non si scrive durante un aggiornamento normale l'aggiornamento va avanti, con una riga nel registro.
 - **Tre riavvii** interrotti; la quarta volta si torna indietro se è permesso, se no fermo. Se la nuova non risponde senza interruzioni il tentativo è uno solo.
-- **Segnale durante la ripresa:** aspettando una versione non resta nessun esito, e si finisce all'accensione dopo; fra le rinomine il ritorno va avanti.
+- **Segnale durante la ripresa:** se la versione aspettata non ha ancora risposto non resta nessun esito, e si finisce all'accensione dopo; fra le rinomine il ritorno va avanti.
 
 ## I due casi della notte
 Comando e aiutante morti, PC acceso con la versione nuova fino al mattino, poi blackout, e la nuova non riparte:

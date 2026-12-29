@@ -140,7 +140,7 @@ func (a *ambiente) maiAperta(id string, u Utente) error {
 
 const (
 	copiaCambiata = "la copia del database di prima non è più quella controllata prima dell'aggiornamento"
-	altreVersioni = "il segno della prova parla di altre versioni"
+	altreVersioni = "il segno della prova parla di altre versioni che il giornale"
 )
 
 // provaDopo dà il segno da scrivere prima della prossima prova di g. perché dice come mai il ritorno è vietato ("" se si può).
@@ -170,8 +170,6 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		perché = "la prova risulta cominciata nel futuro: l'orologio non è affidabile"
 	case scritto.After(s.Quando.Add(margineProva)):
 		perché = "nel database si è scritto dopo il tempo della prova: con la versione nuova si è lavorato"
-	case s.Da != g.da || s.A != g.ric.Versione:
-		perché = altreVersioni
 	case s.Copia != segnoDi(g.copia):
 		perché = copiaCambiata
 	case errV != nil:
@@ -273,6 +271,12 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 	if err != nil {
 		return nil, err
 	}
+	// Il giornale contraddice il segno di root: non si finisce niente, perché l'esito darebbe alla copia una versione che non è la sua, e
+	// un torna-indietro dopo ci crederebbe.
+	segno, errS := a.leggiProva(id)
+	if errS == nil && (segno.Da != r.Da || segno.A != r.A) {
+		return nil, errors.New(altreVersioni)
+	}
 	if torna {
 		scritto, err := a.ultimaScrittura(u)
 		if err != nil {
@@ -283,13 +287,11 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		}
 		// NomeAperta qui non conta: la decisione di tornare è stata presa con l'aiutante vivo. Per lo stesso motivo il segno può non
 		// esserci (l'aggiornamento l'ha fatto una versione che non lo scriveva), ma se c'è si deve leggere.
-		switch s, err := a.leggiProva(id); {
-		case errors.Is(err, errSenzaSegno):
-		case err != nil:
-			return nil, err
-		case s.Da != r.Da || s.A != r.A:
-			return nil, errors.New(altreVersioni)
-		case s.Copia != segnoDi(copia):
+		switch {
+		case errors.Is(errS, errSenzaSegno):
+		case errS != nil:
+			return nil, errS
+		case segno.Copia != segnoDi(copia):
 			return nil, errors.New(copiaCambiata)
 		}
 	}
