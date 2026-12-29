@@ -28,6 +28,8 @@ import (
 const (
 	attesaSalute = time.Minute
 	tempoComando = 3 * time.Minute
+	// attesaLucchetto è quanto «subito» aspetta un giro del timer: il tetto di gestrip-demo-ricambio.service.
+	attesaLucchetto = 20 * time.Minute
 )
 
 // ricambio è la parte che ferma e avvia la demo. Non tocca nessun file: lo fanno i passi.
@@ -87,21 +89,19 @@ func (r ricambio) avvia(ctx context.Context) error {
 
 // controllo è il giro del timer: finisce un ricambio rimasto a metà, o ne fa uno se serve. Una demo fermata a mano resta ferma.
 func (r ricambio) controllo(ctx context.Context) error {
-	testo, err := r.passo(ctx, "stato")
+	s, err := r.leggiStato(ctx)
 	if err != nil {
 		return err
 	}
-	var s stato
-	if err := json.Unmarshal([]byte(testo), &s); err != nil {
-		return fmt.Errorf("stato della demo: %w", err)
-	}
 	if s.InCorso {
-		r.scrivi("un ricambio è rimasto a metà: lo finisco")
-		if err := r.avvia(ctx); err != nil {
+		if err := r.riprendi(ctx, s.Altro); err != nil {
 			r.scrivi("%v", err)
+			if ctx.Err() != nil {
+				return err
+			}
 			return r.ricambia(ctx, "la ripresa non è riuscita")
 		}
-		return r.fai(ctx, "pulisci")
+		return nil
 	}
 	if s.Motivo == "" {
 		return nil
@@ -115,6 +115,55 @@ func (r ricambio) controllo(ctx context.Context) error {
 		return nil
 	}
 	return r.ricambia(ctx, s.Motivo)
+}
+
+func (r ricambio) leggiStato(ctx context.Context) (s stato, err error) {
+	testo, err := r.passo(ctx, "stato")
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal([]byte(testo), &s); err != nil {
+		return s, fmt.Errorf("stato della demo: %w", err)
+	}
+	return s, nil
+}
+
+// riprendi finisce un ricambio rimasto a metà. Se il negozio in uso non risponde e ce n'è un altro intero prova con quello:
+// può essere l'ultimo che funzionava, e crearne uno nuovo lo butterebbe.
+func (r ricambio) riprendi(ctx context.Context, altro bool) error {
+	r.scrivi("un ricambio è rimasto a metà: lo finisco")
+	err := r.avvia(ctx)
+	if err != nil && altro {
+		r.scrivi("%v: provo con l'altro negozio", err)
+		if e := r.ferma(ctx); e != nil {
+			return errors.Join(err, e)
+		}
+		if e := r.fai(ctx, "scambia"); e != nil {
+			return errors.Join(err, e)
+		}
+		err = r.avvia(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	return r.fai(ctx, "pulisci")
+}
+
+// subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde.
+func (r ricambio) subito(ctx context.Context) error {
+	s, err := r.leggiStato(ctx)
+	if err != nil {
+		return err
+	}
+	if s.InCorso {
+		if err := r.riprendi(ctx, s.Altro); err != nil {
+			r.scrivi("%v", err)
+			if ctx.Err() != nil {
+				return err
+			}
+		}
+	}
+	return r.ricambia(ctx, "chiesto a mano")
 }
 
 // ricambia azzera la demo. Fino a «segna» la demo gira su quella di prima, e un errore la lascia lì.
@@ -146,7 +195,7 @@ func (r ricambio) ricambia(ctx context.Context, motivo string) error {
 			return err
 		}
 		r.scrivi("demo azzerata")
-		return nil
+		return r.fai(ctx, "riuscito")
 	}
 	if senzaPosto {
 		return fmt.Errorf("negozio nuovo: %w", err)
@@ -244,6 +293,26 @@ func saluteDi(ctx context.Context, indirizzo string) error {
 		return fmt.Errorf("/healthz: %d %q", resp.StatusCode, corpo)
 	}
 	return nil
+}
+
+// unoPerVolta esegue fai con il lucchetto del ricambio; se è occupato aspetta fino ad attesa, poi disco.ErrOccupata.
+func unoPerVolta(ctx context.Context, percorso string, attesa time.Duration, fai func(context.Context) error) error {
+	scade := time.Now().Add(attesa)
+	for {
+		libera, err := prendiLucchetto(percorso)
+		if err == nil {
+			defer libera()
+			return fai(ctx)
+		}
+		if !errors.Is(err, disco.ErrOccupata) || !time.Now().Before(scade) {
+			return fmt.Errorf("lucchetto del ricambio: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 // prendiLucchetto tiene un ricambio per volta. Il file lo crea la posa, leggibile solo da root.

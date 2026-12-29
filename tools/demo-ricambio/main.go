@@ -7,6 +7,7 @@
 //	demo-ricambio controllo    ogni due minuti, da gestrip-demo-ricambio.timer: azzera se è ora o se lo spazio finisce
 //	demo-ricambio subito       azzera adesso (sudo, a mano)
 //	demo-ricambio avvio        prima di serve, da gestrip-demo.service: un negozio intero c'è sempre
+//	demo-ricambio rete         prima di tutto, da gestrip-demo.service: riesce solo se il divieto di uscita funziona
 //	demo-ricambio passo NOME   uso interno
 //
 // controllo e subito girano da root solo per systemctl: ogni file della demo lo tocca un figlio con l'utente della demo.
@@ -40,16 +41,19 @@ const (
 	facciaPubblica = "127.0.0.1:27112"
 )
 
-// Le misure dell'area della demo (var-lib-gestrip\x2ddemo.mount, 256 MB). Un negozio finto pesa circa 1 MB, foto comprese
-// (docs/slices/270).
+// Le misure dell'area della demo. Un negozio finto con i disegni pesa circa 1 MB (docs/slices/270).
 const (
 	mega = 1 << 20
+	// misuraArea è quella di gestrip-demo-area.mount.
+	misuraArea = 256 * mega
 	// postoPerUnNegozio è lo spazio libero che si vuole per creare il nuovo accanto al vecchio.
 	postoPerUnNegozio = 32 * mega
 	// sogliaLibero: sotto, si azzera. Sta sopra postoPerUnNegozio, così di regola il nuovo ci sta ancora.
 	sogliaLibero = 64 * mega
 	// massimoDatabase: sopra, si azzera anche se lo spazio c'è.
 	massimoDatabase = 100 * mega
+	// massimoNegozio: un negozio appena nato più pesante si rifiuta. Due devono stare nell'area con la riserva.
+	massimoNegozio = (misuraArea - sogliaLibero) / 2
 )
 
 const (
@@ -76,38 +80,42 @@ func main() {
 	os.Exit(uscitaErrore)
 }
 
-var errUso = errors.New("uso: demo-ricambio controllo|subito|avvio")
+var errUso = errors.New("uso: demo-ricambio controllo|subito|avvio|rete")
 
 func comando(ctx context.Context, args []string, uid int, out io.Writer) error {
 	if len(args) == 0 {
 		return errUso
 	}
 	switch {
+	case len(args) == 1 && args[0] == "rete":
+		return senzaUscita(indirizzoDiProva)
 	case len(args) == 1 && (args[0] == "controllo" || args[0] == "subito"):
 		if uid != 0 {
 			return errors.New("va lanciato da root: ferma e avvia " + servizio)
 		}
-		libera, err := prendiLucchetto(fileLucchetto)
-		if errors.Is(err, disco.ErrOccupata) && args[0] == "controllo" {
-			fmt.Fprintln(os.Stderr, "demo-ricambio: un altro ricambio è in corso")
-			return nil
+		if err := montata(cartellaDati); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("lucchetto del ricambio: %w", err)
-		}
-		defer libera()
 		r, err := ricambioVero()
 		if err != nil {
 			return err
 		}
 		if args[0] == "subito" {
-			return r.ricambia(ctx, "chiesto a mano")
+			return unoPerVolta(ctx, fileLucchetto, attesaLucchetto, r.subito)
 		}
-		return r.controllo(ctx)
+		err = unoPerVolta(ctx, fileLucchetto, 0, r.controllo)
+		if errors.Is(err, disco.ErrOccupata) {
+			fmt.Fprintln(os.Stderr, "demo-ricambio: un altro ricambio è in corso")
+			return nil
+		}
+		return err
 	case len(args) == 1 && args[0] == "avvio", len(args) == 2 && args[0] == "passo":
 		// Mai root: un collegamento messo da chi avesse preso la demo non deve portare fuori dai file della demo.
 		if uid == 0 {
 			return errors.New("i file della demo li tocca solo l'utente " + utente + ", mai root")
+		}
+		if err := montata(cartellaDati); err != nil {
+			return err
 		}
 		return areaVera().passo(ctx, args[len(args)-1], out)
 	}
@@ -179,6 +187,8 @@ func (a area) passo(ctx context.Context, nome string, out io.Writer) error {
 		return a.svuota()
 	case "pulisci":
 		return a.pulisci()
+	case "riuscito":
+		return a.togliSegno(segnoProva)
 	}
 	return errUso
 }

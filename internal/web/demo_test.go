@@ -670,6 +670,35 @@ func TestDemoTutteLePagine(t *testing.T) {
 	}
 }
 
+// visitaDi è la riga che ogni GET della demo aggiunge al registro delle azioni; chi non c'è non ne aggiunge nel giro di
+// TestDemoTettoDelleVisite.
+var visitaDi = map[string]string{
+	"GET /{$}":                                     "repair.index_viewed",
+	"GET /audit":                                   "audit.viewed",
+	"GET /repairs/{id}":                            "repair.viewed",
+	"GET /repairs/{id}/photos/{foto}":              "repair.staff_photo_viewed",
+	"GET /repairs/{id}/anteprima-cliente":          "repair.customer_preview_viewed",
+	"GET /repairs/{id}/receipt.pdf":                "repair.receipt_generated",
+	"GET /repairs/{id}/label.pdf":                  "repair.label_generated",
+	"GET /repairs/{id}/scheda.pdf":                 "repair.sheet_generated",
+	"GET /repairs/report.pdf":                      "repair.report_generated",
+	"GET /repairs/{id}/firma.png":                  "repair.signature_viewed",
+	"GET /handovers/{id}/labels.pdf":               "handover.labels_generated",
+	"GET /handovers/history":                       "handover.history_viewed",
+	"GET /handovers/{storico}/{id}":                "handover.history_detail_viewed",
+	"GET /handovers/reminders":                     "handover.reminders_viewed",
+	"GET /sales/{id}/photos/{posizione}":           "sale.staff_photo_viewed",
+	"GET /r/{token}/foto/{foto}":                   "repair.public_photo_viewed",
+	"GET /stato/{busta}/{anno}":                    "repair.legacy_public_viewed",
+	"GET /foto/{slug}/{file}":                      "repair.public_photo_viewed",
+	"GET /artigiano/{id}":                          "repair.public_artisan_viewed",
+	"GET /artigiano/{busta}/{anno}":                "repair.legacy_artisan_viewed",
+	"GET /artigiano/{id}/foto/{foto}":              "repair.public_photo_viewed",
+	"GET /lotto/{token}/buste/{busta}/foto/{foto}": "repair.public_photo_viewed",
+	"GET /w/{token}/photos/{posizione}":            "sale.public_photo_viewed",
+	"GET /w/{token}/current/photos/{posizione}":    "sale.public_photo_viewed",
+}
+
 // senza200 sono i GET che nella prova non danno 200 a nessuno: rimandi, link a uso unico o ritirati, una firma che non c'è
 // e le pagine del titolare che vogliono pezzi di serve (con la fascia le guarda TestServeDemo in cmd/gestrip).
 var senza200 = map[string]bool{"GET /cerca": true, "GET /sales/filtra": true, "GET /settings": true, "GET /repairs/{id}/firma.png": true,
@@ -1317,8 +1346,14 @@ func TestDemoTettoDelleVisite(t *testing.T) {
 	if r := dip.prova(dipendenteDemo, pwDemo); !redirectA(r, "/") {
 		t.Fatalf("accesso: %d", r.codice)
 	}
+	tit := nuovoBrowser(t, x.interna)
+	if r := tit.prova(titolareDemo, pwDemo); !redirectA(r, "/") {
+		t.Fatalf("accesso del titolare: %d", r.codice)
+	}
 	x.percorsi(t, x.lottoInviato(t, dip))
 	righe := func() int { return contaSQL(t, x.d, `SELECT count(*) FROM eventi_audit`) }
+	ultima := func() string { return x.uno(t, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`) }
+	viste := map[string]bool{}
 	giro := func(cosa string) (scritte int) {
 		for n, r := range x.rotte {
 			perc, get := strings.CutPrefix(r.pattern, "GET ")
@@ -1331,15 +1366,30 @@ func TestDemoTettoDelleVisite(t *testing.T) {
 			b := dip
 			if n >= x.diPubblica {
 				b = pub
+			} else if perc == "/login" {
+				b = nuovoBrowser(t, x.interna)
+			} else if !senza200[r.pattern] && (perc == "/audit" || strings.HasPrefix(perc, "/settings")) {
+				// Le vede solo il titolare. Quelle di senza200 qui non hanno lavori e backup: le prova TestServeDemo.
+				b = tit
 			}
 			prima := righe()
-			b.vai("GET", strings.TrimSuffix(perc, "{$}"), nil, nil)
-			if n := righe() - prima; n > 0 {
-				scritte += n
-				if x.d.Visite != nil {
-					t.Errorf("%s: %s scrive %d righe a tetto pieno: %s", cosa, r.pattern, n,
-						x.uno(t, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`))
+			codice := b.vai("GET", strings.TrimSuffix(perc, "{$}"), nil, nil).codice
+			n := righe() - prima
+			scritte += n
+			if (codice != http.StatusOK) != senza200[r.pattern] || codice >= 500 || codice == http.StatusForbidden {
+				t.Errorf("%s: %s risponde %d", cosa, r.pattern, codice)
+			}
+			if x.d.Visite != nil {
+				if n != 0 {
+					t.Errorf("%s: %s scrive %d righe a tetto pieno: %s", cosa, r.pattern, n, ultima())
 				}
+				continue
+			}
+			viste[r.pattern] = true
+			voluta := visitaDi[r.pattern]
+			sue := contaSQL(t, x.d, `SELECT count(*) FROM (SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT ?) WHERE azione = ?`, n, voluta)
+			if (n == 0) != (voluta == "") || n > 0 && sue == 0 {
+				t.Errorf("%s: %s scrive %d righe, l'ultima %q, voluta %q", cosa, r.pattern, n, ultima(), voluta)
 			}
 		}
 		return scritte
@@ -1347,20 +1397,32 @@ func TestDemoTettoDelleVisite(t *testing.T) {
 	if n := giro("senza tetto"); n < 20 {
 		t.Fatalf("senza tetto solo %d righe: la prova non guarda niente", n)
 	}
+	for p := range visitaDi {
+		if !viste[p] {
+			t.Errorf("%s: mai provata", p)
+		}
+	}
 	if err := audit.LimitaVisite(context.Background(), x.d, 1); err != nil {
 		t.Fatal(err)
 	}
 	giro("a tetto pieno")
 	prima := righe()
 	for _, p := range []string{"/r/sbagliato", "/w/sbagliato", "/g/9?t=x", "/lotto/sbagliato", "/artigiano/1?t=x", "/stato/9999/26?pw=x"} {
-		for range 30 { // oltre il limite della faccia pubblica: c'è anche la riga del blocco
-			pub.vai("GET", p, nil, nil)
+		for range 30 { // oltre il limite della faccia pubblica
+			if c := pub.vai("GET", p, nil, nil).codice; c < 400 || c >= 500 {
+				t.Errorf("%s: %d", p, c)
+			}
 		}
 	}
-	dip.vai("POST", "/cerca-qr", url.Values{"codice": {"non-c-e"}}, nil)
-	if n := righe() - prima; n != 0 {
-		t.Errorf("link sbagliati e ricerche: %d righe a tetto pieno, l'ultima %s", n, x.uno(t, `SELECT azione FROM eventi_audit ORDER BY id DESC LIMIT 1`))
+	if r := dip.vai("POST", "/cerca-qr", modulo(dip, "codice", "non-c-e"), nil); r.codice >= 400 {
+		t.Errorf("ricerca: %d", r.codice)
 	}
+	// I blocchi si registrano anche a tetto pieno, e sono le sole righe nuove.
+	sicurezza := contaSQL(t, x.d, `SELECT count(*) FROM eventi_audit WHERE azione LIKE 'security.%' AND id > (SELECT max(id) FROM eventi_audit) - ?`, righe()-prima)
+	if n := righe() - prima; n == 0 || n != sicurezza {
+		t.Errorf("link sbagliati e ricerche: %d righe a tetto pieno, %d di sicurezza, l'ultima %s", n, sicurezza, ultima())
+	}
+	prima = righe()
 	if _, err := x.b.CambiaFissata(context.Background(), 1, audit.Contesto{Attore: dipendenteDemo}); err != nil {
 		t.Fatal(err)
 	}
@@ -1386,5 +1448,25 @@ func TestDemoDurataNeiTesti(t *testing.T) {
 	}
 	if dd.Demo = false; mustInterna(t, dd) == nil {
 		t.Error("a demo spenta la durata non serve")
+	}
+}
+
+// Il corpo di un modulo ha un tetto basso solo nella demo: oltre è il 413 di sempre, prima del token.
+func TestDemoModuloPiccolo(t *testing.T) {
+	x := nuovaProvaDemo(t)
+	corpo := func(n int) url.Values { return url.Values{"x": {strings.Repeat("a", n-len("x="))}} }
+	for n, vuole := range map[int]int{limiteModuloDemo: http.StatusForbidden, limiteModuloDemo + 1: http.StatusRequestEntityTooLarge} {
+		if r := nuovoBrowser(t, x.interna).vai("POST", "/nuova", corpo(n), nil); r.codice != vuole {
+			t.Errorf("interna, %d byte: %d, voluto %d", n, r.codice, vuole)
+		}
+		if r := nuovoBrowser(t, x.pubblica).vai("POST", "/r/x/messaggio", corpo(n), nil); r.codice != vuole {
+			t.Errorf("pubblica, %d byte: %d, voluto %d", n, r.codice, vuole)
+		}
+	}
+	dd := dipendenzeProva(&sondaFinta{pronto: true}, slog.New(slog.DiscardHandler), &utentiFinti{attivo: true})
+	for n, vuole := range map[int]int{LimiteModulo: http.StatusForbidden, LimiteModulo + 1: http.StatusRequestEntityTooLarge} {
+		if r := nuovoBrowser(t, mustInterna(t, dd)).vai("POST", "/login", corpo(n), nil); r.codice != vuole {
+			t.Errorf("demo spenta, %d byte: %d, voluto %d", n, r.codice, vuole)
+		}
 	}
 }

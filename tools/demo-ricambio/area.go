@@ -25,7 +25,7 @@ const (
 	nuovo      = "nuovo"    // quello in preparazione; dopo lo scambio, il vecchio
 	daButtare  = "butta"    // si cancella solo da qui: una cancellazione a metà non passa mai per un negozio intero
 	segnoCorso = "in-corso" // c'è mentre la demo è ferma per un ricambio: se resta, il controllo dopo lo finisce
-	segnoProva = "tentato"  // l'ultimo ricambio cominciato
+	segnoProva = "tentato"  // l'ultimo ricambio cominciato; uno riuscito lo toglie
 	segnoNato  = "nato"     // dentro ogni negozio: quando è stato creato
 
 	nomeDatabase = "gestrip.db"
@@ -33,8 +33,8 @@ const (
 	nomeIncompleto = "negozio-incompleto.db"
 )
 
-// pausa è il tempo minimo fra due ricambi automatici: se il nuovo non parte, o lo spazio manca per altro, la demo non si
-// ferma a ogni giro.
+// pausa è il tempo minimo dopo un ricambio non riuscito: se il nuovo non parte la demo non si ferma a ogni giro. Dopo uno
+// riuscito non c'è, così l'area riempita di nuovo si azzera al giro dopo.
 const pausa = 5 * time.Minute
 
 var errPosto = errors.New("spazio finito: il negozio nuovo non ci sta accanto a quello in uso")
@@ -77,6 +77,20 @@ func (a area) blocca(ctx context.Context) (func(), error) {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+// montata rifiuta una cartella che non è il montaggio in memoria della demo: senza, si scriverebbe e si cancellerebbe sul disco
+// vero.
+func montata(p string) error {
+	var f unix.Statfs_t
+	var qui, sopra unix.Stat_t
+	if err := errors.Join(unix.Statfs(p, &f), unix.Lstat(p, &qui), unix.Lstat(filepath.Dir(p), &sopra)); err != nil {
+		return fmt.Errorf("%s: montaggio non controllato: %w", p, err)
+	}
+	if f.Type != unix.TMPFS_MAGIC || qui.Dev == sopra.Dev {
+		return fmt.Errorf("%s non è il montaggio in memoria della demo, non tocco niente: avvia %s", p, servizio)
+	}
+	return nil
 }
 
 // controlla viene prima di ogni passo: la cartella non è quella di un negozio, non passa da un collegamento, e ogni
@@ -153,18 +167,27 @@ func (a area) avvio(ctx context.Context) error {
 			return err
 		}
 	}
-	return a.scambia()
+	if err := a.scambia(); err != nil {
+		return err
+	}
+	// Un negozio nato per un riavvio della macchina non è un ricambio da ritentare. Dentro un ricambio lo dice chi lo conduce.
+	if _, err := os.Lstat(a.in(segnoCorso)); errors.Is(err, fs.ErrNotExist) {
+		return a.togliSegno(segnoProva)
+	}
+	return nil
 }
 
 // esito di «passo stato».
 type stato struct {
 	InCorso bool   // un ricambio è rimasto a metà
+	Altro   bool   // e in «nuovo» c'è un negozio intero: quello di prima, o quello non ancora messo in uso
 	Motivo  string // perché azzerare adesso; vuoto: non serve
 }
 
 func (a area) stato() (stato, error) {
 	if _, err := os.Lstat(a.in(segnoCorso)); err == nil {
-		return stato{InCorso: true}, nil
+		altro, err := a.intero(nuovo)
+		return stato{InCorso: true, Altro: altro}, err
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return stato{}, err
 	}
@@ -244,6 +267,13 @@ func (a area) crea(ctx context.Context) error {
 	}
 	err := a.semina(ctx, a.in(nuovo))
 	a.qui("creato")
+	// Il peso viene prima dello spazio: un negozio troppo grande che riempie l'area non deve far togliere quello in uso.
+	if peso, errPeso := pesoDi(a.in(nuovo)); errPeso != nil {
+		err = errors.Join(err, errPeso)
+	} else if peso > massimoNegozio {
+		return errors.Join(fmt.Errorf("il negozio nuovo pesa %.1f MB e può pesarne al più %d: due non starebbero nell'area con la riserva. "+
+			"Probabilmente sono le foto messe con -foto", float64(peso)/mega, massimoNegozio/mega), err, a.togli(nuovo))
+	}
 	if err == nil {
 		err = verifica(ctx, a.in(nuovo, nomeDatabase))
 	}
@@ -260,6 +290,26 @@ func (a area) crea(ctx context.Context) error {
 		err = fmt.Errorf("%w (%w)", errPosto, err)
 	}
 	return errors.Join(err, a.togli(nuovo))
+}
+
+// pesoDi è lo spazio che i file sotto dir occupano nell'area, a pagine intere; zero se dir non c'è.
+func pesoDi(dir string) (peso int64, err error) {
+	const pagina = 4096
+	err = filepath.WalkDir(dir, func(_ string, v fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		fi, err := v.Info()
+		if err != nil {
+			return err
+		}
+		peso += (fi.Size() + pagina - 1) / pagina * pagina
+		return nil
+	})
+	return peso, err
 }
 
 // verifica apre il negozio nuovo e ne controlla la struttura e il segno.
@@ -321,7 +371,15 @@ func (a area) pulisci() error {
 		return err
 	}
 	a.qui("tolto")
-	return os.RemoveAll(a.in(segnoCorso))
+	return a.togliSegno(segnoCorso)
+}
+
+// togliSegno toglie un segno, che è un file: una cartella al suo posto non si cancella.
+func (a area) togliSegno(nome string) error {
+	if err := os.Remove(a.in(nome)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // togli cancella la cartella nome passando da daButtare.

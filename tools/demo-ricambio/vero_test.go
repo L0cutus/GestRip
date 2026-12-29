@@ -94,7 +94,7 @@ func TestRicambioVero(t *testing.T) {
 	password := rand.Text()
 	filePw, conf := filepath.Join(dir, "password"), filepath.Join(dir, "apparecchio.conf")
 	must(t, os.WriteFile(filePw, []byte(password+"\n"), 0o600))
-	must(t, os.WriteFile(conf, []byte("demo = si\ndemo_ricambio = 2h\n"), 0o600))
+	must(t, os.WriteFile(conf, []byte("demo = si\ndemo_ricambio = 3h\n"), 0o600))
 	a := area{base: filepath.Join(dir, "demo"), semina: negozioFinto(filepath.Join(dir, "negoziofinto"), filePw), adesso: time.Now,
 		durata: func() (time.Duration, error) { return durataDi(conf) }}
 	a.libero = func() (uint64, error) { return disco.SpazioLibero(a.base) }
@@ -180,9 +180,17 @@ func TestRicambioVero(t *testing.T) {
 	if !v.dentroLaLista(t, "http://"+interna) {
 		t.Fatal("azzerata prima del tempo")
 	}
-	vecchio := time.Now().Add(-2 * time.Hour)
-	must(t, os.Chtimes(a.in(inUso, segnoNato), vecchio, vecchio))
-	must(t, os.Remove(a.in(segnoProva)))
+	// La durata promessa ai visitatori è quella che usa il ricambio: tutti e due la leggono dallo stesso file.
+	if _, corpo := v.vai(t, "GET", "http://"+interna+"/", nil); !strings.Contains(corpo, "Ogni tre ore si cancella tutto") {
+		t.Errorf("la fascia non dice tre ore: %.500q", corpo)
+	}
+	invecchia := func(d time.Duration) { q := time.Now().Add(-d); must(t, os.Chtimes(a.in(inUso, segnoNato), q, q)) }
+	invecchia(3*time.Hour - time.Minute)
+	must(t, r.controllo(ctx))
+	if !v.dentroLaLista(t, "http://"+interna) {
+		t.Fatal("azzerata prima della durata scritta nella fascia")
+	}
+	invecchia(3 * time.Hour)
 	must(t, r.controllo(ctx))
 	if _, err := os.Stat(a.in(inUso, scritto)); err == nil {
 		t.Error("quello che ha scritto il visitatore c'è ancora")

@@ -212,6 +212,9 @@ func nuovaFaccia(d Dipendenze, nome string) (*facciaWeb, error) {
 	if err != nil {
 		return nil, err
 	}
+	if d.Demo {
+		c.limite = limiteModuloDemo
+	}
 	sottofondo := d.Sottofondo
 	if sottofondo == nil {
 		sottofondo = func(lavoro func()) { go lavoro() }

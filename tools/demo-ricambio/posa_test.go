@@ -43,7 +43,9 @@ func chiavi(t *testing.T, percorso string) map[string]string {
 		if !ok {
 			continue
 		}
-		if _, già := m[k]; già {
+		if _, già := m[k]; già && k == "ExecStartPre" { // le sole che si sommano apposta
+			v = m[k] + "|" + v
+		} else if già {
 			t.Errorf("%s: %s ripetuta", percorso, k)
 		}
 		m[k] = v
@@ -78,9 +80,11 @@ func TestUnitàDellaDemo(t *testing.T) {
 	f := func(n string) string { return filepath.Join(deployDemo, n) }
 	serv := chiavi(t, f(servizio))
 	db := cartellaDati + "/" + inUso + "/" + nomeDatabase
+	// Il divieto di uscita si prova prima di tutto, poi nasce il negozio.
+	uguali(t, servizio, serv, "ExecStartPre="+radice+"/demo-ricambio rete|"+radice+"/demo-ricambio avvio")
 	uguali(t, servizio, serv, "User="+utente, "Group="+utente, "Type=exec", "StateDirectory="+strings.TrimPrefix(cartellaDati, "/var/lib/"),
 		"StateDirectoryMode=0700", "RequiresMountsFor="+cartellaDati, "AssertPathIsMountPoint="+cartellaDati, "StartLimitIntervalSec=0",
-		"ExecStartPre="+radice+"/demo-ricambio avvio", "ExecStart="+radice+"/gestrip serve -db "+db+" -config "+configurazione+
+		"ExecStart="+radice+"/gestrip serve -db "+db+" -config "+configurazione+
 			" -interna "+facciaInterna+" -pubblica "+facciaPubblica+" -senza-volume-cifrato",
 		"IPAddressDeny=any", "IPAddressAllow=localhost", "Restart=on-failure", "MemorySwapMax=0", "WantedBy=multi-user.target")
 	ric := chiavi(t, f("gestrip-demo-ricambio.service"))
@@ -115,7 +119,7 @@ func TestUnitàDellaDemo(t *testing.T) {
 	if avvio >= tempoComando || arresto >= tempoComando {
 		t.Errorf("avvio %v, arresto %v: oltre tempoComando", avvio, arresto)
 	}
-	if giro := 3*(avvio+attesaSalute) + 2*arresto + 5*time.Minute; giro > durata(t, ric["TimeoutStartSec"]) {
+	if giro := 4*(avvio+attesaSalute) + 3*arresto + 5*time.Minute; giro > durata(t, ric["TimeoutStartSec"]) || attesaLucchetto < giro {
 		t.Errorf("il giro più lungo (%v) supera %s", giro, ric["TimeoutStartSec"])
 	}
 
@@ -125,6 +129,9 @@ func TestUnitàDellaDemo(t *testing.T) {
 	dim, resto, _ := strings.Cut(strings.TrimPrefix(area["Options"], "size="), ",")
 	if resto != "mode=0755,nosuid,nodev,noexec" {
 		t.Errorf("opzioni %q", area["Options"])
+	}
+	if megaDi(t, dim) != misuraArea {
+		t.Errorf("area di %s, il ricambio conta su %d MB", dim, misuraArea/mega)
 	}
 	if megaDi(t, dim) < massimoDatabase+sogliaLibero+postoPerUnNegozio || sogliaLibero <= postoPerUnNegozio {
 		t.Errorf("area di %s: non tiene due negozi con il margine", dim)
@@ -184,7 +191,8 @@ esac`,
 		"useradd": `echo "useradd $*" >>"$F/log"; echo "gestrip-demo:x:998:998::/nonexistent:/usr/sbin/nologin" >>"$F/passwd"`,
 		"getent":  `grep "^$2:" "$F/$1"`,
 		"chown":   `echo "chown $1" >>"$F/log"`,
-		"stat":    `echo "$(cat "$F/chi"):$(command stat -c %a -- "$4")"`,
+		"stat": `case $4 in */password) chi=$(cat "$F/chi");; *) chi=root; grep -qxF "${4##*/}" "$F/non-di-root" 2>/dev/null && chi=gestrip-demo;; esac
+echo "$chi:$(command stat -c %a -- "$4")"`,
 	} {
 		must(t, os.WriteFile(filepath.Join(r.finti, nome), []byte("#!/bin/sh\n"+corpo+"\n"), 0o755))
 		r.env = append(r.env, "POSA_"+strings.ToUpper(nome)+"="+filepath.Join(r.finti, nome))
@@ -271,6 +279,13 @@ func TestPosaDellaDemo(t *testing.T) {
 		t.Error("la password è stata stampata")
 	}
 
+	// La prima accensione è una posa da finire: la demo deve rispondere, poi il segno sparisce.
+	incompiuta := r.radice + "/etc/gestrip-demo/posa-incompiuta"
+	if _, err := os.Lstat(incompiuta); err == nil || strings.Count(r.log(), "demo-ricambio subito\n") != 1 {
+		t.Errorf("dopo l'accensione: segno rimasto (%v) o demo non provata\n%s", err, r.log())
+	}
+	must(t, os.Remove(filepath.Join(r.finti, "log")))
+
 	// Di nuovo, uguale: niente ricambio, la configurazione resta. Con un programma nuovo a demo accesa: si azzera.
 	must(t, os.WriteFile(r.radice+configurazione, []byte("demo = si\ndemo_ricambio = 5h\n"), 0o644))
 	if out, err = r.posa("--avvia", r.programmi); err != nil || strings.Contains(r.log(), "demo-ricambio subito") {
@@ -283,10 +298,76 @@ func TestPosaDellaDemo(t *testing.T) {
 	if out, err = r.posa("--avvia", r.programmi); err != nil || !strings.Contains(r.log(), "demo-ricambio subito") {
 		t.Errorf("programma nuovo: %v\n%s", err, out)
 	}
+
+	// Interrotta: i programmi nuovi sono al loro posto ma la demo non risponde. Il segno resta, e la posa dopo la finisce anche
+	// se non cambia più nessun file.
+	ricambio := filepath.Join(r.programmi, "demo-ricambio")
+	must(t, os.WriteFile(ricambio, []byte("#!/bin/sh\n[ -e \"$F/risponde\" ] || exit 1\necho \"finita $*\" >>\"$F/log\"\n"), 0o755))
+	if out, err = r.posa("--avvia", r.programmi); err == nil {
+		t.Errorf("la demo non risponde e la posa dice di sì:\n%s", out)
+	}
+	if _, err := os.Lstat(incompiuta); err != nil {
+		t.Errorf("il segno della posa interrotta: %v", err)
+	}
+	r.metti(t, "risponde", "")
+	if out, err = r.posa("--avvia", r.programmi); err != nil || !strings.Contains(r.log(), "finita subito") {
+		t.Errorf("ripresa della posa: %v\n%s", err, out)
+	}
+	if _, err := os.Lstat(incompiuta); err == nil {
+		t.Error("il segno è rimasto dopo la ripresa")
+	}
+	// Il segno c'è già mentre si cambia il primo programma.
+	must(t, os.WriteFile(filepath.Join(r.programmi, "gestrip"), []byte("#!/bin/sh\n# ancora\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(r.finti, "chown"), []byte("#!/bin/sh\nexit 1\n"), 0o755))
+	if out, err = r.posa("--avvia", r.programmi); err == nil {
+		t.Errorf("chown fallito e la posa dice di sì:\n%s", out)
+	}
+	if _, err := os.Lstat(incompiuta); err != nil {
+		t.Errorf("programmi in cambiamento senza il segno: %v", err)
+	}
+	if resti, _ := filepath.Glob(r.radice + radice + "/.posa-demo.*"); len(resti) != 0 {
+		t.Errorf("temporanei rimasti: %v", resti)
+	}
 	// Di tutto quello che systemctl si è sentito chiedere, del negozio c'è solo la domanda.
 	for _, l := range strings.Split(strings.TrimSpace(r.log()), "\n") {
 		if strings.Contains(l, "gestrip.service") && l != "show -p LoadState --value gestrip.service" {
 			t.Errorf("comando sul negozio: %q", l)
+		}
+	}
+}
+
+// Quello che root esegue o riscrive deve essere suo e solo suo: una posa vecchia lasciata aperta all'utente della demo si rifiuta
+// prima di toccare niente.
+func TestPosaVuoleFileDiRoot(t *testing.T) {
+	nomi := []string{"/opt/gestrip-demo", radice, "/etc/gestrip-demo", configurazione, fileLucchetto, radice + "/gestrip", radice + "/negoziofinto",
+		radice + "/demo-ricambio"}
+	for _, p := range nomi {
+		for _, come := range []string{"gruppo", "tutti", "altro utente", "collegamento"} {
+			r := nuovaRadiceDiPosa(t)
+			if out, err := r.posa(r.programmi); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			vero := r.radice + p
+			fi, err := os.Lstat(vero)
+			must(t, err)
+			switch come {
+			case "gruppo":
+				must(t, os.Chmod(vero, fi.Mode().Perm()|0o020))
+			case "tutti":
+				must(t, os.Chmod(vero, fi.Mode().Perm()|0o002))
+			case "altro utente":
+				r.metti(t, "non-di-root", filepath.Base(p)+"\n")
+			case "collegamento":
+				must(t, os.Rename(vero, vero+".vero"))
+				must(t, os.Symlink(vero+".vero", vero))
+			}
+			must(t, os.WriteFile(filepath.Join(r.programmi, "gestrip"), []byte("#!/bin/sh\n# nuovo\n"), 0o755))
+			_ = os.Remove(filepath.Join(r.finti, "log"))
+			prima := impronta(t, r.radice)
+			if out, err := r.posa(r.programmi); err == nil || !strings.Contains(out, "RIFIUTO") || impronta(t, r.radice) != prima ||
+				strings.Contains(r.log(), "chown") {
+				t.Errorf("%s, %s: %v\n%s", p, come, err, out)
+			}
 		}
 	}
 }

@@ -20,13 +20,18 @@ sudo deploy/demo/posa-demo.sh --avvia programmi
 ```
 
 La password (almeno 12 caratteri, una riga) è quella che si dà ai visitatori con `demo@example.invalid`: sta solo in quel
-file, leggibile solo dalla demo, e resta la stessa a ogni ricambio. La posa si rilancia con i programmi nuovi per aggiornarli.
+file, leggibile solo dalla demo, e resta la stessa a ogni ricambio.
+
+La posa si rilancia con i programmi nuovi per aggiornarli: azzera la demo e finisce solo quando risponde. Se si interrompe resta
+`/etc/gestrip-demo/posa-incompiuta`, e basta rilanciarla con `--avvia`. Si rifiuta se cartelle, programmi o configurazione che
+trova non sono di root o li può scrivere qualcun altro: vuol dire che qualcuno li ha toccati, e si guarda prima di andare avanti.
 
 Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è in questi file.
 
 ## Uso
 
-- **Azzerare adesso:** `sudo /opt/gestrip-demo/bin/demo-ricambio subito`. Accende la demo anche se era ferma.
+- **Azzerare adesso:** `sudo /opt/gestrip-demo/bin/demo-ricambio subito`. Accende la demo anche se era ferma, ma vuole l'area
+  montata: dopo un riavvio con la demo spenta, prima `sudo systemctl start gestrip-demo.service`.
 - **Cambiare la durata:** `demo_ricambio` in `/etc/gestrip-demo/apparecchio.conf` (ore intere, da `1h` a `24h`), poi `subito`. È
   l'unico posto: da lì la leggono il ricambio, la fascia e la `/privacy`.
 - **Cambiare la password:** riscrivere il file, poi `subito`.
@@ -39,13 +44,15 @@ Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è i
 In `/var/lib/gestrip-demo` ci sono `negozio/` (in uso), `nuovo/` (in preparazione) e `butta/` (da cancellare). Si crea e si
 controlla `nuovo/` con la demo accesa, si ferma, si scambiano le due cartelle con una sola chiamata, si riavvia, si aspetta
 `/healthz` e si cancella il vecchio. Se la creazione non riesce la demo non si ferma. Se il nuovo non risponde entro un minuto
-si rimette il vecchio. Se il nuovo non ci sta, si toglie prima il vecchio e il nuovo nasce all'avvio.
+si rimette il vecchio. Se il nuovo non ci sta, si toglie prima il vecchio e il nuovo nasce all'avvio. Un negozio nuovo sopra i
+96 MB si rifiuta prima di fermare la demo: due non starebbero nell'area con la riserva. Con i disegni pesa circa 1 MB.
 
-Si azzera quando è passata la durata, quando restano meno di 64 MB liberi o quando il database supera i 100 MB; fra due
-tentativi automatici passano almeno cinque minuti. Un ricambio interrotto lascia `in-corso`, e il controllo dopo lo finisce.
+Si azzera quando è passata la durata, quando restano meno di 64 MB liberi o quando il database supera i 100 MB. Dopo un
+ricambio non riuscito il controllo aspetta cinque minuti prima di riprovare. Un ricambio interrotto lascia `in-corso`, e il
+controllo dopo lo finisce: se il negozio in uso non risponde prova con l'altro, e ne crea uno solo se non risponde nemmeno quello.
 
 Il comando gira da root solo per `systemctl`: i file della demo li tocca un figlio con l'utente `gestrip-demo`, e i passi si
-rifiutano da root. Ogni passo si rifiuta se la cartella è quella del negozio, se passa da un collegamento o se contiene un
+rifiutano da root. Tutti si rifiutano se `/var/lib/gestrip-demo` non è il montaggio in memoria. Ogni passo si rifiuta se la cartella è quella del negozio, se passa da un collegamento o se contiene un
 database senza il segno del negozio finto.
 
 ## Perché queste righe
@@ -55,4 +62,9 @@ database senza il segno del negozio finto.
 - **`-senza-volume-cifrato`:** i dati sono inventati. Solo qui: una prova controlla che il negozio non lo usi.
 - **`IPAddressDeny=any` con `localhost`:** niente connessioni in uscita. Un risolutore DNS che ascolta su loopback si
   raggiunge ancora.
+- **`ExecStartPre=… demo-ricambio rete`:** dove il kernel non ha i filtri BPF per i cgroup, systemd salta il divieto con un avviso
+  e avvia lo stesso. Il comando manda un datagramma a un indirizzo di documentazione (192.0.2.1) e pretende il rifiuto del filtro,
+  `EPERM`; con ogni altro esito la demo non parte e si vede nel journal. Usa UDP perché un TCP rifiutato dal filtro scade come uno
+  senza risposta. Un firewall della macchina che scarta quell'indirizzo in uscita dà lo stesso errore: dopo la prima posa conviene
+  controllare che `/opt/gestrip-demo/bin/demo-ricambio rete`, lanciato a mano, risponda «un pacchetto è partito».
 - **Nessun `User=` nel ricambio:** D-239, come `gestrip-scambio.service`.

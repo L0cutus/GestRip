@@ -34,6 +34,9 @@ import (
 const (
 	// LimiteModulo è il limite del corpo di un modulo, quello di Plug.Parsers (misurato).
 	LimiteModulo = 1_000_000
+	// limiteModuloDemo è quello del modo demo (slice 270, D-267): testi lunghi scritti da chiunque riempirebbero in poco tempo
+	// l'area della demo e le sue liste. Il modulo più lungo, una busta nuova, ci sta con larghezza.
+	limiteModuloDemo = 32 << 10
 	// lunghezzaSegreto è la lunghezza del segreto, della maschera e della firma, in byte.
 	lunghezzaSegreto = 32
 )
@@ -44,6 +47,7 @@ type CSRF struct {
 	faccia  string
 	cookie  string
 	origine *http.CrossOriginProtection
+	limite  int64 // del corpo di un modulo: LimiteModulo, o limiteModuloDemo
 }
 
 // NuovoCSRF prepara la protezione di una faccia («interna» o «pubblica») con la chiave del
@@ -58,7 +62,7 @@ func NuovoCSRF(chiave []byte, faccia string) (*CSRF, error) {
 	}
 	o := http.NewCrossOriginProtection() // si usa Check: il rifiuto è Proibita, come il token
 	// __Host- obbliga Secure, Path=/ e nessun Domain: un altro host non può impostarlo.
-	return &CSRF{chiave: chiave, faccia: faccia, cookie: "__Host-gestrip_csrf_" + faccia, origine: o}, nil
+	return &CSRF{chiave: chiave, faccia: faccia, cookie: "__Host-gestrip_csrf_" + faccia, origine: o, limite: LimiteModulo}, nil
 }
 
 // firma lega il segreto alla chiave del server e alla faccia.
@@ -187,7 +191,7 @@ func (c *CSRF) Modulo(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		campi := url.Values{}
 		if tipo, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); tipo == "application/x-www-form-urlencoded" {
-			corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, LimiteModulo))
+			corpo, err := io.ReadAll(http.MaxBytesReader(w, r.Body, c.limite))
 			if _, grande := errors.AsType[*http.MaxBytesError](err); grande {
 				TroppoGrande(w, r)
 				return
@@ -367,7 +371,7 @@ func (c *CSRF) ModuloConFile(limite int64, h http.Handler) http.Handler {
 			NonValida(w, r)
 			return
 		}
-		l := &lettoreLimitato{r: r.Body, limite: LimiteModulo}
+		l := &lettoreLimitato{r: r.Body, limite: c.limite}
 		mr := multipart.NewReader(l, par["boundary"])
 		campi := url.Values{}
 		var primo *multipart.Part

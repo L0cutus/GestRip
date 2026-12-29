@@ -10,16 +10,21 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/disco"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
@@ -66,10 +71,10 @@ func nuovoBanco(t *testing.T) *banco {
 	b.metti(t, "libero", strconv.Itoa(200*mega))
 	_, err := b.r.systemctl(context.Background(), "start", servizio)
 	must(t, err)
+	must(t, os.WriteFile(b.a.in(inUso, "visitatori"), []byte("scritto nel numero 1"), 0o600))
 	if b.numero(t) != "1" {
 		t.Fatal("il negozio di partenza non è il numero 1")
 	}
-	must(t, os.Remove(b.a.in(segnoProva)))
 	return b
 }
 
@@ -97,6 +102,11 @@ func apriBanco(dir string) *banco {
 		if err := os.WriteFile(filepath.Join(d, nomeIncompleto), modello[:len(modello)/2], 0o600); err != nil {
 			return err
 		}
+		if peso, err := strconv.ParseInt(leggi("foto-grandi"), 10, 64); err == nil {
+			if err := errors.Join(scrivi(filepath.Join(d, "media", "grande"), ""), os.Truncate(filepath.Join(d, "media", "grande"), peso)); err != nil {
+				return err
+			}
+		}
 		b.a.qui("semina a metà")
 		if leggi("crea-rotto") != "" {
 			_ = scrivi(filepath.Join(dir, "libero"), leggi("libero-dopo"))
@@ -109,6 +119,9 @@ func apriBanco(dir string) *banco {
 	b.r = ricambio{
 		attesa: 300 * time.Millisecond, registro: b.log,
 		passo: func(ctx context.Context, nome string) (string, error) {
+			if ctx.Err() != nil { // come exec con un contesto chiuso: il figlio non parte
+				return "", ctx.Err()
+			}
 			if nome == "scambia" || nome == "svuota" {
 				if _, err := os.Stat(attiva); err == nil {
 					return "", errors.New("cartelle cambiate sotto una demo accesa")
@@ -119,6 +132,9 @@ func apriBanco(dir string) *banco {
 			return out.String(), err
 		},
 		systemctl: func(ctx context.Context, args ...string) (string, error) {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
 			switch strings.Join(args, " ") {
 			case "is-active " + servizio:
 				if _, err := os.Stat(attiva); err != nil {
@@ -162,6 +178,9 @@ func (b *banco) numero(t *testing.T) string {
 	must(t, verifica(context.Background(), b.a.in(inUso, nomeDatabase)))
 	foto, err := os.ReadFile(b.a.in(inUso, "media", "foto"))
 	must(t, err)
+	if x, _ := os.ReadFile(b.a.in(inUso, "visitatori")); (string(x) == "scritto nel numero 1") != (string(foto) == "1") {
+		t.Fatalf("negozio %s con dentro %q", foto, x)
+	}
 	return string(foto)
 }
 
@@ -235,7 +254,8 @@ func TestRicambio(t *testing.T) {
 	must(t, b.r.controllo(ctx))
 	pulita("dopo", "2")
 
-	// Poco spazio, database grande, segno mancante o nel futuro: si azzera, ma non prima della pausa.
+	// Poco spazio, database grande, segno mancante o nel futuro: dopo un ricambio riuscito si azzera subito, dopo uno fallito
+	// non prima della pausa.
 	nessuna := func() {}
 	for i, c := range []struct {
 		nome        string
@@ -251,6 +271,13 @@ func TestRicambio(t *testing.T) {
 		{"segno nel futuro", func() { b.invecchia(t, b.a.in(inUso, segnoNato), -time.Hour) }, nessuna},
 	} {
 		c.prima()
+		if i%2 == 0 {
+			must(t, b.r.controllo(ctx))
+			c.dopo()
+			pulita(c.nome, strconv.Itoa(i+3))
+			continue
+		}
+		must(t, b.a.segnaOra(b.a.in(segnoProva)))
 		must(t, b.r.controllo(ctx))
 		if foto, _ := os.ReadFile(b.a.in(inUso, "media", "foto")); string(foto) != strconv.Itoa(i+2) {
 			t.Fatalf("%s: azzerata prima della pausa", c.nome)
@@ -262,7 +289,6 @@ func TestRicambio(t *testing.T) {
 	}
 
 	// Fermata a mano: il controllo non la riaccende, il ricambio chiesto a mano sì.
-	b.invecchia(t, b.a.in(segnoProva), time.Hour)
 	b.invecchia(t, b.a.in(inUso, segnoNato), 3*time.Hour)
 	_, err := b.r.systemctl(ctx, "stop", servizio)
 	must(t, err)
@@ -270,7 +296,7 @@ func TestRicambio(t *testing.T) {
 	if b.attiva() || b.numero(t) != "7" {
 		t.Error("il controllo ha toccato una demo fermata a mano")
 	}
-	must(t, b.r.ricambia(ctx, "a mano"))
+	must(t, b.r.subito(ctx))
 	pulita("a mano", "8")
 	if impronta(t, filepath.Join(b.dir, "vicino")) != vicino {
 		t.Error("toccato qualcosa fuori dalla cartella della demo")
@@ -324,9 +350,10 @@ func TestDiscoPieno(t *testing.T) {
 			b.metti(t, "crea-rotto", "si")
 			b.metti(t, "libero-dopo", strconv.Itoa(postoPerUnNegozio/2-1))
 		}
-		vero := b.r.systemctl
+		vero, partita := b.r.systemctl, false
 		b.r.systemctl = func(ctx context.Context, args ...string) (string, error) {
-			if args[0] == "start" { // lo spazio torna solo se il vecchio non c'è più
+			if args[0] == "start" && !partita { // lo spazio torna solo se il vecchio non c'è più
+				partita = true
 				if v := b.voci(t); v != segnoCorso {
 					t.Errorf("durante %v: all'avvio ci sono %q: il vecchio tiene ancora il disco", durante, v)
 				}
@@ -335,7 +362,18 @@ func TestDiscoPieno(t *testing.T) {
 			}
 			return vero(ctx, args...)
 		}
-		must(t, b.r.ricambia(ctx, "disco pieno"))
+		b.metti(t, "rotto", strconv.Itoa(2)) // il primo nuovo, se nasce, non risponde: conta come fallito
+		if durante {
+			b.metti(t, "rotto", "3") // il 2 è quello creato a metà
+		}
+		if err := b.r.ricambia(ctx, "disco pieno"); err == nil {
+			t.Error("un nuovo che non risponde dato per buono")
+		}
+		if _, err := os.Lstat(b.a.in(segnoProva)); err != nil {
+			t.Errorf("durante %v: fallito senza il segno della pausa: %v", durante, err)
+		}
+		b.metti(t, "rotto", "")
+		must(t, b.r.controllo(ctx))
 		if b.numero(t) == "1" || b.voci(t) != inUso || !b.attiva() {
 			t.Errorf("durante %v: negozio %s, voci %q, attiva %v", durante, b.numero(t), b.voci(t), b.attiva())
 		}
@@ -352,6 +390,155 @@ func TestNuovoCheNonRisponde(t *testing.T) {
 	}
 	if _, err := os.Stat(b.a.in(inUso, "scritto-dai-visitatori")); err != nil || b.numero(t) != "1" || b.voci(t) != inUso || !b.attiva() {
 		t.Errorf("negozio %s, voci %q, attiva %v, %v", b.numero(t), b.voci(t), b.attiva(), err)
+	}
+	// E per la pausa non si riprova, nemmeno con l'area piena.
+	b.metti(t, "libero", "0")
+	b.metti(t, "rotto", "")
+	must(t, b.r.controllo(context.Background()))
+	if b.numero(t) != "1" {
+		t.Error("ritentato prima della pausa dopo un ricambio fallito")
+	}
+	b.invecchia(t, b.a.in(segnoProva), pausa)
+	b.metti(t, "libero", strconv.Itoa(sogliaLibero-1))
+	must(t, b.r.controllo(context.Background()))
+	if b.numero(t) != "3" {
+		t.Errorf("dopo la pausa: negozio %s", b.numero(t))
+	}
+}
+
+// Un negozio nuovo che pesa troppo non arriva alla fermata, nemmeno quando ha riempito l'area: la demo resta su quello di prima.
+// All'avvio, dove un altro non c'è, è un errore chiaro.
+func TestNegozioTroppoGrande(t *testing.T) {
+	ctx := context.Background()
+	for _, piena := range []bool{false, true} {
+		b := nuovoBanco(t)
+		b.metti(t, "foto-grandi", strconv.Itoa(massimoNegozio))
+		if piena {
+			b.metti(t, "crea-rotto", "si")
+			b.metti(t, "libero-dopo", "0")
+		}
+		err := b.r.ricambia(ctx, "prova")
+		if err == nil || !strings.Contains(err.Error(), "pesa 96.") || !strings.Contains(err.Error(), "al più 96") || !strings.Contains(err.Error(), "-foto") {
+			t.Errorf("piena %v: %v", piena, err)
+		}
+		if b.numero(t) != "1" || b.voci(t) != inUso || !b.attiva() || strings.Contains(b.log.String(), "tolgo prima") {
+			t.Errorf("piena %v: negozio %s, voci %q, attiva %v\n%s", piena, b.numero(t), b.voci(t), b.attiva(), b.log)
+		}
+		must(t, os.RemoveAll(b.a.in(inUso)))
+		b.metti(t, "libero", strconv.Itoa(200*mega))
+		if err := b.a.passo(ctx, "avvio", io.Discard); err == nil || !strings.Contains(err.Error(), "-foto") || b.voci(t) != "" {
+			t.Errorf("avvio, piena %v: %v, voci %q", piena, err, b.voci(t))
+		}
+	}
+	// Al limite ci sta: il peso è a pagine intere, foto e database insieme.
+	b := nuovoBanco(t)
+	altro, err := pesoDi(b.a.in(inUso))
+	must(t, err)
+	b.metti(t, "foto-grandi", strconv.FormatInt(massimoNegozio-altro-4096, 10))
+	must(t, b.r.ricambia(ctx, "al limite"))
+	if p, err := pesoDi(filepath.Join(b.dir, "non-c-e")); p != 0 || err != nil {
+		t.Errorf("cartella che manca: %d %v", p, err)
+	}
+}
+
+// I segni sono file: una cartella al loro posto non si cancella con quello che contiene.
+func TestSegnoCheEUnaCartella(t *testing.T) {
+	b := nuovoBanco(t)
+	for _, n := range []string{segnoCorso, segnoProva} {
+		must(t, os.MkdirAll(b.a.in(n, "dentro"), 0o700))
+	}
+	for _, p := range []string{"pulisci", "riuscito"} {
+		if err := b.a.passo(context.Background(), p, io.Discard); err == nil {
+			t.Errorf("%s ha accettato una cartella", p)
+		}
+	}
+	for _, n := range []string{segnoCorso, segnoProva} {
+		if _, err := os.Stat(b.a.in(n, "dentro")); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// montata: una cartella sul disco, o dentro un'area in memoria senza esserne la radice, non è la demo.
+func TestMontata(t *testing.T) {
+	if err := montata(t.TempDir()); err == nil || !strings.Contains(err.Error(), "montaggio") {
+		t.Errorf("cartella qualunque: %v", err)
+	}
+	if err := montata("/proc"); err == nil {
+		t.Error("un montaggio che non è in memoria accettato")
+	}
+	if err := montata("/dev/shm"); err != nil {
+		t.Errorf("un'area in memoria montata: %v", err)
+	}
+	dentro, err := os.MkdirTemp("/dev/shm", "gestrip-prova-")
+	must(t, err)
+	t.Cleanup(func() { _ = os.Remove(dentro) })
+	if err := montata(dentro); err == nil {
+		t.Error("una cartella dentro un'area in memoria accettata")
+	}
+}
+
+// Solo EPERM, il rifiuto del filtro, dice che non si esce. Il filtro vero lo prova systemd_test.go.
+func TestSenzaUscita(t *testing.T) {
+	c, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	must(t, err)
+	t.Cleanup(func() { _ = c.Close() })
+	if err := senzaUscita(c.LocalAddr().String()); err == nil || !strings.Contains(err.Error(), "è partito") {
+		t.Errorf("un pacchetto partito: %v", err)
+	}
+	if err := senzaUscita("127.0.0.1:99999"); err == nil || !strings.Contains(err.Error(), "non so") {
+		t.Errorf("un errore diverso: %v", err)
+	}
+}
+
+// «subito» dopo un ricambio ucciso, con il nuovo in uso che non risponde: prima si torna al vecchio, così se nemmeno il prossimo
+// funziona la demo resta su quello.
+func TestSubitoRiprende(t *testing.T) {
+	b := nuovoBanco(t)
+	b.metti(t, "rotto", "2")
+	aMetà(t, b)
+	b.metti(t, "crea-rotto", "si")
+	b.metti(t, "libero-dopo", strconv.Itoa(200*mega))
+	if err := b.r.subito(context.Background()); err == nil || b.numero(t) != "1" || !b.attiva() || b.voci(t) != inUso {
+		t.Errorf("%v: negozio %s, voci %q, attiva %v\n%s", err, b.numero(t), b.voci(t), b.attiva(), b.log)
+	}
+}
+
+// Due ricambi insieme: si fanno uno dopo l'altro; un giro del timer che trova occupato non tocca niente.
+func TestDueRicambiInsieme(t *testing.T) {
+	ctx := context.Background()
+	b := nuovoBanco(t)
+	b.r.registro = io.Discard
+	b.metti(t, "lucchetto", "")
+	lucchetto := filepath.Join(b.dir, "lucchetto")
+	var dentro, visti atomic.Int32
+	esiti := make(chan error)
+	for range 2 {
+		go func() {
+			esiti <- unoPerVolta(ctx, lucchetto, time.Minute, func(ctx context.Context) error {
+				if dentro.Add(1) != 1 {
+					return errors.New("due ricambi nello stesso momento")
+				}
+				defer dentro.Add(-1)
+				visti.Add(1)
+				if err := unoPerVolta(ctx, lucchetto, 0, func(context.Context) error { return nil }); !errors.Is(err, disco.ErrOccupata) {
+					return fmt.Errorf("lucchetto preso due volte: %v", err)
+				}
+				return b.r.subito(ctx)
+			})
+		}()
+	}
+	must(t, errors.Join(<-esiti, <-esiti))
+	if b.numero(t) != "3" || visti.Load() != 2 || b.voci(t) != inUso || !b.attiva() {
+		t.Errorf("negozio %s, voci %q, attiva %v", b.numero(t), b.voci(t), b.attiva())
+	}
+	chiuso, fine := context.WithCancel(ctx)
+	fine()
+	libera, err := prendiLucchetto(lucchetto)
+	must(t, err)
+	defer libera()
+	if err := unoPerVolta(chiuso, lucchetto, time.Minute, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("attesa interrotta: %v", err)
 	}
 }
 
@@ -394,6 +581,9 @@ func TestAvvio(t *testing.T) {
 	must(t, os.RemoveAll(b.a.in(inUso)))
 	if avvia(b); b.numero(t) != "2" || b.voci(t) != inUso {
 		t.Errorf("cartella vuota: negozio %s, voci %q", b.numero(t), b.voci(t))
+	}
+	if _, err := os.Lstat(b.a.in(segnoProva)); err == nil {
+		t.Error("un negozio nato dopo un riavvio conta come un ricambio da ritentare")
 	}
 	must(t, b.a.passo(ctx, "crea", io.Discard))
 	must(t, os.Remove(b.a.in(inUso, nomeDatabase)))
@@ -473,7 +663,9 @@ func TestComando(t *testing.T) {
 		uid   int
 		vuole string
 	}{{"", 0, "uso:"}, {"altro", 0, "uso:"}, {"controllo x", 0, "uso:"}, {"passo", 1000, "uso:"}, {"avvio /var/lib/gestrip", 1000, "uso:"},
-		{"controllo", 1000, "da root"}, {"subito", 1000, "da root"}, {"avvio", 0, "mai root"}, {"passo svuota", 0, "mai root"}} {
+		{"controllo", 1000, "da root"}, {"subito", 1000, "da root"}, {"avvio", 0, "mai root"}, {"passo svuota", 0, "mai root"},
+		// Con l'utente giusto si ferma perché l'area non è montata: qui la demo non c'è.
+		{"controllo", 0, "montaggio"}, {"subito", 0, "montaggio"}, {"avvio", 1000, "montaggio"}, {"passo svuota", 1000, "montaggio"}} {
 		if err := comando(context.Background(), strings.Fields(c.args), c.uid, io.Discard); err == nil || !strings.Contains(err.Error(), c.vuole) {
 			t.Errorf("%q con uid %d: %v", c.args, c.uid, err)
 		}
@@ -484,30 +676,46 @@ const figlioUcciso = "DEMO_RICAMBIO_UCCISO"
 
 type scenario struct {
 	prepara func(*testing.T, *banco)
-	gira    func(*banco) error
+	gira    func(context.Context, *banco) error
 	// maiSenza: in ogni istante il negozio in uso è intero (falso a disco pieno, quando il vecchio si toglie prima).
 	maiSenza bool
+	// ammessi sono i negozi che possono restare dopo il controllo: mai un terzo quando uno dei primi due funziona.
+	ammessi string
 }
 
-func ricambiaEBasta(b *banco) error { return b.r.ricambia(context.Background(), "prova") }
+func ricambiaEBasta(ctx context.Context, b *banco) error { return b.r.ricambia(ctx, "prova") }
+
+// aMetà prepara un ricambio ucciso dopo lo scambio: in uso c'è il numero 2, accanto l'1.
+func aMetà(t *testing.T, b *banco) {
+	ctx := context.Background()
+	for _, p := range []string{"crea", "segna"} {
+		must(t, b.a.passo(ctx, p, io.Discard))
+	}
+	must(t, b.r.ferma(ctx))
+	must(t, b.a.passo(ctx, "scambia", io.Discard))
+}
+
+func controllaEBasta(ctx context.Context, b *banco) error { return b.r.controllo(ctx) }
 
 var scenari = map[string]scenario{
-	"normale":     {func(*testing.T, *banco) {}, ricambiaEBasta, true},
-	"disco pieno": {func(t *testing.T, b *banco) { b.metti(t, "libero", "0") }, ricambiaEBasta, false},
-	"il nuovo non risponde": {func(t *testing.T, b *banco) { b.metti(t, "rotto", "2") }, func(b *banco) error {
-		if err := ricambiaEBasta(b); err == nil {
+	"normale":     {func(*testing.T, *banco) {}, ricambiaEBasta, true, "1 2"},
+	"disco pieno": {func(t *testing.T, b *banco) { b.metti(t, "libero", "0") }, ricambiaEBasta, false, "1 2 3"},
+	"il nuovo non risponde": {func(t *testing.T, b *banco) { b.metti(t, "rotto", "2") }, func(ctx context.Context, b *banco) error {
+		if err := ricambiaEBasta(ctx, b); err == nil {
 			return errors.New("doveva fallire")
 		}
 		return nil
-	}, true},
-	"ripresa": {func(t *testing.T, b *banco) {
-		ctx := context.Background()
-		for _, p := range []string{"crea", "segna"} {
-			must(t, b.a.passo(ctx, p, io.Discard))
-		}
-		must(t, b.r.ferma(ctx))
-		must(t, b.a.passo(ctx, "scambia", io.Discard))
-	}, func(b *banco) error { return b.r.controllo(context.Background()) }, true},
+	}, true, "1"},
+	"ripresa": {aMetà, controllaEBasta, true, "2"},
+	// Il nuovo è già in uso e non risponde: il vecchio, l'ultimo che funzionava, si ritrova.
+	"ripresa col nuovo guasto": {func(t *testing.T, b *banco) { b.metti(t, "rotto", "2"); aMetà(t, b) }, controllaEBasta, true, "1"},
+	// Nemmeno l'altro risponde: allora se ne crea uno.
+	"ripresa con due guasti": {func(t *testing.T, b *banco) {
+		b.metti(t, "rotto", "2")
+		must(t, os.WriteFile(b.a.in(inUso, "media", "foto"), []byte("2"), 0o600))
+		must(t, os.Remove(b.a.in(inUso, "visitatori")))
+		aMetà(t, b)
+	}, controllaEBasta, true, "3 4"},
 }
 
 // spazioDiProva: con lo scenario «disco pieno» lo spazio torna quando il vecchio non c'è più.
@@ -531,19 +739,28 @@ func TestFiglioUcciso(t *testing.T) {
 	must(t, err)
 	b := apriBanco(pezzi[2])
 	spazioDiProva(b)
+	ctx, fine := signal.NotifyContext(context.Background(), syscall.SIGTERM)
+	defer fine()
 	b.a.punto = func(string) {
-		if manca == 0 {
+		if manca == 0 && pezzi[3] == "TERM" {
+			must(t, syscall.Kill(os.Getpid(), syscall.SIGTERM))
+			<-ctx.Done()
+		} else if manca == 0 {
 			_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
 			select {}
 		}
 		manca--
 	}
 	b.r.punto = b.a.punto
-	t.Fatalf("non ucciso: %v", scenari[pezzi[0]].gira(b))
+	err = scenari[pezzi[0]].gira(ctx, b)
+	if pezzi[3] == "KILL" || ctx.Err() == nil {
+		t.Fatalf("non ucciso: %v", err)
+	}
+	t.Logf("fermato con ordine: %v", err)
 }
 
-// SIGKILL in ogni punto di ogni strada. Subito dopo, su una copia, l'avvio di serve trova un negozio intero, vecchio o nuovo;
-// il controllo del timer riporta la demo accesa e che risponde; un ricambio dopo non lascia resti. Fuori dalla cartella della
+// SIGKILL, e SIGTERM a chi conduce, in ogni punto di ogni strada. Subito dopo, su una copia, l'avvio di serve trova un negozio intero, vecchio o nuovo;
+// il controllo del timer riporta la demo accesa, che risponde e su uno dei negozi ammessi; un ricambio dopo non lascia resti. Fuori dalla cartella della
 // demo non cambia niente.
 func TestUccisoInOgniPunto(t *testing.T) {
 	ctx := context.Background()
@@ -554,23 +771,29 @@ func TestUccisoInOgniPunto(t *testing.T) {
 		var visti []string
 		b.a.punto = func(p string) { visti = append(visti, p) }
 		b.r.punto = b.a.punto
-		if err := s.gira(b); err != nil {
+		if err := s.gira(ctx, b); err != nil {
 			t.Fatalf("%s, senza interruzioni: %v", nome, err)
 		}
 		if len(visti) < 5 {
 			t.Fatalf("%s: solo i punti %q", nome, visti)
 		}
-		for i, punto := range visti {
-			t.Run(fmt.Sprintf("%s/%d %s", nome, i, punto), func(t *testing.T) {
+		for n := range 2 * len(visti) {
+			i, segnale := n/2, []string{"KILL", "TERM"}[n%2]
+			t.Run(fmt.Sprintf("%s/%d %s/%s", nome, i, visti[i], segnale), func(t *testing.T) {
+				t.Parallel()
 				b := nuovoBanco(t)
 				spazioDiProva(b)
 				s.prepara(t, b)
 				vicino := impronta(t, filepath.Join(b.dir, "vicino"))
 				cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFiglioUcciso$", "-test.v")
-				cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%s|%d|%s", figlioUcciso, nome, i, b.dir))
+				cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%s|%d|%s|%s", figlioUcciso, nome, i, b.dir, segnale))
 				out, err := cmd.CombinedOutput()
 				var uscita *exec.ExitError
-				if !errors.As(err, &uscita) || uscita.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+				if segnale == "TERM" {
+					if err != nil {
+						t.Fatalf("il figlio non si è fermato con ordine: %v\n%s", err, out)
+					}
+				} else if !errors.As(err, &uscita) || uscita.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
 					t.Fatalf("il figlio non è stato ucciso: %v\n%s", err, out)
 				}
 				if s.maiSenza {
@@ -580,13 +803,15 @@ func TestUccisoInOgniPunto(t *testing.T) {
 				must(t, os.CopyFS(copia.dir, os.DirFS(b.dir)))
 				spazioDiProva(copia)
 				must(t, copia.a.passo(ctx, "avvio", io.Discard))
-				if n := copia.numero(t); s.maiSenza && n != "1" && n != "2" {
+				if n := copia.numero(t); s.maiSenza && n != "1" && n != "2" && !strings.Contains(s.ammessi, n) {
 					t.Errorf("all'avvio il negozio è il %s, voluto il vecchio o il nuovo", n)
 				}
 				if err := b.r.controllo(ctx); err != nil {
 					t.Fatalf("il controllo dopo: %v\n%s", err, b.log)
 				}
-				b.numero(t)
+				if n := b.numero(t); !slices.Contains(strings.Fields(s.ammessi), n) {
+					t.Errorf("dopo il controllo il negozio è il %s, ammessi %s\n%s", n, s.ammessi, b.log)
+				}
 				if err := b.r.salute(ctx); err != nil {
 					t.Errorf("dopo il controllo: %v\n%s", err, b.log)
 				}

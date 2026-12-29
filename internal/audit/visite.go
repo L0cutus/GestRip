@@ -12,8 +12,8 @@ import (
 // pagina aggiunge una riga al registro delle azioni: oltre il tetto le righe di visita non si scrivono più, quelle delle
 // modifiche sempre. Fuori dalla demo nessuno chiama LimitaVisite e il registro è quello di sempre.
 
-// visite sono le azioni che non cambiano niente nel negozio: pagine, foto e documenti guardati, ricerche, link rifiutati,
-// indirizzi bloccati. Un'azione che non c'è è una modifica e si scrive sempre: una lettura nuova va aggiunta qui, e
+// visite sono le azioni che non cambiano niente nel negozio: pagine, foto e documenti guardati, ricerche, link rifiutati.
+// Un'azione che non c'è è una modifica e si scrive sempre: una lettura nuova va aggiunta qui, e
 // TestDemoTettoDelleVisite (internal/web) cade finché manca.
 var visite = map[string]bool{
 	"audit.viewed":                   true,
@@ -47,8 +47,6 @@ var visite = map[string]bool{
 	"sale.public_photo_viewed":       true,
 	"sale.public_viewed":             true,
 	"sale.staff_photo_viewed":        true,
-	"security.attempts_blocked":      true,
-	"security.legacy_code_blocked":   true,
 }
 
 // LimitaVisite mette su d il tetto di massimo righe di visita, contando quelle che il database ha già: un riavvio non

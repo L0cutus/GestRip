@@ -51,7 +51,8 @@ func TestDemoConSystemdVero(t *testing.T) {
 	const montaggio = `var-lib-gestrip\x2ddemo.mount`
 	daRoot(t, "true")
 	unità := []string{"gestrip-demo-ricambio.timer", "gestrip-demo-ricambio.service", servizio, montaggio}
-	luoghi := []string{"/opt/gestrip-demo", "/etc/gestrip-demo", cartellaDati}
+	const senzaDivieto = "/etc/systemd/system/gestrip-demo.service.d"
+	luoghi := []string{"/opt/gestrip-demo", "/etc/gestrip-demo", cartellaDati, senzaDivieto}
 	for _, u := range unità {
 		luoghi = append(luoghi, "/etc/systemd/system/"+u)
 	}
@@ -72,16 +73,34 @@ func TestDemoConSystemdVero(t *testing.T) {
 			s, _ := provaDaRoot("journalctl", "--no-pager", "-n", "120", "-u", "gestrip-demo*", "-u", montaggio)
 			t.Log(s)
 		}
+		// I comandi possono fallire se la prova si è fermata presto; conta com'è la macchina alla fine.
 		for _, u := range unità {
 			_, _ = provaDaRoot("systemctl", "disable", "--now", u)
+			_, _ = provaDaRoot("systemctl", "reset-failed", u)
 		}
-		for _, l := range luoghi {
-			if out, err := provaDaRoot("rm", "-rf", "--", l); err != nil {
-				t.Errorf("%v %s", err, out)
-			}
+		if s := montatoIn(t, cartellaDati); s != "" {
+			t.Fatalf("l'area è ancora montata, non cancello niente: %s", s)
 		}
+		_, _ = provaDaRoot(append([]string{"rm", "-rf", "--one-file-system", "--"}, luoghi...)...)
 		_, _ = provaDaRoot("userdel", utente)
 		_, _ = provaDaRoot("systemctl", "daemon-reload")
+		for _, l := range luoghi {
+			if _, err := os.Lstat(l); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("pulizia: resta %s (%v)", l, err)
+			}
+		}
+		for _, u := range unità {
+			if s, err := provaDaRoot("systemctl", "show", "-p", "LoadState,ActiveState", u); err != nil || !strings.Contains(s, "LoadState=not-found") || !strings.Contains(s, "ActiveState=inactive") {
+				t.Errorf("pulizia: %s è %q %v", u, s, err)
+			}
+		}
+		var uscita *exec.ExitError
+		if err := exec.Command("getent", "passwd", utente).Run(); !errors.As(err, &uscita) || uscita.ExitCode() != 2 {
+			t.Errorf("pulizia: l'utente %s c'è ancora (%v)", utente, err)
+		}
+		if out, err := exec.Command("pgrep", "-f", "^"+radice+"/").Output(); !errors.As(err, &uscita) || uscita.ExitCode() != 1 {
+			t.Errorf("pulizia: processi rimasti %q %v", out, err)
+		}
 	})
 	daRoot(t, "bash", posa, dir)
 	password := rand.Text()
@@ -159,8 +178,16 @@ func TestDemoConSystemdVero(t *testing.T) {
 	if out, err := dallaDemo(base + "/healthz"); err != nil || out != "ok" {
 		t.Errorf("dalla demo loopback non risponde: %v %s", err, out)
 	}
-	if out, err := dallaDemo(fuori); err == nil || strings.Contains(out, "raggiunto") {
-		t.Errorf("dalla demo si esce: %s", out)
+	// 28 è il tempo scaduto: il filtro scarta i pacchetti di un TCP senza dirlo a chi si collega (rete.go).
+	if out, err := dallaDemo(fuori); uscitaDi(err) != 28 || strings.Contains(out, "raggiunto") {
+		t.Errorf("dalla demo verso fuori: voluto il tempo scaduto, avuto %v %s", err, out)
+	}
+	// La causa esatta: lì dentro un pacchetto prende EPERM, fuori di lì parte.
+	if out, err := provaDaRoot("sh", "-c", `echo $$ >"$1" && exec "$2" rete`, "sh", gruppo, radice+"/demo-ricambio"); err != nil {
+		t.Errorf("il divieto di uscita non si vede dalla demo: %v %s", err, out)
+	}
+	if out, err := provaDaRoot(radice+"/demo-ricambio", "rete"); err == nil || !strings.Contains(out, "un pacchetto è partito") {
+		t.Errorf("fuori dalla demo il pacchetto doveva partire: %v %s", err, out)
 	}
 
 	// 4. A mano, subito: negozio nuovo, e l'accesso di prima non vale più.
@@ -173,10 +200,15 @@ func TestDemoConSystemdVero(t *testing.T) {
 
 	// 5. L'area piena davvero: il giro del timer la azzera.
 	segna()
-	if out, err := provaDaRoot("runuser", "-u", utente, "--", "dd", "if=/dev/zero", "of="+filepath.Join(cartellaDati, inUso, "zavorra"), "bs=1M"); err == nil {
-		t.Fatalf("l'area non ha un tetto: %s", out)
+	// Il tetto di dd è sopra i 256 MB: se l'area non si riempie la prova cade, non riempie la macchina.
+	if out, err := provaDaRoot("runuser", "-u", utente, "--", "env", "LC_ALL=C", "dd", "if=/dev/zero",
+		"of="+filepath.Join(cartellaDati, inUso, "zavorra"), "bs=1M", "count=400"); err == nil || !strings.Contains(out, "No space left on device") {
+		t.Fatalf("voluto il disco pieno, avuto %v: %s", err, out)
 	}
-	daRoot(t, "rm", "-f", filepath.Join(cartellaDati, segnoProva)) // la pausa dopo il ricambio di poco fa
+	if s := strings.Fields(daRoot(t, "df", "--output=avail", "-B1M", cartellaDati)); s[len(s)-1] != "0" && s[len(s)-1] != "1" {
+		t.Errorf("area piena, ma restano %s MB", s[len(s)-1])
+	}
+	// Subito dopo un ricambio riuscito: la pausa non vale.
 	daRoot(t, "systemctl", "start", "gestrip-demo-ricambio.service")
 	risponde("area piena")
 	cambiato("area piena")
@@ -193,13 +225,63 @@ func TestDemoConSystemdVero(t *testing.T) {
 	cambiato("riavvio")
 	(&visitatore{}).entra(t, base, password)
 
-	// 7. Fermata a mano resta ferma.
+	// 7. Senza il divieto di uscita la demo non parte. Una riga vuota lo toglie, come una macchina dove systemd lo salta.
+	daRoot(t, "systemctl", "stop", servizio)
+	divieto := filepath.Join(dir, "senza-divieto.conf")
+	must(t, os.WriteFile(divieto, []byte("[Service]\nIPAddressDeny=\n"), 0o600))
+	daRoot(t, "install", "-D", "-m", "0644", divieto, senzaDivieto+"/senza-divieto.conf")
+	daRoot(t, "systemctl", "daemon-reload")
+	if out, err := provaDaRoot("systemctl", "start", servizio); err == nil {
+		t.Errorf("senza il divieto di uscita la demo è partita: %s", out)
+	}
+	if err := saluteDi(t.Context(), base+"/healthz"); err == nil {
+		t.Error("senza il divieto di uscita la demo risponde")
+	}
+	daRoot(t, "journalctl", "--sync")
+	if s := daRoot(t, "journalctl", "--no-pager", "-n", "30", "-u", servizio); !strings.Contains(s, "un pacchetto è partito") {
+		t.Errorf("la demo non è partita per un altro motivo:\n%s", s)
+	}
+	daRoot(t, "systemctl", "stop", servizio)
+	daRoot(t, "rm", "-r", "--", senzaDivieto)
+	daRoot(t, "systemctl", "daemon-reload")
+
+	// 8. Senza l'area montata il comando a mano si rifiuta.
+	daRoot(t, "systemctl", "stop", montaggio)
+	if out, err := provaDaRoot(radice+"/demo-ricambio", "subito"); err == nil || !strings.Contains(out, "non è il montaggio in memoria") {
+		t.Errorf("subito senza l'area: %v %s", err, out)
+	}
+	daRoot(t, "systemctl", "start", servizio)
+	risponde("dopo le prove della rete e dell'area")
+
+	// 9. Fermata a mano resta ferma.
 	daRoot(t, "systemctl", "stop", servizio)
 	daRoot(t, "rm", "-f", filepath.Join(cartellaDati, segnoProva), filepath.Join(cartellaDati, inUso, segnoNato))
 	daRoot(t, "systemctl", "start", "gestrip-demo-ricambio.service")
 	if s, _ := provaDaRoot("systemctl", "is-active", servizio); s != "inactive" {
 		t.Errorf("dopo una fermata a mano la demo è %q", s)
 	}
+}
+
+// uscitaDi è il codice con cui è uscito un comando; -1 se non è uscito da sé.
+func uscitaDi(err error) int {
+	var e *exec.ExitError
+	if errors.As(err, &e) {
+		return e.ExitCode()
+	}
+	return -1
+}
+
+// montatoIn è la riga di /proc/self/mounts per p, vuota se lì non è montato niente.
+func montatoIn(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile("/proc/self/mounts")
+	must(t, err)
+	for _, r := range strings.Split(string(b), "\n") {
+		if c := strings.Fields(r); len(c) > 1 && c[1] == p {
+			return r
+		}
+	}
+	return ""
 }
 
 // ascoltaFuoriDaLoopback apre un server su un indirizzo di questa macchina che non è loopback e ne dà l'URL.

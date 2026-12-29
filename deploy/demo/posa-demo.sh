@@ -6,7 +6,7 @@
 #
 # Crea l'utente di sistema gestrip-demo, /opt/gestrip-demo, /etc/gestrip-demo e le unità. Senza --avvia non accende e non
 # abilita niente. Con --avvia vuole /etc/gestrip-demo/password, scritto a mano: la password non la sceglie la posa e non si
-# stampa. Si può rilanciare, anche per cambiare i programmi: se la demo era accesa la azzera, così riparte con quelli nuovi.
+# stampa. Si può rilanciare, anche per cambiare i programmi o dopo una posa interrotta: se i file sono cambiati azzera la demo.
 #
 # Le variabili POSA_* servono SOLO alle prove in una cartella finta (tools/demo-ricambio/posa_test.go).
 set -euo pipefail
@@ -25,6 +25,8 @@ ETC=/etc/gestrip-demo
 CONF=$ETC/apparecchio.conf
 PASSWORD=$ETC/password
 LUCCHETTO=$ETC/ricambio.lock
+# C'è da prima di cambiare i programmi a quando la demo risponde con quelli nuovi: una posa interrotta la finisce quella dopo.
+INCOMPIUTA=$ETC/posa-incompiuta
 DATI=/var/lib/gestrip-demo
 SYSTEMD=/etc/systemd/system
 PROGRAMMI=(gestrip negoziofinto demo-ricambio)
@@ -40,20 +42,33 @@ QUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 log() { printf 'posa-demo: %s\n' "$*"; }
 rifiuta() { printf 'posa-demo: RIFIUTO: %s\n' "$*" >&2; exit 1; }
 
-# metti F SORGENTE PERMESSI: copia SORGENTE in F (di root) con una rinomina, solo se è diverso. CAMBIATO dice se ha scritto.
-CAMBIATO=0
+# di_root P: se P c'è, è di root e non lo scrive nessun altro. Quello che c'è qui dentro root lo esegue o ci scrive sopra.
+di_root() {
+	[[ -e $R$1 || -L $R$1 ]] || return 0
+	[[ ! -L $R$1 ]] || rifiuta "$1 è un collegamento simbolico"
+	local s
+	s=$("$STAT" -c '%U:%a' -- "$R$1") || rifiuta "$1: permessi non letti"
+	[[ $s =~ ^root:[0-7]+$ && $((8#${s#root:} & 8#022)) == 0 ]] ||
+		rifiuta "$1 è $s: deve essere di root e scrivibile solo da root. Controlla chi l'ha cambiato prima di rilanciare"
+}
+
+# metti F SORGENTE PERMESSI: copia SORGENTE in F (di root) con una rinomina, solo se è diverso. Il temporaneo ha un nome a caso,
+# creato in modo esclusivo accanto a F.
+TMP=() # da togliere all'uscita
+trap '((${#TMP[@]} == 0)) || rm -f -- "${TMP[@]}"' EXIT
 metti() {
-	local f=$1
+	local f=$1 t
 	[[ ! -L $R$f ]] || rifiuta "$f è un collegamento simbolico: non lo sostituisco"
 	if [[ -f $R$f ]] && cmp -s -- "$2" "$R$f"; then
 		log "$f: già fatto"
 		return
 	fi
-	cp -- "$2" "$R$f.posa-tmp"
-	chmod "$3" -- "$R$f.posa-tmp"
-	"$CHOWN" root:root -- "$R$f.posa-tmp"
-	mv -T -- "$R$f.posa-tmp" "$R$f"
-	CAMBIATO=1
+	t=$(mktemp -- "$R$(dirname -- "$f")/.posa-demo.XXXXXXXXXX")
+	TMP+=("$t")
+	cat -- "$2" >"$t"
+	chmod "$3" -- "$t"
+	"$CHOWN" root:root -- "$t"
+	mv -T -- "$t" "$R$f"
 	log "$f: scritto"
 }
 
@@ -89,6 +104,8 @@ for u in "${UNITA[@]}"; do
 	[[ -f $QUI/$u && ! -L $QUI/$u ]] || rifiuta "manca $u accanto a posa-demo.sh: copia la cartella deploy/demo/ intera"
 done
 
+for p in "$OPT" "$OPT/bin" "$ETC" "$CONF" "$LUCCHETTO" "$INCOMPIUTA" "${PROGRAMMI[@]/#/$OPT/bin/}"; do di_root "$p"; done
+
 if riga=$("$GETENT" passwd "$UTENTE"); then
 	IFS=: read -r _ _ uid _ _ _ shell <<<"$riga"
 	[[ $uid =~ ^[0-9]+$ && $uid -ge 1 && $uid -le 999 && $shell == */nologin ]] ||
@@ -104,9 +121,9 @@ for c in "$OPT" "$OPT/bin" "$ETC" "$DATI"; do cartella "$c"; done
 if [[ -e $R$CONF || -L $R$CONF ]]; then
 	log "$CONF: c'è già, non lo tocco"
 else
-	TMP=$(mktemp)
-	trap 'rm -f -- "$TMP"' EXIT
-	cat >"$TMP" <<'FINE'
+	bozza=$(mktemp)
+	TMP+=("$bozza")
+	cat >"$bozza" <<'FINE'
 # Configurazione della demo pubblica di GestRip (scritta da posa-demo.sh). Righe «chiave = valore».
 demo = si
 # Ogni quanto la demo si azzera, ore intere da 1h a 24h. È l'unico posto: da qui lo leggono il ricambio e i testi della
@@ -116,10 +133,9 @@ demo_ricambio = 2h
 # indirizzo_interno = https://demo.example
 # indirizzo_pubblico = https://cliente.demo.example
 FINE
-	metti "$CONF" "$TMP" 0644
+	metti "$CONF" "$bozza" 0644
 fi
 # Il lucchetto del ricambio: lo apre solo root.
-[[ ! -L $R$LUCCHETTO ]] || rifiuta "$LUCCHETTO è un collegamento simbolico"
 (umask 077 && : >>"$R$LUCCHETTO")
 
 pronta=1
@@ -131,14 +147,22 @@ else
 		rifiuta "$PASSWORD è $s: deve essere un file di $UTENTE, leggibile solo da lui (0400)"
 fi
 
-CAMBIATO=0
-for p in "${PROGRAMMI[@]}"; do metti "$OPT/bin/$p" "$SORGENTE/$p" 0755; done
+# Destinazione, sorgente e permessi di ogni file, uno dopo l'altro.
+FILE=()
+for p in "${PROGRAMMI[@]}"; do FILE+=("$OPT/bin/$p" "$SORGENTE/$p" 0755); done
 for u in "${UNITA[@]}"; do
 	nome=$u
 	[[ $u != *.mount ]] || nome=$MONTAGGIO
-	metti "$SYSTEMD/$nome" "$QUI/$u" 0644
+	FILE+=("$SYSTEMD/$nome" "$QUI/$u" 0644)
 done
-cambiato=$CAMBIATO
+for ((i = 0; i < ${#FILE[@]}; i += 3)); do
+	if ! cmp -s -- "${FILE[i + 1]}" "$R${FILE[i]}"; then
+		: >"$R$INCOMPIUTA"
+		sync -- "$R$INCOMPIUTA" "$R$ETC"
+		break
+	fi
+done
+for ((i = 0; i < ${#FILE[@]}; i += 3)); do metti "${FILE[@]:i:3}"; done
 "$SYSTEMCTL" daemon-reload
 
 if ((pronta == 0)); then
@@ -150,10 +174,10 @@ if ((AVVIA == 0)); then
 	log "posata. Niente è stato acceso: per accendere, sudo $0 --avvia $SORGENTE"
 	exit 0
 fi
-prima=$("$SYSTEMCTL" is-active gestrip-demo.service || true)
 "$SYSTEMCTL" enable --now gestrip-demo.service gestrip-demo-ricambio.timer
-if [[ $prima == active ]] && ((cambiato)); then
-	log "la demo era accesa e i file sono cambiati: la azzero"
-	"$R$OPT/bin/demo-ricambio" subito
+if [[ -e $R$INCOMPIUTA ]]; then
+	log "i file sono cambiati, ora o in una posa interrotta: azzero la demo, così riparte con quelli nuovi"
+	"$R$OPT/bin/demo-ricambio" subito # riesce solo se la demo risponde
+	rm -f -- "$R$INCOMPIUTA"
 fi
 log "gestrip-demo.service: $("$SYSTEMCTL" is-active gestrip-demo.service || true)"

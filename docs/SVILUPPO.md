@@ -1925,7 +1925,8 @@ Via del coordinatore del 17/11, tutto approvato:
   leggono i testi e `tools/demo-ricambio`; il timer scatta ogni due minuti e non la contiene. Solo in demo: 200 sessioni aperte al più
   (`ConTettoSessioni`) e 20.000 righe di visita nel registro delle azioni (`audit.LimitaVisite`); le modifiche si scrivono sempre. **Una lettura nuova che scrive una
   riga d'audit va aggiunta a `internal/audit/visite.go`**, se no `TestDemoTettoDelleVisite` cade. Il ricambio cancella, crea e rinomina solo `negozio/`, `nuovo/` e
-  `butta/` dentro `/var/lib/gestrip-demo`, mai da root, e si rifiuta davanti a un database senza il segno. A disco pieno si toglie prima il vecchio. File in
+  `butta/` dentro `/var/lib/gestrip-demo`, mai da root, e si rifiuta davanti a un database senza il segno. A disco pieno si toglie prima il vecchio. Moduli
+  fino a 32 KB. La demo non parte se il divieto di uscita non funziona (`demo-ricambio rete`: UDP ed `EPERM`, perché un TCP rifiutato scade e basta). File in
   `deploy/demo/`, mai sulla macchina di un negozio; prova con systemd in CI (`GESTRIP_PROVA_DEMO=1`).
 - **D-261 (slice 265, 28/12/2026).** Prenotare e annullare per la notte, aggiornamento o ritorno: se il cambio del file o il commit dell'audit non
   riesce si rimettono i byte di prima; se non riesce neanche quello, o il suo fsync, la pagina dice che lo stato non è sicuro e va riletta. L'ora si

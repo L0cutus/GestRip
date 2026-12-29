@@ -16,6 +16,9 @@ Group=gestrip-demo
 # Dà l'area all'utente della demo a ogni avvio (appena montata è di root) ed è la sola cartella che si può scrivere.
 StateDirectory=gestrip-demo
 StateDirectoryMode=0700
+# Prima di tutto: se su questa macchina il divieto di uscita qui sotto non funziona, la demo non parte. Senza ancora una rotta
+# (la rete che sale dopo un riavvio) si riprova con Restart.
+ExecStartPre=/opt/gestrip-demo/bin/demo-ricambio rete
 # Dopo un riavvio della macchina l'area è vuota: il negozio finto nasce qui, prima di serve.
 ExecStartPre=/opt/gestrip-demo/bin/demo-ricambio avvio
 # Senza volume cifrato: i dati sono inventati e stanno in memoria.
@@ -30,7 +33,7 @@ MemorySwapMax=0
 CPUQuota=150%
 TasksMax=256
 OOMPolicy=continue
-# Niente in uscita: solo loopback, dove sta chi fa il TLS davanti alla demo.
+# Niente in uscita: solo loopback, dove sta chi fa il TLS davanti alla demo. Lo prova «demo-ricambio rete».
 IPAddressDeny=any
 IPAddressAllow=localhost
 UMask=0077
