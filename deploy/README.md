@@ -451,11 +451,12 @@ La procedura intera, da root, sul PC del negozio:
    ```
    cat /var/lib/gestrip-scambio/stato.json
    cd /var/lib/gestrip-prima
-   grep -l 'ID' giornale.json giornale-storico-*.json                                        # il giornale di quell'operazione
-   grep -l 'giornale-storico-AAAAMMGG-hhmmss.json' giornale.json giornale-storico-*.json     # la sua risoluzione, che lo nomina
+   grep -El '"id": *"ID"' giornale.json giornale-storico-*.json                                             # il giornale di quell'operazione
+   grep -El '"storico": *"giornale-storico-AAAAMMGG-hhmmss.json"' giornale.json giornale-storico-*.json     # la sua risoluzione, che lo nomina
    cd /
    ```
 
+   Si cerca il campo intero, non il solo id: il messaggio di un'operazione rifiutata può nominare l'id di un'altra.
    Il primo `grep` deve dare uno storico, il secondo il file che lo nomina: di solito è `giornale.json`. Se dopo la risoluzione è
    cominciata un'altra operazione, la risoluzione è anche lei in uno storico: allora i file da copiare sono **tre**, i due storici e
    `giornale.json`. Se uno dei due `grep` non trova niente, o trova più file, ci si ferma e si chiama chi segue lo sviluppo.
@@ -515,4 +516,5 @@ nuova, vanno copiati qui…»): si fa allora, a servizio fermo. **Limite accetta
 di prima, gli aggiornamenti restano fermi e serve chi segue lo sviluppo.
 
 **Prova:** `TestAggiornamentoDopoUnRipristino` (`cmd/gestrip/dati_in_movimento_linux_test.go`) fa lo stesso giro con i comandi veri di
-GestRip in cartelle temporanee; i comandi di sistema di questa pagina non li prova (vedi l'avviso in cima alla procedura).
+GestRip in cartelle temporanee; i comandi di sistema di questa pagina non li prova (vedi l'avviso in cima alla procedura). I due `grep`
+del punto 5 e il `pgrep` del punto 1 sono stati provati a mano su file e processi finti (29/12/2026).
