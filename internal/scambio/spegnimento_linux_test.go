@@ -145,6 +145,25 @@ func TestSpegnimentoDopoLaRisposta(t *testing.T) {
 	}
 }
 
+// Nel torna-indietro il segnale arrivato all'ultimo controllo, a PC che si spegne, non ferma niente e non scrive «fallito».
+func TestSpegnimentoDopoLaRispostaTornaIndietro(t *testing.T) {
+	p := nuovaProvaTorna(t).prova
+	p.a.siSpegne = func() bool { return true }
+	stesso := p.a.stessoBinario
+	p.a.stessoBinario = func(pid int, binario string) error {
+		err := stesso(pid, binario)
+		if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
+			t.Error(err)
+		}
+		time.Sleep(50 * time.Millisecond)
+		return err
+	}
+	esito, err := p.a.esegui(t.Context())
+	if s, _ := p.stato(t); esito != "" || err == nil || s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso {
+		t.Errorf("%q %v %+v", esito, err, s.UltimoScambio)
+	}
+}
+
 // Prima del cambio di current niente è diverso: «fallito-prima», e alla riaccensione serve chiude da solo.
 func TestSpegnimentoPrimaDelloScambio(t *testing.T) {
 	p := nuovaProva(t)
