@@ -2,9 +2,11 @@
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-265, D-268. **Voce:** 66. **Rischio:** alto (cancella backup).
 - **Modello:** Opus. Revisione: Codex, primo giro «non si unisce»; corretta o dichiarata nei limiti. Secondo giro «non si unisce»: corretti i punti scelti dal
-  coordinatore, gli altri nei limiti o scartati. Terzo giro «non si unisce»: corretti
+  porting, gli altri nei limiti o scartati. Terzo giro «non si unisce»: corretti
   i rilievi veri, gli altri scartati (non succedono in un negozio vero, o non cancellano niente di sbagliato). Quarto «non si unisce» per un solo
   rilievo medio, un difetto di prima della 271: in lista, voce 69.
+- **Codex ha chiuso con «non si unisce». Si pubblica per decisione del coordinatore**, che ha riletto il codice (prove escluse): il rilievo rimasto c'era già su
+  `main` e correggerlo cambia la copia remota di sempre (voce 69).
 
 ## Cosa cambia
 - Prima: gli archivi fatti fra un aggiornamento e il suo ritorno perdevano la riga nel registro e restavano per sempre, sulla chiavetta e sul server.
@@ -78,7 +80,10 @@
   serve un file montato da un altro disco (root); è la stessa condizione della rotazione di sempre.
 - Dopo le correzioni, pacchetti interi verdi: `internal/backup`, `db`, `importer`, `media`, `buste`, `pulizia`, `web` e `cmd/gestrip`; `go vet` su tutto e
   `staticcheck` sui pacchetti toccati puliti. Il comando `gestrip backup` chiama la stessa funzione del notturno, ma non ha una prova sua per il server.
-- **Da fare:** `-race`, banco, CI, VM; `tools/pacchetto` e una prova di `internal/apparecchio` con i temporanei fuori dalla cartella del repo.
+- `scripts/check` a 0 su `fc087df`; `go test -race` verde su `internal/backup` e `internal/db`; CI di prova verde sullo stesso commit (52452462026).
+- **Banco** (29/12/2026, `s271`): verde, 133 scenari HTTP e 62 nel browser, 0 differenze inattese, 0 errori, 31 minuti; differenze attese nello stesso numero
+  della 270.
+- **In lista, non blocca:** un ritorno vero fatto dall'aiutante sulla VM 110, al prossimo giro sulla VM, da accordare prima.
 
 ## Per il manuale
 Fatto: capitolo 11 (quanti backup restano, poco spazio sulla chiavetta), capitoli 12 e 13 (quanto resta nei backup quello che si elimina) e capitolo 15 («Cosa
