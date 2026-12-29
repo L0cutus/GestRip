@@ -1330,7 +1330,9 @@ func TestDemoPrivacyESpenta(t *testing.T) {
 		}
 		cliente := b.vai("GET", "/r/"+c.Token, nil, nil)
 		for _, r := range []risposta{privacy, cliente, dentro.vai("GET", "/login", nil, nil)} {
-			nonContiene(t, "demo spenta", strings.ToLower(r.corpo), "demo", "fascia", "format-detection")
+			// Senza i valori a caso, che ogni tanto contengono «demo».
+			corpo := strings.ReplaceAll(senzaCSRFDellaPagina(r.corpo), c.Token, "")
+			nonContiene(t, "demo spenta", strings.ToLower(corpo), "demo", "fascia", "format-detection")
 		}
 		if r := dentro.vai("POST", "/settings/logo", nil, nil); strings.Contains(r.corpo, msgSpentoInDemo) {
 			t.Error("demo spenta: una rotta è chiusa dalla demo")
