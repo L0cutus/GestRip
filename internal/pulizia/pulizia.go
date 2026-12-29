@@ -238,7 +238,11 @@ func (c contesto) protetto(nome string) bool {
 	u := c.stato.UltimoScambio
 	switch u.Esito {
 	case aggiorna.EsitoFallito, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso, aggiorna.EsitoDatiInMovimento:
-		return u.DatiNuovi != "" && filepath.Base(u.DatiNuovi) == nome
+		da := filepath.Base(u.DatiNuovi)
+		if _, _, base, _, ok := scambio.LeggiNomeDopo(da); ok {
+			da = base // può essere solo un vicino (slice 274): si tiene tutto il gruppo
+		}
+		return u.DatiNuovi != "" && da == nome
 	}
 	return false
 }

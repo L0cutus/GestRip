@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 )
 
 // Il lato root della copia del database e del ritorno automatico (slice 212, D-222). Root non apre mai SQLite: la
@@ -193,6 +196,17 @@ type erroreRitorno struct {
 	toccato bool
 	// copiaAlPosto: la copia è già al posto del database, manca solo l'fsync.
 	copiaAlPosto bool
+	// rimasti: i suffissi dei file che il disfacimento non ha rimesso al loro posto ("" è gestrip.db).
+	rimasti []string
+}
+
+// dove è la frase sui dati quando toccato, con quali e il posto in cui si mettevano da parte: non si può dire che sono tutti lì.
+func (e *erroreRitorno) dove(quali, posto string) string {
+	s := "; " + quali + " possono essere in " + posto + ", " + aggiorna.NotaDatiIncerti
+	if len(e.rimasti) > 0 {
+		s += " (non al suo posto: " + NomeDatabase + strings.Join(e.rimasti, ", "+NomeDatabase) + ")"
+	}
+	return s
 }
 
 func (e *erroreRitorno) Error() string { return e.err.Error() }
@@ -261,16 +275,18 @@ func (a *ambiente) scambiaIlDatabase(u Utente, dfd, cfd int, copia infoFile, des
 	// disfa rimette i nomi spostati; se non riesce, l'errore dice che la cartella non è più com'era.
 	disfa := func(causa error) error {
 		var errD error
+		var rimasti []string
 		for i := len(fatti) - 1; i >= 0; i-- {
 			if err := a.rinominaIn(dest, base+fatti[i], dfd, NomeDatabase+fatti[i]); err != nil {
 				errD = errors.Join(errD, fmt.Errorf("%s non rimesso al suo posto: %w", NomeDatabase+fatti[i], err))
+				rimasti = append(rimasti, fatti[i])
 			}
 		}
 		if errD == nil && len(fatti) > 0 {
 			errD = sincronizza()
 		}
 		if errD != nil {
-			return &erroreRitorno{err: errors.Join(causa, errD), toccato: true}
+			return &erroreRitorno{err: errors.Join(causa, errD), toccato: true, rimasti: rimasti}
 		}
 		return &erroreRitorno{err: causa}
 	}

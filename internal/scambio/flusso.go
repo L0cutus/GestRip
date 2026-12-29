@@ -340,10 +340,16 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		switch {
 		case errors.As(err, &er) && er.copiaAlPosto:
 			return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito: database di prima al suo posto ma non "+
-				"reso durevole, servizio fermo, current sulla nuova"+dati)
+				"reso durevole, servizio fermo, current sulla nuova"+er.dove("i dati della versione nuova", posto))
 		case errors.As(err, &er) && er.toccato:
+			// dati_nuovi dice un file che c'è: il database se è rimasto da parte, se no un suo vicino, se no niente.
+			g.datiNuovi = ""
+			if n := len(er.rimasti); n > 0 {
+				g.datiNuovi = posto + er.rimasti[n-1] // disfatti in ordine inverso: il database è l'ultimo
+			}
 			return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito a metà: la cartella dei dati non è più "+
-				"com'era (dettagli nel giornale di systemd), servizio fermo, current sulla nuova"+dati)
+				"com'era (dettagli nel giornale di systemd), servizio fermo, current sulla nuova"+
+				er.dove("i dati della versione nuova", posto))
 		}
 		g.datiNuovi = ""
 		return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito, database della nuova lasciato com'era, "+

@@ -49,6 +49,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	// (revisione della 214b, BASSA 2): fatto senza la frase sui login.
 	fattoR := "torna-indietro fatto (versione " + prima + ", database di prima)"
 	nonRispondeR := fattoR + " ma la versione di prima non risponde: servizio fermato"
+	incerti := "; dopo un blackout i due database possono essere in " + cartella + ", " + aggiorna.NotaDatiIncerti
 	// comeOggi è lo stato di un «fallito» senza rientro: database provato e current sulla versione di prima, il
 	// database e i media dell'attuale nella cartella messa da parte.
 	comeOggi := nonRisponde + "; il database e i media di adesso sono in " + cartella + saltati + nota
@@ -64,11 +65,11 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 		case errors.As(err, &er) && er.alPosto:
 			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+": "+
 				aggiorna.NotaAttualeAlSuoPosto+" ma non reso durevole, database provato dalla "+
-				"versione di prima in "+provata+"; current sulla versione di prima "+prima+", servizio fermo"+saltati+nota)
+				"versione di prima in "+provata+"; current sulla versione di prima "+prima+", servizio fermo"+incerti+saltati+nota)
 		case errors.As(err, &er) && er.toccato:
 			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+" non riuscito a "+
 				"metà (dettagli nel giornale di systemd): "+er.dove+" current sulla versione di prima "+prima+", servizio "+
-				"fermo; i media di adesso sono in "+cartella+saltati+nota)
+				"fermo; i media di adesso sono in "+cartella+incerti+saltati+nota)
 		}
 		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" (cartella dei dati lasciata com'era)")
 	}

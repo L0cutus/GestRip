@@ -7375,7 +7375,7 @@ messi da parte con una rinomina, mai cancellati.
   **Formato di stato.json**: il formato resta 1 (nessuna macchina ha ancora uno stato); un solo campo nuovo,
   **facoltativo**, `dati_nuovi` (percorso assoluto pulito dei dati della nuova messi da parte): si scrive solo se non è
   vuoto e solo con «ritorno-in-corso», «ritornato» o «fallito» (dalla 214b anche con «rientro-in-corso» e
-  «rientrato»), quindi uno stato senza ritorno è uguale byte per byte a
+  «rientrato», dalla 274 con «dati-in-movimento», dove è obbligatorio), quindi uno stato senza ritorno è uguale byte per byte a
   quello della 211b. aggiorna prende il percorso dal campo, non dal testo del messaggio. Un
   programma di prima della 212 legge uno stato con questi esiti come **illeggibile**: aggiorna rifiuta e l'eccezione di
   `serve` non vale, cioè il verso prudente; non capita col ritorno, perché chi rilegge è la versione dell'aiutante (la
@@ -7654,7 +7654,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
      verso il **descrittore** della cartella aperto nel passo dei media, mai riaperta per nome (se
      `messi-da-parte/<nome>` non è più quella cartella, stesso dispositivo e inode, rifiuto: «fallito-prima»),
      la copia al posto del database, fsync delle tre cartelle; disfa se a metà. Non disfatto o fsync mancato →
-     «fallito» con `dati_nuovi`, servizio fermo; disfatto → «fallito-prima», l'attuale riparte;
+     «fallito» con `dati_nuovi`, servizio fermo, e il messaggio dice che i dati possono essere da parte solo in parte
+     (`NotaDatiIncerti`, slice 274: la console allora non aggiunge frasi sue); disfatto → «fallito-prima», l'attuale riparte;
   6. **poi `current`** alla versione di prima (`scambiaDopoIlDatabase`, slice 272, D-269; se non riesce o non è durevole: «fallito»
      con `dati_nuovi`, servizio fermo; se è durevole ma il collegamento vecchio è rimasto, o l'fsync è riuscito solo la
      seconda volta, si va avanti e lo dice una nota nei messaggi di «ritorno-in-corso» e «ritornato»);
@@ -7667,10 +7668,10 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
 - **La versione di prima non risponde** (slice 214b, D-225; `internal/scambio/rientro_linux.go`): se l'avvio fallisce
   o il controllo dà errore (non per un segnale) e la sua fermata riesce, l'aiutante torna da solo all'attuale con i
   **suoi** dati (se la fermata non riesce: «fallito» come sopra, servizio da controllare). Passi:
-  1. «**rientro-in-corso**» con `dati_nuovi` (la cartella messa da parte) e `riferimento`, subito dopo la fermata e
-     **prima** di ogni rinomina: deroga voluta all'ordine della 212, perché la versione di prima deve perdere
-     l'eccezione di «ritorno-in-corso» prima che il database dell'attuale torni al suo posto. Se l'esito non si
-     scrive: niente rientro, «fallito» come sopra;
+  1. «**dati-in-movimento**» con `dati_nuovi` (la cartella messa da parte) e `riferimento`, subito dopo la fermata e
+     **prima** di ogni rinomina, poi una seconda fermata (slice 274, D-269): la versione di prima perde l'eccezione di
+     «ritorno-in-corso» e l'attuale non ha ancora la sua. Fino alla 274 qui si scriveva già «rientro-in-corso». Se
+     l'esito non si scrive o il servizio non si ferma: niente rientro, «fallito» come sopra;
   2. il database (`rimettiLAttuale`, funzione nuova: `scambiaIlDatabase` e il ritorno della 212 non cambiano).
      Controlli: `messi-da-parte/<…>` è ancora la cartella aperta nel passo dei media; `gestrip.db` della cartella dei
      dati è ancora la copia rimessa (dispositivo e inode ricordati nei controlli; il contenuto può essere cambiato,
@@ -7689,7 +7690,7 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
      aperta da `serve` e chiusa in ordine torna un file solo e passerebbe i controlli della copia, quindi non sono
      loro a escluderla);
   3. `current` all'attuale (`scambiaDopoIlDatabase`, con le stesse regole del passo 6 qui sopra: senza un cambio durevole
-     l'attuale non si avvia);
+     l'attuale non si avvia), e solo allora «**rientro-in-corso**», che le permette di partire;
   4. avvio e lo stesso controllo, con lo stesso `TempoAvvio` (15 minuti), sul binario dell'attuale → «**rientrato**»
      (`dati_nuovi` = la cartella messa da parte, che contiene `prima-provata/` e i collegamenti dei media).
   Nessun login da rifare: il database è quello dell'attuale com'era prima del torna-indietro. L'archivio media non si
@@ -7704,7 +7705,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
     di prima, servizio fermo; una `prima-provata/` vuota può restare);
   - disfa non riuscito: «fallito» con un messaggio che dice a quale rimessa si è fermato il disfa (file, gruppo, da
     dove a dove) e in quale cartella sta ogni file dei due gruppi, `current` sulla versione di prima, servizio fermo;
-  - fsync dopo le rinomine non riuscito: «fallito», database dell'attuale al suo posto ma non durevole, `current` non
+  - fsync dopo le rinomine non riuscito: «fallito», database dell'attuale al suo posto ma non durevole (dopo un blackout
+    può essere altrove: `NotaDatiIncerti`), `current` non
     toccato (sulla versione di prima), servizio fermo;
   - `Scambia` non riuscito con `current` ancora sulla versione di prima: «fallito» che dice dove sono i due database,
     servizio fermo;
@@ -7715,8 +7717,10 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   - «fallito-prima»: fermata, collegamenti dei media o database non riusciti con niente cambiato, l'attuale riparte
     (si può riprovare);
   - «ritorno-in-corso» (transizione) e «ritornato»: database di prima e versione di prima, che risponde;
-  - «rientro-in-corso» (transizione, 214b): la versione di prima non rispondeva ed è ferma, l'aiutante sta rimettendo
-    l'attuale con i suoi dati;
+  - «dati-in-movimento» (transizione, 274): l'aiutante sta spostando i database, nel torna-indietro o nel rientro;
+    non parte nessuna versione;
+  - «rientro-in-corso» (transizione, 214b): la versione di prima non rispondeva ed è ferma; database e `current`
+    dell'attuale sono di nuovo al loro posto (dalla 274) e l'aiutante la avvia e la controlla;
   - «rientrato» (214b): GestRip di nuovo sull'attuale con i suoi dati, database provato in
     `messi-da-parte/<…>/prima-provata/`; non si riprova;
   - «fallito» con `dati_nuovi`: tutto il resto (rinomine non disfatte, `current` non scambiato, rientro non riuscito):
@@ -7887,8 +7891,9 @@ versioni. La pagina «Aggiornamenti» è la 216b.
      scrive) la voce **non si cancella mai** in quel giro: l'avviso si riscrive e diventa il nuovo primo avviso. Nel
      gruppo dopo-… prima il database, poi i vicini. Con `stato.json` **assente** (come illeggibile) questa parte non
      gira (né avvisi né cancellazioni): non si saprebbe quali `dati_nuovi` tenere; `scambio-prima` e `prima-di` sì.
-  **Mai** i `dati_nuovi` di `stato.json` con esito «fallito», «ritorno-in-corso» o «rientro-in-corso» (serve il
-  tecnico o l'aiutante sta ancora lavorando): confronto sul nome finale, quindi né la cartella né il gruppo. Con
+  **Mai** i `dati_nuovi` di `stato.json` con esito «fallito», «ritorno-in-corso», «rientro-in-corso» o
+  «dati-in-movimento» (serve il tecnico o l'aiutante sta ancora lavorando): confronto sul nome finale, quindi né la
+  cartella né il gruppo (anche se il nome è solo quello di un vicino del database). Con
   «ritornato» e «rientrato» vale la regola dei 90 giorni.
 - **Come si cancella.** Solo nomi esatti (riconoscimento stretto: `scambio.LeggiNomeDopo`,
   `scambio.LeggiNomeMessiDaParte`, `db.LeggiNomePrimaDi`, `aggiorna.IdValido`; un nome simile ma non valido resta).

@@ -440,6 +440,12 @@ func TestTornaIndietroConsoleDopoIlRientro(t *testing.T) {
 	if len(esempi) < 10 {
 		t.Fatalf("%d esempi", len(esempi))
 	}
+	nIncerti := 0
+	defer func() {
+		if nIncerti != 2 {
+			t.Errorf("%d esempi con i dati incerti, voluti 2", nIncerti)
+		}
+	}()
 	for _, e := range esempi {
 		t.Run(e.Caso, func(t *testing.T) {
 			p := nuovaProvaTorna(t)
@@ -450,15 +456,35 @@ func TestTornaIndietroConsoleDopoIlRientro(t *testing.T) {
 					Quando: oraChiusa, Messaggio: strings.ReplaceAll(e.Messaggio, "DATI", "/var/lib/gestrip"), DatiNuovi: posto, Riferimento: idAggiorna}))
 			}
 			_, err := p.torna("TORNA-INDIETRO", true)
-			if codiceAggiorna(err) != uscitaFermo || !strings.Contains(err.Error(), posto) || !strings.Contains(err.Error(), "non cancellarli") {
+			if codiceAggiorna(err) != uscitaFermo || !strings.Contains(err.Error(), posto) || !strings.Contains(err.Error(), "on cancellar") {
 				t.Fatalf("%v", err)
 			}
-			if strings.Contains(err.Error(), "è di nuovo al suo posto nella cartella dei dati. In") != e.AlPosto ||
-				strings.Contains(err.Error(), "ci sono solo i collegamenti dei media") != e.AlPosto ||
-				strings.Contains(err.Error(), "Il database e i media com'erano") == e.AlPosto {
+			// Se l'aiutante non è sicuro dei due database la console non aggiunge niente di suo.
+			incerti := strings.Contains(e.Messaggio, aggiorna.NotaDatiIncerti)
+			nIncerti += map[bool]int{true: 1}[incerti]
+			if strings.Contains(err.Error(), "è di nuovo al suo posto nella cartella dei dati. In") != (e.AlPosto && !incerti) ||
+				strings.Contains(err.Error(), "ci sono solo i collegamenti dei media") != (e.AlPosto && !incerti) ||
+				strings.Contains(err.Error(), "Il database e i media com'erano") != (!e.AlPosto && !incerti) {
 				t.Errorf("al posto %v: %v", e.AlPosto, err)
 			}
 		})
+	}
+}
+
+// Lo stesso per gestrip aggiorna dopo un ritorno fermato a metà: né «rifare il login» né «sono in», neanche senza dati_nuovi.
+func TestAggiornaConDatiIncerti(t *testing.T) {
+	for _, posto := range []string{"", datiNuoviDiProva} {
+		p := nuovaProvaAggiorna(t)
+		p.aiutante = func(t *testing.T, p *provaAggiorna) {
+			p.leggiRichiesta(t)
+			p.scambia(t, "1.5.0")
+			registraConDati(t, p.fileStato, aggiorna.EsitoFallito, "ritorno a metà, "+aggiorna.NotaDatiIncerti, posto)
+		}
+		_, err := p.esegui()
+		if codiceAggiorna(err) != uscitaFermo || !strings.Contains(err.Error(), "Non cancellare niente") ||
+			strings.Contains(err.Error(), "rifare il login") || strings.Contains(err.Error(), "sono in "+datiNuoviDiProva) {
+			t.Errorf("%q: %v", posto, err)
+		}
 	}
 }
 

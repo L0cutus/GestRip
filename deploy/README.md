@@ -375,11 +375,17 @@ provati. Vanno provati su una macchina di prova prima di usarli in negozio.**
 
 La procedura intera, da root, sul PC del negozio:
 
-1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 8 non si avvia niente.
+1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 9 non si avvia niente. Fermare il timer non ferma un giro
+   notturno già partito: si ferma anche `gestrip-notte.service`, ma dopo `gestrip-scambio.service`, che non si ferma mai a metà: se
+   è attivo («activating») si aspetta che finisca da solo. Si va avanti solo se le quattro righe di `is-active` dicono «inactive» o «failed» e le tre di
+   `is-enabled` dicono «disabled».
 
    ```
-   systemctl disable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
-   systemctl is-active gestrip.service gestrip-scambio.service     # tutti e due «inactive» o «failed»
+   systemctl disable --now gestrip-notte.timer gestrip-scambio.path gestrip.service
+   systemctl is-active gestrip-scambio.service     # se dice «activating» si aspetta e si ripete
+   systemctl stop gestrip-notte.service
+   systemctl is-active gestrip.service gestrip-notte.service gestrip-notte.timer gestrip-scambio.service
+   systemctl is-enabled gestrip.service gestrip-notte.timer gestrip-scambio.path
    ```
 
 2. **Il programma che ripristina è quello di `current`**, lo stesso che poi leggerà i dati. Prima si guarda qual è: dopo
@@ -410,8 +416,16 @@ La procedura intera, da root, sul PC del negozio:
    test ! -e /var/lib/gestrip && mv -T /var/lib/gestrip-ripristino/dati /var/lib/gestrip
    chown gestrip:gestrip /var/lib/gestrip && chmod 0750 /var/lib/gestrip
    install -d -o gestrip -g gestrip -m 0700 /var/lib/gestrip/scambio
+   sync -f /var/lib/gestrip && sync -f /var/lib
    rmdir /var/lib/gestrip-ripristino
    ```
+
+   **Se il PC si spegne qui in mezzo** non si ricomincia dal punto 1: si rifanno solo i controlli del punto 1 (`is-active` e
+   `is-enabled`) e si guarda che cosa c'è, con `ls -ld /var/lib/gestrip /var/lib/gestrip-prima /var/lib/gestrip-ripristino/dati`:
+   - c'è `gestrip` e non c'è `gestrip-prima`: lo scambio non è cominciato, si riparte dalla prima riga;
+   - c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati`: si riparte dalla **seconda** riga;
+   - ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga;
+   - qualunque altro caso: ci si ferma e si chiama chi segue lo sviluppo.
 
 5. **La risoluzione, sulla cartella di prima.** Solo adesso, così la cartella risolta non è più quella che il servizio aprirebbe.
    `risolvi` rifiuta root e vuole il `-db` della cartella di prima. Stampa il nome dello storico
@@ -423,29 +437,53 @@ La procedura intera, da root, sul PC del negozio:
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale risolvi -db /var/lib/gestrip-prima/gestrip.db -conferma RISOLTO -nota "dati ripristinati da un backup"
    ```
 
-6. **La copia dei due file**, con proprietario e permessi loro e senza sovrascrivere niente. Se esce «FERMATI» quel file c'è già
-   nella cartella nuova: non si va avanti.
+6. **La copia dei due file**, fatta come utente `gestrip`: solo file ordinari, mai sopra uno che c'è già, e al primo errore si
+   ferma. Al posto di `AAAAMMGG-hhmmss` va il nome dello storico del punto 5. Si va avanti solo se alla fine esce «COPIATI».
 
    ```
-   for f in giornale.json giornale-storico-AAAAMMGG-hhmmss.json; do
-       if test -e "/var/lib/gestrip/$f"; then echo "FERMATI: $f c'è già"; else cp -p "/var/lib/gestrip-prima/$f" "/var/lib/gestrip/$f"; fi
+   runuser -u gestrip -- bash -euc '
+   umask 077
+   for f in "$@"; do
+       da=/var/lib/gestrip-prima/$f a=/var/lib/gestrip/$f
+       [ -f "$da" ] && [ ! -L "$da" ] || { echo "FERMATI: $da non è un file ordinario"; exit 1; }
+       set -o noclobber
+       cat -- "$da" > "$a" || { echo "FERMATI: $a non copiato"; exit 1; }
+       cmp -- "$da" "$a" || { echo "FERMATI: $a è diverso"; exit 1; }
+       sync -- "$a"
    done
-   ls -l /var/lib/gestrip/giornale*.json     # tutti di gestrip:gestrip, come in gestrip-prima
+   sync -f /var/lib/gestrip
+   echo COPIATI' copia giornale-storico-AAAAMMGG-hhmmss.json giornale.json
    ```
+
+   **Se esce «FERMATI», o il PC si spegne qui in mezzo**, si confronta ogni file che c'è già in `/var/lib/gestrip` con quello di
+   prima, per esempio `cmp /var/lib/gestrip-prima/giornale.json /var/lib/gestrip/giornale.json`:
+   - uguale: è già copiato, si rilancia il comando solo con il nome che manca;
+   - `cmp` dice che quello nuovo finisce prima («EOF on /var/lib/gestrip/…»): è una copia a metà. Si sposta, senza cancellarlo
+     (`runuser -u gestrip -- mv -n /var/lib/gestrip/giornale.json /var/lib/gestrip/giornale.json.a-meta`), e si rilancia il comando;
+   - diverso in un altro modo: è un giornale di qualcun altro, ci si ferma e si chiama chi segue lo sviluppo.
 
 7. **La conferma**, come nel capitolo 11 del manuale («La conferma: questa è ora la macchina vera»): i dati ripristinati sono una
-   copia isolata, e una copia isolata non si aggiorna. Dalla console, oppure dopo il punto 8 dalla pagina del titolare (poi si
+   copia isolata, e una copia isolata non si aggiorna. Dalla console, oppure dopo il punto 9 dalla pagina del titolare (poi si
    riavvia il servizio):
 
    ```
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip conferma-ripristino -db /var/lib/gestrip/gestrip.db
    ```
 
-8. **Si riparte**, e si controlla che il giornale dica «risolta a mano»:
+8. **Il controllo prima di riaccendere.** Il database c'è e non è vuoto, i due file del punto 6 ci sono, e il giornale dice
+   «risolta a mano». Se manca qualcosa non si riaccende niente.
+
+   ```
+   runuser -u gestrip -- test -s /var/lib/gestrip/gestrip.db && echo "database c'è"
+   ls -l /var/lib/gestrip/gestrip.db /var/lib/gestrip/giornale*.json     # tutti di gestrip:gestrip
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip/gestrip.db
+   ```
+
+9. **Si riparte:**
 
    ```
    systemctl enable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
-   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip/gestrip.db
+   systemctl is-active gestrip.service
    ```
 
 Se la copia del punto 6 è stata saltata, il rifiuto dell'aggiornamento lo dice («Se è stato ripristinato un backup in una cartella

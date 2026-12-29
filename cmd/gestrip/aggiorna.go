@@ -768,8 +768,14 @@ func (a *ambienteAggiorna) chiudiRifiutata(op *giornale.Operazione, motivo strin
 		"rimasto alla versione %s con i suoi dati: %s%s", a.programma, visibile(motivo), nota(a.sincronizzaRichiesta(a.cartellaRichiesta)))}
 }
 
+// datiIncerti: dove possono essere i dati lo dice già il messaggio dell'aiutante (slice 274), e una frase generica lo contraddirebbe.
+const datiIncerti = " Non cancellare niente."
+
 // datiMessiDaParte è la frase sui dati della nuova messi da parte dal ritorno ("" se non ce ne sono).
 func datiMessiDaParte(sc aggiorna.Scambio) string {
+	if strings.Contains(sc.Messaggio, aggiorna.NotaDatiIncerti) {
+		return datiIncerti
+	}
 	if sc.DatiNuovi == "" {
 		return ""
 	}

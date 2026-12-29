@@ -313,6 +313,9 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 
 // datiTornaIndietro è la frase sui dati messi da parte dal torna-indietro ("" se non ce ne sono).
 func datiTornaIndietro(sc aggiorna.Scambio) string {
+	if strings.Contains(sc.Messaggio, aggiorna.NotaDatiIncerti) {
+		return datiIncerti
+	}
 	if sc.DatiNuovi == "" {
 		return ""
 	}

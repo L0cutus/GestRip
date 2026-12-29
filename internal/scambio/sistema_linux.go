@@ -154,7 +154,8 @@ func (a *ambiente) prendiLucchetto() (func(), error) {
 //
 // Quando dà una richiesta senza errore la sua cancellazione è durevole (slice 250, D-247): dopo un blackout non
 // ricompare e la unit path non rilancia l'aiutante con il giornale «interrotta». Se non è riuscito SOLO l'fsync della
-// cartella, dà la richiesta e l'utente buoni insieme a un *erroreNonDurevole: esegui registra «fallito». Con ogni
+// cartella, dà la richiesta e l'utente buoni insieme a un *erroreNonDurevole: esegui registra «fallito», tranne nei rifiuti che non scrivono
+// niente nello stato (elencati lì). Con ogni
 // altro errore (cartella, lettura, unlinkat, decodifica) l'fsync non riuscito è solo testo in più: nessun esito.
 func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	dfd, err := apriCartellaRichiesta(a.cartellaRichiesta)

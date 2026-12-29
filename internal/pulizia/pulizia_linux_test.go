@@ -314,6 +314,20 @@ func TestDatiNuoviProtetti(t *testing.T) {
 	}
 }
 
+// dati_nuovi che dice solo un vicino (rinomine disfatte in parte, slice 274) protegge tutto il suo gruppo.
+func TestDatiNuoviDiUnVicino(t *testing.T) {
+	x := nuovaProva(t)
+	nome := nomeDopo(adesso.Add(-giorni(200)), 1)
+	x.file(t, nome+"-wal")
+	x.file(t, nome+"-shm")
+	x.stato(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: id(2), Da: "1.0.0", A: "1.1.0", DatiNuovi: filepath.Join(x.dati, nome+"-wal")})
+	x.giro(t, adesso.Add(-giorni(GiorniAvviso)))
+	x.giro(t, adesso)
+	if !x.presente(t, nome+"-wal") || !x.presente(t, nome+"-shm") {
+		t.Fatal("vicini cancellati")
+	}
+}
+
 // Un «dati-in-movimento» risolto a mano dal tecnico (slice 274): finché l'esito resta nello stato i suoi dati sono protetti,
 // anche dopo la risoluzione; quando un'operazione nuova lo copre valgono le regole di tutti, almeno 90 giorni dalla data nel
 // nome e almeno 14 dal primo avviso, mai prima.

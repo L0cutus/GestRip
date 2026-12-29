@@ -63,6 +63,17 @@ func TestRientroFallitiVeri(t *testing.T) {
 				return vera(da, x, a, y)
 			}
 		}},
+		{"rinomine disfatte in parte", func(_ *testing.T, p *provaRientro) {
+			vera, n := p.a.rinominaIn, 0
+			p.a.rinominaIn = func(da int, x string, a int, y string) error {
+				if p.nelRientro {
+					if n++; n == 3 || n == 4 {
+						return errFinto
+					}
+				}
+				return vera(da, x, a, y)
+			}
+		}},
 		{"rinomine non durevoli", func(t *testing.T, p *provaRientro) {
 			p.a.fsyncCartella = func(fd int) error {
 				if p.nelRientro && percorsoDi(t, fd) == p.a.cartellaDati {
@@ -96,7 +107,9 @@ func TestRientroFallitiVeri(t *testing.T) {
 			if esito != aggiorna.EsitoFallito || err == nil || u.Esito != esito || u.DatiNuovi == "" {
 				t.Fatalf("%q %v %+v", esito, err, u)
 			}
-			alPosto := inodo(t, filepath.Join(p.a.cartellaDati, NomeDatabase)) == p.inodi[""]
+			db := filepath.Join(p.a.cartellaDati, NomeDatabase)
+			_, errDB := os.Lstat(db) // con un disfacimento a metà può non esserci nessun database
+			alPosto := errDB == nil && inodo(t, db) == p.inodi[""]
 			if strings.Contains(u.Messaggio, aggiorna.NotaAttualeAlSuoPosto) != alPosto {
 				t.Errorf("database dell'attuale al suo posto %v, messaggio %q", alPosto, u.Messaggio)
 			}

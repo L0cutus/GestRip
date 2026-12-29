@@ -49,7 +49,10 @@ func (a *ambiente) ancoraAtteso(string) error { return errSoloLinux }
 type erroreRitorno struct {
 	err                   error
 	toccato, copiaAlPosto bool
+	rimasti               []string
 }
+
+func (e *erroreRitorno) dove(string, string) string { return "" }
 
 func (e *erroreRitorno) Error() string { return e.err.Error() }
 

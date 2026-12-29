@@ -12,9 +12,15 @@
     "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
   },
   {
+    "caso": "rinomine disfatte in parte",
+    "al_posto": false,
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0 non riuscito a metà (dettagli nel giornale di systemd): disfa fermato alla rimessa di gestrip.db-wal del database provato dalla versione di prima (da DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata a cartella dei dati), rinomina 2 di 2 fatte; database provato dalla versione di prima: gestrip.db in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata, gestrip.db-wal in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata, gestrip.db-shm nella cartella dei dati; database dell'attuale: gestrip.db-wal in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff, gestrip.db-shm in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff, gestrip.db-journal in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff, gestrip.db in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff; current sulla versione di prima 1.0.0, servizio fermo; i media di adesso sono in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff; dopo un blackout i due database possono essere in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff, in tutto o in parte: va guardata anche la cartella dei dati: errore di sistema (dettagli nel giornale di systemd)",
+    "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
+  },
+  {
     "caso": "rinomine non durevoli",
     "al_posto": true,
-    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0: database dell'attuale di nuovo al suo posto nella cartella dei dati ma non reso durevole, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata; current sulla versione di prima 1.0.0, servizio fermo: errore di sistema (dettagli nel giornale di systemd)",
+    "messaggio": "torna-indietro fatto (versione 1.0.0, database di prima) ma la versione di prima non risponde: servizio fermato; rientro alla versione 1.3.0: database dell'attuale di nuovo al suo posto nella cartella dei dati ma non reso durevole, database provato dalla versione di prima in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff/prima-provata; current sulla versione di prima 1.0.0, servizio fermo; dopo un blackout i due database possono essere in DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff, in tutto o in parte: va guardata anche la cartella dei dati: errore di sistema (dettagli nel giornale di systemd)",
     "dati_nuovi": "DATI/messi-da-parte/20261219-023000-00112233445566778899aabbccddeeff"
   },
   {

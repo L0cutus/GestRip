@@ -436,6 +436,69 @@ func TestMovimentoRinomineDisfatte(t *testing.T) {
 	}
 }
 
+// Rinomine disfatte solo in parte (una inversa cade, un'altra riesce), oppure fatte o disfatte ma non durevoli: il messaggio non
+// dice mai che i dati sono tutti da parte, e dati_nuovi non è mai un nome che non c'è.
+func TestMovimentoDatiIncerti(t *testing.T) {
+	for _, g := range giriMovimento() {
+		for _, c := range []struct {
+			nome   string
+			cadono []int // le rinomine che cadono, da 1: database, -wal, copia, poi quelle inverse
+			fsync  bool
+			dopo   string // per il ritorno, il suffisso del nome in dati_nuovi; "no": vuoto
+		}{
+			{"disfatte in parte", []int{3, 4}, false, "-wal"},
+			{"disfatte, non durevoli", []int{3}, true, "no"},
+			{"fatte, non durevoli", nil, true, ""},
+		} {
+			t.Run(g.nome+"/"+c.nome, func(t *testing.T) {
+				m := osserva(t, g)
+				m.senzaAltr = true
+				n := 0
+				m.rinomina = func(vera func() error) error {
+					if n++; slices.Contains(c.cadono, n) {
+						return errFinto
+					}
+					return vera()
+				}
+				vera := m.p.a.fsyncCartella
+				m.p.a.fsyncCartella = func(fd int) error {
+					if c.fsync && n >= 3 {
+						return errFinto
+					}
+					return vera(fd)
+				}
+				esito, err := m.p.a.esegui(context.Background())
+				u := m.p.ultimo(t)
+				if esito != aggiorna.EsitoFallito || err == nil || u.Esito != esito || m.eventi[len(m.eventi)-1] == "avvia" {
+					t.Fatalf("%q %v %+v", esito, err, u)
+				}
+				if !strings.Contains(u.Messaggio, aggiorna.NotaDatiIncerti) || strings.Contains(u.Messaggio, "i dati della versione nuova sono in ") ||
+					strings.Contains(u.Messaggio, "il database e i media di adesso sono in ") {
+					t.Errorf("messaggio: %s", u.Messaggio)
+				}
+				voluto := filepath.Join(m.p.a.cartellaDati, cartellaMessaAtteso)
+				if g.nome == "ritorno" {
+					voluto = filepath.Join(m.p.a.cartellaDati, dopoAtteso+c.dopo)
+					if c.dopo == "no" {
+						voluto = ""
+					}
+				}
+				if u.DatiNuovi != voluto {
+					t.Errorf("dati_nuovi %q, voluto %q", u.DatiNuovi, voluto)
+				}
+				if _, err := os.Lstat(u.DatiNuovi); u.DatiNuovi != "" && err != nil {
+					t.Errorf("dati_nuovi non c'è: %v", err)
+				}
+				if c.dopo == "-wal" && g.nome != "rientro" {
+					if !strings.Contains(u.Messaggio, "non al suo posto: "+NomeDatabase+"-wal") {
+						t.Errorf("il messaggio non dice quale file manca: %s", u.Messaggio)
+					}
+				}
+			})
+		}
+	}
+}
+
 // Manca la corrente a ogni passo dei tre giri. Con il giornale interrotto nessuno parte; la ripresa chiude solo i quadri in cui
 // il database non è stato toccato, e «dati-in-movimento» lo accetta solo nel torna-indietro, prima della prima rinomina.
 func TestMovimentoBlackoutOvunque(t *testing.T) {

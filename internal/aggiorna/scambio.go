@@ -56,6 +56,10 @@ const NotaDisco = "il disco ha sbagliato una scrittura durante il cambio di vers
 // chi lo legge non deve cercarlo fra i dati messi da parte.
 const NotaAttualeAlSuoPosto = "database dell'attuale di nuovo al suo posto nella cartella dei dati"
 
+// NotaDatiIncerti è nel messaggio di un «fallito» con le rinomine del database disfatte solo in parte, o non sicure sul disco
+// (slice 274): non si può dire che i dati sono tutti da una parte.
+const NotaDatiIncerti = "in tutto o in parte: va guardata anche la cartella dei dati"
+
 // Scambia fa puntare current a releases/<versione>: un collegamento simbolico relativo nuovo con un nome temporaneo
 // nella radice prende il posto di current in modo atomico (in ogni istante current punta alla versione vecchia o alla
 // nuova), poi fsync della radice, anche quando il collegamento vecchio non si toglie; se l'fsync cade l'errore avvolge

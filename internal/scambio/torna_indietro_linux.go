@@ -107,7 +107,8 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		var er *erroreRitorno
 		if errors.As(err, &er) && er.toccato {
 			return g.fallito(err, "torna-indietro non riuscito a metà: la cartella dei dati non è più com'era (dettagli "+
-				"nel giornale di systemd), servizio fermo, current sulla versione "+g.da+dati)
+				"nel giornale di systemd), servizio fermo, current sulla versione "+g.da+
+				er.dove("il database e i media di adesso", cartella)+saltati)
 		}
 		g.datiNuovi = ""
 		return g.fallitoPrima(fermo, err, "database non rimesso, lasciato com'era: current non toccato, si resta alla versione "+g.da+restano)
