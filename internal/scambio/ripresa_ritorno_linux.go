@@ -33,7 +33,7 @@ func (g *giro) diPrima() string {
 
 // quadroRimesso riconosce, in sola lettura, un ritorno a cui manca solo di finire. atteso è lo stato del giornale:
 // Interrotta, oppure InCorso quando i due lucchetti li tiene già l'aiutante. Devono valere tutte insieme:
-//   - il giornale parla di quell'id, di due versioni diverse, ed è al passo in cui serve può partire;
+//   - il giornale parla di quell'id, di due versioni diverse, ed è all'ultimo passo, quello in cui serve può partire;
 //   - l'esito di quell'id è «dati-in-movimento», oppure «ritorno-in-corso» con current già sulla versione di prima;
 //   - mai un torna-indietro «dati-in-movimento» con current sulla versione di prima: può essere un rientro appena annunciato, e
 //     sul disco i due casi sono uguali. Con current sull'altra non ci si confonde: il rientro lo cambia dopo prima-provata;
@@ -56,8 +56,8 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 	if torna {
 		passo = giornale.PassoRitorno
 	}
-	if r.Passo < 1 || r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passo {
-		return nil, fmt.Errorf("nel giornale l'operazione non era al passo «%s»", passo) // serve non partirebbe
+	if r.Passo < 1 || r.Passo != len(r.Passi) || r.Passi[r.Passo-1] != passo {
+		return nil, fmt.Errorf("nel giornale l'operazione non era all'ultimo passo, «%s»", passo) // serve non partirebbe
 	}
 	s, presente, err := a.leggiStatoConCalma()
 	if err != nil {
@@ -99,7 +99,7 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 		return nil, err
 	}
 	defer func() { _ = unix.Close(dfd) }() // solo lettura
-	db, err := a.databaseAlSuoPosto(dfd, maiPartita, u)
+	alPosto, err := a.databaseAlSuoPosto(dfd, maiPartita, u)
 	if err != nil {
 		return nil, err
 	}
@@ -115,39 +115,43 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 	if nomi, err := nomiDi(cfd); err != nil || len(nomi) != 0 {
 		return nil, errors.Join(fmt.Errorf("in %s/%s ci sono ancora dei file: %v", CartellaCopie, copia, nomi), err)
 	}
-	return g, a.soloIDatiNuovi(dfd, id, u0.DatiNuovi, torna, db, u)
+	return g, a.soloIDatiNuovi(dfd, id, u0.DatiNuovi, torna, alPosto, u)
 }
 
 // databaseAlSuoPosto: gestrip.db c'è. Se la versione di prima non è mai partita non è in WAL e non ha niente accanto; dopo
-// può avere -wal e -shm. Dà il file di gestrip.db.
-func (a *ambiente) databaseAlSuoPosto(dfd int, maiPartita bool, u Utente) (infoFile, error) {
+// può avere -wal e -shm. Dà i file che ci sono.
+func (a *ambiente) databaseAlSuoPosto(dfd int, maiPartita bool, u Utente) ([]infoFile, error) {
 	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
 	if err != nil {
-		return infoFile{}, err
+		return nil, err
 	}
 	if !db.presente || db.dimensione == 0 {
-		return infoFile{}, errors.New("il database non è al suo posto o è vuoto")
+		return nil, errors.New("il database non è al suo posto o è vuoto")
 	}
+	ci := []infoFile{db}
 	for _, s := range accanto {
 		v, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
 		if err != nil {
-			return infoFile{}, err
+			return nil, err
 		}
 		if v.presente && (maiPartita || s == "-journal") {
-			return infoFile{}, fmt.Errorf("accanto al database c'è un %s", s)
+			return nil, fmt.Errorf("accanto al database c'è un %s", s)
+		}
+		if v.presente {
+			ci = append(ci, v)
 		}
 	}
 	if !maiPartita {
-		return db, nil
+		return ci, nil
 	}
 	if err := a.copiaNonInWAL(dfd, db); err != nil {
-		return infoFile{}, fmt.Errorf("il database al suo posto non è la copia di prima mai aperta: %w", err)
+		return nil, fmt.Errorf("il database al suo posto non è la copia di prima mai aperta: %w", err)
 	}
-	return db, nil
+	return ci, nil
 }
 
 // soloIDatiNuovi: posto è dove quell'operazione mette i dati da parte, con dentro il database, e non c'è altro di suo.
-func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, alPosto infoFile, u Utente) error {
+func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, alPosto []infoFile, u Utente) error {
 	nome := filepath.Base(posto)
 	nomi, err := nomiDi(dfd)
 	if err != nil {
@@ -197,8 +201,8 @@ func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, alPosto
 }
 
 // gruppoDaParte: nomi è il database base con, al più, i suoi vicini, tutti file dell'utente del servizio. Il database non è vuoto
-// e non è lo stesso file di alPosto, quello che lavora.
-func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, alPosto infoFile, u Utente) error {
+// e nessuno è lo stesso file di uno di alPosto, quelli che lavorano.
+func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, alPosto []infoFile, u Utente) error {
 	if !slices.Contains(nomi, base) {
 		return errors.New("fra i dati messi da parte non c'è il database")
 	}
@@ -210,8 +214,8 @@ func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, alPosto in
 		if err != nil {
 			return err
 		}
-		if !f.presente || (n == base && (f.dimensione == 0 || (f.dev == alPosto.dev && f.ino == alPosto.ino))) {
-			return fmt.Errorf("fra i dati messi da parte %s è sparito, vuoto o è lo stesso file del database al suo posto", n)
+		if !f.presente || (n == base && f.dimensione == 0) || slices.ContainsFunc(alPosto, func(x infoFile) bool { return x.dev == f.dev && x.ino == f.ino }) {
+			return fmt.Errorf("fra i dati messi da parte %s è sparito, vuoto o è lo stesso file di uno che lavora", n)
 		}
 	}
 	return nil

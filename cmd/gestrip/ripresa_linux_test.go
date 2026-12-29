@@ -57,7 +57,10 @@ func nuovaRipresa(t *testing.T, operazione, arrivo, current string) *provaRipres
 	if operazione == operazioneTornaIndietro {
 		passi = passiTornaIndietro
 	}
-	_, err = giornale.IniziaConId(l, p.o, operazione, "1.4.0", arrivo, idRipresa, passi)
+	op, err := giornale.IniziaConId(l, p.o, operazione, "1.4.0", arrivo, idRipresa, passi)
+	if err == nil {
+		err = op.Passo(len(passi)) // dove lo lascia l'aiutante
+	}
 	if err := errors.Join(err, l.Rilascia()); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +315,6 @@ func TestRipresaVersioneFuoriPosto(t *testing.T) {
 		must(t, err)
 		op, err := giornale.Riprendi(lg, p.o, r)
 		must(t, err)
-		must(t, op.Passo(2))
 		la, err := giornale.PrendiAggiornamento(p.dati)
 		must(t, err)
 		if ok, _ := eccezioneDellAggiornamento(giornale.Leggi(p.dati), "1.5.0", p.stato); !ok {

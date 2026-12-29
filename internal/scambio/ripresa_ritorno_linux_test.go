@@ -65,7 +65,7 @@ func (q quadroRitorno) scambio(p *prova) aggiorna.Scambio {
 }
 
 // negozio è il computer visto dalla ripresa: il servizio parte solo se serve lo permetterebbe (tabella chi-parte.json con i
-// due lucchetti tenuti; l'esito «ritornato» con il giornale interrotto, che serve chiude), e dopo ogni passo qualcuno prova
+// due lucchetti tenuti; «ritornato» e «rientrato» con il giornale interrotto, che serve chiude), e dopo ogni passo qualcuno prova
 // ad avviare da fuori tutte e due le versioni.
 type negozio struct {
 	*prova
@@ -179,7 +179,11 @@ func (n *negozio) evento(nome string) {
 	}
 	for _, v := range []string{"1.0.0", "1.3.0"} {
 		if n.parte(v) && (v != "1.0.0" || !slices.Contains(n.eventi, aggiorna.EsitoRitornoInCorso)) {
-			if u := n.ultimo(n.t); v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
+			u := n.ultimo(n.t)
+			if v == "1.3.0" && u.Esito == aggiorna.EsitoRientrato {
+				continue // rientro finito: è lei che deve partire
+			}
+			if v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
 				n.t.Errorf("dopo «%s» parte da fuori la %s: %v", nome, v, n.eventi)
 			}
 		}
@@ -196,7 +200,7 @@ func (n *negozio) parte(v string) bool {
 	e := s.UltimoScambio.Esito
 	switch giornale.Leggi(n.a.cartellaDati).Stato {
 	case giornale.Interrotta:
-		return v == "1.0.0" && e == aggiorna.EsitoRitornato
+		return (v == "1.0.0" && e == aggiorna.EsitoRitornato) || (v == "1.3.0" && n.torna && e == aggiorna.EsitoRientrato)
 	case giornale.InCorso:
 		operazione, ruolo := giornale.OperazioneAggiornamento, "partenza"
 		if n.torna {
@@ -632,6 +636,17 @@ func guastiRitorno() map[string]struct {
 			}
 			scriviFile(t, p, strings.Replace(string(b), passiVeri(q.operaz)[1], "avvio", 1))
 		}},
+		"giornale con un passo dopo": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
+			p, ultimo := dati(n, giornale.NomeGiornale), `"`+passiVeri(q.operaz)[1]+`"`
+			b, err := os.ReadFile(p)
+			if err != nil || strings.Count(string(b), ultimo) != 1 {
+				t.Fatalf("%v: %s", err, b)
+			}
+			scriviFile(t, p, strings.Replace(string(b), ultimo, ultimo+`,"altro"`, 1))
+			if let := giornale.Leggi(n.a.cartellaDati); let.Stato != giornale.Interrotta || len(let.Reg.Passi) != 3 {
+				t.Fatalf("%+v", let)
+			}
+		}},
 		"torna-indietro mai partito, current già cambiato": {func(q quadroRitorno) bool { return q.torna && !q.partita },
 			func(t *testing.T, n *negozio, _ quadroRitorno) {
 				if err := aggiorna.Scambia(n.a.radice, "1.0.0"); err != nil {
@@ -641,6 +656,16 @@ func guastiRitorno() map[string]struct {
 		"database da parte vuoto": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) { scriviFile(t, database(n, q), "") }},
 		"database da parte che è lo stesso file": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
 			if err := errors.Join(os.Remove(database(n, q)), os.Link(dati(n, NomeDatabase), database(n, q))); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"database da parte che è lo stesso file del -wal": {func(q quadroRitorno) bool { return q.partita }, func(t *testing.T, n *negozio, q quadroRitorno) {
+			if err := errors.Join(os.Remove(database(n, q)), os.Link(dati(n, NomeDatabase+"-wal"), database(n, q))); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"-wal da parte che è lo stesso file del -wal": {func(q quadroRitorno) bool { return q.partita }, func(t *testing.T, n *negozio, q quadroRitorno) {
+			if err := errors.Join(os.Remove(database(n, q)+"-wal"), os.Link(dati(n, NomeDatabase+"-wal"), database(n, q)+"-wal")); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -1203,7 +1228,7 @@ func TestRientroMomentoPerMomento(t *testing.T) {
 				}
 			case u.Esito == aggiorna.EsitoRientrato:
 				come = "già finito, si riavvia"
-				if err != nil || esito != "" || n.fermate != 0 {
+				if err != nil || esito != "" || n.fermate != 0 || n.avvii != 1 || !n.acceso || !n.chiuso || c != "1.3.0" {
 					t.Errorf("rinomina rotta %d, %v: %q %v", rotta, eventi[i:], esito, err)
 				}
 			default:
