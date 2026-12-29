@@ -38,8 +38,6 @@ func Integro(ctx context.Context, percorso string) (err error) {
 	err = c.QueryRowContext(ctx, `PRAGMA quick_check(1)`).Scan(&esito)
 	var se *sqlite.Error
 	switch {
-	case ctx.Err() != nil:
-		return ctx.Err()
 	case errors.As(err, &se) && (se.Code()&0xff == sqliteCorrotto || se.Code()&0xff == sqliteNonDatabase):
 		return fmt.Errorf("%w: %w", ErrRovinato, err)
 	case err != nil:

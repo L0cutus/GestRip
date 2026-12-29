@@ -850,6 +850,25 @@ func TestProvaSegnalePrimaDellAvvio(t *testing.T) {
 	}
 }
 
+// Il segnale arriva dopo che la ripresa è stata contata, mentre si scrive il segno: la nuova non si avvia lo stesso.
+func TestProvaSegnaleMentreSiScrive(t *testing.T) {
+	n := inProva(t, false)
+	adesso := n.a.adesso
+	n.sottoLucchetti = func() {
+		n.a.adesso = func() time.Time {
+			n.a.adesso = adesso
+			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+				t.Error(err)
+			}
+			time.Sleep(50 * time.Millisecond)
+			return adesso()
+		}
+	}
+	if e, err := n.riprendi(); e != "" || !errors.Is(err, context.Canceled) || n.acceso || n.avvii != 1 || n.segno().Riprese != 1 {
+		t.Errorf("%q %v, avvii %d, segno %+v", e, err, n.avvii, n.segno())
+	}
+}
+
 // Il segno si legge una volta sola, con il quadro: se subito dopo non si legge più il conto delle riprese non riparte.
 func TestProvaSegnoLettoUnaVolta(t *testing.T) {
 	n := inProva(t, false)

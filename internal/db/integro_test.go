@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -57,14 +58,39 @@ func TestIntegro(t *testing.T) {
 		t.Errorf("righe dopo il controllo: %d %v", n, err)
 	}
 
-	// Ora è tutto nel file: una pagina in mezzo si rovina.
-	b, err := os.ReadFile(buono)
+	// La pagina 2 è rovinata nel file, ma nel -wal ce n'è una buona: è intero solo per chi legge anche il -wal.
+	guasta := func(b []byte, da, a int) {
+		for i := da; i < a; i++ {
+			b[i] = 0xff
+		}
+	}
+	coperto := copia("coperto.db")
+	b, err := os.ReadFile(coperto)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := range 4096 {
-		b[len(b)/4096/2*4096+i] = 0xff
+	guasta(b, 4096, 2*4096)
+	if err := os.WriteFile(coperto, b, 0o600); err != nil {
+		t.Fatal(err)
 	}
+	if err := Integro(t.Context(), coperto); err != nil {
+		t.Errorf("con la pagina buona nel -wal: %v", err)
+	}
+	if err := os.Remove(coperto + "-wal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Integro(t.Context(), coperto); !errors.Is(err, ErrRovinato) {
+		t.Errorf("senza il -wal: %v", err)
+	}
+
+	// Ora è tutto nel file: una pagina in mezzo si rovina, o la prima dopo l'intestazione (SQLite dà un errore invece di una risposta).
+	b, err = os.ReadFile(buono)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := slices.Clone(b)
+	guasta(schema, 100, 4096)
+	guasta(b, len(b)/4096/2*4096, (len(b)/4096/2+1)*4096)
 	scrivi := func(nome string, b []byte) string {
 		p := filepath.Join(dir, nome)
 		if err := os.WriteFile(p, b, 0o600); err != nil {
@@ -72,7 +98,7 @@ func TestIntegro(t *testing.T) {
 		}
 		return p
 	}
-	for _, p := range []string{scrivi("rovinato.db", b), scrivi("altro.db", []byte("questo non è un database, è un testo qualunque"))} {
+	for _, p := range []string{scrivi("rovinato.db", b), scrivi("schema.db", schema), scrivi("altro.db", []byte("questo non è un database, è un testo qualunque"))} {
 		if err := Integro(t.Context(), p); !errors.Is(err, ErrRovinato) {
 			t.Errorf("%s: %v", p, err)
 		}
