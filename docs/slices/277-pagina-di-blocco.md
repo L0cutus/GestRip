@@ -42,5 +42,10 @@
 - Risoluzione a mano e ripresa della 269 con la pagina accesa, `serve` intero e aiutante finto. Quella della 276 con un servizio attivo che non risponde c'era già.
 - Una faccia che non si apre, che ascolta altrove o che cade: l'altra si chiude.
 - Pagina guardata a 390 e 1366 pixel, chiara e scura.
-- **systemd vero** (`TestRipresaConSystemdVero`, solo in CI): la pagina esce da sola dopo la ripresa della 269; dopo un rifiuto resta su senza riavvii; risolto a mano, riparte. DA SCRIVERE.
-- `-race`, mutazioni, `scripts/check`, CI e banco: DA SCRIVERE.
+- **systemd vero** (`TestRipresaConSystemdVero`, solo in CI): la pagina esce da sola dopo la ripresa della 269; dopo un rifiuto resta su senza riavvii; risolto a mano, riparte. Verde in CI (52563789294, su `790ff58`).
+- **Mutazioni** (insieme alla 278, script unico): 42 su questo codice. Tre vive all'inizio (attesa di chi guarda i file, stop durante la chiusura, `Connection: close`) e una che non compilava:
+  aggiunte le prove, adesso prese tutte.
+- **`-race`** sul codice di 277 e 278 insieme: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
+- **CI di prova** su `790ff58` (52563789294): systemd vero verde, rossa per una prova impaziente (`TestPaginaDiBloccoFacciaCheManca` guardava se l'altra faccia era chiusa un istante prima che lo fosse).
+  Riprodotta in locale 1496 volte su 1500 con un processore solo, corretta la prova; il codice non cambia. Il giro rifatto: DA SCRIVERE.
+- `scripts/check` 0 su `790ff58`. Banco: uno solo con la 278, sul commit finale della 278 (deciso con il coordinatore): DA SCRIVERE.

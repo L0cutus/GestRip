@@ -600,6 +600,10 @@ func TestPaginaDiBloccoFacciaCheManca(t *testing.T) {
 					t.Errorf("uscita %v\n%s", err, avvisi.String())
 				}
 				for i, a := range aperte {
+					// Se l'altra cade prima che il suo server parta, la chiude lui appena parte: un istante dopo l'uscita.
+					for fine := time.Now().Add(20 * time.Second); !a.chiuso.Load() && time.Now().Before(fine); {
+						time.Sleep(time.Millisecond)
+					}
 					if !a.chiuso.Load() {
 						t.Errorf("la faccia %d è rimasta aperta", i)
 					}
