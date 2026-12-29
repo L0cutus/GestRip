@@ -905,9 +905,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    fatti dopo restano senza riga, e `Ruota` cancella solo quelli che il registro conosce: resta sempre il backup fatto appena prima del
    ritorno, più quelli delle notti in mezzo ancora presenti (al massimo una decina a ritorno). Letto nel codice, vale anche per la copia
    remota. Nessun dato si perde, ma la chiavetta può riempirsi e allora il backup fallisce con l'allarme. È lo stesso limite del
-   ripristino (slice 123, dubbio 1), ma il ritorno è più comune e finora non era in lista. **Proposta:** dopo un ritorno riuscito riportare
-   dal database messo da parte le righe degli archivi mancanti, marcate in modo che servano solo alla rotazione e non sblocchino mai le
-   cancellazioni (D-11). Da decidere prima del negozio.
+   ripristino (slice 123, dubbio 1), ma il ritorno è più comune e finora non era in lista. **Deciso (D-265, D-268) e fatto con la
+   slice 271 (29/12/2026; banco e CI da fare):** le righe mancanti si copiano dai database messi da parte in una tabella a parte che serve solo alla
+   rotazione, e gli archivi si tolgono 90 giorni dopo il ritorno se percorso, byte e impronta combaciano. **Resta da decidere:** la rotazione parte solo
+   dopo un backup riuscito, quindi con la chiavetta già piena nemmeno gli archivi scaduti si tolgono da soli e il posto lo fa l'assistenza (il pulsante
+   della voce 67). Il ripristino da un backup resta com'era: i suoi archivi senza riga non si toccano.
 67. **La chiavetta dei backup può riempirsi e il titolare lo sa solo a backup fallito (misura della 271, 29/12/2026). Da fare prima di dare il
    programma ad altri negozi, dove il tecnico non c'è; non urgente.** Un archivio pesa quanto i dati (3,6 GB con 3.400 foto da 1 MiB e 34 MB di
    database: la cifratura non comprime). Senza ritorni a una versione precedente sulla chiavetta ce ne sono al massimo 12 insieme, 43 GB. Un ritorno

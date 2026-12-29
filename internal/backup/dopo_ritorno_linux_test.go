@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/scambio"
@@ -158,7 +160,15 @@ func TestDopoUnRitorno(t *testing.T) {
 		t.Errorf("messi da parte cambiati, o resti %v", resti(t, pn.p.dir))
 	}
 	n = NuovoNotturno(d, pn.p.s.Archivio, pn.s.chiavetta, pn.o)
+	volte := 0
+	dopoCopiaMesso = func(string) { volte++ }
+	defer func() { dopoCopiaMesso = nil }()
 	n.recuperoProtetto(ctx)
+	pn.o.Sposta(48 * time.Hour)
+	n.recuperoProtetto(ctx)
+	if volte != 1 {
+		t.Errorf("riuscito, ma rifatto: %d copie", volte)
+	}
 	if v := righeDiPrima(t, d, db.DestinazioneChiavetta); len(v) != 2 || !n.recuperato {
 		t.Errorf("dopo un riavvio %d righe", len(v))
 	}
@@ -231,10 +241,16 @@ func TestRecuperoTuttiIMessiDaParte(t *testing.T) {
 		verificaFinta(db.DestinazioneSFTP, "/backup/a", at), verificaFinta(db.DestinazioneCartella, "/altrove/b", at))
 	auto := filepath.Join(dati, scambio.PrefissoDopo+id("2")+"-"+alle(2026, 10, 3, 23, 0).Format(scambio.FormatoTimbroDopo))
 	messoFinto(t, auto, verificaFinta(db.DestinazioneChiavetta, "/ch/auto", at))
+	if err := os.WriteFile(auto+"-wal", nil, 0o600); err != nil { // un vicino, non un altro database
+		t.Fatal(err)
+	}
 	rotto := filepath.Join(dati, scambio.PrefissoDopo+id("3")+"-"+alle(2026, 10, 4, 23, 0).Format(scambio.FormatoTimbroDopo))
 	if err := os.WriteFile(rotto, []byte("non un database, ma abbastanza lungo"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// L'orologio era indietro al ritorno: l'ora nel nome è prima dell'ultimo backup del suo registro.
+	messoFinto(t, filepath.Join(messo(alle(2026, 1, 1, 0, 0), id("5")), scambio.NomeDatabase),
+		verificaFinta(db.DestinazioneChiavetta, "/ch/indietro", at))
 	// Un ritorno rientrato: solo il database provato dalla versione di prima, che non si guarda.
 	messoFinto(t, filepath.Join(messo(alle(2026, 10, 5, 23, 0), id("4")), scambio.CartellaPrimaProvata, scambio.NomeDatabase),
 		verificaFinta(db.DestinazioneChiavetta, "/ch/provata", at))
@@ -252,7 +268,12 @@ func TestRecuperoTuttiIMessiDaParte(t *testing.T) {
 		slices.Sort(v)
 		return v
 	}
-	attesi := []string{"/backup/a", "/ch/auto", "/ch/fallita"}
+	attesi := []string{"/backup/a", "/ch/auto", "/ch/fallita", "/ch/indietro"}
+	for _, a := range righeDiPrima(t, d, db.DestinazioneChiavetta) {
+		if a.Archivio == "/ch/indietro" && !a.RitornatoIl.Equal(pn.o.Adesso()) {
+			t.Errorf("con l'orologio indietro al ritorno conta dal %v", a.RitornatoIl)
+		}
+	}
 	if v := percorsi(); !slices.Equal(v, attesi) {
 		t.Errorf("copiati %v, attesi %v", v, attesi)
 	}
@@ -269,12 +290,12 @@ func TestRecuperoTuttiIMessiDaParte(t *testing.T) {
 	messoFinto(t, rotto, verificaFinta(db.DestinazioneChiavetta, "/ch/rotto", at))
 	pn.o.Sposta(time.Hour)
 	pn.n.recuperoProtetto(ctx)
-	if v := percorsi(); len(v) != 3 {
+	if v := percorsi(); len(v) != 4 {
 		t.Errorf("riprovato lo stesso giorno: %v", v)
 	}
 	pn.o.Sposta(24 * time.Hour)
 	pn.n.recuperoProtetto(ctx)
-	if v := percorsi(); !slices.Contains(v, "/ch/rotto") || len(v) != 4 || !pn.n.recuperato {
+	if v := percorsi(); !slices.Contains(v, "/ch/rotto") || len(v) != 5 || !pn.n.recuperato {
 		t.Errorf("il giorno dopo: %v", v)
 	}
 }
@@ -302,6 +323,25 @@ func TestRecuperoConUnDubbio(t *testing.T) {
 		{"compare un -wal mentre si copia", "cambiato mentre si copiava", func(t *testing.T, file string) {
 			dopoCopiaMesso = func(string) { _ = os.WriteFile(file+"-wal", []byte("x"), 0o600) }
 		}},
+		{"compare un -journal mentre si copia", "cambiato mentre si copiava", func(t *testing.T, file string) {
+			dopoCopiaMesso = func(string) { _ = os.WriteFile(file+"-journal", []byte("x"), 0o600) }
+		}},
+		{"si allunga con la stessa ora", "cambiato mentre si copiava", func(t *testing.T, file string) {
+			fi, _ := os.Stat(file)
+			dopoCopiaMesso = func(string) {
+				_ = os.Truncate(file, fi.Size()+1)
+				_ = os.Chtimes(file, fi.ModTime(), fi.ModTime())
+			}
+		}},
+		{"un altro file con gli stessi byte e la stessa ora", "cambiato mentre si copiava", func(t *testing.T, file string) {
+			fi, _ := os.Stat(file)
+			b, _ := os.ReadFile(file)
+			dopoCopiaMesso = func(string) {
+				_ = os.WriteFile(file+".altro", b, 0o600)
+				_ = os.Chtimes(file+".altro", fi.ModTime(), fi.ModTime())
+				_ = os.Rename(file+".altro", file)
+			}
+		}},
 		{"un collegamento", "non è un file normale", func(t *testing.T, file string) {
 			if err := errors.Join(os.Rename(file, file+".vero"), os.Symlink(file+".vero", file)); err != nil {
 				t.Fatal(err)
@@ -320,6 +360,19 @@ func TestRecuperoConUnDubbio(t *testing.T) {
 					b[i] = 0xff
 				}
 				_ = os.WriteFile(p, b, 0o600)
+			}
+		}},
+		{"copia che si legge ma non è integra", "integrità della copia", func(t *testing.T, file string) {
+			d, err := db.Apri(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.Scrittura.Exec(`PRAGMA ignore_check_constraints = ON;
+				INSERT INTO esecuzioni_backup (avvio, turno, iniziato_il, finito_il, esito) VALUES ('boh', 'x', 'x', 'x', 'ok')`); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Chiudi(); err != nil {
+				t.Fatal(err)
 			}
 		}},
 		{"schema senza una colonna", "no such column", func(t *testing.T, file string) {
@@ -354,7 +407,7 @@ func TestRecuperoConUnDubbio(t *testing.T) {
 				t.Errorf("righe %+v", v)
 			}
 			dopo, _ := os.ReadFile(file)
-			if string(prima) != string(dopo) {
+			if string(prima) != string(dopo) && c.nome != "si allunga con la stessa ora" {
 				t.Error("originale cambiato")
 			}
 			if v := resti(t, pn.p.dir); len(v) != 0 && c.nome != "un panico" {
@@ -488,6 +541,11 @@ func TestRuotaDiPrimaDiUnRitorno(t *testing.T) {
 		{"anche in un ritorno più recente", false, "", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
 			aggiungiDiPrima(t, r.d, db.DestinazioneChiavetta, v.File, v, strings.Repeat("b", 32), adesso.AddDate(0, 0, -20))
 		}},
+		{"un ritorno più recente l'ha visto con altri byte", false, "", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+			altro := v
+			altro.ByteCifrati++
+			aggiungiDiPrima(t, r.d, db.DestinazioneChiavetta, v.File, altro, strings.Repeat("b", 32), adesso.AddDate(0, 0, -20))
+		}},
 		{"annotato per il server", false, "", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
 			esegui(t, r, `UPDATE archivi_solo_rotazione SET destinazione = 'sftp'`)
 		}},
@@ -602,6 +660,62 @@ func TestRuotaDiPrimaDiUnRitorno(t *testing.T) {
 	}
 }
 
+// La rilettura si ferma con lo stop e si accorge di un file che cambia mentre lo legge (non è «un altro contenuto», che
+// lo segnerebbe per sempre). Il fsync della cartella c'è anche se si toglie solo un archivio di prima di un ritorno.
+func TestImprontaDiPrimaEFsync(t *testing.T) {
+	r, nuovo, vecchio, adesso := scenaDiPrima(t)
+	d := r.apri(t)
+	n := filepath.Base(vecchio.File)
+	v, err := guardaVoce(d.d, n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fermo, annulla := context.WithCancel(context.Background())
+	annulla()
+	if _, err := d.improntaDi(fermo, v); !errors.Is(err, context.Canceled) {
+		t.Errorf("con lo stop: %v", err)
+	}
+	if s, err := d.improntaDi(context.Background(), v); err != nil || s != vecchio.SHA256 {
+		t.Errorf("impronta %s %v", s, err)
+	}
+	fi, _ := os.Stat(vecchio.File)
+	cambia := ctxCheCambia{context.Background(), func() { _ = os.Chtimes(vecchio.File, adesso, adesso) }}
+	if _, err := d.improntaDi(cambia, v); err == nil || !strings.Contains(err.Error(), "cambiato mentre si leggeva") {
+		t.Errorf("cambiato: %v", err)
+	}
+	if err := os.Chtimes(vecchio.File, fi.ModTime(), fi.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+
+	vera := togliVoce
+	defer func() { togliVoce = vera }()
+	togliVoce = func(c *os.File, x string) error {
+		if x == n {
+			return errors.New("finto")
+		}
+		return vera(c, x)
+	}
+	if e, err := d.Ruota(context.Background(), r.d, nuovo, adesso); err != nil || len(e.Tolti) != 3 || len(e.DiPrima) != 0 {
+		t.Fatalf("prima volta: %+v %v", e, err)
+	}
+	togliVoce = func(c *os.File, x string) error { return errors.Join(vera(c, x), c.Close()) } // chiusa: il fsync fallisce
+	if e, err := d.Ruota(context.Background(), r.d, nuovo, adesso); err == nil || !strings.Contains(err.Error(), "fsync") ||
+		len(e.Tolti) != 0 || len(e.DiPrima) != 1 {
+		t.Errorf("fsync: %+v %v", e, err)
+	}
+}
+
+// ctxCheCambia fa qualcosa ogni volta che si guarda se è finito, cioè a ogni lettura.
+type ctxCheCambia struct {
+	context.Context
+	fai func()
+}
+
+func (c ctxCheCambia) Err() error {
+	c.fai()
+	return nil
+}
+
 // Il vincolo della D-265: con la tabella piena, anche di archivi più nuovi e buoni, quello che sblocca le cancellazioni
 // (D-11) e quello che si tiene dei 7 + 4 è identico.
 func TestDiPrimaNonSbloccaNiente(t *testing.T) {
@@ -694,6 +808,7 @@ func TestRotazioneRemotaDiPrimaDiUnRitorno(t *testing.T) {
 	due := c.remotoDiPrima(t, alle(2026, 8, 10, 2, 30), "/home"+cartellaRemota)
 	uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
 	estraneo := c.remotoRegistrato(t, alle(2026, 8, 8, 2, 30), false, false)
+	c.remotoDiPrima(t, alle(2026, 8, 7, 2, 30), "/altra-cartella") // stesso nome altrove: anche questo resta
 	notte := func(g int) EsitoCopiaRemota {
 		t.Helper()
 		at := alle(2026, 11, g, 2, 30)
@@ -748,8 +863,28 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			c.rm.TempoImpronta = 20 * time.Millisecond
 			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() { time.Sleep(100 * time.Millisecond) }})
 		}, true},
-		{"più byte di quelli dichiarati", "resta", func(t *testing.T, c *copiaProva, file string) {
+		{"più byte di quelli dichiarati", ErrProvaRemotaTroppoGrande.Error(), func(t *testing.T, c *copiaProva, file string) {
 			c.srv.Imposta(sftpfinto.Guasti{OltreLaFine: 100})
+		}, true},
+		{"meno byte di quelli dichiarati", "letti ", func(t *testing.T, c *copiaProva, file string) {
+			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() { _ = os.Truncate(file, 3) }})
+		}, true},
+		{"si allunga con la stessa ora", "è cambiato mentre si controllava", func(t *testing.T, c *copiaProva, file string) {
+			fi, _ := os.Stat(file)
+			primaDiTogliereRemoto = func(string) {
+				_ = os.Truncate(file, fi.Size()+1)
+				_ = os.Chtimes(file, fi.ModTime(), fi.ModTime())
+			}
+		}, true},
+		{"diventa un collegamento con gli stessi byte e la stessa ora", "è cambiato mentre si controllava", func(t *testing.T, c *copiaProva, file string) {
+			fi, _ := os.Stat(file)
+			primaDiTogliereRemoto = func(string) {
+				ora := unix.NsecToTimespec(fi.ModTime().UnixNano())
+				if err := errors.Join(os.Remove(file), os.Symlink(strings.Repeat("x", int(fi.Size())), file),
+					unix.UtimesNanoAt(unix.AT_FDCWD, file, []unix.Timespec{ora, ora}, unix.AT_SYMLINK_NOFOLLOW)); err != nil {
+					t.Error(err)
+				}
+			}
 		}, true},
 		{"cambia mentre si legge", "è cambiato mentre si controllava", func(t *testing.T, c *copiaProva, file string) {
 			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() { _ = os.Chtimes(file, time.Unix(1, 0), time.Unix(1, 0)) }})
@@ -769,6 +904,7 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaCopiaProva(t)
+			t.Cleanup(func() { primaDiTogliereRemoto = nil })
 			notti(t, p.d, alle(2026, 8, 11, 12, 0), 90)
 			uno := p.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
 			due := p.remotoDiPrima(t, alle(2026, 8, 10, 2, 30), cartellaRemota)
@@ -787,6 +923,12 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			if s := p.sulServer(t); !slices.Contains(s, uno) || !slices.Contains(s, due) {
 				t.Errorf("sul server %v", s)
 			}
+			for _, r := range righeDiPrima(t, p.d, db.DestinazioneSFTP) {
+				if r.Diverso != (path.Base(r.Archivio) == uno && c.nome == "un'altra impronta") {
+					t.Errorf("segnato diverso: %+v", r)
+				}
+			}
+			primaDiTogliereRemoto = nil
 			p.srv.Imposta(sftpfinto.Guasti{})
 			p.rm.TempoImpronta, p.rm.TempoSenzaRisposte = 0, 0
 			ris, v = p.archivioGrande(t, at.AddDate(0, 0, 1), 5000)
@@ -821,7 +963,8 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 	r := &ruotaProva{scena: pn.s, d: d}
 	for g := 18; g <= 20; g++ {
 		x := r.archivio(t, alle(2026, 11, g, 2, 30), false, false)
-		aggiungiDiPrima(t, d, db.DestinazioneChiavetta, x.File, x, idRitorno, ritorno)
+		// Il 19 è anche di un ritorno dopo: conta la data più vicina fra gli archivi.
+		aggiungiDiPrima(t, d, db.DestinazioneChiavetta, x.File, x, idRitorno, ritorno.AddDate(0, 0, (g%2)*3))
 	}
 	// Uno annotato che non c'è più, uno risultato diverso e uno sconosciuto non si contano.
 	via := r.archivio(t, alle(2026, 11, 15, 2, 30), false, false)

@@ -75,7 +75,9 @@ Ogni notte alle **02:30** (ora italiana) se non la cambi, **tutti i giorni**, an
 3. tiene sulla chiavetta gli ultimi **7 backup giornalieri** e, per le **4 settimane** prima, un backup a
    settimana; gli altri suoi archivi li cancella. Cancella solo dopo che il backup nuovo è controllato, mai
    l'ultimo buono, mai file messi lì da altri. Vuol dire che una busta eliminata per sempre resta nei backup per
-   circa 5 settimane, poi non c'è più (capitolo 12);
+   circa 5 settimane, poi non c'è più (capitolo 12). Fanno eccezione i backup di prima di un ritorno alla versione
+   precedente (capitolo 15): restano **90 giorni**, in più rispetto agli altri, poi si tolgono da soli dopo un backup riuscito.
+   Se in quei mesi il PC è rimasto spento qualche notte, restano altrettanti giorni in più;
 4. se la copia remota è configurata, manda lo stesso backup sul server (vedi più avanti).
 
 Cosa succede quando qualcosa non va per il verso giusto:
@@ -83,7 +85,9 @@ Cosa succede quando qualcosa non va per il verso giusto:
 - **PC spento all'ora del backup:** il backup parte 10 minuti dopo la riaccensione.
 - **Backup non riuscito** (per esempio la chiavetta non c'è): il programma riprova dopo mezz'ora, al massimo tre
   tentativi in tutto per notte, poi aspetta la notte dopo. Intanto il titolare vede il riquadro rosso.
-- **Poco spazio sulla chiavetta:** il backup non parte e non cancella niente per fare spazio.
+- **Poco spazio sulla chiavetta:** il backup non parte e non cancella niente per fare spazio. Se sulla chiavetta ci
+  sono backup di prima di un ritorno alla versione precedente, il riquadro rosso dice quanti sono, quanto occupano e da
+  che giorno si tolgono da soli. Non cancellarli a mano: per avere posto prima chiama l'assistenza.
 - **Poco spazio sul disco dei dati:** il backup non parte se sul disco del PC restano meno di 10 GB
   liberi oltre al database.
 - **Blackout o chiavetta tolta a metà:** nessun file resta a metà; i pezzi rimasti si tolgono da soli al backup

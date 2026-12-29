@@ -61,19 +61,16 @@ type messoDaParte struct {
 }
 
 // messiDaParte cerca nella cartella dei dati i database messi da parte: gestrip.db.dopo-… (ritorno automatico) e
-// messi-da-parte/<…>/gestrip.db (torna-indietro), con i nomi stretti di scambio, senza seguire collegamenti. Una cartella
-// senza gestrip.db è quella di un ritorno rientrato: il suo database è di nuovo quello in uso, non serve.
+// messi-da-parte/<…>/gestrip.db (torna-indietro), con i nomi stretti di scambio. Che siano file normali lo guarda
+// copiaMessoDaParte. Una cartella senza gestrip.db è quella di un ritorno rientrato: il suo database è di nuovo quello
+// in uso, non serve.
 func messiDaParte(dati string) ([]messoDaParte, error) {
 	var v []messoDaParte
 	aggiungi := func(id string, quando time.Time, file string) error {
-		fi, err := os.Lstat(file)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
+		if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
 			return nil
-		case err != nil:
+		} else if err != nil {
 			return err
-		case !fi.Mode().IsRegular():
-			return fmt.Errorf("%s non è un file normale", file)
 		}
 		v = append(v, messoDaParte{id, quando, file})
 		return nil
@@ -287,7 +284,7 @@ func scegliDiPrima(aa []archivioInCartella, righe []db.ArchivioSoloRotazione, co
 	suo func(r db.ArchivioSoloRotazione, nome string) bool) []diPrima {
 	var v []diPrima
 	for _, a := range aa {
-		if a.registrato || conosciuto(a.voce.nome) {
+		if conosciuto(a.voce.nome) {
 			continue
 		}
 		p := diPrima{archivioInCartella: a}

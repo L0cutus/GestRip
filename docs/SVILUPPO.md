@@ -1941,6 +1941,14 @@ Via del coordinatore del 17/11, tutto approvato:
   boot_id) e l'aiutante certifica con `fallito-prima`, tenendo il lucchetto dell'aggiornamento; il giornale lo chiude sempre `serve`. Ogni dubbio è un
   rifiuto. Perché il quadro sia sicuro la versione nuova non parte mai con un cambio di `current` non durevole (`ErrScambioNonDurevole`), e con
   un'operazione senza esito `serve` parte solo se è la versione di `current`.
+- **D-265 e D-268 (slice 271, 29/12/2026, voce 66).** Gli archivi di backup fatti fra un aggiornamento e il suo ritorno perdono la riga in `verifiche_backup`
+  e la rotazione non li toglieva mai. Il lavoro notturno, prima del suo primo giro, ne copia le righe da **tutti** i database messi da parte nella tabella
+  `archivi_solo_rotazione` (0032): mai una colonna in `verifiche_backup`, perché chi sblocca le cancellazioni (D-11) o sceglie i 7 + 4 (D-114) non deve vederle.
+  Il database messo da parte non si apre: se ne apre una copia temporanea con il suo `-wal`. `Ruota` e `ruota` tolgono un archivio di quelli solo se
+  sono passati 90 giorni dal ritorno, `verifiche_backup` non ha righe con quel percorso, e percorso, byte e SHA-256 ricalcolato combaciano; sul server uno
+  per notte, a flusso, in al più due ore. Ogni dubbio è un avviso e l'archivio resta.
+  **Orologio:** oltre alla data servono 90 turni di backup diversi nello storico dopo il ritorno, così un orologio andato avanti non fa scadere niente
+  prima; le notti a PC spento allungano l'attesa. Non parte in demo, su una copia isolata, con `-senza-lavori-automatici` e senza chiavetta.
 - **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in
   una stessa risposta di systemd il servizio è `activating`/`auto-restart`, senza processo, e `NRestarts` è salito di almeno 3 dal minimo visto in quell'attesa
   (92 secondi nello studio). Mai il valore assoluto, che uno stop durante l'attesa del riavvio non azzera; mai con un processo vivo. Con
@@ -3756,7 +3764,7 @@ scelto in questa installazione.
   transazione sola, toglie `canale_email_acceso`, `canale_telegram_acceso` e `backup.remoto`
   (`backup.ImpostazioniSpenteDalRipristino`) mettendone il valore del backup in `Isolamento.Spento`, toglie
   `backup.avvisi` (e dalla 133b `backup.ora_cambiata`), svuota `verifiche_backup`, `esecuzioni_backup`, `prove_ripristino`, `copie_remote`,
-  `prove_remote` (`db.TabelleSvuotateDalRipristino`, nota 13(a) e (c)), rinnova la chiave del server tenendo la
+  `prove_remote` e, dalla 271, `archivi_solo_rotazione` (`db.TabelleSvuotateDalRipristino`, nota 13(a) e (c)), rinnova la chiave del server tenendo la
   vecchia in `segreti` come `chiave_server_del_backup` (mai usata da `serve`; vedi i dubbi della ricevuta) e scrive
   `ripristino.isolato` in `impostazioni` (solo Go, `importer.ChiaviSoloGo`): JSON con formato (1), ora del
   ripristino, nome dell'archivio (mai il percorso), SHA-256, ora di cattura e `spento`. Un backup fatto da una copia
