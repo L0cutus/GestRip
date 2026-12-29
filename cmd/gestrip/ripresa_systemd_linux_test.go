@@ -72,11 +72,13 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		}
 		for _, u := range []string{"gestrip-scambio.path", "gestrip.service", "gestrip-scambio.service"} {
 			if slices.Contains(creati, cartellaUnità+u) {
-				_, _ = lanciaDaRoot("systemctl", "stop", u)
+				_, _ = lanciaDaRoot("systemctl", "disable", "--now", u)
 			}
 		}
 		if slices.Contains(creati, scambio.Radice) {
-			_, _ = lanciaDaRoot("chattr", "-i", scambio.Radice) // il punto 5
+			if _, err := lanciaDaRoot("chattr", "-i", scambio.Radice); err != nil { // il punto 5
+				t.Error(err)
+			}
 		}
 		for _, l := range creati {
 			if _, err := lanciaDaRoot("rm", "-rf", "--", l); err != nil {
@@ -331,6 +333,7 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		s, _, err := aggiorna.LeggiStato(scambio.FileStato)
 		return err == nil && s.UltimoScambio.Id == id && s.UltimoScambio.Esito == aggiorna.EsitoFallito
 	})
+	comandoDaRoot(t, "chattr", "-i", scambio.Radice) // subito: una prova uccisa la lascerebbe così
 	partenza = time.Now()
 	aspetta("dopo «fallito» la pagina di blocco non si vede", time.Minute, bloccata)
 	t.Logf("pagina di blocco dopo «fallito» in %.1f s", time.Since(partenza).Seconds())
@@ -343,8 +346,14 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		t.Errorf("current %v %v", c, err)
 	}
 
-	// La procedura del manuale (capitolo 15): fermare, rimettere a posto, risolvere per ultimo, riaccendere.
-	comandoDaRoot(t, "systemctl", "stop", "gestrip")
+	// La procedura del manuale (capitolo 15): fermare tutto, rimettere a posto, risolvere per ultimo, riaccendere. Qui non c'è il
+	// timer della notte.
+	comandoDaRoot(t, "systemctl", "disable", "--now", "gestrip-scambio.path")
+	aspetta("l'aiutante non finisce", time.Minute, func() bool {
+		return mostra(t, "gestrip-scambio.service", "ActiveState") == "inactive" ||
+			mostra(t, "gestrip-scambio.service", "ActiveState") == "failed"
+	})
+	comandoDaRoot(t, "systemctl", "disable", "--now", "gestrip.service")
 	for _, s := range []string{"-wal", "-shm"} {
 		if _, err := os.Lstat(percorso + s); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("la versione della pagina di blocco ha aperto il database: %s, %v", s, err)
@@ -353,17 +362,18 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if dopo, err := os.ReadFile(percorso); err != nil || !bytes.Equal(dopo, prima) {
 		t.Errorf("il database è cambiato con la pagina di blocco accesa: %v", err)
 	}
-	comandoDaRoot(t, "chattr", "-i", scambio.Radice)
 	corrente("1.4.0")
+	comandoDaRoot(t, "sync", "-f", scambio.Radice)
+	comandoDaRoot(t, "sync", "-f", scambio.CartellaDati)
 	time.Sleep(35 * time.Second) // oltre RestartSec: fermato a mano resta fermo mentre si lavora
 	if s := mostra(t, "gestrip.service", "ActiveState"); s != "inactive" {
 		t.Errorf("fermato a mano, il servizio è %q", s)
 	}
-	l, err = giornale.Prendi(scambio.CartellaDati)
-	must(t, err)
-	_, err = giornale.Risolvi(l, clock.Sistema{}, "prova della procedura")
-	must(t, errors.Join(err, l.Rilascia()))
-	comandoDaRoot(t, "systemctl", "start", "gestrip")
+	if b, err := exec.Command(scambio.Radice+"/current/bin/gestrip", "giornale", "risolvi", "-conferma", "RISOLTO").CombinedOutput(); err != nil ||
+		!strings.Contains(string(b), "GestRip può ripartire") {
+		t.Fatalf("giornale risolvi: %v: %s", err, b)
+	}
+	comandoDaRoot(t, "systemctl", "enable", "--now", "gestrip.service", "gestrip-scambio.path")
 	aspetta("dopo la procedura GestRip non risponde", time.Minute, func() bool {
 		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
 		return err == nil && string(b) == "ok"

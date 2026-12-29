@@ -74,7 +74,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" (cartella dei dati lasciata com'era)")
 	}
 	dove := ", database provato dalla versione di prima in " + provata
-	c := a.scambiaDopoIlDatabase(attuale)
+	c := g.scambiaDopoIlDatabase(attuale)
 	if c.err != nil {
 		return g.fallito(errors.Join(causa, c.err), c.inizio+nonRispondeR+"; rientro alla versione "+attuale+": "+
 			aggiorna.NotaAttualeAlSuoPosto+dove+", ma "+c.guasto+saltati+nota)

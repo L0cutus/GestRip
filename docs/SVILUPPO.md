@@ -1966,9 +1966,9 @@ Via del coordinatore del 17/11, tutto approvato:
   (`current`, il database) aspetta quei 10 minuti o riavvia il servizio. Parole approvate: C-137, D-277.
 - **D-279 (slice 278, 29/12/2026).** Dopo un «fallito» che lascia il servizio fermo l'aiutante lo riaccende (`dopoIlFallito` in `internal/scambio/flusso.go`), così si vede la
   pagina di blocco. Un punto solo, alla fine del giro e della ripresa: i rami non riaccendono da sé, e le fermate e gli avvii di un giro passano da `g.ferma` e `g.avvia`, che
-  tengono il conto. Mai con l'esito non scritto o non durevole, la fermata non riuscita, `current` incerto o illeggibile (`riaccendi`). Lo stato non si riscrive dopo: la pagina lo guarda.
+  tengono il conto. Mai con l'esito non scritto, non durevole o sparito dallo stato, la fermata non riuscita, `current` incerto o illeggibile (`riaccendi`). Lo stato non si riscrive dopo: la pagina lo guarda.
   **Dopo «fallito» `serve` non è sempre bloccato:** se il ritorno automatico è finito e la versione di prima non risponde, `gestrip aggiorna` chiude «fallita con ritorno pulito» e
-  la versione di prima parte davvero, come dopo un riavvio del PC. «Servizio fermo» nei messaggi di `stato.json` vale per quando si scrivono. Chi tocca i file ferma prima il servizio e
+  la versione di prima parte davvero, come dopo un riavvio del PC. «Servizio fermo» nei messaggi di `stato.json` vale per quando si scrivono. Chi tocca i file ferma prima l'aiutante e il servizio e
   risolve per ultimo: dopo la risoluzione GestRip riparte da solo.
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato

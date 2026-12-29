@@ -288,7 +288,7 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 
 	prima := g.diPrima()
 	dati := "; i dati della versione " + g.dopo() + " sono in " + g.datiNuovi
-	c := a.scambiaDopoIlDatabase(prima)
+	c := g.scambiaDopoIlDatabase(prima)
 	if c.err != nil {
 		return g.fallito(c.err, c.inizio+"ritorno interrotto e ripreso; database di prima al suo posto ma "+c.guasto+dati)
 	}

@@ -1,19 +1,19 @@
 # 278 — L'aiutante riaccende GestRip dopo un «fallito», per la pagina di blocco
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** C-134, D-274, D-276, D-279. **Rischio:** alto.
-- **Modello:** Opus. **Revisione:** DA SCRIVERE.
+- **Modello:** Opus. **Revisione:** Codex, primo giro «non si unisce» (1 alta e 1 media sulla procedura per il tecnico, 1 media sullo stato che sparisce, 3 basse): tutte corrette. Secondo giro: DA SCRIVERE.
 
 ## Cosa cambia
 - **Dopo un «fallito» a servizio fermo** l'aiutante lo riaccende: la mattina dopo un aggiornamento non riuscito il browser mostra «GestRip è fermo» invece di «impossibile connettersi».
 - **Un punto solo** (`dopoIlFallito`), alla fine del giro e della ripresa della 276, a lucchetti lasciati. Il giro tiene il conto delle fermate e degli avvii (`g.ferma`, `g.avvia`).
-- **Resta spento** se l'esito non è scritto in modo durevole, se l'ultima fermata non è riuscita, se `current` è incerto, non si legge o non si rende durevole.
+- **Resta spento** se l'esito non è scritto in modo durevole o non c'è più quando si rilegge, se l'ultima fermata non è riuscita, se `current` è incerto, non si legge o non si rende durevole.
 - **La versione di prima che non risponde dopo un ritorno automatico finito** riparte davvero: il comando chiude «fallita con ritorno pulito». È quello che succede già riavviando il PC.
 - **Il messaggio di `gestrip aggiorna`** in quel caso dice che l'aiutante può averlo già riacceso.
-- **Manuale e `deploy/README.md`:** chi tocca i file ferma prima GestRip e risolve per ultimo, perché dopo la risoluzione riparte da solo.
+- **Manuale e `deploy/README.md`:** chi tocca i file ferma prima tutto, aiutante compreso, mette al sicuro sul disco e risolve per ultimo, perché dopo la risoluzione riparte da solo.
 
 ## Procedure controllate
 - `deploy/README.md`, «Dati in movimento e ripristino da un backup»: ferma e disabilita tutto al punto 1; risolve al punto 5 sulla cartella già spostata. L'ordine va bene, aggiunta la spiegazione.
-- Manuale cap. 15, `giornale risolvi`: non diceva di fermare il servizio. Aggiunto l'ordine in quattro passi; la prova in CI (sotto) lo segue, ma risolve con la funzione del comando e non dalla riga di comando.
+- Manuale cap. 15, `giornale risolvi`: non diceva di fermare il servizio. Aggiunto l'ordine in sei passi, con i comandi; la prova in CI (sotto) lo segue, senza il timer della notte.
 - Manuale cap. 11 e `docs/guida-import.md`: scrivono in una cartella nuova, non in quella in uso.
 
 ## Limiti

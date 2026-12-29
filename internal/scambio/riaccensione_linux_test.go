@@ -71,6 +71,34 @@ func TestRiaccensioneDopoFallito(t *testing.T) {
 				return vera(f, s)
 			}
 		}, false, "la versione corrente non è sicura"},
+		{"stato sparito", func(_ *testing.T, p *prova) {
+			vera := p.a.registra
+			p.a.registra = func(f string, s aggiorna.Scambio) error {
+				err := vera(f, s)
+				if s.Esito == aggiorna.EsitoFallito {
+					err = os.Remove(f)
+				}
+				return err
+			}
+		}, false, "nello stato non c'è più"},
+		{"stato di un'altra operazione", func(_ *testing.T, p *prova) {
+			vera := p.a.registra
+			p.a.registra = func(f string, s aggiorna.Scambio) error {
+				if s.Esito == aggiorna.EsitoFallito {
+					s.Id = strings.Repeat("f", 32)
+				}
+				return vera(f, s)
+			}
+		}, false, "nello stato non c'è più"},
+		{"stato con un altro esito", func(_ *testing.T, p *prova) {
+			vera := p.a.registra
+			p.a.registra = func(f string, s aggiorna.Scambio) error {
+				if s.Esito == aggiorna.EsitoFallito {
+					s.Esito = aggiorna.EsitoRitornoInCorso
+				}
+				return vera(f, s)
+			}
+		}, false, "nello stato non c'è più"},
 		{"current non durevole", func(t *testing.T, p *prova) {
 			vero := fsyncDellaCartella
 			t.Cleanup(func() { fsyncDellaCartella = vero })
@@ -111,6 +139,22 @@ func TestRiaccensioneDopoFallito(t *testing.T) {
 				t.Errorf("stato %+v", p.ultimo(t))
 			}
 		})
+	}
+}
+
+// Il conto delle fermate dice sempre l'ultima, anche quella fatta con current incerto.
+func TestFermataConCurrentIncerto(t *testing.T) {
+	vero := fsyncDellaCartella
+	t.Cleanup(func() { fsyncDellaCartella = vero })
+	fsyncDellaCartella = func(string) error { return errFinto }
+	for _, cade := range []int{0, 1} {
+		p := nuovaProva(t)
+		p.a.scambia = func(string, string) error { return aggiorna.ErrScambioNonDurevole }
+		p.a.servizio = fermataKo{p.a.servizio, new(int), cade}
+		g := &giro{a: p.a, fermato: true}
+		if c := g.scambiaDopoIlDatabase("1.0.0"); c.err == nil || c.inizio != aggiorna.InizioCurrentIncerto || g.fermato != (cade == 0) {
+			t.Errorf("fermata %d: %+v, fermato %v", cade, c, g.fermato)
+		}
 	}
 }
 

@@ -246,7 +246,7 @@ Che cosa fare:
 2. se GestRip non torna, **chiama il tecnico**. Non serve continuare a spegnere e riaccendere;
 3. **non cancellare né spostare file** nella cartella di GestRip.
 
-Il tecnico guarda lo stato, **ferma GestRip**, rimette a posto e per ultimo sblocca il giornale (più sotto, «Per il tecnico»).
+Il tecnico **ferma tutto**, guarda lo stato, rimette a posto e per ultimo sblocca il giornale (più sotto, «Per il tecnico»).
 Dopo, la pagina «Aggiornamenti» dice «Risolta a mano dal tecnico il …».
 
 Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento del tecnico va prenotata di nuovo.
@@ -442,14 +442,49 @@ riprova**: serve il tecnico.
 `gestrip giornale stato` dice cosa c'è nel giornale delle operazioni, se GestRip è fermo e cosa fare; non cambia
 niente. Quando GestRip non parte per il giornale, è il comando che il messaggio chiede di lanciare.
 
-**Prima di spostare, copiare o rimettere file nella cartella dei dati si ferma sempre GestRip a mano, e si risolve per ultimo.**
-Anche con il giornale fermo il servizio può essere acceso, per mostrare la pagina «GestRip è fermo»: appena il giornale è risolto
-riparte da solo, in circa mezzo minuto, e lavora sui dati che trova. L'ordine è questo:
+**Prima di toccare i file di GestRip si ferma tutto, e si risolve per ultimo.** Anche con il giornale fermo il servizio può
+essere acceso, per mostrare la pagina «GestRip è fermo»; appena il giornale è risolto riparte da solo, in circa mezzo minuto, e
+lavora sui dati che trova. Fermare solo GestRip non basta: se l'aiutante dello scambio sta ancora lavorando può riaccenderlo.
+Se un comando non riesce ci si ferma lì. L'ordine è questo:
 
-1. `sudo systemctl stop gestrip`; se nel frattempo il PC si riavvia, si ripete;
-2. `gestrip giornale stato`, poi si controlla e si rimette a posto;
-3. `gestrip giornale risolvi`;
-4. `sudo systemctl start gestrip`, e nel browser si controlla che torni il programma.
+1. Si toglie quello che può far partire un'operazione, e si aspetta che finisca quella in corso (anche un'ora e più):
+
+   ```
+   sudo systemctl disable --now gestrip-notte.timer gestrip-scambio.path
+   systemctl is-active gestrip-scambio.service gestrip-notte.service     # finché uno dice «activating» o «active» si aspetta
+   ```
+
+2. Quando nessuno dei due è più attivo si ferma GestRip. Così resta spento anche se il PC si riavvia. L'ultimo comando non deve
+   mostrare nessun `gestrip`:
+
+   ```
+   sudo systemctl disable --now gestrip.service
+   pgrep -u gestrip -a
+   ```
+
+3. Si guarda `gestrip giornale stato`, si controlla e si rimette a posto. Il database e la versione in uso devono andare insieme.
+
+4. Si mette tutto al sicuro sul disco **prima** di risolvere, e si ricontrolla la versione in uso:
+
+   ```
+   sudo sync -f /opt/gestrip
+   sudo sync -f /var/lib/gestrip
+   readlink /opt/gestrip/current
+   ```
+
+5. Si risolve. Si va avanti solo se risponde «GestRip può ripartire»:
+
+   ```
+   sudo -u gestrip /opt/gestrip/current/bin/gestrip giornale risolvi -conferma RISOLTO
+   ```
+
+6. Si riaccende tutto, e nel browser si controlla che torni il programma:
+
+   ```
+   sudo systemctl enable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
+   ```
+
+Per rimettere i dati da un backup c'è una procedura a parte, in `deploy/README.md`.
 
 `gestrip giornale risolvi`, **solo dopo aver controllato e rimesso a posto**, sblocca GestRip: «Giornale risolto a mano
 il …», «Ora nessuna operazione è in sospeso: GestRip può ripartire.». Il giornale di prima resta conservato. La nota

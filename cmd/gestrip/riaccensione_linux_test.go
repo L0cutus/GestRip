@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
@@ -43,6 +44,9 @@ func TestServeRiaccesoDopoFallito(t *testing.T) {
 						fileStatoScambio: p.stato, ripresa: p.l})
 					if pagina := errors.Is(err, errPaginaDiBlocco); err == nil || pagina == (com == "comando vivo") {
 						t.Errorf("uscita %v", err)
+					}
+					if com == "comando vivo" && !strings.Contains(err.Error(), "in questo momento è in corso") {
+						t.Errorf("non è il giornale a fermarlo: %v", err)
 					}
 					if dopo, err := os.ReadFile(p.db); err != nil || !bytes.Equal(prima, dopo) {
 						t.Errorf("database cambiato: %v", err)

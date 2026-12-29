@@ -372,7 +372,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito, database della nuova lasciato com'era, "+
 			"servizio fermo, current sulla nuova")
 	}
-	c := a.scambiaDopoIlDatabase(g.da)
+	c := g.scambiaDopoIlDatabase(g.da)
 	if c.err != nil {
 		return g.fallito(errors.Join(causa, c.err), c.inizio+motivo+"; database di prima rimesso al suo posto ma "+c.guasto+dati)
 	}
@@ -436,7 +436,8 @@ type cambioDopoIlDatabase struct {
 // rientro (slice 272, D-269). La versione si può avviare solo se il cambio è durevole: se scrivesse nel database e poi
 // mancasse la corrente, current potrebbe tornare all'altra versione con quei dati. Se cade solo l'fsync se ne prova un
 // secondo; qui annullare non serve, il database dell'altra versione è già da parte.
-func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
+func (g *giro) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
+	a := g.a
 	err := a.scambia(a.radice, v)
 	nota := ""
 	if errors.Is(err, aggiorna.ErrCollegamentoVecchio) {
@@ -463,7 +464,7 @@ func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
 	guasto := "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"
 	// Con «dati-in-movimento» serve non parte e il servizio è già fermato due volte: si ferma ancora perché nel dubbio non deve
 	// girare niente, e l'esito possa dirlo.
-	errF := a.servizio.Ferma(context.Background())
+	errF := g.ferma(context.Background())
 	if errF != nil {
 		guasto += ": fermata del servizio non riuscita (servizio da controllare)"
 	} else {
@@ -596,6 +597,10 @@ func (g *giro) avvia(ctx context.Context) error {
 func (a *ambiente) dopoIlFallito(ctx context.Context, g *giro, esito string, err error) error {
 	if esito != aggiorna.EsitoFallito || !g.scritto || !g.fermato {
 		return err
+	}
+	// Si rilegge: senza più «fallito» nello stato (qualcuno sta toccando i file) una versione potrebbe avere il permesso di partire.
+	if s, _, errS := a.leggiStatoConCalma(); errS != nil || s.UltimoScambio.Id != g.ric.Id || s.UltimoScambio.Esito != aggiorna.EsitoFallito {
+		return errors.Join(err, errS, errors.New("servizio lasciato fermo: «fallito» era scritto e nello stato non c'è più"))
 	}
 	if errA := a.riaccendi(context.WithoutCancel(ctx)); errA != nil {
 		return errors.Join(err, errA)

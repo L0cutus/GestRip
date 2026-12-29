@@ -114,7 +114,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		return g.fallitoPrima(fermo, err, "database non rimesso, lasciato com'era: current non toccato, si resta alla versione "+g.da+restano)
 	}
 	g.messo = a.gruppoMesso(cfd, g.utente)
-	c := a.scambiaDopoIlDatabase(prima)
+	c := g.scambiaDopoIlDatabase(prima)
 	if c.err != nil {
 		return g.fallito(c.err, c.inizio+"database di prima rimesso ma "+c.guasto+dati)
 	}
