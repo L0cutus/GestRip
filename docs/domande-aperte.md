@@ -944,6 +944,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - punto 2, dopo «in circa 5 settimane»: «Se torniamo a una versione precedente del programma, le copie fatte prima di quel momento possono
      restare più a lungo, di solito 3 o 4 mesi.»
    - punto 6: «di solito in circa 5 settimane».
+69. **La copia remota spenta durante un backup già partito si fa lo stesso (revisione della 271, 29/12/2026). Difetto di prima, solo in lista.**
+   La configurazione si legge all'inizio del giro: se il titolare la spegne o la cambia mentre il backup sulla chiavetta è ancora in corso, il caricamento e
+   la rotazione 7 + 4 sul server partono con quella di prima, anche se la pagina ha appena detto che gli archivi sul server restano. Si perde al più
+   quello che la rotazione avrebbe tolto comunque, per esempio il backup della notte sostituito da uno nuovo dello stesso giorno. La 271 allunga la finestra
+   del tempo di una rilettura sulla chiavetta, solo quando c'è un archivio scaduto. Rimedio: rileggere la configurazione prima del caricamento e prima della
+   rotazione remota, come fa già `TogliDiPrima`.
 
 ## Note per lo standalone
 

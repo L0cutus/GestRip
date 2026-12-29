@@ -3,7 +3,8 @@
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-265, D-268. **Voce:** 66. **Rischio:** alto (cancella backup).
 - **Modello:** Opus. Revisione: Codex, primo giro «non si unisce»; corretta o dichiarata nei limiti. Secondo giro «non si unisce»: corretti i punti scelti dal
   coordinatore, gli altri nei limiti o scartati. Terzo giro «non si unisce»: corretti
-  i rilievi veri, gli altri scartati (non succedono in un negozio vero, o non cancellano niente di sbagliato). Quarto: da fare.
+  i rilievi veri, gli altri scartati (non succedono in un negozio vero, o non cancellano niente di sbagliato). Quarto «non si unisce» per un solo
+  rilievo medio, un difetto di prima della 271: in lista, voce 69.
 
 ## Cosa cambia
 - Prima: gli archivi fatti fra un aggiornamento e il suo ritorno perdevano la riga nel registro e restavano per sempre, sulla chiavetta e sul server.
