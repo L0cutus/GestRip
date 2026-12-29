@@ -50,7 +50,9 @@ Cercato in tutto il repo prima di scrivere. **Solo i due confronti di `posa.sh`*
 - Passate, solo mirate (sulla macchina girava un banco): installazione e potatura in `internal/aggiorna`; percorsi e pacchetto buono in `internal/pacchetto`; giro
   dell'aiutante, guasti, blackout e ritorno in `internal/scambio`; posa, aggiornamento e ritorno riusciti in `cmd/gestrip`. `go vet`, `staticcheck` ed `errcheck` puliti
   su `internal/pacchetto`, `internal/aggiorna` e `cmd/gestrip`; `shellcheck` su tutti gli script.
-- `tools/pacchetto` verde, con i temporanei fuori dalla cartella del repo. **Da fare:** suite intere, `-race`, `scripts/check`, CI.
+- `tools/pacchetto` verde, con i temporanei fuori dalla cartella del repo.
+- Su `cbb039f`: `scripts/check` a 0 (suite intere comprese); `go test -race` verde su `internal/aggiorna` e `internal/pacchetto`; CI di prova verde
+  (52457391027), con l'aiutante, la versione in crash e la ripresa dopo un blackout su systemd vero. Codice riletto dal coordinatore, prove escluse.
 
 ## Per il manuale
 Niente: il titolare non vede niente.
