@@ -33,6 +33,9 @@
 - Il server di prima che dà errore dopo il cambio; tre `.pending` e il cambio dopo il primo.
 - Mutazioni: 14 su 14 uccise.
 - Banco: non serve, `serve`, rotte e pagine non cambiano (nella pagina Backup cambia solo il testo del motivo).
+- `scripts/check` 0 su `8cd2e87` (353 voci, 301 chiuse, 0 rosse); `-race` verde su `internal/backup`; CI di prova verde (52471514257).
+- **Dentro anche, in un commit a parte di sole prove:** `portaLiberaServe` poteva pescare a caso la 27301, la porta fissa del sidecar nel file di prova, e
+  `TestCandidatoDalFileDellApparecchio` cadeva (CI di `9d4e007`). Ora 27301, 27302 e 27303 sono escluse; altri pescaggi a caso di porte non ce ne sono.
 
 ## Per il manuale
 - Se spegni o cambi la copia remota mentre un backup è in corso, quel backup resta solo sulla chiavetta: nello storico leggi «copia remota saltata» e il perché.
