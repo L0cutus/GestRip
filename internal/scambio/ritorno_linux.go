@@ -14,6 +14,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/clock"
 )
 
 // Il lato root della copia del database e del ritorno automatico (slice 212, D-222). Root non apre mai SQLite: la
@@ -62,7 +63,7 @@ func (a *ambiente) fileDellUtente(dfd int, nome string, u Utente, vietati uint32
 		return infoFile{}, pubblico(fmt.Sprintf("%s non è un file normale dell'utente del servizio con i permessi giusti "+
 			"(un collegamento simbolico non va)", nome))
 	}
-	return infoFile{presente: true, dimensione: st.Size, dev: uint64(st.Dev), ino: st.Ino, scritto: time.Unix(st.Mtim.Unix())}, nil
+	return infoFile{presente: true, dimensione: st.Size, dev: uint64(st.Dev), ino: st.Ino, scritto: clock.DaUnix(st.Mtim.Unix())}, nil
 }
 
 // accanto sono i file che SQLite tiene accanto al database: vanno con lui (un -wal o un -journal rimasti accanto alla

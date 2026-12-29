@@ -235,3 +235,10 @@ func TestDataInizio(t *testing.T) {
 		}
 	}
 }
+
+func TestDaUnix(t *testing.T) {
+	voluto := time.Date(2026, 12, 29, 20, 0, 0, 5, time.UTC)
+	if x := DaUnix(voluto.Unix(), 5); x != voluto {
+		t.Errorf("%v, voluto %v", x, voluto)
+	}
+}

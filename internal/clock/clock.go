@@ -82,6 +82,9 @@ func (p Partenza) Trascorso() time.Duration { return time.Since(p.t) }
 // calcolata nel processo da time.Now, come quella di go test), altrimenti sull'ora del muro.
 func Resta(t time.Time) time.Duration { return time.Until(t) }
 
+// DaUnix è l'istante di un'ora Unix (secondi e nanosecondi, per esempio di un file), in UTC: time.Unix lo darebbe nel fuso del sistema.
+func DaUnix(sec, nsec int64) time.Time { return time.Unix(sec, nsec).UTC() }
+
 // Aspetta aspetta d sull'orologio vero e dice true; false se ctx finisce prima. È l'attesa dei
 // lavori automatici: nei test si passa un'attesa finta.
 func Aspetta(ctx context.Context, d time.Duration) bool {
