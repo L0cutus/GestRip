@@ -23,6 +23,7 @@ import (
 // La ripresa di un aggiornamento o di un torna-indietro interrotto PRIMA di toccare il database (slice 269, D-264, D-266,
 // voci 55 e 56). L'aiutante non rimette a posto niente: guarda il disco e, solo se riconosce il quadro per intero, scrive
 // per quell'operazione l'esito «fallito-prima», che vuol dire proprio questo. Il giornale lo chiude poi serve, all'avvio.
+// Un ritorno con il database di prima già rimesso lo finisce finisciIlRitorno (slice 276).
 // Ogni dubbio è un rifiuto: niente scritto, tranne il segno del tentativo, e GestRip resta fermo come prima della 269.
 
 // motivoRipresa è il messaggio dell'esito.
@@ -90,20 +91,27 @@ func (a *ambiente) riprendi(ctx context.Context, id string, u Utente) (string, e
 	rifiuto := func(err error) (string, error) {
 		return "", fmt.Errorf("operazione %s interrotta, non la riprendo da solo: %w. Non ho toccato niente", id, err)
 	}
-	if _, err := a.quadroIntatto(id, u); errors.Is(err, erroreGiàChiusa) {
+	_, err := a.quadroIntatto(id, u)
+	if errors.Is(err, erroreGiàChiusa) {
 		return "", a.avviaDopoLaRipresa(ctx)
+	}
+	var errRimesso error
+	if err != nil {
+		var g *giro
+		if g, errRimesso = a.quadroRimesso(id, u, giornale.Interrotta); errRimesso == nil {
+			return a.finisciIlRitorno(ctx, id, g)
+		}
 	}
 	if err := a.segnaTentativo(id); err != nil {
 		return rifiuto(err)
 	}
 	if _, err := a.quadroIntatto(id, u); err != nil {
+		if errRimesso != nil {
+			err = fmt.Errorf("%w; e non è un ritorno con il database già rimesso: %w", err, errRimesso)
+		}
 		return rifiuto(err)
 	}
-	l, err := giornale.TieniAggiornamento(a.cartellaDati)
-	for i := 0; i < 3 && errors.Is(err, giornale.ErrOccupato); i++ { // può essere serve che lo prova per un istante
-		clock.Aspetta(ctx, 200*time.Millisecond)
-		l, err = giornale.TieniAggiornamento(a.cartellaDati)
-	}
+	l, err := prendiConCalma(ctx, giornale.TieniAggiornamento, a.cartellaDati)
 	if err != nil {
 		return rifiuto(err)
 	}

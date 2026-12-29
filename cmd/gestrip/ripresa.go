@@ -17,11 +17,13 @@ import (
 )
 
 // All'avvio serve prova a chiudere da solo un aggiornamento o un torna-indietro interrotto (slice 269, D-264, D-266, voci 55
-// e 56). Due casi soli:
+// e 56). Tre casi soli:
 //   - l'aiutante ha già scritto l'esito finale di quell'operazione e current è dove l'esito dice: si scrive la fine nel
 //     giornale e si parte;
 //   - current è ancora la versione di partenza: si chiede all'aiutante di controllare che il database non sia mai stato
-//     toccato («riprendi»). Se lo conferma scrive l'esito e riavvia serve, che ricade nel primo caso.
+//     toccato («riprendi»). Se lo conferma scrive l'esito e riavvia serve, che ricade nel primo caso;
+//   - un ritorno cominciato e non finito (ritornoDaFinire, slice 276): la stessa richiesta, e l'aiutante lo finisce se il
+//     database di prima è già al suo posto.
 // In ogni altro caso non si fa niente e vale il fermo di sempre (controllaGiornale).
 
 // luoghiRipresa sono i percorsi della ripresa; i test ne passano di finti.
@@ -161,30 +163,42 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 				dillo("il database non è al suo posto: non la chiudo")
 				return
 			}
+			ch.testo = fraseDiChiusura(r, s.UltimoScambio, ch)
 			if err := chiudiInterrotta(dati, fileStato, r, s.UltimoScambio, ch, avvisi, o); err != nil {
 				dillo("non riesco a chiuderla: %v", err)
 				return
 			}
-			dillo("chiusa (%s). %s%s", cosaEra(r), inizioRichiusa, ch.testo)
-			return
-		}
-		// «dati-in-movimento» di un torna-indietro (slice 274): può non essersi spostato ancora niente, lo guarda l'aiutante. Per
-		// l'aggiornamento non lo accetta mai.
-		movimento := r.Operazione == operazioneTornaIndietro && s.UltimoScambio.Esito == aggiorna.EsitoDatiInMovimento
-		if !movimento && (s.UltimoScambio.Esito != aggiorna.EsitoFallito || s.UltimoScambio.DatiNuovi != "") {
+			dillo("chiusa (%s). %s", cosaEra(r), ch.testo)
 			return
 		}
 	}
-	if r.Da != programma {
+	ritorno := suo && ritornoDaFinire(r, s.UltimoScambio.Esito, programma)
+	fallitoPulito := suo && s.UltimoScambio.Esito == aggiorna.EsitoFallito && s.UltimoScambio.DatiNuovi == ""
+	if !ritorno && (r.Da != programma || (suo && !fallitoPulito)) {
 		return
 	}
 	chiesto, err := chiediRipresa(l, r.Id)
 	switch {
 	case err != nil:
 		dillo("non riesco a chiedere il controllo all'aiutante: %v", err)
+	case chiesto && ritorno:
+		dillo("ho chiesto all'aiutante di controllare com'è rimasto il disco e, se può, di finire il ritorno; se ci riesce GestRip " +
+			"riparte da solo fra poco")
 	case chiesto:
 		dillo("ho chiesto all'aiutante di controllare che i dati non siano stati toccati; se è così GestRip riparte da solo fra poco")
 	}
+}
+
+// ritornoDaFinire: il database può essere già stato spostato (slice 276), o non ancora («dati-in-movimento» di un
+// torna-indietro, slice 274): quale dei due lo guarda l'aiutante. Con «dati-in-movimento» chiede la versione corrente, qualunque
+// delle due sia; con «ritorno-in-corso» solo quella di prima.
+func ritornoDaFinire(r *giornale.Registrazione, esito, programma string) bool {
+	prima := r.Da
+	if r.Operazione == operazioneTornaIndietro {
+		prima = r.A
+	}
+	return (esito == aggiorna.EsitoDatiInMovimento && (programma == r.Da || programma == r.A)) ||
+		(esito == aggiorna.EsitoRitornoInCorso && programma == prima)
 }
 
 // chiediRipresa scrive la richiesta «riprendi», al più una volta per accensione del PC e mai sopra una che c'è già (la
@@ -261,7 +275,7 @@ func chiudiInterrotta(dati, fileStato string, r *giornale.Registrazione, sc aggi
 			return fmt.Errorf("prenotazione: %w", err)
 		}
 	}
-	return op.Fine(ch.esito, inizioRichiusa+ch.testo)
+	return op.Fine(ch.esito, ch.testo)
 }
 
 // prenotata dice se p è la prenotazione dell'operazione r, con l'esito sc: stesso tipo, stesse versioni, stesso riferimento.
@@ -275,5 +289,5 @@ func prenotata(r *giornale.Registrazione, sc aggiorna.Scambio, p prenotazione.Pr
 
 // richiusaDaSola dà il testo per la pagina di un'operazione chiusa da chiudiInterrotta.
 func richiusaDaSola(r *giornale.Registrazione) (string, bool) {
-	return r.Errore, r.Esito != "" && strings.HasPrefix(r.Errore, inizioRichiusa)
+	return r.Errore, r.Esito != "" && (strings.HasPrefix(r.Errore, inizioRichiusa) || strings.Contains(r.Errore, ritornoFinito))
 }

@@ -340,7 +340,8 @@ func TestFiglioUccisoMovimento(t *testing.T) {
 
 func TestMovimentoUcciso(t *testing.T) {
 	// ferma, prima dello stato, stato, ferma, tre rinomine, current.
-	for n, riparte := range []bool{true, true, true, true, false, false, false, false} {
+	// Dalla terza rinomina il database di prima è al suo posto: la ripresa finisce il ritorno (slice 276).
+	for n, riparte := range []bool{true, true, true, true, false, false, true, true} {
 		t.Run(fmt.Sprint(n+1), func(t *testing.T) {
 			tmp := t.TempDir()
 			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFiglioUccisoMovimento$", "-test.v")
@@ -360,6 +361,8 @@ func TestMovimentoUcciso(t *testing.T) {
 			p.a.fileStato, p.a.cartellaRichiesta = l.FileStato, l.Richieste
 			p.a.comandoAspetta = func(id string) (bool, error) { return comandoAspettaVero(l.Dati, id) }
 			p.a.accensione = func() (string, error) { return "accensione-2", nil }
+			p.a.stessoBinario = func(int, string) error { return nil }
+			p.erroriUnaVolta["salute"] = errFinto // il servizio è fermo finché l'aiutante non lo avvia
 			prima, stato := foto(t, l.Dati), p.byteDelloStato(t)
 			e, err := p.chiedi(t, ripresaDi(l.Sorgente)) // qui Sorgente è l'id
 			if !uguali(prima, foto(t, l.Dati)) {
@@ -374,7 +377,11 @@ func TestMovimentoUcciso(t *testing.T) {
 				}
 				return
 			}
-			if u := p.ultimo(t); err != nil || e != aggiorna.EsitoFallitoPrima || u.Esito != e || p.chiamate[len(p.chiamate)-1] != "avvia" {
+			voluto := aggiorna.EsitoFallitoPrima
+			if n >= 6 {
+				voluto = aggiorna.EsitoRitornato
+			}
+			if u := p.ultimo(t); err != nil || e != voluto || u.Esito != e || p.chiamate[len(p.chiamate)-1] != "avvia" {
 				t.Fatalf("%q %v %v %+v", e, err, p.chiamate, u)
 			}
 		})

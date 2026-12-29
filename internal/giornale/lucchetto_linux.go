@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
@@ -30,14 +31,14 @@ func bloccaFile(p string) (*os.File, error) {
 func bloccaFileEsistente(p string) (*os.File, error) {
 	f, err := os.OpenFile(p, os.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return nil, fmt.Errorf("giornale: lucchetto dell'aggiornamento: %w", err)
+		return nil, fmt.Errorf("giornale: lucchetto %s: %w", filepath.Base(p), err)
 	}
 	if err := flockSenzaAttesa(f); err != nil {
 		_ = f.Close() // mai bloccato: niente da perdere
 		if errors.Is(err, unix.EWOULDBLOCK) {
 			return nil, ErrOccupato
 		}
-		return nil, fmt.Errorf("giornale: lucchetto dell'aggiornamento: %w", err)
+		return nil, fmt.Errorf("giornale: lucchetto %s: %w", filepath.Base(p), err)
 	}
 	return f, nil
 }

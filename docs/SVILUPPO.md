@@ -1945,12 +1945,18 @@ Via del coordinatore del 17/11, tutto approvato:
   un'operazione senza esito `serve` parte solo se è la versione di `current`.
 - **D-269 (slice 272 per la parte A, 29/12/2026, voce 55).** Con il database già rimesso (ritorno, torna-indietro, rientro) nessuna versione si avvia se il cambio
   di `current` non è durevole: un secondo fsync, poi «fallito» che comincia con `InizioCurrentIncerto`. Non si annulla, perché il database dell'altra versione è già da
-  parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. Le parti B2 (finire un ritorno con il database già rimesso) e C
-  (finire la prova della versione nuova) sono da fare.
+  parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. La parte B2 è la voce della slice 276, la C
+  (finire la prova della versione nuova) è da fare.
 - **D-269 parte B1 e D-271 (slice 274, 29/12/2026, voce 70).** Prima di spostare un database l'aiutante scrive, durevole, «dati-in-movimento» e ferma di nuovo il servizio
   (`annunciaLoSpostamento`, una sola per ritorno, torna-indietro e rientro). Finché c'è non parte nessuna versione; gli esiti che ne autorizzano una si scrivono solo con `current`
   durevole. Rimasto lì, aggiornamento, torna-indietro e import si rifiutano (`scambio.DatiInMovimento`) finché il giornale o il suo storico non dicono «risolta a mano» per quello
   stesso id. Ogni comando che apre il database della macchina deve prendere prima i lucchetti e guardare il giornale (mancano quelli delle voci 75 e 76).
+- **D-269 parte B2 e D-275 (slice 276, 29/12/2026).** Un ritorno (automatico o torna-indietro) interrotto con il database di prima già rimesso lo finisce l'aiutante alla
+  prima accensione (`quadroRimesso` e `finisciIlRitorno`, `internal/scambio/ripresa_ritorno_linux.go`): segno del tentativo, fermata, i due lucchetti, `current` durevole,
+  «ritorno-in-corso», avvio e controllo, «ritornato», riavvio. Il riavvio serve solo a far chiudere il giornale a `serve`. Un dubbio prima di toccare `current` è un rifiuto e il
+  servizio si riaccende, mai con la versione corrente incerta; dopo è «fallito» con il servizio fermo. Se la versione di prima risponde già non si tocca niente. La ripresa
+  della 269 non ferma il servizio: può trovarlo acceso, se è morto solo il comando. Restano al tecnico le rinomine a metà e il rientro. Le frasi stanno in
+  `cmd/gestrip/frasi_ripresa.go`.
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
   niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono
@@ -7783,7 +7789,7 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   «rientro-in-corso» o «rientrato» (la versione di prima non rispondeva, l'aiutante ha rimesso il database
   dell'attuale e `current`; la versione di prima non parte mai con questi due); con «ritorno-in-corso»,
   «ritornato», «fallito», «riuscito», stato assente, illeggibile o di un altro id resta ferma. Con «fallito-prima» il
-  comando chiude il giornale «fallita con ritorno pulito» e dice che l'aiutante ha già riavviato GestRip (se non
+  comando chiude il giornale «fallita con ritorno pulito» e dice che l'aiutante sta riavviando GestRip (se non
   risponde, `sudo systemctl restart gestrip.service`) e che si può riprovare. Le regole dell'aggiornamento non
   cambiano. La riga negli avvisi dice il passo vero del giornale e chi parte (versione attuale o di prima).
 - **Accettato** (come per aggiorna): l'aiutante non controlla orario, backup né giornale (li controlla il comando,

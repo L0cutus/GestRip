@@ -1,0 +1,937 @@
+//go:build linux
+
+package scambio
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// La ripresa di un ritorno con il database di prima già rimesso (slice 276): 1.0.0 è la versione di prima, 1.3.0 l'altra.
+
+type quadroRitorno struct {
+	nome             string
+	torna, suPrima   bool // torna-indietro; current già sulla versione di prima
+	partita          bool // «ritorno-in-corso»: la versione di prima può aver già scritto
+	da, a, operaz    string
+	riferimento      string
+	datiNuovi, copia string // relativi alla cartella dei dati
+}
+
+func quadriRitorno() []quadroRitorno {
+	var q []quadroRitorno
+	for _, torna := range []bool{false, true} {
+		for i, nome := range []string{"current sull'altra", "mai partita", "forse partita"} {
+			x := quadroRitorno{nome: nome, torna: torna, suPrima: i > 0, partita: i == 2, da: "1.0.0", a: "1.3.0",
+				operaz: giornale.OperazioneAggiornamento, copia: CartellaCopie + "/" + idInterrotta,
+				datiNuovi: PrefissoDopo + idInterrotta + "-20261228T210000Z"}
+			if torna {
+				x.da, x.a, x.operaz, x.riferimento = "1.3.0", "1.0.0", giornale.OperazioneTornaIndietro, idDaDisfare
+				x.copia = CartellaCopie + "/" + idDaDisfare
+				x.datiNuovi = CartellaMessiDaParte + "/20261228-210000-" + idInterrotta
+			}
+			x.nome = x.operaz + ", " + nome
+			q = append(q, x)
+		}
+	}
+	return q
+}
+
+func (q quadroRitorno) scambio(p *prova) aggiorna.Scambio {
+	e := aggiorna.EsitoDatiInMovimento
+	if q.partita {
+		e = aggiorna.EsitoRitornoInCorso
+	}
+	return aggiorna.Scambio{Esito: e, Id: idInterrotta, Da: q.da, A: q.a, Riferimento: q.riferimento, Messaggio: "x",
+		DatiNuovi: filepath.Join(p.a.cartellaDati, filepath.FromSlash(q.datiNuovi))}
+}
+
+// negozio è il computer visto dalla ripresa: il servizio parte solo se serve lo permetterebbe (tabella chi-parte.json con i
+// due lucchetti tenuti; l'esito «ritornato» con il giornale interrotto, che serve chiude), e dopo ogni passo qualcuno prova
+// ad avviare da fuori tutte e due le versioni.
+type negozio struct {
+	*prova
+	t               *testing.T
+	torna           bool
+	regole          map[string]map[string][]string
+	acceso, chiuso  bool
+	sordo           bool // acceso ma non risponde
+	fermate, avvii  int
+	eventi          []string
+	spegniA         int
+	spegni          func()
+	dopoLaFermata   func()
+	sottoLucchetti  func()
+	fermaKo         func(volta int) error
+	avviaKo, altroB bool
+	registraKo      map[string]error
+}
+
+// fsyncVero: fsyncDellaCartella è una variabile sola, e una prova può fare più negozi.
+var fsyncVero = fsyncDellaCartella
+
+func nuovoNegozio(t *testing.T, p *prova, torna bool) *negozio {
+	t.Helper()
+	n := &negozio{prova: p, t: t, torna: torna, regole: chiParte(t), registraKo: map[string]error{}}
+	a := p.a
+	a.comandoAspetta = func(id string) (bool, error) { return comandoAspettaVero(a.cartellaDati, id) }
+	registra, scambia, fsync, fsyncC, fstat, stesso := a.registra, a.scambia, a.fsyncCartella, fsyncVero, a.fstat, a.stessoBinario
+	a.registra = func(f string, s aggiorna.Scambio) error {
+		n.evento("prima di " + s.Esito)
+		if err := n.registraKo[s.Esito]; err != nil {
+			return err
+		}
+		err := registra(f, s)
+		n.evento(s.Esito)
+		return err
+	}
+	a.scambia = func(r, v string) error {
+		n.evento("prima di current")
+		err := scambia(r, v)
+		n.evento("current " + v)
+		return err
+	}
+	a.fsyncCartella = func(fd int) error {
+		err := fsync(fd)
+		n.evento("fsync")
+		return err
+	}
+	t.Cleanup(func() { fsyncDellaCartella = fsyncC })
+	fsyncDellaCartella = func(d string) error {
+		err := fsyncC(d)
+		n.evento("fsync " + filepath.Base(d))
+		return err
+	}
+	a.fstat = func(fd int, st *statoFile) error {
+		if f := n.sottoLucchetti; f != nil && giornale.AggiornamentoInCorso(a.cartellaDati) {
+			n.sottoLucchetti = nil
+			f()
+		}
+		return fstat(fd, st)
+	}
+	a.stessoBinario = func(pid int, b string) error {
+		if n.altroB {
+			return errFinto
+		}
+		return stesso(pid, b)
+	}
+	a.servizio, a.salute = servizioNegozio{n}, saluteNegozio{n}
+	return n
+}
+
+func (n *negozio) evento(nome string) {
+	n.t.Helper()
+	n.eventi = append(n.eventi, nome)
+	if n.spegniA == len(n.eventi) {
+		if n.spegni != nil {
+			n.spegni()
+		}
+		panic(blackout{})
+	}
+	if n.acceso {
+		return
+	}
+	for _, v := range []string{"1.0.0", "1.3.0"} {
+		if n.parte(v) && (v != "1.0.0" || !slices.Contains(n.eventi, aggiorna.EsitoRitornoInCorso)) {
+			if u := n.ultimo(n.t); v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
+				n.t.Errorf("dopo «%s» parte da fuori la %s: %v", nome, v, n.eventi)
+			}
+		}
+	}
+}
+
+// parte dice se serve della versione v partirebbe adesso.
+func (n *negozio) parte(v string) bool {
+	c, err := aggiorna.Corrente(n.a.radice)
+	s, _, errS := aggiorna.LeggiStato(n.a.fileStato)
+	if err != nil || errS != nil || c.String() != v {
+		return false
+	}
+	e := s.UltimoScambio.Esito
+	switch giornale.Leggi(n.a.cartellaDati).Stato {
+	case giornale.Interrotta:
+		return v == "1.0.0" && e == aggiorna.EsitoRitornato
+	case giornale.InCorso:
+		operazione, ruolo := giornale.OperazioneAggiornamento, "partenza"
+		if n.torna {
+			operazione, ruolo = giornale.OperazioneTornaIndietro, "arrivo"
+		}
+		if v != "1.0.0" {
+			ruolo = map[string]string{"partenza": "arrivo", "arrivo": "partenza"}[ruolo]
+		}
+		return giornale.AggiornamentoInCorso(n.a.cartellaDati) && slices.Contains(n.regole[operazione][e], ruolo)
+	}
+	return false
+}
+
+type servizioNegozio struct{ n *negozio }
+
+func (s servizioNegozio) Ferma(context.Context) error {
+	n := s.n
+	n.fermate++
+	if n.fermaKo != nil {
+		if err := n.fermaKo(n.fermate); err != nil {
+			return err
+		}
+	}
+	n.acceso, n.sordo = false, false
+	if f := n.dopoLaFermata; f != nil {
+		n.dopoLaFermata = nil
+		f()
+	}
+	n.evento("ferma")
+	return nil
+}
+
+func (s servizioNegozio) Avvia(context.Context) error {
+	n := s.n
+	n.avvii++
+	v := n.corrente(n.t)
+	if n.parte(v) {
+		n.acceso, n.sordo = true, n.avviaKo
+		n.chiuso = giornale.Leggi(n.a.cartellaDati).Stato == giornale.Interrotta
+		scriviFile(n.t, filepath.Join(n.a.cartellaDati, NomeDatabase+"-wal"), "wal di prima")
+	}
+	n.evento("avvia")
+	return nil
+}
+
+func (s servizioNegozio) Stato(context.Context) (StatoServizio, error) {
+	if !s.n.acceso {
+		return StatoServizio{Attivo: "inactive"}, nil
+	}
+	return StatoServizio{Attivo: "active", PID: 4242}, nil
+}
+
+type saluteNegozio struct{ n *negozio }
+
+func (s saluteNegozio) Prova(context.Context) error {
+	if s.n.acceso {
+		s.n.evento("salute")
+	}
+	if !s.n.acceso || s.n.sordo {
+		return errFinto
+	}
+	return nil
+}
+
+// rimesso prepara il quadro q.
+func rimesso(t *testing.T, q quadroRitorno) *negozio {
+	t.Helper()
+	p := nuovaProva(t)
+	dati := func(x string) string { return filepath.Join(p.a.cartellaDati, filepath.FromSlash(x)) }
+	scriviFile(t, binarioDi(p.a.radice, "1.3.0"), "programma finto della versione nuova")
+	if !q.suPrima {
+		if err := aggiorna.Scambia(p.a.radice, "1.3.0"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	da := dati(q.datiNuovi)
+	if q.torna {
+		scriviFile(t, filepath.Join(da, CartellaMedia, "x"), "x")
+		da = filepath.Join(da, NomeDatabase)
+	}
+	for _, s := range []string{"", "-wal"} {
+		if err := os.Rename(dati(NomeDatabase+s), da+s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scriviFile(t, dati(NomeDatabase), contenutoDiPrima)
+	if q.partita {
+		scriviFile(t, dati(NomeDatabase+"-wal"), "wal di prima")
+		scriviFile(t, dati(NomeDatabase+"-shm"), "shm di prima")
+	}
+	if err := os.MkdirAll(dati(q.copia), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p.interrompi(t, q.operaz, q.da, q.a, idInterrotta, 2)
+	p.segnaStato(t, q.scambio(p))
+	return nuovoNegozio(t, p, q.torna)
+}
+
+// finito controlla la fine buona: versione di prima al lavoro, i suoi dati, quelli dell'altra ancora da parte.
+func (n *negozio) finito(q quadroRitorno) {
+	n.t.Helper()
+	u, voluto := n.ultimo(n.t), q.scambio(n.prova)
+	if u.Esito != aggiorna.EsitoRitornato || u.Id != idInterrotta || u.Da != q.da || u.A != q.a || u.Riferimento != q.riferimento ||
+		u.DatiNuovi != voluto.DatiNuovi {
+		n.t.Errorf("stato %+v", u)
+	}
+	if !n.acceso || !n.chiuso || n.corrente(n.t) != "1.0.0" {
+		n.t.Errorf("acceso %v, giornale chiuso %v, current %s: %v", n.acceso, n.chiuso, n.corrente(n.t), n.eventi)
+	}
+	da := u.DatiNuovi
+	if q.torna {
+		da = filepath.Join(da, NomeDatabase)
+	}
+	for f, c := range map[string]string{filepath.Join(n.a.cartellaDati, NomeDatabase): contenutoDiPrima, da: contenutoNuovo, da + "-wal": walNuovo} {
+		if b, err := os.ReadFile(f); err != nil || string(b) != c {
+			n.t.Errorf("%s: %q %v", f, b, err)
+		}
+	}
+}
+
+func (n *negozio) riprendi() (string, error) { return n.chiedi(n.t, ripresaDi(idInterrotta)) }
+
+func TestRitornoRipreso(t *testing.T) {
+	for _, q := range quadriRitorno() {
+		t.Run(q.nome, func(t *testing.T) {
+			n := rimesso(t, q)
+			if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+				t.Fatalf("%q %v", e, err)
+			}
+			n.finito(q)
+			if m := n.ultimo(t).Messaggio; !strings.HasPrefix(m, aggiorna.InizioRitornoRipreso) || strings.Contains(m, aggiorna.NotaDisco) {
+				t.Errorf("messaggio %q", m)
+			}
+			if n.fermate != 2 || n.avvii != 2 {
+				t.Errorf("fermate %d, avvii %d", n.fermate, n.avvii)
+			}
+			voluti := []string{"fsync stato", "ferma", "fsync", "fsync"}
+			if q.torna {
+				voluti = append(voluti, "fsync")
+			}
+			voluti = append(voluti, "prima di current", "current 1.0.0", "prima di ritorno-in-corso", "ritorno-in-corso", "avvia", "salute",
+				"prima di ritornato", "ritornato", "ferma", "avvia")
+			// Il primo fsync è quello della richiesta tolta.
+			if n.eventi = n.eventi[1:]; !slices.Equal(n.eventi, voluti) {
+				t.Errorf("passi %v\nvoluti %v", n.eventi, voluti)
+			}
+		})
+	}
+}
+
+// interrompiA fa la ripresa e toglie la corrente al passo k; falso se è arrivata in fondo.
+func (n *negozio) interrompiA(k int) (spento bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(blackout); !ok {
+				panic(r)
+			}
+			spento = true
+		}
+	}()
+	n.eventi, n.spegniA = nil, k
+	_, _ = n.riprendi()
+	return false
+}
+
+// riaccendiIlPC: accensione nuova; serve chiude se l'esito è già finale, se no chiede la ripresa. Dice se resta da riprendere.
+func (n *negozio) riaccendiIlPC(volta int) bool {
+	n.a.accensione = func() (string, error) { return fmt.Sprintf("accensione-%d", volta), nil }
+	n.eventi, n.spegniA, n.acceso, n.fermate, n.avvii = nil, 0, false, 0, 0
+	if n.ultimo(n.t).Esito != aggiorna.EsitoRitornato {
+		return true
+	}
+	if err := n.a.servizio.Avvia(context.Background()); err != nil {
+		n.t.Fatal(err)
+	}
+	return false
+}
+
+// La corrente manca a ogni passo della ripresa, e poi di nuovo a ogni passo della ripresa rifatta: si finisce sempre bene.
+func TestRitornoRipresoDueBlackout(t *testing.T) {
+	for _, q := range quadriRitorno() {
+		if q.suPrima && !q.partita { // ci si passa dal primo quadro, spento dopo current
+			continue
+		}
+		t.Run(q.nome, func(t *testing.T) {
+			passi := 0
+			for i := 1; ; i++ {
+				n := rimesso(t, q)
+				if !n.interrompiA(i) {
+					break
+				}
+				passi++
+				for j := 1; ; j++ {
+					n := rimesso(t, q)
+					n.interrompiA(i)
+					if !n.riaccendiIlPC(2) {
+						n.finito(q)
+						break
+					}
+					if !n.interrompiA(j) {
+						n.finito(q)
+						break
+					}
+					if n.riaccendiIlPC(3) {
+						if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+							t.Fatalf("blackout %d e %d: %q %v", i, j, e, err)
+						}
+					}
+					n.finito(q)
+					if t.Failed() {
+						t.Fatalf("blackout ai passi %d e %d", i, j)
+					}
+				}
+			}
+			if passi < 14 {
+				t.Errorf("solo %d passi", passi)
+			}
+		})
+	}
+}
+
+// Il giro normale spento a ogni passo: se il database di prima era già al suo posto la ripresa lo finisce, se no resta com'era.
+func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
+	for gi, g := range giriMovimento()[:2] {
+		ripresi := 0
+		for k := 1; ; k++ {
+			m := osserva(t, g)
+			m.senzaAltr, m.spegniA = true, k
+			m.p.interrompi(t, []string{giornale.OperazioneAggiornamento, giornale.OperazioneTornaIndietro}[gi], g.da, g.a, m.p.id, 2)
+			spento := func() (s bool) {
+				defer func() { _, s = recover().(blackout) }()
+				_, _ = m.p.a.esegui(context.Background())
+				return false
+			}()
+			if !spento {
+				break
+			}
+			m.spegniA = 0
+			u := m.p.ultimo(t)
+			transizione := u.Id == m.p.id && (u.Esito == aggiorna.EsitoDatiInMovimento || u.Esito == aggiorna.EsitoRitornoInCorso)
+			copia := m.p.id
+			if g.torna {
+				copia = idRiferimento
+			}
+			_, errCopia := os.Lstat(filepath.Join(m.p.a.cartellaDati, CartellaCopie, copia, NomeDatabase))
+			n := nuovoNegozio(t, m.p, g.torna)
+			n.a.accensione = func() (string, error) { return "accensione-2", nil }
+			prima := n.foto()
+			e, err := n.chiedi(t, ripresaDi(m.p.id))
+			if transizione && errors.Is(errCopia, os.ErrNotExist) {
+				ripresi++
+				if err != nil || e != aggiorna.EsitoRitornato || !n.acceso || n.corrente(t) != "1.0.0" {
+					t.Errorf("%s, spento al passo %d (%v): %q %v", g.nome, k, m.eventi, e, err)
+				}
+				continue
+			}
+			if u.Id == m.p.id && u.Esito == aggiorna.EsitoRitornato { // già finito: si riavvia soltanto
+				if err != nil || n.fermate != 0 || !n.acceso {
+					t.Errorf("%s, spento al passo %d: %q %v", g.nome, k, e, err)
+				}
+				continue
+			}
+			if !uguali(prima.dati, foto(t, n.a.cartellaDati)) || n.fermate != 0 {
+				t.Errorf("%s, spento al passo %d (%v): toccato", g.nome, k, m.eventi)
+			}
+			if transizione && !g.torna && (err == nil || prima.stato != n.foto().stato) {
+				t.Errorf("%s, spento al passo %d: doveva restare fermo: %q", g.nome, k, e)
+			}
+		}
+		if ripresi < 4 {
+			t.Errorf("%s: solo %d passi ripresi", g.nome, ripresi)
+		}
+	}
+}
+
+const figlioRitorno = "GESTRIP_FIGLIO_RITORNO"
+
+func TestFiglioRitorno(t *testing.T) {
+	v := os.Getenv(figlioRitorno)
+	if v == "" {
+		t.Skip("lo lancia TestRitornoRipresoUcciso")
+	}
+	var i, k int
+	if _, err := fmt.Sscan(v, &i, &k); err != nil {
+		t.Fatal(err)
+	}
+	n := rimesso(t, quadriRitorno()[i])
+	a := n.a
+	b, err := json.Marshal(luoghiFiglio{a.radice, a.cartellaDati, a.cartellaStato, a.fileStato, a.cartellaRichiesta, ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scriviFile(t, filepath.Join(os.Getenv("TMPDIR"), "luoghi.json"), string(b))
+	n.spegni = func() { _ = syscall.Kill(os.Getpid(), syscall.SIGKILL); select {} }
+	n.interrompiA(k)
+}
+
+// Lo stesso con un processo ucciso davvero (niente defer, lucchetti lasciati dal sistema).
+func TestRitornoRipresoUcciso(t *testing.T) {
+	for i, q := range quadriRitorno() {
+		if q.suPrima != q.partita { // i due «mai partita» si vedono già nelle prove sopra
+			continue
+		}
+		for k := 1; ; k++ {
+			tmp := t.TempDir()
+			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFiglioRitorno$", "-test.v")
+			cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%d %d", figlioRitorno, i, k), "TMPDIR="+tmp)
+			out, err := cmd.CombinedOutput()
+			if err == nil {
+				if k < 15 {
+					t.Errorf("%s: solo %d passi", q.nome, k-1)
+				}
+				break
+			}
+			var uscita *exec.ExitError
+			if !errors.As(err, &uscita) || uscita.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+				t.Fatalf("il figlio non è stato ucciso: %v\n%s", err, out)
+			}
+			var l luoghiFiglio
+			b, err := os.ReadFile(filepath.Join(tmp, "luoghi.json"))
+			if err := errors.Join(err, json.Unmarshal(b, &l)); err != nil {
+				t.Fatal(err)
+			}
+			p := nuovaProva(t)
+			p.a.radice, p.a.cartellaDati, p.a.cartellaStato, p.a.fileStato, p.a.cartellaRichiesta = l.Radice, l.Dati, l.CartellaStato, l.FileStato, l.Richieste
+			p.a.stessoBinario = func(_ int, b string) error {
+				if b != binarioDi(l.Radice, "1.0.0") {
+					return errFinto
+				}
+				return nil
+			}
+			n := nuovoNegozio(t, p, q.torna)
+			if n.riaccendiIlPC(2) {
+				if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+					t.Errorf("%s, ucciso al passo %d: %q %v", q.nome, k, e, err)
+				}
+			}
+			n.finito(q)
+		}
+	}
+}
+
+// guastiRitorno: ogni condizione tolta da sola. solo: "" tutti i quadri.
+func guastiRitorno() map[string]struct {
+	vale   func(q quadroRitorno) bool
+	guasta func(t *testing.T, n *negozio, q quadroRitorno)
+} {
+	type g = struct {
+		vale   func(q quadroRitorno) bool
+		guasta func(t *testing.T, n *negozio, q quadroRitorno)
+	}
+	dati := func(n *negozio, x string) string { return filepath.Join(n.a.cartellaDati, filepath.FromSlash(x)) }
+	togli := func(t *testing.T, p string) {
+		t.Helper()
+		if err := errors.Join(func() error { _, err := os.Lstat(p); return err }(), os.RemoveAll(p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := func(x string) func(*testing.T, *negozio, quadroRitorno) {
+		return func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, dati(n, x), "x") }
+	}
+	database := func(n *negozio, q quadroRitorno) string {
+		if q.torna {
+			return dati(n, q.datiNuovi+"/"+NomeDatabase)
+		}
+		return dati(n, q.datiNuovi)
+	}
+	stato := func(f func(n *negozio, s *aggiorna.Scambio)) func(*testing.T, *negozio, quadroRitorno) {
+		return func(t *testing.T, n *negozio, q quadroRitorno) {
+			s := q.scambio(n.prova)
+			f(n, &s)
+			n.segnaStato(t, s)
+		}
+	}
+	registro := func(operaz func(q quadroRitorno) string, da, a, id string, passo int) func(*testing.T, *negozio, quadroRitorno) {
+		return func(t *testing.T, n *negozio, q quadroRitorno) {
+			togli(t, dati(n, giornale.NomeGiornale))
+			if da == "" {
+				da, a = q.da, q.a
+			}
+			n.interrompi(t, operaz(q), da, a, id, passo)
+		}
+	}
+	sua := func(q quadroRitorno) string { return q.operaz }
+	tutti := func(quadroRitorno) bool { return true }
+	torna := func(q quadroRitorno) bool { return q.torna }
+	agg := func(q quadroRitorno) bool { return !q.torna }
+	mai := func(q quadroRitorno) bool { return !q.partita }
+	partita := func(q quadroRitorno) bool { return q.partita }
+	return map[string]g{
+		"giornale illeggibile":       {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, dati(n, giornale.NomeGiornale), "{") }},
+		"giornale di un altro id":    {tutti, registro(sua, "", "", idDiUnAltro, 2)},
+		"operazione sconosciuta":     {tutti, registro(func(quadroRitorno) string { return "ripristino" }, "", "", idInterrotta, 2)},
+		"giornale al passo di prima": {tutti, registro(sua, "", "", idInterrotta, 1)},
+		"giornale senza passi fatti": {tutti, registro(sua, "", "", idInterrotta, 0)},
+		"stato illeggibile":          {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, n.a.fileStato, "{") }},
+		"nessun esito":               {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, n.a.fileStato) }},
+		"esito di un altro id":       {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Id = idDiUnAltro })},
+		"un'altra partenza":          {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Da = "0.9.0" })},
+		"un altro arrivo":            {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.A = "0.9.0" })},
+		"fallito":                    {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito })},
+		"rientro in corso":           {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRientroInCorso })},
+		"riferimento che manca":      {torna, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = "" })},
+		"riferimento di troppo":      {agg, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = idDaDisfare })},
+		"dati da parte altrove": {tutti, stato(func(n *negozio, s *aggiorna.Scambio) {
+			s.DatiNuovi = filepath.Join(n.a.cartellaDati, "altrove", filepath.Base(s.DatiNuovi))
+		})},
+		"dati da parte non detti": {partita, stato(func(_ *negozio, s *aggiorna.Scambio) { s.DatiNuovi = "" })},
+		"dati da parte con un altro timbro": {agg, func(t *testing.T, n *negozio, q quadroRitorno) {
+			s := q.scambio(n.prova)
+			s.DatiNuovi = dati(n, PrefissoDopo+idInterrotta+"-ieri")
+			for _, x := range []string{"", "-wal"} {
+				if err := os.Rename(database(n, q)+x, s.DatiNuovi+x); err != nil {
+					t.Fatal(err)
+				}
+			}
+			n.segnaStato(t, s)
+		}},
+		"current sull'altra con ritorno in corso": {partita, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			if err := aggiorna.Scambia(n.a.radice, "1.3.0"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"current su una terza versione": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			scriviFile(t, binarioDi(n.a.radice, "1.2.0"), "x")
+			if err := aggiorna.Scambia(n.a.radice, "1.2.0"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"current che manca": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, filepath.Join(n.a.radice, "current")) }},
+		"versione di prima che manca": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			togli(t, filepath.Join(n.a.radice, "releases", "1.0.0"))
+		}},
+		"versione di prima che è un collegamento": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			d := filepath.Join(n.a.radice, "releases", "1.0.0")
+			if err := errors.Join(os.Rename(d, d+"x"), os.Symlink("1.0.0x", d)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"programma di prima che manca": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, binarioDi(n.a.radice, "1.0.0")) }},
+		"database che manca":           {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, dati(n, NomeDatabase)) }},
+		"database vuoto":               {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, dati(n, NomeDatabase), "") }},
+		"database che è un collegamento": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			if err := errors.Join(os.Rename(dati(n, NomeDatabase), dati(n, "x")), os.Symlink("x", dati(n, NomeDatabase))); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"database in WAL": {mai, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			scriviFile(t, dati(n, NomeDatabase), "SQLite format 3\x00\x10\x00\x02\x02")
+		}},
+		"-wal accanto":              {mai, file(NomeDatabase + "-wal")},
+		"-shm accanto":              {mai, file(NomeDatabase + "-shm")},
+		"-journal accanto":          {tutti, file(NomeDatabase + "-journal")},
+		"copia ancora al suo posto": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) { scriviFile(t, dati(n, q.copia+"/"+NomeDatabase), "x") }},
+		"cartella della copia che manca": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
+			togli(t, dati(n, q.copia))
+		}},
+		"database da parte che manca": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) { togli(t, database(n, q)) }},
+		"database da parte che è un collegamento": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
+			d := database(n, q)
+			if err := errors.Join(os.Rename(d, dati(n, "x")), os.Symlink("x", d)); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"un file in più da parte": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) { scriviFile(t, database(n, q)+"-x", "x") }},
+		"due gruppi da parte":     {tutti, file(PrefissoDopo + idInterrotta + "-20261228T220000Z")},
+		"due cartelle da parte":   {tutti, file(CartellaMessiDaParte + "/20261228-220000-" + idInterrotta + "/" + CartellaMedia + "/x")},
+		"rientro cominciato (prima-provata)": {torna, func(t *testing.T, n *negozio, q quadroRitorno) {
+			if err := os.Mkdir(dati(n, q.datiNuovi+"/"+CartellaPrimaProvata), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"media da parte che mancano": {torna, func(t *testing.T, n *negozio, q quadroRitorno) { togli(t, dati(n, q.datiNuovi+"/"+CartellaMedia)) }},
+		"lucchetto delle operazioni che manca": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			togli(t, dati(n, giornale.NomeLucchetto))
+		}},
+		"lucchetto dell'aggiornamento che manca": {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) {
+			togli(t, dati(n, giornale.NomeLucchettoAggiornamento))
+		}},
+	}
+}
+
+type fotoNegozio struct {
+	dati, radice map[string]string
+	stato        string
+}
+
+func (n *negozio) foto() fotoNegozio {
+	b, _ := os.ReadFile(n.a.fileStato)
+	return fotoNegozio{foto(n.t, n.a.cartellaDati), foto(n.t, n.a.radice), string(b)}
+}
+
+func (n *negozio) comePrima(f fotoNegozio) {
+	n.t.Helper()
+	if g := n.foto(); !uguali(f.dati, g.dati) || !uguali(f.radice, g.radice) || f.stato != g.stato {
+		n.t.Error("un rifiuto ha cambiato qualcosa")
+	}
+}
+
+// Ogni condizione tolta da sola è un rifiuto con niente toccato: prima della fermata il servizio non si tocca; se il guasto
+// arriva dopo la fermata, il servizio si riaccende una volta sola, e mai se la versione corrente non è certa.
+func TestRitornoNonRipreso(t *testing.T) {
+	for _, q := range quadriRitorno() {
+		for nome, g := range guastiRitorno() {
+			if !g.vale(q) {
+				continue
+			}
+			dopoLaFermata := strings.HasPrefix(nome, "lucchetto") // lo si scopre solo prendendolo
+			t.Run(q.nome+"/"+nome, func(t *testing.T) {
+				n := rimesso(t, q)
+				g.guasta(t, n, q)
+				prima := n.foto()
+				if e, err := n.riprendi(); err == nil || e != "" {
+					t.Fatalf("accettato: %q %v", e, err)
+				}
+				n.comePrima(prima)
+				if v := map[bool]int{true: 1}[dopoLaFermata]; n.fermate != v || n.avvii != v {
+					t.Errorf("fermate %d, avvii %d", n.fermate, n.avvii)
+				}
+			})
+			if dopoLaFermata {
+				continue
+			}
+			t.Run(q.nome+"/dopo la fermata/"+nome, func(t *testing.T) {
+				n := rimesso(t, q)
+				var prima fotoNegozio
+				n.dopoLaFermata = func() { g.guasta(t, n, q); prima = n.foto() }
+				if e, err := n.riprendi(); err == nil || e != "" {
+					t.Fatalf("accettato: %q %v", e, err)
+				}
+				n.comePrima(prima)
+				spento := nome == "current che manca" || nome == "stato illeggibile"
+				if n.fermate != 1 || (n.avvii == 0) != spento || n.avvii > 1 {
+					t.Errorf("fermate %d, avvii %d", n.fermate, n.avvii)
+				}
+			})
+		}
+	}
+}
+
+// Un guasto comparso mentre l'aiutante prende i lucchetti: lo vede l'ultimo quadro. Poi, nella stessa accensione, il segno
+// resta e un'altra ripresa non ferma e non avvia più niente.
+func TestRitornoRifiutatoSottoILucchetti(t *testing.T) {
+	for _, q := range quadriRitorno() {
+		t.Run(q.nome, func(t *testing.T) {
+			n := rimesso(t, q)
+			var prima fotoNegozio
+			n.sottoLucchetti = func() {
+				scriviFile(t, filepath.Join(n.a.cartellaDati, PrefissoDopo+idInterrotta+"-x"), "x")
+				prima = n.foto()
+			}
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 1 || n.avvii != 1 {
+				t.Fatalf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+			}
+			n.comePrima(prima)
+			if giornale.Leggi(n.a.cartellaDati).Stato != giornale.Interrotta || giornale.AggiornamentoInCorso(n.a.cartellaDati) {
+				t.Error("lucchetti ancora tenuti")
+			}
+			if già, err := GiàTentata(filepath.Join(n.a.cartellaStato, NomeRipresa), idInterrotta, "accensione-1"); err != nil || !già {
+				t.Errorf("segno: %v %v", già, err)
+			}
+			if err := os.Remove(filepath.Join(n.a.cartellaDati, PrefissoDopo+idInterrotta+"-x")); err != nil {
+				t.Fatal(err)
+			}
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 1 || n.avvii != 1 {
+				t.Errorf("seconda volta: %q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+			}
+			if n.riaccendiIlPC(2); true {
+				if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+					t.Errorf("all'accensione dopo: %q %v", e, err)
+				}
+			}
+		})
+	}
+}
+
+func TestRitornoRipresoGuasti(t *testing.T) {
+	estraneo := func(n *negozio) {
+		scriviFile(n.t, filepath.Join(n.a.cartellaDati, PrefissoDopo+idInterrotta+"-x"), "x")
+	}
+	guastaFsync := func(n *negozio, cartella string) {
+		vera := fsyncDellaCartella
+		fsyncDellaCartella = func(d string) error {
+			if d == cartella {
+				return errFinto
+			}
+			return vera(d)
+		}
+	}
+	for _, q := range quadriRitorno() {
+		// rifiutato: niente scritto. fallito: servizio fermo, dati_nuovi giusti.
+		fallito := func(t *testing.T, n *negozio, e string, err error) {
+			t.Helper()
+			u := n.ultimo(t)
+			if err == nil || e != aggiorna.EsitoFallito || u.Esito != e || u.DatiNuovi != q.scambio(n.prova).DatiNuovi || u.Riferimento != q.riferimento || n.acceso {
+				t.Errorf("%q %v, acceso %v, %+v", e, err, n.acceso, u)
+			}
+		}
+		t.Run(q.nome+"/fermata non riuscita", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.fermaKo = func(int) error { return errFinto }
+			prima := n.foto()
+			if e, err := n.riprendi(); err == nil || e != "" || n.avvii != 0 {
+				t.Errorf("%q %v, avvii %d", e, err, n.avvii)
+			}
+			n.comePrima(prima)
+		})
+		t.Run(q.nome+"/segno non scritto", func(t *testing.T) {
+			n := rimesso(t, q)
+			guastaFsync(n, n.a.cartellaStato)
+			prima := n.foto()
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate+n.avvii != 0 {
+				t.Errorf("%q %v", e, err)
+			}
+			n.comePrima(prima)
+		})
+		t.Run(q.nome+"/rifiuto con la radice non durevole", func(t *testing.T) {
+			n := rimesso(t, q)
+			guastaFsync(n, n.a.radice)
+			n.dopoLaFermata = func() { estraneo(n) }
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 1 || n.avvii != 0 {
+				t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+			}
+		})
+		t.Run(q.nome+"/rifiuto con l'esito incerto", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.dopoLaFermata = func() {
+				s := q.scambio(n.prova)
+				s.Esito, s.Messaggio = aggiorna.EsitoFallito, aggiorna.InizioCurrentIncerto+"x"
+				n.segnaStato(t, s)
+			}
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 1 || n.avvii != 0 {
+				t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+			}
+		})
+		cartelle := 2
+		if q.torna {
+			cartelle = 3
+		}
+		for i := range cartelle {
+			t.Run(fmt.Sprintf("%s/rinomine non durevoli %d", q.nome, i), func(t *testing.T) {
+				n := rimesso(t, q)
+				vera, volte := n.a.fsyncCartella, 0
+				n.a.fsyncCartella = func(fd int) error {
+					if n.fermate == 1 {
+						if volte++; volte == i+1 {
+							return errFinto
+						}
+					}
+					return vera(fd)
+				}
+				prima := n.foto()
+				if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.avvii != 1 {
+					t.Errorf("%q %v, avvii %d", e, err, n.avvii)
+				}
+				n.comePrima(prima)
+			})
+		}
+		for _, secondo := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/current non durevole, secondo fsync riuscito=%v", q.nome, secondo), func(t *testing.T) {
+				n := rimesso(t, q)
+				vera := n.a.scambia
+				n.a.scambia = func(r, v string) error { return errors.Join(vera(r, v), aggiorna.ErrScambioNonDurevole) }
+				if !secondo {
+					guastaFsync(n, n.a.radice)
+				}
+				e, err := n.riprendi()
+				if secondo {
+					if err != nil || e != aggiorna.EsitoRitornato || !strings.Contains(n.ultimo(t).Messaggio, aggiorna.NotaDisco) {
+						t.Errorf("%q %v %+v", e, err, n.ultimo(t))
+					}
+					return
+				}
+				fallito(t, n, e, err)
+				if n.avvii != 0 || !strings.HasPrefix(n.ultimo(t).Messaggio, aggiorna.InizioCurrentIncerto) {
+					t.Errorf("avvii %d, %+v", n.avvii, n.ultimo(t))
+				}
+			})
+		}
+		t.Run(q.nome+"/nota sul disco già nell'esito", func(t *testing.T) {
+			n := rimesso(t, q)
+			s := q.scambio(n.prova)
+			s.Messaggio = "x; ATTENZIONE: " + aggiorna.NotaDisco
+			n.segnaStato(t, s)
+			if e, err := n.riprendi(); err != nil || strings.Count(n.ultimo(t).Messaggio, aggiorna.NotaDisco) != 1 {
+				t.Errorf("%q %v %+v", e, err, n.ultimo(t))
+			}
+		})
+		t.Run(q.nome+"/la versione di prima non risponde", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.avviaKo = true
+			e, err := n.riprendi()
+			fallito(t, n, e, err)
+			if n.fermate != 2 || n.avvii != 1 || n.corrente(t) != "1.0.0" {
+				t.Errorf("fermate %d, avvii %d, current %s", n.fermate, n.avvii, n.corrente(t))
+			}
+		})
+		t.Run(q.nome+"/ritorno in corso non scritto", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.registraKo[aggiorna.EsitoRitornoInCorso] = errFinto
+			e, err := n.riprendi()
+			fallito(t, n, e, err)
+			if n.avvii != 0 {
+				t.Errorf("avvii %d", n.avvii)
+			}
+		})
+		t.Run(q.nome+"/ritornato non scritto", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.registraKo[aggiorna.EsitoRitornato] = errFinto
+			if e, err := n.riprendi(); err == nil || e != aggiorna.EsitoRitornoInCorso || !n.acceso || n.fermate != 1 {
+				t.Errorf("%q %v, acceso %v, fermate %d", e, err, n.acceso, n.fermate)
+			}
+		})
+		t.Run(q.nome+"/ultima fermata non riuscita", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.fermaKo = func(volta int) error { return map[int]error{2: errFinto}[volta] }
+			if e, err := n.riprendi(); err == nil || e != aggiorna.EsitoRitornato || !n.acceso || n.avvii != 1 {
+				t.Errorf("%q %v, acceso %v, avvii %d", e, err, n.acceso, n.avvii)
+			}
+		})
+	}
+}
+
+// È morto solo l'aiutante e la versione di prima sta già lavorando: niente toccato, nemmeno il segno. Un serve ancora vivo che
+// non risponde, o un altro programma sulla porta, invece non bastano: la ripresa si fa.
+func TestRitornoConLaVersioneDiPrimaAlLavoro(t *testing.T) {
+	for _, q := range quadriRitorno() {
+		if !q.suPrima {
+			continue
+		}
+		t.Run(q.nome+"/risponde", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.acceso = true
+			prima := n.foto()
+			e, err := n.riprendi()
+			if err == nil || e != "" || !strings.Contains(err.Error(), "sta già rispondendo") || n.fermate+n.avvii != 0 || !n.acceso {
+				t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+			}
+			n.comePrima(prima)
+			if _, err := os.Lstat(filepath.Join(n.a.cartellaStato, NomeRipresa)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("segno del tentativo: %v", err)
+			}
+		})
+		t.Run(q.nome+"/attivo ma non risponde", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.acceso, n.sordo = true, true
+			if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+				t.Fatalf("%q %v", e, err)
+			}
+			n.finito(q)
+		})
+		t.Run(q.nome+"/risponde un altro", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.acceso, n.altroB = true, true
+			n.dopoLaFermata = func() { n.altroB = false }
+			if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+				t.Fatalf("%q %v", e, err)
+			}
+		})
+	}
+}
+
+// La ripresa della 269 può trovare il servizio acceso e sano: è morto solo il comando. Non lo ferma.
+func TestRipresaIntattaNonFerma(t *testing.T) {
+	p := interrotta(t, false)
+	n := nuovoNegozio(t, p, false)
+	n.acceso = true
+	e, err := n.chiedi(t, Richiesta{Id: idInterrotta, Versione: "1.3.0", Sorgente: p.sorgente})
+	if err != nil || e != aggiorna.EsitoFallitoPrima || n.fermate != 0 || !n.acceso {
+		t.Errorf("%q %v, fermate %d", e, err, n.fermate)
+	}
+}

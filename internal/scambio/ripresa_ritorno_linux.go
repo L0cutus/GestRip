@@ -1,0 +1,382 @@
+//go:build linux
+
+package scambio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// La ripresa di un ritorno (automatico o torna-indietro) interrotto con il database di prima GIÀ rimesso (slice 276, D-269
+// parte B2, D-275): quadri U7, U8, T3 e T4. Non sposta nessun dato: porta current sulla versione di prima, la avvia e la
+// controlla come il giro normale. Resta fermo tutto il resto: rinomine a metà, rientro, «fallito».
+
+// diPrima è la versione a cui il giro torna: l'arrivo di un torna-indietro, la partenza di un aggiornamento.
+func (g *giro) diPrima() string {
+	if g.riferimento != "" {
+		return g.ric.Versione
+	}
+	return g.da
+}
+
+// quadroRimesso riconosce, in sola lettura, un ritorno a cui manca solo di finire. atteso è lo stato del giornale:
+// Interrotta, oppure InCorso quando i due lucchetti li tiene già l'aiutante. Devono valere tutte insieme:
+//   - il giornale parla di quell'id, di due versioni diverse, ed è all'ultimo passo;
+//   - l'esito di quell'id è «dati-in-movimento», oppure «ritorno-in-corso» con current già sulla versione di prima;
+//   - dati_nuovi è proprio il posto di quell'operazione, uno solo, con il suo database e niente di inatteso (per il
+//     torna-indietro anche media; prima-provata vorrebbe dire un rientro cominciato);
+//   - la copia non è più in scambio-prima e gestrip.db è al suo posto;
+//   - con «dati-in-movimento» la versione di prima non è mai partita: database non in WAL e niente accanto;
+//   - la versione di prima è installata.
+func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*giro, error) {
+	let := giornale.Leggi(a.cartellaDati)
+	r := let.Reg
+	if let.Stato != atteso || !aggiorna.IdValido(id) || r.Id != id {
+		return nil, fmt.Errorf("il giornale dice «%s» o parla di un'altra operazione", let.Stato)
+	}
+	torna := r.Operazione == giornale.OperazioneTornaIndietro
+	if (!torna && r.Operazione != giornale.OperazioneAggiornamento) || r.Da == "" || r.A == "" || r.Da == r.A {
+		return nil, errors.New("nel giornale non c'è un aggiornamento o un torna-indietro fra due versioni")
+	}
+	if len(r.Passi) == 0 || r.Passo != len(r.Passi) {
+		return nil, errors.New("nel giornale l'operazione non era ancora all'ultimo passo")
+	}
+	s, presente, err := a.leggiStatoConCalma()
+	if err != nil {
+		return nil, err
+	}
+	u0 := s.UltimoScambio
+	maiPartita := u0.Esito == aggiorna.EsitoDatiInMovimento
+	switch {
+	case !presente || u0.Id != id:
+		return nil, errors.New("nello stato non c'è un esito di questa operazione")
+	case !maiPartita && u0.Esito != aggiorna.EsitoRitornoInCorso:
+		return nil, fmt.Errorf("l'esito scritto è «%s»", u0.Esito)
+	case u0.Da != r.Da || u0.A != r.A:
+		return nil, fmt.Errorf("l'esito «%s» parla di altre versioni", u0.Esito)
+	case torna != (u0.Riferimento != "") || (torna && !aggiorna.IdValido(u0.Riferimento)):
+		return nil, errors.New("il riferimento dell'esito non va con l'operazione")
+	}
+	g := &giro{a: a, ric: Richiesta{Id: id, Versione: r.A}, da: r.Da, utente: u, stato: s, statoPresente: true,
+		datiNuovi: u0.DatiNuovi, riferimento: u0.Riferimento}
+	c, err := aggiorna.Corrente(a.radice)
+	if err != nil {
+		return nil, err
+	}
+	prima := g.diPrima()
+	if v := c.String(); v != prima && (!maiPartita || (v != r.Da && v != r.A)) {
+		return nil, fmt.Errorf("current è la versione %s con l'esito «%s»", v, u0.Esito)
+	}
+	if fi, err := os.Lstat(filepath.Join(a.radice, aggiorna.CartellaReleases, prima)); err != nil || !fi.IsDir() {
+		return nil, errors.Join(fmt.Errorf("la versione di prima %s non è installata", prima), err)
+	}
+	if fi, err := os.Lstat(binarioDi(a.radice, prima)); err != nil || !fi.Mode().IsRegular() {
+		return nil, errors.Join(fmt.Errorf("manca il programma della versione di prima %s", prima), err)
+	}
+
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	if err := a.databaseAlSuoPosto(dfd, maiPartita, u); err != nil {
+		return nil, err
+	}
+	copia := id
+	if torna {
+		copia = u0.Riferimento
+	}
+	cfd, err := a.apriCopia(dfd, copia, u)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = unix.Close(cfd) }() // solo lettura
+	if nomi, err := nomiDi(cfd); err != nil || len(nomi) != 0 {
+		return nil, errors.Join(fmt.Errorf("in %s/%s ci sono ancora dei file: %v", CartellaCopie, copia, nomi), err)
+	}
+	return g, a.soloIDatiNuovi(dfd, id, u0.DatiNuovi, torna, u)
+}
+
+// databaseAlSuoPosto: gestrip.db c'è. Se la versione di prima non è mai partita non è in WAL e non ha niente accanto; dopo
+// può avere -wal e -shm.
+func (a *ambiente) databaseAlSuoPosto(dfd int, maiPartita bool, u Utente) error {
+	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
+	if err != nil {
+		return err
+	}
+	if !db.presente || db.dimensione == 0 {
+		return errors.New("il database non è al suo posto o è vuoto")
+	}
+	for _, s := range accanto {
+		v, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
+		if err != nil {
+			return err
+		}
+		if v.presente && (maiPartita || s == "-journal") {
+			return fmt.Errorf("accanto al database c'è un %s", s)
+		}
+	}
+	if !maiPartita {
+		return nil
+	}
+	if err := a.copiaNonInWAL(dfd, db); err != nil {
+		return fmt.Errorf("il database al suo posto non è la copia di prima mai aperta: %w", err)
+	}
+	return nil
+}
+
+// soloIDatiNuovi: posto è dove quell'operazione mette i dati da parte, con dentro il database, e non c'è altro di suo.
+func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, u Utente) error {
+	nome := filepath.Base(posto)
+	nomi, err := nomiDi(dfd)
+	if err != nil {
+		return err
+	}
+	suoi := slices.DeleteFunc(nomi, func(n string) bool { return !strings.HasPrefix(n, PrefissoDopo+id) })
+	pfd, err := a.apriMessiDaParte(dfd, u)
+	var cartelle []string
+	if err == nil {
+		defer func() { _ = unix.Close(pfd) }() // solo lettura
+		cartelle, err = nomiDi(pfd)
+	} else if errors.Is(err, unix.ENOENT) {
+		err = nil
+	}
+	if err != nil {
+		return err
+	}
+	cartelle = slices.DeleteFunc(cartelle, func(n string) bool { return !strings.HasSuffix(n, "-"+id) })
+
+	if !torna {
+		timbro, ok := strings.CutPrefix(nome, PrefissoDopo+id+"-")
+		if _, err := time.Parse(FormatoTimbroDopo, timbro); !ok || err != nil || posto != filepath.Join(a.cartellaDati, nome) {
+			return fmt.Errorf("lo stato mette i dati da parte in %s, che non è il posto di questa operazione", posto)
+		}
+		if len(cartelle) != 0 {
+			return fmt.Errorf("in %s c'è %v, che un aggiornamento non crea", CartellaMessiDaParte, cartelle)
+		}
+		return a.gruppoDaParte(dfd, nome, suoi, u)
+	}
+	if err := a.cartellaDelMovimento(dfd, id, posto, u); err != nil {
+		return err
+	}
+	if len(suoi) != 0 || !slices.Equal(cartelle, []string{nome}) {
+		return fmt.Errorf("ci sono altri dati messi da parte da questa operazione: %v %v", suoi, cartelle)
+	}
+	fd, err := a.apriCartellaDellUtente(pfd, nome, u)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(fd) }() // solo lettura
+	dentro, err := nomiDi(fd)
+	if err != nil {
+		return err
+	}
+	dentro = slices.DeleteFunc(dentro, func(n string) bool { return n == CartellaMedia })
+	return a.gruppoDaParte(fd, NomeDatabase, dentro, u)
+}
+
+// gruppoDaParte: nomi è il database base con, al più, i suoi vicini, tutti file dell'utente del servizio.
+func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, u Utente) error {
+	if !slices.Contains(nomi, base) {
+		return errors.New("fra i dati messi da parte non c'è il database")
+	}
+	for _, n := range nomi {
+		if s := strings.TrimPrefix(n, base); s != "" && !slices.Contains(accanto, s) {
+			return fmt.Errorf("fra i dati messi da parte c'è un file inatteso: %s", n)
+		}
+		if _, err := a.fileDellUtente(dfd, n, u, 0o022); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// giàAlLavoro: la versione di prima di g risponde già, ed è proprio lei. Succede se è morto solo l'aiutante e la ripresa la
+// chiede qualcuno che non è il servizio (un serve lanciato a mano). «Attivo» da solo non basta: il serve che ha appena
+// scritto la richiesta può essere ancora vivo per un istante, con lo stesso binario. Una sola domanda; nessuna risposta è un no.
+func (a *ambiente) giàAlLavoro(ctx context.Context, g *giro) (bool, error) {
+	if c, err := aggiorna.Corrente(a.radice); err != nil || c.String() != g.diPrima() {
+		return false, err
+	}
+	if a.salute.Prova(ctx) != nil {
+		return false, nil
+	}
+	st, err := a.servizio.Stato(ctx)
+	if err != nil {
+		return false, fmt.Errorf("qualcuno risponde, e non si sa se è il servizio: %w", err)
+	}
+	return st.Attivo == "active" && st.PID > 0 && a.stessoBinario(st.PID, binarioDi(a.radice, g.diPrima())) == nil, nil
+}
+
+// prendiConCalma riprova un lucchetto occupato: può essere serve che lo prova per un istante.
+func prendiConCalma[L any](ctx context.Context, prendi func(string) (L, error), dati string) (L, error) {
+	l, err := prendi(dati)
+	for i := 0; i < 3 && errors.Is(err, giornale.ErrOccupato); i++ {
+		clock.Aspetta(ctx, 200*time.Millisecond)
+		l, err = prendi(dati)
+	}
+	return l, err
+}
+
+// finisciIlRitorno finisce il ritorno interrotto id, già riconosciuto da quadroRimesso (g). Ordine: segno del tentativo,
+// fermata, quadro, i due lucchetti, quadro, database e current durevoli, «ritorno-in-corso», avvio e controllo, «ritornato»,
+// lucchetti lasciati e riavvio, perché il giornale lo chiude serve quando parte. Fino al cambio di current ogni dubbio è un
+// rifiuto con niente toccato; da lì in poi è «fallito» con il servizio fermo.
+func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (string, error) {
+	fermo := context.WithoutCancel(ctx)
+	u := g.utente
+	rifiuto := func(err error) error {
+		return fmt.Errorf("ritorno %s interrotto, non lo finisco da solo: %w. Dati, current e stato non toccati", id, err)
+	}
+	lavora, err := a.giàAlLavoro(ctx, g)
+	if err != nil {
+		return "", rifiuto(err)
+	}
+	if lavora {
+		return "", rifiuto(fmt.Errorf("la versione di prima %s sta già rispondendo e non la fermo; il giornale resta «interrotta» "+
+			"finché il servizio non si riavvia o il tecnico non lo risolve", g.diPrima()))
+	}
+	if err := a.segnaTentativo(id); err != nil {
+		return "", rifiuto(err)
+	}
+	if err := a.servizio.Ferma(fermo); err != nil {
+		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
+	}
+	g, lascia, err := a.quadroSottoILucchetti(ctx, id, u)
+	defer func() { _ = lascia() }() // già lasciati prima di ogni riavvio del servizio; qui solo per gli errori
+	if err == nil {
+		// I nomi già spostati, prima di toccare current: se è morto solo l'aiutante possono non essere ancora sul disco.
+		err = a.rinomineDurevoli(g)
+	}
+	if err != nil {
+		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo)))
+	}
+
+	prima := g.diPrima()
+	dati := "; i dati della versione " + g.dopo() + " sono in " + g.datiNuovi
+	c := a.scambiaDopoIlDatabase(prima)
+	if c.err != nil {
+		return g.fallito(c.err, c.inizio+"ritorno interrotto e ripreso; database di prima al suo posto ma "+c.guasto+dati)
+	}
+	if !strings.Contains(c.nota, aggiorna.NotaDisco) && strings.Contains(g.stato.UltimoScambio.Messaggio, aggiorna.NotaDisco) {
+		c.nota += "; ATTENZIONE: " + aggiorna.NotaDisco // la sapeva solo l'esito che sto per coprire
+	}
+	dati += c.nota
+	errA := g.registra(aggiorna.EsitoRitornoInCorso, "ritorno interrotto e ripreso: database di prima al suo posto e current sulla "+
+		"versione "+prima+", che si avvia e si controlla adesso"+dati)
+	if errA == nil {
+		errA = a.servizio.Avvia(fermo)
+	}
+	if errA == nil {
+		_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
+	}
+	if errA != nil {
+		come := "servizio fermato"
+		if errF := a.servizio.Ferma(fermo); errF != nil {
+			errA, come = errors.Join(errA, errF), "fermata del servizio non riuscita (servizio da controllare)"
+		}
+		return g.fallito(errA, "ritorno interrotto e ripreso, ma la versione di prima "+prima+" non è partita: "+come+dati)
+	}
+	if err := g.registra(aggiorna.EsitoRitornato, aggiorna.InizioRitornoRipreso+"versione "+prima+" con il database di prima (tutti i "+
+		"login annullati)"+dati); err != nil {
+		// Risponde: la lascio al lavoro. Alla prossima accensione si riprende da «ritorno-in-corso».
+		return aggiorna.EsitoRitornoInCorso, err
+	}
+	err = errors.Join(lascia(), a.servizio.Ferma(fermo))
+	if err == nil {
+		err = a.servizio.Avvia(fermo)
+	}
+	if err != nil {
+		err = fmt.Errorf("ritorno finito, ma il riavvio che fa chiudere il giornale non è riuscito: %w", err)
+	}
+	return aggiorna.EsitoRitornato, err
+}
+
+// dopo è l'altra versione, quella dei dati messi da parte.
+func (g *giro) dopo() string {
+	if g.riferimento != "" {
+		return g.da
+	}
+	return g.ric.Versione
+}
+
+// quadroSottoILucchetti, a servizio fermo: quadro, i due lucchetti (prima le operazioni, come gestrip aggiorna), di nuovo il
+// quadro. lascia non è mai nil; lascia i lucchetti in ordine inverso, e una seconda volta non fa niente.
+func (a *ambiente) quadroSottoILucchetti(ctx context.Context, id string, u Utente) (g *giro, lascia func() error, err error) {
+	var lo *giornale.Lucchetto
+	var la *giornale.LucchettoAggiornamento
+	lascia = func() error { return errors.Join(la.Rilascia(), lo.Rilascia()) }
+	if _, err = a.quadroRimesso(id, u, giornale.Interrotta); err != nil {
+		return nil, lascia, err
+	}
+	if lo, err = prendiConCalma(ctx, giornale.TieniOperazioni, a.cartellaDati); err != nil {
+		return nil, lascia, err
+	}
+	if la, err = prendiConCalma(ctx, giornale.TieniAggiornamento, a.cartellaDati); err != nil {
+		return nil, lascia, err
+	}
+	g, err = a.quadroRimesso(id, u, giornale.InCorso)
+	return g, lascia, err
+}
+
+// rinomineDurevoli fa l'fsync delle cartelle fra cui il ritorno ha spostato il database.
+func (a *ambiente) rinomineDurevoli(g *giro) error {
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, g.utente)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(dfd) }()
+	copia := g.ric.Id
+	if g.riferimento != "" {
+		copia = g.riferimento
+		fd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, g.datiNuovi, g.utente)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = unix.Close(fd) }()
+		if err := a.fsyncCartella(fd); err != nil {
+			return fmt.Errorf("dati messi da parte non sicuri sul disco: %w", err)
+		}
+	}
+	cfd, err := a.apriCopia(dfd, copia, g.utente)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(cfd) }()
+	if err := errors.Join(a.fsyncCartella(dfd), a.fsyncCartella(cfd)); err != nil {
+		return fmt.Errorf("database di prima non sicuro sul disco: %w", err)
+	}
+	return nil
+}
+
+// riaccendi, dopo un rifiuto a servizio già fermato e con niente toccato: serve rifiuta da sé e systemd lo riprova ogni 30
+// secondi, così una risoluzione a mano lo fa ripartire. Mai se non è certo quale versione è current: resta spento.
+func (a *ambiente) riaccendi(ctx context.Context) error {
+	_, err := aggiorna.Corrente(a.radice)
+	s, _, errS := a.leggiStatoConCalma()
+	if err = errors.Join(err, errS); err == nil && strings.HasPrefix(s.UltimoScambio.Messaggio, aggiorna.InizioCurrentIncerto) {
+		err = errors.New("l'ultimo esito dice che la versione corrente è incerta")
+	}
+	if err == nil {
+		err = fsyncDellaCartella(a.radice)
+	}
+	if err != nil {
+		return fmt.Errorf("servizio lasciato fermo, la versione corrente non è sicura: %w", err)
+	}
+	if err := a.servizio.Avvia(ctx); err != nil {
+		return fmt.Errorf("servizio fermato e non riavviato: %w", err)
+	}
+	return nil
+}

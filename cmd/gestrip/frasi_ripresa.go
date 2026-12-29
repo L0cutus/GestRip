@@ -1,0 +1,38 @@
+package main
+
+import (
+	"strings"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// BOZZA, da approvare (D-275): le frasi per il titolare di un ritorno finito dalla ripresa (slice 276).
+
+// ritornoFinito è in tutte e due le frasi del ritorno: la pagina «Aggiornamenti» le riconosce da qui.
+const ritornoFinito = "è finito: GestRip è alla versione "
+
+const datiAParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 " +
+	"giorni: se ti serve, chiama chi ti aiuta con GestRip. Tutti devono rifare l'accesso."
+
+const fraseDisco = " Il disco di questo computer ha sbagliato una scrittura. GestRip funziona, ma fai controllare il disco da chi " +
+	"ti aiuta con GestRip."
+
+// fraseDiChiusura è il testo che serve scrive nel giornale quando chiude da solo l'operazione r con l'esito sc.
+func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura) string {
+	testo := inizioRichiusa + ch.testo
+	if sc.Esito == aggiorna.EsitoRitornato && strings.HasPrefix(sc.Messaggio, aggiorna.InizioRitornoRipreso) {
+		if r.Operazione == operazioneTornaIndietro {
+			testo = "Il ritorno alla versione di prima si era interrotto, di solito perché è mancata la corrente. Adesso " +
+				ritornoFinito + r.A + ", con i dati di prima dell'ultimo aggiornamento." + datiAParte
+		} else {
+			testo = "La versione nuova " + r.A + " non è partita bene, e mentre GestRip tornava alla " + r.Da + " si è interrotto " +
+				"tutto, di solito perché è mancata la corrente. Adesso il ritorno " + ritornoFinito + r.Da + ", con i dati di prima " +
+				"dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) + "." + datiAParte
+		}
+	}
+	if strings.Contains(sc.Messaggio, aggiorna.NotaDisco) {
+		testo += fraseDisco
+	}
+	return testo
+}

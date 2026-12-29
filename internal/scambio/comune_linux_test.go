@@ -248,6 +248,7 @@ func nuovaProva(t *testing.T) *prova {
 			t.Fatal(err)
 		}
 	}
+	scriviFile(t, binarioDi(radice, "1.0.0"), "programma finto della versione di prima")
 	// La cartella dei dati dell'utente del servizio, con il database della versione di prima e il suo -wal.
 	dati := filepath.Join(base, "dati")
 	if err := os.Mkdir(dati, 0o700); err != nil {

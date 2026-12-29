@@ -96,7 +96,7 @@ func TestRipresaServeChiude(t *testing.T) {
 	for _, c := range []struct {
 		operazione, arrivo, esito, current string
 		voluto                             giornale.Stato
-		testo                              string
+		testo                              string // vuoto: non si chiude; «chiede»: un ritorno forse da finire (slice 276)
 	}{
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRiuscito, "1.5.0", giornale.Riuscita, "già finito bene"},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRiuscito, "1.4.0", giornale.Interrotta, ""},
@@ -104,13 +104,16 @@ func TestRipresaServeChiude(t *testing.T) {
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornato, "1.5.0", giornale.Interrotta, ""},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoFallitoPrima, "1.4.0", giornale.FallitaConRitorno, "non sono stati toccati"},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoFallitoPrima, "1.5.0", giornale.Interrotta, ""},
-		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, "chiede"},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRitornoInCorso, "1.5.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRientroInCorso, "1.3.0", giornale.Interrotta, ""},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRientrato, "1.4.0", giornale.Interrotta, ""},
-		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, ""},
-		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.5.0", giornale.Interrotta, ""},
-		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.3.0", giornale.Interrotta, ""},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, "chiede"},
+		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.5.0", giornale.Interrotta, "chiede"},
+		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.3.0", giornale.Interrotta, "chiede"},
+		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, "chiede"},
+		{torna, "1.3.0", aggiorna.EsitoRitornoInCorso, "1.3.0", giornale.Interrotta, "chiede"},
+		{torna, "1.3.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.3.0", giornale.Riuscita, "già finito bene"},
 		{torna, "1.3.0", aggiorna.EsitoRitornato, "1.4.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoRientrato, "1.4.0", giornale.FallitaConRitorno, "serve il tecnico"},
@@ -131,14 +134,14 @@ func TestRipresaServeChiude(t *testing.T) {
 			p.esito(t, sc)
 			avvisi := p.avvia(c.current)
 			let := giornale.Leggi(p.dati)
-			if let.Stato != c.voluto || p.richiesta(t) != nil {
+			if let.Stato != c.voluto || (p.richiesta(t) != nil) != (c.testo == "chiede") {
 				t.Fatalf("giornale %v, richiesta %v\n%s", let.Stato, p.richiesta(t), avvisi)
 			}
 			err := controllaGiornaleCon(p.db, &bytes.Buffer{}, c.current, p.stato)
 			if (err == nil) != (c.voluto != giornale.Interrotta) {
 				t.Errorf("serve parte: %v", err)
 			}
-			if c.testo == "" {
+			if c.testo == "" || c.testo == "chiede" {
 				return
 			}
 			if u := ultimaDelGiornale(p.dati); !strings.Contains(u.Esito, inizioRichiusa) || !strings.Contains(u.Esito, c.testo) {
@@ -170,8 +173,8 @@ func TestRipresaServeChiede(t *testing.T) {
 		{"stato di un'altra operazione", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresaAlt, "")), true},
 		{"fallito pulito", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "")), true},
 		{"fallito con dati da parte", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "/x/y")), false},
-		{"ritorno in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), false},
-		{"dati in movimento", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoDatiInMovimento, idRipresa, "/x/y")), false},
+		{"ritorno in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), true},
+		{"dati in movimento", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoDatiInMovimento, idRipresa, "/x/y")), true},
 		{"current sulla nuova", "1.5.0", "1.5.0", nil, false},
 		{"programma che non è current", "1.4.0", "1.5.0", nil, false},
 	} {
@@ -195,8 +198,8 @@ func TestRipresaServeChiede(t *testing.T) {
 	}
 }
 
-// Un torna-indietro fermato con «dati-in-movimento» (slice 274) può non aver ancora spostato niente: lo guarda l'aiutante. Per
-// l'aggiornamento no (tabella sopra).
+// Un torna-indietro fermato con «dati-in-movimento» (slice 274) può non aver ancora spostato niente, o aver già rimesso il
+// database di prima (slice 276): lo guarda l'aiutante.
 func TestRipresaServeChiedeConDatiInMovimento(t *testing.T) {
 	p := nuovaRipresa(t, operazioneTornaIndietro, "1.3.0", "1.4.0")
 	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idRipresa, Da: "1.4.0", A: "1.3.0", DatiNuovi: "/x/y",
@@ -530,6 +533,43 @@ func TestDemoNonRiprende(t *testing.T) {
 			toccato := giornale.Leggi(p.dati).Stato != giornale.Interrotta || p.richiesta(t) != nil
 			if toccato == demo {
 				t.Errorf("demo %v, esito %v: giornale o richiesta toccati = %v", demo, conEsito, toccato)
+			}
+		}
+	}
+}
+
+// Le frasi di un ritorno finito dalla ripresa (slice 276, BOZZE D-275), nella pagina «Aggiornamenti».
+func TestRipresaFrasiDelRitorno(t *testing.T) {
+	const aParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 giorni: " +
+		"se ti serve, chiama chi ti aiuta con GestRip. Tutti devono rifare l'accesso."
+	const disco = " Il disco di questo computer ha sbagliato una scrittura. GestRip funziona, ma fai controllare il disco da chi ti aiuta con GestRip."
+	for _, c := range []struct {
+		operazione, arrivo, current, messaggio, voluta string
+	}{
+		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioRitornoRipreso + "x", "La versione nuova 1.5.0 non è partita bene, e mentre " +
+			"GestRip tornava alla 1.4.0 si è interrotto tutto, di solito perché è mancata la corrente. Adesso il ritorno è finito: GestRip è alla " +
+			"versione 1.4.0, con i dati di prima dell'aggiornamento iniziato il 28/12/2026 alle 23:00." + aParte},
+		{operazioneTornaIndietro, "1.3.0", "1.3.0", aggiorna.InizioRitornoRipreso + "x", "Il ritorno alla versione di prima si era interrotto, " +
+			"di solito perché è mancata la corrente. Adesso è finito: GestRip è alla versione 1.3.0, con i dati di prima dell'ultimo " +
+			"aggiornamento." + aParte},
+		// Già finito prima dell'interruzione: la frase di sempre, con la nota sul disco se c'è.
+		{operazioneTornaIndietro, "1.3.0", "1.3.0", "x", inizioRichiusa + "Il ritorno però era già finito bene: GestRip è alla versione 1.3.0."},
+	} {
+		for _, nota := range []bool{false, true} {
+			p := nuovaRipresa(t, c.operazione, c.arrivo, c.current)
+			sc := aggiorna.Scambio{Esito: aggiorna.EsitoRitornato, Id: idRipresa, Da: "1.4.0", A: c.arrivo, Messaggio: c.messaggio, DatiNuovi: "/x/y"}
+			if c.operazione == operazioneTornaIndietro {
+				sc.Riferimento = idRipresaAlt
+			}
+			voluta := c.voluta
+			if nota {
+				sc.Messaggio += "; ATTENZIONE: " + aggiorna.NotaDisco
+				voluta += disco
+			}
+			p.esito(t, sc)
+			avvisi := p.avvia(c.current)
+			if u := ultimaDelGiornale(p.dati); !strings.HasSuffix(u.Esito, ". "+voluta) || !strings.Contains(avvisi, voluta) {
+				t.Errorf("%s: pagina %q\nvoluta %q\n%s", c.operazione, u.Esito, voluta, avvisi)
 			}
 		}
 	}

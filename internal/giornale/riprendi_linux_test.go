@@ -75,3 +75,33 @@ func TestProvaDelLucchettoCondivisa(t *testing.T) {
 		t.Error("una prova scambiata per un'operazione in corso")
 	}
 }
+
+// TieniOperazioni non crea il file e vale come Prendi: lo stesso lucchetto.
+func TestTieniOperazioni(t *testing.T) {
+	dati := t.TempDir()
+	if _, err := TieniOperazioni(dati); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("senza file: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(dati, NomeLucchetto)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("il file è stato creato: %v", err)
+	}
+	l, err := Prendi(dati)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TieniOperazioni(dati); !errors.Is(err, ErrOccupato) {
+		t.Errorf("tenuto: %v", err)
+	}
+	if err := l.Rilascia(); err != nil {
+		t.Fatal(err)
+	}
+	if l, err = TieniOperazioni(dati); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prendi(dati); !errors.Is(err, ErrOccupato) || !lucchettoTenuto(dati) {
+		t.Errorf("non risulta tenuto: %v", err)
+	}
+	if err := l.Rilascia(); err != nil || lucchettoTenuto(dati) {
+		t.Errorf("non lasciato: %v", err)
+	}
+}

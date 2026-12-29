@@ -499,8 +499,9 @@ func TestMovimentoDatiIncerti(t *testing.T) {
 	}
 }
 
-// Manca la corrente a ogni passo dei tre giri. Con il giornale interrotto nessuno parte; la ripresa chiude solo i quadri in cui
-// il database non è stato toccato, e «dati-in-movimento» lo accetta solo nel torna-indietro, prima della prima rinomina.
+// Manca la corrente a ogni passo dei tre giri. Con il giornale interrotto nessuno parte; la ripresa chiude i quadri in
+// cui il database non è stato toccato («dati-in-movimento» solo nel torna-indietro, prima della prima rinomina) e finisce quelli in
+// cui il database di prima è già al suo posto (slice 276). Le rinomine a metà e il rientro restano fermi.
 func TestMovimentoBlackoutOvunque(t *testing.T) {
 	for _, g := range giriMovimento() {
 		t.Run(g.nome, func(t *testing.T) {
@@ -536,15 +537,24 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 				rinominato := slices.Contains(m.eventi, "rinomina")
 				finale := suo && slices.Contains([]string{aggiorna.EsitoRitornato, aggiorna.EsitoRientrato}, u.Esito)
 				intatto := !rinominato && !finale && m.p.corrente(t) == g.da
+				copia := m.p.id
+				if g.torna {
+					copia = idRiferimento
+				}
+				_, errCopia := os.Lstat(filepath.Join(m.p.a.cartellaDati, CartellaCopie, copia, NomeDatabase))
+				// movimenti a 2 e lo stato già scritto: il rientro è cominciato.
+				rimesso := suo && !finale && rinominato && errors.Is(errCopia, os.ErrNotExist) &&
+					(m.movimenti < 2 || u.Esito == aggiorna.EsitoRitornoInCorso)
 				primaDati := foto(t, m.p.a.cartellaDati)
 				primaStato, _ := os.ReadFile(m.p.a.fileStato) // può non esserci ancora
 				// Alla nuova accensione il comando non c'è più.
 				m.spegniA = 0
 				m.p.a.comandoAspetta = func(id string) (bool, error) { return comandoAspettaVero(m.p.a.cartellaDati, id) }
 				m.p.a.accensione = func() (string, error) { return "accensione-2", nil }
+				m.p.erroriUnaVolta["salute"] = errFinto // il servizio finto risponde sempre, ma al PC riacceso è fermo
 				esito, err := m.p.chiedi(t, ripresaDi(m.p.id))
 				dopoStato, _ := os.ReadFile(m.p.a.fileStato)
-				if !uguali(primaDati, foto(t, m.p.a.cartellaDati)) {
+				if (!rimesso || g.nome != "rientro") && !uguali(primaDati, foto(t, m.p.a.cartellaDati)) {
 					t.Errorf("%s: la ripresa ha cambiato i dati", passo)
 				}
 				switch {
@@ -558,6 +568,15 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 					}
 					if u.Esito == aggiorna.EsitoDatiInMovimento && m.nelMovimento() {
 						ripresiInMovimento++
+					}
+				case rimesso:
+					voluto := aggiorna.EsitoRitornato
+					if g.nome == "rientro" { // lì la versione di prima non risponde: nessun rientro da solo, serve il tecnico
+						voluto = aggiorna.EsitoFallito
+					}
+					if v := m.p.ultimo(t); esito != voluto || (err == nil) != (g.nome != "rientro") || v.Esito != esito || v.DatiNuovi != u.DatiNuovi ||
+						m.p.corrente(t) != "1.0.0" {
+						t.Errorf("%s: doveva finire il ritorno: %q %v %+v", passo, esito, err, v)
 					}
 				default:
 					fermi++

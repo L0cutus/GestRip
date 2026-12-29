@@ -237,7 +237,7 @@ func TestTornaIndietroEsiti(t *testing.T) {
 			if controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato) == nil {
 				t.Error("la versione di prima parte con fallito-prima")
 			}
-		}, 1, giornale.FallitaConRitorno, "ha già riavviato", true},
+		}, 1, giornale.FallitaConRitorno, "lo sta riavviando", true},
 		{"la vecchia non risponde", func(t *testing.T, p *provaAggiorna) {
 			p.leggiRichiestaTorna(t)
 			p.scambia(t, "1.4.0")

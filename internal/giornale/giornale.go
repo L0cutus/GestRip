@@ -353,6 +353,15 @@ func Prendi(dati string) (*Lucchetto, error) {
 	return &Lucchetto{dati: assoluta, f: f}, nil
 }
 
+// TieniOperazioni è Prendi senza mai creare il file, per l'aiutante (slice 276), come TieniAggiornamento.
+func TieniOperazioni(dati string) (*Lucchetto, error) {
+	f, err := bloccaFileEsistente(filepath.Join(dati, NomeLucchetto))
+	if err != nil {
+		return nil, err
+	}
+	return &Lucchetto{dati: dati, f: f}, nil
+}
+
 // preso dice se il lucchetto è ancora tenuto.
 func (l *Lucchetto) preso() bool { return l != nil && l.f != nil }
 

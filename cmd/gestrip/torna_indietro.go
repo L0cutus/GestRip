@@ -301,7 +301,7 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 	riavvia := "Se GestRip non risponde, riavvialo (sudo systemctl restart " + scambio.NomeServizio + ")"
 	if sc.Esito == aggiorna.EsitoFallitoPrima {
 		// L'aiutante ha riavviato lui la versione attuale, che passa l'eccezione del giornale con «fallito-prima».
-		riavvia = "L'aiutante l'ha già riavviato: se GestRip non risponde, riavvialo (sudo systemctl restart " +
+		riavvia = "L'aiutante lo sta riavviando: se GestRip non risponde, riavvialo (sudo systemctl restart " +
 			scambio.NomeServizio + ")"
 	}
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("torna-indietro non fatto, GestRip è rimasto alla "+

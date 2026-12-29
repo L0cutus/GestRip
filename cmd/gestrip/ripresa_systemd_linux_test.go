@@ -247,7 +247,51 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if s := mostra(t, "gestrip.service", "InvocationID"); s != giro || mostra(t, "gestrip.service", "ActiveState") != "active" {
 		t.Errorf("riavviata da sola: %q, poi %q", giro, s)
 	}
-	must(t, op.Fine(giornale.EsitoFallitaConRitorno, "prova"))
+	must(t, errors.Join(op.Fine(giornale.EsitoFallitaConRitorno, "prova"), la.Rilascia(), l.Rilascia()))
+
+	// 4. Un ritorno interrotto con il database di prima già rimesso e current ancora sulla nuova (slice 276): la nuova chiede,
+	// l'aiutante la ferma, porta current sulla versione di prima, la controlla e la riavvia; lei chiude il giornale.
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	id = strings.Repeat("d", 32)
+	must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
+	posto := percorso + ".dopo-" + id + "-20261229T210000Z"
+	for _, s := range []string{"", "-wal", "-shm"} {
+		if err := os.Rename(percorso+s, posto+s); err != nil && (s == "" || !errors.Is(err, fs.ErrNotExist)) {
+			t.Fatal(err)
+		}
+	}
+	must(t, os.Rename(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase), percorso))
+	messo, err := os.Stat(posto)
+	must(t, err)
+	l, err = giornale.Prendi(scambio.CartellaDati)
+	must(t, err)
+	op, err = giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
+	must(t, err)
+	must(t, errors.Join(op.Passo(2), l.Rilascia()))
+	corrente("1.5.0")
+	esito(aggiorna.EsitoDatiInMovimento)
+	partenza = time.Now()
+	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	aspetta("il ritorno non è finito", 2*time.Minute, func() bool {
+		return giornale.Leggi(scambio.CartellaDati).Stato == giornale.FallitaConRitorno
+	})
+	aspetta("/healthz non risponde dopo il ritorno", time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+	t.Logf("ritorno finito da solo in %.1f s", time.Since(partenza).Seconds())
+	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.4.0" {
+		t.Errorf("current %v %v", c, err)
+	}
+	if r := giornale.Leggi(scambio.CartellaDati).Reg; !strings.Contains(r.Errore, ritornoFinito+"1.4.0") {
+		t.Errorf("giornale: %q", r.Errore)
+	}
+	if s, _, err := aggiorna.LeggiStato(scambio.FileStato); err != nil || s.UltimoScambio.Esito != aggiorna.EsitoRitornato {
+		t.Errorf("stato %+v %v", s.UltimoScambio, err)
+	}
+	if ora, err := os.Stat(posto); err != nil || !os.SameFile(messo, ora) || !ora.ModTime().Equal(messo.ModTime()) {
+		t.Errorf("i dati messi da parte sono cambiati: %v", err)
+	}
 }
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.
