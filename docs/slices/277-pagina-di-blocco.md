@@ -1,7 +1,8 @@
 # 277 — Pagina di blocco nel browser quando GestRip è fermo
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-274, D-276, D-277 (frasi, C-137), C-134. **Rischio:** medio.
-- **Modello:** Opus. **Revisione:** DA SCRIVERE.
+- **Modello:** Opus. **Revisione:** Codex, due giri in sola lettura: al primo «non si unisce» (2 alte, 2 medie, 2 basse), al secondo «si unisce» con 2 basse sulle prove, corrette.
+  La media su `posa.sh` è la voce 78. Coordinatore: DA SCRIVERE.
 
 ## Cosa cambia
 - **Con il giornale «interrotta», «fallita senza ritorno» o illeggibile** `serve` scrive il messaggio nel registro come prima e, invece di uscire, tiene aperte le due facce con

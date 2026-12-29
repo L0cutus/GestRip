@@ -348,6 +348,36 @@ func TestPaginaDiBloccoRiprovaOgniTanto(t *testing.T) {
 	}
 }
 
+// L'attesa vera fra due sguardi è ogniQuantoIlBlocco.
+func TestPaginaDiBloccoAttesaVera(t *testing.T) {
+	vera := aspettaPer
+	t.Cleanup(func() { aspettaPer = vera })
+	durate := make(chan time.Duration, 1)
+	aspettaPer = func(ctx context.Context, d time.Duration) bool { durate <- d; <-ctx.Done(); return false }
+	dati := t.TempDir()
+	mettiGiornale(t, dati, interrottaAlPasso2)
+	ctx, ferma := context.WithCancel(context.Background())
+	defer ferma()
+	finito := make(chan error, 1)
+	go func() {
+		finito <- serve(ctx, opzioniServe{DB: filepath.Join(dati, "gestrip.db"), Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0",
+			SenzaVolumeCifrato: true, avvisi: io.Discard, fileStatoScambio: filepath.Join(dati, "stato.json")}, nil)
+	}()
+	select {
+	case d := <-durate:
+		if d != ogniQuantoIlBlocco {
+			t.Errorf("attesa %v", d)
+		}
+		ferma()
+		must(t, <-finito)
+	case err := <-finito:
+		t.Fatalf("serve è uscito: %v", err)
+	case <-time.After(20 * time.Second):
+		ferma()
+		t.Fatalf("nessuna attesa; uscita %v", <-finito)
+	}
+}
+
 // Un lucchetto tenuto da un altro comando ferma la chiusura di un'operazione già finita. Finché è occupato serve esce senza pagina e
 // systemd riprova; appena è libero il giornale si chiude e si va avanti. Con la pagina accesa non cambierebbe più nessun file, e
 // resterebbe su per sempre.
@@ -372,6 +402,10 @@ func TestPaginaDiBloccoLucchettoOccupatoPoiLibero(t *testing.T) {
 				Versione: "1.5.0", SHA256: strings.Repeat("a", 64), Utente: "titolare@example.invalid", Quando: p.o.Adesso().Add(-time.Hour)}))
 			o := opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.4.0", fileStatoScambio: p.stato, ripresa: p.l}
 			libera := occupa(t, p.dati)
+			// Anche se si liberasse subito dopo, prima che serve rilegga il giornale, non ci deve essere la pagina.
+			if !riprendiAllAvvio(p.db, io.Discard, "1.4.0", p.stato, p.l, p.o) {
+				t.Error("occupato: la ripresa non è da rifare")
+			}
 			for range 2 { // systemd riprova finché è occupato
 				if err := avviaServe(t, o); err == nil || errors.Is(err, errPaginaDiBlocco) || !strings.Contains(err.Error(), "GestRip non parte") {
 					t.Errorf("occupato: uscita %v", err)
