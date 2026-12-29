@@ -222,8 +222,8 @@ La scheda lo dice con il riquadro «🔧 Fuori bottega presso …», la lista co
 Galleria» sopra la lista.
 
 **Giornale delle operazioni.** Il file in cui GestRip annota passo per passo un aggiornamento o un ritorno, così dopo
-un blackout sa dove si era fermato. Se un'operazione resta a metà, GestRip non riparte finché il tecnico non controlla
-con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano dal tecnico il …»
+un blackout sa dove si era fermato. Se i dati non erano stati toccati riparte da solo; altrimenti resta fermo finché il tecnico non
+controlla con `gestrip giornale stato` e sblocca; la pagina «Aggiornamenti» dice poi «Risolta a mano dal tecnico il …»
 (capitolo 15).
 
 **Giorni in più.** I giorni che il negozio aggiunge a entrambi i capi della stima dei tempi di una busta. Si

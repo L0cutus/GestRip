@@ -182,6 +182,20 @@ apre fra poco, nulla cambiato (il backup fatto resta; si può riprovare a negozi
 Ogni passo è scritto nel **giornale delle operazioni**, un file in cui GestRip annota cosa sta facendo, così dopo un
 blackout sa dove si era fermato.
 
+### Se manca la corrente durante un aggiornamento o un ritorno
+
+**Riaccendi il PC e aspetta un paio di minuti**, senza dare comandi e senza spostare file. GestRip controlla da solo a che
+punto era:
+
+- se i dati non erano ancora stati toccati, **riparte da solo** con la versione di prima;
+- se l'operazione era già finita, riparte e tiene il risultato: la versione nuova, o quella a cui era tornato;
+- in tutti gli altri casi, o se ha anche un solo dubbio, **resta fermo** e non tocca niente (sezione «Se GestRip non parte:
+  il giornale fermo»).
+
+Quando riparte, nella pagina «Aggiornamenti» la riga «Ultima operazione del giornale» dice «Si è interrotto, di solito
+perché è mancata la corrente.» e com'è finita. Se l'operazione non è stata fatta, dice anche se si può riprovare. Se era
+prenotata per la notte, **non riparte da sola**: se serve ancora, prenotala di nuovo.
+
 ### Il ritorno automatico alla versione di prima
 
 Se la versione nuova **non risponde**, GestRip **torna da solo alla versione di prima**, con il database com'era prima
@@ -200,17 +214,22 @@ rispondeva».*
 
 ### Se GestRip non parte: il giornale fermo
 
-Se un aggiornamento o un ritorno si interrompe a metà (per esempio per un blackout) o non riesce e non torna indietro
-pulito, GestRip **non riparte** finché il tecnico non controlla: il programma non si apre nel browser. Sul PC il
-messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
+Se un aggiornamento o un ritorno si interrompe a metà e GestRip non può rimettersi a posto da solo, oppure non riesce e non
+torna indietro pulito, GestRip **non riparte** finché il tecnico non controlla: il programma non si apre nel browser. Sul
+PC il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
 lanciare al tecnico, e finisce con:
 
 - «Spegnere e riaccendere non serve: il messaggio resterà questo.»
 - «Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:»
 - «Non cancellare né spostare file nella cartella di GestRip.»
 
-Quindi: **chiama il tecnico**, non spegnere e riaccendere, e **non cancellare né spostare file** nella cartella di
-GestRip. Il tecnico guarda lo stato e, dopo aver rimesso a posto, sblocca il giornale (più sotto, «Per il tecnico»).
+Che cosa fare:
+
+1. se è appena mancata la corrente, riaccendi il PC e aspetta un paio di minuti: può ripartire da solo;
+2. se GestRip non torna, **chiama il tecnico**. Non serve continuare a spegnere e riaccendere;
+3. **non cancellare né spostare file** nella cartella di GestRip.
+
+Il tecnico guarda lo stato e, dopo aver rimesso a posto, sblocca il giornale (più sotto, «Per il tecnico»).
 Dopo, la pagina «Aggiornamenti» dice «Risolta a mano dal tecnico il …».
 
 Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento del tecnico va prenotata di nuovo.

@@ -25,6 +25,8 @@
 - La pagina «Aggiornamenti» dice «Si è interrotto, di solito perché è mancata la corrente» e com'è finita. Unità di systemd invariate.
 
 ## Limiti
+- **Da correggere con la 268** (trovato dopo la pubblicazione): la ripresa guarda la cartella del database, non il nome del file. Un `serve` su un secondo
+  database messo in `/var/lib/gestrip` (per esempio un negozio finto) può chiedere la ripresa o chiudere il giornale del negozio. Con un solo database non succede.
 - Il primo aggiornamento **verso** questa versione, interrotto prima del cambio, non è coperto: decide ancora l'aiutante vecchio. Lo stesso per un ritorno a una versione di prima
   della 269 interrotto fra l'esito e la fine del giornale.
 - Restano fermi: attesa della versione nuova, metà ritorno, metà rientro (slice dopo). Resta fermo anche il primo torna-indietro interrotto mentre crea `messi-da-parte`, ancora di root.
@@ -45,9 +47,10 @@
 - Tabella dei quadri: ogni condizione tolta da sola è un rifiuto che non cambia niente. 25 combinazioni di guasti del cambio di `current`, avanti e indietro.
 - Mutazioni: ogni condizione del quadro, delle chiusure e del cambio non durevole tolta da sola; tutte uccise (le sopravvissute hanno portato una prova nuova), tranne una
   equivalente, poi sparita con il codice.
-- `TestRipresaConSystemdVero` (solo CI): `serve`, path unit e aiutante veri con le unità di `deploy/`. Verde due volte in
-  un ramo di prova (corse 52403489189 e 52404994542): ripartito da solo in 0,7 e 0,4 secondi; dopo un rifiuto nessuna seconda richiesta.
-- Banco: vedi avanzamento.
+- `TestRipresaConSystemdVero` (solo CI): `serve`, path unit e aiutante veri con le unità di `deploy/`. Verde quattro
+  volte in un ramo di prova (corse 52403489189, 52404994542, 52406587859 e, sul codice finale, 52407646876) e su `main` (52413237745): ripartito da solo in
+  meno di un secondo; dopo un rifiuto nessuna seconda richiesta.
+- Banco intero sul codice finale (29/12/2026, `s269`): verde, 133 scenari HTTP e 62 nel browser, 0 differenze inattese, 0 errori, 31 minuti.
 
 ## Per il manuale
-Nel capitolo degli aggiornamenti: se manca la corrente durante un aggiornamento, riaccendere e aspettare un paio di minuti; la pagina «Aggiornamenti» dice com'è finita.
+Fatto: capitolo 15 («Se manca la corrente durante un aggiornamento o un ritorno», «il giornale fermo») e glossario. La frase «Spegnere e riaccendere non serve» cambia con la 268.
