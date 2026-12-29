@@ -348,6 +348,56 @@ func TestPaginaDiBloccoRiprovaOgniTanto(t *testing.T) {
 	}
 }
 
+// Fermato mentre la pagina si sta già chiudendo per un cambio: è uno stop, non un errore per cui systemd riavvia. Una connessione
+// aperta e muta tiene in attesa la chiusura.
+func TestPaginaDiBloccoFermataMentreSiChiude(t *testing.T) {
+	dati := t.TempDir()
+	mettiGiornale(t, dati, interrottaAlPasso2)
+	b := blocca(t, opzioniServe{DB: filepath.Join(dati, "gestrip.db")})
+	indirizzo := strings.TrimPrefix(b.interna, "http://")
+	muta, err := net.Dial("tcp", indirizzo)
+	must(t, err)
+	// Una richiesta finita dopo: anche la connessione muta, più vecchia, è già stata accettata.
+	resp, err := http.Get(b.interna + "/healthz")
+	must(t, err)
+	must(t, resp.Body.Close())
+	must(t, os.Remove(filepath.Join(dati, giornale.NomeGiornale)))
+	b.guarda(t)
+	for fine := time.Now().Add(20 * time.Second); ; { // chiusa la porta, la chiusura è cominciata
+		c, err := net.Dial("tcp", indirizzo)
+		if err != nil {
+			break
+		}
+		must(t, c.Close())
+		if time.Now().After(fine) {
+			t.Fatal("la pagina non si chiude")
+		}
+	}
+	b.ferma()
+	must(t, muta.Close())
+	b.esce(t, nil)
+}
+
+// All'uscita chi guarda i due file ha finito.
+func TestPaginaDiBloccoAspettaChiGuarda(t *testing.T) {
+	dati := t.TempDir()
+	mettiGiornale(t, dati, interrottaAlPasso2)
+	ctx, ferma := context.WithCancel(context.Background())
+	defer ferma()
+	var finito atomic.Bool
+	err := serve(ctx, opzioniServe{DB: filepath.Join(dati, "gestrip.db"), Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", SenzaVolumeCifrato: true,
+		avvisi: io.Discard, fileStatoScambio: filepath.Join(t.TempDir(), "stato.json"), conBlocco: func(net.Addr, net.Addr) { ferma() },
+		aspettaBlocco: func(ctx context.Context) bool {
+			<-ctx.Done()
+			time.Sleep(200 * time.Millisecond)
+			finito.Store(true)
+			return false
+		}}, func(net.Addr, net.Addr) { t.Error("serve è partito davvero") })
+	if err != nil || !finito.Load() {
+		t.Errorf("uscita %v, chi guarda ha finito: %v", err, finito.Load())
+	}
+}
+
 // L'attesa vera fra due sguardi è ogniQuantoIlBlocco.
 func TestPaginaDiBloccoAttesaVera(t *testing.T) {
 	vera := aspettaPer

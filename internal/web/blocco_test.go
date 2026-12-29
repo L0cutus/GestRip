@@ -74,7 +74,7 @@ func TestPaginaDiBloccoRispondeATutto(t *testing.T) {
 				h.ServeHTTP(rec, r)
 				k, corpo := rec.Header(), rec.Body.String()
 				if rec.Code != http.StatusServiceUnavailable || k.Get("Cache-Control") != "no-store" || k.Get("Set-Cookie") != "" ||
-					k.Get("Location") != "" || k.Get("X-Content-Type-Options") != "nosniff" || corpo == "ok" {
+					k.Get("Location") != "" || k.Get("X-Content-Type-Options") != "nosniff" || k.Get("Connection") != "close" || corpo == "ok" {
 					t.Errorf("%s %s %s: %d %v", nome, metodo, percorso, rec.Code, k)
 				}
 				salute := r.URL.Path == "/healthz"
