@@ -194,7 +194,7 @@ func TestAttesaDellaNuova(t *testing.T) {
 			t.Fatal("fermata prima del tempo massimo")
 		}
 		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(giroCompleto[:8:8], "ferma", "esito", "ferma", "scambia", "esito",
-			"avvia", "stato", "ferma", "esito")) {
+			"avvia", "stato", "ferma", "esito", "riaccendi")) {
 			t.Fatalf("chiamate %v", got)
 		}
 		if p.corrente(t) != "1.0.0" {
@@ -207,7 +207,7 @@ func TestAttesaDellaNuova(t *testing.T) {
 		p.stati = []StatoServizio{{Attivo: "failed"}}
 		esito, err := p.a.esegui(context.Background())
 		p.fallitoCon(t, esito, err, "non risponde")
-		p.chiamateUguali(t, append(giroCompleto[:8:8], "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "ferma", "esito")...)
+		p.chiamateUguali(t, append(giroCompleto[:8:8], "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "ferma", "esito", "riaccendi")...)
 	})
 	t.Run("salute vera", func(t *testing.T) {
 		var n atomic.Int32

@@ -158,6 +158,15 @@ func (s servizioOsservato) Ferma(ctx context.Context) error {
 }
 
 func (s servizioOsservato) Avvia(ctx context.Context) error {
+	if s.m.eventi[len(s.m.eventi)-1] == aggiorna.EsitoFallito {
+		// La riaccensione della 278: serve mostra la pagina, e non lavora sui dati.
+		if v := s.m.p.corrente(s.m.t); s.m.puòPartire(v) || v != s.m.durevole {
+			s.m.t.Errorf("riaccesa la %s, current durevole %s: %v", v, s.m.durevole, s.m.eventi)
+		}
+		err := s.Servizio.Avvia(ctx)
+		s.m.passo("riaccendi")
+		return err
+	}
 	if v := s.m.p.corrente(s.m.t); !s.m.puòPartire(v) && s.m.eventi[len(s.m.eventi)-1] != "scambia 1.3.0" {
 		s.m.t.Errorf("l'aiutante avvia la %s, ma serve la ferma: %v", v, s.m.eventi)
 	}

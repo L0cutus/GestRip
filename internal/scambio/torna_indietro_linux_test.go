@@ -553,7 +553,7 @@ func TestTornaIndietroRinomine(t *testing.T) {
 	}{
 		{"prima rinomina", 1, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "ferma", "esito", "avvia"}, false},
 		{"copia al suo posto, disfatte", 3, false, aggiorna.EsitoFallitoPrima, []string{"ferma", "esito", "ferma", "esito", "avvia"}, false},
-		{"disfare non riesce", 3, true, aggiorna.EsitoFallito, []string{"ferma", "esito", "ferma", "esito"}, true},
+		{"disfare non riesce", 3, true, aggiorna.EsitoFallito, []string{"ferma", "esito", "ferma", "esito", "riaccendi"}, true},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaProvaTorna(t)
@@ -594,7 +594,7 @@ func TestTornaIndietroVecchiaNonRisponde(t *testing.T) {
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "ma la versione 1.3.0 non risponde")
 	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, []string{"versione " + CapacitaTornaIndietro, "ferma", "esito",
 		"ferma", "scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
-		"salute", "ferma", "esito"}) {
+		"salute", "ferma", "esito", "riaccendi"}) {
 		t.Fatalf("chiamate %v", got)
 	}
 	if p.corrente(t) != "1.3.0" || p.leggi(t, NomeDatabase) != contenutoNuovo || p.leggi(t, NomeDatabase+"-wal") != walNuovo ||
@@ -613,7 +613,7 @@ func TestTornaIndietroScambioRotto(t *testing.T) {
 	p.errori["scambia"] = errFinto
 	esito, err := p.a.esegui(context.Background())
 	p.esitoCon(t, aggiorna.EsitoFallito, esito, err, "current")
-	p.chiamateUguali(t, "versione "+CapacitaTornaIndietro, "ferma", "esito", "ferma", "scambia", "esito")
+	p.chiamateUguali(t, "versione "+CapacitaTornaIndietro, "ferma", "esito", "ferma", "scambia", "esito", "riaccendi")
 	if p.corrente(t) != "1.3.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima {
 		t.Fatal("stato dopo lo scambio rotto")
 	}

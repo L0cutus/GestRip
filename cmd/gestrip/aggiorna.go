@@ -662,10 +662,15 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 	if sc.DatiNuovi != "" {
 		// Il ritorno ha rimesso il database di prima («ritornato», o «fallito» se poi la vecchia non ha risposto):
 		// dove sono i dati della nuova e i login annullati (D-171) li dice il campo, non il testo.
+		riavvia := "Se GestRip non risponde, riavvialo"
+		if sc.Esito == aggiorna.EsitoFallito {
+			// Il motivo dice «servizio fermato», ma dopo averlo scritto l'aiutante prova a riaccenderlo (slice 278).
+			riavvia = "L'aiutante può averlo già riacceso: se GestRip non risponde entro un minuto, riavvialo"
+		}
 		return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito: la versione "+
-			"%s non rispondeva e GestRip è tornato da solo alla versione %s con il database di prima (%s).%s Se GestRip "+
-			"non risponde, riavvialo (sudo systemctl restart %s)", sc.A, a.programma, visibile(motivo),
-			datiMessiDaParte(sc), scambio.NomeServizio)}
+			"%s non rispondeva e GestRip è tornato da solo alla versione %s con il database di prima (%s).%s %s "+
+			"(sudo systemctl restart %s)", sc.A, a.programma, visibile(motivo),
+			datiMessiDaParte(sc), riavvia, scambio.NomeServizio)}
 	}
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito, GestRip è rimasto "+
 		"alla versione %s: %s. Se GestRip non risponde, riavvialo (sudo systemctl restart %s)", a.programma, visibile(motivo),

@@ -79,7 +79,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	if err := a.ancoraAtteso(g.ric.Id); err != nil { // slice 269, come in finestraDelServizio
 		return g.fallito(err, "torna-indietro non fatto, servizio non toccato")
 	}
-	if err := a.servizio.Ferma(fermo); err != nil {
+	if err := g.ferma(fermo); err != nil {
 		return g.fallitoPrima(fermo, err, "fermata del servizio non riuscita: niente toccato, riavviata la versione "+g.da)
 	}
 	cartella, cfd, err := a.mettiDaParteIMedia(g, media)
@@ -124,7 +124,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		// Senza l'esito la versione di prima non passerebbe il giornale: non la si avvia.
 		return "", err
 	}
-	err = a.servizio.Avvia(fermo)
+	err = g.avvia(fermo)
 	if err == nil {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
 	}
@@ -136,7 +136,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		if segnale {
 			perché = " ma interrotto da un segnale durante il controllo della versione di prima"
 		}
-		errF := a.servizio.Ferma(fermo)
+		errF := g.ferma(fermo)
 		if !segnale && errF == nil {
 			// Non risponde e si è fermata: si torna all'attuale con i suoi dati (slice 214b, D-225).
 			return a.rientro(ctx, g, cfd, err, fatto, cartella, saltati, nota, &interrotto)

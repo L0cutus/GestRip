@@ -366,6 +366,11 @@ Se un aggiornamento, un ritorno automatico o un torna-indietro si ferma con «da
 torna-indietro e import si rifiutano finché il tecnico non ha controllato e risolto **quell'operazione** a mano. `restore` non
 si rifiuta: avvisa e scrive nella cartella nuova.
 
+**Il servizio può essere acceso anche con il giornale fermo**, per la sola pagina di blocco (slice 277 e 278), e appena il giornale è
+risolto riparte da solo in circa mezzo minuto. Quindi ogni intervento sui file comincia con `systemctl stop gestrip`, e
+`giornale risolvi` è l'ultimo passo prima di riaccendere. La procedura qui sotto ferma tutto al punto 1 e risolve al punto 5
+sulla cartella di prima, già spostata, che il servizio non apre.
+
 Se i dati si rimettono da un backup, la cartella dei dati diventa un'altra e il giornale con la risoluzione resta in quella di
 prima. Senza copiarlo GestRip riparte, ma ogni aggiornamento si rifiuta.
 

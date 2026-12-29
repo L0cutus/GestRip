@@ -223,8 +223,12 @@ Non ci sono dati dei clienti. «Riprova» ricarica la pagina; quando GestRip rip
 clienti, dai loro link, leggono solo: «Questa pagina è momentaneamente in manutenzione. Riprova più tardi o contatta il
 negozio.»
 
-La pagina si vede quando GestRip si avvia e trova il giornale fermo: dopo un blackout o riaccendendo il PC. Subito dopo un
-aggiornamento notturno non riuscito il programma può essere spento del tutto, e il browser dice che non riesce a collegarsi.
+La pagina si vede dopo un blackout, riaccendendo il PC, e anche la mattina dopo un aggiornamento notturno non riuscito: GestRip
+si riaccende solo per mostrarla, senza toccare i dati. Se nel browser non si vede nemmeno la pagina («impossibile connettersi»),
+GestRip è spento del tutto: chiama il tecnico lo stesso.
+
+C'è un caso in cui la pagina non compare: l'aggiornamento non è riuscito, GestRip è tornato alla versione di prima con i suoi
+dati, ma nemmeno quella rispondeva. Allora GestRip riprova a partire davvero, e se ci riesce si lavora come sempre.
 
 **Nel registro del PC** il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
 lanciare al tecnico, e finisce con:
@@ -242,7 +246,7 @@ Che cosa fare:
 2. se GestRip non torna, **chiama il tecnico**. Non serve continuare a spegnere e riaccendere;
 3. **non cancellare né spostare file** nella cartella di GestRip.
 
-Il tecnico guarda lo stato e, dopo aver rimesso a posto, sblocca il giornale (più sotto, «Per il tecnico»).
+Il tecnico guarda lo stato, **ferma GestRip**, rimette a posto e per ultimo sblocca il giornale (più sotto, «Per il tecnico»).
 Dopo, la pagina «Aggiornamenti» dice «Risolta a mano dal tecnico il …».
 
 Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento del tecnico va prenotata di nuovo.
@@ -402,7 +406,8 @@ scrive `./-NOME`.
 - Se finisce bene: «Aggiornamento riuscito: GestRip ora è alla versione … e risponde.».
 - Se la versione nuova non risponde e GestRip è tornato da solo a quella di prima, il comando lo dice e indica dove
   sono le scritture della versione nuova (il file `gestrip.db.dopo-…`), da non cancellare.
-- Se non riesce a tornare indietro pulito, GestRip resta fermo: si guarda con `gestrip giornale stato`.
+- Se non riesce a tornare indietro pulito, GestRip resta fermo: nel browser c'è la pagina «GestRip è fermo», e si guarda con
+  `gestrip giornale stato`.
 - Mentre gira un backup a mano, l'aggiornamento non parte: si aspetta che il backup finisca.
 - Una versione scaricata da internet e poi ritirata non si installa: il comando lo dice e si aspetta il prossimo
   aggiornamento.
@@ -436,6 +441,15 @@ riprova**: serve il tecnico.
 
 `gestrip giornale stato` dice cosa c'è nel giornale delle operazioni, se GestRip è fermo e cosa fare; non cambia
 niente. Quando GestRip non parte per il giornale, è il comando che il messaggio chiede di lanciare.
+
+**Prima di spostare, copiare o rimettere file nella cartella dei dati si ferma sempre GestRip a mano, e si risolve per ultimo.**
+Anche con il giornale fermo il servizio può essere acceso, per mostrare la pagina «GestRip è fermo»: appena il giornale è risolto
+riparte da solo, in circa mezzo minuto, e lavora sui dati che trova. L'ordine è questo:
+
+1. `sudo systemctl stop gestrip`; se nel frattempo il PC si riavvia, si ripete;
+2. `gestrip giornale stato`, poi si controlla e si rimette a posto;
+3. `gestrip giornale risolvi`;
+4. `sudo systemctl start gestrip`, e nel browser si controlla che torni il programma.
 
 `gestrip giornale risolvi`, **solo dopo aver controllato e rimesso a posto**, sblocca GestRip: «Giornale risolto a mano
 il …», «Ora nessuna operazione è in sospeso: GestRip può ripartire.». Il giornale di prima resta conservato. La nota

@@ -94,7 +94,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 			", ma l'esito del rientro non si è scritto: attuale non avviata, "+
 			"servizio fermo"+saltati+nota+notaR)
 	}
-	err := a.servizio.Avvia(fermo)
+	err := g.avvia(fermo)
 	if err == nil {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, attuale), senzaSoglia)
 	}
@@ -103,7 +103,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 		if interrotto.Load() {
 			perché = " ma interrotto da un segnale prima della fine del controllo della versione " + attuale
 		}
-		errF := a.servizio.Ferma(fermo)
+		errF := g.ferma(fermo)
 		return g.fallito(errors.Join(causa, err, errF), rimessa+perché+": "+esitoFermata(errF)+saltati+nota+notaR)
 	}
 	messaggio := "torna-indietro non riuscito: la versione di prima " + prima + " non risponde; GestRip è di nuovo " +

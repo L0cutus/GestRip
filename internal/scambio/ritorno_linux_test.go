@@ -119,7 +119,7 @@ func TestRitornoVecchiaNonRisponde(t *testing.T) {
 	esito, err := p.a.esegui(context.Background())
 	p.fallitoCon(t, esito, err, "la versione di prima non risponde")
 	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroFinoAlBinario[:9]), "ferma", "esito", "ferma",
-		"scambia", "esito", "avvia", "stato", "salute", "ferma", "esito")) {
+		"scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "riaccendi")) {
 		t.Fatalf("chiamate %v", got)
 	}
 	if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, dopoAtteso) != contenutoNuovo {
@@ -172,7 +172,7 @@ func TestRitornoRinominaAMeta(t *testing.T) {
 			}
 			esito, err := p.a.esegui(context.Background())
 			p.fallitoCon(t, esito, err, "ritorno non riuscito")
-			if !slices.Equal(p.chiamate, append(slices.Clone(giroFinoAlBinario), "ferma", "esito", "ferma", "esito")) {
+			if !slices.Equal(p.chiamate, append(slices.Clone(giroFinoAlBinario), "ferma", "esito", "ferma", "esito", "riaccendi")) {
 				t.Fatalf("chiamate %v", p.chiamate)
 			}
 			if p.corrente(t) != "1.3.0" {
@@ -337,7 +337,7 @@ func TestRitornoScambioRotto(t *testing.T) {
 		t.Fatal("stato")
 	}
 	n := len(p.chiamate)
-	if p.chiamate[n-1] != "esito" || slices.Contains(p.chiamate[len(giroFinoAlBinario):], "avvia") {
+	if p.chiamate[n-1] != "riaccendi" || slices.Contains(p.chiamate[len(giroFinoAlBinario):], "avvia") {
 		t.Fatalf("chiamate %v", p.chiamate)
 	}
 }

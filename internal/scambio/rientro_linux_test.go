@@ -63,7 +63,7 @@ type servizioRientro struct {
 }
 
 func (s servizioRientro) Avvia(ctx context.Context) error {
-	if c, err := aggiorna.Corrente(s.p.a.radice); err == nil && c.String() == "1.0.0" {
+	if c, err := aggiorna.Corrente(s.p.a.radice); err == nil && c.String() == "1.0.0" && !s.p.dopoFallito() {
 		d := s.p.a.cartellaDati
 		f, err := os.OpenFile(filepath.Join(d, NomeDatabase), os.O_WRONLY|os.O_TRUNC, 0)
 		if err != nil {
@@ -317,7 +317,7 @@ func TestRientroAttualeNonRisponde(t *testing.T) {
 		aggiorna.EsitoRientroInCorso, aggiorna.EsitoFallito}) {
 		t.Fatalf("esiti %v", *p.esiti)
 	}
-	if got := senzaRipetizioni(p.chiamate); got[len(got)-2] != "ferma" || got[len(got)-1] != "esito" {
+	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[len(got)-3:], []string{"ferma", "esito", "riaccendi"}) {
 		t.Fatalf("attuale non fermata: %v", got)
 	}
 	if p.corrente(t) != "1.3.0" {
@@ -507,7 +507,7 @@ func TestRientroFsyncRotto(t *testing.T) {
 	if !strings.Contains(u.Messaggio, filepath.Join(p.a.cartellaDati, provataAttesa)) || strings.Contains(u.Messaggio, "login annullati") {
 		t.Fatalf("messaggio %q", u.Messaggio)
 	}
-	if got := senzaRipetizioni(p.chiamate); got[len(got)-1] != "esito" || slices.Contains(got[10:], "avvia") {
+	if got := senzaRipetizioni(p.chiamate); got[len(got)-1] != "riaccendi" || slices.Contains(got[10:], "avvia") {
 		t.Fatalf("chiamate %v", got)
 	}
 }
@@ -636,7 +636,7 @@ func TestRientroSegnali(t *testing.T) {
 		}
 		p.attualeAlSuoPosto(t)
 		p.provatoInPrimaProvata(t)
-		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[9:], []string{"ferma", "esito", "ferma", "scambia", "esito"}) {
+		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[9:], []string{"ferma", "esito", "ferma", "scambia", "esito", "riaccendi"}) {
 			t.Fatalf("chiamate dopo la fermata della versione di prima: %v", got)
 		}
 	})
@@ -654,7 +654,7 @@ func TestRientroSegnali(t *testing.T) {
 		}
 		p.attualeAlSuoPosto(t)
 		p.provatoInPrimaProvata(t)
-		if got := senzaRipetizioni(p.chiamate); got[len(got)-2] != "ferma" {
+		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[len(got)-3:], []string{"ferma", "esito", "riaccendi"}) {
 			t.Fatalf("attuale non fermata: %v", got)
 		}
 	})
@@ -930,7 +930,7 @@ func TestRientroSegnaleConLAttualeCheRisponde(t *testing.T) {
 	if len(chiuso) > 0 {
 		t.Fatalf("passi del rientro con il contesto chiuso dal segnale: %v", chiuso)
 	}
-	if got := senzaRipetizioni(p.chiamate); got[len(got)-2] != "ferma" {
+	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got[len(got)-3:], []string{"ferma", "esito", "riaccendi"}) {
 		t.Fatalf("attuale non fermata: %v", got)
 	}
 }

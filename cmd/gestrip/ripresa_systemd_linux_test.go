@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -73,6 +74,9 @@ func TestRipresaConSystemdVero(t *testing.T) {
 			if slices.Contains(creati, cartellaUnità+u) {
 				_, _ = lanciaDaRoot("systemctl", "stop", u)
 			}
+		}
+		if slices.Contains(creati, scambio.Radice) {
+			_, _ = lanciaDaRoot("chattr", "-i", scambio.Radice) // il punto 5
 		}
 		for _, l := range creati {
 			if _, err := lanciaDaRoot("rm", "-rf", "--", l); err != nil {
@@ -270,25 +274,29 @@ func TestRipresaConSystemdVero(t *testing.T) {
 
 	// 4. Un ritorno interrotto con il database di prima già rimesso e current ancora sulla nuova (slice 276): la nuova chiede,
 	// l'aiutante la ferma, porta current sulla versione di prima, la controlla e la riavvia; lei chiude il giornale.
-	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
-	id = strings.Repeat("d", 32)
-	must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
-	posto := percorso + ".dopo-" + id + "-20261229T210000Z"
-	for _, s := range []string{"", "-wal", "-shm"} {
-		if err := os.Rename(percorso+s, posto+s); err != nil && (s == "" || !errors.Is(err, fs.ErrNotExist)) {
-			t.Fatal(err)
+	var posto string
+	aMetà := func(cifra string) { // da qui a «esito(…)» il disco com'è dopo un blackout a metà ritorno
+		comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+		id = strings.Repeat(cifra, 32)
+		must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
+		posto = percorso + ".dopo-" + id + "-20261229T210000Z"
+		for _, s := range []string{"", "-wal", "-shm"} {
+			if err := os.Rename(percorso+s, posto+s); err != nil && (s == "" || !errors.Is(err, fs.ErrNotExist)) {
+				t.Fatal(err)
+			}
 		}
+		must(t, os.Rename(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase), percorso))
+		l, err := giornale.Prendi(scambio.CartellaDati)
+		must(t, err)
+		op, err := giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
+		must(t, err)
+		must(t, errors.Join(op.Passo(2), l.Rilascia()))
+		corrente("1.5.0")
+		esito(aggiorna.EsitoDatiInMovimento)
 	}
-	must(t, os.Rename(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase), percorso))
+	aMetà("d")
 	messo, err := os.Stat(posto)
 	must(t, err)
-	l, err = giornale.Prendi(scambio.CartellaDati)
-	must(t, err)
-	op, err = giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
-	must(t, err)
-	must(t, errors.Join(op.Passo(2), l.Rilascia()))
-	corrente("1.5.0")
-	esito(aggiorna.EsitoDatiInMovimento)
 	partenza = time.Now()
 	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
 	aspetta("il ritorno non è finito", 2*time.Minute, func() bool {
@@ -311,6 +319,55 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if ora, err := os.Stat(posto); err != nil || !os.SameFile(messo, ora) || !ora.ModTime().Equal(messo.ModTime()) {
 		t.Errorf("i dati messi da parte sono cambiati: %v", err)
 	}
+
+	// 5. Lo stesso ritorno, ma current non si può cambiare (cartella immutabile): l'aiutante vero scrive «fallito» e riaccende
+	// il servizio solo per la pagina di blocco (slice 278). La nuova trova il database di prima e non lo apre.
+	aMetà("e")
+	prima, err := os.ReadFile(percorso)
+	must(t, err)
+	comandoDaRoot(t, "chattr", "+i", scambio.Radice)
+	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	aspetta("l'aiutante non ha scritto «fallito»", 2*time.Minute, func() bool {
+		s, _, err := aggiorna.LeggiStato(scambio.FileStato)
+		return err == nil && s.UltimoScambio.Id == id && s.UltimoScambio.Esito == aggiorna.EsitoFallito
+	})
+	partenza = time.Now()
+	aspetta("dopo «fallito» la pagina di blocco non si vede", time.Minute, bloccata)
+	t.Logf("pagina di blocco dopo «fallito» in %.1f s", time.Since(partenza).Seconds())
+	fermata = mostra(t, "gestrip.service", "InvocationID")
+	time.Sleep(40 * time.Second) // oltre RestartSec
+	if s := mostra(t, "gestrip.service", "InvocationID"); s != fermata || !bloccata() {
+		t.Errorf("la pagina di blocco dopo «fallito» non è rimasta su: %q, poi %q", fermata, s)
+	}
+	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.5.0" {
+		t.Errorf("current %v %v", c, err)
+	}
+
+	// La procedura del manuale (capitolo 15): fermare, rimettere a posto, risolvere per ultimo, riaccendere.
+	comandoDaRoot(t, "systemctl", "stop", "gestrip")
+	for _, s := range []string{"-wal", "-shm"} {
+		if _, err := os.Lstat(percorso + s); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("la versione della pagina di blocco ha aperto il database: %s, %v", s, err)
+		}
+	}
+	if dopo, err := os.ReadFile(percorso); err != nil || !bytes.Equal(dopo, prima) {
+		t.Errorf("il database è cambiato con la pagina di blocco accesa: %v", err)
+	}
+	comandoDaRoot(t, "chattr", "-i", scambio.Radice)
+	corrente("1.4.0")
+	time.Sleep(35 * time.Second) // oltre RestartSec: fermato a mano resta fermo mentre si lavora
+	if s := mostra(t, "gestrip.service", "ActiveState"); s != "inactive" {
+		t.Errorf("fermato a mano, il servizio è %q", s)
+	}
+	l, err = giornale.Prendi(scambio.CartellaDati)
+	must(t, err)
+	_, err = giornale.Risolvi(l, clock.Sistema{}, "prova della procedura")
+	must(t, errors.Join(err, l.Rilascia()))
+	comandoDaRoot(t, "systemctl", "start", "gestrip")
+	aspetta("dopo la procedura GestRip non risponde", time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
 }
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.

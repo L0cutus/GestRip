@@ -1016,7 +1016,7 @@ func TestRitornoRipresoGuasti(t *testing.T) {
 			n.avviaKo = true
 			e, err := n.riprendi()
 			fallito(t, n, e, err)
-			if n.fermate != 2 || n.avvii != 1 || n.corrente(t) != "1.0.0" {
+			if n.fermate != 2 || n.avvii != 2 || n.corrente(t) != "1.0.0" {
 				t.Errorf("fermate %d, avvii %d, current %s", n.fermate, n.avvii, n.corrente(t))
 			}
 		})
@@ -1025,7 +1025,7 @@ func TestRitornoRipresoGuasti(t *testing.T) {
 			n.registraKo[aggiorna.EsitoRitornoInCorso] = errFinto
 			e, err := n.riprendi()
 			fallito(t, n, e, err)
-			if n.avvii != 0 {
+			if n.avvii != 1 { // la sola riaccensione per la pagina di blocco (slice 278)
 				t.Errorf("avvii %d", n.avvii)
 			}
 		})

@@ -1230,6 +1230,11 @@ func TestAggiornaRitornoInCorsoPoiEsito(t *testing.T) {
 				case 3:
 					// Messaggio senza il percorso: deve venire dal campo.
 					registraConDati(t, p.fileStato, finale, "la versione di prima non risponde", datiNuoviDiProva)
+					// L'aiutante riaccende il servizio dopo «fallito» (slice 278), con questo comando ancora vivo: serve esce e
+					// systemd riprova; il giornale non è ancora chiuso.
+					if err := controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato); (err == nil) != (finale == aggiorna.EsitoRitornato) {
+						t.Errorf("la vecchia prima della chiusura: %v", err)
+					}
 				}
 				return giro < 50
 			}
@@ -1246,6 +1251,15 @@ func TestAggiornaRitornoInCorsoPoiEsito(t *testing.T) {
 			}
 			if err := controllaGiornaleCon(p.db, io.Discard, "1.4.0", p.fileStato); err != nil {
 				t.Fatalf("la vecchia non riparte: %v", err)
+			}
+			// Il titolare non deve leggere che GestRip è spento: può essere già ripartito.
+			if s := err.Error(); strings.Contains(s, "può averlo già riacceso") != (finale == aggiorna.EsitoFallito) || !strings.Contains(s, "systemctl restart") ||
+				strings.Contains(s, "spento") {
+				t.Errorf("messaggio: %s", s)
+			}
+			if err := avviaServe(t, opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.4.0",
+				fileStatoScambio: p.fileStato}); err != nil {
+				t.Errorf("la versione di prima riaccesa non riparte davvero: %v", err)
 			}
 		})
 	}

@@ -252,8 +252,10 @@ func prendiConCalma[L any](ctx context.Context, prendi func(string) (L, error), 
 // finisciIlRitorno finisce il ritorno interrotto id, già riconosciuto da quadroRimesso (g). Ordine: segno del tentativo,
 // fermata, quadro, i due lucchetti, quadro, database e current durevoli, «ritorno-in-corso», avvio e controllo, «ritornato»,
 // lucchetti lasciati e riavvio, perché il giornale lo chiude serve quando parte. Fino al cambio di current ogni dubbio è un
-// rifiuto con niente toccato; da lì in poi è «fallito» con il servizio fermo.
-func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (string, error) {
+// rifiuto con niente toccato; da lì in poi è «fallito», e poi dopoIlFallito (slice 278).
+func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (esito string, err error) {
+	// Per primo, quindi eseguito per ultimo: a lucchetti lasciati, se no serve troverebbe «in corso». g è quello riletto sotto.
+	defer func() { err = a.dopoIlFallito(ctx, g, esito, err) }()
 	fermo := context.WithoutCancel(ctx)
 	u := g.utente
 	rifiuto := func(err error) error {
@@ -270,12 +272,13 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (st
 	if err := a.segnaTentativo(id); err != nil {
 		return "", rifiuto(err)
 	}
-	if err := a.servizio.Ferma(fermo); err != nil {
+	if err := g.ferma(fermo); err != nil {
 		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
 	}
 	g, lascia, err := a.quadroSottoILucchetti(ctx, id, u)
 	defer func() { _ = lascia() }() // già lasciati prima di ogni riavvio del servizio; qui solo per gli errori
 	if err == nil {
+		g.fermato = true
 		// I nomi già spostati, prima di toccare current: se è morto solo l'aiutante possono non essere ancora sul disco.
 		err = a.rinomineDurevoli(g)
 	}
@@ -296,14 +299,14 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (st
 	errA := g.registra(aggiorna.EsitoRitornoInCorso, "ritorno interrotto e ripreso: database di prima al suo posto e current sulla "+
 		"versione "+prima+", che si avvia e si controlla adesso"+dati)
 	if errA == nil {
-		errA = a.servizio.Avvia(fermo)
+		errA = g.avvia(fermo)
 	}
 	if errA == nil {
 		_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
 	}
 	if errA != nil {
 		come := "servizio fermato"
-		if errF := a.servizio.Ferma(fermo); errF != nil {
+		if errF := g.ferma(fermo); errF != nil {
 			errA, come = errors.Join(errA, errF), "fermata del servizio non riuscita (servizio da controllare)"
 		}
 		return g.fallito(errA, "ritorno interrotto e ripreso, ma la versione di prima "+prima+" non è partita: "+come+dati)

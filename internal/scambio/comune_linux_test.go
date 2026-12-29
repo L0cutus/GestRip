@@ -166,7 +166,20 @@ func (p *prova) passoCtx(ctx context.Context, nome string) error {
 type servizioFinto struct{ p *prova }
 
 func (s servizioFinto) Ferma(ctx context.Context) error { return s.p.passoCtx(ctx, "ferma") }
-func (s servizioFinto) Avvia(ctx context.Context) error { return s.p.passoCtx(ctx, "avvia") }
+func (s servizioFinto) Avvia(ctx context.Context) error {
+	if s.p.dopoFallito() {
+		return s.p.passoCtx(ctx, "riaccendi")
+	}
+	return s.p.passoCtx(ctx, "avvia")
+}
+
+// dopoFallito: l'ultima cosa fatta è scrivere «fallito». Un avvio da qui è la riaccensione della 278, che nelle chiamate si
+// chiama «riaccendi»: serve trova il giornale fermo e mostra la pagina di blocco, e non lavora sui dati.
+func (p *prova) dopoFallito() bool {
+	s, presente, err := aggiorna.LeggiStato(p.a.fileStato)
+	return err == nil && presente && s.UltimoScambio.Id == p.id && s.UltimoScambio.Esito == aggiorna.EsitoFallito &&
+		len(p.chiamate) > 0 && p.chiamate[len(p.chiamate)-1] == "esito"
+}
 func (s servizioFinto) Stato(ctx context.Context) (StatoServizio, error) {
 	if err := s.p.passoCtx(ctx, "stato"); err != nil {
 		return StatoServizio{}, err

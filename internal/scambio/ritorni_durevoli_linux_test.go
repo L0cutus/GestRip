@@ -104,9 +104,15 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 					durevole = p.corrente(t)
 					return nil
 				}
-				avviate := 0
+				avviate, riaccese := 0, 0
 				p.a.servizio = servizioCheAvvisa{p.a.servizio, func() {
 					if !guastato {
+						return
+					}
+					if p.dopoFallito() { // la pagina di blocco (slice 278): mai con current incerto
+						if riaccese++; p.corrente(t) == giro.verso || durevole != p.corrente(t) {
+							t.Errorf("riaccesa %s con current durevole su %s", p.corrente(t), durevole)
+						}
 						return
 					}
 					avviate++
@@ -127,6 +133,10 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 				if !guastato || u.DatiNuovi == "" || u.Esito != esito {
 					t.Fatalf("guastato %v, %q, %+v", guastato, esito, u)
 				}
+				if vuole := map[bool]int{true: 1}[!c.avanti && !c.incerto]; riaccese != vuole {
+					t.Errorf("riaccesa %d volte, voluta %d", riaccese, vuole)
+				}
+				secondi -= riaccese // prima di riaccendere si rende durevole current com'è
 				if vuole := c.err != nil && c.cambia && errors.Is(c.err, aggiorna.ErrScambioNonDurevole); (secondi == 1) != vuole || secondi > 1 {
 					t.Errorf("%d secondi fsync", secondi)
 				}
