@@ -137,6 +137,9 @@ func apriBanco(dir string) *banco {
 			}
 			switch strings.Join(args, " ") {
 			case "is-active " + servizio:
+				if leggi("caduta") != "" {
+					return "failed\n", errors.New("exit status 3")
+				}
 				if _, err := os.Stat(attiva); err != nil {
 					return "inactive\n", errors.New("exit status 3")
 				}
@@ -531,6 +534,38 @@ func TestSubitoVuoleIlTimer(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "enable --now "+timer+" "+servizio) || b.attiva() != accesa || b.numero(t) != "1" || b.voci(t) != inUso {
 			t.Errorf("accesa %v: %v, negozio %s, attiva %v", accesa, err, b.numero(t), b.attiva())
 		}
+	}
+}
+
+// Un giro del timer arrivato dopo lo spegnimento, con un ricambio a metà, non riaccende la demo; riacceso il timer lo finisce.
+func TestRipresaVuoleIlTimer(t *testing.T) {
+	b := nuovoBanco(t)
+	aMetà(t, b)
+	must(t, os.RemoveAll(filepath.Join(b.dir, "attiva")))
+	prima := b.voci(t)
+	b.metti(t, "timer-fermo", "si")
+	if err := b.r.controllo(context.Background()); err != nil || b.attiva() || b.voci(t) != prima {
+		t.Errorf("timer fermo: %v, attiva %v, voci %q, prima %q", err, b.attiva(), b.voci(t), prima)
+	}
+	must(t, os.Remove(filepath.Join(b.dir, "timer-fermo")))
+	if err := b.r.controllo(context.Background()); err != nil || !b.attiva() || b.voci(t) != inUso {
+		t.Errorf("timer riacceso: %v, attiva %v, voci %q", err, b.attiva(), b.voci(t))
+	}
+}
+
+// Una demo caduta si azzera quando è ora, ma non se è stata spenta: systemd la lascia «failed» anche dopo lo spegnimento.
+func TestDemoCadutaESpenta(t *testing.T) {
+	b := nuovoBanco(t)
+	must(t, os.RemoveAll(filepath.Join(b.dir, "attiva")))
+	must(t, os.Remove(b.a.in(inUso, segnoNato)))
+	b.metti(t, "caduta", "si")
+	b.metti(t, "timer-fermo", "si")
+	if err := b.r.controllo(context.Background()); err != nil || b.attiva() || b.numero(t) != "1" {
+		t.Errorf("spenta: %v, attiva %v, negozio %s", err, b.attiva(), b.numero(t))
+	}
+	must(t, os.Remove(filepath.Join(b.dir, "timer-fermo")))
+	if err := b.r.controllo(context.Background()); err != nil || !b.attiva() || b.numero(t) != "2" {
+		t.Errorf("accesa: %v, attiva %v, negozio %s", err, b.attiva(), b.numero(t))
 	}
 }
 

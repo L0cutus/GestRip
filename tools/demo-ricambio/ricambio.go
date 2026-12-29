@@ -101,6 +101,11 @@ func (r ricambio) controllo(ctx context.Context) error {
 		return err
 	}
 	if s.InCorso {
+		// Un giro partito prima dello spegnimento può arrivare qui dopo: la demo spenta non si riaccende.
+		if err := r.timerAttivo(ctx); err != nil {
+			r.scrivi("un ricambio è rimasto a metà, ma non lo finisco: %v", err)
+			return nil
+		}
 		if err := r.riprendi(ctx, s.Altro); !errors.Is(err, errNonRisponde) {
 			return err
 		}
@@ -116,6 +121,12 @@ func (r ricambio) controllo(ctx context.Context) error {
 	case "inactive", "deactivating":
 		r.scrivi("la demo è ferma: non la tocco")
 		return nil
+	case "active":
+	default: // caduta: spenta così resta «failed», e non si riaccende
+		if err := r.timerAttivo(ctx); err != nil {
+			r.scrivi("la demo è %s, ma non la azzero: %v", strings.TrimSpace(attiva), err)
+			return nil
+		}
 	}
 	return r.ricambia(ctx, s.Motivo)
 }
@@ -154,12 +165,21 @@ func (r ricambio) riprendi(ctx context.Context, altro bool) error {
 	return r.fai(ctx, "riuscito")
 }
 
-// subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde. Con il timer fermo la
-// demo è spenta: accenderla da qui la lascerebbe aperta senza più azzeramenti.
+// timerAttivo è nil se il timer del ricambio gira. Con il timer fermo la demo è spenta: accenderla da qui la lascerebbe aperta
+// senza più azzeramenti.
+func (r ricambio) timerAttivo(ctx context.Context) error {
+	x, err := r.systemctl(ctx, "is-active", timer)
+	if strings.TrimSpace(x) == "active" {
+		return nil
+	}
+	return fmt.Errorf("%s non è attivo (%w): la demo resterebbe accesa senza azzerarsi più. Prima: systemctl enable --now %s %s",
+		timer, err, timer, servizio)
+}
+
+// subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde.
 func (r ricambio) subito(ctx context.Context) error {
-	if x, err := r.systemctl(ctx, "is-active", timer); strings.TrimSpace(x) != "active" {
-		return fmt.Errorf("%s non è attivo (%w): la demo resterebbe accesa senza azzerarsi più. Prima: systemctl enable --now %s %s",
-			timer, err, timer, servizio)
+	if err := r.timerAttivo(ctx); err != nil {
+		return err
 	}
 	s, err := r.leggiStato(ctx)
 	if err != nil {
