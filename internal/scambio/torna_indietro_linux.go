@@ -132,10 +132,11 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
 	}
 	fatto := "torna-indietro fatto (versione " + prima + ", database di prima, tutti i login annullati)"
-	if (interrotto.Load() || err != nil) && a.siSpegne() {
+	segnale := interrotto.Load() // una lettura sola, come in ritorno
+	if (segnale || err != nil) && a.siSpegne() {
 		return "", spegnimento(err) // resta «ritorno-in-corso»: lo finisce finisciIlRitorno
 	}
-	if segnale := interrotto.Load(); segnale || err != nil {
+	if segnale || err != nil {
 		// Un segnale tronca il controllo: la versione di prima si ferma come quando non risponde, così lo stato dopo
 		// un «fallito» è sempre lo stesso (servizio fermo, database di prima, current sulla versione di prima).
 		perché := " ma la versione di prima non risponde"

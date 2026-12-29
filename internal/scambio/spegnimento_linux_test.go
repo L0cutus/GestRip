@@ -283,7 +283,7 @@ func TestSiSpegne(t *testing.T) {
 	} {
 		inizio := time.Now()
 		s := servizioSystemctl{programma: copione(t, corpo), tempo: 300 * time.Millisecond}
-		if s.siSpegne() != voluto || time.Since(inizio) > 5*time.Second {
+		if s.siSpegne() != voluto || time.Since(inizio) > 2500*time.Millisecond {
 			t.Errorf("%q: %v", corpo, !voluto)
 		}
 	}

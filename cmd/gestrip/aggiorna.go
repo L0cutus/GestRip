@@ -760,9 +760,9 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 		}
 		if !a.aspetta(ctx, a.intervallo) {
 			// Solo SIGTERM arriva qui (SIGHUP e SIGINT sono ignorati): il giornale resta senza esito, quindi
-			// «interrotta» appena il lucchetto è libero, e GestRip al prossimo avvio si ferma (non si indovina).
-			return aggiorna.Scambio{}, fermo("attesa dell'esito interrotta: il giornale resta senza esito e GestRip non " +
-				"riparte finché non controlla chi ti aiuta (gestrip giornale stato)")
+			// «interrotta» appena il lucchetto è libero, e al prossimo avvio decidono serve e l'aiutante (riprendiAllAvvio).
+			return aggiorna.Scambio{}, fermo("attesa dell'esito interrotta: il giornale resta senza esito. Alla prossima " +
+				"accensione GestRip prova a finire da solo; se resta fermo deve controllare chi ti aiuta (gestrip giornale stato)")
 		}
 	}
 }

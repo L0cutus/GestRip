@@ -399,14 +399,15 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
-	if (interrotto.Load() || err != nil) && a.siSpegne() {
+	segnale := interrotto.Load() // una lettura sola: arrivato dopo, con la risposta già buona, non conta
+	if (segnale || err != nil) && a.siSpegne() {
 		return "", errors.Join(causa, spegnimento(err)) // resta «ritorno-in-corso»: lo finisce finisciIlRitorno
 	}
-	if g.ripresa && (interrotto.Load() || ctx.Err() != nil) {
+	if g.ripresa && (segnale || ctx.Err() != nil) {
 		// Nessuno aspetta l'esito: resta «ritorno-in-corso», e lo finisce la prossima accensione (finisciIlRitorno).
 		return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto: si finisce alla prossima accensione"))
 	}
-	if interrotto.Load() {
+	if segnale {
 		esito, errG := g.fallito(err, motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
 			"di prima, lasciata avviata"+dati)
 		return esito, errors.Join(causa, errG)
@@ -698,7 +699,7 @@ func (g *giro) interrotto(ctx context.Context, causa error) (string, error) {
 	if quale == g.da {
 		return g.fallitoPrima(ctx, causa, motivo)
 	}
-	if quale == g.ric.Versione && g.a.siSpegne() {
+	if g.a.siSpegne() { // anche se current non si legge: alla riaccensione si guarda di nuovo
 		return "", spegnimento(causa) // senza esito: la prova la finisce finisciLaProva
 	}
 	causa = errors.Join(causa, g.avvia(ctx))

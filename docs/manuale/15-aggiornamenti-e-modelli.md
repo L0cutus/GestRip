@@ -197,7 +197,8 @@ blackout sa dove si era fermato.
   il giornale fermo»).
 
 Vale lo stesso se il PC viene spento o riavviato normalmente mentre GestRip controlla la versione nuova, o quella di prima dopo un
-ritorno. Se invece stava rimettendo la versione nuova dopo un ritorno non riuscito, può servire chi ti aiuta con GestRip.
+ritorno. Se invece stava rimettendo la versione nuova dopo un ritorno non riuscito, o se la versione di prima è troppo vecchia per saperlo
+fare, resta fermo: chiama chi ti aiuta con GestRip.
 
 Quando riparte, nella pagina «Aggiornamenti» la riga «Ultima operazione del giornale» dice «Si è interrotto, di solito
 perché è mancata la corrente.» e com'è finita. Se l'operazione non è stata fatta, dice anche se si può riprovare. Se era
