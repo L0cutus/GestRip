@@ -437,7 +437,7 @@ type EsitoCopiaRemota struct {
 	Archivio     string
 	Registrato   bool
 	Rotazione    EsitoRotazione
-	// Ruotata: anche la rotazione remota è riuscita (DiPrimaSulServer, slice 271).
+	// Ruotata: anche la rotazione remota è riuscita, e la riga in copie_remote è scritta (DiPrimaSulServer, slice 271).
 	Ruotata bool
 }
 

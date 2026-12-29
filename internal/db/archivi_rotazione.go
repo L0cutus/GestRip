@@ -176,15 +176,16 @@ func segnaArchivi(ctx context.Context, d *DB, q string, id []int64, adesso time.
 	return nil
 }
 
-// NottiDiBackup conta i turni diversi con almeno un'esecuzione del backup (di ogni esito) cominciata fra dal e fino. È
-// la misura dei giorni passati davvero che non si fida del solo orologio: un orologio che salta avanti di tre mesi non
+// NottiConBackup conta i turni diversi con almeno un backup riuscito sulla chiavetta ('ok', o 'avviso': riuscito con un
+// errore dopo) cominciato fra dal e fino. È la misura dei giorni passati davvero che non si fida del solo orologio: un orologio che salta avanti di tre mesi non
 // aggiunge tre mesi di turni.
-func NottiDiBackup(ctx context.Context, q Interrogatore, dal, fino time.Time) (int, error) {
+func NottiConBackup(ctx context.Context, q Interrogatore, dal, fino time.Time) (int, error) {
 	var n int
-	err := q.QueryRowContext(ctx, `SELECT count(DISTINCT turno) FROM esecuzioni_backup WHERE iniziato_il >= ? AND iniziato_il <= ?`,
+	err := q.QueryRowContext(ctx, `SELECT count(DISTINCT turno) FROM esecuzioni_backup
+		WHERE esito IN ('ok', 'avviso') AND iniziato_il >= ? AND iniziato_il <= ?`,
 		dal.UTC().Format(FormatoIstante), fino.UTC().Format(FormatoIstante)).Scan(&n)
 	if err != nil {
-		return 0, fmt.Errorf("notti di backup: %w", err)
+		return 0, fmt.Errorf("notti con un backup: %w", err)
 	}
 	return n, nil
 }

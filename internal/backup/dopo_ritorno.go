@@ -37,10 +37,11 @@ import (
 //   - **Rotazione:** dopo le regole di sempre Ruota e ruota tolgono un archivio di quelli solo se è scaduto e se
 //     percorso, byte e impronta ricalcolata combaciano. Ogni dubbio è un avviso e l'archivio resta; un errore qui non
 //     è mai un errore della rotazione.
-//   - **Orologio:** la scadenza vale solo se dal ritorno ci sono anche GiorniDopoIlRitorno turni di backup diversi
-//     nello storico (siToglieDal). Un orologio andato avanti non li inventa, uno tornato indietro non fa scadere niente;
+//   - **Orologio:** la scadenza vale solo se dal ritorno ci sono anche GiorniDopoIlRitorno turni diversi con un
+//     backup riuscito nello storico (siToglieDal). Un orologio andato avanti non li inventa, uno tornato indietro non fa
+//     scadere niente;
 //     un ritorno con una data nel nome che non torna conta dal più tardo degli istanti conosciuti (istanteDelRitorno).
-//     Il prezzo: le notti a PC spento allungano l'attesa di altrettanti giorni.
+//     Il prezzo: le notti a PC spento, o con il backup fallito, allungano l'attesa di altrettanti giorni.
 
 // GiorniDopoIlRitorno è per quanti giorni dal ritorno i suoi archivi non si toccano: la conservazione dei dati messi da
 // parte (pulizia.GiorniConservazione; un test controlla che siano uguali).
@@ -317,11 +318,11 @@ func scegliDiPrima(aa []archivioInCartella, righe []db.ArchivioSoloRotazione, co
 }
 
 // siToglieDal è il primo istante in cui l'archivio si può togliere, visto adesso: la scadenza più tarda delle sue righe,
-// e mai prima che dal ritorno ci siano GiorniDopoIlRitorno turni di backup (se ne mancano k, fra k giorni).
+// e mai prima che dal ritorno ci siano GiorniDopoIlRitorno turni con un backup riuscito (se ne mancano k, fra k giorni).
 func (p diPrima) siToglieDal(ctx context.Context, q db.Interrogatore, adesso time.Time) (time.Time, error) {
 	var dal time.Time
 	for _, r := range p.righe {
-		notti, err := db.NottiDiBackup(ctx, q, r.RitornatoIl, adesso)
+		notti, err := db.NottiConBackup(ctx, q, r.RitornatoIl, adesso)
 		if err != nil {
 			return time.Time{}, err
 		}
@@ -430,8 +431,8 @@ func prossimo(v []diPrima) diPrima {
 // togli rilegge l'archivio p con impronta e, se è uno di quelli registrati, lo cancella con cancella. Un dubbio o un
 // errore è un avviso in e, e l'archivio resta. Prima di leggere si segna provato: uno che non si riesce mai a leggere
 // non ferma gli altri. Prima di cancellare si segna tolto: se la corrente manca in mezzo l'archivio resta per sempre, ma
-// una copia rimessa lì da qualcuno non si cancella mai. pronto guarda che il backup appena fatto e p siano ancora
-// quelli visti; si chiede prima del segno, per non consumare la riga, e di nuovo subito prima di cancellare.
+// una copia rimessa lì da qualcuno non si cancella mai. La lettura può durare ore: pronto rifà tutti i controlli su
+// quello che c'è adesso; si chiede prima del segno, per non consumare la riga, e di nuovo subito prima di cancellare.
 func (p diPrima) togli(ctx context.Context, q *db.DB, adesso time.Time, e *EsitoRotazione, impronta func() (string, error),
 	pronto func() error, ultimo func(nome string), cancella func() error) {
 	n := p.voce.nome
@@ -453,10 +454,11 @@ func (p diPrima) togli(ctx context.Context, q *db.DB, adesso time.Time, e *Esito
 		return
 	}
 	controlla := func() error {
-		if err := ctx.Err(); err != nil {
-			return err
+		err := pronto()
+		if fermo := context.Cause(ctx); fermo != nil { // anche arrivato durante pronto
+			return fermo
 		}
-		return pronto()
+		return err
 	}
 	if err := controlla(); err != nil {
 		resta(err)
@@ -482,15 +484,51 @@ func (p diPrima) togli(ctx context.Context, q *db.DB, adesso time.Time, e *Esito
 
 // Gli errori di pronto.
 var (
-	errNuovoCambiato = errors.New("il backup appena fatto non c'è più o è cambiato")
-	errCambiato      = errors.New("è cambiato mentre si controllava")
+	errNuovoCambiato  = errors.New("il backup appena fatto non c'è più o è cambiato")
+	errCambiato       = errors.New("è cambiato mentre si controllava")
+	errNonScaduto     = errors.New("adesso non è più scaduto (orologio?)")
+	errRemotoCambiato = errors.New("la copia remota è stata spenta o cambiata")
 )
+
+// ancoraScaduto rifà i controlli di scaduti per il solo p, con gli archivi presenti e l'ora riletti.
+func ancoraScaduto(ctx context.Context, q db.Interrogatore, p diPrima, registro []db.ArchivioRegistrato, presenti []archivioInCartella,
+	adesso time.Time) error {
+	v, err := scaduti(ctx, q, []diPrima{p}, registro, presenti, adesso)
+	if err == nil && len(v) == 0 {
+		err = errNonScaduto
+	}
+	return err
+}
+
+// presenti rilegge gli archivi della chiavetta, nella cartella bloccata.
+func (d *Destinazione) presenti() ([]archivioInCartella, error) {
+	nomi, err := nomiDi(d.d)
+	if err != nil {
+		return nil, err
+	}
+	var aa []archivioInCartella
+	for _, n := range nomi {
+		t, ok := istanteDelNome(reArchivio, n)
+		if !ok {
+			continue
+		}
+		v, err := guardaVoce(d.d, n)
+		if err != nil {
+			return nil, err
+		}
+		if v.id.dev == d.id.dev {
+			aa = append(aa, archivioInCartella{voce: v, t: t})
+		}
+	}
+	return aa, nil
+}
 
 // togliDiPrima toglie dalla chiavetta un archivio di prima di un ritorno scaduto, fra quelli (aa) che Ruota ha guardato:
 // uno per backup, perché rileggerli tutti ritarderebbe la copia remota di ore. nuovo è il nome del backup appena fatto.
 // Il file riletto è quello aperto nella cartella bloccata, e dev'essere quello dell'elenco prima e dopo la lettura.
 func (d *Destinazione) togliDiPrima(ctx context.Context, q *db.DB, registro []db.ArchivioRegistrato, aa []archivioInCartella,
-	nuovo string, adesso time.Time, e *EsitoRotazione) {
+	nuovo string, o clock.Orologio, e *EsitoRotazione) {
+	adesso := o.Adesso()
 	v, err := d.diPrima(ctx, q, registro, aa)
 	if err == nil {
 		// aa ha ancora gli archivi appena tolti da Ruota, ma fra i 7 + 4 non ce n'è nessuno: se quelli scelti dal registro
@@ -509,13 +547,17 @@ func (d *Destinazione) togliDiPrima(ctx context.Context, q *db.DB, registro []db
 	p := prossimo(v)
 	p.togli(ctx, q, adesso, e, func() (string, error) { return d.improntaDi(ctx, p.voce) },
 		func() error {
+			presenti, err := d.presenti()
+			if err != nil {
+				return err
+			}
 			if w, err := guardaVoce(d.d, nuovo); err != nil || w != visto {
 				return errNuovoCambiato
 			}
 			if w, err := guardaVoce(d.d, p.voce.nome); err != nil || w != p.voce {
 				return errCambiato
 			}
-			return nil
+			return ancoraScaduto(ctx, q.Lettura, p, registro, presenti, o.Adesso())
 		}, primaDiTogliereArchivio, func() error { return togliVoce(d.d, p.voce.nome) })
 }
 
@@ -552,15 +594,15 @@ func (d *Destinazione) improntaDi(ctx context.Context, v voceCartella) (string, 
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// TogliDiPrima toglie dal server un archivio di prima di un ritorno scaduto, dopo la copia remota riuscita di ris (il
-// file archivio) e la sua rotazione. Uno per turno di backup (ora è l'ora del backup), anche con «Esegui adesso», il
-// comando o un riavvio: rileggerlo vuol dire scaricarlo tutto (a flusso, niente su disco). Ha una connessione sua,
-// aperta solo se in tabella c'è qualcosa di scaduto, che il sorvegliante chiude dopo TempoImpronta: finisce così
-// qualunque operazione in corso, anche con un server che risponde piano. Si fa dopo aver scritto le righe della copia e
-// del backup, che in quelle ore non devono sembrare mancanti né perdersi con la corrente. Un dubbio o un errore è un
-// avviso, e l'archivio resta. SFTP non dà l'inode: il file si riconosce, come nella rotazione di sempre, da tipo, byte e
-// ora di modifica.
-func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, archivio string, ris Risultato, ora time.Duration,
+// TogliDiPrima toglie dal server un archivio di prima di un ritorno scaduto, dopo la copia remota riuscita (copia) di
+// ris e la sua rotazione. Uno per turno di backup (ora è l'ora del backup), anche con «Esegui adesso», il comando o un
+// riavvio: rileggerlo vuol dire scaricarlo tutto (a flusso, niente su disco). Ha una connessione sua, aperta solo se in
+// tabella c'è qualcosa di scaduto che quella rotazione ha visto e lasciato, che il sorvegliante chiude dopo
+// TempoImpronta: finisce così qualunque operazione in corso, anche con un server che risponde piano. Si fa dopo aver
+// scritto le righe della copia e del backup, che in quelle ore non devono sembrare mancanti né perdersi con la
+// corrente. Un dubbio o un errore è un avviso, e l'archivio resta. SFTP non dà l'inode: il file si riconosce, come
+// nella rotazione di sempre, da tipo, byte e ora di modifica.
+func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, copia EsitoCopiaRemota, ris Risultato, ora time.Duration,
 	adesso clock.Orologio) (e EsitoRotazione) {
 	nonToccati := func(err error) EsitoRotazione {
 		e.avvisa("archivi di prima di un ritorno sul server non toccati: %v", err)
@@ -576,7 +618,8 @@ func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, archivio string, ri
 		if !x.ProvatoIl.IsZero() && Turno(x.ProvatoIl, ora) == Turno(inizio, ora) {
 			return e
 		}
-		daProvare = daProvare || !x.Tolto && !x.Diverso && !inizio.Before(x.ScadeIl)
+		daProvare = daProvare || !x.Tolto && !x.Diverso && !inizio.Before(x.ScadeIl) &&
+			slices.Contains(copia.Rotazione.Lasciati, path.Base(x.Archivio))
 	}
 	if !daProvare {
 		return e
@@ -596,19 +639,28 @@ func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, archivio string, ri
 		return nonToccati(senzaIndirizzo(err))
 	}
 	defer s.chiudi()
-	voci, err := s.sftp.ReadDir(cartella)
-	if err != nil {
-		return nonToccati(senzaIndirizzo(s.causa(err)))
-	}
-	var aa []archivioInCartella
-	visti := map[string]os.FileInfo{}
-	nuovo := path.Base(archivio)
-	for _, fi := range voci {
-		if t, ok := istanteDelNome(reArchivio, fi.Name()); ok && fi.Mode().IsRegular() {
-			visti[fi.Name()] = fi
-			aa = append(aa, archivioInCartella{voce: voceCartella{nome: fi.Name(), normale: true, byte: fi.Size()}, t: t})
+	elenco := func() (aa []archivioInCartella, visti map[string]os.FileInfo, err error) {
+		if err := s.cartella(cartella); err != nil { // non un collegamento, come in Copia
+			return nil, nil, senzaIndirizzo(err)
 		}
+		voci, err := s.sftp.ReadDir(cartella)
+		if err != nil {
+			return nil, nil, senzaIndirizzo(s.causa(err))
+		}
+		visti = map[string]os.FileInfo{}
+		for _, fi := range voci {
+			if t, ok := istanteDelNome(reArchivio, fi.Name()); ok && fi.Mode().IsRegular() {
+				visti[fi.Name()] = fi
+				aa = append(aa, archivioInCartella{voce: voceCartella{nome: fi.Name(), normale: true, byte: fi.Size()}, t: t})
+			}
+		}
+		return aa, visti, nil
 	}
+	aa, visti, err := elenco()
+	if err != nil {
+		return nonToccati(err)
+	}
+	nuovo := path.Base(copia.Archivio)
 	if fi := visti[nuovo]; fi == nil || fi.Size() != ris.ByteCifrati {
 		return nonToccati(errNuovoCambiato)
 	}
@@ -637,13 +689,20 @@ func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, archivio string, ri
 		}
 		return sha, nil
 	}, func() error {
-		if fi, err := s.sftp.Lstat(archivio); err != nil || !uguale(nuovo, fi) {
+		presenti, _, err := elenco()
+		if err != nil {
+			return err
+		}
+		if fi, err := s.sftp.Lstat(copia.Archivio); err != nil || !uguale(nuovo, fi) {
 			return errNuovoCambiato
 		}
 		if fi, err := s.sftp.Lstat(path.Join(cartella, n)); err != nil || !uguale(n, fi) {
 			return errCambiato
 		}
-		return nil
+		if c, _, configurata, err := LeggiConfigRemota(ctx, q.Lettura); err != nil || !configurata || c != r.Config {
+			return errRemotoCambiato
+		}
+		return ancoraScaduto(ctx, q.Lettura, p, registro, presenti, adesso.Adesso())
 	}, primaDiTogliereRemoto, func() error {
 		if err := s.sftp.Remove(path.Join(cartella, n)); err != nil {
 			return senzaIndirizzo(s.causa(err))
@@ -687,7 +746,7 @@ func (g Giro) DiPrimaSulServer(ctx context.Context, eg EsitoGiro) (EsitoRotazion
 	if err != nil {
 		return EsitoRotazione{}, err
 	}
-	e := g.Remoto.TogliDiPrima(ctx, g.DB, eg.Remoto.Archivio, eg.Risultato, ora, orologioODi(g.Registro))
+	e := g.Remoto.TogliDiPrima(ctx, g.DB, eg.Remoto, eg.Risultato, ora, orologioODi(g.Registro))
 	for _, n := range e.DiPrima {
 		if err := g.dire("tolto %s dal server remoto (di prima di un ritorno alla versione precedente, scaduto)\n", n); err != nil {
 			return e, err

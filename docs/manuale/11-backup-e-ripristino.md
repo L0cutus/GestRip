@@ -76,8 +76,9 @@ Ogni notte alle **02:30** (ora italiana) se non la cambi, **tutti i giorni**, an
    settimana; gli altri suoi archivi li cancella. Cancella solo dopo che il backup nuovo è controllato, mai
    l'ultimo buono, mai file messi lì da altri. Vuol dire che una busta eliminata per sempre resta nei backup per
    circa 5 settimane, poi non c'è più (capitolo 12). Fanno eccezione i backup di prima di un ritorno alla versione
-   precedente (capitolo 15): restano **90 giorni**, in più rispetto agli altri, poi si tolgono da soli, al massimo uno per ogni backup riuscito.
-   Se in quei mesi il PC è rimasto spento qualche notte, restano altrettanti giorni in più;
+   precedente (capitolo 15): restano in più rispetto agli altri, di solito **3 o 4 mesi**, poi si tolgono da soli, al
+   massimo uno per ogni backup riuscito. Servono 90 giorni dal ritorno e 90 notti con un backup riuscito: ogni notte
+   con il PC spento, o con il backup non riuscito, allunga l'attesa di un giorno;
 4. se la copia remota è configurata, manda lo stesso backup sul server (vedi più avanti).
 
 Cosa succede quando qualcosa non va per il verso giusto:

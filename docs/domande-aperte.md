@@ -915,7 +915,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
 67. **La chiavetta dei backup può riempirsi e il titolare lo sa solo a backup fallito (misura della 271, 29/12/2026). Da fare prima di dare il
    programma ad altri negozi, dove il tecnico non c'è; non urgente.** Un archivio pesa quanto i dati (3,6 GB con 3.400 foto da 1 MiB e 34 MB di
    database: la cifratura non comprime). Senza ritorni a una versione precedente sulla chiavetta ce ne sono al massimo 12 insieme, 43 GB. Un ritorno
-   ne lascia senza riga al massimo 11 (voce 66), che con la 271 restano 90 giorni:
+   ne lascia senza riga al massimo 11 (voce 66), che con la 271 restano 90 giorni, o di più se qualche notte il backup manca. I due
+   massimi, e la tabella, valgono con le verifiche riuscite: un archivio con la verifica fallita resta in più.
 
    | Ritorni in 90 giorni | Archivi al massimo | 3,6 GB l'uno | 7 GB l'uno (foto raddoppiate) |
    |---|---|---|---|
@@ -937,6 +938,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
      chiede se usarla per i backup. Una chiavetta qualunque infilata nel PC non diventa mai da sola quella dei backup.
    - GestRip non formatta e non cancella niente di quello che c'è sopra. Se il formato non va bene lo dice in parole semplici.
    - La 230 aggiorna il messaggio della chiavetta piena (`codaDiPrima` in `internal/backup/dopo_ritorno.go`) e il capitolo 11 del manuale.
+68. **L'informativa privacy dice «circa 5 settimane» anche per i backup di prima di un ritorno (revisione della 271, 29/12/2026). Aspetta una
+   decisione di Stefano.** Perché: dopo un ritorno a una versione precedente quelle copie restano oltre le 5 settimane, e prima della 271
+   restavano per sempre. Finché non risponde `internal/web/pagine/privacy.html` resta com'è. Due **proposte**, non testi approvati:
+   - punto 2, dopo «in circa 5 settimane»: «Se torniamo a una versione precedente del programma, le copie fatte prima di quel momento possono
+     restare più a lungo, di solito 3 o 4 mesi.»
+   - punto 6: «di solito in circa 5 settimane».
 
 ## Note per lo standalone
 

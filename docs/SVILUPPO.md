@@ -1949,8 +1949,10 @@ Via del coordinatore del 17/11, tutto approvato:
   sulla chiavetta, uno per turno sul server (connessione a parte, per ultima, al più due ore). Prima servono al loro posto, con i byte giusti, tutti i 7 + 4
   scelti da `daTenere` sul **registro** (`settePiuQuattro`), e il backup appena fatto. `tolto_il` si scrive prima di cancellare: quel percorso non si tocca più.
   Un'ora nel futuro nel registro ferma tutto. Ogni dubbio è un avviso e l'archivio resta. `esecuzioni_backup` non si sfoltisce: servono i 90 turni.
-  **Orologio:** oltre alla data servono 90 turni di backup diversi nello storico dopo il ritorno, così un orologio andato avanti non fa scadere niente
-  prima; le notti a PC spento allungano l'attesa. Non parte in demo, su una copia isolata, con `-senza-lavori-automatici` e senza chiavetta.
+  La rilettura può durare ore: prima del segno e subito prima di cancellare si rifà tutto (elenco e 7 + 4, ora e scadenza, stop, backup appena fatto; sul
+  server anche la cartella e la configurazione della copia remota).
+  **Orologio:** oltre alla data servono 90 turni diversi con un backup **riuscito** nello storico dopo il ritorno, così un orologio andato avanti non fa scadere niente
+  prima; le notti a PC spento o con il backup fallito allungano l'attesa. Non parte in demo, su una copia isolata, con `-senza-lavori-automatici` e senza chiavetta.
 - **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in
   una stessa risposta di systemd il servizio è `activating`/`auto-restart`, senza processo, e `NRestarts` è salito di almeno 3 dal minimo visto in quell'attesa
   (92 secondi nello studio). Mai il valore assoluto, che uno stop durante l'attesa del riavvio non azzera; mai con un processo vivo. Con

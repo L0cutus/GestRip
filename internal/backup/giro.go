@@ -189,7 +189,7 @@ func (g Giro) Esegui(ctx context.Context) (e EsitoGiro, err error) {
 		return e, g.dire("backup riuscito\n")
 	}
 	// La rotazione solo adesso: archivio verificato e registrato come chiavetta (D-114).
-	rot, errRot := dest.Ruota(ctx, g.DB, r, orologioODi(g.Registro).Adesso())
+	rot, errRot := dest.Ruota(ctx, g.DB, r, orologioODi(g.Registro))
 	e.Rotazione = rot
 	for _, n := range rot.Tolti {
 		if err := g.dire("tolto %s (rotazione 7 + 4)\n", n); err != nil {
@@ -278,6 +278,7 @@ func (g Giro) copiaRemota(ctx context.Context, dest *Destinazione, r Risultato, 
 	_, errRiga := db.RegistraCopiaRemota(ctxScrivi, g.DB, riga)
 	if errRiga != nil {
 		errRiga = fmt.Errorf("copia remota, riga non scritta: %w", errRiga)
+		e.Remoto.Ruotata = false // per DiPrimaSulServer: in quelle ore la copia sembrerebbe mancare
 	}
 	if err != nil {
 		err = fmt.Errorf("copia remota: %w", err)

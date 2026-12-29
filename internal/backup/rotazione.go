@@ -149,7 +149,8 @@ func daTenere(aa []archivioInCartella, loc *time.Location) map[string]bool {
 //   - prima di ogni cancellazione si riguarda il nome (stesso dispositivo, inode, byte, ora di modifica e di
 //     cambio di stato: un inode si può riusare); un cambio o un errore ferma la rotazione: quello che è tolto è
 //     tolto, il resto resta.
-func (d *Destinazione) Ruota(ctx context.Context, q *db.DB, nuovo Risultato, adesso time.Time) (EsitoRotazione, error) {
+func (d *Destinazione) Ruota(ctx context.Context, q *db.DB, nuovo Risultato, o clock.Orologio) (EsitoRotazione, error) {
+	adesso := o.Adesso()
 	if d.chiavetta == nil {
 		return EsitoRotazione{}, fmt.Errorf("%w: la destinazione non è una chiavetta", ErrRotazione)
 	}
@@ -251,7 +252,7 @@ func (d *Destinazione) Ruota(ctx context.Context, q *db.DB, nuovo Risultato, ade
 		}
 		e.Tolti = append(e.Tolti, a.voce.nome)
 	}
-	d.togliDiPrima(ctx, q, righe, aa, filepath.Base(nuovo.File), adesso, &e)
+	d.togliDiPrima(ctx, q, righe, aa, filepath.Base(nuovo.File), o, &e)
 	if len(e.Tolti)+len(e.DiPrima) > 0 {
 		if err := d.d.Sync(); err != nil {
 			return e, fmt.Errorf("backup: rotazione, fsync della chiavetta: %w", err)

@@ -1,7 +1,8 @@
 # 271 — Dopo un ritorno i backup rimasti senza riga si tolgono da soli, ma solo dopo 90 giorni
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-265, D-268. **Voce:** 66. **Rischio:** alto (cancella backup).
-- **Modello:** Opus. Revisione: Codex, primo giro «non si unisce»; corretta o dichiarata nei limiti. Secondo giro: da fare.
+- **Modello:** Opus. Revisione: Codex, primo giro «non si unisce»; corretta o dichiarata nei limiti. Secondo giro «non si unisce»: corretti i punti scelti dal
+  coordinatore, gli altri nei limiti o scartati. Terzo giro: non previsto finora.
 
 ## Cosa cambia
 - Prima: gli archivi fatti fra un aggiornamento e il suo ritorno perdevano la riga nel registro e restavano per sempre, sulla chiavetta e sul server.
@@ -20,9 +21,15 @@
 - **7 + 4 al loro posto:** `daTenere` sceglie fra i file presenti e non vede quelli che mancano. Qui si applica anche al registro, e ogni archivio scelto deve
   esserci con i suoi byte. Così su una chiavetta appena cambiata non si toglie niente finché i 7 + 4 non si sono riformati (circa cinque settimane).
 - **Una volta sola:** `tolto_il` si scrive subito prima di cancellare. Una copia rimessa a mano lì resta; dopo un blackout in mezzo, o una cancellazione non
-  riuscita, resta anche l'originale. Subito prima si riguardano lo stop, il backup appena fatto e l'archivio.
-- **Orologio:** alla data si aggiunge un conto che non dipende solo dall'orologio: servono 90 turni di backup diversi dopo il ritorno. Orologio avanti: non scade
-  niente prima. Orologio indietro: non scade niente. Se era indietro al momento del ritorno, i 90 giorni contano dal più tardo fra l'ultimo backup messo da
+  riuscita, resta anche l'originale.
+- **Ultimo controllo, due volte** (prima del segno e subito prima di cancellare), perché la rilettura può durare ore: si rileggono l'elenco della
+  destinazione, i 7 + 4, il backup appena fatto, l'archivio, l'ora (scadenza e ora nel futuro) e lo stop. Sul server anche la cartella, che non dev'essere
+  un collegamento, e la configurazione: se la copia remota è stata spenta o cambiata non si toglie niente.
+- **Seconda connessione solo se serve:** una riga scaduta, non tolta e non diversa, il cui file la rotazione remota appena fatta ha visto e lasciato; e solo se le
+  righe della copia remota e dello storico sono scritte.
+- **Orologio:** alla data si aggiunge un conto che non dipende solo dall'orologio: servono 90 turni diversi con un backup riuscito
+  sulla chiavetta dopo il ritorno (una notte fallita non conta). Orologio avanti: non scade niente prima. Orologio indietro: non scade niente. Se era indietro
+  al momento del ritorno, i 90 giorni contano dal più tardo fra l'ultimo backup messo da
   parte e adesso. Con un'ora nel futuro nel registro dei backup non si toglie niente.
 - **Chiavetta piena:** nessuna cancellazione anticipata. Il motivo del backup fallito e il riquadro rosso dicono quanti backup di prima di un ritorno
   ci sono, quanti GB e da che giorno cominciano a togliersi; per avere posto prima, una chiavetta più grande (testo approvato). Solo se lo spazio manca sulla
@@ -33,7 +40,10 @@
 - La rotazione parte solo dopo un backup riuscito (guardia di sempre) e così resta: con la chiavetta già piena nemmeno gli archivi scaduti si tolgono da soli.
 
 ## Limiti
-- Le notti senza backup (PC spento) allungano i 90 giorni di altrettante notti.
+- Le notti senza un backup riuscito (PC spento, chiavetta che manca) allungano i 90 giorni di altrettante notti.
+- Il segno `tolto_il` può andare perso con un blackout subito dopo la cancellazione, o con un secondo ritorno. Conta solo se qualcuno rimette a mano la stessa
+  copia nello stesso percorso: dopo le stesse guardie verrebbe tolta di nuovo.
+- Con i 7 + 4 incompleti, o con altre notti senza backup, la data nel messaggio della chiavetta piena è la prima possibile, non una promessa.
 - Se i dati messi da parte non ci sono più (tolti a mano, o puliti prima del recupero) i loro archivi restano, come prima della 271.
 - Le righe che stanno solo nella `archivi_solo_rotazione` di un database messo da parte (ritorni ripetuti) non si copiano: si copiano dai database messi da
   parte di allora, finché ci sono.
@@ -56,14 +66,17 @@
   notte prima della scadenza, poi tolti uno per notte. L'aiutante vero non gira in questa prova.
 - Una prova per ogni guardia, chiavetta e server finto; con la tabella piena «l'ultimo verificato» (D-11) e i 7 + 4 non cambiano; una prova ferma chi usa la
   tabella fuori dalla rotazione, un'altra chi comincia a sfoltire `esecuzioni_backup`.
+- Durante la rilettura e fra il segno e la cancellazione: sparisce un settimanale, l'orologio torna indietro, arriva lo stop; sul server anche copia remota
+  spenta, cambiata o illeggibile e cartella diventata un collegamento. Storico o riga della copia non scritti: la rilettura non parte.
 - La guardia dei 7 + 4 non resta ferma in un uso normale: 30 sequenze casuali di 400 giorni con più backup al giorno, verifiche fallite e PC spento anche due
   settimane. Con quasi tutti gli archivi persi il giorno 200 riparte da sola entro 60 giorni.
 - Migrazione: da un database della versione precedente con dati; la precedente rifiuta quello nuovo e, dopo il ritorno, apre la copia.
-- Mutazioni sulle guardie: 109, tutte uccise. Le 10 sopravvissute del primo giro dopo la revisione hanno portato prove nuove; un'altra ha mostrato una
-  condizione inutile, tolta dal codice.
+- Mutazioni sulle guardie: 128, uccise 127. Resta viva una: togliere il controllo «stesso disco» quando si rilegge l'elenco della chiavetta. Per provarla
+  serve un file montato da un altro disco (root); è la stessa condizione della rotazione di sempre.
 - Dopo le correzioni, pacchetti interi verdi: `internal/backup`, `db`, `importer`, `media`, `buste`, `pulizia`, `web` e `cmd/gestrip`; `go vet` su tutto e
   `staticcheck` sui pacchetti toccati puliti. Il comando `gestrip backup` chiama la stessa funzione del notturno, ma non ha una prova sua per il server.
 - **Da fare:** `-race`, banco, CI, VM; `tools/pacchetto` e una prova di `internal/apparecchio` con i temporanei fuori dalla cartella del repo.
 
 ## Per il manuale
-Fatto: capitolo 11 (quanti backup restano, poco spazio sulla chiavetta) e capitolo 15 («Cosa succede dopo il ritorno»).
+Fatto: capitolo 11 (quanti backup restano, poco spazio sulla chiavetta), capitoli 12 e 13 (quanto resta nei backup quello che si elimina) e capitolo 15 («Cosa
+succede dopo il ritorno»).

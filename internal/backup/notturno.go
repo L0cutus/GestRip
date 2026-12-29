@@ -413,7 +413,9 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 		return Esecuzione{}, false, err
 	}
 	e, eseguito, err = n.registra(ctx, riga, eg, err)
-	n.diPrimaSulServer(ctx, g, eg)
+	if eseguito { // senza la riga dello storico no: per ore il backup sembrerebbe non fatto
+		n.diPrimaSulServer(ctx, g, eg)
+	}
 	return e, eseguito, err
 }
 

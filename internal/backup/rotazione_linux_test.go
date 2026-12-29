@@ -124,7 +124,7 @@ func TestRuotaChiavetta(t *testing.T) {
 		}
 	}
 	d := r.apri(t)
-	e, err := d.Ruota(context.Background(), r.d, nuovo, notti[len(notti)-1].Add(time.Hour))
+	e, err := d.Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(notti[len(notti)-1].Add(time.Hour)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestRuotaChiavetta(t *testing.T) {
 		t.Errorf("file fuori: %q %v", b, err)
 	}
 	// Un secondo giro non toglie altro.
-	if e, err := d.Ruota(context.Background(), r.d, nuovo, notti[len(notti)-1].Add(time.Hour)); err != nil || len(e.Tolti) != 0 {
+	if e, err := d.Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(notti[len(notti)-1].Add(time.Hour))); err != nil || len(e.Tolti) != 0 {
 		t.Errorf("secondo giro: %v %v", e.Tolti, err)
 	}
 }
@@ -230,7 +230,7 @@ func TestRuotaNonCancellaConUnDubbio(t *testing.T) {
 				d = r.apri(t)
 			}
 			prima := r.archiviRimasti(t)
-			e, err := d.Ruota(context.Background(), r.d, nuovo, adesso)
+			e, err := d.Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso))
 			if !errors.Is(err, ErrRotazione) || len(e.Tolti) != 0 {
 				t.Errorf("errore %v, tolti %v", err, e.Tolti)
 			}
@@ -244,7 +244,7 @@ func TestRuotaNonCancellaConUnDubbio(t *testing.T) {
 		nuovo, adesso := dieciNotti(t, r)
 		ctx, annulla := context.WithCancel(context.Background())
 		annulla()
-		e, err := r.apri(t).Ruota(ctx, r.d, nuovo, adesso)
+		e, err := r.apri(t).Ruota(ctx, r.d, nuovo, clock.NuovoFinto(adesso))
 		if err == nil || len(e.Tolti) != 0 || len(r.archiviRimasti(t)) != 10 {
 			t.Errorf("errore %v, tolti %v", err, e.Tolti)
 		}
@@ -255,7 +255,7 @@ func TestRuotaNonCancellaConUnDubbio(t *testing.T) {
 		r := nuovaRuotaProva(t)
 		nuovo, adesso := dieciNotti(t, r)
 		futuro := r.archivio(t, adesso.Add(48*time.Hour), false, false)
-		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, adesso)
+		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso))
 		if err != nil || len(e.Tolti) != 3 || len(e.Lasciati) != 1 || e.Lasciati[0] != filepath.Base(futuro.File) {
 			t.Errorf("%+v %v", e, err)
 		}
@@ -275,7 +275,7 @@ func TestRuotaNonCancellaConUnDubbio(t *testing.T) {
 			}
 			return v, err
 		}
-		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, adesso)
+		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso))
 		if err != nil || len(e.Tolti) != 2 || len(e.Lasciati) != 1 || e.Lasciati[0] != altro {
 			t.Errorf("%+v %v", e, err)
 		}
@@ -283,7 +283,7 @@ func TestRuotaNonCancellaConUnDubbio(t *testing.T) {
 	// Il controllo funziona: senza dubbi la stessa scena toglie 16, 17 e 18.
 	r := nuovaRuotaProva(t)
 	nuovo, adesso := dieciNotti(t, r)
-	if e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, adesso); err != nil || len(e.Tolti) != 3 {
+	if e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso)); err != nil || len(e.Tolti) != 3 {
 		t.Fatalf("senza dubbi: %v %v", e.Tolti, err)
 	}
 }
@@ -303,7 +303,7 @@ func TestRuotaSiFerma(t *testing.T) {
 			}
 			return vecchio(d, nome)
 		}
-		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, adesso)
+		e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso))
 		if !errors.Is(err, ErrRotazione) || len(e.Tolti) != 1 || len(r.archiviRimasti(t)) != 9 {
 			t.Errorf("errore %v, tolti %v, rimasti %v", err, e.Tolti, r.archiviRimasti(t))
 		}
@@ -359,7 +359,7 @@ func TestRuotaSiFerma(t *testing.T) {
 					}
 				}
 			}
-			e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, adesso)
+			e, err := r.apri(t).Ruota(context.Background(), r.d, nuovo, clock.NuovoFinto(adesso))
 			if !errors.Is(err, ErrRotazione) || len(e.Tolti) != 0 {
 				t.Errorf("errore %v, tolti %v", err, e.Tolti)
 			}
@@ -415,7 +415,7 @@ func TestGiroCompletoSullaChiavetta(t *testing.T) {
 			SHA256: v.SHA256, Byte: v.ByteCifrati, CatturatoIl: catturato, VerificatoIl: o.Adesso(), Conteggi: v.Conteggi}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.Ruota(ctx, p.s.DB, r, o.Adesso()); err != nil {
+		if _, err := d.Ruota(ctx, p.s.DB, r, o); err != nil {
 			t.Fatal(err)
 		}
 		if err := d.Chiudi(); err != nil {

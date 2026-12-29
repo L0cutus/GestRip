@@ -160,7 +160,8 @@ non disponibile». Lo stesso per le foto e per i vecchi link degli artigiani.
 Eliminare una busta non tocca i backup già fatti: la busta resta dentro i backup fatti prima dell'eliminazione. Con la
 rotazione del capitolo 11 (gli ultimi **7 backup giornalieri** e un backup a settimana per le **4 settimane** prima)
 quei backup se ne vanno uno dopo l'altro: dopo **circa 5 settimane** la busta non c'è più in nessun backup, né sulla
-chiavetta né sulla copia remota.
+chiavetta né sulla copia remota. Fanno eccezione i backup di prima di un ritorno alla versione precedente, che restano di
+solito 3 o 4 mesi (capitolo 11).
 
 È voluto: chi elimina una busta lo fa apposta, spesso perché il cliente lo ha chiesto, e i suoi dati non devono restare
 in giro per sempre. Ma vuol dire anche che **chi si accorge di un errore dopo più di un mese rischia di non ritrovare più la busta**.
@@ -335,5 +336,6 @@ Nell'elenco «Azione» le azioni hanno il loro nome tecnico. Quelle di questo ca
   11, «Da sapere»). Se la chiavetta manca da giorni, la pagina Backup e il riquadro rosso lo dicono: sistemato il
   backup, tutto riparte da solo.
 - **Una busta nel cestino non è persa**: la si ripristina finché non è eliminata, anche dopo la finestra.
-- **Un'eliminazione non si annulla dal programma.** L'unica strada è un backup fatto prima, entro circa 5 settimane, e
-  un ripristino di tutti i dati: si perderebbe tutto il lavoro fatto dopo quel backup.
+- **Un'eliminazione non si annulla dal programma.** L'unica strada è un backup fatto prima, entro circa 5 settimane (di
+  solito 3 o 4 mesi per i backup di prima di un ritorno alla versione precedente, capitolo 11), e un ripristino di tutti i
+  dati: si perderebbe tutto il lavoro fatto dopo quel backup.

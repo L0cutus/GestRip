@@ -333,8 +333,8 @@ ed «Elimina definitivamente».*
 
 - Il programma **non elimina mai niente da solo**: è sempre un gesto del titolare.
 - Serve un **backup verificato sulla chiavetta, fatto dopo** che la vendita è andata nel cestino (il backup della notte
-  basta): se ti sbagli, la vendita è ancora dentro quel backup per circa 5 settimane (capitolo 12, «Per quanto resta nei
-  backup una busta eliminata»).
+  basta): se ti sbagli, la vendita è ancora dentro quel backup per circa 5 settimane, o di solito 3 o 4 mesi se è un
+  backup di prima di un ritorno alla versione precedente (capitolo 12, «Per quanto resta nei backup una busta eliminata»).
 - Si può eliminare anche una vendita con la garanzia ancora in corso, per esempio una vendita fatta per errore o su
   richiesta dell'acquirente per la sua privacy. Il suo numero V-AAAA-NNNN resta un **buco** nella numerazione e non
   viene mai riusato: il documento di cortesia non è fiscale, quindi il buco non crea problemi.

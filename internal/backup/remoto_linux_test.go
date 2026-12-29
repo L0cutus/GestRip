@@ -56,6 +56,9 @@ func nuovaCopiaProva(t *testing.T) *copiaProva {
 	srv.Autorizza(firma.PublicKey())
 	rm := &Remoto{Dati: r.dati, Componi: srv.Componi, Config: ConfigRemota{Host: "storage.invalid", Porta: 23, Utente: "u1",
 		Cartella: cartellaRemota, TipoChiaveServer: ssh.KeyAlgoED25519, Impronta: srv.Impronta()}}
+	if err := ScriviConfigRemota(context.Background(), r.d, rm.Config, alle(2026, 1, 1, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
 	return &copiaProva{ruotaProva: r, srv: srv, rm: rm}
 }
 
