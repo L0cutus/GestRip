@@ -1,7 +1,8 @@
 # 268 — Il modo demo
 
 - **Via:** C-127 (Stefano, 28/12/2026). **Decisione:** D-263, seconda di tre slice (267 negozio finto, 270 file del server).
-- **Banco:** da fare: con il modo demo spento le pagine devono restare identiche al byte.
+- **Banco** (29/12/2026, `s268`, modo demo spento): verde, 133 scenari HTTP e 62 nel browser, 0 differenze inattese, 0 errori, 32 minuti; differenze attese nello
+  stesso numero della 269.
 - **Modello:** implementatore Opus.
 
 ## Cosa cambia
