@@ -984,9 +984,14 @@ func TestRitornoRipresoGuasti(t *testing.T) {
 				if !secondo {
 					guastaFsync(n, n.a.radice)
 				}
+				if secondo { // la nota c'era già: una volta sola
+					x := q.scambio(n.prova)
+					x.Messaggio = "x; ATTENZIONE: " + aggiorna.NotaDisco
+					n.segnaStato(t, x)
+				}
 				e, err := n.riprendi()
 				if secondo {
-					if err != nil || e != aggiorna.EsitoRitornato || !strings.Contains(n.ultimo(t).Messaggio, aggiorna.NotaDisco) {
+					if err != nil || e != aggiorna.EsitoRitornato || strings.Count(n.ultimo(t).Messaggio, aggiorna.NotaDisco) != 1 {
 						t.Errorf("%q %v %+v", e, err, n.ultimo(t))
 					}
 					return

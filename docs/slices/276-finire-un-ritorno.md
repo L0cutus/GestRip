@@ -32,4 +32,8 @@
 - Ogni condizione del quadro tolta da sola: rifiuto con niente toccato. Avvio da fuori tentato a ogni passo.
 - Rientro vero spento a ogni passo, anche con una rinomina che non riesce: dall'annuncio in poi non si riprende mai.
 - Le prove sono state scritte dopo il codice.
-- Suite intere, `-race`, mutazioni, `scripts/check`, CI e banco: DA SCRIVERE.
+- **Mutazioni:** 63, 62 prese. Quella viva è equivalente: toglie «almeno un passo fatto», ma un giornale senza passi è già illeggibile. Una prova aggiunta (la nota sul disco una volta sola).
+- **`-race`** (`a743ed3`) su scambio, aggiorna, giornale e cmd/gestrip: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
+- **CI di prova** verde su `a743ed3` (52533541870), con systemd vero: un ritorno interrotto con il database di prima già rimesso finisce da solo in 2,4 s.
+- **Dopo `a743ed3`** cambiano solo un commento, le prove e i documenti.
+- `scripts/check` 0 su `a743ed3`; finale e banco: DA SCRIVERE.
