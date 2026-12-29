@@ -39,27 +39,7 @@ const (
 	margineMovimento = 5 * time.Second
 )
 
-// segnoProva è NomeProva: quando è cominciata l'ultima prova della versione nuova, in quale accensione del PC, e se dopo si può
-// ancora tornare indietro. Un ritorno vietato una volta resta vietato. Il permesso è scritto in positivo: un campo che manca lo nega.
-type segnoProva struct {
-	Id              string    `json:"id"`
-	Da              string    `json:"da"` // la versione della copia: nel giornale la può scrivere l'utente del servizio
-	A               string    `json:"a"`
-	Accensione      string    `json:"accensione"`
-	Quando          time.Time `json:"quando"`
-	Riprese         int       `json:"riprese"`
-	RitornoPermesso bool      `json:"ritorno_permesso"`
-	// Copia è la copia di prima come l'ha controllata il giro normale appena fatta.
-	Copia segnoCopia `json:"copia"`
-}
-
-// segnoCopia riconosce la copia di prima dopo un riavvio. Il dispositivo no: il suo numero può cambiare da un'accensione all'altra.
-type segnoCopia struct {
-	Inode   uint64    `json:"inode"`
-	Byte    int64     `json:"byte"`
-	Scritta time.Time `json:"scritta"`
-}
-
+// segnoDi dà il segno della copia c.
 func segnoDi(c infoFile) segnoCopia {
 	return segnoCopia{Inode: c.ino, Byte: c.dimensione, Scritta: c.scritto.UTC()}
 }
@@ -163,7 +143,7 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		return s, "", err
 	}
 	adesso := a.adesso()
-	s, errS := a.leggiProva(g.ric.Id)
+	s, errS := g.segno, g.errSegno
 	errA, errV := a.maiAperta(g.ric.Id, g.utente), a.installata(g.da)
 	switch {
 	case errS != nil:
@@ -305,7 +285,7 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		}
 	}
 	return &giro{a: a, ric: Richiesta{Id: id, Versione: r.A}, da: r.Da, utente: u, stato: s, statoPresente: presente, copia: copia,
-		ripresa: true}, nil
+		ripresa: true, segno: segno, errSegno: errS}, nil
 }
 
 // finisciLaProva finisce l'aggiornamento interrotto id, già riconosciuto da quadroInProva (g). Ordine: segno del tentativo,
@@ -368,6 +348,9 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 			}
 			err = a.scriviSegno(NomeProva, segno)
 		}
+	}
+	if err == nil {
+		err = ctx.Err() // un segnale arrivato fin qui: niente è cominciato
 	}
 	if err != nil {
 		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo, "")))

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 )
@@ -107,4 +108,25 @@ func scriviDurevole(cartella, nome string, v any, permessi os.FileMode) error {
 		return fmt.Errorf("%s: %w", nome, err)
 	}
 	return nil
+}
+
+// segnoProva è NomeProva: quando è cominciata l'ultima prova della versione nuova, in quale accensione del PC, e se dopo si può
+// ancora tornare indietro. Un ritorno vietato una volta resta vietato. Il permesso è scritto in positivo: un campo che manca lo nega.
+type segnoProva struct {
+	Id              string    `json:"id"`
+	Da              string    `json:"da"` // la versione della copia: nel giornale la può scrivere l'utente del servizio
+	A               string    `json:"a"`
+	Accensione      string    `json:"accensione"`
+	Quando          time.Time `json:"quando"`
+	Riprese         int       `json:"riprese"`
+	RitornoPermesso bool      `json:"ritorno_permesso"`
+	// Copia è la copia di prima come l'ha controllata il giro normale appena fatta.
+	Copia segnoCopia `json:"copia"`
+}
+
+// segnoCopia riconosce la copia di prima dopo un riavvio. Il dispositivo no: il suo numero può cambiare da un'accensione all'altra.
+type segnoCopia struct {
+	Inode   uint64    `json:"inode"`
+	Byte    int64     `json:"byte"`
+	Scritta time.Time `json:"scritta"`
 }

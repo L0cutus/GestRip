@@ -795,6 +795,46 @@ func TestProvaGiàAlLavoroInterrotta(t *testing.T) {
 	}
 }
 
+// Un segnale mentre si scrive il segno: niente è cominciato. La nuova non si riprova, si riaccende solo la pagina di blocco.
+func TestProvaSegnalePrimaDellAvvio(t *testing.T) {
+	for _, inMovimento := range []bool{false, true} {
+		n := inProva(t, inMovimento)
+		n.sottoLucchetti = func() {
+			if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+				t.Error(err)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if e, err := n.riprendi(); e != "" || !errors.Is(err, context.Canceled) || n.acceso || n.avvii != 1 || n.eventi[len(n.eventi)-1] != "avvia" {
+			t.Fatalf("movimento %v: %q %v, avvii %d: %v", inMovimento, e, err, n.avvii, n.eventi)
+		}
+		n.riaccendiIlPC(2)
+		if e, err := n.riprendi(); e == "" {
+			t.Fatal(err)
+		}
+		if inMovimento {
+			n.tornata(aggiorna.InizioRitornoRipreso)
+		} else {
+			n.provaFinita()
+		}
+	}
+}
+
+// Il segno si legge una volta sola, con il quadro: se subito dopo non si legge più il conto delle riprese non riparte.
+func TestProvaSegnoLettoUnaVolta(t *testing.T) {
+	n := inProva(t, false)
+	s := n.segno()
+	s.Riprese = ripreseMassime
+	n.scriviSegnoProva(s)
+	g, err := n.a.quadroInProva(idInterrotta, n.utente, giornale.Interrotta)
+	if err := errors.Join(err, os.Remove(filepath.Join(n.a.cartellaStato, NomeProva))); err != nil {
+		t.Fatal(err)
+	}
+	if s, perché, err := n.a.provaDopo(g); err != nil || perché != "" || s.Riprese != ripreseMassime {
+		t.Errorf("%+v %q %v", s, perché, err)
+	}
+}
+
 // Chi ha chiamato non aspetta più: non vuol dire che la nuova non risponde.
 func TestProvaRipresaContestoAnnullato(t *testing.T) {
 	for _, inMovimento := range []bool{false, true} {

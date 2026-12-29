@@ -576,6 +576,9 @@ type giro struct {
 	fermato bool
 	// ripresa: il giro finisce un aggiornamento interrotto (slice 280): il comando non c'è più.
 	ripresa bool
+	// segno (o errSegno): il segno della prova come l'ha letto quadroInProva. Una lettura sola: due potrebbero non concordare.
+	segno    segnoProva
+	errSegno error
 	// riferimento: nel torna-indietro (slice 214), l'id dell'aggiornamento da disfare, solo dopo averlo controllato;
 	// va in ogni esito dopo (aggiorna.Scambio.Riferimento).
 	riferimento string
