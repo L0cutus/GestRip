@@ -5,6 +5,7 @@ package scambio
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -165,6 +166,33 @@ func TestRiaccensioneUnaLetturaSola(t *testing.T) {
 	}
 	if esito, _ := p.a.esegui(context.Background()); esito != aggiorna.EsitoFallito || letture != 1 || p.chiamate[len(p.chiamate)-1] != "riaccendi" {
 		t.Errorf("%q, %d letture dopo «fallito»: %v", esito, letture, p.chiamate)
+	}
+}
+
+// avvioColContesto rifiuta l'avvio con un contesto annullato, come fa systemctl lanciato con quel contesto.
+type avvioColContesto struct{ Servizio }
+
+func (s avvioColContesto) Avvia(ctx context.Context) error {
+	return errors.Join(ctx.Err(), s.Servizio.Avvia(ctx))
+}
+
+// Un segnale arrivato quando «fallito» è già scritto non toglie la riaccensione.
+func TestRiaccensioneDopoUnSegnale(t *testing.T) {
+	p := nuovaProva(t)
+	p.richiedi(t, "1.3.0")
+	p.errori["salute"] = errFinto
+	p.a.servizio = avvioColContesto{p.a.servizio}
+	ctx, segnale := context.WithCancel(context.Background())
+	defer segnale()
+	vera := p.a.registra
+	p.a.registra = func(f string, s aggiorna.Scambio) error {
+		if s.Esito == aggiorna.EsitoFallito {
+			segnale()
+		}
+		return vera(f, s)
+	}
+	if esito, err := p.a.esegui(ctx); esito != aggiorna.EsitoFallito || errors.Is(err, context.Canceled) || p.chiamate[len(p.chiamate)-1] != "riaccendi" {
+		t.Errorf("%q %v: %v", esito, err, p.chiamate)
 	}
 }
 

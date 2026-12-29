@@ -1002,6 +1002,17 @@ func TestRitornoRipresoGuasti(t *testing.T) {
 				}
 			})
 		}
+		if rimesso(t, q).corrente(t) != "1.0.0" {
+			t.Run(q.nome+"/current non cambiato", func(t *testing.T) {
+				n := rimesso(t, q)
+				n.a.scambia = func(string, string) error { return errFinto }
+				e, err := n.riprendi()
+				fallito(t, n, e, err)
+				if n.fermate != 1 || n.avvii != 1 { // fermato all'inizio, e riacceso per la pagina di blocco (slice 278)
+					t.Errorf("fermate %d, avvii %d", n.fermate, n.avvii)
+				}
+			})
+		}
 		t.Run(q.nome+"/nota sul disco già nell'esito", func(t *testing.T) {
 			n := rimesso(t, q)
 			s := q.scambio(n.prova)
