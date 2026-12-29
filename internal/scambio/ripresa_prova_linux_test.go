@@ -65,7 +65,7 @@ func inProva(t *testing.T, inMovimento bool) *negozio {
 	}
 	scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaCopie, idInterrotta, NomeDatabase), contenutoDiPrima)
 	p.interrompi(t, giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", idInterrotta, 2)
-	if err := p.a.scriviSegno(NomeProva, segnoProva{Id: idInterrotta, Accensione: "accensione-0", Quando: inizioProva(p.a),
+	if err := p.a.scriviSegno(NomeProva, segnoProva{Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Accensione: "accensione-0", Quando: inizioProva(p.a),
 		RitornoPermesso: true, Copia: copiaDi(t, p)}); err != nil {
 		t.Fatal(err)
 	}
@@ -252,6 +252,7 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 				n.t.Fatal(err)
 			}
 		}, "non si sa se"},
+		"segno verso un'altra": {cambia(func(_ *negozio, s *segnoProva) { s.A = "1.4.0" }), "altre versioni"},
 		"copia scambiata": {func(n *negozio) {
 			c := n.dati(CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase)
 			if err := errors.Join(os.Rename(c, c+".x"), os.WriteFile(c, []byte(contenutoDiPrima), 0o600), os.Remove(c+".x")); err != nil {
@@ -293,26 +294,41 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 			n.provaFinita()
 		})
 	}
-	for _, campo := range []string{"id", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
-		n := inProva(t, false)
-		var m map[string]any
-		file := filepath.Join(n.a.cartellaStato, segno)
-		b, err := os.ReadFile(file)
-		if err := errors.Join(err, jsonv2.Unmarshal(b, &m)); err != nil {
-			t.Fatal(err)
+	for _, campo := range []string{"id", "da", "a", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
+		for _, nullo := range []bool{false, true} {
+			n := inProva(t, false)
+			var m map[string]any
+			file := filepath.Join(n.a.cartellaStato, segno)
+			b, err := os.ReadFile(file)
+			if err := errors.Join(err, jsonv2.Unmarshal(b, &m)); err != nil {
+				t.Fatal(err)
+			}
+			if delete(m, campo); nullo {
+				m[campo] = nil
+			}
+			b, err = jsonv2.Marshal(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			scriviFile(t, file, string(b))
+			n.nuovaSorda = true
+			e, err := n.riprendi()
+			n.restaFerma(e, err, "incompleto: manca "+campo)
 		}
-		delete(m, campo)
-		b, err = jsonv2.Marshal(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		scriviFile(t, file, string(b))
-		n.nuovaSorda = true
-		e, err := n.riprendi()
-		n.restaFerma(e, err, "incompleto: manca "+campo)
+	}
+	// Il giornale dice un'altra versione di partenza, installata anche lei: la copia non è sua.
+	n := inProva(t, false)
+	scriviFile(t, binarioDi(n.a.radice, "0.9.0"), "x")
+	if err := os.Remove(n.dati(giornale.NomeGiornale)); err != nil {
+		t.Fatal(err)
+	}
+	n.interrompi(t, giornale.OperazioneAggiornamento, "0.9.0", "1.3.0", idInterrotta, 2)
+	n.nuovaSorda = true
+	if e, _ := n.riprendi(); e != aggiorna.EsitoFallito || n.corrente(t) != "1.3.0" || !strings.Contains(n.ultimo(t).Messaggio, "altre versioni") {
+		t.Errorf("giornale con un'altra partenza: %q %+v", e, n.ultimo(t))
 	}
 	// Aperta la versione nuova di un aggiornamento di prima: non conta.
-	n := inProva(t, false)
+	n = inProva(t, false)
 	segnaAperta(n, idDaDisfare)
 	n.nuovaSorda = true
 	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
@@ -544,7 +560,12 @@ func TestProvaNonRipresa(t *testing.T) {
 			s.Copia.Inode++
 			n.scriviSegnoProva(s)
 		},
-		"segno rotto":               func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, NomeProva), "{") },
+		"segno rotto": func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, NomeProva), "{") },
+		"segno di altre versioni": func(n *negozio) {
+			s := n.segno()
+			s.Da = "0.9.0"
+			n.scriviSegnoProva(s)
+		},
 		"scritto dopo il movimento": func(n *negozio) { scritti(n.t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento+time.Second)) },
 	}
 	for _, inMovimento := range []bool{false, true} {
@@ -565,8 +586,12 @@ func TestProvaNonRipresa(t *testing.T) {
 			n = inProva(t, inMovimento)
 			prima = n.foto()
 			n.dopoLaFermata = func() { guasta(n); prima = n.foto() }
-			if e, err := n.riprendi(); err == nil || e != "" || n.acceso {
-				t.Errorf("%s dopo la fermata (movimento %v): %q %v, acceso %v", nome, inMovimento, e, err, n.acceso)
+			avvii := 1
+			if nome == "stato rotto" { // non si sa se una versione può partire: resta spento (slice 278)
+				avvii = 0
+			}
+			if e, err := n.riprendi(); err == nil || e != "" || n.acceso || n.avvii != avvii || (avvii == 1 && n.eventi[len(n.eventi)-1] != "avvia") {
+				t.Errorf("%s dopo la fermata (movimento %v): %q %v, acceso %v, avvii %d", nome, inMovimento, e, err, n.acceso, n.avvii)
 			}
 			n.comePrima(prima)
 		}
@@ -635,8 +660,8 @@ func TestProvaRipresaGuasti(t *testing.T) {
 			}
 			return fsync(d)
 		}
-		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.ultimo(t).Id != "" || n.acceso {
-			t.Errorf("%q %v", e, err)
+		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.ultimo(t).Id != "" || n.acceso || n.avvii != 1 {
+			t.Errorf("%q %v, avvii %d", e, err, n.avvii)
 		}
 	})
 	t.Run("current non durevole", func(t *testing.T) {
@@ -765,7 +790,7 @@ func TestSegnoDellaProvaNelGiroNormale(t *testing.T) {
 		p.a.scambia = func(r, v string) error {
 			var s segnoProva
 			b, err := os.ReadFile(filepath.Join(p.a.cartellaStato, NomeProva))
-			visto = err == nil && jsonv2.Unmarshal(b, &s) == nil && s == segnoProva{Id: p.id, Accensione: "accensione-1", Quando: p.a.adesso(),
+			visto = err == nil && jsonv2.Unmarshal(b, &s) == nil && s == segnoProva{Id: p.id, Da: "1.0.0", A: "1.3.0", Accensione: "accensione-1", Quando: p.a.adesso(),
 				RitornoPermesso: true, Copia: s.Copia} && s.Copia.Byte > 0 && s.Copia.Inode > 0 && !s.Copia.Scritta.IsZero()
 			return scambia(r, v)
 		}

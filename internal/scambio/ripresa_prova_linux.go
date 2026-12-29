@@ -43,6 +43,8 @@ const (
 // ancora tornare indietro. Un ritorno vietato una volta resta vietato. Il permesso è scritto in positivo: un campo che manca lo nega.
 type segnoProva struct {
 	Id              string    `json:"id"`
+	Da              string    `json:"da"` // la versione della copia: nel giornale la può scrivere l'utente del servizio
+	A               string    `json:"a"`
 	Accensione      string    `json:"accensione"`
 	Quando          time.Time `json:"quando"`
 	Riprese         int       `json:"riprese"`
@@ -68,7 +70,7 @@ func (a *ambiente) segnaProva(g *giro) error {
 	if err != nil {
 		return err
 	}
-	return a.scriviSegno(NomeProva, segnoProva{Id: g.ric.Id, Accensione: acc, Quando: a.adesso(), RitornoPermesso: true, Copia: segnoDi(g.copia)})
+	return a.scriviSegno(NomeProva, segnoProva{Id: g.ric.Id, Da: g.da, A: g.ric.Versione, Accensione: acc, Quando: a.adesso(), RitornoPermesso: true, Copia: segnoDi(g.copia)})
 }
 
 // errSenzaSegno: per quell'operazione il segno non è mai stato scritto.
@@ -87,8 +89,8 @@ func (a *ambiente) leggiProva(id string) (segnoProva, error) {
 	if err := errors.Join(err, jsonv2.Unmarshal(b, &campi), jsonv2.Unmarshal(b, &s)); err != nil {
 		return vuoto, fmt.Errorf("il segno della prova non si legge: %w", err)
 	}
-	for _, c := range []string{"id", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
-		if _, ok := campi[c]; !ok {
+	for _, c := range []string{"id", "da", "a", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
+		if campi[c] == nil { // assente o null
 			return vuoto, fmt.Errorf("il segno della prova è incompleto: manca %s", c)
 		}
 	}
@@ -136,7 +138,10 @@ func (a *ambiente) maiAperta(id string, u Utente) error {
 	return nil
 }
 
-const copiaCambiata = "la copia del database di prima non è più quella controllata prima dell'aggiornamento"
+const (
+	copiaCambiata = "la copia del database di prima non è più quella controllata prima dell'aggiornamento"
+	altreVersioni = "il segno della prova parla di altre versioni"
+)
 
 // provaDopo dà il segno da scrivere prima della prossima prova di g. perché dice come mai il ritorno è vietato ("" se si può).
 // Senza un segno di questa operazione (la versione di prima non lo scriveva, o non si legge) è vietato.
@@ -165,6 +170,8 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		perché = "la prova risulta cominciata nel futuro: l'orologio non è affidabile"
 	case scritto.After(s.Quando.Add(margineProva)):
 		perché = "nel database si è scritto dopo il tempo della prova: con la versione nuova si è lavorato"
+	case s.Da != g.da || s.A != g.ric.Versione:
+		perché = altreVersioni
 	case s.Copia != segnoDi(g.copia):
 		perché = copiaCambiata
 	case errV != nil:
@@ -280,6 +287,8 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		case errors.Is(err, errSenzaSegno):
 		case err != nil:
 			return nil, err
+		case s.Da != r.Da || s.A != r.A:
+			return nil, errors.New(altreVersioni)
 		case s.Copia != segnoDi(copia):
 			return nil, errors.New(copiaCambiata)
 		}

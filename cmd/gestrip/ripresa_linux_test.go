@@ -275,6 +275,7 @@ func TestServeSegnaCheSiApre(t *testing.T) {
 	occupata, err := net.Listen("tcp", "127.0.0.1:0")
 	must(t, err)
 	defer func() { _ = occupata.Close() }()
+	senzaLuoghi := false
 	prova := func(operazione, da, arrivo string, rompi func(aperta string), interna string) (string, error) {
 		p := nuovaRipresa(t, operazione, arrivo, arrivo)
 		must(t, os.Remove(p.db)) // serve ne crea uno vero
@@ -299,6 +300,11 @@ func TestServeSegnaCheSiApre(t *testing.T) {
 		defer ferma()
 		o := opzioniServe{DB: p.db, Interna: interna, Pubblica: "127.0.0.1:0", SenzaVolumeCifrato: true, SenzaLavoriAutomatici: true, avvisi: io.Discard,
 			versione: arrivo, fileStatoScambio: p.stato, ripresa: p.l, effimere: &apparecchio.Intervallo{}}
+		if senzaLuoghi {
+			collegamento := filepath.Join(t.TempDir(), "x")
+			must(t, os.Symlink(p.dati, collegamento))
+			o.DB, o.ripresa = filepath.Join(collegamento, "gestrip.db"), nil
+		}
 		partita := false
 		err := serve(ctx, o, func(net.Addr, net.Addr) { partita = true; ferma() })
 		if partita != (rompi == nil && interna == "127.0.0.1:0") {
@@ -310,6 +316,12 @@ func TestServeSegnaCheSiApre(t *testing.T) {
 		}
 		return string(b), err
 	}
+	// Il database detto con un collegamento nel percorso: luoghiDellaMacchina non lo riconosce, il segno c'è lo stesso.
+	senzaLuoghi = true
+	if b, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", nil, "127.0.0.1:0"); !strings.Contains(b, idRipresa) || err != nil {
+		t.Errorf("con un collegamento nel percorso: %q %v", b, err)
+	}
+	senzaLuoghi = false
 	const voluto = `{"id":"` + idRipresa + `"}` + "\n"
 	if b, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", nil, "127.0.0.1:0"); b != voluto || err != nil {
 		t.Errorf("in prova: %q %v", b, err)

@@ -189,8 +189,8 @@ blackout sa dove si era fermato.
 
 - se i dati non erano ancora stati toccati, **riparte da solo** con la versione di prima;
 - se stava provando la versione nuova, la riavvia e la controlla. Se risponde, l'aggiornamento è finito e i dati ci sono tutti. Se
-  non risponde, torna da sola alla versione di prima solo se la nuova non si era mai aperta: se si era aperta qualcuno può averci
-  lavorato, e GestRip resta fermo;
+  non risponde, torna da sola alla versione di prima solo se la nuova non si era mai aperta prima dell'interruzione: se si
+  era aperta qualcuno può averci lavorato, e GestRip resta fermo;
 - se aveva già deciso di tornare alla versione di prima, finisce il ritorno, tranne quando si è fermato proprio mentre spostava i dati;
 - se l'operazione era già finita, riparte e tiene il risultato: la versione nuova, o quella a cui era tornato;
 - in tutti gli altri casi, o se ha anche un solo dubbio, **resta fermo** e non tocca niente (sezione «Se GestRip non parte:
