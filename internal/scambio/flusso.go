@@ -290,7 +290,7 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	if err != nil && !interrotto.Load() && a.siSpegne() {
 		return "", spegnimento(err) // la nuova può essersi fermata un attimo prima del segnale
 	}
-	if interrotto.Load() {
+	if err != nil && interrotto.Load() { // con la risposta già buona il segnale non conta
 		return g.interrotto(ctx, err)
 	}
 	if err != nil {

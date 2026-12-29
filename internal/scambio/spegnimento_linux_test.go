@@ -124,13 +124,24 @@ func TestSpegnimentoPrimaDellAvvio(t *testing.T) {
 	}
 }
 
-// La nuova ha già risposto: è «riuscito» anche se il PC si sta spegnendo.
+// La nuova ha già risposto: è «riuscito» anche se il PC si sta spegnendo, e anche se il segnale arriva all'ultimo controllo.
 func TestSpegnimentoDopoLaRisposta(t *testing.T) {
-	p := nuovaProva(t)
-	p.richiedi(t, "1.3.0")
-	p.a.siSpegne = func() bool { return true }
-	if esito, err := p.a.esegui(t.Context()); esito != aggiorna.EsitoRiuscito || err != nil {
-		t.Errorf("%q %v", esito, err)
+	for _, spegne := range []bool{true, false} {
+		p := nuovaProva(t)
+		p.richiedi(t, "1.3.0")
+		p.a.siSpegne = func() bool { return spegne }
+		stesso := p.a.stessoBinario
+		p.a.stessoBinario = func(pid int, binario string) error {
+			err := stesso(pid, binario)
+			if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
+				t.Error(err)
+			}
+			time.Sleep(50 * time.Millisecond)
+			return err
+		}
+		if esito, err := p.a.esegui(t.Context()); esito != aggiorna.EsitoRiuscito || err != nil {
+			t.Errorf("si spegne %v: %q %v", spegne, esito, err)
+		}
 	}
 }
 
