@@ -29,8 +29,8 @@ func fraseProvaFinita(nuova string) string {
 		" e i dati ci sono tutti."
 }
 
-// fraseProvaTornata: la prova interrotta non è riuscita nemmeno dopo, o si è interrotta troppe volte (slice 280). BOZZA: aspetta il
-// sì di Stefano.
+// fraseProvaTornata: la prova interrotta non è riuscita nemmeno dopo, o si è interrotta troppe volte (slice 280),
+// approvata da Stefano parola per parola (C-144).
 func fraseProvaTornata(r *giornale.Registrazione) string {
 	return "L'aggiornamento alla " + r.A + " si era interrotto, di solito perché è mancata la corrente, e non è andato a buon fine. " +
 		tornatoDaSolo + r.Da + ", con i dati di prima dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) +

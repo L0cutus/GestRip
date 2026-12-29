@@ -1,8 +1,10 @@
 # 280 — Finire da soli un aggiornamento interrotto durante la prova della versione nuova
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-269 parte C, D-280. **Rischio:** alto.
-- **Modello:** Opus (la sessione). **Revisione:** DA SCRIVERE.
-- **Due frasi nuove:** `fraseProvaFinita` approvata da Stefano (C-142); `fraseProvaTornata` ancora bozza: la pubblicazione aspetta il suo sì.
+- **Modello:** Opus (la sessione). **Revisione:** Codex, otto giri in tutto (sei sulla 280, due finali insieme alla 281), più uno sul solo controllo del database: «si unisce».
+  Il coordinatore ha letto tutto il codice. Non accolti: la contraddizione fra segno e giornale quando il database di prima è già al suo posto (servono file di root alterati a mano);
+  il tentativo consumato da un segnale mentre si scrive il segno (nei limiti).
+- **Due frasi nuove:** approvate da Stefano parola per parola, `fraseProvaFinita` (C-142) e `fraseProvaTornata` (C-144).
 
 ## Cosa cambia
 - **Blackout mentre si prova la versione nuova:** alla riaccensione l'aiutante la riavvia e la controlla. Se risponde l'aggiornamento è riuscito e nessun dato si sposta. Prima restava fermo.
@@ -51,4 +53,8 @@ versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), 
 - Provato con processi finti e, in CI, con systemd vero. Mai con un taglio di corrente vero.
 
 ## Prove
-DA SCRIVERE: mutazioni, `-race`, `scripts/check`, CI, banco.
+- **Mutazioni** su ripresa, segno, frasi e controllo del database: un centinaio. Vive alla fine solo righe ridondanti: tre controlli di `provaDaFinire` che si coprono a vicenda e un ramo
+  d'errore che rifiuta comunque.
+- **Suite intere** di scambio, aggiorna, db e cmd/gestrip verdi; **`-race`** su scambio, db e le prove della ripresa e del giornale in cmd/gestrip: zero corse.
+- **Con systemd vero** (solo in CI): punto 4b di `ripresa_systemd_linux_test.go`.
+- `scripts/check`, CI e banco: insieme alla 281, vedi la ripresa.
