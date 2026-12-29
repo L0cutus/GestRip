@@ -445,7 +445,8 @@ niente. Quando GestRip non parte per il giornale, è il comando che il messaggio
 **Prima di toccare i file di GestRip si ferma tutto, e si risolve per ultimo.** Anche con il giornale fermo il servizio può
 essere acceso, per mostrare la pagina «GestRip è fermo»; appena il giornale è risolto riparte da solo, in circa mezzo minuto, e
 lavora sui dati che trova. Fermare solo GestRip non basta: se l'aiutante dello scambio sta ancora lavorando può riaccenderlo.
-Se un comando dà un errore, o non risponde quello che è scritto qui, ci si ferma lì. L'ordine è questo:
+Se un comando dà un errore, o non risponde quello che è scritto qui, ci si ferma lì. **Chi si ferma a metà lascia GestRip e gli
+aggiornamenti spenti, anche dopo un riavvio del PC, finché non fa il passo 6.** L'ordine è questo:
 
 1. Si toglie quello che può far partire un'operazione, e si aspetta che finisca quella in corso (anche un'ora e più):
 
@@ -491,7 +492,11 @@ Se un comando dà un errore, o non risponde quello che è scritto qui, ci si fer
 
    ```
    sudo systemctl enable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
+   curl -sS http://127.0.0.1:27101/healthz
    ```
+
+   L'ultimo comando deve rispondere «ok» (all'inizio può volerci qualche secondo). Non basta che systemd dica «active»: lo dice
+   anche quando c'è solo la pagina «GestRip è fermo».
 
 Per rimettere i dati da un backup c'è una procedura a parte, in `deploy/README.md`.
 

@@ -1,7 +1,7 @@
 # 278 — L'aiutante riaccende GestRip dopo un «fallito», per la pagina di blocco
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** C-134, D-274, D-276, D-279. **Rischio:** alto.
-- **Modello:** Opus. **Revisione:** Codex, primo giro «non si unisce» (1 alta e 1 media sulla procedura per il tecnico, 1 media sullo stato che sparisce, 3 basse): tutte corrette. Secondo giro «non si unisce» (1 alta: lo stato letto due volte; 1 media e 2 basse su procedura e prove): corrette. Terzo giro «si unisce» con 2 basse sulle prove, corrette. Coordinatore: DA SCRIVERE.
+- **Modello:** Opus. **Revisione:** Codex, primo giro «non si unisce» (1 alta e 1 media sulla procedura per il tecnico, 1 media sullo stato che sparisce, 3 basse): tutte corrette. Secondo giro «non si unisce» (1 alta: lo stato letto due volte; 1 media e 2 basse su procedura e prove): corrette. Terzo giro «si unisce» con 2 basse sulle prove, corrette. Coordinatore: letti codice e documenti, approvata; chieste due righe in più nella procedura, aggiunte.
 
 ## Cosa cambia
 - **Dopo un «fallito» a servizio fermo** l'aiutante lo riaccende: la mattina dopo un aggiornamento non riuscito il browser mostra «GestRip è fermo» invece di «impossibile connettersi».
