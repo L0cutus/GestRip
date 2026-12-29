@@ -598,11 +598,7 @@ func (a *ambiente) dopoIlFallito(ctx context.Context, g *giro, esito string, err
 	if esito != aggiorna.EsitoFallito || !g.scritto || !g.fermato {
 		return err
 	}
-	// Si rilegge: senza più «fallito» nello stato (qualcuno sta toccando i file) una versione potrebbe avere il permesso di partire.
-	if s, _, errS := a.leggiStatoConCalma(); errS != nil || s.UltimoScambio.Id != g.ric.Id || s.UltimoScambio.Esito != aggiorna.EsitoFallito {
-		return errors.Join(err, errS, errors.New("servizio lasciato fermo: «fallito» era scritto e nello stato non c'è più"))
-	}
-	if errA := a.riaccendi(context.WithoutCancel(ctx)); errA != nil {
+	if errA := a.riaccendi(context.WithoutCancel(ctx), g.ric.Id); errA != nil {
 		return errors.Join(err, errA)
 	}
 	_, _ = fmt.Fprintln(a.registro, "gestrip: scambio: riacceso il servizio dopo il fallimento: se il giornale lo ferma mostra solo la "+

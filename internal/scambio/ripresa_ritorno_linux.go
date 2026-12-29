@@ -283,7 +283,7 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 		err = a.rinomineDurevoli(g)
 	}
 	if err != nil {
-		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo)))
+		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo, "")))
 	}
 
 	prima := g.diPrima()
@@ -387,11 +387,16 @@ func (a *ambiente) rinomineDurevoli(g *giro) error {
 
 // riaccendi, dopo un rifiuto a servizio già fermato e con niente toccato: serve rifiuta da sé e systemd lo riprova ogni 30
 // secondi, così una risoluzione a mano lo fa ripartire. Mai se non è certo quale versione è current: resta spento.
-func (a *ambiente) riaccendi(ctx context.Context) error {
+// Con fallito, l'id di un giro appena finito con «fallito» (slice 278), lo stato deve dirlo ancora: senza (qualcuno sta toccando i
+// file) una versione potrebbe avere il permesso di partire. Tutto si guarda in una lettura sola.
+func (a *ambiente) riaccendi(ctx context.Context, fallito string) error {
 	_, err := aggiorna.Corrente(a.radice)
 	s, _, errS := a.leggiStatoConCalma()
 	if err = errors.Join(err, errS); err == nil && strings.HasPrefix(s.UltimoScambio.Messaggio, aggiorna.InizioCurrentIncerto) {
 		err = errors.New("l'ultimo esito dice che la versione corrente è incerta")
+	}
+	if fallito != "" && errS == nil && (s.UltimoScambio.Id != fallito || s.UltimoScambio.Esito != aggiorna.EsitoFallito) {
+		return errors.New("servizio lasciato fermo: «fallito» era scritto e nello stato non c'è più")
 	}
 	if err == nil {
 		err = fsyncDellaCartella(a.radice)

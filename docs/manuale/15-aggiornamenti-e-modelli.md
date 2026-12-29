@@ -445,24 +445,33 @@ niente. Quando GestRip non parte per il giornale, è il comando che il messaggio
 **Prima di toccare i file di GestRip si ferma tutto, e si risolve per ultimo.** Anche con il giornale fermo il servizio può
 essere acceso, per mostrare la pagina «GestRip è fermo»; appena il giornale è risolto riparte da solo, in circa mezzo minuto, e
 lavora sui dati che trova. Fermare solo GestRip non basta: se l'aiutante dello scambio sta ancora lavorando può riaccenderlo.
-Se un comando non riesce ci si ferma lì. L'ordine è questo:
+Se un comando dà un errore, o non risponde quello che è scritto qui, ci si ferma lì. L'ordine è questo:
 
 1. Si toglie quello che può far partire un'operazione, e si aspetta che finisca quella in corso (anche un'ora e più):
 
    ```
    sudo systemctl disable --now gestrip-notte.timer gestrip-scambio.path
-   systemctl is-active gestrip-scambio.service gestrip-notte.service     # finché uno dice «activating» o «active» si aspetta
+   systemctl is-active gestrip-scambio.service gestrip-notte.service
    ```
 
-2. Quando nessuno dei due è più attivo si ferma GestRip. Così resta spento anche se il PC si riavvia. L'ultimo comando non deve
-   mostrare nessun `gestrip`:
+   Si va avanti solo quando le due righe dicono «inactive» o «failed». Con qualunque altra risposta, anche «deactivating», si
+   aspetta e si ripete il secondo comando.
+
+2. Si ferma GestRip. Così resta spento anche se il PC si riavvia:
 
    ```
    sudo systemctl disable --now gestrip.service
+   systemctl is-active gestrip.service gestrip-scambio.service gestrip-notte.service
    pgrep -u gestrip -a
    ```
 
-3. Si guarda `gestrip giornale stato`, si controlla e si rimette a posto. Il database e la versione in uso devono andare insieme.
+   Le tre righe devono dire «inactive» o «failed», e `pgrep` non deve mostrare nessun `gestrip`: se non mostra niente va bene.
+
+3. Si guarda il giornale, si controlla e si rimette a posto. Il database e la versione in uso devono andare insieme:
+
+   ```
+   sudo -u gestrip /opt/gestrip/current/bin/gestrip giornale stato
+   ```
 
 4. Si mette tutto al sicuro sul disco **prima** di risolvere, e si ricontrolla la versione in uso:
 

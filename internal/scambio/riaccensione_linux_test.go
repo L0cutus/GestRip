@@ -118,6 +118,8 @@ func TestRiaccensioneDopoFallito(t *testing.T) {
 			var registro bytes.Buffer
 			p.a.registro = &registro
 			c.prepara(t, p)
+			avvii := 0 // tutti, comunque il servizio finto li chiami
+			p.a.servizio = servizioCheAvvisa{p.a.servizio, func() { avvii++ }}
 			esito, err := p.a.esegui(context.Background())
 			if esito != aggiorna.EsitoFallito || err == nil || !strings.Contains(err.Error(), c.dice) {
 				t.Fatalf("%q %v", esito, err)
@@ -130,6 +132,9 @@ func TestRiaccensioneDopoFallito(t *testing.T) {
 			}
 			if n != map[bool]int{true: 1}[c.riaccesa] || slices.Contains(p.chiamate[:len(p.chiamate)-1], "riaccendi") {
 				t.Errorf("riaccesa %d volte: %v", n, p.chiamate)
+			}
+			if voluti := 2 + map[bool]int{true: 1}[c.riaccesa]; avvii != voluti { // la nuova e quella di prima
+				t.Errorf("%d avvii, voluti %d: %v", avvii, voluti, p.chiamate)
 			}
 			if detto := strings.Contains(registro.String(), "riacceso il servizio dopo il fallimento"); detto != (c.riaccesa && c.dice == "") {
 				t.Errorf("registro: %q", registro.String())
