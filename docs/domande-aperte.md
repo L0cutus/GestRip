@@ -1015,9 +1015,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    lavori. Deve guardare anche `/healthz` («ok»), come fa già la procedura in `deploy/README.md`.
 79. **Tabella tagliata sul telefono in «Torna alla versione di prima» (trovata con la slice 279, 29/12/2026). Bassa, da chiudere prima del negozio.** A 390 pixel la tabella «Cosa è
    stato scritto dopo l'aggiornamento» esce dal riquadro e la colonna delle differenze non si legge tutta. Con la parte C della D-269 o con una slice di pagine.
-80. **Dopo un blackout possono mancare le ultime operazioni già confermate (letto nel codice con la slice 280, 29/12/2026). Da chiudere prima del negozio, in una slice sua dopo la
-   parte C (D-281).** Il database usa WAL con `synchronous=NORMAL` (`internal/db/db.go`): resta coerente, ma le ultime transazioni possono non essere ancora sul disco. Direzione
-   del coordinatore: `FULL`. Prima si misura quanto costa per scrittura, importazione e banco compresi.
+80. **Dopo un blackout potevano mancare le ultime operazioni già confermate (letto nel codice con la slice 280, 29/12/2026). Chiusa con la slice 282 (D-281, D-284).** Il database usava
+   WAL con `synchronous=NORMAL`: restava coerente, ma le ultime transazioni potevano non essere ancora sul disco. Adesso `FULL` per ogni scrittura. Misura e limiti in
+   `docs/slices/282-scritture-durevoli.md`.
 81. **Che cosa fare con un database rovinato dopo un blackout (slice 280, 29/12/2026). Da decidere prima del negozio.** La 280 lo controlla solo quando finisce da sola la prova di un
    aggiornamento, e se è rovinato lo scrive solo nel registro del servizio: GestRip parte lo stesso e il titolare non lo sa. Dopo ogni altro blackout nessuno lo controlla.
 82. **Undici figure del manuale non corrispondono più alle pagine (banco della 281, 29/12/2026). Bassa, da chiudere prima del negozio.** `banco manuale` le rifà diverse da quelle nel
@@ -1026,6 +1026,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    `14-utenti-desktop`, `14-utenti-disattivati-desktop`. Uguali o quasi, si possono lasciare: `10-raccolta-dettati-desktop`, `13-garanzia-rifiuto-telefono`.
    **Prima cosa da fare:** nella 09 nuova il link «vale fino al 15/03/2026 10:30», la stessa data dell'invio. Con tutta probabilità è lo script delle figure (`manuale.mjs`), che
    mette la stessa data fissa a tutte e due.
+83. **Due nomi di file non resi durevoli in modo esplicito (letto nel codice con la slice 282, 29/12/2026). Bassa.** Alla prima foto in assoluto `SalvaConLucchetto` (`internal/media`) crea la
+   cartella `media` senza fsync della cartella sopra; `backupPrima` (`internal/db/migra.go`) non fa fsync della cartella dopo la copia `.prima-di-…`. Il contenuto dei file è sincronizzato,
+   il loro nome no: dopo un blackout in quell'istante la cartella o la copia potrebbe mancare. Non provato.
 
 ## Note per lo standalone
 
