@@ -37,7 +37,15 @@
 - Registro: comando sospeso, aiutante morto dopo la prima fermata, blackout fra le scritture. Interruzioni simulate nel processo, non un PC spento.
 - Prove vecchie cambiate: sequenze di chiamate ed esiti dei tre giri, rientro, stato illeggibile della D-249.
 - Mutazioni: 161, 160 uccise. Quella viva allenta «è un file normale» nella lettura del registro: i collegamenti li ferma comunque il controllo dopo.
-- `scripts/check`, `-race`, CI di prova con systemd vero e banco: DA SCRIVERE.
+- **Banco** (29/12/2026, `s274`, codice `a07a318`): verde, 133 scenari HTTP e 62 nel browser, 0 differenze inattese, 0 errori, 0 non provati, 32 minuti. Dopo cambiano solo i documenti:
+  `git diff a07a318 <commit pubblicato> -- . ':!docs'` è vuoto.
+- CI di prova verde su `a07a318` (52508561763), con systemd vero: aiutante, versione in crash, NeedDaemonReload, ripresa dopo un blackout, demo.
+- `scripts/check` 0 su `a07a318` (353 voci, 301 chiuse, 0 rosse) con l'esito del banco della 271; rifatto con quello nuovo prima di pubblicare.
+- **`-race` su tutto il repo: nessuna corsa segnalata, ma non tutto verde.** Verdi `internal/scambio`, `aggiorna`, `pulizia`, `giornale`, `tornaindietro` e quasi tutti gli altri. Cadute:
+  - `cmd/gestrip`: `TestBinarioStatico` (con `-race` il binario è dinamico per forza), `TestImageWorkerConIlBinarioIntero`, `TestMarchioConIlBinarioIntero` (limiti di CPU e memoria del
+    figlio che lavora le foto). **Cadono uguali anche su main `ac96449`**, con gli stessi messaggi: non vengono dalla 274.
+  - `internal/imaging` (7 prove sui limiti) e `internal/pdf/lettura` (1 prova di tempo): pacchetti non toccati, su main con `-race` non ancora provati.
+  - `internal/web`, non toccato, fermato a metà per far posto al banco: da rifare.
 
 ## Per il manuale
 - Se un aggiornamento o un ritorno si ferma mentre sposta i dati, GestRip resta spento e non parte nessuna versione: serve il tecnico, e non va cancellato niente. Nella pagina
