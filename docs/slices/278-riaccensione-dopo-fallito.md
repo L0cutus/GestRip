@@ -31,4 +31,6 @@
 - **Mutazioni:** 20 su questo codice. Due vive all'inizio (il segnale dopo «fallito», il ritorno ripreso con `current` non cambiato): aggiunte le prove, adesso prese tutte.
 - **`-race`** su scambio, cmd/gestrip e la pagina di blocco: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
 - **CI di prova** verde su `d9ad877` (52563798992). Dopo cambiano solo prove e documenti. `scripts/check` 0 su `d9ad877`.
-- Giro finale di check e CI, e banco: DA SCRIVERE.
+- **Giro finale** su `27c65b7`: `scripts/check` 0, CI di prova verde con il punto 5 eseguito (52572691632).
+- **Banco**, uno solo per 277 e 278, su `27c65b7`, 29/12/2026 sera: verde. Browser 62 scenari e 124 viste, 109 differenze attese, 0 inattese, 0 errori; 32 minuti. Dopo il banco solo documenti.
+  Impronta di `esito.json` (sha256): `f7f3cffcd80992e7ce754487db05e90b88a238a405d8e974b5acb6edc6237ba5`.

@@ -47,5 +47,5 @@
   aggiunte le prove, adesso prese tutte.
 - **`-race`** sul codice di 277 e 278 insieme: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
 - **CI di prova** su `790ff58` (52563789294): systemd vero verde, rossa per una prova impaziente (`TestPaginaDiBloccoFacciaCheManca` guardava se l'altra faccia era chiusa un istante prima che lo fosse).
-  Riprodotta in locale 1496 volte su 1500 con un processore solo, corretta la prova; il codice non cambia. Il giro rifatto: DA SCRIVERE.
-- `scripts/check` 0 su `790ff58`. Banco: uno solo con la 278, sul commit finale della 278 (deciso con il coordinatore): DA SCRIVERE.
+  Riprodotta in locale 1496 volte su 1500 con un processore solo, corretta la prova; il codice non cambia. Rifatta su `306e1f3`: verde (52572683128).
+- `scripts/check` 0 su `790ff58` e su `306e1f3`. Banco: uno solo con la 278, sul commit finale della 278 (deciso con il coordinatore), verde: vedi la ricevuta della 278.
