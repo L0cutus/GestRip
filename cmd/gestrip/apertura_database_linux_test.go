@@ -21,6 +21,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/prenotazione"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
@@ -171,6 +172,12 @@ func TestSecondoComandoDuranteLoSpostamento(t *testing.T) {
 							var fermo *giornale.ErrFermo
 							if sospeso && !strings.HasPrefix(c.nome, "notte") && (errors.Is(err, giornale.ErrOccupato) != vivo || errors.As(err, &fermo) == vivo) {
 								t.Errorf("rifiuto sbagliato: %v", err)
+							}
+							// La prenotazione resta se l'altra operazione è in corso, decade se è interrotta (giornaleFermo).
+							if strings.HasPrefix(c.nome, "notte") {
+								if pr, c, err := prenotazione.Leggi(prenotazione.Percorso(p.dati)); err != nil || !c || pr.Attiva() != vivo {
+									t.Errorf("prenotazione: presente %v, attiva %v, voluta %v (%v)", c, pr.Attiva(), vivo, err)
+								}
 							}
 						})
 					}

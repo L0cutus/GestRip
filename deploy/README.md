@@ -458,8 +458,9 @@ La procedura intera, da root, sul PC del negozio:
 
    Si cerca il campo intero, non il solo id: il messaggio di un'operazione rifiutata può nominare l'id di un'altra.
    Il primo `grep` deve dare uno storico, il secondo il file che lo nomina: di solito è `giornale.json`. Se dopo la risoluzione è
-   cominciata un'altra operazione, la risoluzione è anche lei in uno storico: allora i file da copiare sono **tre**, i due storici e
-   `giornale.json`. Se uno dei due `grep` non trova niente, o trova più file, ci si ferma e si chiama chi segue lo sviluppo.
+   cominciata un'altra operazione, la risoluzione è anche lei in uno storico: allora si copiano i due storici e `giornale.json`.
+   **In più**, se `giornale.json` ha a sua volta una riga `"storico": "…"` (anche l'altra operazione è stata risolta a mano), si copia
+   pure lo storico che nomina, se non è già fra quelli trovati: `grep '"storico"' /var/lib/gestrip-prima/giornale.json`. Se uno dei due `grep` non trova niente, o trova più file, ci si ferma e si chiama chi segue lo sviluppo.
 
 6. **La copia dei file del punto 5**, fatta come utente `gestrip`: solo file ordinari, mai sopra uno che c'è già, e al primo errore si
    ferma. Alla fine del comando vanno i nomi trovati al punto 5, gli storici
@@ -496,7 +497,8 @@ La procedura intera, da root, sul PC del negozio:
    ```
 
 8. **Il controllo prima di riaccendere.** Il database c'è e non è vuoto, i file copiati al punto 6 ci sono, e il giornale dice
-   «risolta a mano» (o l'esito dell'operazione dopo, se i file erano tre). Se manca qualcosa non si riaccende niente.
+   «risolta a mano» (o l'esito dell'operazione dopo, se ce n'è stata un'altra). Se `giornale.json` nomina uno storico, quel file è
+   fra quelli elencati da `ls`. Se manca qualcosa non si riaccende niente.
 
    ```
    runuser -u gestrip -- test -s /var/lib/gestrip/gestrip.db && echo "database c'è"

@@ -489,7 +489,7 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err := giornale.NonFermo(lg); err != nil {
 		return err // prima del lucchetto dell'aggiornamento (vedi NonFermo)
 	}
-	// Il lucchetto dell'aggiornamento: solo aggiorna lo tiene, ed è quello che sonda l'eccezione di serve. Preso dopo
+	// Il lucchetto dell'aggiornamento: lo tengono solo aggiorna e torna-indietro, ed è quello che sonda l'eccezione di serve. Preso dopo
 	// quello del giornale, lasciato prima (i defer vanno all'indietro).
 	la, err := giornale.PrendiAggiornamento(dati)
 	if err != nil {

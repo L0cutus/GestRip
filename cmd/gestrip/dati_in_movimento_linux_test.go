@@ -301,12 +301,13 @@ func macchinaDiProva(t *testing.T, dati, stato string) {
 func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 	_, archivio, chiave := archivioConCanaliAccesi(t)
 	for _, c := range []struct {
-		nome                  string
-		risolviDopo, conCopia bool
+		nome                         string
+		risolviDopo, conCopia, altra bool
 	}{
-		{"risolta dopo lo scambio delle cartelle", true, true},
-		{"risolta prima dello scambio delle cartelle", false, true},
-		{"senza la copia", true, false},
+		{"risolta dopo lo scambio delle cartelle", true, true, false},
+		{"risolta prima dello scambio delle cartelle", false, true, false},
+		{"risolta, poi un'altra operazione interrotta e risolta", false, true, true},
+		{"senza la copia", true, false, false},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaProvaAggiorna(t)
@@ -331,6 +332,16 @@ func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 			if !c.risolviDopo {
 				risolvi(p.dati)
 			}
+			if c.altra { // archivia la risoluzione, e il suo messaggio nomina l'operazione di prima
+				l, err := giornale.Prendi(p.dati)
+				must(t, err)
+				op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraChiusa), operazioneAggiornamento, "1.4.0", "1.5.0",
+					strings.Repeat("e", 32), passiAggiornamento)
+				must(t, err)
+				must(t, op.Fine(giornale.EsitoFallitaSenzaRitorno, "c'era già l'operazione id "+idFermato))
+				must(t, l.Rilascia())
+				risolvi(p.dati)
+			}
 			var avvisi bytes.Buffer
 			must(t, ripristina(context.Background(), opzioniRipristino{Archivio: archivio, Chiave: chiave, Cartella: nuova}, io.Discard, nil, &avvisi))
 			if strings.Contains(avvisi.String(), "dati-in-movimento") != c.risolviDopo {
@@ -343,11 +354,19 @@ func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 				risolvi(prima)
 			}
 			if c.conCopia {
-				storico := giornale.Leggi(prima).Reg.Risolta.Storico
-				// Le due ricerche che il tecnico fa a mano con la procedura.
-				trovaNelGiornale(t, prima, `"id": "`+idFermato+`"`, storico)
-				trovaNelGiornale(t, prima, `"storico": "`+storico+`"`, giornale.NomeGiornale)
-				for _, n := range []string{giornale.NomeGiornale, storico} {
+				// Le ricerche che il tecnico fa a mano con la procedura, e lo storico nominato da giornale.json.
+				storico := trovaNelGiornale(t, prima, `"id": "`+idFermato+`"`)
+				risoluzione := trovaNelGiornale(t, prima, `"storico": "`+storico+`"`)
+				if (risoluzione == giornale.NomeGiornale) == c.altra {
+					t.Errorf("la risoluzione è in %s", risoluzione)
+				}
+				file := []string{storico, risoluzione, giornale.Leggi(prima).Reg.Risolta.Storico, giornale.NomeGiornale}
+				slices.Sort(file)
+				file = slices.Compact(file)
+				if voluti := map[bool]int{false: 2, true: 4}[c.altra]; len(file) != voluti {
+					t.Errorf("file da copiare %v, voluti %d", file, voluti)
+				}
+				for _, n := range file {
 					b, err := os.ReadFile(filepath.Join(prima, n))
 					must(t, err)
 					f, err := os.OpenFile(filepath.Join(p.dati, n), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -390,8 +409,8 @@ func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 	}
 }
 
-// trovaNelGiornale: fra il giornale e gli storici di dati il testo sta solo nel file voluto.
-func trovaNelGiornale(t *testing.T, dati, testo, voluto string) {
+// trovaNelGiornale dà il solo file, fra il giornale e gli storici di dati, in cui c'è il testo.
+func trovaNelGiornale(t *testing.T, dati, testo string) string {
 	t.Helper()
 	storici, err := filepath.Glob(filepath.Join(dati, "giornale-storico-*.json"))
 	must(t, err)
@@ -403,9 +422,10 @@ func trovaNelGiornale(t *testing.T, dati, testo, voluto string) {
 			in = append(in, filepath.Base(f))
 		}
 	}
-	if !slices.Equal(in, []string{voluto}) {
-		t.Errorf("%s è in %v, voluto solo in %s", testo, in, voluto)
+	if len(in) != 1 {
+		t.Fatalf("%s è in %v, voluto in un file solo", testo, in)
 	}
+	return in[0]
 }
 
 // Uno stato che non si legge ferma aggiorna e torna-indietro senza toccare niente, anche se smette di leggersi dopo il primo
