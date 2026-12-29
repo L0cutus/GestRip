@@ -36,4 +36,6 @@
 - **`-race`** (`a743ed3`) su scambio, aggiorna, giornale e cmd/gestrip: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
 - **CI di prova** verde su `a743ed3` (52533541870), con systemd vero: un ritorno interrotto con il database di prima già rimesso finisce da solo in 2,4 s.
 - **Dopo `a743ed3`** cambiano solo un commento, le prove e i documenti.
-- `scripts/check` 0 su `a743ed3`; finale e banco: DA SCRIVERE.
+- `scripts/check` 0 su `a743ed3` e su `abaefef`.
+- **Banco** su `abaefef`, 29/12/2026 pomeriggio: verde. Browser 62 scenari e 124 viste, 109 differenze attese, 0 inattese, 0 errori; 29 minuti. Dopo il banco solo documenti.
+  Impronta di `esito.json` (sha256): `5503afca716d1fa4bd9eee336d83e5c4ac0367a45bd7459f29ce5005ca466acf`.
