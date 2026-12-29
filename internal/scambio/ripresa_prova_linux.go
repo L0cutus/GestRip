@@ -344,7 +344,6 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	var segno segnoProva
 	var vietato string
 	if err == nil {
-		g.fermato = true
 		if err = fsyncDellaCartella(a.radice); err != nil {
 			err = fmt.Errorf("current non è sicuro sul disco: %w", err)
 		}

@@ -745,6 +745,19 @@ func TestProvaRipresaSegnale(t *testing.T) {
 	}
 }
 
+// La nuova che esce appena parte si riconosce dai riavvii, senza aspettare TempoAvvio, come nel giro normale.
+func TestProvaRipresaInCiclo(t *testing.T) {
+	n := inProva(t, false)
+	segnaAperta(n, idInterrotta)
+	n.a.tempoAvvio = time.Minute
+	n.a.servizio = &servizioInCiclo{Servizio: n.a.servizio, p: n.prova, cadute: map[string]int{"1.3.0": sempre}, letture: map[string]int{}}
+	inizio := time.Now()
+	e, err := n.riprendi()
+	if n.restaFerma(e, err, "già aperta"); time.Since(inizio) > 20*time.Second {
+		t.Errorf("ha aspettato %v", time.Since(inizio))
+	}
+}
+
 // Chi ha chiamato non aspetta più: non vuol dire che la nuova non risponde.
 func TestProvaRipresaContestoAnnullato(t *testing.T) {
 	for _, inMovimento := range []bool{false, true} {
