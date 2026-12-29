@@ -1,7 +1,8 @@
 # 281 — Spegnere o riavviare il PC durante il controllo di una versione
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-280, voce 77. **Rischio:** alto.
-- **Modello:** Opus (la sessione). **Revisione:** DA SCRIVERE.
+- **Modello:** Opus (la sessione). **Revisione:** Codex, quattro giri (gli ultimi due insieme alla 280); i rilievi che potevano capitare da soli sono corretti, tranne il limite scritto nella 280.
+  Il coordinatore ha letto tutto il codice.
 
 ## Cosa cambia
 - **Il PC che si spegne vale come un blackout.** Prima l'aiutante riceveva il segnale, scriveva «fallito» e ci voleva chi aiuta con GestRip. Adesso non scrive niente e non avvia niente: alla
@@ -19,4 +20,5 @@
 ## Prove
 - Segnale e versione già fermata, con il PC che si spegne: prova della nuova, ritorno automatico, torna-indietro e le due riprese; poi la riaccensione, che finisce da sola.
 - Segnale prima dell'avvio e prima del cambio di `current`. Le prove di sempre valgono con il PC che non si spegne.
-DA SCRIVERE: mutazioni, `-race`, `scripts/check`, CI, banco.
+- **Mutazioni:** una quarantina, tutte prese tranne una equivalente.
+- Suite intere e `-race`: con la 280. `scripts/check`, CI e banco: vedi la ripresa.
