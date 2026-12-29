@@ -186,12 +186,12 @@ func nuovaRadiceDiPosa(t *testing.T) *radiceDiPosa {
 case $1 in
 show) [ ! -e "$F/muto" ] || exit 1; cat "$F/carico";;
 is-active) if [ -e "$F/attiva" ]; then echo active; else echo inactive; exit 3; fi;;
-enable) : >"$F/attiva";;
+enable) : >"$F/attiva"; flock -n "$POSA_RADICE/etc/gestrip-demo/ricambio.lock" true && echo "acceso senza lucchetto" >>"$F/log"; exit 0;;
 esac`,
 		"useradd": `echo "useradd $*" >>"$F/log"; echo "gestrip-demo:x:998:998::/nonexistent:/usr/sbin/nologin" >>"$F/passwd"`,
 		"getent":  `grep "^$2:" "$F/$1"`,
 		"chown":   `echo "chown $1" >>"$F/log"`,
-		"stat": `case $4 in */password) chi=$(cat "$F/chi");; *) chi=root; grep -qxF "${4##*/}" "$F/non-di-root" 2>/dev/null && chi=gestrip-demo;; esac
+		"stat": `case $4 in */password) chi=$(cat "$F/chi");; *) chi=root; grep -qxF "${4#"$POSA_RADICE"}" "$F/non-di-root" 2>/dev/null && chi=gestrip-demo;; esac
 echo "$chi:$(command stat -c %a -- "$4")"`,
 	} {
 		must(t, os.WriteFile(filepath.Join(r.finti, nome), []byte("#!/bin/sh\n"+corpo+"\n"), 0o755))
@@ -201,7 +201,7 @@ echo "$chi:$(command stat -c %a -- "$4")"`,
 	r.metti(t, "carico", "not-found\n")
 	r.metti(t, "chi", utente)
 	for _, p := range []string{"gestrip", "negoziofinto", "demo-ricambio"} {
-		must(t, os.WriteFile(filepath.Join(r.programmi, p), []byte("#!/bin/sh\necho \""+p+" $*\" >>\"$F/log\"\n"), 0o755))
+		must(t, os.WriteFile(filepath.Join(r.programmi, p), []byte("#!/bin/sh\n[ \"$1\" != rete ] || exec test -e \"$F/firewall\"\necho \""+p+" $*\" >>\"$F/log\"\n"), 0o755))
 	}
 	return r
 }
@@ -275,6 +275,9 @@ func TestPosaDellaDemo(t *testing.T) {
 	if out, err = r.posa("--avvia", r.programmi); err != nil || !strings.Contains(r.log(), "enable --now gestrip-demo.service gestrip-demo-ricambio.timer\n") {
 		t.Fatalf("accensione: %v\n%s", err, out)
 	}
+	if strings.Contains(r.log(), "senza lucchetto") || strings.Contains(out, "ATTENZIONE") {
+		t.Errorf("accensione:\n%s\n%s", out, r.log())
+	}
 	if strings.Contains(out+r.log(), "inventata-per-la-prova") {
 		t.Error("la password è stata stampata")
 	}
@@ -283,6 +286,40 @@ func TestPosaDellaDemo(t *testing.T) {
 	incompiuta := r.radice + "/etc/gestrip-demo/posa-incompiuta"
 	if _, err := os.Lstat(incompiuta); err == nil || strings.Count(r.log(), "demo-ricambio subito\n") != 1 {
 		t.Errorf("dopo l'accensione: segno rimasto (%v) o demo non provata\n%s", err, r.log())
+	}
+	must(t, os.Remove(filepath.Join(r.finti, "log")))
+
+	// Un firewall che blocca già l'indirizzo di prova: un avviso, non un rifiuto.
+	r.metti(t, "firewall", "")
+	if out, err := r.posa("--avvia", r.programmi); err != nil || !strings.Contains(out, "ATTENZIONE: un firewall") {
+		t.Errorf("con il firewall: %v\n%s", err, out)
+	}
+	must(t, os.Remove(filepath.Join(r.finti, "firewall")))
+
+	// Un permesso più stretto o più largo del voluto si rimette, anche se il file è uguale.
+	for p, modo := range map[string]os.FileMode{radice + "/gestrip": 0o700, "/etc/systemd/system/" + servizio: 0o755} {
+		must(t, os.Chmod(r.radice+p, modo))
+		if out, err := r.posa(r.programmi); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if fi, err := os.Stat(r.radice + p); err != nil || fi.Mode().Perm() == modo {
+			t.Errorf("%s: permessi %v %v", p, fi.Mode(), err)
+		}
+	}
+
+	// Con un ricambio in corso la posa aspetta, e se non finisce si rifiuta senza cambiare niente.
+	must(t, os.WriteFile(filepath.Join(r.programmi, "negoziofinto"), []byte("#!/bin/sh\n# nuovo\n"), 0o755))
+	libera, err := prendiLucchetto(r.radice + fileLucchetto)
+	must(t, err)
+	r.env = append(r.env, "POSA_ATTESA=1")
+	prima := impronta(t, r.radice)
+	if out, err := r.posa("--avvia", r.programmi); err == nil || !strings.Contains(out, "RIFIUTO: il ricambio in corso") || impronta(t, r.radice) != prima {
+		t.Errorf("con un ricambio in corso: %v\n%s", err, out)
+	}
+	r.env = append(r.env, "POSA_ATTESA=30")
+	time.AfterFunc(500*time.Millisecond, libera)
+	if out, err := r.posa("--avvia", r.programmi); err != nil || !strings.Contains(out, "aspetto che finisca") {
+		t.Errorf("finito il ricambio: %v\n%s", err, out)
 	}
 	must(t, os.Remove(filepath.Join(r.finti, "log")))
 
@@ -302,7 +339,7 @@ func TestPosaDellaDemo(t *testing.T) {
 	// Interrotta: i programmi nuovi sono al loro posto ma la demo non risponde. Il segno resta, e la posa dopo la finisce anche
 	// se non cambia più nessun file.
 	ricambio := filepath.Join(r.programmi, "demo-ricambio")
-	must(t, os.WriteFile(ricambio, []byte("#!/bin/sh\n[ -e \"$F/risponde\" ] || exit 1\necho \"finita $*\" >>\"$F/log\"\n"), 0o755))
+	must(t, os.WriteFile(ricambio, []byte("#!/bin/sh\n[ \"$1\" != rete ] || exit 1\n[ -e \"$F/risponde\" ] || exit 1\necho \"finita $*\" >>\"$F/log\"\n"), 0o755))
 	if out, err = r.posa("--avvia", r.programmi); err == nil {
 		t.Errorf("la demo non risponde e la posa dice di sì:\n%s", out)
 	}
@@ -340,7 +377,8 @@ func TestPosaDellaDemo(t *testing.T) {
 // prima di toccare niente.
 func TestPosaVuoleFileDiRoot(t *testing.T) {
 	nomi := []string{"/opt/gestrip-demo", radice, "/etc/gestrip-demo", configurazione, fileLucchetto, radice + "/gestrip", radice + "/negoziofinto",
-		radice + "/demo-ricambio"}
+		radice + "/demo-ricambio", "/etc/systemd/system/" + servizio, "/etc/systemd/system/gestrip-demo-ricambio.timer",
+		`/etc/systemd/system/var-lib-gestrip\x2ddemo.mount`}
 	for _, p := range nomi {
 		for _, come := range []string{"gruppo", "tutti", "altro utente", "collegamento"} {
 			r := nuovaRadiceDiPosa(t)
@@ -356,7 +394,7 @@ func TestPosaVuoleFileDiRoot(t *testing.T) {
 			case "tutti":
 				must(t, os.Chmod(vero, fi.Mode().Perm()|0o002))
 			case "altro utente":
-				r.metti(t, "non-di-root", filepath.Base(p)+"\n")
+				r.metti(t, "non-di-root", p+"\n")
 			case "collegamento":
 				must(t, os.Rename(vero, vero+".vero"))
 				must(t, os.Symlink(vero+".vero", vero))
@@ -364,7 +402,7 @@ func TestPosaVuoleFileDiRoot(t *testing.T) {
 			must(t, os.WriteFile(filepath.Join(r.programmi, "gestrip"), []byte("#!/bin/sh\n# nuovo\n"), 0o755))
 			_ = os.Remove(filepath.Join(r.finti, "log"))
 			prima := impronta(t, r.radice)
-			if out, err := r.posa(r.programmi); err == nil || !strings.Contains(out, "RIFIUTO") || impronta(t, r.radice) != prima ||
+			if out, err := r.posa(r.programmi); err == nil || !strings.Contains(out, "RIFIUTO: "+p+" è ") || impronta(t, r.radice) != prima ||
 				strings.Contains(r.log(), "chown") {
 				t.Errorf("%s, %s: %v\n%s", p, come, err, out)
 			}

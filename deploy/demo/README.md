@@ -23,7 +23,7 @@ La password (almeno 12 caratteri, una riga) è quella che si dà ai visitatori c
 file, leggibile solo dalla demo, e resta la stessa a ogni ricambio.
 
 La posa si rilancia con i programmi nuovi per aggiornarli: azzera la demo e finisce solo quando risponde. Se si interrompe resta
-`/etc/gestrip-demo/posa-incompiuta`, e basta rilanciarla con `--avvia`. Si rifiuta se cartelle, programmi o configurazione che
+`/etc/gestrip-demo/posa-incompiuta`, e basta rilanciarla con `--avvia`. Se c'è un ricambio in corso lo aspetta, fino a venti minuti. Si rifiuta se cartelle, programmi, unità o configurazione che
 trova non sono di root o li può scrivere qualcun altro: vuol dire che qualcuno li ha toccati, e si guarda prima di andare avanti.
 
 Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è in questi file.
@@ -50,6 +50,7 @@ si rimette il vecchio. Se il nuovo non ci sta, si toglie prima il vecchio e il n
 Si azzera quando è passata la durata, quando restano meno di 64 MB liberi o quando il database supera i 100 MB. Dopo un
 ricambio non riuscito il controllo aspetta cinque minuti prima di riprovare. Un ricambio interrotto lascia `in-corso`, e il
 controllo dopo lo finisce: se il negozio in uso non risponde prova con l'altro, e ne crea uno solo se non risponde nemmeno quello.
+Se invece non riesce un comando (fermare, avviare, scambiare) si ferma lì senza creare né cancellare, e riprova al giro dopo.
 
 Il comando gira da root solo per `systemctl`: i file della demo li tocca un figlio con l'utente `gestrip-demo`, e i passi si
 rifiutano da root. Tutti si rifiutano se `/var/lib/gestrip-demo` non è il montaggio in memoria. Ogni passo si rifiuta se la cartella è quella del negozio, se passa da un collegamento o se contiene un
@@ -65,6 +66,6 @@ database senza il segno del negozio finto.
 - **`ExecStartPre=… demo-ricambio rete`:** dove il kernel non ha i filtri BPF per i cgroup, systemd salta il divieto con un avviso
   e avvia lo stesso. Il comando manda un datagramma a un indirizzo di documentazione (192.0.2.1) e pretende il rifiuto del filtro,
   `EPERM`; con ogni altro esito la demo non parte e si vede nel journal. Usa UDP perché un TCP rifiutato dal filtro scade come uno
-  senza risposta. Un firewall della macchina che scarta quell'indirizzo in uscita dà lo stesso errore: dopo la prima posa conviene
-  controllare che `/opt/gestrip-demo/bin/demo-ricambio rete`, lanciato a mano, risponda «un pacchetto è partito».
+  senza risposta. Un firewall della macchina che scarta quell'indirizzo in uscita dà lo stesso errore: per
+  questo la posa con `--avvia` lo lancia anche fuori dall'unità, e avvisa se lì il pacchetto è già bloccato.
 - **Nessun `User=` nel ricambio:** D-239, come `gestrip-scambio.service`.

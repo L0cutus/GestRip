@@ -35,8 +35,8 @@ const (
 	// LimiteModulo è il limite del corpo di un modulo, quello di Plug.Parsers (misurato).
 	LimiteModulo = 1_000_000
 	// limiteModuloDemo è quello del modo demo (slice 270, D-267): testi lunghi scritti da chiunque riempirebbero in poco tempo
-	// l'area della demo e le sue liste. Il modulo più lungo, una busta nuova, ci sta con larghezza.
-	limiteModuloDemo = 32 << 10
+	// l'area della demo e le sue liste. Ci sta una lavorazione lunga tutta di accentate, sei byte l'una nel modulo.
+	limiteModuloDemo = 64 << 10
 	// lunghezzaSegreto è la lunghezza del segreto, della maschera e della firma, in byte.
 	lunghezzaSegreto = 32
 )

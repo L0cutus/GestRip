@@ -3,6 +3,7 @@
 - **Decisioni:** D-263 e D-267 (coordinatore, 29/12/2026), terza di tre slice (267 negozio finto, 268 modo demo).
 - **Banco:** da fare: a demo spenta le pagine devono restare identiche al byte.
 - **Modello:** implementatore Opus. Revisione: Codex, primo giro 1 critica, 9 alte, 3 medie, «non si unisce»; corrette, o lasciate nei limiti dal coordinatore.
+  Secondo giro: 1 critica e 1 alta chiuse, 8 riscontri alti o medi ancora aperti, «non si unisce»; corretti, o scartati dal coordinatore.
 - Solo file nel repo: niente è stato posato o acceso su un server.
 
 ## Cosa cambia nel programma, solo in demo
@@ -11,7 +12,7 @@
 - **Sessioni:** al più 200 aperte insieme, di tutti gli account; la 201 chiude la più vecchia.
 - **Registro delle azioni:** al più 20.000 righe di visita (circa 8 MB), contate anche dopo un riavvio. Oltre non si scrivono più, senza errore; le modifiche
   sempre, e anche gli eventi di sicurezza. Quali sono visite lo dice l'elenco in `internal/audit/visite.go`: un'azione che non c'è si scrive.
-- **Moduli:** al più 32 KB di corpo, oltre è il 413 di sempre. A demo spenta il limite resta 1 MB.
+- **Moduli:** al più 64 KB di corpo, che bastano a una lavorazione di 5.500 accentate, oltre è il 413 di sempre. A demo spenta il limite resta 1 MB.
 
 ## Cosa c'è fuori dal programma
 - **`tools/demo-ricambio`:** controllo ogni due minuti, azzeramento a mano, negozio creato prima di `serve`. Come funziona: `deploy/demo/README.md`.
@@ -41,9 +42,10 @@ Un negozio nuovo può pesare al più 96 MB, (256 − 64) / 2: oltre si rifiuta p
 - Se il nuovo non risponde, la demo si ferma uno o due minuti a ogni tentativo e intanto resta su dati più vecchi di quanto dice la fascia.
 - A disco pieno, o con la demo in uso oltre i 100 MB, ci si azzera prima della durata: i testi non lo dicono.
 - Chi conosce la password può fare 200 accessi e chiudere quelli degli altri, che rientrano.
+- Dopo un ricambio non riuscito la pausa di cinque minuti vale anche a disco pieno.
 - Se l'utente della demo viene preso, la demo può restare ferma: si rifà la macchina.
 - Gli eventi di sicurezza non hanno una quota: se crescono li ferma il tetto del database.
-- Un firewall della macchina che scarta 192.0.2.1 in uscita fa passare la prova della rete anche senza il filtro di systemd.
+- Un firewall della macchina che scarta 192.0.2.1 in uscita fa passare la prova della rete anche senza il filtro di systemd: la posa avvisa, non si rifiuta.
 - Un negozio nuovo troppo pesante, creato con l'area già quasi piena, finisce lo spazio prima di passare i 96 MB: sembra disco pieno, si toglie il vecchio e la demo
   resta ferma con l'errore del peso.
 - `IPAddressDeny` non ferma le domande DNS a un risolutore su loopback.
@@ -59,5 +61,5 @@ Un negozio nuovo può pesare al più 96 MB, (256 − 64) / 2: oltre si rifiuta p
 - **Solo in CI, mai girata finché non si fa il push:** `TestDemoConSystemdVero` (posa vera, area in memoria riempita davvero, area vuota dopo un riavvio, uscita
   negata con `EPERM`, demo che non parte senza il divieto, cambio di utente sotto i vincoli dell'unità, macchina pulita alla fine).
 
-Mutazioni: 64 sul codice finale, tutte cadute. Al primo giro (42) ne erano sopravvissute otto per un buco delle prove (quota delle visite accesa da `serve`,
+Mutazioni: 81, tutte cadute; dopo la seconda revisione rilanciate le 26 sul codice cambiato. Al primo giro (42) ne erano sopravvissute otto per un buco delle prove (quota delle visite accesa da `serve`,
 cancellazione da `butta/`, negozio guasto, passi da root, comandi non da root, fermata prima dello scambio, percorso del negozio, collegamento più in alto).

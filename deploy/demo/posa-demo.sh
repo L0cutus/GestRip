@@ -18,6 +18,8 @@ USERADD="${POSA_USERADD:-useradd}"
 GETENT="${POSA_GETENT:-getent}"
 CHOWN="${POSA_CHOWN:-chown}"
 STAT="${POSA_STAT:-stat}"
+# Quanti secondi si aspetta un ricambio in corso: il tetto di gestrip-demo-ricambio.service.
+ATTESA="${POSA_ATTESA:-1200}"
 
 UTENTE=gestrip-demo
 OPT=/opt/gestrip-demo
@@ -60,7 +62,12 @@ metti() {
 	local f=$1 t
 	[[ ! -L $R$f ]] || rifiuta "$f è un collegamento simbolico: non lo sostituisco"
 	if [[ -f $R$f ]] && cmp -s -- "$2" "$R$f"; then
-		log "$f: già fatto"
+		if [[ $("$STAT" -c '%U:%a' -- "$R$f") == "root:${3#0}" ]]; then
+			log "$f: già fatto"
+		else
+			chmod "$3" -- "$R$f"
+			log "$f: permessi rimessi a $3"
+		fi
 		return
 	fi
 	t=$(mktemp -- "$R$(dirname -- "$f")/.posa-demo.XXXXXXXXXX")
@@ -104,7 +111,16 @@ for u in "${UNITA[@]}"; do
 	[[ -f $QUI/$u && ! -L $QUI/$u ]] || rifiuta "manca $u accanto a posa-demo.sh: copia la cartella deploy/demo/ intera"
 done
 
-for p in "$OPT" "$OPT/bin" "$ETC" "$CONF" "$LUCCHETTO" "$INCOMPIUTA" "${PROGRAMMI[@]/#/$OPT/bin/}"; do di_root "$p"; done
+# Destinazione, sorgente e permessi di ogni file, uno dopo l'altro.
+FILE=()
+for p in "${PROGRAMMI[@]}"; do FILE+=("$OPT/bin/$p" "$SORGENTE/$p" 0755); done
+for u in "${UNITA[@]}"; do
+	nome=$u
+	[[ $u != *.mount ]] || nome=$MONTAGGIO
+	FILE+=("$SYSTEMD/$nome" "$QUI/$u" 0644)
+done
+for p in "$OPT" "$OPT/bin" "$ETC" "$CONF" "$LUCCHETTO" "$INCOMPIUTA"; do di_root "$p"; done
+for ((i = 0; i < ${#FILE[@]}; i += 3)); do di_root "${FILE[i]}"; done
 
 if riga=$("$GETENT" passwd "$UTENTE"); then
 	IFS=: read -r _ _ uid _ _ _ shell <<<"$riga"
@@ -147,14 +163,12 @@ else
 		rifiuta "$PASSWORD è $s: deve essere un file di $UTENTE, leggibile solo da lui (0400)"
 fi
 
-# Destinazione, sorgente e permessi di ogni file, uno dopo l'altro.
-FILE=()
-for p in "${PROGRAMMI[@]}"; do FILE+=("$OPT/bin/$p" "$SORGENTE/$p" 0755); done
-for u in "${UNITA[@]}"; do
-	nome=$u
-	[[ $u != *.mount ]] || nome=$MONTAGGIO
-	FILE+=("$SYSTEMD/$nome" "$QUI/$u" 0644)
-done
+# Da qui a prima di «subito» nessun ricambio: accendere la demo mentre uno l'ha fermata la farebbe partire sulle cartelle che sta
+# scambiando.
+exec 9<"$R$LUCCHETTO"
+flock -n 9 || { log "c'è un ricambio in corso: aspetto che finisca"; flock -w "$ATTESA" 9; } ||
+	rifiuta "il ricambio in corso non finisce: guarda journalctl -u gestrip-demo-ricambio"
+
 for ((i = 0; i < ${#FILE[@]}; i += 3)); do
 	if ! cmp -s -- "${FILE[i + 1]}" "$R${FILE[i]}"; then
 		: >"$R$INCOMPIUTA"
@@ -174,7 +188,14 @@ if ((AVVIA == 0)); then
 	log "posata. Niente è stato acceso: per accendere, sudo $0 --avvia $SORGENTE"
 	exit 0
 fi
+# Fuori dall'unità il pacchetto di prova deve partire: se è già fermo qui, la stessa prova dentro l'unità riesce comunque.
+if "$R$OPT/bin/demo-ricambio" rete 2>/dev/null; then
+	log "ATTENZIONE: un firewall di questa macchina blocca già 192.0.2.1, quindi la prova dell'unità non distingue: controlla a mano"
+	log "  che systemd applichi IPAddressDeny (journalctl -b | grep -i 'bpf')"
+fi
 "$SYSTEMCTL" enable --now gestrip-demo.service gestrip-demo-ricambio.timer
+flock -u 9
+exec 9<&-
 if [[ -e $R$INCOMPIUTA ]]; then
 	log "i file sono cambiati, ora o in una posa interrotta: azzero la demo, così riparte con quelli nuovi"
 	"$R$OPT/bin/demo-ricambio" subito # riesce solo se la demo risponde

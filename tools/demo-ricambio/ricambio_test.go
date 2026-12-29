@@ -489,6 +489,16 @@ func TestSenzaUscita(t *testing.T) {
 	if err := senzaUscita("127.0.0.1:99999"); err == nil || !strings.Contains(err.Error(), "non so") {
 		t.Errorf("un errore diverso: %v", err)
 	}
+	// EPERM vale solo dalla scrittura: all'apertura il filtro non c'entra.
+	rifiuto := &net.OpError{Op: "x", Err: os.NewSyscallError("x", syscall.EPERM)}
+	if err := esitoRete(nil, rifiuto); err != nil {
+		t.Errorf("il rifiuto del filtro: %v", err)
+	}
+	for _, e := range [][2]error{{rifiuto, nil}, {nil, syscall.EACCES}, {nil, syscall.ENETUNREACH}} {
+		if err := esitoRete(e[0], e[1]); err == nil || !strings.Contains(err.Error(), "non so") {
+			t.Errorf("%v: %v", e, err)
+		}
+	}
 }
 
 // «subito» dopo un ricambio ucciso, con il nuovo in uso che non risponde: prima si torna al vecchio, così se nemmeno il prossimo
@@ -501,6 +511,120 @@ func TestSubitoRiprende(t *testing.T) {
 	b.metti(t, "libero-dopo", strconv.Itoa(200*mega))
 	if err := b.r.subito(context.Background()); err == nil || b.numero(t) != "1" || !b.attiva() || b.voci(t) != inUso {
 		t.Errorf("%v: negozio %s, voci %q, attiva %v\n%s", err, b.numero(t), b.voci(t), b.attiva(), b.log)
+	}
+}
+
+// Nella ripresa un comando che non riesce non dice niente dei negozi: ci si ferma, il segno resta, i due negozi pure, e il giro
+// dopo ritrova quello che funzionava.
+func TestRipresaConUnComandoCheFallisce(t *testing.T) {
+	ctx := context.Background()
+	for _, come := range []string{"start", "stop", "scambia"} {
+		for _, a := range []string{"controllo", "subito"} {
+			b := nuovoBanco(t)
+			b.metti(t, "rotto", "2")
+			aMetà(t, b)
+			must(t, os.Remove(b.a.in(segnoProva)))
+			buono := b.r
+			guasto := errors.New("comando finto non riuscito")
+			b.r.systemctl = func(ctx context.Context, args ...string) (string, error) {
+				if args[0] == come {
+					return "", guasto
+				}
+				return buono.systemctl(ctx, args...)
+			}
+			b.r.passo = func(ctx context.Context, nome string) (string, error) {
+				if nome == come {
+					return "", guasto
+				}
+				return buono.passo(ctx, nome)
+			}
+			gira := map[string]func(context.Context) error{"controllo": b.r.controllo, "subito": b.r.subito}[a]
+			if err := gira(ctx); !errors.Is(err, guasto) {
+				t.Errorf("%s, %s: %v", a, come, err)
+			}
+			if v := b.voci(t); v != "in-corso negozio nuovo" || b.numero(t) != "2" {
+				t.Errorf("%s, %s: voci %q, negozio %s", a, come, v, b.numero(t))
+			}
+			if n, _ := os.ReadFile(filepath.Join(b.dir, "contatore")); string(n) != "2" {
+				t.Errorf("%s, %s: creato un negozio (%s)", a, come, n)
+			}
+			must(t, buono.controllo(ctx))
+			if b.numero(t) != "1" || b.voci(t) != inUso {
+				t.Errorf("%s, %s: il giro dopo ha lasciato %s, %q", a, come, b.numero(t), b.voci(t))
+			}
+		}
+	}
+}
+
+// Chi viene fermato mentre aspetta la risposta non ha saputo niente del negozio: non è un errNonRisponde.
+func TestAttesaInterrotta(t *testing.T) {
+	b := nuovoBanco(t)
+	b.metti(t, "rotto", "1")
+	ctx, fine := context.WithCancel(context.Background())
+	defer fine()
+	b.r.attesa = time.Minute
+	b.r.punto = func(p string) {
+		if p == "start" {
+			fine()
+		}
+	}
+	if err := b.r.avvia(ctx); !errors.Is(err, context.Canceled) || errors.Is(err, errNonRisponde) {
+		t.Errorf("errore %v", err)
+	}
+}
+
+// Il ricambio e la ripresa riusciti tolgono «tentato», e prima di «in-corso»: chi muore in mezzo non lascia la pausa.
+func TestOrdineDeiSegni(t *testing.T) {
+	ctx := context.Background()
+	c := func(b *banco, n string) bool { _, err := os.Lstat(b.a.in(n)); return err == nil }
+	for nome, gira := range map[string]func(*banco) error{
+		"ricambio": func(b *banco) error { return b.r.ricambia(ctx, "prova") },
+		"ripresa":  func(b *banco) error { aMetà(t, b); return b.r.controllo(ctx) },
+	} {
+		b := nuovoBanco(t)
+		visto := false
+		b.a.punto = func(p string) {
+			if p == "riuscito" {
+				visto = true
+				if c(b, segnoProva) || !c(b, segnoCorso) {
+					t.Errorf("%s: tentato %v, in-corso %v", nome, c(b, segnoProva), c(b, segnoCorso))
+				}
+			}
+		}
+		if err := gira(b); err != nil || !visto || c(b, segnoProva) || c(b, segnoCorso) {
+			t.Errorf("%s: %v, visto %v, tentato %v, in-corso %v", nome, err, visto, c(b, segnoProva), c(b, segnoCorso))
+		}
+	}
+}
+
+// Manca il negozio in uso e quello pronto non ha passato i controlli: all'avvio si rifanno, e se non va bene se ne crea uno.
+func TestAvvioRicontrollaIlPronto(t *testing.T) {
+	ctx := context.Background()
+	for nome, rovina := range map[string]func(*banco){
+		"troppo pesante": func(b *banco) {
+			must(t, os.WriteFile(b.a.in(nuovo, "media", "grande"), nil, 0o600))
+			must(t, os.Truncate(b.a.in(nuovo, "media", "grande"), massimoNegozio))
+		},
+		"guasto": func(b *banco) {
+			p := b.a.in(nuovo, nomeDatabase)
+			x, err := os.ReadFile(p)
+			must(t, err)
+			must(t, os.WriteFile(p, append(x[:4096:4096], bytes.Repeat([]byte{0xff}, len(x)-4096)...), 0o600))
+		},
+	} {
+		b := nuovoBanco(t)
+		must(t, b.a.passo(ctx, "crea", io.Discard))
+		must(t, os.RemoveAll(b.a.in(inUso)))
+		rovina(b)
+		chiuso, fine := context.WithCancel(ctx)
+		fine()
+		if err := b.a.avvio(chiuso); !errors.Is(err, context.Canceled) || b.voci(t) != nuovo {
+			t.Errorf("%s, interrotto: %v, voci %q", nome, err, b.voci(t))
+		}
+		must(t, b.a.passo(ctx, "avvio", io.Discard))
+		if b.numero(t) != "3" || b.voci(t) != inUso {
+			t.Errorf("%s: negozio %s, voci %q", nome, b.numero(t), b.voci(t))
+		}
 	}
 }
 

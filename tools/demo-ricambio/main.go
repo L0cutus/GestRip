@@ -186,9 +186,9 @@ func (a area) passo(ctx context.Context, nome string, out io.Writer) error {
 	case "svuota":
 		return a.svuota()
 	case "pulisci":
-		return a.pulisci()
+		return a.pulisci(false)
 	case "riuscito":
-		return a.togliSegno(segnoProva)
+		return a.pulisci(true)
 	}
 	return errUso
 }

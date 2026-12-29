@@ -1465,6 +1465,16 @@ func TestDemoModuloPiccolo(t *testing.T) {
 			t.Errorf("pubblica, %d byte: %d, voluto %d", n, r.codice, vuole)
 		}
 	}
+	dip := nuovoBrowser(t, x.interna)
+	if r := dip.prova(dipendenteDemo, pwDemo); !redirectA(r, "/") {
+		t.Fatalf("accesso: %d", r.codice)
+	}
+	dip.vai("GET", "/nuova", nil, nil)
+	lunga := strings.Repeat("è", 5500)
+	if r := dip.vai("POST", "/nuova", con(bustaProva(dip), "repair[description]", lunga), nil); r.codice != http.StatusFound ||
+		contaSQL(t, x.d, `SELECT count(*) FROM buste WHERE descrizione = ?`, lunga) != 1 {
+		t.Errorf("lavorazione di 5.500 accentate: %d", r.codice)
+	}
 	dd := dipendenzeProva(&sondaFinta{pronto: true}, slog.New(slog.DiscardHandler), &utentiFinti{attivo: true})
 	for n, vuole := range map[int]int{LimiteModulo: http.StatusForbidden, LimiteModulo + 1: http.StatusRequestEntityTooLarge} {
 		if r := nuovoBrowser(t, mustInterna(t, dd)).vai("POST", "/login", corpo(n), nil); r.codice != vuole {

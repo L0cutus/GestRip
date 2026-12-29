@@ -64,8 +64,12 @@ func (r ricambio) ferma(ctx context.Context) error {
 	return err
 }
 
+// errNonRisponde è la demo partita che non risponde: la colpa è del negozio in uso. Un comando che non riesce è un altro errore.
+var errNonRisponde = errors.New("la demo non risponde")
+
 // avvia fa partire la demo e aspetta che risponda.
-func (r ricambio) avvia(ctx context.Context) error {
+func (r ricambio) avvia(padre context.Context) error {
+	ctx := padre
 	_, err := r.systemctl(ctx, "start", servizio)
 	r.qui("start")
 	if err != nil {
@@ -81,7 +85,10 @@ func (r ricambio) avvia(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("la demo non risponde dopo %v: %w", r.attesa, err)
+			if padre.Err() != nil {
+				return padre.Err()
+			}
+			return fmt.Errorf("%w dopo %v: %w", errNonRisponde, r.attesa, err)
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
@@ -94,14 +101,10 @@ func (r ricambio) controllo(ctx context.Context) error {
 		return err
 	}
 	if s.InCorso {
-		if err := r.riprendi(ctx, s.Altro); err != nil {
-			r.scrivi("%v", err)
-			if ctx.Err() != nil {
-				return err
-			}
-			return r.ricambia(ctx, "la ripresa non è riuscita")
+		if err := r.riprendi(ctx, s.Altro); !errors.Is(err, errNonRisponde) {
+			return err
 		}
-		return nil
+		return r.ricambia(ctx, "nessun negozio risponde")
 	}
 	if s.Motivo == "" {
 		return nil
@@ -129,24 +132,26 @@ func (r ricambio) leggiStato(ctx context.Context) (s stato, err error) {
 }
 
 // riprendi finisce un ricambio rimasto a metà. Se il negozio in uso non risponde e ce n'è un altro intero prova con quello:
-// può essere l'ultimo che funzionava, e crearne uno nuovo lo butterebbe.
+// può essere l'ultimo che funzionava, e crearne uno nuovo lo butterebbe. errNonRisponde vuol dire che non risponde nessuno dei
+// due; con un altro errore non si sa, e chi chiama si ferma: il segno resta e il giro dopo riprova.
 func (r ricambio) riprendi(ctx context.Context, altro bool) error {
 	r.scrivi("un ricambio è rimasto a metà: lo finisco")
 	err := r.avvia(ctx)
-	if err != nil && altro {
+	if errors.Is(err, errNonRisponde) && altro {
 		r.scrivi("%v: provo con l'altro negozio", err)
-		if e := r.ferma(ctx); e != nil {
-			return errors.Join(err, e)
+		if err := r.ferma(ctx); err != nil {
+			return err
 		}
-		if e := r.fai(ctx, "scambia"); e != nil {
-			return errors.Join(err, e)
+		if err := r.fai(ctx, "scambia"); err != nil {
+			return err
 		}
 		err = r.avvia(ctx)
 	}
 	if err != nil {
+		r.scrivi("%v", err)
 		return err
 	}
-	return r.fai(ctx, "pulisci")
+	return r.fai(ctx, "riuscito")
 }
 
 // subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde.
@@ -156,11 +161,8 @@ func (r ricambio) subito(ctx context.Context) error {
 		return err
 	}
 	if s.InCorso {
-		if err := r.riprendi(ctx, s.Altro); err != nil {
-			r.scrivi("%v", err)
-			if ctx.Err() != nil {
-				return err
-			}
+		if err := r.riprendi(ctx, s.Altro); err != nil && !errors.Is(err, errNonRisponde) {
+			return err
 		}
 	}
 	return r.ricambia(ctx, "chiesto a mano")
@@ -191,11 +193,11 @@ func (r ricambio) ricambia(ctx context.Context, motivo string) error {
 	}
 	err := r.avvia(ctx)
 	if err == nil {
-		if err := r.fai(ctx, "pulisci"); err != nil {
+		if err := r.fai(ctx, "riuscito"); err != nil {
 			return err
 		}
 		r.scrivi("demo azzerata")
-		return r.fai(ctx, "riuscito")
+		return nil
 	}
 	if senzaPosto {
 		return fmt.Errorf("negozio nuovo: %w", err)

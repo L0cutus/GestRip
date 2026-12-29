@@ -152,14 +152,26 @@ func (a area) intero(nome string) (bool, error) {
 }
 
 // avvio garantisce un negozio intero prima di serve: dopo un riavvio la cartella è vuota (sta in memoria), dopo
-// un'interruzione può mancare il negozio in uso.
+// un'interruzione può mancare il negozio in uso. Quello trovato in «nuovo» può essere di una creazione interrotta prima dei
+// controlli: si rifanno.
 func (a area) avvio(ctx context.Context) error {
 	if ok, err := a.intero(inUso); ok || err != nil {
 		return err
 	}
-	if ok, err := a.intero(nuovo); err != nil {
+	ok, err := a.intero(nuovo)
+	if err != nil {
 		return err
-	} else if !ok {
+	}
+	if ok {
+		err := errors.Join(a.pesoAmmesso(), verifica(ctx, a.in(nuovo, nomeDatabase)))
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if ok = err == nil; !ok {
+			fmt.Fprintf(os.Stderr, "demo-ricambio: il negozio pronto non va bene, ne creo un altro: %v\n", err)
+		}
+	}
+	if !ok {
 		if err := a.svuota(); err != nil {
 			return err
 		}
@@ -268,11 +280,8 @@ func (a area) crea(ctx context.Context) error {
 	err := a.semina(ctx, a.in(nuovo))
 	a.qui("creato")
 	// Il peso viene prima dello spazio: un negozio troppo grande che riempie l'area non deve far togliere quello in uso.
-	if peso, errPeso := pesoDi(a.in(nuovo)); errPeso != nil {
-		err = errors.Join(err, errPeso)
-	} else if peso > massimoNegozio {
-		return errors.Join(fmt.Errorf("il negozio nuovo pesa %.1f MB e può pesarne al più %d: due non starebbero nell'area con la riserva. "+
-			"Probabilmente sono le foto messe con -foto", float64(peso)/mega, massimoNegozio/mega), err, a.togli(nuovo))
+	if errPeso := a.pesoAmmesso(); errPeso != nil {
+		return errors.Join(errPeso, err, a.togli(nuovo))
 	}
 	if err == nil {
 		err = verifica(ctx, a.in(nuovo, nomeDatabase))
@@ -290,6 +299,19 @@ func (a area) crea(ctx context.Context) error {
 		err = fmt.Errorf("%w (%w)", errPosto, err)
 	}
 	return errors.Join(err, a.togli(nuovo))
+}
+
+// pesoAmmesso rifiuta un negozio nuovo che non lascerebbe nell'area il posto per il prossimo.
+func (a area) pesoAmmesso() error {
+	peso, err := pesoDi(a.in(nuovo))
+	if err != nil {
+		return err
+	}
+	if peso > massimoNegozio {
+		return fmt.Errorf("il negozio nuovo pesa %.1f MB e può pesarne al più %d: due non starebbero nell'area con la riserva. "+
+			"Probabilmente sono le foto messe con -foto", float64(peso)/mega, massimoNegozio/mega)
+	}
+	return nil
 }
 
 // pesoDi è lo spazio che i file sotto dir occupano nell'area, a pagine intere; zero se dir non c'è.
@@ -360,8 +382,9 @@ func (a area) scambia() error {
 // svuota toglie tutti i negozi, per fare posto a uno nuovo. Lo crea avvio.
 func (a area) svuota() error { return errors.Join(a.togli(inUso), a.togli(nuovo)) }
 
-// pulisci chiude il ricambio: via il negozio che non serve più e, per ultimo, il segno.
-func (a area) pulisci() error {
+// pulisci chiude il ricambio: via il negozio che non serve più, se è riuscito il segno che farebbe aspettare il prossimo e, per
+// ultimo, il segno del ricambio in corso.
+func (a area) pulisci(riuscito bool) error {
 	if ok, err := a.intero(inUso); err != nil {
 		return err
 	} else if !ok {
@@ -371,6 +394,12 @@ func (a area) pulisci() error {
 		return err
 	}
 	a.qui("tolto")
+	if riuscito {
+		if err := a.togliSegno(segnoProva); err != nil {
+			return err
+		}
+		a.qui("riuscito")
+	}
 	return a.togliSegno(segnoCorso)
 }
 

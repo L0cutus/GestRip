@@ -132,11 +132,11 @@ func TestDemoConSystemdVero(t *testing.T) {
 	}
 	cambiato := func(cosa string) {
 		t.Helper()
-		if _, err := provaDaRoot("test", "-e", filepath.Join(cartellaDati, inUso, "prova")); err == nil {
+		if !manca(t, filepath.Join(cartellaDati, inUso, "prova")) {
 			t.Errorf("%s: il negozio è ancora quello di prima", cosa)
 		}
 		for _, n := range []string{nuovo, daButtare, segnoCorso} {
-			if _, err := provaDaRoot("test", "-e", filepath.Join(cartellaDati, n)); err == nil {
+			if !manca(t, filepath.Join(cartellaDati, n)) {
 				t.Errorf("%s: è rimasto %s", cosa, n)
 			}
 		}
@@ -217,7 +217,7 @@ func TestDemoConSystemdVero(t *testing.T) {
 	segna()
 	daRoot(t, "systemctl", "stop", servizio)
 	daRoot(t, "systemctl", "stop", montaggio)
-	if _, err := provaDaRoot("test", "-e", filepath.Join(cartellaDati, inUso)); err == nil {
+	if !manca(t, filepath.Join(cartellaDati, inUso)) {
 		t.Fatal("senza l'area i dati ci sono ancora: stanno sul disco")
 	}
 	daRoot(t, "systemctl", "start", servizio)
@@ -231,6 +231,11 @@ func TestDemoConSystemdVero(t *testing.T) {
 	must(t, os.WriteFile(divieto, []byte("[Service]\nIPAddressDeny=\n"), 0o600))
 	daRoot(t, "install", "-D", "-m", "0644", divieto, senzaDivieto+"/senza-divieto.conf")
 	daRoot(t, "systemctl", "daemon-reload")
+	// Solo il journal di questo avvio: un rifiuto di prima non deve valere.
+	_, cursore, ok := strings.Cut(daRoot(t, "journalctl", "--no-pager", "-n", "0", "--show-cursor"), "-- cursor: ")
+	if !ok || cursore == "" {
+		t.Fatal("journal senza cursore")
+	}
 	if out, err := provaDaRoot("systemctl", "start", servizio); err == nil {
 		t.Errorf("senza il divieto di uscita la demo è partita: %s", out)
 	}
@@ -238,7 +243,7 @@ func TestDemoConSystemdVero(t *testing.T) {
 		t.Error("senza il divieto di uscita la demo risponde")
 	}
 	daRoot(t, "journalctl", "--sync")
-	if s := daRoot(t, "journalctl", "--no-pager", "-n", "30", "-u", servizio); !strings.Contains(s, "un pacchetto è partito") {
+	if s := daRoot(t, "journalctl", "--no-pager", "--after-cursor="+cursore, "-u", servizio); !strings.Contains(s, "un pacchetto è partito") {
 		t.Errorf("la demo non è partita per un altro motivo:\n%s", s)
 	}
 	daRoot(t, "systemctl", "stop", servizio)
@@ -269,6 +274,16 @@ func uscitaDi(err error) int {
 		return e.ExitCode()
 	}
 	return -1
+}
+
+// manca dice se p non c'è: test esce con 1 e non scrive niente. Ogni altro esito, sudo compreso, ferma la prova.
+func manca(t *testing.T, p string) bool {
+	t.Helper()
+	out, err := provaDaRoot("test", "-e", p)
+	if err != nil && (uscitaDi(err) != 1 || out != "") {
+		t.Fatalf("test -e %s: %v %s", p, err, out)
+	}
+	return err != nil
 }
 
 // montatoIn è la riga di /proc/self/mounts per p, vuota se lì non è montato niente.
