@@ -18,6 +18,7 @@ func TestPosaManifestEFirma(t *testing.T) {
 	const man, fir = pacchetto.NomeManifest, pacchetto.NomeFirma
 	// Un nome con spazi e a capo, e un file con il nome del manifest più in basso: si confrontano come tutti.
 	const strano = "nome con spazi\nf " + man
+	const ultimo = "z\xc3"              // in UTF-8 l'ultimo byte sembra l'inizio di una lettera accentata
 	type due struct{ src, inst string } // le due versioni: la sorgente e quella installata
 	metti := func(p, testo string) func(t *testing.T) {
 		return func(t *testing.T) {
@@ -69,6 +70,7 @@ func TestPosaManifestEFirma(t *testing.T) {
 		{nome: "un file in più nell'installata", diversa: true, cambia: func(t *testing.T, d due) { metti(d.inst+"/"+man+".bak", "x")(t) }},
 		{nome: "un file in più nella sorgente", diversa: true, cambia: func(t *testing.T, d due) { metti(d.src+"/x"+man, "x")(t) }},
 		{nome: "nome strano con contenuto diverso", diversa: true, cambia: func(t *testing.T, d due) { metti(d.inst+"/"+strano, "y")(t) }},
+		{nome: "ultimo nome non UTF-8 con contenuto diverso", diversa: true, cambia: func(t *testing.T, d due) { metti(d.inst+"/"+ultimo, "y")(t) }},
 		{nome: "manifest che è una cartella", diversa: true, cambia: func(t *testing.T, d due) { metti(d.inst+"/"+man+"/x", "x")(t) }},
 		{nome: "firma che è un collegamento", diversa: true, cambia: func(t *testing.T, d due) { must(t, os.Symlink("LEGGIMI", d.inst+"/"+fir)) }},
 		// diff FILE CARTELLA confronta FILE con CARTELLA/FILE: senza guardare il tipo passerebbe per uguale.
@@ -90,6 +92,16 @@ func TestPosaManifestEFirma(t *testing.T) {
 			metti(d.inst+"/"+man+"/x", "x")(t)
 			must(t, os.Chmod(d.inst+"/"+man, 0o700))
 		}},
+		{nome: "permessi scambiati fra due nomi con un a capo", diversa: true, ramo: "releases", cambia: func(t *testing.T, d due) {
+			for _, v := range []string{d.src, d.inst} {
+				metti(v+"/x\na", "x")(t)
+				metti(v+"/x\nb", "x")(t)
+			}
+			must(t, os.Chmod(d.src+"/x\na", 0o755))
+			must(t, os.Chmod(d.inst+"/x\nb", 0o755))
+		}},
+		{nome: "l'elenco dei permessi dà errore", diversa: true, ramo: "releases", cambia: func(*testing.T, due) {},
+			env: func(t *testing.T, env []string) []string { return finto(t, env, "find", "%m", "1") }},
 		{nome: "diff dà errore", diversa: true, cambia: func(*testing.T, due) {},
 			env: func(t *testing.T, env []string) []string { return finto(t, env, "diff", "LEGGIMI", "2") }},
 		{nome: "l'elenco della radice dà errore", diversa: true, cambia: func(*testing.T, due) {},
@@ -105,6 +117,8 @@ func TestPosaManifestEFirma(t *testing.T) {
 				must(t, os.Rename(r.versione, src))
 				metti(src+"/lib/"+man, "{}")(t)
 				metti(src+"/"+strano, "x")(t)
+				metti(src+"/"+ultimo, "x")(t)
+				env = append(env, "LC_ALL=C.UTF-8")
 				if out, err := posa(t, env, src); err != nil {
 					t.Fatalf("prima posa: %v\n%s", err, out)
 				}
@@ -140,10 +154,13 @@ func TestPosaManifestEFirma(t *testing.T) {
 func TestPosaCopiaIlManifestComÈ(t *testing.T) {
 	r, env := nuovaRadice(t)
 	r.scrivi(t, r.versione+"/"+pacchetto.NomeManifest, "non è un manifest", 0o600)
+	r.scrivi(t, r.versione+"/"+pacchetto.NomeFirma, "non è una firma", 0o600)
 	if out, err := posa(t, env, r.versione); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if v := fotoDellaRadice(t, r.radice)["/opt/gestrip/releases/1.2.3/"+pacchetto.NomeManifest]; v != "-rw-r--r-- non è un manifest" {
-		t.Errorf("manifest posato: %q", v)
+	for nome, atteso := range map[string]string{pacchetto.NomeManifest: "non è un manifest", pacchetto.NomeFirma: "non è una firma"} {
+		if v := fotoDellaRadice(t, r.radice)["/opt/gestrip/releases/1.2.3/"+nome]; v != "-rw-r--r-- "+atteso {
+			t.Errorf("%s posato: %q", nome, v)
+		}
 	}
 }

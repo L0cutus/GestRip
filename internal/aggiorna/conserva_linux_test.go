@@ -35,8 +35,16 @@ func TestInstallaConservaManifestEFirma(t *testing.T) {
 	vecchia := syscall.Umask(0o077)
 	t.Cleanup(func() { syscall.Umask(vecchia) })
 	src, ris := pacchettoVerificato(t, "1.3.0", fileDiBase)
+	attesi := ris
+	attesi.ByteManifest, attesi.ByteFirma = slices.Clone(ris.ByteManifest), slices.Clone(ris.ByteFirma)
 	var sincronizzati []string
 	conAggancio(t, &sincronizza, func(f *os.File) error {
+		// Al momento dell'fsync il contenuto c'è già tutto.
+		if a, ok := map[string][]byte{pacchetto.NomeManifest: attesi.ByteManifest, pacchetto.NomeFirma: attesi.ByteFirma}[filepath.Base(f.Name())]; ok {
+			if st, err := f.Stat(); err != nil || st.Size() != int64(len(a)) {
+				t.Errorf("fsync di %s prima della scrittura: %v %v", f.Name(), st, err)
+			}
+		}
 		sincronizzati = append(sincronizzati, filepath.Base(f.Name()))
 		return f.Sync()
 	})
@@ -56,7 +64,7 @@ func TestInstallaConservaManifestEFirma(t *testing.T) {
 	if err := installa(t, radice, src, ris); err != nil {
 		t.Fatal(err)
 	}
-	manifestInstallati(t, radice, "1.3.0", ris)
+	manifestInstallati(t, radice, "1.3.0", attesi)
 }
 
 // Dopo la verifica i due file della sorgente cambiano, spariscono o diventano altro: restano quelli verificati.

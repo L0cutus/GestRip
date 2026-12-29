@@ -123,7 +123,8 @@ voci_radice() {
 # stessa_versione A B: stesso contenuto. Le stesse voci nella radice, poi diff voce per voce: conta solo la sua uscita,
 # mai il testo, e un suo errore vale «diverse».
 stessa_versione() {
-	local voci altre riga nome
+	# In C: con un altro locale read si mangia l'a capo dopo un byte che sembra l'inizio di una lettera accentata.
+	local voci altre riga nome LC_ALL=C
 	voci=$(voci_radice "$1") && altre=$(voci_radice "$2") || return 1
 	[[ $voci == "$altre" ]] || return 1
 	while IFS= read -r riga; do
@@ -266,12 +267,14 @@ else
 		rifiuta "la cartella si chiama $nome ma il programma dice $V"
 	fi
 	DEST=$RELEASES/$V
+	# Tipo, permessi e percorso, uno per riga (un a capo in un nome diventa \001).
 	elenco() {
-		(cd "$1" && find . ! \( -type f \( -path "./$MANIFEST" -o -path "./$FIRMA" \) \) -printf '%y %m %p\n' | LC_ALL=C sort)
+		(cd "$1" && find . ! \( -type f \( -path "./$MANIFEST" -o -path "./$FIRMA" \) \) -printf '%y %m %p\0' |
+			LC_ALL=C sort -z | tr '\n\0' '\001\n')
 	}
 	if [[ -e $R$DEST || -L $R$DEST ]]; then
 		if [[ -d $R$DEST && ! -L $R$DEST ]] && stessa_versione "$TMP" "$R$DEST" &&
-			[[ $(elenco "$TMP") == "$(elenco "$R$DEST")" ]]; then
+			voluti=$(elenco "$TMP") && presenti=$(elenco "$R$DEST") && [[ $voluti == "$presenti" ]]; then
 			log "$DEST: già fatto (identica)"
 			rm -rf -- "$TMP"
 			TMP=""
