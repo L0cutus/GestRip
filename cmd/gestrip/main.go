@@ -799,8 +799,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		return err
 	}
 	if err := controllaLettura(let, o.DB, avvisi, programma, fileStato); err != nil {
-		// Con la configurazione illeggibile non si sa se è la demo, che è pubblica: niente pagina.
-		if errConf == nil && !conf.Demo && !daRifare && vuoleLaPagina(let.Stato) {
+		// Con la configurazione illeggibile non si sa se è la demo, che è pubblica: niente pagina. Nemmeno da una versione lanciata a
+		// mano che non è quella corrente: terrebbe le porte del servizio.
+		if errConf == nil && !conf.Demo && !daRifare && vuoleLaPagina(let.Stato) && èLaCorrente(programma, ripresa) {
 			return mostraIlBlocco(ctx, o, conf, avvisi, let, err, func() bool { return guardaIlFermo(o.DB, fileStato) != partenza })
 		}
 		return err

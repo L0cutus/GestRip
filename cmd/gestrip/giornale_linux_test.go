@@ -39,7 +39,7 @@ func TestGiornaleProcessoVero(t *testing.T) {
 		t.Fatal(err)
 		return "", -1
 	}
-	occupata, err := net.Listen("tcp", "127.0.0.1:0")
+	occupata, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", portaLiberaServe(t))) // non effimera: quella la rifiuta un controllo prima
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestGiornaleProcessoVero(t *testing.T) {
 	e, codice := esegui("serve", "-senza-volume-cifrato", "-db", db, "-interna", "127.0.0.1:0", "-pubblica", occupata.Addr().String(),
 		"-config", filepath.Join(dati, "manca.conf"))
 	if codice != 1 || !strings.Contains(e, "GestRip non parte") || !strings.Contains(e, "gestrip giornale stato -db "+db) ||
-		!strings.Contains(e, "la pagina di blocco non si può mostrare") {
+		!strings.Contains(e, "la pagina di blocco non si può mostrare: faccia pubblica: listen") {
 		t.Errorf("serve con il giornale interrotto e una porta occupata: uscita %d, stderr:\n%s", codice, e)
 	}
 	cmd, righe := figlio(t, nil, "serve", "-senza-volume-cifrato", "-db", db, "-interna", "127.0.0.1:0", "-pubblica", "127.0.0.1:0",

@@ -209,7 +209,7 @@ Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice 225a, D-23
 - `Restart=on-failure`, `RestartSec=30s`: un'uscita con errore o un segnale (anche il processo principale ucciso per
   memoria) riparte dopo 30 secondi, senza fine. Un guasto passeggero si ripara da solo, per esempio una porta presa per
   un attimo. Con il giornale fermo `serve` resta acceso con la pagina di blocco (slice 277) ed esce con errore appena il
-  giornale cambia, così riparte da solo dopo che il tecnico l'ha risolto. Perciò «active» da solo non dice che GestRip
+  giornale cambia, e comunque ogni 10 minuti, così riparte da solo dopo che il tecnico l'ha risolto. Perciò «active» da solo non dice che GestRip
   lavora: lo dice `/healthz` («ok»). Uno stop (dell'aiutante, del tecnico, di systemd) non
   è un errore e non riparte. Per l'aiutante un servizio che si riavvia è «activating», non «failed». Nell'attesa della
   versione nuova dopo un aggiornamento, se systemd conta 3 riavvii (`NRestarts`, `scambio.RiavviiMassimi`) da quando

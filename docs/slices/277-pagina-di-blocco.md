@@ -9,9 +9,11 @@
 - **503 a tutto**, con ogni metodo, senza cache; `/healthz` dice «unavailable». Niente database, lucchetti o scritture; il gestore non legge il corpo delle richieste.
 - **Se ne va da sola:** ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima della ripresa. Se cambiano esce con errore e systemd riavvia
   dopo 30 secondi. Uno stop esce con 0.
-- **Esce come prima, senza aprire porte:** «in corso», versione fuori posto, demo, configurazione illeggibile, indirizzi o porte non ammessi, ripresa da ritentare.
+- **Riprova comunque ogni 10 minuti** (dopo il primo giro di Codex): un intoppo passeggero può non cambiare nessuno dei due file, e la pagina resterebbe per sempre dove prima bastava il
+  riavvio di systemd. In quei 30 secondi il browser non si collega.
+- **Esce come prima, senza aprire porte:** «in corso», versione che non è quella corrente (con qualunque giornale fermo), demo, configurazione illeggibile, indirizzi o porte non ammessi, ripresa da ritentare.
 - **Ripresa da ritentare** (`daRifare`, non era nel perimetro): se la chiusura del giornale o la richiesta all'aiutante non riescono (lucchetti tenuti da un altro comando, disco
-  pieno), nessuno dei due file cambia e la pagina resterebbe per sempre. Prima ci riprovava systemd ogni 30 secondi, e continua a farlo.
+  pieno), nessuno dei due file cambia. Prima ci riprovava systemd ogni 30 secondi, e continua a farlo.
 - **Clienti:** la frase nuova vale anche per una copia ripristinata e isolata.
 - **Controllo e apertura delle facce** sono funzioni sole, usate da `serve` e dalla pagina (`controllaFacce`, `apriFacce`, `accendiFacce`).
 
@@ -25,7 +27,8 @@
 
 ## Limiti
 - **La mattina dopo un aggiornamento fallito** l'aiutante lascia il servizio spento: si vede ancora «impossibile connettersi» fino alla 278.
-- Chi rimette a posto `current` o il database senza toccare i due file deve riavviare il servizio: prima bastava aspettare 30 secondi.
+- Chi rimette a posto `current` o il database senza toccare i due file aspetta fino a 10 minuti, o riavvia il servizio: prima bastavano 30 secondi.
+- `posa.sh` dice «active» anche con la pagina di blocco: voce 78, prima del negozio.
 - Fra l'uscita della pagina e il riavvio, circa 30 secondi, il browser non si collega.
 - Il messaggio nel registro dice ancora «un paio di minuti» e «il tecnico»: la pagina e il manuale dicono 20 minuti.
 
@@ -33,6 +36,7 @@
 - Parole della pagina confrontate per intero; ogni metodo e molti percorsi sulle due facce; CSP uguale all'impronta dello stile; un testo ostile nel giornale resta testo.
 - Per i tre stati, con e senza database: cartella dei dati uguale per nomi, permessi, date e byte; lucchetti liberi con la pagina accesa.
 - Ogni cambio dei due file fa uscire, riscriverli uguali no; un cambio durante la ripresa o durante l'apertura si vede subito.
+- Lucchetto occupato e poi libero (giornale e download): niente pagina, e GestRip riparte. Richiesta di ripresa tolta e mai provata: dopo 10 minuti si riprova e si chiede di nuovo.
 - Risoluzione a mano e ripresa della 269 con la pagina accesa, `serve` intero e aiutante finto. Quella della 276 con un servizio attivo che non risponde c'era già.
 - Una faccia che non si apre, che ascolta altrove o che cade: l'altra si chiude.
 - Pagina guardata a 390 e 1366 pixel, chiara e scura.

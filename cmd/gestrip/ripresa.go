@@ -77,6 +77,15 @@ func versioneFuoriPosto(let giornale.Lettura, programma string, l *luoghiRipresa
 	return nil
 }
 
+// èLaCorrente: programma è la versione corrente. Fuori dal database della macchina (l nil) non c'è niente da confrontare.
+func èLaCorrente(programma string, l *luoghiRipresa) bool {
+	if l == nil {
+		return true
+	}
+	c, err := aggiorna.Corrente(l.radice)
+	return err == nil && c.String() == programma
+}
+
 // esitoCoerente: l'esito parla proprio dell'operazione r, con tutti i campi che l'aiutante scrive per lei.
 func esitoCoerente(r *giornale.Registrazione, sc aggiorna.Scambio) bool {
 	return sc.Id == r.Id && sc.Da == r.Da && sc.A == r.A && (sc.Riferimento != "") == (r.Operazione == operazioneTornaIndietro) &&

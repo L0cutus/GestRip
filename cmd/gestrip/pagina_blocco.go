@@ -22,14 +22,24 @@ import (
 
 // La pagina di blocco (slice 277, D-274): con il giornale fermo serve, invece di uscire, tiene aperte le due facce con una pagina
 // che dice che cosa è successo. Non apre il database, non prende lucchetti e non scrive niente. Non passa mai da qui al programma
-// vero: quando il giornale o lo stato dell'aiutante cambiano esce con un errore, systemd lo riavvia e decide da capo.
+// vero: quando il giornale o lo stato dell'aiutante cambiano, e comunque ogni dieci minuti, esce con un errore, systemd lo riavvia
+// e decide da capo.
 
 // ogniQuantoIlBlocco è l'attesa fra due sguardi al giornale e allo stato.
 const ogniQuantoIlBlocco = 5 * time.Second
 
+// sguardiDelBlocco: dopo tanti sguardi senza un cambio, dieci minuti, si esce lo stesso. Un intoppo passeggero può non lasciare
+// tracce nei due file (una lettura non riuscita all'avvio, una richiesta di ripresa tolta e mai provata, current rimesso a posto
+// a mano), e allora solo un avvio nuovo fa ripartire GestRip. Meno dei 20 minuti che la pagina dice di aspettare; e uno ogni dieci
+// minuti non arriva ai riavvii che l'aiutante conta nella sua attesa (scambio.RiavviiMassimi in scambio.TempoAvvio).
+const sguardiDelBlocco = 120
+
 // errFermoCambiato è l'uscita per un cambio: un errore, perché systemd riavvia solo quelli (Restart=on-failure).
 var errFermoCambiato = errors.New("il giornale delle operazioni o lo stato dell'aiutante è cambiato: chiudo la pagina di blocco e " +
 	"ricomincio dall'avvio")
+
+// errBloccoDaRifare è l'uscita dopo sguardiDelBlocco.
+var errBloccoDaRifare = errors.New("GestRip è ancora fermo: chiudo la pagina di blocco e riprovo dall'avvio")
 
 // vuoleLaPagina: non «in corso», dove serve deve uscire perché l'aiutante conta le uscite di una versione che non parte.
 func vuoleLaPagina(s giornale.Stato) bool {
@@ -104,14 +114,18 @@ func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Config
 	var giro sync.WaitGroup
 	defer giro.Wait()
 	defer fermaGiro()
-	cambio := make(chan struct{})
+	basta := make(chan error, 1)
 	giro.Go(func() {
-		for !cambiato() {
+		for range sguardiDelBlocco {
+			if cambiato() {
+				basta <- errFermoCambiato
+				return
+			}
 			if !aspetta(ctxGiro) {
 				return
 			}
 		}
-		close(cambio)
+		basta <- errBloccoDaRifare
 	})
 	select {
 	case <-ctx.Done():
@@ -119,12 +133,12 @@ func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Config
 	case err := <-accese.cadute:
 		accese.chiudi()
 		return senzaPagina(err)
-	case <-cambio:
+	case perché := <-basta:
 		err := accese.spegni()
 		if ctx.Err() != nil {
 			return err // fermato nello stesso momento: è uno stop
 		}
-		return errFermoCambiato // si esce comunque, anche se una richiesta non è finita
+		return perché // si esce comunque, anche se una richiesta non è finita
 	}
 }
 

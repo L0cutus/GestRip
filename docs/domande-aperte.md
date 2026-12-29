@@ -1010,6 +1010,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    spegnimento (pulsante o riavvio), scrive «fallito» e serve il tecnico; il ritorno automatico lascia il servizio avviato, il torna-indietro lo ferma. Se nello stesso
    punto manca la corrente resta «ritorno-in-corso», e dalla 276 alla riaccensione si finisce da solo. La ripresa della 276 non intercetta niente e si comporta come il blackout
    (`TestRitornoRipresoSpegnimentoOrdinato`). Rimedio da valutare: lasciare «ritorno-in-corso» anche nei giri normali. Letto nel codice, non riprodotto.
+78. **`deploy/posa.sh` dice «active» anche con GestRip fermo sulla pagina di blocco (slice 277, 29/12/2026). Da chiudere prima del negozio.** Dalla 277 il servizio
+   resta acceso anche quando mostra solo la pagina «GestRip è fermo». Alla fine `posa.sh` scrive «stato: gestrip.service active», e chi installa può credere che GestRip
+   lavori. Deve guardare anche `/healthz` («ok»), come fa già la procedura in `deploy/README.md`.
 
 ## Note per lo standalone
 

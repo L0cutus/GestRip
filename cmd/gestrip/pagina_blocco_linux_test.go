@@ -22,8 +22,10 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/prenotazione"
+	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/web"
 )
 
@@ -310,9 +312,79 @@ func TestPaginaDiBloccoLasciaRipartireLaRipresa(t *testing.T) {
 	}
 	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
 	b.siAccorge(t)
+	metteUnDatabaseVero(t, p.db)
 	o.SenzaVolumeCifrato, o.avvisi = true, io.Discard
-	if err := avviaServe(t, o); errors.Is(err, errPaginaDiBlocco) || giornale.Leggi(p.dati).Stato != giornale.FallitaConRitorno {
+	if err := avviaServe(t, o); err != nil || giornale.Leggi(p.dati).Stato != giornale.FallitaConRitorno {
 		t.Errorf("secondo avvio: %v, giornale %v", err, giornale.Leggi(p.dati).Stato)
+	}
+}
+
+// metteUnDatabaseVero mette al posto del database finto uno vero e vuoto, su cui serve parte.
+func metteUnDatabaseVero(t *testing.T, p string) {
+	t.Helper()
+	must(t, os.Remove(p))
+	d, err := db.Apri(p)
+	must(t, err)
+	must(t, d.Chiudi())
+}
+
+// Una richiesta di ripresa tolta dall'aiutante e mai provata non cambia nessuno dei due file. Dopo dieci minuti si esce lo stesso, e
+// l'avvio nuovo la chiede di nuovo.
+func TestPaginaDiBloccoRiprovaOgniTanto(t *testing.T) {
+	if d := sguardiDelBlocco * ogniQuantoIlBlocco; d != 10*time.Minute || int(scambio.TempoAvvio/d)+1 >= scambio.RiavviiMassimi {
+		t.Errorf("ogni %v: l'aiutante aspetta %v e conta fino a %d riavvii", d, scambio.TempoAvvio, scambio.RiavviiMassimi)
+	}
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	o := opzioniServe{DB: p.db, versione: "1.4.0", fileStatoScambio: p.stato, ripresa: p.l}
+	b := blocca(t, o)
+	must(t, os.Remove(filepath.Join(p.l.richieste, scambio.NomeRichiesta)))
+	for range sguardiDelBlocco {
+		b.guarda(t)
+	}
+	b.esce(t, errBloccoDaRifare)
+	blocca(t, o)
+	if p.richiesta(t) == nil {
+		t.Error("l'avvio nuovo non ha chiesto la ripresa")
+	}
+}
+
+// Un lucchetto tenuto da un altro comando ferma la chiusura di un'operazione già finita. Finché è occupato serve esce senza pagina e
+// systemd riprova; appena è libero il giornale si chiude e si va avanti. Con la pagina accesa non cambierebbe più nessun file, e
+// resterebbe su per sempre.
+func TestPaginaDiBloccoLucchettoOccupatoPoiLibero(t *testing.T) {
+	for nome, occupa := range map[string]func(t *testing.T, dati string) (libera func() error){
+		"giornale": func(t *testing.T, dati string) func() error {
+			l, err := giornale.Prendi(dati)
+			must(t, err)
+			return l.Rilascia
+		},
+		"download": func(t *testing.T, dati string) func() error {
+			ld, err := bloccaDownloadCreando(dati)
+			must(t, err)
+			return ld.Close
+		},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+			metteUnDatabaseVero(t, p.db)
+			p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+			must(t, prenotazione.Scrivi(prenotazione.Percorso(p.dati), prenotazione.Prenotazione{Operazione: prenotazione.OperazioneAggiorna,
+				Versione: "1.5.0", SHA256: strings.Repeat("a", 64), Utente: "titolare@example.invalid", Quando: p.o.Adesso().Add(-time.Hour)}))
+			o := opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.4.0", fileStatoScambio: p.stato, ripresa: p.l}
+			libera := occupa(t, p.dati)
+			for range 2 { // systemd riprova finché è occupato
+				if err := avviaServe(t, o); err == nil || errors.Is(err, errPaginaDiBlocco) || !strings.Contains(err.Error(), "GestRip non parte") {
+					t.Errorf("occupato: uscita %v", err)
+				}
+			}
+			must(t, libera())
+			if err := avviaServe(t, o); err != nil {
+				t.Errorf("libero: uscita %v", err)
+			}
+			if s := giornale.Leggi(p.dati).Stato; s != giornale.FallitaConRitorno {
+				t.Errorf("libero: giornale %v", s)
+			}
+		})
 	}
 }
 
@@ -340,6 +412,17 @@ func TestPaginaDiBloccoQuandoNo(t *testing.T) {
 		{"versione fuori posto", "non quella corrente", func(t *testing.T, o *opzioniServe) {
 			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
 			o.DB, o.fileStatoScambio, o.ripresa, o.versione = p.db, p.stato, p.l, "1.5.0"
+		}},
+		{"versione fuori posto, giornale illeggibile", "rovinato", func(t *testing.T, o *opzioniServe) {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+			must(t, os.WriteFile(filepath.Join(p.dati, giornale.NomeGiornale), []byte("{"), 0o600))
+			o.DB, o.fileStatoScambio, o.ripresa, o.versione = p.db, p.stato, p.l, "1.5.0"
+		}},
+		{"versione corrente illeggibile, giornale illeggibile", "rovinato", func(t *testing.T, o *opzioniServe) {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+			must(t, os.WriteFile(filepath.Join(p.dati, giornale.NomeGiornale), []byte("{"), 0o600))
+			must(t, os.Remove(filepath.Join(p.l.radice, "current")))
+			o.DB, o.fileStatoScambio, o.ripresa, o.versione = p.db, p.stato, p.l, "1.4.0"
 		}},
 		{"indirizzo non locale", "GestRip non parte", func(t *testing.T, o *opzioniServe) {
 			interrotta(t, o)

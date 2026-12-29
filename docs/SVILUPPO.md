@@ -1961,9 +1961,9 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
   blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
   `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima
-  della ripresa: se cambiano esce con errore e systemd riavvia dopo 30 secondi. Mai `giornale.Leggi` in quel giro: prova i lucchetti. Con «in corso», la versione fuori
-  posto, la demo, la configurazione illeggibile o una ripresa da ritentare (`daRifare`) esce come prima. Chi rimette a posto qualcosa senza cambiare quei
-  due file (`current`, il database) riavvia il servizio a mano. Parole approvate: C-137, D-277.
+  della ripresa: se cambiano, e comunque ogni 10 minuti (`sguardiDelBlocco`), esce con errore e systemd riavvia dopo 30 secondi. Mai `giornale.Leggi` in quel giro: prova i lucchetti. Con «in corso», la versione fuori
+  posto, la demo, la configurazione illeggibile o una ripresa da ritentare (`daRifare`) esce come prima. Chi rimette a posto qualcosa senza cambiare quei due file
+  (`current`, il database) aspetta quei 10 minuti o riavvia il servizio. Parole approvate: C-137, D-277.
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
   niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono
