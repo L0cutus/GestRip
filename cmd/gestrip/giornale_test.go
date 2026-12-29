@@ -386,3 +386,56 @@ func TestGiornaleRisolviCartella(t *testing.T) {
 		t.Errorf("risolvi ha cambiato la cartella: %s", vociDi(t, dati))
 	}
 }
+
+// Ogni caso ha la sua frase sul riaccendere: solo un aggiornamento o un torna-indietro interrotti possono ripartire da
+// soli (slice 269); per ogni altro caso il messaggio resta quello di sempre.
+func TestMessaggioFermoFraseDelRiaccendere(t *testing.T) {
+	const (
+		puo    = "Se è appena mancata la corrente aspetta un paio di minuti: GestRip controlla da solo se può ripartire. Se il messaggio resta questo, chiama il tecnico: continuare a spegnere e riaccendere di solito non serve."
+		nonPuo = "Spegnere e riaccendere non serve: il messaggio resterà questo."
+		fermo  = "GestRip non riparte da solo e non tocca i dati finché il tecnico non controlla."
+	)
+	for _, c := range []struct {
+		nome, operazione, db string
+		stato                giornale.Stato
+		riparte              bool
+	}{
+		{"aggiornamento interrotto", "aggiornamento", dbDiDefault, giornale.Interrotta, true},
+		{"torna-indietro interrotto", "torna-indietro", dbDiDefault, giornale.Interrotta, true},
+		{"aggiornamento interrotto, altra cartella", "aggiornamento", "/srv/prova/gestrip.db", giornale.Interrotta, false},
+		{"aggiornamento interrotto, altro file", "aggiornamento", filepath.Join(filepath.Dir(dbDiDefault), "demo.db"), giornale.Interrotta, false},
+		{"ripristino interrotto", "ripristino", dbDiDefault, giornale.Interrotta, false},
+		{"import interrotto", "import", dbDiDefault, giornale.Interrotta, false},
+		{"operazione sconosciuta interrotta", "", dbDiDefault, giornale.Interrotta, false},
+		{"aggiornamento fallito senza ritorno", "aggiornamento", dbDiDefault, giornale.FallitaSenzaRitorno, false},
+		{"torna-indietro fallito senza ritorno", "torna-indietro", dbDiDefault, giornale.FallitaSenzaRitorno, false},
+		{"illeggibile", "", dbDiDefault, giornale.Illeggibile, false},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			m := messaggioFermo(giornale.Lettura{Stato: c.stato, Reg: &giornale.Registrazione{Operazione: c.operazione}}, c.db).Error()
+			if strings.Contains(m, puo) != c.riparte || strings.Contains(m, nonPuo) == c.riparte || strings.Contains(m, fermo) == c.riparte {
+				t.Errorf("frase sbagliata (può ripartire: %v):\n%s", c.riparte, m)
+			}
+		})
+	}
+}
+
+// La ripresa vale solo per il database della macchina: un altro file nella stessa cartella (un negozio finto) non deve
+// chiedere niente all'aiutante né chiudere il giornale del negozio.
+func TestLuoghiDellaMacchinaSoloIlSuoDatabase(t *testing.T) {
+	dati := filepath.Dir(dbDiDefault)
+	for db, vale := range map[string]bool{dbDiDefault: true, dati + "/./gestrip.db": true, dati + "/demo.db": false,
+		"/srv/prova/gestrip.db": false, "gestrip.db": false} {
+		if (luoghiDellaMacchina(db) != nil) != vale {
+			t.Errorf("%s: ripresa %v, atteso %v", db, !vale, vale)
+		}
+	}
+	// Un collegamento verso il database della macchina non è il suo percorso: niente ripresa.
+	link := filepath.Join(t.TempDir(), "gestrip.db")
+	if err := os.Symlink(dbDiDefault, link); err != nil {
+		t.Fatal(err)
+	}
+	if luoghiDellaMacchina(link) != nil {
+		t.Error("ripresa accesa da un collegamento simbolico")
+	}
+}

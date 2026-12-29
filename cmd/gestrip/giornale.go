@@ -260,6 +260,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 	var b strings.Builder
 	r := let.Reg
 	nonTocca := "GestRip non riparte da solo e non tocca i dati finché il tecnico non controlla.\n"
+	riaccendere := "Spegnere e riaccendere non serve: il messaggio resterà questo.\n"
 	switch let.Stato {
 	case giornale.InCorso:
 		b.WriteString("GestRip non parte: in questo momento è in corso un'operazione di manutenzione del programma.\n")
@@ -275,7 +276,15 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 			"per un blackout o uno spegnimento improvviso.\n")
 		fmt.Fprintf(&b, "Cosa era in corso: %s, iniziato il %s.\n", cosaEra(r), quandoPtr(r.Iniziata))
 		fmt.Fprintf(&b, "A che punto si è fermato: %s.\n", aCheePasso(r))
-		nonTocca = "Da allora " + nonTocca
+		if luoghiDellaMacchina(db) != nil &&
+			(r.Operazione == giornale.OperazioneAggiornamento || r.Operazione == giornale.OperazioneTornaIndietro) {
+			// Le sole operazioni che la ripresa sa controllare, sul database della macchina (slice 269): può ancora ripartire.
+			nonTocca = "Da allora GestRip non tocca i dati.\n"
+			riaccendere = "Se è appena mancata la corrente aspetta un paio di minuti: GestRip controlla da solo se può ripartire. " +
+				"Se il messaggio resta questo, chiama il tecnico: continuare a spegnere e riaccendere di solito non serve.\n"
+		} else {
+			nonTocca = "Da allora " + nonTocca
+		}
 	case giornale.FallitaSenzaRitorno:
 		b.WriteString("GestRip non parte: un'operazione di manutenzione del programma non è riuscita e il ritorno alla " +
 			"versione di prima non si è concluso del tutto.\n")
@@ -287,7 +296,7 @@ func messaggioFermo(let giornale.Lettura, db string) error {
 			"rovinato o incompleto, quindi non posso sapere se un aggiornamento si è interrotto a metà.\n")
 	}
 	b.WriteString(nonTocca)
-	b.WriteString("Spegnere e riaccendere non serve: il messaggio resterà questo.\n")
+	b.WriteString(riaccendere)
 	b.WriteString("Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:\n")
 	fmt.Fprintf(&b, "    %s\n", comandoStato(db))
 	b.WriteString("Non cancellare né spostare file nella cartella di GestRip.\n")

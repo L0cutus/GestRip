@@ -219,7 +219,10 @@ torna indietro pulito, GestRip **non riparte** finché il tecnico non controlla:
 PC il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
 lanciare al tecnico, e finisce con:
 
-- «Spegnere e riaccendere non serve: il messaggio resterà questo.»
+- se è rimasto a metà un aggiornamento o un ritorno: «Se è appena mancata la corrente aspetta un paio di minuti: GestRip
+  controlla da solo se può ripartire. Se il messaggio resta questo, chiama il tecnico: continuare a spegnere e
+  riaccendere di solito non serve.»; in tutti gli altri casi: «Spegnere e riaccendere non serve: il messaggio resterà
+  questo.»
 - «Cosa fare: chiama il tecnico e fagli lanciare questo comando sul computer del negozio:»
 - «Non cancellare né spostare file nella cartella di GestRip.»
 
