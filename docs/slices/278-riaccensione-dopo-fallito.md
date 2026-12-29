@@ -27,5 +27,8 @@
   mai se il servizio non era stato fermato.
 - `serve` su ogni «fallito» (aggiornamento e torna-indietro, `current` su una o l'altra versione, comando vivo, morto o che ha già chiuso): database uguale e mai aperto, nessuna seconda ripresa.
 - `gestrip aggiorna` vivo mentre l'aiutante riaccende: `serve` aspetta la chiusura del giornale, il messaggio non dice che GestRip è spento, poi la versione di prima parte davvero.
-- **systemd vero** (`TestRipresaConSystemdVero`, punto 5, solo in CI): un ritorno che non può cambiare `current`, l'aiutante vero scrive «fallito» e compare la pagina; poi la procedura del manuale. DA SCRIVERE.
-- `-race`, mutazioni, `scripts/check`, CI e banco: DA SCRIVERE.
+- **systemd vero** (`TestRipresaConSystemdVero`, punto 5, solo in CI): un ritorno che non può cambiare `current`, l'aiutante vero scrive «fallito» e compare la pagina; poi la procedura del manuale. Eseguito e verde in CI su `d9ad877` (52563798992).
+- **Mutazioni:** 20 su questo codice. Due vive all'inizio (il segnale dopo «fallito», il ritorno ripreso con `current` non cambiato): aggiunte le prove, adesso prese tutte.
+- **`-race`** su scambio, cmd/gestrip e la pagina di blocco: zero corse. In cmd/gestrip cadono `TestBinarioStatico` e le due con il binario intero, come su main.
+- **CI di prova** verde su `d9ad877` (52563798992). Dopo cambiano solo prove e documenti. `scripts/check` 0 su `d9ad877`.
+- Giro finale di check e CI, e banco: DA SCRIVERE.
