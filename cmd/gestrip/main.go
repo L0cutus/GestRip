@@ -776,7 +776,16 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if ripresa == nil {
 		ripresa = luoghiDellaMacchina(o.DB)
 	}
-	riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+	// Mai con la demo configurata (slice 268): se -db è quello del negozio, serve non parte e non deve toccarne il giornale.
+	// La configurazione si legge qui; se è rovinata lo dice dopo il controllo del giornale, come sempre.
+	var conf apparecchio.Configurazione
+	var errConf error
+	if o.Config != "" {
+		conf, errConf = apparecchio.LeggiCon(o.Config, apparecchio.Regole{Catalogo: o.catalogo, Effimere: o.effimere})
+	}
+	if !conf.Demo {
+		riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+	}
 	// Una lettura sola per i due controlli: non devono decidere su due giornali diversi.
 	let := giornale.Leggi(filepath.Dir(o.DB))
 	if err := versioneFuoriPosto(let, programma, ripresa); err != nil {
@@ -787,11 +796,8 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	}
 	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca
 	// lascia l'indirizzo interno non configurato (i link lo diranno).
-	var conf apparecchio.Configurazione
-	if o.Config != "" {
-		if conf, err = apparecchio.LeggiCon(o.Config, apparecchio.Regole{Catalogo: o.catalogo, Effimere: o.effimere}); err != nil {
-			return fmt.Errorf("configurazione del PC: %w", err)
-		}
+	if errConf != nil {
+		return fmt.Errorf("configurazione del PC: %w", errConf)
 	}
 	// Il modo demo vuole la riga del file e il segno nel database, tutti e due (slice 268, D-263): prima di ogni altra
 	// cosa che apra o cambi il database.

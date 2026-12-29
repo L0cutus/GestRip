@@ -31,9 +31,10 @@ type luoghiRipresa struct {
 }
 
 // luoghiDellaMacchina vale solo per il database della macchina: un serve su un'altra cartella (sviluppo, banco, copia
-// isolata) non parla con l'aiutante.
+// isolata) o su un altro file della stessa cartella (un negozio finto, slice 268) non parla con l'aiutante e non chiude il
+// giornale, che è del negozio.
 func luoghiDellaMacchina(db string) *luoghiRipresa {
-	if p, err := filepath.Abs(db); err != nil || filepath.Dir(p) != scambio.CartellaDati {
+	if p, err := filepath.Abs(db); err != nil || p != filepath.Join(scambio.CartellaDati, scambio.NomeDatabase) {
 		return nil
 	}
 	return &luoghiRipresa{radice: scambio.Radice, richieste: scambio.CartellaRichiesta, segno: scambio.FileRipresa,
@@ -114,6 +115,11 @@ func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
 // avvisi, e poi decide controllaGiornale come sempre.
 func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) {
 	if l == nil {
+		return
+	}
+	// Lo stesso percorso ripulito di luoghiDellaMacchina e di db.Apri: con «link/..» il sistema guarderebbe un altro file.
+	db, err := filepath.Abs(db)
+	if err != nil {
 		return
 	}
 	dati := filepath.Dir(db)

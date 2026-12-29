@@ -25,8 +25,8 @@
 - La pagina «Aggiornamenti» dice «Si è interrotto, di solito perché è mancata la corrente» e com'è finita. Unità di systemd invariate.
 
 ## Limiti
-- **Da correggere con la 268** (trovato dopo la pubblicazione): la ripresa guarda la cartella del database, non il nome del file. Un `serve` su un secondo
-  database messo in `/var/lib/gestrip` (per esempio un negozio finto) può chiedere la ripresa o chiudere il giornale del negozio. Con un solo database non succede.
+- **Corretto con la 268** (trovato dopo la pubblicazione): la ripresa guardava la cartella del database, non il nome del file. Un `serve` su un secondo
+  database messo in `/var/lib/gestrip` (per esempio un negozio finto) poteva chiedere la ripresa o chiudere il giornale del negozio. Con un solo database non succedeva.
 - Il primo aggiornamento **verso** questa versione, interrotto prima del cambio, non è coperto: decide ancora l'aiutante vecchio. Lo stesso per un ritorno a una versione di prima
   della 269 interrotto fra l'esito e la fine del giornale.
 - Restano fermi: attesa della versione nuova, metà ritorno, metà rientro (slice dopo). Resta fermo anche il primo torna-indietro interrotto mentre crea `messi-da-parte`, ancora di root.
@@ -53,4 +53,4 @@
 - Banco intero sul codice finale (29/12/2026, `s269`): verde, 133 scenari HTTP e 62 nel browser, 0 differenze inattese, 0 errori, 31 minuti.
 
 ## Per il manuale
-Fatto: capitolo 15 («Se manca la corrente durante un aggiornamento o un ritorno», «il giornale fermo») e glossario. La frase «Spegnere e riaccendere non serve» cambia con la 268.
+Fatto: capitolo 15 («Se manca la corrente durante un aggiornamento o un ritorno», «il giornale fermo») e glossario. La frase «Spegnere e riaccendere non serve» è cambiata con la 268.

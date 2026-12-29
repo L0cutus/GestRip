@@ -433,3 +433,47 @@ func TestTornaIndietroFermoPrimaDelSecondoLucchetto(t *testing.T) {
 		t.Errorf("%v; lucchetto dell'aggiornamento: %v", err, errL)
 	}
 }
+
+// Con «link/..» si guarda il database che poi si apre, non quello che il sistema troverebbe seguendo il link: se il vero
+// manca l'operazione non si chiude.
+func TestRipresaPercorsoRipulito(t *testing.T) {
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+	altrove := t.TempDir()
+	must(t, os.Mkdir(filepath.Join(altrove, "sotto"), 0o700))
+	must(t, os.WriteFile(filepath.Join(altrove, "gestrip.db"), []byte("negozio finto"), 0o600))
+	must(t, os.Symlink(filepath.Join(altrove, "sotto"), filepath.Join(p.dati, "link")))
+	must(t, os.Remove(p.db))
+	p.db = p.dati + "/link/../gestrip.db"
+	avvisi := p.avvia("1.4.0")
+	if s := giornale.Leggi(p.dati).Stato; s != giornale.Interrotta || !strings.Contains(avvisi, "il database non è al suo posto") {
+		t.Errorf("giornale %v\n%s", s, avvisi)
+	}
+}
+
+// Con la demo configurata serve non tocca il giornale né chiede niente all'aiutante, nemmeno se -db è quello del negozio;
+// senza la demo, con gli stessi file, la ripresa lavora.
+func TestDemoNonRiprende(t *testing.T) {
+	for _, demo := range []bool{true, false} {
+		for _, conEsito := range []bool{true, false} {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+			if conEsito {
+				p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallitoPrima, Id: idRipresa, Da: "1.4.0", A: "1.5.0"})
+			}
+			conf := filepath.Join(t.TempDir(), "apparecchio.conf")
+			riga := "demo = no\n"
+			if demo {
+				riga = "demo = si\n"
+			}
+			must(t, os.WriteFile(conf, []byte(riga), 0o600))
+			if err := avviaServe(t, opzioniServe{DB: p.db, Config: conf, SenzaVolumeCifrato: true, avvisi: &bytes.Buffer{}, versione: "1.4.0",
+				fileStatoScambio: p.stato, ripresa: p.l}); err == nil {
+				t.Fatal("serve è partito su un database finto")
+			}
+			toccato := giornale.Leggi(p.dati).Stato != giornale.Interrotta || p.richiesta(t) != nil
+			if toccato == demo {
+				t.Errorf("demo %v, esito %v: giornale o richiesta toccati = %v", demo, conEsito, toccato)
+			}
+		}
+	}
+}
