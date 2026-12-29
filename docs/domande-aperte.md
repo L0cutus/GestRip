@@ -908,6 +908,24 @@ dove cadono meglio (coordinatore, 07/11/2026).
    ripristino (slice 123, dubbio 1), ma il ritorno è più comune e finora non era in lista. **Proposta:** dopo un ritorno riuscito riportare
    dal database messo da parte le righe degli archivi mancanti, marcate in modo che servano solo alla rotazione e non sblocchino mai le
    cancellazioni (D-11). Da decidere prima del negozio.
+67. **La chiavetta dei backup può riempirsi e il titolare lo sa solo a backup fallito (misura della 271, 29/12/2026). Da fare prima di dare il
+   programma ad altri negozi, dove il tecnico non c'è; non urgente.** Un archivio pesa quanto i dati (3,6 GB con 3.400 foto da 1 MiB e 34 MB di
+   database: la cifratura non comprime). Senza ritorni a una versione precedente sulla chiavetta ce ne sono al massimo 12 insieme, 43 GB. Un ritorno
+   ne lascia senza riga al massimo 11 (voce 66), che con la 271 restano 90 giorni:
+
+   | Ritorni in 90 giorni | Archivi al massimo | 3,6 GB l'uno | 7 GB l'uno (foto raddoppiate) |
+   |---|---|---|---|
+   | nessuno | 12 | 43 GB | 84 GB |
+   | 1, dopo 7 notti | 19 | 68 GB | 133 GB |
+   | 1, dopo 30 notti o più | 23 | 83 GB | 161 GB |
+   | 2, dopo 7 notti | 26 | 94 GB | 182 GB |
+   | 3, dopo 14 notti | 36 | 130 GB | 252 GB |
+
+   Con i 128 GB del manuale (capitolo 11) e i dati di oggi un ritorno solo non basta a riempirla; con 64 GB sì, e con le foto raddoppiate anche su 128.
+   Una slice sola, in ordine di importanza per il titolare:
+   - **avviso in anticipo** quando sulla chiavetta non ci stanno più due backup come l'ultimo: oggi suona solo l'allarme del backup già fallito;
+   - **grandezza della chiavetta:** oggi il programma non la guarda. Va detta troppo piccola quando lo dicono i dati del negozio, non con un numero fisso;
+   - **pulsante per il titolare** che libera il posto occupato dagli archivi di prima di un ritorno, senza chiamare il tecnico.
 
 ## Note per lo standalone
 
