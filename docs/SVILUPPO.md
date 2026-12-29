@@ -1875,8 +1875,8 @@ Via del coordinatore del 17/11, tutto approvato:
   non c'è più il testo dell'errore nel registro. Le risposte non cambiano: 500 per il negozio, 404 per la firma, che non esce mai senza la sua
   riga d'audit.
 - **D-247 (voce 56, slice 250, 28/12/2026).** L'aiutante degli aggiornamenti rende durevole la cancellazione di `richiesta.json` (un
-  solo fsync della cartella) prima di verifica, installazione, `current`, database e servizio; pulizia delle temporanee e potatura restano
-  prima. Se fallisce solo l'fsync: niente scambio e «fallito» con il motivo. Per il torna-indietro l'esito porta l'aggiornamento di
+  solo fsync della cartella) prima di verifica, installazione, `current`, database e servizio; la pulizia delle temporanee resta
+  prima (la potatura no, dalla 274). Se fallisce solo l'fsync: niente scambio e «fallito» con il motivo. Per il torna-indietro l'esito porta l'aggiornamento di
   riferimento, così si può riprovare; dopo «rientrato» o «rientro-in-corso» non si scrive niente (D-225).
 - **D-248 (CLI-34, slice 252, 28/12/2026).** Nel link WhatsApp un numero di esattamente 10 cifre che comincia per 39 e ha la terza cifra
   diversa da 0, scritto senza «+» né «00», è un cellulare senza prefisso: si mette +39. Il Go si stacca dallo standalone, che prendeva
@@ -1947,6 +1947,12 @@ Via del coordinatore del 17/11, tutto approvato:
   di `current` non è durevole: un secondo fsync, poi «fallito» che comincia con `InizioCurrentIncerto`. Non si annulla, perché il database dell'altra versione è già da
   parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. Le parti B (finire un ritorno con il database già rimesso) e C
   (finire la prova della versione nuova) sono da fare.
+- **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
+  «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
+  niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono
+  subito «fallita con ritorno pulito», se `current` è ancora sulla partenza e lo stato non ha mai parlato di quell'id; se no aspettano la scadenza. **Un id
+  che è già nel registro non si esegue più** e la sua fase non cambia. Un registro che non si legge si riscrive «cominciata» con l'id della richiesta,
+  che non si esegue (se il suo comando aspetta; se no resta com'è): il comando aspetta la scadenza, la richiesta dopo passa. La ripresa della 269 non lo guarda e non lo scrive.
 - **D-265 e D-268 (slice 271, 29/12/2026, voce 66).** Gli archivi di backup fatti fra un aggiornamento e il suo ritorno perdono la riga in `verifiche_backup`
   e la rotazione non li toglieva mai. Il lavoro notturno, prima del suo primo giro, ne copia le righe da **tutti** i database messi da parte nella tabella
   `archivi_solo_rotazione` (0032): mai una colonna in `verifiche_backup`, perché chi sblocca le cancellazioni (D-11) o sceglie i 7 + 4 (D-114) non deve vederle.
@@ -7850,8 +7856,8 @@ avviso; si tengono le **ultime 3** copie del database fatte prima delle migrazio
 versioni. La pagina «Aggiornamenti» è la 216b.
 
 - **Chi fa cosa.** Le versioni in `/opt/gestrip/releases` (di root) le pota l'**aiutante root** dello scambio
-  (`aggiorna.PotaVersioni`, chiamata in `esegui` subito dopo `PulisciTemporanee` e prima di leggere la richiesta,
-  quindi prima di `Installa`). Tutto il resto, nella cartella dei dati, lo fa **`serve`** come utente del servizio con
+  (`aggiorna.PotaVersioni`, chiamata in `esegui` senza una richiesta, oppure dopo averla segnata «cominciata» nel
+  registro (slice 274) e prima di `Installa`: mai prima di un rifiuto senza esito o di una ripresa). Tutto il resto, nella cartella dei dati, lo fa **`serve`** come utente del servizio con
   un lavoro in sottofondo (`internal/pulizia`, `cmd/gestrip/aggiornamenti.go` `puliziaDeiResti`), con le stesse
   condizioni dei lavori automatici (mai nella copia isolata né con `-senza-lavori-automatici`).
 - **Versioni (aiutante).** Restano sempre: `current`; il `Da` e l'`A` dell'ultimo scambio in `stato.json` (il `Da`

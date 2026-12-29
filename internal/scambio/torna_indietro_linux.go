@@ -151,7 +151,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 }
 
 // rifiutoDopoIlRientro è il rifiuto di un torna-indietro dopo «rientrato», «rientro-in-corso» o «dati-in-movimento» con lo
-// stesso riferimento (slice 214b e 274), o con lo stato che non si legge (slice 269): tornaIndietro non scrive niente in stato.json.
+// stesso riferimento (slice 214b e 274): tornaIndietro non scrive niente in stato.json.
 type rifiutoDopoIlRientro string
 
 func (e rifiutoDopoIlRientro) Error() string { return string(e) }
@@ -180,17 +180,11 @@ type infoMedia struct {
 }
 
 // controllaRiferimento è il primo dei controlli del torna-indietro, in sola lettura: l'aggiornamento di riferimento
-// secondo il file di stato dell'aiutante, contro current e la richiesta. Se va, mette g.riferimento. Il rifiuto dopo un
+// secondo il file di stato dell'aiutante (letto da esegui), contro current e la richiesta. Se va, mette g.riferimento. Il rifiuto dopo un
 // rientro viene prima di tutto, anche senza current (slice 254, D-251): chi chiama non deve riscrivere lo stato.
 func (a *ambiente) controllaRiferimento(g *giro) error {
 	ric, prima := g.ric, g.ric.Versione
-	s, presente, err := a.leggiStatoConCalma()
-	if err != nil {
-		// Slice 269 (voce 56): un «fallito» scritto senza aver letto lo stato potrebbe coprire un «rientrato».
-		return rifiutoDopoIlRientro("lo stato dell'aiutante non si legge: non scrivo niente. " +
-			StatoNonLetto(a.fileStato, err).Error())
-	}
-	u0 := s.UltimoScambio
+	u0, presente := g.stato.UltimoScambio, g.statoPresente
 	if presente && u0.Riferimento == ric.Riferimento && u0.Esito == aggiorna.EsitoDatiInMovimento {
 		// Slice 274: vale anche se il tecnico ha già risolto l'operazione a mano (DatiInMovimento).
 		return rifiutoDopoIlRientro("il torna-indietro di prima per l'aggiornamento " + ric.Riferimento + " si è fermato mentre " +

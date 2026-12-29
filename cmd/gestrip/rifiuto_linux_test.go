@@ -19,8 +19,8 @@ import (
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
-// Il segno del rifiuto (slice 274) visto da aggiorna, da torna-indietro e da serve. I segni sono quelli che l'aiutante scrive
-// davvero (li controlla TestSegnoDelRifiuto in internal/scambio).
+// «rifiutata» nel registro dell'aiutante (slice 274) vista da aggiorna, da torna-indietro e da serve. I file sono quelli che l'aiutante scrive
+// davvero (li controlla TestRegistroRifiutata in internal/scambio).
 
 const (
 	rifiutoIlleggibile = "stato illeggibile"
@@ -51,7 +51,7 @@ func guastaLoStato(t *testing.T, p *provaAggiorna, caso string) {
 	inMovimento(t, p.fileStato, idFermato, "", "/x/da-parte")
 }
 
-// segnaIlRifiuto scrive il segno dell'aiutante vero per la richiesta id.
+// segnaIlRifiuto scrive il registro dell'aiutante vero per la richiesta id.
 func segnaIlRifiuto(t *testing.T, p *provaAggiorna, caso, id string) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "internal", "scambio", "testdata", "rifiuti.json"))
@@ -63,7 +63,7 @@ func segnaIlRifiuto(t *testing.T, p *provaAggiorna, caso, id string) {
 		Motivo string `json:"motivo"`
 	}
 	must(t, json.Unmarshal([]byte(segni[caso]), &s))
-	must(t, os.WriteFile(p.a.fileRifiuto, []byte(strings.Replace(segni[caso], s.Id, id, 1)), 0o600))
+	must(t, os.WriteFile(p.a.fileRegistro, []byte(strings.Replace(segni[caso], s.Id, id, 1)), 0o600))
 }
 
 // riavvia è l'avvio del PC dopo: la ripresa della 269, che non deve chiedere niente, e il controllo di serve.
@@ -135,7 +135,7 @@ func TestRifiutoSenzaToccareFinoInFondo(t *testing.T) {
 	}
 }
 
-// Tutto quello che non è un segno buono per questa richiesta: si aspetta fino alla scadenza, come senza segno.
+// Tutto quello che non è un rifiuto buono per questa richiesta: si aspetta fino alla scadenza, come senza registro.
 func TestRifiutoCheNonVale(t *testing.T) {
 	proprio := func(t *testing.T, p *provaAggiorna, c comandoRifiutato, esito string) {
 		s := aggiorna.Scambio{Esito: esito, Id: c.id, Da: c.partenza, A: c.arrivo, Quando: oraChiusa, Messaggio: "prova", DatiNuovi: "/x/y"}
@@ -146,14 +146,18 @@ func TestRifiutoCheNonVale(t *testing.T) {
 		fai  func(t *testing.T, p *provaAggiorna, c comandoRifiutato)
 		dopo func(t *testing.T, p *provaAggiorna) // un giro più tardi
 	}{
-		{"nessun segno", func(t *testing.T, p *provaAggiorna, _ comandoRifiutato) { guastaLoStato(t, p, rifiutoIlleggibile) }, nil},
-		{"segno di un'altra richiesta", func(t *testing.T, p *provaAggiorna, _ comandoRifiutato) {
+		{"nessun registro", func(t *testing.T, p *provaAggiorna, _ comandoRifiutato) { guastaLoStato(t, p, rifiutoIlleggibile) }, nil},
+		{"rifiutata un'altra richiesta", func(t *testing.T, p *provaAggiorna, _ comandoRifiutato) {
 			guastaLoStato(t, p, rifiutoIlleggibile)
 			segnaIlRifiuto(t, p, rifiutoIlleggibile, idFermato)
 		}, nil},
-		{"segno rotto", func(t *testing.T, p *provaAggiorna, c comandoRifiutato) {
+		{"cominciata", func(t *testing.T, p *provaAggiorna, c comandoRifiutato) {
 			guastaLoStato(t, p, rifiutoIlleggibile)
-			must(t, os.WriteFile(p.a.fileRifiuto, []byte(`{"id":"`+c.id+`"`), 0o600))
+			must(t, os.WriteFile(p.a.fileRegistro, []byte(`{"id":"`+c.id+`","fase":"cominciata","motivo":""}`), 0o600))
+		}, nil},
+		{"registro rotto", func(t *testing.T, p *provaAggiorna, c comandoRifiutato) {
+			guastaLoStato(t, p, rifiutoIlleggibile)
+			must(t, os.WriteFile(p.a.fileRegistro, []byte(`{"id":"`+c.id+`"`), 0o600))
 		}, nil},
 		{"current cambiato", func(t *testing.T, p *provaAggiorna, c comandoRifiutato) {
 			guastaLoStato(t, p, rifiutoIlleggibile)
@@ -202,7 +206,7 @@ func TestRifiutoCheNonVale(t *testing.T) {
 	}
 }
 
-// Un esito già scritto per questa richiesta vince sul segno.
+// Un esito già scritto per questa richiesta vince sul registro.
 func TestRifiutoConUnEsito(t *testing.T) {
 	p := nuovaProvaAggiorna(t)
 	p.aiutante = func(t *testing.T, p *provaAggiorna) {

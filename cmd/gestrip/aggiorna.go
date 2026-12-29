@@ -159,8 +159,8 @@ type ambienteAggiorna struct {
 	// modelli di prova nei test (slice 260).
 	regole                               apparecchio.Regole
 	radice, fileStato, cartellaRichiesta string
-	// fileRifiuto è il segno dell'aiutante per una richiesta rifiutata senza esito nello stato (slice 274).
-	fileRifiuto string
+	// fileRegistro è il registro dell'ultima richiesta dell'aiutante (slice 274): dice se l'ha rifiutata senza toccare niente.
+	fileRegistro string
 	// programma è la versione di questo binario (versione.Versione): la versione «da».
 	programma string
 
@@ -215,8 +215,8 @@ func ambienteVeroAggiorna(programma string) *ambienteAggiorna {
 	return &ambienteAggiorna{
 		db: dbDiDefault, config: apparecchio.PercorsoConfigurazione,
 		radice: scambio.Radice, fileStato: scambio.FileStato, cartellaRichiesta: scambio.CartellaRichiesta,
-		fileRifiuto: scambio.FileRifiuto,
-		programma:   programma, uid: uidEffettivo, verifica: pacchetto.VerificaConChiaviDelProgramma,
+		fileRegistro: scambio.FileRegistro,
+		programma:    programma, uid: uidEffettivo, verifica: pacchetto.VerificaConChiaviDelProgramma,
 		orologio: clock.Sistema{}, backup: backupDellAggiornamento, nuovoId: idCasuale,
 		ignoraSegnali: func() { signal.Ignore(syscall.SIGHUP, syscall.SIGINT) },
 		attesa:        tempoAttesaEsito, intervallo: intervalloAttesaEsito, aspetta: clock.Aspetta,
@@ -661,7 +661,7 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 // non sono esiti: si aspetta. Senza esito entro il tempo
 // «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta e si fa
 // l'fsync della sua cartella (D-250; uscita 3); un SIGTERM
-// lascia il giornale senza esito (uscita 3). Il segno del rifiuto (slice 274) chiude subito «fallita con ritorno pulito»
+// lascia il giornale senza esito (uscita 3). Un rifiuto nel registro dell'aiutante (slice 274) chiude subito «fallita con ritorno pulito»
 // (uscita 1): vedi nienteCambiato e chiudiRifiutata. dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
 // rimasto.
 func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta, dove string) (aggiorna.Scambio, error) {
@@ -671,10 +671,10 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	var disco string     // la nota sul disco di un esito di transizione rimasto (slice 272), per il giornale e il messaggio
 	var rientro string   // da un «rientro-in-corso» rimasto (slice 214b), per lo stesso messaggio
 	var spostati string  // da un «dati-in-movimento» rimasto (slice 274), per lo stesso messaggio
-	var cominciata bool  // nello stato c'è, o c'è stato, qualcosa di questa richiesta: il segno del rifiuto non vale
+	var cominciata bool  // nello stato c'è, o c'è stato, qualcosa di questa richiesta: il rifiuto nel registro non vale
 	for {
-		// Il segno si legge prima dello stato: un esito scritto nel frattempo vince.
-		rifiuto, rifiutata := scambio.RifiutataSenzaToccare(a.fileRifiuto, id)
+		// Il registro si legge prima dello stato: un esito scritto nel frattempo vince.
+		rifiuto, rifiutata := scambio.RifiutataSenzaToccare(a.fileRegistro, id)
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
 		cominciata = cominciata || (err == nil && s.UltimoScambio.Id == id)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
@@ -746,8 +746,8 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	}
 }
 
-// nienteCambiato: current è ancora la versione di partenza e la richiesta non c'è più, quindi nessun altro giro dell'aiutante può
-// eseguirla. Nel dubbio no: si aspetta.
+// nienteCambiato: current è ancora la versione di partenza e la richiesta non è di nuovo nella cartella. Che nessun altro giro la
+// possa eseguire lo garantisce il registro dell'aiutante, non questo controllo. Nel dubbio no: si aspetta.
 func (a *ambienteAggiorna) nienteCambiato(fileRichiesta string) bool {
 	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
 		return false

@@ -77,8 +77,8 @@ func nuovaProvaAggiorna(t *testing.T) *provaAggiorna {
 	var pub minisign.PublicKey
 	p.pacchetto, pub = pacchettoFinto(t, "1.5.0", "stabile")
 	p.a = &ambienteAggiorna{db: p.db, config: p.config, radice: p.radice, fileStato: p.fileStato, cartellaRichiesta: p.cartella,
-		fileRifiuto: filepath.Join(filepath.Dir(p.fileStato), scambio.NomeRifiuto),
-		programma:   "1.4.0", uid: os.Geteuid, orologio: p.orologio,
+		fileRegistro: filepath.Join(filepath.Dir(p.fileStato), scambio.NomeRegistro),
+		programma:    "1.4.0", uid: os.Geteuid, orologio: p.orologio,
 		verifica: func(c, corrente string) (pacchetto.Risultato, error) {
 			return pacchetto.Verifica(c, []minisign.PublicKey{pub}, corrente)
 		},

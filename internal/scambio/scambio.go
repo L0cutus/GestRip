@@ -42,9 +42,9 @@ const (
 	// campo in più nello stato lo renderebbe illeggibile a una versione vecchia.
 	NomeRipresa = "ripresa.json"
 	FileRipresa = CartellaStato + "/" + NomeRipresa
-	// NomeRifiuto e FileRifiuto: il segno di una richiesta rifiutata senza toccare niente e senza esito nello stato (slice 274).
-	NomeRifiuto = "rifiuto.json"
-	FileRifiuto = CartellaStato + "/" + NomeRifiuto
+	// NomeRegistro e FileRegistro: il registro dell'ultima richiesta di scambio, cominciata o rifiutata (slice 274).
+	NomeRegistro = "ultima-richiesta.json"
+	FileRegistro = CartellaStato + "/" + NomeRegistro
 	// CartellaDati è la cartella dei dati di serve, dell'utente del servizio: il database, il giornale, la richiesta
 	// e le copie per il ritorno (slice 212). È la cartella di dbDiDefault in cmd/gestrip (lo controlla un test).
 	CartellaDati = "/var/lib/gestrip"

@@ -19,13 +19,13 @@ import (
 // esegui è un giro dell'aiutante. Dà l'esito registrato (uno degli Esito* di internal/aggiorna) oppure "" se non ha
 // registrato niente (nessuna richiesta, richiesta illeggibile, non root, lucchetto, un rifiuto dopo un rientro: D-225, una
 // richiesta già eseguita: D-249, uno stato rimasto con i dati in movimento o che non si legge: D-271, con il
-// segno del rifiuto per il comando che aspetta); l'errore dice perché non è andata
+// rifiuto nel registro per il comando che aspetta, una richiesta già nel registro: registro.go); l'errore dice perché non è andata
 // (anche con «riuscito», se dopo lo scambio non si è potuto scrivere il massimo o l'esito; sempre con «ritornato»).
 //
-// Ordine: root, lucchetto, pulizia delle temporanee, potatura delle versioni vecchie (216a), richiesta (letta e tolta, con
-// la cancellazione resa durevole: slice 250, D-247), segno di un rifiuto passato tolto (slice 274),
+// Ordine: root, lucchetto, pulizia delle temporanee, richiesta (letta e tolta, con
+// la cancellazione resa durevole: slice 250, D-247), registro dell'ultima richiesta (slice 274),
 // confronto del suo id con l'ultimo scambio registrato (slice 255,
-// D-249: uguale, il giro finisce senza esito), current, verifica da root, versione
+// D-249: uguale, il giro finisce senza esito), «cominciata» nel registro, potatura delle versioni vecchie (216a), current, verifica da root, versione
 // della richiesta uguale a quella del manifest, copia, controllo del binario nuovo, database e spazio per la sua
 // copia, poi e solo poi il servizio: ferma, copia del database di prima (binario vecchio, utente del servizio),
 // scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
@@ -51,7 +51,8 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	defer libera()
 
 	_, errPulizia := aggiorna.PulisciTemporanee(a.radice)
-	// La potatura non si fa per una ripresa (slice 269): se poi rifiuta, sul disco non deve essere cambiato niente.
+	// La potatura si fa solo senza una richiesta, o dopo averla segnata «cominciata» (slice 274): prima di una ripresa o di un
+	// rifiuto sul disco non deve essere cambiato niente.
 	pota := func() {
 		if errPulizia == nil {
 			a.potaLeVersioni()
@@ -67,12 +68,8 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		pota()
 		return "", errPulizia
 	case err != nil:
-		pota()
 		return "", err
 	}
-	// Una richiesta nuova: il segno del rifiuto di un giro passato non serve più, e non deve restare mentre questa si esegue. Se
-	// non si toglie, il disco dell'aiutante non va: vale come una pulizia non riuscita.
-	errPulizia = errors.Join(errPulizia, a.togliRifiuto())
 	// La ripresa di un'operazione interrotta (slice 269): prima di giàEseguita, perché l'id è quello di prima e l'ultimo
 	// scambio registrato può avere già lui. Con un errore prima (pulizia, fsync) non si
 	// riprende, ma il tentativo conta: si riprova alla prossima accensione.
@@ -82,28 +79,35 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		}
 		return a.riprendi(ctx, ric.Id, utente)
 	}
+	// vista: un giro di prima ha già cominciato o rifiutato proprio questa richiesta, o non si sa (slice 274). Resta com'è nel
+	// registro, e più sotto non si esegue.
+	vista, errRegistro := a.giàNelRegistro(ric.Id)
+	rifiuta := func(motivo error) error {
+		if vista {
+			return errRegistro
+		}
+		return a.segnaRifiutata(ric.Id, motivo)
+	}
 	// Prima di ogni ramo che scrive un esito. Uno stato che non si legge neanche riprovando ferma tutto (slice 274, D-271):
 	// potrebbe tornare leggibile fra poco e un esito coprirebbe un «dati-in-movimento», e non si sa nemmeno se la richiesta è già
 	// stata eseguita. Assente non è un errore.
-	s, _, err := a.leggiStatoConCalma()
+	s, presente, err := a.leggiStatoConCalma()
 	if err != nil {
 		motivo := StatoNonLetto(a.fileStato, err)
 		return "", errors.Join(fmt.Errorf("richiesta %s non eseguita e tolta, servizio non toccato e stato non scritto: %w. Non si sa "+
-			"nemmeno se la richiesta è già stata eseguita", ric.Id, motivo), errPulizia, errFsync, a.segnaRifiuto(ric.Id, motivo))
+			"nemmeno se la richiesta è già stata eseguita", ric.Id, motivo), errPulizia, errFsync, rifiuta(motivo))
 	}
 	// Lo stato di una richiesta già eseguita non si riscrive (slice 255, D-249).
 	if err := giàEseguita(s.UltimoScambio, ric); err != nil {
-		pota()
-		return "", errors.Join(err, errPulizia, errFsync)
+		return "", errors.Join(err, errPulizia, errFsync, errRegistro)
 	}
-	// E lo stato di un'operazione ferma con i dati in movimento non si copre (slice 274, D-271). Niente potatura: potrebbe togliere
-	// la versione a cui si voleva tornare, e il segno dice che le versioni non sono state toccate.
+	// E lo stato di un'operazione ferma con i dati in movimento non si copre (slice 274, D-271).
 	if err := DatiInMovimento(a.cartellaDati, s.UltimoScambio); err != nil {
 		return "", errors.Join(fmt.Errorf("richiesta %s non eseguita, servizio non toccato e stato non scritto: %w", ric.Id, err),
-			errPulizia, errFsync, a.segnaRifiuto(ric.Id, err))
+			errPulizia, errFsync, rifiuta(err))
 	}
 
-	g := &giro{a: a, ric: ric, utente: utente}
+	g := &giro{a: a, ric: ric, utente: utente, stato: s, statoPresente: presente}
 	// Il comando che ha scritto la richiesta non c'è più (blackout fra la scrittura e la lettura, voce 56): non si
 	// esegue niente, e se il quadro è chiaro si chiude l'operazione interrotta.
 	atteso, errAtteso := a.comandoAspetta(ric.Id)
@@ -114,14 +118,24 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 		}
 		return a.riprendi(ctx, ric.Id, utente)
 	}
-	pota()
+	// Il comando aspetta, ma un giro di prima l'ha già cominciata o rifiutata, o non si sa. Niente esito nello stato: chiuderebbe
+	// come se niente fosse stato toccato.
+	if vista {
+		return "", errors.Join(fmt.Errorf("richiesta %s già cominciata o rifiutata da un giro di prima: non eseguita, servizio non "+
+			"toccato e stato non scritto", ric.Id), errRegistro, errAtteso, errPulizia, errFsync)
+	}
+	motivo := "non si sa se il comando che ha chiesto lo scambio aspetta ancora"
+	if errAtteso == nil {
+		motivo, errAtteso = "la richiesta non si riesce a segnare come cominciata", a.segnaCominciata(ric.Id)
+	}
 	if errAtteso != nil {
 		if corrente, err := aggiorna.Corrente(a.radice); err == nil {
 			g.da = corrente.String() // serve per controllare il riferimento, come qui sotto
 		}
-		return a.rifiutaSubito(g, errors.Join(errAtteso, errPulizia, errFsync), "non si sa se il comando che ha chiesto lo "+
-			"scambio aspetta ancora: niente installato, servizio non toccato")
+		return a.rifiutaSubito(g, errors.Join(errAtteso, errPulizia, errFsync), motivo+": niente installato, servizio "+
+			"non toccato")
 	}
+	pota()
 	if errPulizia != nil {
 		causa := errors.Join(errPulizia, errFsync)
 		if ric.Tipo == TipoTornaIndietro {
@@ -530,6 +544,9 @@ type giro struct {
 	da  string
 	// utente è l'utente del servizio (il proprietario della cartella della richiesta).
 	utente Utente
+	// stato (e se c'era) è quello letto all'inizio del giro: con il lucchetto preso lo scrive solo questo giro.
+	stato         aggiorna.Stato
+	statoPresente bool
 	// installata: releases/<v> l'ha creata questo giro e non è mai diventata corrente.
 	installata bool
 	// copia: la copia del database di prima come l'ha controllata copiaPrima (il ritorno la vuole uguale).

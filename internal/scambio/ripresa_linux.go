@@ -201,16 +201,9 @@ func (a *ambiente) segnaInstallazione(id, versione string) error {
 
 // installataDa dice se la versione risulta copiata dall'operazione id. Un segno che non si legge vale no: la versione resta.
 func (a *ambiente) installataDa(id, versione string) bool {
-	i, err := a.leggiInstallazione()
-	return err == nil && i == installazione{Id: id, Versione: versione}
-}
-
-func (a *ambiente) leggiInstallazione() (i installazione, err error) {
 	b, err := os.ReadFile(filepath.Join(a.cartellaStato, nomeInstallazione))
-	if err != nil {
-		return installazione{}, err
-	}
-	return i, jsonv2.Unmarshal(b, &i)
+	var i installazione
+	return err == nil && jsonv2.Unmarshal(b, &i) == nil && i == installazione{Id: id, Versione: versione}
 }
 
 // quadroIntatto riconosce il quadro «database mai toccato», in sola lettura, e dà il giro con cui scrivere l'esito. Devono
