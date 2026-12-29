@@ -15,7 +15,8 @@
 - Testo intero dell'informativa confrontato parola per parola, con le due frasi e la data; la frase vecchia del punto 6 non c'è più.
 - Demo: la pagina finisce con il contatto e non contiene parentesi quadre, «da decidere», «bozza», indirizzi o link.
 - Scenario del banco `portale-privacy` aggiornato (frasi e data). **Il banco non è girato:** lo copre quello di B2.
-- `scripts/check` e CI: DA SCRIVERE.
+- `scripts/check` 0 il 29/12/2026 sul codice (`d1ae564`), con l'esito del banco della 274: 353 voci, 301 chiuse, 0 rosse. Rifatto con questa ricevuta prima di pubblicare.
+- CI: niente ramo di prova, solo testi. Si segue la corsa di main.
 
 ## Resta fuori
 - Password, server e apertura della demo. Il testo del sito OTTO, che cambia il giorno del passaggio.
