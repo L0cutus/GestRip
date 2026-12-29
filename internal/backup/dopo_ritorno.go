@@ -742,11 +742,12 @@ func (g Giro) DiPrimaSulServer(ctx context.Context, eg EsitoGiro) (EsitoRotazion
 	if g.Remoto == nil || !eg.Remoto.Ruotata {
 		return EsitoRotazione{}, nil
 	}
-	ora, err := (&Notturno{d: g.DB}).Ora(ctx)
-	if err != nil {
-		return EsitoRotazione{}, err
+	var e EsitoRotazione
+	if ora, err := (&Notturno{d: g.DB}).Ora(ctx); err != nil { // le due copie sono riuscite: è solo un avviso
+		e.avvisa("archivi di prima di un ritorno sul server non toccati: %v", err)
+	} else {
+		e = g.Remoto.TogliDiPrima(ctx, g.DB, eg.Remoto, eg.Risultato, ora, orologioODi(g.Registro))
 	}
-	e := g.Remoto.TogliDiPrima(ctx, g.DB, eg.Remoto, eg.Risultato, ora, orologioODi(g.Registro))
 	for _, n := range e.DiPrima {
 		if err := g.dire("tolto %s dal server remoto (di prima di un ritorno alla versione precedente, scaduto)\n", n); err != nil {
 			return e, err

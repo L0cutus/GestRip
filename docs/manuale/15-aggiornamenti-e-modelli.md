@@ -338,7 +338,7 @@ Se il ritorno riesce, GestRip è alla versione di prima con il database com'era 
 - i link dati a clienti e artigiani **dopo** l'aggiornamento non funzionano più; quelli dati prima sì;
 - quello scritto dopo l'aggiornamento è nella cartella `messi-da-parte/<data>-…/` dei dati, **da non cancellare**: per
   riaverlo serve il tecnico. Resta 90 giorni (vedi «Lo spazio delle copie e dei dati messi da parte»);
-- i backup fatti fra l'aggiornamento e il ritorno, sulla chiavetta e nella copia remota, restano almeno 90 giorni, poi
+- i backup fatti fra l'aggiornamento e il ritorno che ci sono ancora, sulla chiavetta e nella copia remota, restano almeno 90 giorni, poi
   si tolgono da soli un po' alla volta (capitolo 11).
 
 **Il rientro automatico.** Se dopo il ritorno la versione di prima **non parte**, GestRip torna da solo alla versione

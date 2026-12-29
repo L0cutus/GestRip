@@ -1690,3 +1690,16 @@ func TestDiPrimaSenzaLeRigheDelGiro(t *testing.T) {
 		}
 	}
 }
+
+// Se dopo le due copie riuscite non si legge l'ora del backup, la rilettura non parte ed è un avviso, non un errore.
+func TestDiPrimaSulServerSenzaOra(t *testing.T) {
+	p := nuovaCopiaProva(t)
+	ctx, ferma := context.WithCancel(context.Background())
+	ferma()
+	var righe []string
+	g := Giro{DB: p.d, Remoto: p.rm, Dire: func(r string) error { righe = append(righe, r); return nil }}
+	e, err := g.DiPrimaSulServer(ctx, EsitoGiro{Remoto: EsitoCopiaRemota{Ruotata: true}})
+	if err != nil || len(e.Avvisi) != 1 || len(e.DiPrima) != 0 || len(righe) != 1 || !strings.Contains(righe[0], "non toccati") {
+		t.Errorf("%+v %v %q", e, err, righe)
+	}
+}

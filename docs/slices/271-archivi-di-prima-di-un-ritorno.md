@@ -2,7 +2,8 @@
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-265, D-268. **Voce:** 66. **Rischio:** alto (cancella backup).
 - **Modello:** Opus. Revisione: Codex, primo giro «non si unisce»; corretta o dichiarata nei limiti. Secondo giro «non si unisce»: corretti i punti scelti dal
-  coordinatore, gli altri nei limiti o scartati. Terzo giro: non previsto finora.
+  coordinatore, gli altri nei limiti o scartati. Terzo giro «non si unisce»: corretti
+  i rilievi veri, gli altri scartati (non succedono in un negozio vero, o non cancellano niente di sbagliato). Quarto: da fare.
 
 ## Cosa cambia
 - Prima: gli archivi fatti fra un aggiornamento e il suo ritorno perdevano la riga nel registro e restavano per sempre, sulla chiavetta e sul server.
@@ -17,7 +18,8 @@
   provato meno di recente. Ogni dubbio è un avviso e l'archivio resta. Se l'impronta è un'altra si segna e non si rilegge più.
 - **Rotazione remota:** lo stesso, un archivio per turno di backup (anche con «Esegui adesso», il comando o un riavvio), riletto a flusso senza scrivere
   su disco. Si fa per ultima, con una connessione sua che si chiude dopo due ore qualunque cosa stia facendo, quando la copia remota e il backup sono già
-  scritti: in quelle ore niente allarme di copia vecchia, e un blackout non perde il successo.
+  scritti: in quelle ore niente allarme di copia vecchia, e un blackout non perde il successo (tranne nei primi istanti, prima che il database arrivi sul
+  disco: `synchronous(NORMAL)`, come per ogni altra scrittura).
 - **7 + 4 al loro posto:** `daTenere` sceglie fra i file presenti e non vede quelli che mancano. Qui si applica anche al registro, e ogni archivio scelto deve
   esserci con i suoi byte. Così su una chiavetta appena cambiata non si toglie niente finché i 7 + 4 non si sono riformati (circa cinque settimane).
 - **Una volta sola:** `tolto_il` si scrive subito prima di cancellare. Una copia rimessa a mano lì resta; dopo un blackout in mezzo, o una cancellazione non
