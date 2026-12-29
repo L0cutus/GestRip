@@ -365,7 +365,7 @@ func TestComandiSullaCopiaIsolata(t *testing.T) {
 		}
 	}
 	conDatabase(t, p, func(d *db.DB) {
-		for _, tab := range []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote"} {
+		for _, tab := range []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote", "archivi_solo_rotazione"} {
 			var n int
 			if err := d.Lettura.QueryRow(`SELECT count(*) FROM ` + tab).Scan(&n); err != nil || n != 0 {
 				t.Errorf("%s: %d righe %v", tab, n, err)

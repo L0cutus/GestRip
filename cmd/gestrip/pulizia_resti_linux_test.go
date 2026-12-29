@@ -10,6 +10,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
+	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
@@ -122,5 +123,12 @@ func TestPuliziaDeiRestiEBanner(t *testing.T) {
 	v := messiDellaPulizia{p}.InScadenza(adesso)
 	if len(v) != 1 || v[0].Cosa != nome || v[0].Versione != "1.2.0" || !v[0].Cancellazione.Equal(adesso.Add(14*24*time.Hour)) {
 		t.Fatalf("banner: %+v", v)
+	}
+}
+
+// Gli archivi di prima di un ritorno scadono con i dati messi da parte (slice 271, D-268): stesso numero di giorni.
+func TestArchiviDiPrimaScadonoConIMessiDaParte(t *testing.T) {
+	if backup.GiorniDopoIlRitorno != pulizia.GiorniConservazione {
+		t.Errorf("%d giorni per gli archivi, %d per i dati messi da parte", backup.GiorniDopoIlRitorno, pulizia.GiorniConservazione)
 	}
 }

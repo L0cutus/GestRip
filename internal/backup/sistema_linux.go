@@ -169,8 +169,25 @@ func guardaNome(d *os.File, nome string) (voceCartella, error) {
 	if err != nil {
 		return voceCartella{}, &os.PathError{Op: "fstatat", Path: nome, Err: err}
 	}
+	return voceDaStat(nome, st), nil
+}
+
+// guardaAperto è guardaNome per il file già aperto f (fstat).
+func guardaAperto(f *os.File, nome string) (voceCartella, error) {
+	var st unix.Stat_t
+	var err error
+	if errC := conFd(f, func(fd int) { err = unix.Fstat(fd, &st) }); errC != nil {
+		return voceCartella{}, errC
+	}
+	if err != nil {
+		return voceCartella{}, &os.PathError{Op: "fstat", Path: nome, Err: err}
+	}
+	return voceDaStat(nome, st), nil
+}
+
+func voceDaStat(nome string, st unix.Stat_t) voceCartella {
 	return voceCartella{nome: nome, normale: st.Mode&unix.S_IFMT == unix.S_IFREG, byte: st.Size,
-		id: identitaFile{dev: st.Dev, ino: st.Ino}, modif: st.Mtim.Nano(), cambio: st.Ctim.Nano()}, nil
+		id: identitaFile{dev: st.Dev, ino: st.Ino}, modif: st.Mtim.Nano(), cambio: st.Ctim.Nano()}
 }
 
 // togliNome toglie il nome dalla cartella aperta (unlinkat, mai una cartella): la cartella è quella del

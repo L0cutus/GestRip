@@ -582,6 +582,8 @@ var TabelleSoloGo = map[string]string{
 	"prove_remote": "il registro delle prove mensili della copia remota (slice 129c, download e verifica): lo standalone " +
 		"controlla la copia fuori sede su otto-vps, fuori dal pacchetto; le prove sono delle copie di questa macchina, " +
 		"quindi l'import la lascia vuota (come verifiche_backup)",
+	"archivi_solo_rotazione": "gli archivi di backup di prima di un ritorno alla versione precedente (slice 271, D-268), che " +
+		"servono solo alla rotazione; sono archivi di questa macchina, quindi l'import la lascia vuota (come verifiche_backup)",
 	"permessi_eliminazione_definitiva": "il permesso temporaneo dell'eliminazione definitiva di una vendita (slice 159, " +
 		"VEN-18, migrazione 0028): è permanent_deletion_permits dello standalone, che la mappa scarta perché a riposo è " +
 		"vuota (l'import lo controlla); le righe esistono solo dentro la transazione dell'eliminazione, quindi l'import la " +
@@ -702,6 +704,8 @@ var IndiciSoloGo = map[string]string{
 		"giro del lavoro notturno (slice 125, tabella solo Go)",
 	"prove_remote(avvio,mese,turno)": "le prove automatiche della copia remota di un mese e di una notte, lette dal calendario della prova " +
 		"mensile a ogni giro del lavoro notturno (slice 129c, tabella solo Go)",
+	"archivi_solo_rotazione(destinazione,archivio,sha256,byte,ritorno) unico": "un archivio di prima di un ritorno si copia una " +
+		"volta sola per ritorno, anche rifacendo la copia a ogni avvio (slice 271, tabella solo Go)",
 	"codici_primo_titolare(hash_codice) unico": "lo SHA-256 del codice del primo titolare è unico, come quello dei token " +
 		"di reset e invito (tabella solo Go, slice 020)",
 }

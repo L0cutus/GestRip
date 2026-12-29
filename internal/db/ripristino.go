@@ -39,7 +39,8 @@ const FormatoIsolamento = 1
 // parlano della macchina vecchia, dei suoi archivi e della sua Storage Box. Svuotati, la rotazione della copia non
 // cancella mai un archivio fatto dalla macchina vecchia e niente si sblocca (D-11) finché la copia non fa un
 // backup suo.
-var TabelleSvuotateDalRipristino = []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote"}
+var TabelleSvuotateDalRipristino = []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote",
+	"archivi_solo_rotazione"}
 
 // Isolamento è lo stato isolato: da quale archivio viene la copia e cosa il ripristino ha spento.
 type Isolamento struct {

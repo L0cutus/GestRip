@@ -21,8 +21,8 @@ import (
 // Il ripristino isolato (slice 130). Tutto inventato: il database e le foto di nuovaProva, chiavi age generate
 // nel test, una configurazione remota finta che non porta da nessuna parte.
 
-// tabelleRegistri sono i cinque registri dei backup che il ripristino svuota (nota 13(a) e (c)).
-var tabelleRegistri = []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote"}
+// tabelleRegistri sono i registri dei backup che il ripristino svuota (nota 13(a) e (c)).
+var tabelleRegistri = []string{"verifiche_backup", "esecuzioni_backup", "prove_ripristino", "copie_remote", "prove_remote", "archivi_solo_rotazione"}
 
 var oraRipristino = time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 
@@ -43,6 +43,7 @@ func archivioDaRipristinare(t *testing.T) (*prova, string, []byte) {
 			VALUES ('ok', 'chiavetta', '/chiavetta/a.tar.age', '` + strings.Repeat("a", 64) + `', 1, '` + istanteProva + `', '` + istanteProva + `', '{}')`,
 		`INSERT INTO prove_ripristino (avvio, settimana, iniziato_il, finito_il, esito, errore) VALUES ('a_mano', '2026-11-22', '` + istanteProva + `', '` + istanteProva + `', 'fallita', 'x')`,
 		`INSERT INTO copie_remote (avvio, iniziato_il, finito_il, esito, codice, errore) VALUES ('automatico', '` + istanteProva + `', '` + istanteProva + `', 'fallita', 'rete', 'x')`,
+		`INSERT INTO archivi_solo_rotazione (destinazione, archivio, sha256, byte, catturato_il, ritorno, ritornato_il, scade_il) VALUES ('chiavetta', '/x/y', '` + strings.Repeat("a", 64) + `', 1, '` + istanteProva + `', '` + strings.Repeat("b", 32) + `', '` + istanteProva + `', '2027-02-23T02:30:00.000000Z')`,
 		`INSERT INTO prove_remote (avvio, mese, turno, iniziato_il, finito_il, esito, codice, errore) VALUES ('automatico', '2026-11', '2026-11-22', '` + istanteProva + `', '` + istanteProva + `', 'fallita', 'rete', 'x')`,
 	} {
 		if _, err := p.s.DB.Scrittura.ExecContext(ctx, q); err != nil {

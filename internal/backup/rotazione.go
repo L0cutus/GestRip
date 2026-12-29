@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -36,6 +37,19 @@ var fusoRotazione = clock.Roma
 // nome che non si toccano perché il registro non li conosce (o non sono file normali).
 type EsitoRotazione struct {
 	Tenuti, Tolti, Lasciati []string
+	// DiPrima sono gli archivi tolti perché di prima di un ritorno alla versione precedente e scaduti (slice 271);
+	// Avvisi quello che non è andato guardandoli: non è un errore della rotazione.
+	DiPrima, Avvisi []string
+}
+
+func (e *EsitoRotazione) avvisa(formato string, arg ...any) {
+	e.Avvisi = append(e.Avvisi, fmt.Sprintf(formato, arg...))
+}
+
+// toltoDiPrima sposta n dai lasciati a DiPrima.
+func (e *EsitoRotazione) toltoDiPrima(n string) {
+	e.Lasciati = slices.DeleteFunc(e.Lasciati, func(x string) bool { return x == n })
+	e.DiPrima = append(e.DiPrima, n)
 }
 
 // archivioInCartella è un archivio con il nostro nome nella destinazione.
@@ -127,7 +141,8 @@ func daTenere(aa []archivioInCartella, loc *time.Location) map[string]bool {
 //   - un nome registrato nel futuro (rispetto ad adesso) o più nuovo di nuovo: non si cancella niente
 //     (orologio); uno senza riga si lascia e la rotazione va avanti;
 //   - si cancella solo un archivio che il registro conosce (una riga con lo stesso percorso e gli stessi
-//     byte): uno senza riga (copiato a mano, di un'altra macchina, di prima di un ripristino) resta;
+//     byte): uno senza riga (copiato a mano, di un'altra macchina, di prima di un ripristino) resta, tranne quelli
+//     di prima di un ritorno, dopo 90 giorni e con le guardie di togliDiPrima (slice 271);
 //   - non si cancellano mai nuovo, l'archivio dell'ultima riga 'ok' sulla chiavetta, e quelli che daTenere
 //     sceglie (anche gli archivi con la sola verifica fallita dentro la finestra dei giornalieri); fuori
 //     dalla finestra un archivio con la sola verifica fallita si toglie;
@@ -236,7 +251,8 @@ func (d *Destinazione) Ruota(ctx context.Context, q *db.DB, nuovo Risultato, ade
 		}
 		e.Tolti = append(e.Tolti, a.voce.nome)
 	}
-	if len(e.Tolti) > 0 {
+	d.togliDiPrima(ctx, q, righe, aa, adesso, &e)
+	if len(e.Tolti)+len(e.DiPrima) > 0 {
 		if err := d.d.Sync(); err != nil {
 			return e, fmt.Errorf("backup: rotazione, fsync della chiavetta: %w", err)
 		}

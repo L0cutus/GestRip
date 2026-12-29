@@ -124,6 +124,9 @@ func (g Giro) Esegui(ctx context.Context) (e EsitoGiro, err error) {
 	s := Sorgente{DB: g.DB, Archivio: g.Archivio, Orologio: orologioODi(g.Cattura)}
 	r, err := Cifra(ctx, s, dest.Cartella)
 	if err != nil {
+		if dest.Chiavetta() {
+			err = dest.conArchiviDiPrima(ctx, g.DB, orologioODi(g.Registro).Adesso(), err)
+		}
 		return EsitoGiro{}, err
 	}
 	e.Risultato = r
@@ -193,6 +196,16 @@ func (g Giro) Esegui(ctx context.Context) (e EsitoGiro, err error) {
 			return e, errors.Join(errRot, err)
 		}
 	}
+	for _, n := range rot.DiPrima {
+		if err := g.dire("tolto %s (di prima di un ritorno alla versione precedente, scaduto)\n", n); err != nil {
+			return e, errors.Join(errRot, err)
+		}
+	}
+	for _, a := range rot.Avvisi {
+		if err := g.dire("%s\n", a); err != nil {
+			return e, errors.Join(errRot, err)
+		}
+	}
 	for _, n := range rot.Lasciati {
 		if err := g.dire("lasciato %s: non è nel registro o non è un file normale, non lo tocco\n", n); err != nil {
 			return e, errors.Join(errRot, err)
@@ -239,6 +252,12 @@ func (g Giro) copiaRemota(ctx context.Context, dest *Destinazione, r Risultato, 
 	}
 	for _, n := range er.Rotazione.Tolti {
 		dire("tolto %s dal server remoto (rotazione 7 + 4)\n", n)
+	}
+	for _, n := range er.Rotazione.DiPrima {
+		dire("tolto %s dal server remoto (di prima di un ritorno alla versione precedente, scaduto)\n", n)
+	}
+	for _, a := range er.Rotazione.Avvisi {
+		dire("%s\n", a)
 	}
 	for _, n := range er.Rotazione.Lasciati {
 		dire("lasciato %s sul server remoto: non è nel registro o non è un file normale, non lo tocco\n", n)

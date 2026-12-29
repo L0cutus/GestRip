@@ -126,6 +126,10 @@ type Notturno struct {
 	inserisciProvaRemota func(ctx context.Context, d *db.DB, p db.ProvaRemota) (int64, error)
 	// lavoroSpento: serve è partito con -senza-lavori-automatici, il lavoro notturno non gira (stato.go, slice 126).
 	lavoroSpento bool
+	// Il recupero degli archivi di prima di un ritorno (271, dopo_ritorno.go), solo del lavoro notturno: recuperato è
+	// finito bene in questo processo, recuperoProvato il giorno dell'ultima volta che non è andato.
+	recuperato      bool
+	recuperoProvato clock.Data
 	// preparaRemoto, solo nei test, cambia la copia remota prima del giro (connessione al server finto, tempi).
 	preparaRemoto func(*Remoto)
 }
@@ -402,6 +406,14 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 		g.Remoto = rm
 		eg, err = g.Esegui(ctx)
 	}()
+	for _, r := range []EsitoRotazione{eg.Rotazione, eg.Remoto.Rotazione} {
+		if len(r.DiPrima) > 0 {
+			n.log.Info("rotazione: tolti archivi scaduti di prima di un ritorno", "archivi", r.DiPrima)
+		}
+		for _, a := range r.Avvisi {
+			n.log.Warn("rotazione: " + a)
+		}
+	}
 	if !eg.Riuscito && err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 		n.log.Info("backup fermato dallo stop del programma: il turno resta da fare", "avvio", avvio)
 		return Esecuzione{}, false, err
@@ -525,6 +537,8 @@ func (n *Notturno) Lavoro(ctx context.Context, aspetta func(context.Context, tim
 		return
 	}
 	for ctx.Err() == nil {
+		// Prima del backup, la cui rotazione ne ha bisogno: gli archivi di prima di un ritorno (271).
+		n.recuperoProtetto(ctx)
 		n.giroProtetto(ctx)
 		// La prova di ripristino settimanale (125) dopo il backup dello stesso giro: parte solo quando il turno
 		// del backup è chiuso (provaDovuta), e mai insieme a lui (stesso lucchetto).
