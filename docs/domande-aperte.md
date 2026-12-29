@@ -968,7 +968,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    poi l'aiutante trova il binario sbagliato, la ferma e scrive «fallito». Nel torna-indietro non succede: senza esito nessuna delle due versioni ha il permesso.
    **Non possono:** `Restart=` (uno `stop` lo annulla), il timer e `gestrip notte` (non avviano il servizio), `gestrip-scambio.path` (avvia solo l'aiutante), le dipendenze fra unità
    (non ce ne sono), `posa.sh` (suggerisce il comando), un riavvio del PC (il giornale diventa «interrotta» e nessuna versione parte).
-71. **La console e la pagina dicono «già ripartito» prima che GestRip sia ripartito (revisione della 274, 29/12/2026).
+71. **CORRETTA con la 276 (`docs/slices/276-finire-un-ritorno.md`).** **La console e la pagina dicono «già ripartito» prima che GestRip sia ripartito (revisione della 274, 29/12/2026).
    Difetto di prima, da correggere con la B2, che tocca gli stessi testi.** L'aiutante scrive «fallito-prima» e solo dopo
    chiede l'avvio del servizio. `gestrip aggiorna` e `torna-indietro` possono leggere l'esito in mezzo e dire «L'aiutante
    l'ha già riavviato»; la pagina degli aggiornamenti dice «GestRip è ripartito com'era». Se l'aiutante muore fra le due
@@ -1005,6 +1005,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    prima del negozio, nella slice della 72.** Se il comando è stato ucciso
    e il tecnico risolve a mano proprio mentre l'aiutante sposta i dati, il giornale non ferma più: passano i comandi della console e, dalla 274, anche
    `aggiorna`, che riconosce l'operazione come risolta. Letto nel codice, non riprodotto.
+77. **Un riavvio ordinato del PC durante il controllo della versione di prima vuole il tecnico, un blackout nello stesso punto no (lettura della
+   276, 29/12/2026). Difetto di prima, da decidere con il perimetro di C.** Nel ritorno automatico e nel torna-indietro l'aiutante intercetta il segnale di
+   spegnimento (pulsante o riavvio), scrive «fallito» e serve il tecnico; il ritorno automatico lascia il servizio avviato, il torna-indietro lo ferma. Se nello stesso
+   punto manca la corrente resta «ritorno-in-corso», e dalla 276 alla riaccensione si finisce da solo. La ripresa della 276 non intercetta niente e si comporta come il blackout
+   (`TestRitornoRipresoSpegnimentoOrdinato`). Rimedio da valutare: lasciare «ritorno-in-corso» anche nei giri normali. Letto nel codice, non riprodotto.
 
 ## Note per lo standalone
 

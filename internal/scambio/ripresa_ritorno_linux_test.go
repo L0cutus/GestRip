@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -513,7 +514,8 @@ func TestFiglioRitorno(t *testing.T) {
 		t.Skip("lo lancia TestRitornoRipresoUcciso")
 	}
 	var i, k int
-	if _, err := fmt.Sscan(v, &i, &k); err != nil {
+	var segnale syscall.Signal
+	if _, err := fmt.Sscan(v, &i, &k, &segnale); err != nil {
 		t.Fatal(err)
 	}
 	n := rimesso(t, quadriRitorno()[i])
@@ -523,8 +525,41 @@ func TestFiglioRitorno(t *testing.T) {
 		t.Fatal(err)
 	}
 	scriviFile(t, filepath.Join(os.Getenv("TMPDIR"), "luoghi.json"), string(b))
-	n.spegni = func() { _ = syscall.Kill(os.Getpid(), syscall.SIGKILL); select {} }
+	n.spegni = func() {
+		_ = syscall.Kill(os.Getpid(), segnale)
+		time.Sleep(10 * time.Second) // chi intercetta il segnale arriva vivo in fondo, e la prova lo vede
+	}
 	n.interrompiA(k)
+}
+
+// ucciso lancia la ripresa del quadro i in un processo a sé e lo ferma al passo k con il segnale dato. nil se è arrivata in fondo.
+func ucciso(t *testing.T, i, k int, segnale syscall.Signal) *negozio {
+	t.Helper()
+	q, tmp := quadriRitorno()[i], t.TempDir()
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFiglioRitorno$", "-test.v")
+	cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%d %d %d", figlioRitorno, i, k, int(segnale)), "TMPDIR="+tmp)
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	var uscita *exec.ExitError
+	if !errors.As(err, &uscita) || uscita.Sys().(syscall.WaitStatus).Signal() != segnale {
+		t.Fatalf("il figlio non è morto per %v: %v\n%s", segnale, err, out)
+	}
+	var l luoghiFiglio
+	b, err := os.ReadFile(filepath.Join(tmp, "luoghi.json"))
+	if err := errors.Join(err, json.Unmarshal(b, &l)); err != nil {
+		t.Fatal(err)
+	}
+	p := nuovaProva(t)
+	p.a.radice, p.a.cartellaDati, p.a.cartellaStato, p.a.fileStato, p.a.cartellaRichiesta = l.Radice, l.Dati, l.CartellaStato, l.FileStato, l.Richieste
+	p.a.stessoBinario = func(_ int, b string) error {
+		if b != binarioDi(l.Radice, "1.0.0") {
+			return errFinto
+		}
+		return nil
+	}
+	return nuovoNegozio(t, p, q.torna)
 }
 
 // Lo stesso con un processo ucciso davvero (niente defer, lucchetti lasciati dal sistema).
@@ -534,34 +569,13 @@ func TestRitornoRipresoUcciso(t *testing.T) {
 			continue
 		}
 		for k := 1; ; k++ {
-			tmp := t.TempDir()
-			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFiglioRitorno$", "-test.v")
-			cmd.Env = append(os.Environ(), fmt.Sprintf("%s=%d %d", figlioRitorno, i, k), "TMPDIR="+tmp)
-			out, err := cmd.CombinedOutput()
-			if err == nil {
+			n := ucciso(t, i, k, syscall.SIGKILL)
+			if n == nil {
 				if k < 15 {
 					t.Errorf("%s: solo %d passi", q.nome, k-1)
 				}
 				break
 			}
-			var uscita *exec.ExitError
-			if !errors.As(err, &uscita) || uscita.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
-				t.Fatalf("il figlio non è stato ucciso: %v\n%s", err, out)
-			}
-			var l luoghiFiglio
-			b, err := os.ReadFile(filepath.Join(tmp, "luoghi.json"))
-			if err := errors.Join(err, json.Unmarshal(b, &l)); err != nil {
-				t.Fatal(err)
-			}
-			p := nuovaProva(t)
-			p.a.radice, p.a.cartellaDati, p.a.cartellaStato, p.a.fileStato, p.a.cartellaRichiesta = l.Radice, l.Dati, l.CartellaStato, l.FileStato, l.Richieste
-			p.a.stessoBinario = func(_ int, b string) error {
-				if b != binarioDi(l.Radice, "1.0.0") {
-					return errFinto
-				}
-				return nil
-			}
-			n := nuovoNegozio(t, p, q.torna)
 			if n.riaccendiIlPC(2) {
 				if n.ambiguo(q) {
 					continue
@@ -572,6 +586,36 @@ func TestRitornoRipresoUcciso(t *testing.T) {
 			}
 			n.finito(q)
 		}
+	}
+}
+
+// Il PC spento dal pulsante o riavviato mentre la ripresa controlla la versione di prima: SIGTERM. L'aiutante non lo intercetta e
+// muore lì, l'esito resta «ritorno-in-corso» e all'accensione dopo si finisce. Intercettarlo per scrivere «fallito» vorrebbe il
+// tecnico per un riavvio qualunque.
+func TestRitornoRipresoSpegnimentoOrdinato(t *testing.T) {
+	for i, q := range quadriRitorno() {
+		t.Run(q.nome, func(t *testing.T) {
+			liscio := rimesso(t, q)
+			if e, err := liscio.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+				t.Fatalf("%q %v", e, err)
+			}
+			k := slices.Index(liscio.eventi, "salute") + 1
+			if k == 0 {
+				t.Fatalf("nessun controllo: %v", liscio.eventi)
+			}
+			n := ucciso(t, i, k, syscall.SIGTERM)
+			if n == nil {
+				t.Fatal("la ripresa è arrivata in fondo nonostante il SIGTERM")
+			}
+			if u := n.ultimo(t); u.Esito != aggiorna.EsitoRitornoInCorso || n.corrente(t) != "1.0.0" {
+				t.Fatalf("dopo il SIGTERM: %+v, current %s", u, n.corrente(t))
+			}
+			n.riaccendiIlPC(2)
+			if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+				t.Fatalf("alla riaccensione: %q %v", e, err)
+			}
+			n.finito(q)
+		})
 	}
 }
 
