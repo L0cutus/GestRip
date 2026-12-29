@@ -35,7 +35,7 @@ import (
 // richiesta: l'eccezione di serve per la versione di prima (eccezioneDelTornaIndietro) vuole proprio questo passo.
 const (
 	operazioneTornaIndietro = giornale.OperazioneTornaIndietro
-	passoRitorno            = "ritorno e controllo"
+	passoRitorno            = giornale.PassoRitorno
 )
 
 var passiTornaIndietro = []string{passoBackup, passoRitorno}

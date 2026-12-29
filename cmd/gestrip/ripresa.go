@@ -191,13 +191,14 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 
 // ritornoDaFinire: il database può essere già stato spostato (slice 276), o non ancora («dati-in-movimento» di un
 // torna-indietro, slice 274): quale dei due lo guarda l'aiutante. Con «dati-in-movimento» chiede la versione corrente, qualunque
-// delle due sia; con «ritorno-in-corso» solo quella di prima.
+// delle due sia, ma in un torna-indietro solo l'attuale: con current su quella di prima può essere un rientro cominciato. Con
+// «ritorno-in-corso» chiede solo quella di prima.
 func ritornoDaFinire(r *giornale.Registrazione, esito, programma string) bool {
-	prima := r.Da
-	if r.Operazione == operazioneTornaIndietro {
+	prima, torna := r.Da, r.Operazione == operazioneTornaIndietro
+	if torna {
 		prima = r.A
 	}
-	return (esito == aggiorna.EsitoDatiInMovimento && (programma == r.Da || programma == r.A)) ||
+	return (esito == aggiorna.EsitoDatiInMovimento && (programma == r.Da || (programma == r.A && !torna))) ||
 		(esito == aggiorna.EsitoRitornoInCorso && programma == prima)
 }
 

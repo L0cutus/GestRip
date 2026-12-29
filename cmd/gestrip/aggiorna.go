@@ -42,7 +42,7 @@ import (
 const (
 	operazioneAggiornamento = giornale.OperazioneAggiornamento
 	passoBackup             = "backup a caldo verificato"
-	passoAvvio              = "avvio e controllo"
+	passoAvvio              = giornale.PassoAvvio
 )
 
 var passiAggiornamento = []string{passoBackup, passoAvvio}

@@ -45,6 +45,14 @@ func scriviFile(t *testing.T, p, c string) {
 	}
 }
 
+// passiVeri sono i passi che scrivono i comandi (cmd/gestrip: passiAggiornamento, passiTornaIndietro).
+func passiVeri(operazione string) []string {
+	if operazione == giornale.OperazioneTornaIndietro {
+		return []string{"backup a caldo verificato", giornale.PassoRitorno}
+	}
+	return []string{"backup a caldo verificato", giornale.PassoAvvio}
+}
+
 // interrompi scrive il giornale di un'operazione rimasta senza esito al passo dato (0: nessun passo).
 func (p *prova) interrompi(t *testing.T, operazione, da, a, id string, passo int) {
 	t.Helper()
@@ -52,7 +60,7 @@ func (p *prova) interrompi(t *testing.T, operazione, da, a, id string, passo int
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), operazione, da, a, id, []string{"backup", "avvio"})
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), operazione, da, a, id, passiVeri(operazione))
 	if err == nil && passo > 0 {
 		err = op.Passo(passo)
 	}

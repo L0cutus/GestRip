@@ -53,7 +53,11 @@ func nuovaRipresa(t *testing.T, operazione, arrivo, current string) *provaRipres
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = giornale.IniziaConId(l, p.o, operazione, "1.4.0", arrivo, idRipresa, []string{passoBackup, passoAvvio})
+	passi := passiAggiornamento
+	if operazione == operazioneTornaIndietro {
+		passi = passiTornaIndietro
+	}
+	_, err = giornale.IniziaConId(l, p.o, operazione, "1.4.0", arrivo, idRipresa, passi)
 	if err := errors.Join(err, l.Rilascia()); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +114,7 @@ func TestRipresaServeChiude(t *testing.T) {
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoRientrato, "1.4.0", giornale.Interrotta, ""},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, "chiede"},
 		{operazioneAggiornamento, "1.5.0", aggiorna.EsitoDatiInMovimento, "1.5.0", giornale.Interrotta, "chiede"},
-		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.3.0", giornale.Interrotta, "chiede"},
+		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.3.0", giornale.Interrotta, ""},
 		{torna, "1.3.0", aggiorna.EsitoDatiInMovimento, "1.4.0", giornale.Interrotta, "chiede"},
 		{torna, "1.3.0", aggiorna.EsitoRitornoInCorso, "1.3.0", giornale.Interrotta, "chiede"},
 		{torna, "1.3.0", aggiorna.EsitoRitornoInCorso, "1.4.0", giornale.Interrotta, ""},

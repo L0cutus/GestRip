@@ -33,8 +33,10 @@ func (g *giro) diPrima() string {
 
 // quadroRimesso riconosce, in sola lettura, un ritorno a cui manca solo di finire. atteso è lo stato del giornale:
 // Interrotta, oppure InCorso quando i due lucchetti li tiene già l'aiutante. Devono valere tutte insieme:
-//   - il giornale parla di quell'id, di due versioni diverse, ed è all'ultimo passo;
+//   - il giornale parla di quell'id, di due versioni diverse, ed è al passo in cui serve può partire;
 //   - l'esito di quell'id è «dati-in-movimento», oppure «ritorno-in-corso» con current già sulla versione di prima;
+//   - mai un torna-indietro «dati-in-movimento» con current sulla versione di prima: può essere un rientro appena annunciato, e
+//     sul disco i due casi sono uguali. Con current sull'altra non ci si confonde: il rientro lo cambia dopo prima-provata;
 //   - dati_nuovi è proprio il posto di quell'operazione, uno solo, con il suo database e niente di inatteso (per il
 //     torna-indietro anche media; prima-provata vorrebbe dire un rientro cominciato);
 //   - la copia non è più in scambio-prima e gestrip.db è al suo posto;
@@ -50,8 +52,12 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 	if (!torna && r.Operazione != giornale.OperazioneAggiornamento) || r.Da == "" || r.A == "" || r.Da == r.A {
 		return nil, errors.New("nel giornale non c'è un aggiornamento o un torna-indietro fra due versioni")
 	}
-	if len(r.Passi) == 0 || r.Passo != len(r.Passi) {
-		return nil, errors.New("nel giornale l'operazione non era ancora all'ultimo passo")
+	passo := giornale.PassoAvvio
+	if torna {
+		passo = giornale.PassoRitorno
+	}
+	if r.Passo < 1 || r.Passo > len(r.Passi) || r.Passi[r.Passo-1] != passo {
+		return nil, fmt.Errorf("nel giornale l'operazione non era al passo «%s»", passo) // serve non partirebbe
 	}
 	s, presente, err := a.leggiStatoConCalma()
 	if err != nil {
@@ -78,6 +84,8 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 	prima := g.diPrima()
 	if v := c.String(); v != prima && (!maiPartita || (v != r.Da && v != r.A)) {
 		return nil, fmt.Errorf("current è la versione %s con l'esito «%s»", v, u0.Esito)
+	} else if torna && maiPartita && v == prima {
+		return nil, errors.New("può essere un rientro alla versione attuale appena cominciato")
 	}
 	if fi, err := os.Lstat(filepath.Join(a.radice, aggiorna.CartellaReleases, prima)); err != nil || !fi.IsDir() {
 		return nil, errors.Join(fmt.Errorf("la versione di prima %s non è installata", prima), err)
@@ -91,7 +99,8 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 		return nil, err
 	}
 	defer func() { _ = unix.Close(dfd) }() // solo lettura
-	if err := a.databaseAlSuoPosto(dfd, maiPartita, u); err != nil {
+	db, err := a.databaseAlSuoPosto(dfd, maiPartita, u)
+	if err != nil {
 		return nil, err
 	}
 	copia := id
@@ -106,39 +115,39 @@ func (a *ambiente) quadroRimesso(id string, u Utente, atteso giornale.Stato) (*g
 	if nomi, err := nomiDi(cfd); err != nil || len(nomi) != 0 {
 		return nil, errors.Join(fmt.Errorf("in %s/%s ci sono ancora dei file: %v", CartellaCopie, copia, nomi), err)
 	}
-	return g, a.soloIDatiNuovi(dfd, id, u0.DatiNuovi, torna, u)
+	return g, a.soloIDatiNuovi(dfd, id, u0.DatiNuovi, torna, db, u)
 }
 
 // databaseAlSuoPosto: gestrip.db c'è. Se la versione di prima non è mai partita non è in WAL e non ha niente accanto; dopo
-// può avere -wal e -shm.
-func (a *ambiente) databaseAlSuoPosto(dfd int, maiPartita bool, u Utente) error {
+// può avere -wal e -shm. Dà il file di gestrip.db.
+func (a *ambiente) databaseAlSuoPosto(dfd int, maiPartita bool, u Utente) (infoFile, error) {
 	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
 	if err != nil {
-		return err
+		return infoFile{}, err
 	}
 	if !db.presente || db.dimensione == 0 {
-		return errors.New("il database non è al suo posto o è vuoto")
+		return infoFile{}, errors.New("il database non è al suo posto o è vuoto")
 	}
 	for _, s := range accanto {
 		v, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
 		if err != nil {
-			return err
+			return infoFile{}, err
 		}
 		if v.presente && (maiPartita || s == "-journal") {
-			return fmt.Errorf("accanto al database c'è un %s", s)
+			return infoFile{}, fmt.Errorf("accanto al database c'è un %s", s)
 		}
 	}
 	if !maiPartita {
-		return nil
+		return db, nil
 	}
 	if err := a.copiaNonInWAL(dfd, db); err != nil {
-		return fmt.Errorf("il database al suo posto non è la copia di prima mai aperta: %w", err)
+		return infoFile{}, fmt.Errorf("il database al suo posto non è la copia di prima mai aperta: %w", err)
 	}
-	return nil
+	return db, nil
 }
 
 // soloIDatiNuovi: posto è dove quell'operazione mette i dati da parte, con dentro il database, e non c'è altro di suo.
-func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, u Utente) error {
+func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, alPosto infoFile, u Utente) error {
 	nome := filepath.Base(posto)
 	nomi, err := nomiDi(dfd)
 	if err != nil {
@@ -166,7 +175,7 @@ func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, u Utent
 		if len(cartelle) != 0 {
 			return fmt.Errorf("in %s c'è %v, che un aggiornamento non crea", CartellaMessiDaParte, cartelle)
 		}
-		return a.gruppoDaParte(dfd, nome, suoi, u)
+		return a.gruppoDaParte(dfd, nome, suoi, alPosto, u)
 	}
 	if err := a.cartellaDelMovimento(dfd, id, posto, u); err != nil {
 		return err
@@ -184,11 +193,12 @@ func (a *ambiente) soloIDatiNuovi(dfd int, id, posto string, torna bool, u Utent
 		return err
 	}
 	dentro = slices.DeleteFunc(dentro, func(n string) bool { return n == CartellaMedia })
-	return a.gruppoDaParte(fd, NomeDatabase, dentro, u)
+	return a.gruppoDaParte(fd, NomeDatabase, dentro, alPosto, u)
 }
 
-// gruppoDaParte: nomi è il database base con, al più, i suoi vicini, tutti file dell'utente del servizio.
-func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, u Utente) error {
+// gruppoDaParte: nomi è il database base con, al più, i suoi vicini, tutti file dell'utente del servizio. Il database non è vuoto
+// e non è lo stesso file di alPosto, quello che lavora.
+func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, alPosto infoFile, u Utente) error {
 	if !slices.Contains(nomi, base) {
 		return errors.New("fra i dati messi da parte non c'è il database")
 	}
@@ -196,16 +206,21 @@ func (a *ambiente) gruppoDaParte(dfd int, base string, nomi []string, u Utente) 
 		if s := strings.TrimPrefix(n, base); s != "" && !slices.Contains(accanto, s) {
 			return fmt.Errorf("fra i dati messi da parte c'è un file inatteso: %s", n)
 		}
-		if _, err := a.fileDellUtente(dfd, n, u, 0o022); err != nil {
+		f, err := a.fileDellUtente(dfd, n, u, 0o022)
+		if err != nil {
 			return err
+		}
+		if !f.presente || (n == base && (f.dimensione == 0 || (f.dev == alPosto.dev && f.ino == alPosto.ino))) {
+			return fmt.Errorf("fra i dati messi da parte %s è sparito, vuoto o è lo stesso file del database al suo posto", n)
 		}
 	}
 	return nil
 }
 
-// giàAlLavoro: la versione di prima di g risponde già, ed è proprio lei. Succede se è morto solo l'aiutante e la ripresa la
-// chiede qualcuno che non è il servizio (un serve lanciato a mano). «Attivo» da solo non basta: il serve che ha appena
-// scritto la richiesta può essere ancora vivo per un istante, con lo stesso binario. Una sola domanda; nessuna risposta è un no.
+// giàAlLavoro: current è la versione di prima di g, il servizio è attivo e qualcuno risponde: può essere lei al lavoro, e non si
+// ferma. Succede se è morto solo l'aiutante e la ripresa la chiede qualcuno che non è il servizio (un serve lanciato a mano).
+// «Attivo» da solo non basta: il serve che ha appena scritto la richiesta può essere ancora vivo per un istante. Una sola
+// domanda; nessuna risposta è un no. Il binario non si confronta: non riuscirci non deve far fermare un negozio che lavora.
 func (a *ambiente) giàAlLavoro(ctx context.Context, g *giro) (bool, error) {
 	if c, err := aggiorna.Corrente(a.radice); err != nil || c.String() != g.diPrima() {
 		return false, err
@@ -217,7 +232,7 @@ func (a *ambiente) giàAlLavoro(ctx context.Context, g *giro) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("qualcuno risponde, e non si sa se è il servizio: %w", err)
 	}
-	return st.Attivo == "active" && st.PID > 0 && a.stessoBinario(st.PID, binarioDi(a.radice, g.diPrima())) == nil, nil
+	return st.Attivo == "active" && st.PID > 0, nil
 }
 
 // prendiConCalma riprova un lucchetto occupato: può essere serve che lo prova per un istante.
@@ -245,7 +260,7 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (st
 		return "", rifiuto(err)
 	}
 	if lavora {
-		return "", rifiuto(fmt.Errorf("la versione di prima %s sta già rispondendo e non la fermo; il giornale resta «interrotta» "+
+		return "", rifiuto(fmt.Errorf("current è già sulla versione di prima %s, il servizio è attivo e risponde: non lo fermo; il giornale resta «interrotta» "+
 			"finché il servizio non si riavvia o il tecnico non lo risolve", g.diPrima()))
 	}
 	if err := a.segnaTentativo(id); err != nil {
@@ -291,17 +306,19 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (st
 	}
 	if err := g.registra(aggiorna.EsitoRitornato, aggiorna.InizioRitornoRipreso+"versione "+prima+" con il database di prima (tutti i "+
 		"login annullati)"+dati); err != nil {
-		// Risponde: la lascio al lavoro. Alla prossima accensione si riprende da «ritorno-in-corso».
+		// Risponde, con i dati giusti: la lascio al lavoro, come nel giro normale. Alla prossima accensione lo stato dice ancora
+		// «ritorno-in-corso», e si riprende, oppure già «ritornato» (scritto ma non durevole), e serve chiude.
 		return aggiorna.EsitoRitornoInCorso, err
 	}
-	err = errors.Join(lascia(), a.servizio.Ferma(fermo))
-	if err == nil {
-		err = a.servizio.Avvia(fermo)
+	if err := lascia(); err != nil {
+		return aggiorna.EsitoRitornato, fmt.Errorf("ritorno finito e servizio al lavoro, ma i lucchetti non si lasciano: non lo riavvio, "+
+			"il giornale lo chiude serve al prossimo avvio: %w", err)
 	}
-	if err != nil {
-		err = fmt.Errorf("ritorno finito, ma il riavvio che fa chiudere il giornale non è riuscito: %w", err)
+	// L'avvio si prova anche se la fermata dà errore: il servizio può essersi fermato lo stesso.
+	if err := errors.Join(a.servizio.Ferma(fermo), a.servizio.Avvia(fermo)); err != nil {
+		return aggiorna.EsitoRitornato, fmt.Errorf("ritorno finito, ma il riavvio che fa chiudere il giornale non è riuscito: %w", err)
 	}
-	return aggiorna.EsitoRitornato, err
+	return aggiorna.EsitoRitornato, nil
 }
 
 // dopo è l'altra versione, quella dei dati messi da parte.

@@ -1955,7 +1955,8 @@ Via del coordinatore del 17/11, tutto approvato:
   prima accensione (`quadroRimesso` e `finisciIlRitorno`, `internal/scambio/ripresa_ritorno_linux.go`): segno del tentativo, fermata, i due lucchetti, `current` durevole,
   «ritorno-in-corso», avvio e controllo, «ritornato», riavvio. Il riavvio serve solo a far chiudere il giornale a `serve`. Un dubbio prima di toccare `current` è un rifiuto e il
   servizio si riaccende, mai con la versione corrente incerta; dopo è «fallito» con il servizio fermo. Se la versione di prima risponde già non si tocca niente. La ripresa
-  della 269 non ferma il servizio: può trovarlo acceso, se è morto solo il comando. Restano al tecnico le rinomine a metà e il rientro. Le frasi stanno in
+  della 269 non ferma il servizio: può trovarlo acceso, se è morto solo il comando. Restano al tecnico le rinomine a metà, il rientro e un torna-indietro
+  «dati-in-movimento» con `current` già sulla versione di prima: sul disco è uguale a un rientro appena annunciato. Le frasi stanno in
   `cmd/gestrip/frasi_ripresa.go`.
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato

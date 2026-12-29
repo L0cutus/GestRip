@@ -11,9 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/giornale"
@@ -34,6 +37,9 @@ func quadriRitorno() []quadroRitorno {
 	var q []quadroRitorno
 	for _, torna := range []bool{false, true} {
 		for i, nome := range []string{"current sull'altra", "mai partita", "forse partita"} {
+			if torna && i == 1 { // si confonde con un rientro appena annunciato: resta fermo (TestRitornoORientro)
+				continue
+			}
 			x := quadroRitorno{nome: nome, torna: torna, suPrima: i > 0, partita: i == 2, da: "1.0.0", a: "1.3.0",
 				operaz: giornale.OperazioneAggiornamento, copia: CartellaCopie + "/" + idInterrotta,
 				datiNuovi: PrefissoDopo + idInterrotta + "-20261228T210000Z"}
@@ -76,6 +82,8 @@ type negozio struct {
 	sottoLucchetti  func()
 	fermaKo         func(volta int) error
 	avviaKo, altroB bool
+	altroSullaPorta bool // risponde un programma che non è il servizio
+	lucchettiKo     bool // lasciare i lucchetti dà errore
 	registraKo      map[string]error
 }
 
@@ -95,6 +103,9 @@ func nuovoNegozio(t *testing.T, p *prova, torna bool) *negozio {
 		}
 		err := registra(f, s)
 		n.evento(s.Esito)
+		if n.lucchettiKo && s.Esito == aggiorna.EsitoRitornato {
+			n.rompiILucchetti()
+		}
 		return err
 	}
 	a.scambia = func(r, v string) error {
@@ -129,6 +140,29 @@ func nuovoNegozio(t *testing.T, p *prova, torna bool) *negozio {
 	}
 	a.servizio, a.salute = servizioNegozio{n}, saluteNegozio{n}
 	return n
+}
+
+// rompiILucchetti chiude da sotto i descrittori dei lucchetti dell'operazione: lasciarli darà errore.
+func (n *negozio) rompiILucchetti() {
+	n.t.Helper()
+	voci, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	chiusi := 0
+	for _, v := range voci {
+		dove, _ := os.Readlink("/proc/self/fd/" + v.Name())
+		if dove == filepath.Join(n.a.cartellaDati, giornale.NomeLucchettoAggiornamento) || dove == filepath.Join(n.a.cartellaDati, giornale.NomeLucchetto) {
+			fd, err := strconv.Atoi(v.Name())
+			if err := errors.Join(err, unix.Close(fd)); err != nil {
+				n.t.Fatal(err)
+			}
+			chiusi++
+		}
+	}
+	if chiusi != 2 {
+		n.t.Fatalf("chiusi %d lucchetti", chiusi)
+	}
 }
 
 func (n *negozio) evento(nome string) {
@@ -170,6 +204,10 @@ func (n *negozio) parte(v string) bool {
 		}
 		if v != "1.0.0" {
 			ruolo = map[string]string{"partenza": "arrivo", "arrivo": "partenza"}[ruolo]
+		}
+		r := giornale.Leggi(n.a.cartellaDati).Reg
+		if r.Passo < 1 || r.Passi[r.Passo-1] != passiVeri(operazione)[1] {
+			return false
 		}
 		return giornale.AggiornamentoInCorso(n.a.cartellaDati) && slices.Contains(n.regole[operazione][e], ruolo)
 	}
@@ -218,6 +256,9 @@ func (s servizioNegozio) Stato(context.Context) (StatoServizio, error) {
 type saluteNegozio struct{ n *negozio }
 
 func (s saluteNegozio) Prova(context.Context) error {
+	if s.n.altroSullaPorta {
+		return nil
+	}
 	if s.n.acceso {
 		s.n.evento("salute")
 	}
@@ -341,6 +382,21 @@ func (n *negozio) riaccendiIlPC(volta int) bool {
 	return false
 }
 
+// ambiguo: torna-indietro con «dati-in-movimento» e current già sulla versione di prima, come un rientro appena annunciato. Dura
+// dal cambio di current all'esito dopo: lì la ripresa deve rifiutare con niente toccato, e resta al tecnico.
+func (n *negozio) ambiguo(q quadroRitorno) bool {
+	n.t.Helper()
+	if !q.torna || n.ultimo(n.t).Esito != aggiorna.EsitoDatiInMovimento || n.corrente(n.t) != "1.0.0" {
+		return false
+	}
+	prima := n.foto()
+	if e, err := n.riprendi(); err == nil || e != "" || n.fermate+n.avvii != 0 || !strings.Contains(err.Error(), "può essere un rientro") {
+		n.t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+	}
+	n.comePrima(prima)
+	return true
+}
+
 // La corrente manca a ogni passo della ripresa, e poi di nuovo a ogni passo della ripresa rifatta: si finisce sempre bene.
 func TestRitornoRipresoDueBlackout(t *testing.T) {
 	for _, q := range quadriRitorno() {
@@ -362,11 +418,17 @@ func TestRitornoRipresoDueBlackout(t *testing.T) {
 						n.finito(q)
 						break
 					}
+					if n.ambiguo(q) {
+						break
+					}
 					if !n.interrompiA(j) {
 						n.finito(q)
 						break
 					}
 					if n.riaccendiIlPC(3) {
+						if n.ambiguo(q) {
+							continue
+						}
 						if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
 							t.Fatalf("blackout %d e %d: %q %v", i, j, e, err)
 						}
@@ -403,6 +465,7 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 			m.spegniA = 0
 			u := m.p.ultimo(t)
 			transizione := u.Id == m.p.id && (u.Esito == aggiorna.EsitoDatiInMovimento || u.Esito == aggiorna.EsitoRitornoInCorso)
+			ambiguo := g.torna && u.Esito == aggiorna.EsitoDatiInMovimento && m.p.corrente(t) == "1.0.0"
 			copia := m.p.id
 			if g.torna {
 				copia = idRiferimento
@@ -412,7 +475,7 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 			n.a.accensione = func() (string, error) { return "accensione-2", nil }
 			prima := n.foto()
 			e, err := n.chiedi(t, ripresaDi(m.p.id))
-			if transizione && errors.Is(errCopia, os.ErrNotExist) {
+			if transizione && errors.Is(errCopia, os.ErrNotExist) && !ambiguo {
 				ripresi++
 				if err != nil || e != aggiorna.EsitoRitornato || !n.acceso || n.corrente(t) != "1.0.0" {
 					t.Errorf("%s, spento al passo %d (%v): %q %v", g.nome, k, m.eventi, e, err)
@@ -428,7 +491,7 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 			if !uguali(prima.dati, foto(t, n.a.cartellaDati)) || n.fermate != 0 {
 				t.Errorf("%s, spento al passo %d (%v): toccato", g.nome, k, m.eventi)
 			}
-			if transizione && !g.torna && (err == nil || prima.stato != n.foto().stato) {
+			if transizione && (!g.torna || ambiguo) && (err == nil || prima.stato != n.foto().stato) {
 				t.Errorf("%s, spento al passo %d: doveva restare fermo: %q", g.nome, k, e)
 			}
 		}
@@ -496,6 +559,9 @@ func TestRitornoRipresoUcciso(t *testing.T) {
 			}
 			n := nuovoNegozio(t, p, q.torna)
 			if n.riaccendiIlPC(2) {
+				if n.ambiguo(q) {
+					continue
+				}
 				if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
 					t.Errorf("%s, ucciso al passo %d: %q %v", q.nome, k, e, err)
 				}
@@ -558,15 +624,35 @@ func guastiRitorno() map[string]struct {
 		"operazione sconosciuta":     {tutti, registro(func(quadroRitorno) string { return "ripristino" }, "", "", idInterrotta, 2)},
 		"giornale al passo di prima": {tutti, registro(sua, "", "", idInterrotta, 1)},
 		"giornale senza passi fatti": {tutti, registro(sua, "", "", idInterrotta, 0)},
-		"stato illeggibile":          {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, n.a.fileStato, "{") }},
-		"nessun esito":               {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, n.a.fileStato) }},
-		"esito di un altro id":       {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Id = idDiUnAltro })},
-		"un'altra partenza":          {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Da = "0.9.0" })},
-		"un altro arrivo":            {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.A = "0.9.0" })},
-		"fallito":                    {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito })},
-		"rientro in corso":           {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRientroInCorso })},
-		"riferimento che manca":      {torna, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = "" })},
-		"riferimento di troppo":      {agg, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = idDaDisfare })},
+		"giornale con un altro passo": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
+			p := dati(n, giornale.NomeGiornale)
+			b, err := os.ReadFile(p)
+			if err != nil || strings.Count(string(b), passiVeri(q.operaz)[1]) != 1 {
+				t.Fatalf("%v: %s", err, b)
+			}
+			scriviFile(t, p, strings.Replace(string(b), passiVeri(q.operaz)[1], "avvio", 1))
+		}},
+		"torna-indietro mai partito, current già cambiato": {func(q quadroRitorno) bool { return q.torna && !q.partita },
+			func(t *testing.T, n *negozio, _ quadroRitorno) {
+				if err := aggiorna.Scambia(n.a.radice, "1.0.0"); err != nil {
+					t.Fatal(err)
+				}
+			}},
+		"database da parte vuoto": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) { scriviFile(t, database(n, q), "") }},
+		"database da parte che è lo stesso file": {tutti, func(t *testing.T, n *negozio, q quadroRitorno) {
+			if err := errors.Join(os.Remove(database(n, q)), os.Link(dati(n, NomeDatabase), database(n, q))); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"stato illeggibile":     {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { scriviFile(t, n.a.fileStato, "{") }},
+		"nessun esito":          {tutti, func(t *testing.T, n *negozio, _ quadroRitorno) { togli(t, n.a.fileStato) }},
+		"esito di un altro id":  {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Id = idDiUnAltro })},
+		"un'altra partenza":     {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Da = "0.9.0" })},
+		"un altro arrivo":       {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.A = "0.9.0" })},
+		"fallito":               {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito })},
+		"rientro in corso":      {tutti, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRientroInCorso })},
+		"riferimento che manca": {torna, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = "" })},
+		"riferimento di troppo": {agg, stato(func(_ *negozio, s *aggiorna.Scambio) { s.Riferimento = idDaDisfare })},
 		"dati da parte altrove": {tutti, stato(func(n *negozio, s *aggiorna.Scambio) {
 			s.DatiNuovi = filepath.Join(n.a.cartellaDati, "altrove", filepath.Base(s.DatiNuovi))
 		})},
@@ -869,43 +955,83 @@ func TestRitornoRipresoGuasti(t *testing.T) {
 				t.Errorf("avvii %d", n.avvii)
 			}
 		})
-		t.Run(q.nome+"/ritornato non scritto", func(t *testing.T) {
-			n := rimesso(t, q)
-			n.registraKo[aggiorna.EsitoRitornato] = errFinto
-			if e, err := n.riprendi(); err == nil || e != aggiorna.EsitoRitornoInCorso || !n.acceso || n.fermate != 1 {
-				t.Errorf("%q %v, acceso %v, fermate %d", e, err, n.acceso, n.fermate)
-			}
-		})
-		t.Run(q.nome+"/ultima fermata non riuscita", func(t *testing.T) {
+		for _, scritto := range []bool{false, true} {
+			// Non scritto, oppure scritto ma non durevole: la versione di prima resta al lavoro, il motivo torna a chi lo mette nel
+			// registro, e all'accensione dopo si finisce.
+			t.Run(fmt.Sprintf("%s/ritornato non registrato, si legge lo stesso=%v", q.nome, scritto), func(t *testing.T) {
+				n := rimesso(t, q)
+				if !scritto {
+					n.registraKo[aggiorna.EsitoRitornato] = errFinto
+				} else {
+					vera := n.a.registra
+					n.a.registra = func(f string, s aggiorna.Scambio) error {
+						err := vera(f, s)
+						if s.Esito == aggiorna.EsitoRitornato {
+							err = errors.Join(err, errFinto)
+						}
+						return err
+					}
+				}
+				e, err := n.riprendi()
+				if !errors.Is(err, errFinto) || e != aggiorna.EsitoRitornoInCorso || !n.acceso || n.fermate != 1 {
+					t.Errorf("%q %v, acceso %v, fermate %d", e, err, n.acceso, n.fermate)
+				}
+				var registro strings.Builder
+				if uscita(e, err, &registro) != 1 || !strings.Contains(registro.String(), "esito non registrato: "+errFinto.Error()) {
+					t.Errorf("registro: %s", registro.String())
+				}
+				delete(n.registraKo, aggiorna.EsitoRitornato)
+				if n.riaccendiIlPC(2) == scritto {
+					t.Errorf("stato all'accensione dopo: %+v", n.ultimo(t))
+				}
+				if !scritto {
+					if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
+						t.Fatalf("all'accensione dopo: %q %v", e, err)
+					}
+				}
+				n.finito(q)
+			})
+		}
+		t.Run(q.nome+"/ultima fermata con errore", func(t *testing.T) {
 			n := rimesso(t, q)
 			n.fermaKo = func(volta int) error { return map[int]error{2: errFinto}[volta] }
-			if e, err := n.riprendi(); err == nil || e != aggiorna.EsitoRitornato || !n.acceso || n.avvii != 1 {
+			if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != aggiorna.EsitoRitornato || !n.acceso || n.avvii != 2 {
 				t.Errorf("%q %v, acceso %v, avvii %d", e, err, n.acceso, n.avvii)
+			}
+		})
+		t.Run(q.nome+"/lucchetti che non si lasciano", func(t *testing.T) {
+			n := rimesso(t, q)
+			n.lucchettiKo = true
+			if e, err := n.riprendi(); err == nil || !strings.Contains(err.Error(), "lucchetti") || e != aggiorna.EsitoRitornato || !n.acceso || n.fermate != 1 {
+				t.Errorf("%q %v, acceso %v, fermate %d", e, err, n.acceso, n.fermate)
 			}
 		})
 	}
 }
 
-// È morto solo l'aiutante e la versione di prima sta già lavorando: niente toccato, nemmeno il segno. Un serve ancora vivo che
-// non risponde, o un altro programma sulla porta, invece non bastano: la ripresa si fa.
+// È morto solo l'aiutante e la versione di prima sta già lavorando: niente toccato, nemmeno il segno, anche se il suo binario non si
+// riesce a confrontare. Un serve ancora vivo che non risponde, o un altro programma sulla porta con il servizio spento, invece non
+// bastano: la ripresa si fa.
 func TestRitornoConLaVersioneDiPrimaAlLavoro(t *testing.T) {
 	for _, q := range quadriRitorno() {
 		if !q.suPrima {
 			continue
 		}
-		t.Run(q.nome+"/risponde", func(t *testing.T) {
-			n := rimesso(t, q)
-			n.acceso = true
-			prima := n.foto()
-			e, err := n.riprendi()
-			if err == nil || e != "" || !strings.Contains(err.Error(), "sta già rispondendo") || n.fermate+n.avvii != 0 || !n.acceso {
-				t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
-			}
-			n.comePrima(prima)
-			if _, err := os.Lstat(filepath.Join(n.a.cartellaStato, NomeRipresa)); !errors.Is(err, os.ErrNotExist) {
-				t.Errorf("segno del tentativo: %v", err)
-			}
-		})
+		for _, binario := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/risponde, binario riconosciuto=%v", q.nome, binario), func(t *testing.T) {
+				n := rimesso(t, q)
+				n.acceso, n.altroB = true, !binario
+				prima := n.foto()
+				e, err := n.riprendi()
+				if err == nil || e != "" || !strings.Contains(err.Error(), "è attivo e risponde") || n.fermate+n.avvii != 0 || !n.acceso {
+					t.Errorf("%q %v, fermate %d, avvii %d", e, err, n.fermate, n.avvii)
+				}
+				n.comePrima(prima)
+				if _, err := os.Lstat(filepath.Join(n.a.cartellaStato, NomeRipresa)); !errors.Is(err, os.ErrNotExist) {
+					t.Errorf("segno del tentativo: %v", err)
+				}
+			})
+		}
 		t.Run(q.nome+"/attivo ma non risponde", func(t *testing.T) {
 			n := rimesso(t, q)
 			n.acceso, n.sordo = true, true
@@ -914,14 +1040,184 @@ func TestRitornoConLaVersioneDiPrimaAlLavoro(t *testing.T) {
 			}
 			n.finito(q)
 		})
-		t.Run(q.nome+"/risponde un altro", func(t *testing.T) {
+		t.Run(q.nome+"/risponde un altro, servizio spento", func(t *testing.T) {
 			n := rimesso(t, q)
-			n.acceso, n.altroB = true, true
-			n.dopoLaFermata = func() { n.altroB = false }
+			n.altroSullaPorta = true
+			n.dopoLaFermata = func() { n.altroSullaPorta = false }
 			if e, err := n.riprendi(); err != nil || e != aggiorna.EsitoRitornato {
 				t.Fatalf("%q %v", e, err)
 			}
+			n.finito(q)
 		})
+	}
+}
+
+// rientroSpento è un torna-indietro vero con la versione di prima che si ferma prima di aprire il database (niente WAL, niente
+// accanto), poi il rientro. rotta è la rinomina del rientro che non riesce (0: nessuna), spegniA l'evento a cui manca la corrente.
+// Dà gli eventi visti; niente è l'evento 0.
+func rientroSpento(t *testing.T, rotta, spegniA int) (p *prova, eventi []string, spento bool) {
+	t.Helper()
+	r := nuovaProvaRientro(t)
+	p = r.prova
+	a := p.a
+	a.servizio = servizioFinto{p}
+	a.tempoAvvio = 1 // un giro solo
+	p.interrompi(t, giornale.OperazioneTornaIndietro, "1.3.0", "1.0.0", p.id, 2)
+	attivo := true
+	evento := func(nome string) {
+		if !attivo {
+			return
+		}
+		if eventi = append(eventi, nome); len(eventi) == spegniA {
+			attivo = false
+			panic(blackout{})
+		}
+	}
+	registra, scambia, rinomina, fsync, chown, mossi := a.registra, a.scambia, a.rinominaIn, a.fsyncCartella, a.chown, 0
+	a.registra = func(f string, s aggiorna.Scambio) error {
+		evento("prima di " + s.Esito)
+		err := registra(f, s)
+		evento(s.Esito + " scritto")
+		return err
+	}
+	a.scambia = func(d, v string) error {
+		evento("prima di current " + v)
+		err := scambia(d, v)
+		evento("current " + v)
+		return err
+	}
+	a.rinominaIn = func(da int, x string, per int, y string) error {
+		if r.nelRientro && attivo {
+			if mossi++; mossi == rotta {
+				return errFinto
+			}
+		}
+		err := rinomina(da, x, per, y)
+		evento("rinomina di " + x)
+		return err
+	}
+	a.fsyncCartella = func(fd int) error { err := fsync(fd); evento("fsync di una cartella"); return err }
+	a.chown = func(fd int, u Utente) error { evento("cartella creata"); return chown(fd, u) }
+	a.servizio = servizioConEventi{a.servizio, evento}
+	defer func() {
+		if x := recover(); x != nil {
+			if _, spento = x.(blackout); !spento {
+				panic(x)
+			}
+		}
+	}()
+	_, _ = a.esegui(context.Background())
+	attivo = false
+	return p, eventi, false
+}
+
+type servizioConEventi struct {
+	Servizio
+	evento func(string)
+}
+
+func (s servizioConEventi) Ferma(ctx context.Context) error {
+	err := s.Servizio.Ferma(ctx)
+	s.evento("servizio fermato")
+	return err
+}
+
+func (s servizioConEventi) Avvia(ctx context.Context) error {
+	err := s.Servizio.Avvia(ctx)
+	s.evento("servizio avviato")
+	return err
+}
+
+// Torna-indietro con la versione di prima mai partita, e rientro appena annunciato: sul disco sono la stessa cosa, e tutti e due
+// restano fermi con lo stesso motivo.
+func TestRitornoORientro(t *testing.T) {
+	_, eventi, _ := rientroSpento(t, 0, 0)
+	annunci := 0
+	var foto2 []fotoNegozio
+	var stati []aggiorna.Scambio
+	var motivi []string
+	for i, e := range eventi {
+		if e == "dati-in-movimento scritto" {
+			annunci++
+		}
+		if e != "current 1.0.0" && (e != "dati-in-movimento scritto" || annunci != 2) {
+			continue
+		}
+		p, _, _ := rientroSpento(t, 0, i+1)
+		n := nuovoNegozio(t, p, true)
+		n.a.accensione = func() (string, error) { return "accensione-2", nil }
+		prima := n.foto()
+		foto2, stati = append(foto2, prima), append(stati, n.ultimo(t))
+		esito, err := n.chiedi(t, ripresaDi(p.id))
+		if err == nil || esito != "" || n.fermate+n.avvii != 0 {
+			t.Fatalf("%s: %q %v", e, esito, err)
+		}
+		n.comePrima(prima)
+		motivi = append(motivi, err.Error())
+	}
+	if len(foto2) != 2 {
+		t.Fatalf("trovati %d momenti: %v", len(foto2), eventi)
+	}
+	for i := range stati {
+		stati[i].Messaggio = ""
+		if _, err := os.Lstat(filepath.Join(stati[i].DatiNuovi, CartellaPrimaProvata)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("prima-provata: %v", err)
+		}
+		stati[i].DatiNuovi = filepath.Base(stati[i].DatiNuovi)
+	}
+	if !uguali(foto2[0].dati, foto2[1].dati) || !uguali(foto2[0].radice, foto2[1].radice) || stati[0] != stati[1] {
+		t.Errorf("non sono lo stesso disco: %+v %+v", stati[0], stati[1])
+	}
+	if motivi[0] != motivi[1] || !strings.Contains(motivi[0], "può essere un rientro") {
+		t.Errorf("motivi:\n%s\n%s", motivi[0], motivi[1])
+	}
+}
+
+// Ogni altro momento del rientro, anche con una rinomina che non riesce e quelle fatte che si disfano: da quando è annunciato nessuno
+// somiglia a un ritorno da finire. Prima dell'annuncio è ancora un ritorno in corso, e si finisce.
+func TestRientroMomentoPerMomento(t *testing.T) {
+	for rotta := range 6 { // il rientro qui ha cinque rinomine
+		annunciati, provati := 0, 0
+		for k := 1; ; k++ {
+			p, eventi, spento := rientroSpento(t, rotta, k)
+			if !spento {
+				break
+			}
+			i := slices.Index(eventi, "ritorno-in-corso scritto")
+			if i < 0 { // la parte del ritorno: TestRitornoRipresoDaiGiriVeri
+				continue
+			}
+			provati++
+			annunciato := slices.Contains(eventi[i:], "dati-in-movimento scritto")
+			n := nuovoNegozio(t, p, true)
+			n.a.accensione = func() (string, error) { return "accensione-2", nil }
+			u, c, prima := n.ultimo(t), n.corrente(t), n.foto()
+			_, errP := os.Lstat(filepath.Join(u.DatiNuovi, CartellaPrimaProvata))
+			esito, err := n.chiedi(t, ripresaDi(p.id))
+			come := "ferma"
+			switch {
+			case !annunciato:
+				come = "finisce il ritorno"
+				if err != nil || esito != aggiorna.EsitoRitornato {
+					t.Errorf("rinomina rotta %d, %v: %q %v", rotta, eventi[i:], esito, err)
+				}
+			case u.Esito == aggiorna.EsitoRientrato:
+				come = "già finito, si riavvia"
+				if err != nil || esito != "" || n.fermate != 0 {
+					t.Errorf("rinomina rotta %d, %v: %q %v", rotta, eventi[i:], esito, err)
+				}
+			default:
+				annunciati++
+				if err == nil || esito != "" || n.fermate+n.avvii != 0 {
+					t.Errorf("rinomina rotta %d, %v: %q %v", rotta, eventi[i:], esito, err)
+				}
+				n.comePrima(prima)
+			}
+			t.Logf("rotta %d | %s | %s | current %s | prima-provata %v | %s", rotta, eventi[k-1], u.Esito, c, errP == nil, come)
+		}
+		if annunciati < 5 || provati == annunciati {
+			t.Errorf("rinomina rotta %d: %d momenti, %d dopo l'annuncio", rotta, provati, annunciati)
+		}
 	}
 }
 

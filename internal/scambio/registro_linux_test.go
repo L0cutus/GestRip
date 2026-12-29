@@ -110,7 +110,7 @@ func comandoInAttesa(t *testing.T, torna bool) *inAttesa {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), operazione, da, a, p.id, []string{"backup", "avvio"})
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), operazione, da, a, p.id, passiVeri(operazione))
 	if err == nil {
 		err = op.Passo(2)
 	}

@@ -63,7 +63,7 @@ func TestFiglioUcciso(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, err := giornale.IniziaConId(lg, clock.NuovoFinto(oraDiProva(t)), giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", idInterrotta, []string{"backup", "avvio"})
+	op, err := giornale.IniziaConId(lg, clock.NuovoFinto(oraDiProva(t)), giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", idInterrotta, passiVeri(giornale.OperazioneAggiornamento))
 	if err != nil {
 		t.Fatal(err)
 	}

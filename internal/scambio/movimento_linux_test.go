@@ -544,7 +544,8 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 				_, errCopia := os.Lstat(filepath.Join(m.p.a.cartellaDati, CartellaCopie, copia, NomeDatabase))
 				// movimenti a 2 e lo stato già scritto: il rientro è cominciato.
 				rimesso := suo && !finale && rinominato && errors.Is(errCopia, os.ErrNotExist) &&
-					(m.movimenti < 2 || u.Esito == aggiorna.EsitoRitornoInCorso)
+					(m.movimenti < 2 || u.Esito == aggiorna.EsitoRitornoInCorso) &&
+					(!g.torna || u.Esito == aggiorna.EsitoRitornoInCorso || m.p.corrente(t) != "1.0.0") // lì può essere un rientro
 				primaDati := foto(t, m.p.a.cartellaDati)
 				primaStato, _ := os.ReadFile(m.p.a.fileStato) // può non esserci ancora
 				// Alla nuova accensione il comando non c'è più.

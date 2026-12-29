@@ -69,7 +69,7 @@ func (g *giornaleDi) inCorso(id string) {
 		g.t.Fatal(err)
 	}
 	g.t.Cleanup(func() { _, _ = la.Rilascia(), l.Rilascia() })
-	op, err := giornale.IniziaConId(l, clock.NuovoFinto(g.ora), giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", id, []string{"backup", "avvio"})
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(g.ora), giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", id, passiVeri(giornale.OperazioneAggiornamento))
 	if err == nil {
 		err = op.Passo(2)
 	}
@@ -327,7 +327,7 @@ func TestFiglioUccisoMovimento(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), giornale.OperazioneTornaIndietro, "1.3.0", "1.0.0", m.p.id, []string{"backup", "avvio"})
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraDiProva(t)), giornale.OperazioneTornaIndietro, "1.3.0", "1.0.0", m.p.id, passiVeri(giornale.OperazioneTornaIndietro))
 	if err == nil {
 		err = op.Passo(2)
 	}
@@ -340,8 +340,9 @@ func TestFiglioUccisoMovimento(t *testing.T) {
 
 func TestMovimentoUcciso(t *testing.T) {
 	// ferma, prima dello stato, stato, ferma, tre rinomine, current.
-	// Dalla terza rinomina il database di prima è al suo posto: la ripresa finisce il ritorno (slice 276).
-	for n, riparte := range []bool{true, true, true, true, false, false, true, true} {
+	// Dopo la terza rinomina il database di prima è al suo posto: la ripresa finisce il ritorno (slice 276). Con current già cambiato
+	// può essere un rientro: fermo.
+	for n, riparte := range []bool{true, true, true, true, false, false, true, false} {
 		t.Run(fmt.Sprint(n+1), func(t *testing.T) {
 			tmp := t.TempDir()
 			cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestFiglioUccisoMovimento$", "-test.v")

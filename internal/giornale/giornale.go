@@ -46,6 +46,13 @@ const (
 	OperazioneTornaIndietro = "torna-indietro"
 )
 
+// I passi in cui l'aiutante lavora, l'ultimo delle due operazioni: serve parte con il giornale «in corso» solo lì, e la ripresa
+// di un ritorno li pretende (slice 276).
+const (
+	PassoAvvio   = "avvio e controllo"
+	PassoRitorno = "ritorno e controllo"
+)
+
 const (
 	// NomeGiornale è il file del giornale nella cartella dei dati.
 	NomeGiornale = "giornale.json"
