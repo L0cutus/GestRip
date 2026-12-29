@@ -114,22 +114,26 @@ func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
 }
 
 // riprendiAllAvvio fa quello che si può per un giornale «interrotta». Non dà errori: quello che non va è una riga negli
-// avvisi, e poi decide controllaGiornale come sempre.
-func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) {
+// avvisi, e poi decide controllaGiornale come sempre. daRifare: fra poco può riuscire (il giornale o i download tenuti da un altro
+// comando, una scrittura non riuscita). Allora serve esce e systemd riprova, invece di restare con la pagina di blocco (277).
+func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) (daRifare bool) {
 	if l == nil {
-		return
+		return false
 	}
 	// Lo stesso percorso ripulito di luoghiDellaMacchina e di db.Apri: con «link/..» il sistema guarderebbe un altro file.
 	db, err := filepath.Abs(db)
 	if err != nil {
-		return
+		return false
 	}
 	dati := filepath.Dir(db)
 	let := giornale.Leggi(dati)
+	if let.Stato == giornale.InCorso {
+		return true // se il comando finisce o muore adesso, qui non si è chiesto niente
+	}
 	r := let.Reg
 	if let.Stato != giornale.Interrotta || !aggiorna.IdValido(r.Id) || r.Da == r.A ||
 		(r.Operazione != operazioneAggiornamento && r.Operazione != operazioneTornaIndietro) {
-		return
+		return false
 	}
 	dillo := func(formato string, a ...any) {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: operazione interrotta: "+formato+"\n", a...)
@@ -137,56 +141,58 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 	c, err := aggiorna.Corrente(l.radice)
 	if err != nil {
 		dillo("versione corrente illeggibile: %v", err)
-		return
+		return false
 	}
 	if c.String() != programma {
-		return
+		return false
 	}
 	s, presente, err := aggiorna.LeggiStato(fileStato)
 	if err != nil {
 		dillo("stato dell'aiutante illeggibile: %v", err)
-		return
+		return false
 	}
 	suo := presente && s.UltimoScambio.Id == r.Id
 	if suo {
 		if ch, ok := chiusuraPer(r, s.UltimoScambio.Esito); ok {
 			if !esitoCoerente(r, s.UltimoScambio) {
 				dillo("l'esito «%s» nello stato non corrisponde all'operazione del giornale: non la chiudo", s.UltimoScambio.Esito)
-				return
+				return false
 			}
 			if ch.current != programma {
 				dillo("l'esito è «%s» ma la versione corrente è %s: non la chiudo", s.UltimoScambio.Esito, programma)
-				return
+				return false
 			}
 			// Un database che manca non è un'operazione finita: db.Apri ne creerebbe uno vuoto.
 			if fi, err := os.Lstat(db); err != nil || !fi.Mode().IsRegular() {
 				dillo("il database non è al suo posto: non la chiudo")
-				return
+				return false
 			}
 			ch.testo = fraseDiChiusura(r, s.UltimoScambio, ch)
 			if err := chiudiInterrotta(dati, fileStato, r, s.UltimoScambio, ch, avvisi, o); err != nil {
 				dillo("non riesco a chiuderla: %v", err)
-				return
+				return true
 			}
 			dillo("chiusa (%s). %s", cosaEra(r), ch.testo)
-			return
+			return false
 		}
 	}
 	ritorno := suo && ritornoDaFinire(r, s.UltimoScambio.Esito, programma)
 	fallitoPulito := suo && s.UltimoScambio.Esito == aggiorna.EsitoFallito && s.UltimoScambio.DatiNuovi == ""
 	if !ritorno && (r.Da != programma || (suo && !fallitoPulito)) {
-		return
+		return false
 	}
 	chiesto, err := chiediRipresa(l, r.Id)
 	switch {
 	case err != nil:
 		dillo("non riesco a chiedere il controllo all'aiutante: %v", err)
+		return true
 	case chiesto && ritorno:
 		dillo("ho chiesto all'aiutante di controllare com'è rimasto il disco e, se può, di finire il ritorno; se ci riesce GestRip " +
 			"riparte da solo fra poco")
 	case chiesto:
 		dillo("ho chiesto all'aiutante di controllare che i dati non siano stati toccati; se è così GestRip riparte da solo fra poco")
 	}
+	return false
 }
 
 // ritornoDaFinire: il database può essere già stato spostato (slice 276), o non ancora («dati-in-movimento» di un

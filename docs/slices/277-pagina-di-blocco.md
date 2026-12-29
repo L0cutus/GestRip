@@ -1,0 +1,40 @@
+# 277 — Pagina di blocco nel browser quando GestRip è fermo
+
+- **Via:** coordinatore, 29/12/2026. **Decisioni:** D-274, D-276, D-277 (frasi, C-137), C-134. **Rischio:** medio.
+- **Modello:** Opus. **Revisione:** DA SCRIVERE.
+
+## Cosa cambia
+- **Con il giornale «interrotta», «fallita senza ritorno» o illeggibile** `serve` scrive il messaggio nel registro come prima e, invece di uscire, tiene aperte le due facce con
+  una pagina che dice che cosa è successo e che cosa fare (`cmd/gestrip/pagina_blocco.go`, `internal/web/blocco.go`).
+- **503 a tutto**, con ogni metodo, senza cache; `/healthz` dice «unavailable». Niente database, lucchetti o scritture; il gestore non legge il corpo delle richieste.
+- **Se ne va da sola:** ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima della ripresa. Se cambiano esce con errore e systemd riavvia
+  dopo 30 secondi. Uno stop esce con 0.
+- **Esce come prima, senza aprire porte:** «in corso», versione fuori posto, demo, configurazione illeggibile, indirizzi o porte non ammessi, ripresa da ritentare.
+- **Ripresa da ritentare** (`daRifare`, non era nel perimetro): se la chiusura del giornale o la richiesta all'aiutante non riescono (lucchetti tenuti da un altro comando, disco
+  pieno), nessuno dei due file cambia e la pagina resterebbe per sempre. Prima ci riprovava systemd ogni 30 secondi, e continua a farlo.
+- **Clienti:** la frase nuova vale anche per una copia ripristinata e isolata.
+- **Controllo e apertura delle facce** sono funzioni sole, usate da `serve` e dalla pagina (`controllaFacce`, `apriFacce`, `accendiFacce`).
+
+## Chi guardava se GestRip è spento
+- **Comandi di console, `aggiorna`, `torna-indietro`, `giornale risolvi`, `restore`, `import`:** guardano lucchetti e giornale, mai il servizio. Non cambia niente.
+- **Aiutante:** vuole `/healthz` 200 «ok». La ripresa della 276 vede il 503, ferma la pagina e va avanti; in quella della 269 l'avvio finale non fa niente e la pagina esce perché
+  è cambiato `stato.json`.
+- **Soglia dei riavvii:** con il comando vivo il giornale è «in corso» e la pagina non c'è. Se il comando muore, la versione nuova mostra la pagina invece di uscire: l'aiutante
+  torna indietro dopo 15 minuti e non dopo 3 riavvii (già accettato).
+- **`posa.sh` e la procedura di ripristino:** «active» non dice più che GestRip lavora. La procedura in `deploy/README.md` ora chiede anche `/healthz`; `posa.sh` non è cambiato.
+
+## Limiti
+- **La mattina dopo un aggiornamento fallito** l'aiutante lascia il servizio spento: si vede ancora «impossibile connettersi» fino alla 278.
+- Chi rimette a posto `current` o il database senza toccare i due file deve riavviare il servizio: prima bastava aspettare 30 secondi.
+- Fra l'uscita della pagina e il riavvio, circa 30 secondi, il browser non si collega.
+- Il messaggio nel registro dice ancora «un paio di minuti» e «il tecnico»: la pagina e il manuale dicono 20 minuti.
+
+## Prove
+- Parole della pagina confrontate per intero; ogni metodo e molti percorsi sulle due facce; CSP uguale all'impronta dello stile; un testo ostile nel giornale resta testo.
+- Per i tre stati, con e senza database: cartella dei dati uguale per nomi, permessi, date e byte; lucchetti liberi con la pagina accesa.
+- Ogni cambio dei due file fa uscire, riscriverli uguali no; un cambio durante la ripresa o durante l'apertura si vede subito.
+- Risoluzione a mano e ripresa della 269 con la pagina accesa, `serve` intero e aiutante finto. Quella della 276 con un servizio attivo che non risponde c'era già.
+- Una faccia che non si apre, che ascolta altrove o che cade: l'altra si chiude.
+- Pagina guardata a 390 e 1366 pixel, chiara e scura.
+- **systemd vero** (`TestRipresaConSystemdVero`, solo in CI): la pagina esce da sola dopo la ripresa della 269; dopo un rifiuto resta su senza riavvii; risolto a mano, riparte. DA SCRIVERE.
+- `-race`, mutazioni, `scripts/check`, CI e banco: DA SCRIVERE.

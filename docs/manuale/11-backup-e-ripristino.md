@@ -401,7 +401,8 @@ parte (o potrebbe essere solo una prova):
 
 - niente email né Telegram, niente promemoria automatici, niente backup né copia fuori sede, nemmeno dai comandi
   della console;
-- chi apre il link di una busta o di una garanzia vede «GestRip è in manutenzione. Riprova più tardi.»;
+- chi apre il link di una busta o di una garanzia vede «Questa pagina è momentaneamente in
+  manutenzione. Riprova più tardi o contatta il negozio.»;
 - il personale può entrare e guardare; in cima a ogni pagina c'è un riquadro giallo «⚠ Questa è una copia
   isolata». Il titolare ha il link «Conferma che questa è ora la macchina vera»; gli altri leggono «Se questa
   deve diventare la macchina vera, chiama il titolare.»;

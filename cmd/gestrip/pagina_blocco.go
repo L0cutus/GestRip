@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unicode/utf8"
+
+	"github.com/L0cutus/gestrip/internal/apparecchio"
+	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
+	"github.com/L0cutus/gestrip/internal/web"
+)
+
+// La pagina di blocco (slice 277, D-274): con il giornale fermo serve, invece di uscire, tiene aperte le due facce con una pagina
+// che dice che cosa è successo. Non apre il database, non prende lucchetti e non scrive niente. Non passa mai da qui al programma
+// vero: quando il giornale o lo stato dell'aiutante cambiano esce con un errore, systemd lo riavvia e decide da capo.
+
+// ogniQuantoIlBlocco è l'attesa fra due sguardi al giornale e allo stato.
+const ogniQuantoIlBlocco = 5 * time.Second
+
+// errFermoCambiato è l'uscita per un cambio: un errore, perché systemd riavvia solo quelli (Restart=on-failure).
+var errFermoCambiato = errors.New("il giornale delle operazioni o lo stato dell'aiutante è cambiato: chiudo la pagina di blocco e " +
+	"ricomincio dall'avvio")
+
+// vuoleLaPagina: non «in corso», dove serve deve uscire perché l'aiutante conta le uscite di una versione che non parte.
+func vuoleLaPagina(s giornale.Stato) bool {
+	return s == giornale.Interrotta || s == giornale.FallitaSenzaRitorno || s == giornale.Illeggibile
+}
+
+// ilFermo è com'erano i due file a cui guarda la pagina di blocco.
+type ilFermo struct{ giornale, stato string }
+
+// guardaIlFermo legge i byte e basta. Non giornale.Leggi: quello prova i lucchetti, e un comando del tecnico nello stesso istante
+// li troverebbe occupati.
+func guardaIlFermo(db, fileStato string) ilFermo {
+	return ilFermo{comeSta(filepath.Join(filepath.Dir(db), giornale.NomeGiornale)), comeSta(fileStato)}
+}
+
+// comeSta dà il contenuto di un file. Anche «non c'è», «non si legge» e «non è un file» sono valori: conta solo se cambiano.
+func comeSta(file string) string {
+	fi, err := os.Lstat(file)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "assente"
+	case err != nil:
+		return "errore: " + err.Error()
+	case !fi.Mode().IsRegular():
+		return "non è un file: " + fi.Mode().String()
+	}
+	// O_NONBLOCK: se nel frattempo è diventato una pipe non si resta appesi.
+	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "errore: " + err.Error()
+	}
+	defer func() { _ = f.Close() }() // solo lettura
+	b, err := io.ReadAll(io.LimitReader(f, 1<<20+1))
+	if err != nil {
+		return "errore: " + err.Error()
+	}
+	return "letto: " + string(b)
+}
+
+// mostraIlBlocco tiene aperta la pagina di blocco. fermo è l'errore con cui serve sarebbe uscito, e con cui esce se la pagina non si
+// può mostrare. cambiato si guarda anche subito: fra la partenza e l'apertura può essere già successo.
+func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Configurazione, avvisi io.Writer, let giornale.Lettura,
+	fermo error, cambiato func() bool) error {
+	senzaPagina := func(err error) error {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: la pagina di blocco non si può mostrare: %v\n", err)
+		return fermo
+	}
+	if err := controllaFacce(o, conf, avvisi); err != nil {
+		return senzaPagina(err)
+	}
+	interna, pubblica, err := web.PagineDiBlocco(bloccoPer(let, o.DB))
+	if err != nil {
+		return senzaPagina(err)
+	}
+	// Prima di aprire: chi legge il registro trova il motivo anche se la pagina resta su per giorni.
+	_, _ = fmt.Fprintf(avvisi, "gestrip: %v\n", fermo)
+	li, lp, err := apriFacce(o)
+	if err != nil {
+		return senzaPagina(err)
+	}
+	accese := accendiFacce(li, lp, interna, pubblica)
+	_, _ = fmt.Fprintf(avvisi, "gestrip: GestRip resta fermo, mostro la pagina di blocco: interna %s, pubblica %s\n", li.Addr(), lp.Addr())
+	if o.conBlocco != nil {
+		o.conBlocco(li.Addr(), lp.Addr())
+	}
+
+	aspetta := o.aspettaBlocco
+	if aspetta == nil {
+		aspetta = func(ctx context.Context) bool { return aspettaPer(ctx, ogniQuantoIlBlocco) }
+	}
+	ctxGiro, fermaGiro := context.WithCancel(ctx)
+	var giro sync.WaitGroup
+	defer giro.Wait()
+	defer fermaGiro()
+	cambio := make(chan struct{})
+	giro.Go(func() {
+		for !cambiato() {
+			if !aspetta(ctxGiro) {
+				return
+			}
+		}
+		close(cambio)
+	})
+	select {
+	case <-ctx.Done():
+		return accese.spegni()
+	case err := <-accese.cadute:
+		accese.chiudi()
+		return senzaPagina(err)
+	case <-cambio:
+		err := accese.spegni()
+		if ctx.Err() != nil {
+			return err // fermato nello stesso momento: è uno stop
+		}
+		return errFermoCambiato // si esce comunque, anche se una richiesta non è finita
+	}
+}
+
+// bloccoPer è quello che la pagina dice di un giornale fermo.
+func bloccoPer(let giornale.Lettura, db string) web.Blocco {
+	b := web.Blocco{Comando: visibile(comandoStato(db)), Dettagli: dettagliDelBlocco(let.Reg)}
+	switch let.Stato {
+	case giornale.Interrotta:
+		b.Motivo = web.BloccoInterrotto
+	case giornale.FallitaSenzaRitorno:
+		b.Motivo = web.BloccoNonRiuscito
+	}
+	return b
+}
+
+// dettagliDelBlocco è la riga per chi interviene: «aggiornamento dalla 1.4.0 alla 1.5.0, iniziato il 12 marzo alle 23:00, fermo
+// durante «avvio e controllo»». Quello che manca si omette. Il giornale lo scrive l'utente del servizio: ogni pezzo è reso
+// visibile e accorciato.
+func dettagliDelBlocco(r *giornale.Registrazione) string {
+	if r == nil {
+		return ""
+	}
+	s := corto(r.Operazione)
+	if r.Da != "" {
+		s += " dalla " + corto(r.Da)
+	}
+	if r.A != "" {
+		s += " alla " + corto(r.A)
+	}
+	if r.Iniziata != nil {
+		t := clock.Locale(*r.Iniziata)
+		s += fmt.Sprintf(", iniziato il %d %s alle %s", t.Day(), mesiDelBlocco[t.Month()-1], t.Format("15:04"))
+	}
+	if r.Passo >= 1 && r.Passo <= len(r.Passi) {
+		s += ", fermo durante «" + corto(r.Passi[r.Passo-1]) + "»"
+	}
+	return s
+}
+
+var mesiDelBlocco = strings.Fields("gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre")
+
+// corto è visibile su al più 80 caratteri.
+func corto(s string) string {
+	if utf8.RuneCountInString(s) > 80 {
+		s = string([]rune(s)[:80]) + "…"
+	}
+	return visibile(s)
+}

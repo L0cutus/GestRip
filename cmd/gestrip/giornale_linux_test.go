@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,8 @@ import (
 )
 
 // Voce OPS-22, in parte (senza segno «inventario:», vedi giornale_test.go).
-// Il processo vero: gestrip serve con un giornale interrotto esce con 1 e il messaggio per il titolare su stderr;
+// Il processo vero: gestrip serve con un giornale interrotto scrive il messaggio per il titolare su stderr, apre la
+// pagina di blocco (slice 277) e con SIGTERM esce con 0; con una faccia che non si apre esce con 1, come prima della pagina.
 // gestrip giornale stato dice lo stato ed esce con 0; risolvi con la parola sbagliata esce con 1 e lo dice.
 func TestGiornaleProcessoVero(t *testing.T) {
 	dati := t.TempDir()
@@ -37,12 +39,42 @@ func TestGiornaleProcessoVero(t *testing.T) {
 		t.Fatal(err)
 		return "", -1
 	}
-	e, codice := esegui("serve", "-senza-volume-cifrato", "-db", db, "-interna", "127.0.0.1:0", "-pubblica", "127.0.0.1:0")
-	if codice != 1 || !strings.Contains(e, "GestRip non parte") || !strings.Contains(e, "gestrip giornale stato -db "+db) {
-		t.Errorf("serve con il giornale interrotto: uscita %d, stderr:\n%s", codice, e)
+	occupata, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = occupata.Close() }()
+	e, codice := esegui("serve", "-senza-volume-cifrato", "-db", db, "-interna", "127.0.0.1:0", "-pubblica", occupata.Addr().String(),
+		"-config", filepath.Join(dati, "manca.conf"))
+	if codice != 1 || !strings.Contains(e, "GestRip non parte") || !strings.Contains(e, "gestrip giornale stato -db "+db) ||
+		!strings.Contains(e, "la pagina di blocco non si può mostrare") {
+		t.Errorf("serve con il giornale interrotto e una porta occupata: uscita %d, stderr:\n%s", codice, e)
+	}
+	cmd, righe := figlio(t, nil, "serve", "-senza-volume-cifrato", "-db", db, "-interna", "127.0.0.1:0", "-pubblica", "127.0.0.1:0",
+		"-config", filepath.Join(dati, "manca.conf"))
+	var stderr strings.Builder
+	scadenza := time.After(tempoUscitaGiornale)
+	for aperta := false; !aperta; {
+		select {
+		case r, ok := <-righe:
+			if !ok {
+				t.Fatalf("serve è uscito senza mostrare la pagina:\n%s", stderr.String())
+			}
+			stderr.WriteString(r + "\n")
+			aperta = strings.Contains(r, "mostro la pagina di blocco")
+		case <-scadenza:
+			t.Fatalf("la pagina di blocco non si apre:\n%s", stderr.String())
+		}
+	}
+	must(t, cmd.Process.Signal(syscall.SIGTERM))
+	err = aspettaFine(cmd, righe, &stderr, tempoDelloStop)
+	e = stderr.String()
+	if prima, _, _ := strings.Cut(e, "mostro la pagina di blocco"); err != nil || !strings.Contains(prima, "GestRip non parte") ||
+		!strings.Contains(prima, "gestrip giornale stato -db "+db) {
+		t.Errorf("pagina di blocco: %v, stderr:\n%s", err, e)
 	}
 	if strings.Contains(e, "in ascolto") {
-		t.Error("serve ha aperto le facce")
+		t.Error("serve ha aperto le facce vere")
 	}
 	if _, codice := esegui("giornale", "stato", "-db", db); codice != 0 {
 		t.Errorf("giornale stato: uscita %d", codice)

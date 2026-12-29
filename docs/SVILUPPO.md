@@ -1958,6 +1958,12 @@ Via del coordinatore del 17/11, tutto approvato:
   della 269 non ferma il servizio: può trovarlo acceso, se è morto solo il comando. Restano al tecnico le rinomine a metà, il rientro e un torna-indietro
   «dati-in-movimento» con `current` già sulla versione di prima: sul disco è uguale a un rientro appena annunciato. Le frasi stanno in
   `cmd/gestrip/frasi_ripresa.go`.
+- **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
+  blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
+  `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima
+  della ripresa: se cambiano esce con errore e systemd riavvia dopo 30 secondi. Mai `giornale.Leggi` in quel giro: prova i lucchetti. Con «in corso», la versione fuori
+  posto, la demo, la configurazione illeggibile o una ripresa da ritentare (`daRifare`) esce come prima. Chi rimette a posto qualcosa senza cambiare quei
+  due file (`current`, il database) riavvia il servizio a mano. Parole approvate: C-137, D-277.
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
   niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono
@@ -3808,8 +3814,8 @@ scelto in questa installazione.
   delle pagine dei provider non trovano il canale); **nessuna chiavetta** anche con `backup_chiavetta` nel file
   dell'apparecchio («Esegui adesso» dà «non configurato»; il banner tace come con `-senza-lavori-automatici`); niente
   sezione della copia remota (`Dipendenze.CopiaRemota` nil); pianificatore, backup notturno e avvisi dei backup non
-  partono; la faccia pubblica è `web.PubblicaInManutenzione`: `/healthz` com'è, ogni altra richiesta un 503 «GestRip è
-  in manutenzione. Riprova più tardi.» in testo semplice, `no-store`, `Retry-After: 3600`, prima di ogni filtro (le
+  partono; la faccia pubblica è `web.PubblicaInManutenzione`: `/healthz` com'è, ogni altra richiesta un 503 «Questa pagina è
+  momentaneamente in manutenzione. Riprova più tardi o contatta il negozio.» (parole della C-137) in testo semplice, `no-store`, `Retry-After: 3600`, prima di ogni filtro (le
   pagine dei clienti non si registrano). La faccia interna funziona: si entra e si guarda. Conservazione dell'audit,
   pulizia dei media, miniature e sidecar restano (locali).
 - **Chiave incollata, resti, permessi (revisione della 130):** con lo standard input su un terminale l'eco si toglie

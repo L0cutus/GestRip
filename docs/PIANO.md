@@ -95,7 +95,8 @@ le regole si provano senza browser.
   binario). Il prototipo del tema H produce un ELF **statico** di 16 MB.
 - Template, CSS, JS (htmx, jsQR), font dei PDF, icone e migrazioni sono incorporati con
   `embed`. Sul disco non serve nient'altro.
-- Il binario si compila anche per Windows e macOS, ma solo per lo sviluppo (v2).
+- Il binario è per Linux. Si compila anche per macOS, solo per lo sviluppo. **Per Windows oggi non si compila**: `cmd/gestrip` cade su
+  `internal/pacchetto` (`syscall.O_NOFOLLOW`), come dice già la ricevuta della slice 222 (riprovato il 29/12/2026).
 
 ### 1.4 Database e migrazioni
 
@@ -573,6 +574,9 @@ segue le dipendenze.
     OPS-22 è chiusa (211c); OPS-20 e OPS-21 aspettavano la 217 e si rivedono con il coordinatore; OPS-23 resta parziale fino alla
     chiave di firma vera (copertura, slice 218a, D-232). Restano le voci 55, 56 e 66 di `domande-aperte.md`.
 - **T5.4 Installer:**
+  - **29/12/2026, D-278:** per i negozi che vogliono usare il PC che hanno già si prova prima una macchina virtuale Linux; un
+    programma Windows nativo solo se risulta troppo complicata. Prova dopo il passaggio al Go nel primo negozio; la T5.4 resta in
+    pausa.
   - la guida d'installazione è a prova di principiante, con le schermate di ogni passaggio generate
     in automatico dall'installer (come il video demo), così non invecchiano; va provata da qualcuno
     che non ha mai installato niente;

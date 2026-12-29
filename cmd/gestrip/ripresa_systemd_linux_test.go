@@ -147,7 +147,8 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	interrompi(strings.Repeat("a", 32))
 	partenza := time.Now()
 	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service") // Type=exec: l'uscita di serve arriva dopo
-	aspetta("il giornale è ancora fermo", time.Minute, func() bool {
+	// Con la pagina di blocco accesa l'avvio dell'aiutante non fa niente: la pagina esce da sola e systemd riavvia dopo 30 s (277).
+	aspetta("il giornale è ancora fermo", 2*time.Minute, func() bool {
 		return giornale.Leggi(scambio.CartellaDati).Stato == giornale.FallitaConRitorno
 	})
 	aspetta("/healthz non risponde", time.Minute, func() bool {
@@ -170,9 +171,21 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	})
 	segno, err := os.Stat(scambio.FileRipresa)
 	must(t, err)
-	prima, giro := mostra(t, "gestrip.service", "NRestarts"), mostra(t, "gestrip-scambio.service", "InvocationID")
-	aspetta("serve non è stato riavviato", 90*time.Second, func() bool { return mostra(t, "gestrip.service", "NRestarts") != prima })
-	time.Sleep(3 * time.Second) // serve ha avuto il tempo di chiedere e la unit path di scattare
+	giro := mostra(t, "gestrip-scambio.service", "InvocationID")
+	bloccata := func() bool { // la pagina di blocco (slice 277)
+		b, err := exec.Command("curl", "-s", "--max-time", "2", "-w", "%{http_code}", "http://"+scambio.IndirizzoSalute+"/").Output()
+		return err == nil && strings.Contains(string(b), "GestRip è fermo") && strings.HasSuffix(string(b), "503")
+	}
+	aspetta("la pagina di blocco non si vede", time.Minute, bloccata)
+	// Dopo il rifiuto non cambia niente: la pagina resta, senza riavvii. Un riavvio a mano la rimette e non chiede di nuovo.
+	fermata := mostra(t, "gestrip.service", "InvocationID")
+	time.Sleep(40 * time.Second) // oltre RestartSec
+	if s := mostra(t, "gestrip.service", "InvocationID"); s != fermata || !bloccata() {
+		t.Errorf("la pagina di blocco non è rimasta su: %q, poi %q", fermata, s)
+	}
+	comandoDaRoot(t, "systemctl", "restart", "gestrip.service")
+	aspetta("la pagina di blocco non torna dopo un riavvio", time.Minute, bloccata)
+	time.Sleep(3 * time.Second) // la unit path avrebbe avuto il tempo di scattare
 	if s := giornale.Leggi(scambio.CartellaDati).Stato; s != giornale.Interrotta {
 		t.Errorf("giornale %v dopo un rifiuto", s)
 	}
@@ -192,11 +205,17 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	// 3. «dati-in-movimento» (slice 274): la prova fa la parte di gestrip aggiorna (giornale in corso, lucchetti tenuti) e
 	// dell'aiutante (stato, current, fermate, avvio con gli stessi comandi). Durante lo spostamento ogni avvio da fuori si
 	// ferma da solo; appena l'esito lo permette la versione giusta parte subito, con un riavvio automatico già in coda.
-	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	// Prima si risolve a mano con la pagina di blocco ancora su (slice 277): GestRip riparte senza altri comandi.
+	must(t, os.Remove(percorso+".dopo-"+id+"-20261228T210000Z-wal"))
 	l, err := giornale.Prendi(scambio.CartellaDati)
 	must(t, err)
 	_, err = giornale.Risolvi(l, clock.Sistema{}, "prova")
-	must(t, errors.Join(err, l.Rilascia(), os.Remove(percorso+".dopo-"+id+"-20261228T210000Z-wal")))
+	must(t, errors.Join(err, l.Rilascia()))
+	aspetta("dopo la risoluzione a mano GestRip non riparte", 2*time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 	nuova := filepath.Join(scambio.Radice, "releases", "1.5.0")
 	build = exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
 		"-ldflags=-X github.com/L0cutus/gestrip/internal/versione.Versione=1.5.0", ".")

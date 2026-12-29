@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
 	"net"
 	"os"
@@ -57,19 +58,26 @@ func sistemaSintetico(t *testing.T, dir string, cifrato bool) string {
 	return radice
 }
 
-// avviaServe fa partire serve con o, e lo ferma appena è pronto.
+// errPaginaDiBlocco: serve non è partito, ma ha aperto la pagina di blocco (slice 277).
+var errPaginaDiBlocco = errors.New("serve mostra la pagina di blocco")
+
+// avviaServe fa partire serve con o, e lo ferma appena è pronto o appena mostra la pagina di blocco.
 func avviaServe(t *testing.T, o opzioniServe) error {
 	t.Helper()
 	ctx, ferma := context.WithCancel(context.Background())
 	defer ferma()
 	o.Interna, o.Pubblica = "127.0.0.1:0", "127.0.0.1:0"
 	finito := make(chan error, 1)
-	pronto := make(chan struct{})
+	pronto, blocco := make(chan struct{}), make(chan struct{})
+	o.conBlocco = func(net.Addr, net.Addr) { close(blocco) }
 	go func() { finito <- serve(ctx, o, func(net.Addr, net.Addr) { close(pronto) }) }()
 	select {
 	case <-pronto:
 		ferma()
 		return <-finito
+	case <-blocco:
+		ferma()
+		return errors.Join(errPaginaDiBlocco, <-finito)
 	case err := <-finito:
 		return err
 	}

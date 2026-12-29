@@ -1,0 +1,114 @@
+package web
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"html/template"
+	"net/http"
+)
+
+// La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274).
+// Parole approvate da Stefano (C-137, D-277), confrontate per intero nei test.
+
+// Blocco dice che cosa scrivere nella pagina. I testi che vengono dal giornale arrivano già resi visibili.
+type Blocco struct {
+	Motivo MotivoDelBlocco
+	// Dettagli è la riga per chi interviene, senza punto finale; vuota se il giornale non si legge.
+	Dettagli string
+	Comando  string
+}
+
+// MotivoDelBlocco è uno dei tre casi della pagina.
+type MotivoDelBlocco int
+
+const (
+	// BloccoNonSiSa: il giornale non si legge. È lo zero: nel dubbio si dice che non si sa.
+	BloccoNonSiSa MotivoDelBlocco = iota
+	BloccoInterrotto
+	BloccoNonRiuscito
+)
+
+// Successo è la frase su che cosa è successo.
+func (b Blocco) Successo() string {
+	switch b.Motivo {
+	case BloccoInterrotto:
+		return "Un aggiornamento, o un'altra operazione sul programma, si è interrotto a metà. Di solito succede quando manca la corrente."
+	case BloccoNonRiuscito:
+		return "L'ultimo aggiornamento non è riuscito, e GestRip non è potuto tornare da solo alla versione di prima."
+	default:
+		return "Il file in cui GestRip segna gli aggiornamenti è rovinato: non si può sapere se l'ultimo è finito bene."
+	}
+}
+
+// CheFare è la frase dopo «Che cosa fare.».
+func (b Blocco) CheFare() string {
+	if b.Motivo == BloccoInterrotto {
+		return "Se è appena mancata la corrente aspetta 20 minuti con il computer acceso: GestRip prova a ripartire da solo. " +
+			"Poi premi «Riprova». Se la pagina è ancora questa, chiama chi ti aiuta con GestRip."
+	}
+	return "Chiama chi ti aiuta con GestRip."
+}
+
+const stileDelBlocco = `:root{color-scheme:light dark;--fondo:#f7f3ea;--carta:#fff;--testo:#1c1409;--bordo:#b8960c}
+@media (prefers-color-scheme:dark){:root{--fondo:#17130c;--carta:#241e14;--testo:#f3ecdc;--bordo:#d4af37}}
+*{box-sizing:border-box}
+body{margin:0;padding:1rem;background:var(--fondo);color:var(--testo);font:1.125rem/1.55 system-ui,sans-serif}
+main{max-width:42rem;margin:1rem auto;padding:1.25rem;background:var(--carta);border:1px solid var(--bordo);border-radius:.75rem;overflow-wrap:anywhere}
+h1{margin:0 0 1rem;font-size:1.6rem;line-height:1.25}
+a{display:inline-block;padding:.6rem 1.4rem;border:2px solid var(--bordo);border-radius:.5rem;color:inherit;font-weight:600;text-decoration:none}
+a:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+small{font-size:.9rem}`
+
+var modelloDelBlocco = template.Must(template.New("blocco").Parse(`<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GestRip è fermo</title><style>` +
+	stileDelBlocco + `</style></head><body><main>
+<h1>GestRip è fermo</h1>
+<p>{{.Successo}}</p>
+<p>GestRip si è fermato apposta, per non rischiare di rovinare i dati.</p>
+<p><b>Che cosa fare.</b> {{.CheFare}}</p>
+<p><a href="/">Riprova</a></p>
+<p>Non cancellare e non spostare niente. Spegnere e riaccendere più volte non serve.</p>
+<p><small>Per chi interviene{{with .Dettagli}}: {{.}}{{end}}. Comando: {{.Comando}}</small></p>
+</main></body></html>
+`))
+
+// cspDelBlocco lascia passare solo il foglio di stile scritto dentro la pagina, riconosciuto dalla sua impronta.
+var cspDelBlocco = func() string {
+	h := sha256.Sum256([]byte(stileDelBlocco))
+	return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(h[:]) +
+		"'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+}()
+
+// PagineDiBlocco dà le due facce di GestRip fermo: 503 a tutto, con ogni metodo e su ogni percorso, senza cache. Il personale legge
+// la pagina, i clienti solo che c'è una manutenzione. /healthz non dice mai «ok»: l'aiutante dello scambio non deve scambiarle per
+// una versione che lavora. Non aprono niente e il corpo delle richieste non lo leggono.
+func PagineDiBlocco(b Blocco) (interna, pubblica http.Handler, err error) {
+	var pagina bytes.Buffer
+	if err := modelloDelBlocco.Execute(&pagina, b); err != nil {
+		return nil, nil, err
+	}
+	return bloccata(func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write(pagina.Bytes()) // il browser può essere già andato via
+	}), bloccata(rispondiInManutenzione), nil
+}
+
+func bloccata(rispondi func(http.ResponseWriter)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		k := w.Header()
+		k.Set("Cache-Control", "no-store")
+		k.Set("Content-Security-Policy", cspDelBlocco)
+		k.Set("Referrer-Policy", "no-referrer")
+		k.Set("X-Content-Type-Options", "nosniff")
+		k.Set("Connection", "close") // il corpo non letto non serve a un'altra richiesta, e la chiusura non aspetta
+		if r.URL.Path == "/healthz" {
+			k.Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("unavailable"))
+			return
+		}
+		rispondi(w)
+	})
+}

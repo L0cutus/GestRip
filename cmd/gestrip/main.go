@@ -570,6 +570,10 @@ type opzioniServe struct {
 	versione, fileStatoScambio string
 	// ripresa sostituisce nei test i percorsi della ripresa (slice 269); nil: luoghiDellaMacchina.
 	ripresa *luoghiRipresa
+	// conBlocco, se c'è, riceve gli indirizzi della pagina di blocco appena aperta; aspettaBlocco è l'attesa fra due sguardi
+	// al giornale e allo stato (nil: ogniQuantoIlBlocco sull'orologio vero). Servono ai test (slice 277).
+	conBlocco     func(interna, pubblica net.Addr)
+	aspettaBlocco func(context.Context) bool
 }
 
 // avvioDeiTest è inAvvio per il processo figlio dei test (figlio_linux_test.go); nil fuori dai test.
@@ -783,8 +787,11 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if o.Config != "" {
 		conf, errConf = apparecchio.LeggiCon(o.Config, apparecchio.Regole{Catalogo: o.catalogo, Effimere: o.effimere})
 	}
+	// Prima della ripresa e del giornale: un cambio fatto da qui in poi fa chiudere la pagina di blocco (slice 277).
+	partenza := guardaIlFermo(o.DB, fileStato)
+	daRifare := false
 	if !conf.Demo {
-		riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
+		daRifare = riprendiAllAvvio(o.DB, avvisi, programma, fileStato, ripresa, clock.Sistema{})
 	}
 	// Una lettura sola per i due controlli: non devono decidere su due giornali diversi.
 	let := giornale.Leggi(filepath.Dir(o.DB))
@@ -792,6 +799,10 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		return err
 	}
 	if err := controllaLettura(let, o.DB, avvisi, programma, fileStato); err != nil {
+		// Con la configurazione illeggibile non si sa se è la demo, che è pubblica: niente pagina.
+		if errConf == nil && !conf.Demo && !daRifare && vuoleLaPagina(let.Stato) {
+			return mostraIlBlocco(ctx, o, conf, avvisi, let, err, func() bool { return guardaIlFermo(o.DB, fileStato) != partenza })
+		}
 		return err
 	}
 	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca
@@ -823,36 +834,11 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err != nil {
 		return err
 	}
-	// Senza il volume cifrato sotto i dati non si parte, e il database in chiaro non si crea
-	// (OPS-12); -senza-volume-cifrato, solo per lo sviluppo e il banco, lo dice forte.
-	// Le facce sono in chiaro: ascoltano solo su loopback, dove le raggiunge solo tailscaled che fa
-	// il TLS (OPS-12, decisione del 30/10/2026). -ascolto-non-locale, solo per lo sviluppo e il
-	// banco (il container), lo dice forte. Il controllo viene prima del database.
-	if o.AscoltoNonLocale {
-		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: ascolto fuori da loopback permesso (%s): le facce in chiaro "+
-			"si raggiungono dalla rete; solo per lo sviluppo e il banco, mai sul PC del negozio\n", opzioneAscoltoNonLocale)
-	} else {
-		for _, f := range []struct{ nome, indirizzo string }{{"faccia interna", o.Interna}, {"faccia pubblica", o.Pubblica}} {
-			if err := controllaAscoltoLocale(f.indirizzo); err != nil {
-				return fmt.Errorf("%s: %w", f.nome, err)
-			}
-		}
-	}
-	// Una faccia su una porta effimera ferma l'avvio, anche con -ascolto-non-locale (slice 221, D-218): una
-	// connessione in uscita può prendersela mentre serve è fermo e serve non ripartirebbe.
-	var effimere apparecchio.Intervallo
-	if o.effimere != nil {
-		effimere = *o.effimere
-	} else {
-		radice := o.radiceSistema
-		if radice == "" {
-			radice = "/"
-		}
-		effimere = apparecchio.IntervalloEffimeroIn(radice)
-	}
-	if err := controllaPorteDelleFacce(o.Interna, o.Pubblica, effimere, conf.Sidecar); err != nil {
+	if err := controllaFacce(o, conf, avvisi); err != nil {
 		return err
 	}
+	// Senza il volume cifrato sotto i dati non si parte, e il database in chiaro non si crea
+	// (OPS-12); -senza-volume-cifrato, solo per lo sviluppo e il banco, lo dice forte.
 	if o.SenzaVolumeCifrato {
 		// Un avviso che non si scrive non ferma l'avvio (come le migrazioni qui sotto).
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: controllo del volume cifrato spento (%s): i dati stanno in chiaro; "+
@@ -956,27 +942,9 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err != nil {
 		return fermatoOErrore(ctx, err)
 	}
-	ascolta := o.ascolta
-	if ascolta == nil {
-		ascolta = net.Listen
-	}
-	li, err := ascolta("tcp", o.Interna)
+	li, lp, err := apriFacce(o)
 	if err != nil {
-		return fmt.Errorf("faccia interna: %w", err)
-	}
-	if !o.AscoltoNonLocale {
-		if err := ascoltoLocale(li.Addr()); err != nil {
-			return errors.Join(fmt.Errorf("faccia interna: %w", err), li.Close())
-		}
-	}
-	lp, err := ascolta("tcp", o.Pubblica)
-	if err != nil {
-		return errors.Join(fmt.Errorf("faccia pubblica: %w", err), li.Close())
-	}
-	if !o.AscoltoNonLocale {
-		if err := ascoltoLocale(lp.Addr()); err != nil {
-			return errors.Join(fmt.Errorf("faccia pubblica: %w", err), li.Close(), lp.Close())
-		}
+		return err
 	}
 	// Registro su stderr (journald): una riga per richiesta, senza percorsi né query.
 	registro := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -1189,10 +1157,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err != nil {
 		return errors.Join(err, li.Close(), lp.Close())
 	}
-	si, sp := nuovoServer(hi), nuovoServer(hp)
-	errs := make(chan error, 2)
-	go func() { errs <- si.Serve(li) }()
-	go func() { errs <- sp.Serve(lp) }()
+	accese := accendiFacce(li, lp, hi, hp)
 	defer func() {
 		fermaLavori()
 		muLavori.Lock()
@@ -1310,15 +1275,94 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	}
 	select {
 	case <-ctx.Done():
-	case err := <-errs:
-		// Conta l'errore del server caduto; la chiusura dell'altro è solo pulizia.
-		_ = si.Close()
-		_ = sp.Close()
+		return accese.spegni()
+	case err := <-accese.cadute:
+		accese.chiudi()
 		return err
 	}
+}
+
+// controllaFacce controlla dove ascolteranno le due facce, prima di aprire qualunque cosa. La usano serve e la pagina di blocco.
+func controllaFacce(o opzioniServe, conf apparecchio.Configurazione, avvisi io.Writer) error {
+	// Le facce sono in chiaro: ascoltano solo su loopback, dove le raggiunge solo tailscaled che fa
+	// il TLS (OPS-12, decisione del 30/10/2026). -ascolto-non-locale, solo per lo sviluppo e il
+	// banco (il container), lo dice forte. Il controllo viene prima del database.
+	if o.AscoltoNonLocale {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: ascolto fuori da loopback permesso (%s): le facce in chiaro "+
+			"si raggiungono dalla rete; solo per lo sviluppo e il banco, mai sul PC del negozio\n", opzioneAscoltoNonLocale)
+	} else {
+		for _, f := range []struct{ nome, indirizzo string }{{"faccia interna", o.Interna}, {"faccia pubblica", o.Pubblica}} {
+			if err := controllaAscoltoLocale(f.indirizzo); err != nil {
+				return fmt.Errorf("%s: %w", f.nome, err)
+			}
+		}
+	}
+	// Una faccia su una porta effimera ferma l'avvio, anche con -ascolto-non-locale (slice 221, D-218): una
+	// connessione in uscita può prendersela mentre serve è fermo e serve non ripartirebbe.
+	var effimere apparecchio.Intervallo
+	if o.effimere != nil {
+		effimere = *o.effimere
+	} else {
+		radice := o.radiceSistema
+		if radice == "" {
+			radice = "/"
+		}
+		effimere = apparecchio.IntervalloEffimeroIn(radice)
+	}
+	return controllaPorteDelleFacce(o.Interna, o.Pubblica, effimere, conf.Sidecar)
+}
+
+// apriFacce apre le due facce e controlla dove ascoltano davvero; con un errore non ne resta aperta nessuna.
+func apriFacce(o opzioniServe) (li, lp net.Listener, err error) {
+	ascolta := o.ascolta
+	if ascolta == nil {
+		ascolta = net.Listen
+	}
+	li, err = ascolta("tcp", o.Interna)
+	if err != nil {
+		return nil, nil, fmt.Errorf("faccia interna: %w", err)
+	}
+	if !o.AscoltoNonLocale {
+		if err := ascoltoLocale(li.Addr()); err != nil {
+			return nil, nil, errors.Join(fmt.Errorf("faccia interna: %w", err), li.Close())
+		}
+	}
+	lp, err = ascolta("tcp", o.Pubblica)
+	if err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("faccia pubblica: %w", err), li.Close())
+	}
+	if !o.AscoltoNonLocale {
+		if err := ascoltoLocale(lp.Addr()); err != nil {
+			return nil, nil, errors.Join(fmt.Errorf("faccia pubblica: %w", err), li.Close(), lp.Close())
+		}
+	}
+	return li, lp, nil
+}
+
+// facceAccese sono i server delle due facce; cadute riceve l'errore di quello che smette da solo.
+type facceAccese struct {
+	interna, pubblica *http.Server
+	cadute            chan error
+}
+
+func accendiFacce(li, lp net.Listener, interna, pubblica http.Handler) *facceAccese {
+	f := &facceAccese{interna: nuovoServer(interna), pubblica: nuovoServer(pubblica), cadute: make(chan error, 2)}
+	go func() { f.cadute <- f.interna.Serve(li) }()
+	go func() { f.cadute <- f.pubblica.Serve(lp) }()
+	return f
+}
+
+// chiudi le chiude subito, dopo che una è caduta: conta il suo errore, la chiusura è solo pulizia.
+func (f *facceAccese) chiudi() {
+	_ = f.interna.Close()
+	_ = f.pubblica.Close()
+}
+
+// spegni lascia finire le richieste in corso, al più per 10 secondi.
+func (f *facceAccese) spegni() error {
 	fine, annulla := context.WithTimeout(context.Background(), 10*time.Second)
 	defer annulla()
-	return errors.Join(si.Shutdown(fine), sp.Shutdown(fine))
+	return errors.Join(f.interna.Shutdown(fine), f.pubblica.Shutdown(fine))
 }
 
 // nuovoServer è un server HTTP di una faccia. DisableGeneralOptionsHandler: «OPTIONS *» arriva

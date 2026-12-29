@@ -40,7 +40,7 @@ func mettiGiornale(t *testing.T, dati string, cambia func(*giornale.Registrazion
 
 func interrottaAlPasso2(r *giornale.Registrazione) { r.Passo, r.Esito, r.Finita = 2, "", nil }
 
-// serve con un giornale che ferma non parte: un messaggio per il titolare (cosa, a che passo, i dati non toccati,
+// serve con un giornale che ferma non parte: nel registro un messaggio per il titolare (cosa, a che passo, i dati non toccati,
 // chi chiamare, il comando esatto) e niente database creato, niente file nuovi nella cartella dei dati.
 func TestServeFermoDalGiornale(t *testing.T) {
 	casi := []struct {
@@ -73,19 +73,20 @@ func TestServeFermoDalGiornale(t *testing.T) {
 			db := filepath.Join(dati, "gestrip.db")
 			var avvisi bytes.Buffer
 			err := avviaServe(t, opzioniServe{DB: db, SenzaVolumeCifrato: true, avvisi: &avvisi})
-			if err == nil {
-				t.Fatal("serve è partito con il giornale fermo")
+			if !errors.Is(err, errPaginaDiBlocco) {
+				t.Fatalf("serve con il giornale fermo non mostra la pagina di blocco: %v", err)
 			}
+			messaggio := avvisi.String()
 			for _, s := range c.contiene {
-				if !strings.Contains(err.Error(), s) {
-					t.Errorf("manca %q nel messaggio:\n%s", s, err)
+				if !strings.Contains(messaggio, s) {
+					t.Errorf("manca %q nel messaggio:\n%s", s, messaggio)
 				}
 			}
-			if strings.Contains(err.Error(), "non ha fatto altre modifiche") || strings.Count(err.Error(), "non tocca i dati") > 1 {
-				t.Errorf("frase vecchia o ripetuta:\n%s", err)
+			if strings.Contains(messaggio, "non ha fatto altre modifiche") || strings.Count(messaggio, "non tocca i dati") > 1 {
+				t.Errorf("frase vecchia o ripetuta:\n%s", messaggio)
 			}
-			if !strings.Contains(err.Error(), "gestrip giornale stato -db "+db) {
-				t.Errorf("il comando non dice la cartella dei dati non standard:\n%s", err)
+			if !strings.Contains(messaggio, "gestrip giornale stato -db "+db) {
+				t.Errorf("il comando non dice la cartella dei dati non standard:\n%s", messaggio)
 			}
 			if dopo := vociDi(t, dati); dopo != prima {
 				t.Errorf("serve fermo ha cambiato la cartella dei dati: %s → %s", prima, dopo)

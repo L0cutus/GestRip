@@ -184,8 +184,8 @@ blackout sa dove si era fermato.
 
 ### Se manca la corrente durante un aggiornamento o un ritorno
 
-**Riaccendi il PC e aspetta un paio di minuti**, senza dare comandi e senza spostare file. GestRip controlla da solo a che
-punto era:
+**Riaccendi il PC e aspetta 20 minuti**, senza dare comandi e senza spostare file. Intanto nel browser si può vedere la pagina
+«GestRip è fermo», o per qualche momento niente. GestRip controlla da solo a che punto era:
 
 - se i dati non erano ancora stati toccati, **riparte da solo** con la versione di prima;
 - se l'operazione era già finita, riparte e tiene il risultato: la versione nuova, o quella a cui era tornato;
@@ -215,8 +215,18 @@ rispondeva».*
 ### Se GestRip non parte: il giornale fermo
 
 Se un aggiornamento o un ritorno si interrompe a metà e GestRip non può rimettersi a posto da solo, oppure non riesce e non
-torna indietro pulito, GestRip **non riparte** finché il tecnico non controlla: il programma non si apre nel browser. Sul
-PC il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
+torna indietro pulito, GestRip **non riparte** finché il tecnico non controlla.
+
+**Nel browser**, al posto del programma, chi lavora in negozio vede la pagina **«GestRip è fermo»**. Dice che cosa è successo
+(interrotto, non riuscito, o non si sa perché il giornale è rovinato), che cosa fare, e in fondo una riga per chi interviene.
+Non ci sono dati dei clienti. «Riprova» ricarica la pagina; quando GestRip riparte, al suo posto torna il programma. I
+clienti, dai loro link, leggono solo: «Questa pagina è momentaneamente in manutenzione. Riprova più tardi o contatta il
+negozio.»
+
+La pagina si vede quando GestRip si avvia e trova il giornale fermo: dopo un blackout o riaccendendo il PC. Subito dopo un
+aggiornamento notturno non riuscito il programma può essere spento del tutto, e il browser dice che non riesce a collegarsi.
+
+**Nel registro del PC** il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando da far
 lanciare al tecnico, e finisce con:
 
 - se è rimasto a metà un aggiornamento o un ritorno: «Se è appena mancata la corrente aspetta un paio di minuti: GestRip
@@ -228,7 +238,7 @@ lanciare al tecnico, e finisce con:
 
 Che cosa fare:
 
-1. se è appena mancata la corrente, riaccendi il PC e aspetta un paio di minuti: può ripartire da solo;
+1. se è appena mancata la corrente, riaccendi il PC e aspetta 20 minuti, poi premi «Riprova»: può ripartire da solo;
 2. se GestRip non torna, **chiama il tecnico**. Non serve continuare a spegnere e riaccendere;
 3. **non cancellare né spostare file** nella cartella di GestRip.
 

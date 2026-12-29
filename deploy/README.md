@@ -207,8 +207,10 @@ Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice 225a, D-23
   aspetta l'aiutante (`scambio.IndirizzoSalute`). Nessuna opzione che salti il controllo del volume cifrato: in negozio i dati stanno su LUKS
   (226), e senza volume cifrato `serve` non parte.
 - `Restart=on-failure`, `RestartSec=30s`: un'uscita con errore o un segnale (anche il processo principale ucciso per
-  memoria) riparte dopo 30 secondi, senza fine. Un guasto passeggero si ripara da solo: per esempio il giornale fermo,
-  appena il tecnico lo risolve, o una porta presa per un attimo. Uno stop (dell'aiutante, del tecnico, di systemd) non
+  memoria) riparte dopo 30 secondi, senza fine. Un guasto passeggero si ripara da solo, per esempio una porta presa per
+  un attimo. Con il giornale fermo `serve` resta acceso con la pagina di blocco (slice 277) ed esce con errore appena il
+  giornale cambia, così riparte da solo dopo che il tecnico l'ha risolto. Perciò «active» da solo non dice che GestRip
+  lavora: lo dice `/healthz` («ok»). Uno stop (dell'aiutante, del tecnico, di systemd) non
   è un errore e non riparte. Per l'aiutante un servizio che si riavvia è «activating», non «failed». Nell'attesa della
   versione nuova dopo un aggiornamento, se systemd conta 3 riavvii (`NRestarts`, `scambio.RiavviiMassimi`) da quando
   l'aiutante aspetta e in quel momento il servizio aspetta il riavvio dopo (`auto-restart`) senza un processo vivo, l'aiutante fa subito il ritorno: circa un minuto e mezzo
@@ -511,6 +513,7 @@ La procedura intera, da root, sul PC del negozio:
    ```
    systemctl enable --now gestrip.service gestrip-notte.timer gestrip-scambio.path
    systemctl is-active gestrip.service
+   curl -sS http://127.0.0.1:27101/healthz     # dopo qualche secondo: «ok»; se dice «unavailable» GestRip è fermo e il motivo è in journalctl -u gestrip
    ```
 
 Se la copia del punto 6 è stata saltata, il rifiuto dell'aggiornamento lo dice («Se è stato ripristinato un backup in una cartella
