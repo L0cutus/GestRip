@@ -46,9 +46,6 @@ riga delle due regole provvisorie e le figure (sotto).
 automatici spenti) le figure 15.1–15.4: «Risolta a mano da chi ti aiuta con GestRip», «Decaduta: …», «Ultimo scambio dell'aiutante»
 dopo un ritorno automatico e «Adesso non c'è un aggiornamento da disfare.». Le altre restano qui sotto.*
 
-*Da rifare (slice 279, D-277), insieme al banco della parte C della D-269: le figure 15.1–15.4 mostrano ancora «il tecnico», mentre le
-pagine adesso dicono «chi ti aiuta con GestRip».*
-
 ### 218c: Go con i lavori automatici, da decidere in un via a parte
 
 Si possono fare con il programma vero, ma servono un Go del banco acceso **senza** `-senza-lavori-automatici` (senza,

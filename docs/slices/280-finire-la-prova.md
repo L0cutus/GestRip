@@ -56,5 +56,7 @@ versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), 
 - **Mutazioni** su ripresa, segno, frasi e controllo del database: un centinaio. Vive alla fine solo righe ridondanti: tre controlli di `provaDaFinire` che si coprono a vicenda e un ramo
   d'errore che rifiuta comunque.
 - **Suite intere** di scambio, aggiorna, db e cmd/gestrip verdi; **`-race`** su scambio, db e le prove della ripresa e del giornale in cmd/gestrip: zero corse.
-- **Con systemd vero** (solo in CI): punto 4b di `ripresa_systemd_linux_test.go`.
-- `scripts/check`, CI e banco: insieme alla 281, vedi la ripresa.
+- **`scripts/check`:** il primo, su `27f7847`, è uscito 1 per `TestNessunOrologioFuoriDaClock`: l'ora di scrittura dei file si leggeva con `time.Unix`, vietato fuori da `internal/clock`.
+  Corretto con `clock.DaUnix`, che dà l'ora in UTC; il comportamento non cambia. Poi 0 su `ac1504d` (cima della 281).
+- **CI di prova** verde su `aa27fc1` (52608432594). Con systemd vero il punto 4b di `ripresa_systemd_linux_test.go` è stato eseguito: prova finita da sola in 2,4 secondi, con «i dati ci sono tutti» nel giornale.
+- **Banco** unico di 279, 280 e 281 su `ac1504d`, verde: 133 scenari HTTP e 62 nel browser, differenze inattese 0. Dopo cambiano solo documenti e figure.

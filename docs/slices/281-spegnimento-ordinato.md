@@ -21,4 +21,4 @@
 - Segnale e versione già fermata, con il PC che si spegne: prova della nuova, ritorno automatico, torna-indietro e le due riprese; poi la riaccensione, che finisce da sola.
 - Segnale prima dell'avvio e prima del cambio di `current`. Le prove di sempre valgono con il PC che non si spegne.
 - **Mutazioni:** una quarantina, tutte prese tranne una equivalente.
-- Suite intere e `-race`: con la 280. `scripts/check`, CI e banco: vedi la ripresa.
+- Suite intere, `-race`, `scripts/check` e banco: con la 280. **CI di prova** verde su `ac1504d` (52608432109), con i passi di systemd eseguiti.

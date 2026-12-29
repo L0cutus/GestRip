@@ -579,8 +579,9 @@ segue le dipendenze.
     - **PC tipo:** Windows 10 o 11 con 16 GB di memoria, usato tutti i giorni, spento ogni sera, usato anche per altro. Sistema e memoria
       sono un'ipotesi di Stefano, e anche che si usi per altro è un'ipotesi di lavoro; le prime risposte dei negozi, ancora poche, dicono
       Windows 11 e spento ogni sera, e niente sulla memoria. Windows 10: il supporto normale è finito nel 2025 e gli aggiornamenti estesi
-      per privati non valgono per uso commerciale; il consiglio, non ancora deciso, è raccomandare Windows 11 nella guida. Con 8 GB: da
-      vedere nella prova, non promesso.
+      per privati non valgono per uso commerciale. Testo approvato da Stefano per la guida, da usare quando si scriverà (D-282):
+      «Consigliato Windows 11 con 16 GB. Con Windows 10 può funzionare, ma il PC non riceve più i normali aggiornamenti di sicurezza».
+      Con 8 GB: da vedere nella prova, non promesso.
     - **Come ci gira GestRip:** in una macchina virtuale Linux, che si accende e si spegne con il negozio. Un programma Windows nativo è
       escluso, anche come ripiego (D-283). Per gli altri negozi le strade sono due: la macchina virtuale sul PC che hanno già, o un mini PC
       dedicato comprato da loro.

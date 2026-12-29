@@ -1020,6 +1020,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    del coordinatore: `FULL`. Prima si misura quanto costa per scrittura, importazione e banco compresi.
 81. **Che cosa fare con un database rovinato dopo un blackout (slice 280, 29/12/2026). Da decidere prima del negozio.** La 280 lo controlla solo quando finisce da sola la prova di un
    aggiornamento, e se è rovinato lo scrive solo nel registro del servizio: GestRip parte lo stesso e il titolare non lo sa. Dopo ogni altro blackout nessuno lo controlla.
+82. **Undici figure del manuale non corrispondono più alle pagine (banco della 281, 29/12/2026). Bassa, da chiudere prima del negozio.** `banco manuale` le rifà diverse da quelle nel
+   repo. Confrontate a occhio: `04-stampanti-desktop` (manca la scheda «Aggiornamenti») e `09-storico-lotto-desktop` (ha ancora il link pubblico, tolto dalla pagina). Solo misurate, da
+   guardare: `06-fotocamera-telefono`, `12-impostazioni-cestino-desktop`, `12-impostazioni-foto-desktop`, `12-registro-cestino-desktop`, `12-registro-conservazione-desktop`,
+   `14-utenti-desktop`, `14-utenti-disattivati-desktop`. Uguali o quasi, si possono lasciare: `10-raccolta-dettati-desktop`, `13-garanzia-rifiuto-telefono`.
+   **Prima cosa da fare:** nella 09 nuova il link «vale fino al 15/03/2026 10:30», la stessa data dell'invio. Con tutta probabilità è lo script delle figure (`manuale.mjs`), che
+   mette la stessa data fissa a tutte e due.
 
 ## Note per lo standalone
 
