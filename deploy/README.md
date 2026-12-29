@@ -365,7 +365,15 @@ torna-indietro e import si rifiutano finché il tecnico non ha controllato e ris
 si rifiuta: avvisa e scrive nella cartella nuova.
 
 Se i dati si rimettono da un backup, la cartella dei dati diventa un'altra e il giornale con la risoluzione resta in quella di
-prima. Senza copiarlo GestRip riparte, ma ogni aggiornamento si rifiuta. La procedura intera, da root, sul PC del negozio:
+prima. Senza copiarlo GestRip riparte, ma ogni aggiornamento si rifiuta.
+
+**Se `stato.json` non si legge più**, gli aggiornamenti restano rifiutati. Il file non si sposta e non si cancella: si chiama chi
+segue lo sviluppo (voce 73 di `docs/domande-aperte.md`).
+
+**ATTENZIONE: i comandi di sistema di questa procedura (`systemctl`, `runuser`, `install`, `mv`, `chown`…) NON sono ancora stati
+provati. Vanno provati su una macchina di prova prima di usarli in negozio.**
+
+La procedura intera, da root, sul PC del negozio:
 
 1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 8 non si avvia niente.
 
@@ -445,4 +453,4 @@ nuova, vanno copiati qui…»): si fa allora, a servizio fermo. **Limite accetta
 di prima, gli aggiornamenti restano fermi e serve chi segue lo sviluppo.
 
 **Prova:** `TestAggiornamentoDopoUnRipristino` (`cmd/gestrip/dati_in_movimento_linux_test.go`) fa lo stesso giro con i comandi veri di
-GestRip in cartelle temporanee; i comandi di sistema di questa pagina (`runuser`, `install`, `systemctl`) non li prova.
+GestRip in cartelle temporanee; i comandi di sistema di questa pagina non li prova (vedi l'avviso in cima alla procedura).

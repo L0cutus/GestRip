@@ -7750,8 +7750,9 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
   `current` ancora sull'attuale; con `dati_nuovi` o con `current` spostato rifiuta (serve il tecnico). Il campo
   `riferimento` di `stato.json` è facoltativo come `dati_nuovi` (formato 1 invariato: uno stato senza torna-indietro
   resta uguale byte per byte; vuoto, non valido o uguale all'id rende lo stato illeggibile). Un rifiuto
-  dell'aiutante **prima** del controllo dello stato (nessuna `current`, stato illeggibile o di un altro aggiornamento)
-  scrive «fallito» senza riferimento: da lì la riprova non passa più e serve il tecnico. Dopo «rientrato» (o
+  dell'aiutante **prima** del controllo dello stato (nessuna `current`, stato di un altro aggiornamento)
+  scrive «fallito» senza riferimento: da lì la riprova non passa più e serve il tecnico; con lo stato illeggibile invece
+  non scrive nessun esito (slice 269 e 274). Dopo «rientrato» (o
   «rientro-in-corso» rimasto) con quel riferimento la riprova si rifiuta sia nel comando (`aggiornamentoDaDisfare`,
   anche nell'anteprima, con un messaggio che lo dice) sia nell'aiutante (prima di toccare il servizio): la copia non
   c'è più e la versione di prima non ha risposto (214b). Questo rifiuto **non scrive niente** in `stato.json` (né

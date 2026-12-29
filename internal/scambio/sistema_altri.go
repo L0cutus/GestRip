@@ -38,6 +38,9 @@ func (a *ambiente) riprendi(context.Context, string, Utente) (string, error) {
 
 func (a *ambiente) segnaTentativo(string) error { return errSoloLinux }
 
+func (a *ambiente) segnaRifiuto(string, error) error { return errSoloLinux }
+func (a *ambiente) togliRifiuto() error              { return errSoloLinux }
+
 func (a *ambiente) segnaInstallazione(string, string) error { return errSoloLinux }
 
 func (a *ambiente) ancoraAtteso(string) error { return errSoloLinux }

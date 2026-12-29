@@ -159,6 +159,8 @@ type ambienteAggiorna struct {
 	// modelli di prova nei test (slice 260).
 	regole                               apparecchio.Regole
 	radice, fileStato, cartellaRichiesta string
+	// fileRifiuto è il segno dell'aiutante per una richiesta rifiutata senza esito nello stato (slice 274).
+	fileRifiuto string
 	// programma è la versione di questo binario (versione.Versione): la versione «da».
 	programma string
 
@@ -213,7 +215,8 @@ func ambienteVeroAggiorna(programma string) *ambienteAggiorna {
 	return &ambienteAggiorna{
 		db: dbDiDefault, config: apparecchio.PercorsoConfigurazione,
 		radice: scambio.Radice, fileStato: scambio.FileStato, cartellaRichiesta: scambio.CartellaRichiesta,
-		programma: programma, uid: uidEffettivo, verifica: pacchetto.VerificaConChiaviDelProgramma,
+		fileRifiuto: scambio.FileRifiuto,
+		programma:   programma, uid: uidEffettivo, verifica: pacchetto.VerificaConChiaviDelProgramma,
 		orologio: clock.Sistema{}, backup: backupDellAggiornamento, nuovoId: idCasuale,
 		ignoraSegnali: func() { signal.Ignore(syscall.SIGHUP, syscall.SIGINT) },
 		attesa:        tempoAttesaEsito, intervallo: intervalloAttesaEsito, aspetta: clock.Aspetta,
@@ -658,7 +661,8 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 // non sono esiti: si aspetta. Senza esito entro il tempo
 // «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta e si fa
 // l'fsync della sua cartella (D-250; uscita 3); un SIGTERM
-// lascia il giornale senza esito (uscita 3). dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
+// lascia il giornale senza esito (uscita 3). Il segno del rifiuto (slice 274) chiude subito «fallita con ritorno pulito»
+// (uscita 1): vedi nienteCambiato e chiudiRifiutata. dove apre la frase sui dati messi da parte di un «ritorno-in-corso»
 // rimasto.
 func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operazione, id, fileRichiesta, dove string) (aggiorna.Scambio, error) {
 	trascorso := a.cronometro()
@@ -667,8 +671,12 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	var disco string     // la nota sul disco di un esito di transizione rimasto (slice 272), per il giornale e il messaggio
 	var rientro string   // da un «rientro-in-corso» rimasto (slice 214b), per lo stesso messaggio
 	var spostati string  // da un «dati-in-movimento» rimasto (slice 274), per lo stesso messaggio
+	var cominciata bool  // nello stato c'è, o c'è stato, qualcosa di questa richiesta: il segno del rifiuto non vale
 	for {
+		// Il segno si legge prima dello stato: un esito scritto nel frattempo vince.
+		rifiuto, rifiutata := scambio.RifiutataSenzaToccare(a.fileRifiuto, id)
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
+		cominciata = cominciata || (err == nil && s.UltimoScambio.Id == id)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
 			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222). Nemmeno
 			// «rientro-in-corso»: ha rimesso l'attuale e la sta controllando (slice 214b, D-225), né «dati-in-movimento»: sta
@@ -689,6 +697,9 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 		}
 		if err != nil {
 			ultimoErr = err
+		}
+		if rifiutata && !cominciata && a.nienteCambiato(fileRichiesta) {
+			return aggiorna.Scambio{}, a.chiudiRifiutata(op, rifiuto)
 		}
 		if trascorso() >= a.attesa {
 			// Per prima cosa il giornale; solo dopo si toglie la richiesta.
@@ -733,6 +744,28 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 				"riparte finché il tecnico non controlla (gestrip giornale stato)")
 		}
 	}
+}
+
+// nienteCambiato: current è ancora la versione di partenza e la richiesta non c'è più, quindi nessun altro giro dell'aiutante può
+// eseguirla. Nel dubbio no: si aspetta.
+func (a *ambienteAggiorna) nienteCambiato(fileRichiesta string) bool {
+	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	c, err := a.correnteDopoLoScambio(a.radice)
+	return err == nil && c == a.programma
+}
+
+// chiudiRifiutata: l'aiutante ha tolto la richiesta e l'ha rifiutata senza toccare niente, ma non poteva scriverlo nello stato (slice
+// 274). Come dopo l'attesa scaduta, prima il giornale e poi l'fsync della cartella della richiesta (D-250).
+func (a *ambienteAggiorna) chiudiRifiutata(op *giornale.Operazione, motivo string) error {
+	testo := "l'aiutante dello scambio ha rifiutato la richiesta senza toccare niente: " + motivo
+	if err := op.Fine(giornale.EsitoFallitaConRitorno, testo); err != nil {
+		return fermo("%s; e il giornale non si scrive (%w): GestRip non riparte finché il tecnico non controlla "+
+			"(gestrip giornale stato)", visibile(testo), err)
+	}
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("richiesta rifiutata, GestRip non è stato toccato ed è "+
+		"rimasto alla versione %s con i suoi dati: %s%s", a.programma, visibile(motivo), nota(a.sincronizzaRichiesta(a.cartellaRichiesta)))}
 }
 
 // datiMessiDaParte è la frase sui dati della nuova messi da parte dal ritorno ("" se non ce ne sono).
