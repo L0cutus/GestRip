@@ -555,6 +555,9 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 				rimesso := suo && !finale && rinominato && errors.Is(errCopia, os.ErrNotExist) &&
 					(m.movimenti < 2 || u.Esito == aggiorna.EsitoRitornoInCorso) &&
 					(!g.torna || u.Esito == aggiorna.EsitoRitornoInCorso || m.p.corrente(t) != "1.0.0") // lì può essere un rientro
+				// Slice 280: la nuova era in prova, o si stava per spostare i dati.
+				inProva := !g.torna && !finale && !rinominato && m.p.corrente(t) == g.a && (!suo || u.Esito == aggiorna.EsitoDatiInMovimento)
+				scritti(t, m.p.a, m.p.a.adesso())
 				primaDati := foto(t, m.p.a.cartellaDati)
 				primaStato, _ := os.ReadFile(m.p.a.fileStato) // può non esserci ancora
 				// Alla nuova accensione il comando non c'è più.
@@ -564,7 +567,7 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 				m.p.erroriUnaVolta["salute"] = errFinto // il servizio finto risponde sempre, ma al PC riacceso è fermo
 				esito, err := m.p.chiedi(t, ripresaDi(m.p.id))
 				dopoStato, _ := os.ReadFile(m.p.a.fileStato)
-				if (!rimesso || g.nome != "rientro") && !uguali(primaDati, foto(t, m.p.a.cartellaDati)) {
+				if (!rimesso || g.nome != "rientro") && !inProva && !uguali(primaDati, foto(t, m.p.a.cartellaDati)) {
 					t.Errorf("%s: la ripresa ha cambiato i dati", passo)
 				}
 				switch {
@@ -578,6 +581,13 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 					}
 					if u.Esito == aggiorna.EsitoDatiInMovimento && m.nelMovimento() {
 						ripresiInMovimento++
+					}
+				case inProva:
+					v := m.p.ultimo(t)
+					riuscita := esito == aggiorna.EsitoRiuscito && !suo && uguali(primaDati, foto(t, m.p.a.cartellaDati)) && m.p.corrente(t) == g.a
+					tornata := esito == aggiorna.EsitoRitornato && m.p.corrente(t) == g.da && v.DatiNuovi != ""
+					if v.Esito != esito || !m.acceso || (!riuscita && !tornata) {
+						t.Errorf("%s: doveva finire la prova o il ritorno: %q %v %+v", passo, esito, err, v)
 					}
 				case rimesso:
 					voluto := aggiorna.EsitoRitornato

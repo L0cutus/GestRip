@@ -1,0 +1,309 @@
+//go:build linux
+
+package scambio
+
+import (
+	"context"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// La ripresa di un aggiornamento interrotto con la versione nuova già corrente e il database non ancora spostato (slice 280,
+// D-269 parte C, D-280), quadro U5. Due casi:
+//   - nessun esito: la nuova era in prova. Si finisce la prova, cioè la si riavvia e la si controlla. Se risponde l'aggiornamento è
+//     riuscito e nessun dato si sposta; se no si torna indietro, ma solo se è certo che con la nuova non si è lavorato;
+//   - «dati-in-movimento» e niente spostato: l'aiutante aveva già deciso di tornare, e da allora nessuna versione può partire. Si
+//     finisce il ritorno.
+
+const (
+	// ripreseMassime: quante volte si riavvia la nuova dopo un'interruzione; poi si torna indietro, o ci si ferma.
+	ripreseMassime = 3
+	// margineProva: una scrittura nel database più tardi di così dall'inizio della prova vuol dire che si è lavorato. È TempoAvvio
+	// più il tempo di fermarsi.
+	margineProva = TempoAvvio + 5*time.Minute
+	// margineMovimento: lo stesso dopo «dati-in-movimento», scritto a servizio già fermo.
+	margineMovimento = 5 * time.Second
+)
+
+// segnoProva è NomeProva: quando è cominciata l'ultima prova della versione nuova, in quale accensione del PC, e se dopo si può
+// ancora tornare indietro. Un ritorno vietato una volta resta vietato.
+type segnoProva struct {
+	Id             string    `json:"id"`
+	Accensione     string    `json:"accensione"`
+	Quando         time.Time `json:"quando"`
+	Riprese        int       `json:"riprese"`
+	RitornoVietato bool      `json:"ritorno_vietato"`
+}
+
+// segnaProva scrive il segno di un aggiornamento normale, subito prima di cambiare current.
+func (a *ambiente) segnaProva(id string) error {
+	acc, err := a.accensione()
+	if err != nil {
+		return err
+	}
+	return a.scriviSegno(NomeProva, segnoProva{Id: id, Accensione: acc, Quando: a.adesso()})
+}
+
+// provaDopo dà il segno da scrivere prima della prossima prova di g. perché dice come mai il ritorno è vietato ("" se si può).
+// Senza un segno di questa operazione (la versione di prima non lo scriveva, o non si legge) è vietato.
+func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) {
+	acc, err := a.accensione()
+	if err != nil {
+		return s, "", err
+	}
+	scritto, err := a.ultimaScrittura(g.utente)
+	if err != nil {
+		return s, "", err
+	}
+	adesso := a.adesso()
+	b, err := os.ReadFile(filepath.Join(a.cartellaStato, NomeProva))
+	if err != nil || jsonv2.Unmarshal(b, &s) != nil || s.Id != g.ric.Id || s.Riprese < 0 {
+		s = segnoProva{Id: g.ric.Id, RitornoVietato: true}
+		perché = "non c'è il segno di quando è cominciata la prova"
+	}
+	switch errV := a.installata(g.da); {
+	case perché != "":
+	case s.RitornoVietato:
+		perché = "era già vietato"
+	case s.Accensione == acc:
+		perché = "il computer non si è mai spento: con la versione nuova si può aver lavorato"
+	case s.Quando.After(adesso):
+		perché = "la prova risulta cominciata nel futuro: l'orologio non è affidabile"
+	case scritto.After(s.Quando.Add(margineProva)):
+		perché = "nel database si è scritto dopo il tempo della prova: con la versione nuova si è lavorato"
+	case errV != nil:
+		perché = errV.Error()
+	}
+	s.RitornoVietato = perché != ""
+	s.Accensione, s.Quando = acc, adesso
+	return s, perché, nil
+}
+
+// ultimaScrittura è l'ora più recente fra il database e i file accanto. -shm no: si scrive anche solo leggendo.
+func (a *ambiente) ultimaScrittura(u Utente) (time.Time, error) {
+	var t time.Time
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return t, err
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	for _, s := range []string{"", "-wal", "-journal"} {
+		f, err := a.fileDellUtente(dfd, NomeDatabase+s, u, 0o022)
+		if err != nil {
+			return t, err
+		}
+		if f.presente && f.scritto.After(t) {
+			t = f.scritto
+		}
+	}
+	return t, nil
+}
+
+// quadroInProva riconosce, in sola lettura, un aggiornamento interrotto con la nuova corrente e niente ancora spostato. atteso è
+// come in quadroRimesso. Devono valere tutte insieme:
+//   - il giornale parla di quell'id, un aggiornamento fra due versioni diverse, all'ultimo passo;
+//   - per quell'id nello stato non c'è niente, oppure «dati-in-movimento» con un posto valido e nessuna scrittura nel database
+//     dopo; di un'altra operazione nessun «dati-in-movimento» ancora aperto;
+//   - current è la versione nuova, installata; per finire un ritorno anche quella di prima lo è;
+//   - gestrip.db è al suo posto e la copia di prima è ancora in scambio-prima, intera;
+//   - quell'operazione non ha messo da parte niente.
+func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*giro, error) {
+	r, err := a.operazioneAllUltimoPasso(id, atteso)
+	if err != nil {
+		return nil, err
+	}
+	if r.Operazione != giornale.OperazioneAggiornamento {
+		return nil, errors.New("non è un aggiornamento")
+	}
+	s, presente, err := a.leggiStatoConCalma()
+	if err != nil {
+		return nil, err
+	}
+	u0 := s.UltimoScambio
+	torna := presente && u0.Id == id
+	if torna {
+		if u0.Esito != aggiorna.EsitoDatiInMovimento || u0.Da != r.Da || u0.A != r.A || u0.Riferimento != "" {
+			return nil, fmt.Errorf("l'esito scritto è «%s», o parla di altre versioni", u0.Esito)
+		}
+		if err := a.postoDelRitorno(id, u0.DatiNuovi); err != nil {
+			return nil, err
+		}
+		if err := a.installata(r.Da); err != nil {
+			return nil, err
+		}
+	} else if err := DatiInMovimento(a.cartellaDati, u0); err != nil {
+		return nil, err
+	}
+	c, err := aggiorna.Corrente(a.radice)
+	if err != nil {
+		return nil, err
+	}
+	if c.String() != r.A {
+		return nil, fmt.Errorf("current è la versione %s, non quella nuova %s", c, r.A)
+	}
+	if err := a.installata(r.A); err != nil {
+		return nil, err
+	}
+
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	if _, err := a.databaseAlSuoPosto(dfd, false, u); err != nil {
+		return nil, err
+	}
+	gruppo, cartelle, err := a.daParteDi(dfd, id, u)
+	if err != nil {
+		return nil, err
+	}
+	if len(gruppo)+len(cartelle) != 0 {
+		return nil, fmt.Errorf("ci sono già dei dati messi da parte: %v %v", gruppo, cartelle)
+	}
+	cfd, err := a.apriCopia(dfd, id, u)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = unix.Close(cfd) }() // solo lettura
+	copia, err := a.controllaCopiaIn(cfd, u)
+	if err != nil {
+		return nil, err
+	}
+	if torna {
+		scritto, err := a.ultimaScrittura(u)
+		if err != nil {
+			return nil, err
+		}
+		if scritto.After(u0.Quando.Add(margineMovimento)) {
+			return nil, errors.New("nel database si è scritto dopo «dati-in-movimento»: qualcuno ci ha lavorato")
+		}
+	}
+	return &giro{a: a, ric: Richiesta{Id: id, Versione: r.A}, da: r.Da, utente: u, stato: s, statoPresente: presente, copia: copia,
+		ripresa: true}, nil
+}
+
+// finisciLaProva finisce l'aggiornamento interrotto id, già riconosciuto da quadroInProva (g). Ordine: segno del tentativo,
+// fermata, quadro, i due lucchetti, quadro, current durevole; poi il ritorno, se era già deciso, oppure segno della prova, avvio e
+// controllo della nuova. Fino al segno della prova ogni dubbio è un rifiuto con niente toccato.
+//
+// Un segnale mentre si aspetta una versione lascia lo stato com'è, senza esito: il comando non c'è più, e alla prossima
+// accensione si riprende. Durante il ritorno le rinomine finiscono comunque.
+func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esito string, err error) {
+	// Per primo, quindi eseguito per ultimo, a lucchetti lasciati: come in finisciIlRitorno.
+	defer func() { err = a.dopoIlFallito(ctx, g, esito, err) }()
+	ctx, annulla := context.WithCancel(ctx)
+	defer annulla()
+	segnali := make(chan os.Signal, 1)
+	signal.Notify(segnali, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	defer signal.Stop(segnali)
+	var interrotto atomic.Bool
+	go func() {
+		select {
+		case <-segnali:
+			interrotto.Store(true)
+			annulla()
+		case <-ctx.Done():
+		}
+	}()
+	fermo := context.WithoutCancel(ctx)
+	u, nuova := g.utente, g.ric.Versione
+	rifiuto := func(err error) error {
+		return fmt.Errorf("aggiornamento %s interrotto, non lo finisco da solo: %w. Dati, current e stato non toccati", id, err)
+	}
+	lavora, err := a.giàAlLavoro(ctx, nuova)
+	if err != nil {
+		return "", rifiuto(err)
+	}
+	if lavora {
+		return "", rifiuto(fmt.Errorf("la versione nuova %s è attiva e risponde: non la fermo; il giornale resta «interrotta» finché il "+
+			"servizio non si riavvia o chi ti aiuta con GestRip non lo risolve", nuova))
+	}
+	if err := a.segnaTentativo(id); err != nil {
+		return "", rifiuto(err)
+	}
+	if err := g.ferma(fermo); err != nil {
+		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
+	}
+	g, lascia, err := a.quadroSottoILucchetti(ctx, id, u, a.quadroInProva)
+	defer func() { _ = lascia() }() // già lasciati prima di ogni riavvio del servizio; qui solo per gli errori
+	var segno segnoProva
+	var vietato string
+	if err == nil {
+		g.fermato = true
+		if err = fsyncDellaCartella(a.radice); err != nil {
+			err = fmt.Errorf("current non è sicuro sul disco: %w", err)
+		}
+	}
+	giàDeciso := err == nil && g.statoPresente && g.stato.UltimoScambio.Id == id // «dati-in-movimento»: lo dice il quadro
+	esaurita := false
+	if err == nil && !giàDeciso {
+		if segno, vietato, err = a.provaDopo(g); err == nil {
+			if esaurita = segno.Riprese >= ripreseMassime; !esaurita {
+				segno.Riprese++
+			}
+			err = a.scriviSegno(NomeProva, segno)
+		}
+	}
+	if err != nil {
+		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo, "")))
+	}
+
+	causa, motivo := errors.New("il ritorno era già deciso"), "la versione nuova "+nuova+" non rispondeva, e il ritorno si era interrotto "+
+		"prima di spostare i dati"
+	switch {
+	case giàDeciso:
+	case esaurita:
+		causa = fmt.Errorf("prova interrotta %d volte", ripreseMassime+1)
+		motivo = "la prova della versione nuova " + nuova + " si è interrotta troppe volte"
+	default:
+		errA := g.avvia(fermo)
+		if errA == nil {
+			_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, nuova), RiavviiMassimi)
+		}
+		if errA == nil {
+			return a.provaRiuscita(fermo, g, lascia)
+		}
+		if interrotto.Load() {
+			return "", fmt.Errorf("prova della versione nuova %s interrotta da un segnale: si finisce alla prossima accensione: %w", nuova, errA)
+		}
+		causa, motivo = errA, "la versione nuova "+nuova+" non risponde nemmeno dopo l'interruzione"
+	}
+	if vietato != "" {
+		come := "servizio fermato"
+		if errF := g.ferma(fermo); errF != nil {
+			causa, come = errors.Join(causa, errF), "fermata del servizio non riuscita (servizio da controllare)"
+		}
+		return g.fallito(causa, motivo+"; non torno indietro da solo perché "+vietato+": "+come+", database non toccato, current sulla nuova")
+	}
+	esito, err = a.ritorno(ctx, g, causa, aggiorna.InizioRitornoRipreso+motivo, &interrotto)
+	if esito == aggiorna.EsitoRitornato {
+		err = errors.Join(err, a.riavviaPerChiudere(fermo, lascia))
+	}
+	return esito, err
+}
+
+// provaRiuscita: la nuova risponde. Se l'esito non si scrive resta al lavoro, e si riprende alla prossima accensione.
+func (a *ambiente) provaRiuscita(ctx context.Context, g *giro, lascia func() error) (string, error) {
+	messaggio := aggiorna.InizioProvaRipresa + "la versione " + g.ric.Versione + " risponde, nessun dato spostato"
+	errMassimo := a.aggiornaMassimo(a.fileStato, g.ric.Versione)
+	if errMassimo != nil {
+		errMassimo = fmt.Errorf("massimo non aggiornato: %w", errMassimo)
+		messaggio = unisci(messaggio, "massimo non aggiornato: "+testoPerStato(errMassimo))
+	}
+	if err := g.registra(aggiorna.EsitoRiuscito, messaggio); err != nil {
+		return "", errors.Join(errMassimo, err)
+	}
+	return aggiorna.EsitoRiuscito, errors.Join(errMassimo, a.riavviaPerChiudere(ctx, lascia))
+}

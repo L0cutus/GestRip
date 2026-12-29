@@ -23,7 +23,8 @@ import (
 // La ripresa di un aggiornamento o di un torna-indietro interrotto PRIMA di toccare il database (slice 269, D-264, D-266,
 // voci 55 e 56). L'aiutante non rimette a posto niente: guarda il disco e, solo se riconosce il quadro per intero, scrive
 // per quell'operazione l'esito «fallito-prima», che vuol dire proprio questo. Il giornale lo chiude poi serve, all'avvio.
-// Un ritorno con il database di prima già rimesso lo finisce finisciIlRitorno (slice 276).
+// Un ritorno con il database di prima già rimesso lo finisce finisciIlRitorno (slice 276); una versione nuova in prova,
+// finisciLaProva (slice 280).
 // Ogni dubbio è un rifiuto: niente scritto, tranne il segno del tentativo, e GestRip resta fermo come prima della 269.
 
 // motivoRipresa è il messaggio dell'esito.
@@ -98,11 +99,14 @@ func (a *ambiente) riprendi(ctx context.Context, id string, u Utente) (string, e
 	if errors.Is(err, erroreGiàChiusa) {
 		return "", a.avviaDopoLaRipresa(ctx)
 	}
-	var errRimesso error
+	var errRimesso, errProva error
 	if err != nil {
 		var g *giro
 		if g, errRimesso = a.quadroRimesso(id, u, giornale.Interrotta); errRimesso == nil {
 			return a.finisciIlRitorno(ctx, id, g)
+		}
+		if g, errProva = a.quadroInProva(id, u, giornale.Interrotta); errProva == nil {
+			return a.finisciLaProva(ctx, id, g)
 		}
 	}
 	if err := a.segnaTentativo(id); err != nil {
@@ -110,7 +114,7 @@ func (a *ambiente) riprendi(ctx context.Context, id string, u Utente) (string, e
 	}
 	if _, err := a.quadroIntatto(id, u); err != nil {
 		if errRimesso != nil {
-			err = fmt.Errorf("%w; e non è un ritorno con il database già rimesso: %w", err, errRimesso)
+			err = fmt.Errorf("%w; non è un ritorno con il database già rimesso: %w; e non è una versione nuova in prova: %w", err, errRimesso, errProva)
 		}
 		return rifiuto(err)
 	}

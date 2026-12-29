@@ -83,6 +83,8 @@ type negozio struct {
 	sottoLucchetti  func()
 	fermaKo         func(volta int) error
 	avviaKo, altroB bool
+	nuovaPuò        bool // slice 280: la nuova è in prova, e senza un esito può partire
+	nuovaSorda      bool // parte ma non risponde
 	altroSullaPorta bool // risponde un programma che non è il servizio
 	lucchettiKo     bool // lasciare i lucchetti dà errore
 	registraKo      map[string]error
@@ -181,8 +183,8 @@ func (n *negozio) evento(nome string) {
 	for _, v := range []string{"1.0.0", "1.3.0"} {
 		if n.parte(v) && (v != "1.0.0" || !slices.Contains(n.eventi, aggiorna.EsitoRitornoInCorso)) {
 			u := n.ultimo(n.t)
-			if v == "1.3.0" && u.Esito == aggiorna.EsitoRientrato {
-				continue // rientro finito: è lei che deve partire
+			if v == "1.3.0" && (u.Esito == aggiorna.EsitoRientrato || (n.nuovaPuò && (u.Id != idInterrotta || u.Esito == aggiorna.EsitoRiuscito))) {
+				continue // rientro finito, o prova: è lei che deve partire
 			}
 			if v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
 				n.t.Errorf("dopo «%s» parte da fuori la %s: %v", nome, v, n.eventi)
@@ -201,7 +203,7 @@ func (n *negozio) parte(v string) bool {
 	e := s.UltimoScambio.Esito
 	switch giornale.Leggi(n.a.cartellaDati).Stato {
 	case giornale.Interrotta:
-		return (v == "1.0.0" && e == aggiorna.EsitoRitornato) || (v == "1.3.0" && n.torna && e == aggiorna.EsitoRientrato)
+		return (v == "1.3.0" && !n.torna && e == aggiorna.EsitoRiuscito) || (v == "1.0.0" && e == aggiorna.EsitoRitornato) || (v == "1.3.0" && n.torna && e == aggiorna.EsitoRientrato)
 	case giornale.InCorso:
 		operazione, ruolo := giornale.OperazioneAggiornamento, "partenza"
 		if n.torna {
@@ -243,9 +245,14 @@ func (s servizioNegozio) Avvia(context.Context) error {
 	n.avvii++
 	v := n.corrente(n.t)
 	if n.parte(v) {
-		n.acceso, n.sordo = true, n.avviaKo
+		n.acceso, n.sordo = true, n.avviaKo || (v == "1.3.0" && n.nuovaSorda)
 		n.chiuso = giornale.Leggi(n.a.cartellaDati).Stato == giornale.Interrotta
-		scriviFile(n.t, filepath.Join(n.a.cartellaDati, NomeDatabase+"-wal"), "wal di prima")
+		wal := filepath.Join(n.a.cartellaDati, NomeDatabase+"-wal")
+		if v == "1.0.0" {
+			scriviFile(n.t, wal, "wal di prima")
+		} else if err := os.Chtimes(wal, time.Time{}, n.a.adesso()); err != nil { // la nuova scrive mentre è in prova
+			n.t.Error(err)
+		}
 	}
 	n.evento("avvia")
 	return nil
@@ -264,7 +271,7 @@ func (s saluteNegozio) Prova(context.Context) error {
 	if s.n.altroSullaPorta {
 		return nil
 	}
-	if s.n.acceso {
+	if e := s.n.eventi; s.n.acceso && !(s.n.sordo && len(e) > 0 && e[len(e)-1] == "salute") { // un'attesa a vuoto è un passo solo
 		s.n.evento("salute")
 	}
 	if !s.n.acceso || s.n.sordo {
@@ -454,7 +461,7 @@ func TestRitornoRipresoDueBlackout(t *testing.T) {
 // Il giro normale spento a ogni passo: se il database di prima era già al suo posto la ripresa lo finisce, se no resta com'era.
 func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 	for gi, g := range giriMovimento()[:2] {
-		ripresi := 0
+		ripresi, provati := 0, 0
 		for k := 1; ; k++ {
 			m := osserva(t, g)
 			m.senzaAltr, m.spegniA = true, k
@@ -478,11 +485,28 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 			_, errCopia := os.Lstat(filepath.Join(m.p.a.cartellaDati, CartellaCopie, copia, NomeDatabase))
 			n := nuovoNegozio(t, m.p, g.torna)
 			n.a.accensione = func() (string, error) { return "accensione-2", nil }
+			inProva := !g.torna && errCopia == nil && m.p.corrente(t) == g.a && (u.Id != m.p.id || u.Esito == aggiorna.EsitoDatiInMovimento) &&
+				!slices.Contains(m.eventi, "rinomina")
+			n.nuovaPuò = inProva
+			scritti(t, n.a, n.a.adesso())
+			delete(m.p.erroriUnaVolta, "binario") // adesso la nuova risponde
+			m.acceso = false
 			prima := n.foto()
 			e, err := n.chiedi(t, ripresaDi(m.p.id))
 			if transizione && errors.Is(errCopia, os.ErrNotExist) && !ambiguo {
 				ripresi++
 				if err != nil || e != aggiorna.EsitoRitornato || !n.acceso || n.corrente(t) != "1.0.0" {
+					t.Errorf("%s, spento al passo %d (%v): %q %v", g.nome, k, m.eventi, e, err)
+				}
+				continue
+			}
+			if inProva { // slice 280
+				provati++
+				voluto, v := aggiorna.EsitoRiuscito, g.a
+				if transizione {
+					voluto, v = aggiorna.EsitoRitornato, g.da
+				}
+				if e != voluto || (err != nil) != transizione || !n.acceso || !n.chiuso || n.corrente(t) != v {
 					t.Errorf("%s, spento al passo %d (%v): %q %v", g.nome, k, m.eventi, e, err)
 				}
 				continue
@@ -500,8 +524,8 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 				t.Errorf("%s, spento al passo %d: doveva restare fermo: %q", g.nome, k, e)
 			}
 		}
-		if ripresi < 4 {
-			t.Errorf("%s: solo %d passi ripresi", g.nome, ripresi)
+		if ripresi < 4 || (provati > 3) == g.torna {
+			t.Errorf("%s: solo %d passi ripresi, %d in prova", g.nome, ripresi, provati)
 		}
 	}
 }

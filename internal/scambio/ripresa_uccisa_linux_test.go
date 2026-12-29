@@ -114,12 +114,19 @@ func TestRipresaDopoUnProcessoUcciso(t *testing.T) {
 			p := nuovaProva(t)
 			p.a.radice, p.a.cartellaDati, p.a.cartellaStato = l.Radice, l.Dati, l.CartellaStato
 			p.a.fileStato, p.a.cartellaRichiesta = l.FileStato, l.Richieste
+			p.a.stessoBinario = func(_ int, b string) error {
+				if c, err := aggiorna.Corrente(l.Radice); err != nil || b != binarioDi(l.Radice, c.String()) {
+					return errFinto
+				}
+				return nil
+			}
 			p.a.comandoAspetta = func(id string) (bool, error) { return comandoAspettaVero(l.Dati, id) }
 			p.a.accensione = func() (string, error) { return "accensione-2", nil }
 			if s := giornale.Leggi(l.Dati).Stato; s != giornale.Interrotta {
 				t.Fatalf("giornale %v", s)
 			}
 			prima, radice := foto(t, l.Dati), foto(t, l.Radice)
+			p.erroriUnaVolta["salute"] = errFinto // il PC si è appena riacceso: il servizio è fermo
 			var e string
 			if c.passo == "richiesta" { // rimasta sul disco: la unit path fa partire l'aiutante da sola
 				e, err = p.a.esegui(context.Background())
@@ -129,9 +136,9 @@ func TestRipresaDopoUnProcessoUcciso(t *testing.T) {
 			if !uguali(prima, foto(t, l.Dati)) {
 				t.Error("la cartella dei dati è cambiata")
 			}
-			if !c.riparte {
-				if err == nil || e != "" || len(p.chiamate) != 0 || !uguali(radice, foto(t, l.Radice)) {
-					t.Fatalf("doveva restare fermo: %q %v %v", e, err, p.chiamate)
+			if !c.riparte { // la nuova era in prova: si finisce (slice 280)
+				if u := p.ultimo(t); err != nil || e != aggiorna.EsitoRiuscito || u.Id != idInterrotta || u.Esito != e || !uguali(radice, foto(t, l.Radice)) {
+					t.Fatalf("doveva finire la prova: %q %v %v %+v", e, err, p.chiamate, u)
 				}
 				return
 			}

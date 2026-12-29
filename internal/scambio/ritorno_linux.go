@@ -62,7 +62,7 @@ func (a *ambiente) fileDellUtente(dfd int, nome string, u Utente, vietati uint32
 		return infoFile{}, pubblico(fmt.Sprintf("%s non è un file normale dell'utente del servizio con i permessi giusti "+
 			"(un collegamento simbolico non va)", nome))
 	}
-	return infoFile{presente: true, dimensione: st.Size, dev: uint64(st.Dev), ino: st.Ino}, nil
+	return infoFile{presente: true, dimensione: st.Size, dev: uint64(st.Dev), ino: st.Ino, scritto: time.Unix(st.Mtim.Unix())}, nil
 }
 
 // accanto sono i file che SQLite tiene accanto al database: vanno con lui (un -wal o un -journal rimasti accanto alla

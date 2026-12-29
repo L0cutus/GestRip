@@ -56,6 +56,10 @@ const NotaDisco = "il disco ha sbagliato una scrittura durante il cambio di vers
 // riconosce quale frase scrivere per il titolare.
 const InizioRitornoRipreso = "ritorno finito dopo un'interruzione: "
 
+// InizioProvaRipresa apre il messaggio di un «riuscito» finito dalla ripresa: la versione nuova era in prova quando tutto si è
+// interrotto (slice 280). Anche qui serve ci sceglie la frase.
+const InizioProvaRipresa = "prova finita dopo un'interruzione: "
+
 // NotaAttualeAlSuoPosto è nel messaggio di un «fallito» del rientro fermato con il database dell'attuale già rimesso (slice 274):
 // chi lo legge non deve cercarlo fra i dati messi da parte.
 const NotaAttualeAlSuoPosto = "database dell'attuale di nuovo al suo posto nella cartella dei dati"

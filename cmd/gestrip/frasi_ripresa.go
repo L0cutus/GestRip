@@ -9,7 +9,7 @@ import (
 
 // Le frasi per il titolare di un ritorno finito dalla ripresa (slice 276), approvate da Stefano parola per parola (C-137, D-277).
 
-// ritornoFinito è in tutte e due le frasi del ritorno: la pagina «Aggiornamenti» le riconosce da qui.
+// ritornoFinito è nelle frasi delle operazioni finite dalla ripresa: la pagina «Aggiornamenti» le riconosce da qui.
 const ritornoFinito = "è finito: GestRip è alla versione "
 
 const datiAParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 " +
@@ -17,6 +17,12 @@ const datiAParte = " Quello che è stato scritto dopo non si vede più, ma è co
 
 const fraseDisco = " Il disco di questo computer ha sbagliato una scrittura. GestRip funziona, ma fai controllare il disco da chi " +
 	"ti aiuta con GestRip."
+
+// fraseProvaFinita: l'aggiornamento finito dalla ripresa (slice 280). BOZZA: aspetta il sì di Stefano.
+func fraseProvaFinita(nuova string) string {
+	return "L'aggiornamento alla " + nuova + " si era interrotto, di solito perché è mancata la corrente. Adesso " + ritornoFinito + nuova +
+		" e i dati ci sono tutti."
+}
 
 // fraseDiChiusura è il testo che serve scrive nel giornale quando chiude da solo l'operazione r con l'esito sc.
 func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura) string {
@@ -30,6 +36,9 @@ func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura
 				"tutto, di solito perché è mancata la corrente. Adesso il ritorno " + ritornoFinito + r.Da + ", con i dati di prima " +
 				"dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) + "." + datiAParte
 		}
+	}
+	if sc.Esito == aggiorna.EsitoRiuscito && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa) {
+		testo = fraseProvaFinita(r.A)
 	}
 	if strings.Contains(sc.Messaggio, aggiorna.NotaDisco) {
 		testo += fraseDisco

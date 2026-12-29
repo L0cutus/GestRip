@@ -182,7 +182,11 @@ func TestRipresaServeChiede(t *testing.T) {
 		{"fallito con dati da parte", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "/x/y")), false},
 		{"ritorno in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), true},
 		{"dati in movimento", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoDatiInMovimento, idRipresa, "/x/y")), true},
-		{"current sulla nuova", "1.5.0", "1.5.0", nil, false},
+		{"nuova in prova", "1.5.0", "1.5.0", nil, true},
+		{"nuova in prova, stato di un'altra", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoFallito, idRipresaAlt, "")), true},
+		{"nuova, dati in movimento", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoDatiInMovimento, idRipresa, "/x/y")), true},
+		{"nuova, fallito", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "")), false},
+		{"nuova, ritorno in corso", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), false},
 		{"programma che non è current", "1.4.0", "1.5.0", nil, false},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
@@ -246,6 +250,20 @@ func TestRipresaServeNonInsiste(t *testing.T) {
 	// Un serve su un'altra cartella non parla con l'aiutante.
 	if luoghiDellaMacchina(p.db) != nil || luoghiDellaMacchina(dbDiDefault) == nil {
 		t.Error("luoghi della macchina")
+	}
+}
+
+// La nuova è in prova solo all'ultimo passo di un aggiornamento.
+func TestRipresaProvaDaFinire(t *testing.T) {
+	for passo := 0; passo <= len(passiAggiornamento)+1; passo++ {
+		r := &giornale.Registrazione{Operazione: operazioneAggiornamento, Da: "1.4.0", A: "1.5.0", Passi: passiAggiornamento, Passo: passo}
+		if provaDaFinire(r, "1.5.0") != (passo == len(passiAggiornamento)) || provaDaFinire(r, "1.4.0") {
+			t.Errorf("passo %d", passo)
+		}
+	}
+	p := nuovaRipresa(t, operazioneTornaIndietro, "1.3.0", "1.3.0")
+	if avvisi := p.avvia("1.3.0"); p.richiesta(t) != nil {
+		t.Errorf("chiesto per un torna-indietro: %s", avvisi)
 	}
 }
 
@@ -552,6 +570,8 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 	for _, c := range []struct {
 		operazione, arrivo, current, messaggio, voluta string
 	}{
+		{operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.InizioProvaRipresa + "x", fraseProvaFinita("1.5.0")},
+		{operazioneAggiornamento, "1.5.0", "1.5.0", "x", inizioRichiusa + "L'aggiornamento però era già finito bene: GestRip è alla versione 1.5.0."},
 		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioRitornoRipreso + "x", "La versione nuova 1.5.0 non è partita bene, e mentre " +
 			"GestRip tornava alla 1.4.0 si è interrotto tutto, di solito perché è mancata la corrente. Adesso il ritorno è finito: GestRip è alla " +
 			"versione 1.4.0, con i dati di prima dell'aggiornamento iniziato il 28/12/2026 alle 23:00." + aParte},
@@ -566,6 +586,9 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 			sc := aggiorna.Scambio{Esito: aggiorna.EsitoRitornato, Id: idRipresa, Da: "1.4.0", A: c.arrivo, Messaggio: c.messaggio, DatiNuovi: "/x/y"}
 			if c.operazione == operazioneTornaIndietro {
 				sc.Riferimento = idRipresaAlt
+			}
+			if c.operazione == operazioneAggiornamento && c.current == c.arrivo {
+				sc.Esito, sc.DatiNuovi = aggiorna.EsitoRiuscito, ""
 			}
 			voluta := c.voluta
 			if nota {

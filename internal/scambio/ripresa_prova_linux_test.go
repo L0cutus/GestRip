@@ -1,0 +1,612 @@
+//go:build linux
+
+package scambio
+
+import (
+	"context"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
+)
+
+// La ripresa con la versione nuova in prova (slice 280): 1.0.0 è la versione di prima, 1.3.0 la nuova, già corrente.
+
+// scritti dà a database e -wal la stessa ora di ultima scrittura.
+func scritti(t *testing.T, a *ambiente, quando time.Time) {
+	t.Helper()
+	for _, s := range []string{"", "-wal"} {
+		if err := os.Chtimes(filepath.Join(a.cartellaDati, NomeDatabase+s), time.Time{}, quando); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (n *negozio) dati(x string) string {
+	return filepath.Join(n.a.cartellaDati, filepath.FromSlash(x))
+}
+
+func (n *negozio) segno() segnoProva {
+	n.t.Helper()
+	var s segnoProva
+	b, err := os.ReadFile(filepath.Join(n.a.cartellaStato, NomeProva))
+	if err := errors.Join(err, jsonv2.Unmarshal(b, &s)); err != nil {
+		n.t.Fatal(err)
+	}
+	return s
+}
+
+func (n *negozio) scriviSegnoProva(s segnoProva) {
+	n.t.Helper()
+	if err := n.a.scriviSegno(NomeProva, s); err != nil {
+		n.t.Fatal(err)
+	}
+}
+
+// inizioProva: la prova è cominciata un'ora prima della ripresa, nell'accensione di prima.
+func inizioProva(a *ambiente) time.Time { return a.adesso().Add(-time.Hour) }
+
+// inProva prepara il quadro; inMovimento: con «dati-in-movimento» già scritto e niente spostato.
+func inProva(t *testing.T, inMovimento bool) *negozio {
+	t.Helper()
+	p := nuovaProva(t)
+	scriviFile(t, binarioDi(p.a.radice, "1.3.0"), "programma finto della versione nuova")
+	if err := aggiorna.Scambia(p.a.radice, "1.3.0"); err != nil {
+		t.Fatal(err)
+	}
+	scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaCopie, idInterrotta, NomeDatabase), contenutoDiPrima)
+	p.interrompi(t, giornale.OperazioneAggiornamento, "1.0.0", "1.3.0", idInterrotta, 2)
+	if err := p.a.scriviSegno(NomeProva, segnoProva{Id: idInterrotta, Accensione: "accensione-0", Quando: inizioProva(p.a)}); err != nil {
+		t.Fatal(err)
+	}
+	scritti(t, p.a, inizioProva(p.a).Add(10*time.Minute))
+	if inMovimento {
+		sc := movimentoDi(p)
+		if err := aggiorna.RegistraScambio(p.a.fileStato, sc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n := nuovoNegozio(t, p, false)
+	n.nuovaPuò = true
+	rinomina := n.a.rinominaIn
+	n.a.rinominaIn = func(d int, da string, e int, a string) error {
+		n.evento("prima di rinomina " + da)
+		err := rinomina(d, da, e, a)
+		n.evento("rinomina " + da)
+		return err
+	}
+	return n
+}
+
+func movimentoDi(p *prova) aggiorna.Scambio {
+	return aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Messaggio: "x",
+		Quando: inizioProva(p.a).Add(11 * time.Minute), DatiNuovi: filepath.Join(p.a.cartellaDati, PrefissoDopo+idInterrotta+"-20261219T014100Z")}
+}
+
+// provaFinita: la nuova al lavoro, i dati dove erano, il giornale chiuso.
+func (n *negozio) provaFinita() {
+	n.t.Helper()
+	s, _, err := aggiorna.LeggiStato(n.a.fileStato)
+	if u := s.UltimoScambio; err != nil || u.Esito != aggiorna.EsitoRiuscito || u.Id != idInterrotta || u.Da != "1.0.0" || u.A != "1.3.0" ||
+		u.DatiNuovi != "" || !strings.HasPrefix(u.Messaggio, aggiorna.InizioProvaRipresa) || s.Massimo != "1.3.0" {
+		n.t.Errorf("stato %+v %v", s, err)
+	}
+	if !n.acceso || !n.chiuso || n.corrente(n.t) != "1.3.0" {
+		n.t.Errorf("acceso %v, chiuso %v, current %s: %v", n.acceso, n.chiuso, n.corrente(n.t), n.eventi)
+	}
+	n.contenuti(map[string]string{NomeDatabase: contenutoNuovo, NomeDatabase + "-wal": walNuovo, CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase: contenutoDiPrima})
+}
+
+// tornata: la versione di prima al lavoro sulla sua copia, i dati della nuova da parte, tutti.
+func (n *negozio) tornata() {
+	n.t.Helper()
+	u := n.ultimo(n.t)
+	if u.Esito != aggiorna.EsitoRitornato || u.Id != idInterrotta || u.Da != "1.0.0" || u.A != "1.3.0" || !strings.HasPrefix(u.Messaggio, aggiorna.InizioRitornoRipreso) {
+		n.t.Errorf("stato %+v", u)
+	}
+	if !n.acceso || !n.chiuso || n.corrente(n.t) != "1.0.0" {
+		n.t.Errorf("acceso %v, chiuso %v, current %s: %v", n.acceso, n.chiuso, n.corrente(n.t), n.eventi)
+	}
+	dopo := filepath.Base(u.DatiNuovi)
+	n.contenuti(map[string]string{NomeDatabase: contenutoDiPrima, dopo: contenutoNuovo, dopo + "-wal": walNuovo})
+}
+
+func (n *negozio) contenuti(m map[string]string) {
+	n.t.Helper()
+	for f, c := range m {
+		if b, err := os.ReadFile(n.dati(f)); err != nil || string(b) != c {
+			n.t.Errorf("%s: %q %v", f, b, err)
+		}
+	}
+}
+
+// ferma: «fallito» con la nuova corrente, nessun dato toccato.
+func (n *negozio) restaFerma(e string, err error, perché string) {
+	n.t.Helper()
+	u := n.ultimo(n.t)
+	if err == nil || e != aggiorna.EsitoFallito || u.Esito != e || u.Id != idInterrotta || u.DatiNuovi != "" || !strings.Contains(u.Messaggio, perché) {
+		n.t.Errorf("%q %v %+v", e, err, u)
+	}
+	if n.acceso || n.corrente(n.t) != "1.3.0" || n.avvii == 0 {
+		n.t.Errorf("acceso %v, avvii %d, current %s", n.acceso, n.avvii, n.corrente(n.t))
+	}
+	n.contenuti(map[string]string{NomeDatabase: contenutoNuovo, NomeDatabase + "-wal": walNuovo, CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase: contenutoDiPrima})
+}
+
+func TestProvaRipresa(t *testing.T) {
+	t.Run("risponde", func(t *testing.T) {
+		n := inProva(t, false)
+		if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || err != nil {
+			t.Fatalf("%q %v", e, err)
+		}
+		n.provaFinita()
+		voluti := []string{"fsync stato", "ferma", "fsync opt", "fsync stato", "avvia", "salute", "prima di riuscito", "riuscito", "ferma", "avvia"}
+		if n.eventi = n.eventi[1:]; !slices.Equal(n.eventi, voluti) {
+			t.Errorf("passi %v\nvoluti %v", n.eventi, voluti)
+		}
+		if s := n.segno(); s.Id != idInterrotta || s.Accensione != "accensione-1" || !s.Quando.Equal(n.a.adesso()) || s.Riprese != 1 || s.RitornoVietato {
+			t.Errorf("segno %+v", s)
+		}
+	})
+	t.Run("non risponde", func(t *testing.T) {
+		n := inProva(t, false)
+		n.nuovaSorda = true
+		if e, err := n.riprendi(); e != aggiorna.EsitoRitornato || err == nil {
+			t.Fatalf("%q %v", e, err)
+		}
+		n.tornata()
+	})
+	t.Run("ritorno già deciso", func(t *testing.T) {
+		n := inProva(t, true)
+		if e, err := n.riprendi(); e != aggiorna.EsitoRitornato || err == nil {
+			t.Fatalf("%q %v", e, err)
+		}
+		n.tornata()
+		// La nuova non si riavvia: il primo avvio viene dopo «ritorno-in-corso».
+		if i, j := slices.Index(n.eventi, "avvia"), slices.Index(n.eventi, aggiorna.EsitoRitornoInCorso); i < j || j < 0 {
+			t.Errorf("%v", n.eventi)
+		}
+		if s := n.segno(); s.Riprese != 0 {
+			t.Errorf("segno %+v", s)
+		}
+	})
+	t.Run("massimo e stato non scritti", func(t *testing.T) {
+		n := inProva(t, false)
+		n.errori["massimo"] = errFinto
+		if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || !errors.Is(err, errFinto) || !strings.Contains(n.ultimo(t).Messaggio, "massimo non aggiornato") {
+			t.Errorf("%q %v", e, err)
+		}
+		n = inProva(t, false)
+		n.registraKo[aggiorna.EsitoRiuscito] = errFinto
+		if e, err := n.riprendi(); e != "" || !errors.Is(err, errFinto) || !n.acceso || n.fermate != 1 {
+			t.Errorf("%q %v, acceso %v, fermate %d", e, err, n.acceso, n.fermate)
+		}
+	})
+}
+
+// Il permesso di tornare indietro: ogni condizione tolta da sola lo nega, e la nuova che non risponde lascia tutto fermo.
+func TestProvaPermessoDiTornare(t *testing.T) {
+	cambia := func(f func(n *negozio, s *segnoProva)) func(*negozio) {
+		return func(n *negozio) { s := n.segno(); f(n, &s); n.scriviSegnoProva(s) }
+	}
+	scritto := func(file string, dopo time.Duration) func(*negozio) {
+		return func(n *negozio) {
+			if err := os.Chtimes(n.dati(file), time.Time{}, inizioProva(n.a).Add(dopo)); err != nil {
+				n.t.Fatal(err)
+			}
+		}
+	}
+	segno := filepath.FromSlash("prova.json")
+	for nome, c := range map[string]struct {
+		guasta func(*negozio)
+		perché string
+	}{
+		"segno assente":                {func(n *negozio) { _ = os.Remove(filepath.Join(n.a.cartellaStato, segno)) }, "non c'è il segno"},
+		"segno rotto":                  {func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, segno), "{") }, "non c'è il segno"},
+		"segno di un'altra operazione": {cambia(func(_ *negozio, s *segnoProva) { s.Id = idDaDisfare }), "non c'è il segno"},
+		"riprese negative":             {cambia(func(_ *negozio, s *segnoProva) { s.Riprese = -1 }), "non c'è il segno"},
+		"già vietato":                  {cambia(func(_ *negozio, s *segnoProva) { s.RitornoVietato = true }), "già vietato"},
+		"stessa accensione":            {cambia(func(_ *negozio, s *segnoProva) { s.Accensione = "accensione-1" }), "mai spento"},
+		"nel futuro":                   {cambia(func(n *negozio, s *segnoProva) { s.Quando = n.a.adesso().Add(time.Second) }), "nel futuro"},
+		"database scritto dopo":        {scritto(NomeDatabase, margineProva+time.Second), "si è lavorato"},
+		"wal scritto dopo":             {scritto(NomeDatabase+"-wal", margineProva+time.Second), "si è lavorato"},
+		"versione di prima assente":    {func(n *negozio) { _ = os.RemoveAll(filepath.Join(n.a.radice, "releases", "1.0.0")) }, "1.0.0 non è installata"},
+		"senza il suo programma":       {func(n *negozio) { _ = os.Remove(binarioDi(n.a.radice, "1.0.0")) }, "manca il programma"},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			n := inProva(t, false)
+			c.guasta(n)
+			n.nuovaSorda = true
+			e, err := n.riprendi()
+			n.restaFerma(e, err, c.perché)
+			if !n.segno().RitornoVietato {
+				t.Error("il divieto non è rimasto nel segno")
+			}
+			// Alla riaccensione l'esito c'è già: non si riprova.
+			n.a.accensione = func() (string, error) { return "accensione-2", nil }
+			prima := n.foto()
+			if e, err := n.riprendi(); err == nil || e != "" {
+				t.Errorf("riprovato: %q %v", e, err)
+			}
+			n.comePrima(prima)
+
+			// La stessa cosa con la nuova che risponde: finire si può sempre.
+			n = inProva(t, false)
+			c.guasta(n)
+			if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || err != nil {
+				t.Fatalf("%q %v", e, err)
+			}
+			n.provaFinita()
+		})
+	}
+	for _, f := range []string{NomeDatabase, NomeDatabase + "-wal"} {
+		n := inProva(t, false)
+		scritto(f, margineProva)(n)
+		n.nuovaSorda = true
+		if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
+			t.Errorf("%s scritto al limite: %q", f, e)
+		}
+	}
+	if margineProva != 20*time.Minute || ripreseMassime != 3 {
+		t.Error("D-280: 20 minuti e tre riprese")
+	}
+}
+
+// Muoiono comando e aiutante, il PC resta acceso con la nuova al lavoro tutta la notte, poi manca la corrente e la nuova non
+// riparte. Se nessuno ha scritto niente tornare indietro non perde niente, e si torna; se alle 2:30 il backup ha scritto nel
+// database non si può sapere che cosa c'è di nuovo, e si resta fermi.
+func TestProvaNotteIntera(t *testing.T) {
+	for _, backup := range []bool{false, true} {
+		n := inProva(t, false)
+		s := n.segno()
+		s.Quando = n.a.adesso().Add(-12 * time.Hour)
+		n.scriviSegnoProva(s)
+		scritti(t, n.a, s.Quando.Add(5*time.Minute))
+		if backup {
+			if err := os.Chtimes(n.dati(NomeDatabase+"-wal"), time.Time{}, s.Quando.Add(6*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		n.nuovaSorda = true
+		e, err := n.riprendi()
+		if backup {
+			n.restaFerma(e, err, "si è lavorato")
+		} else if e != aggiorna.EsitoRitornato {
+			t.Errorf("%q %v", e, err)
+		} else {
+			n.tornata()
+		}
+	}
+}
+
+// Quattro blackout di fila mentre si aspetta la nuova: tre volte si riavvia, la quarta si torna indietro, o si resta fermi.
+func TestProvaBlackoutRipetuti(t *testing.T) {
+	for _, vietato := range []bool{false, true} {
+		n := inProva(t, false)
+		if vietato {
+			s := n.segno()
+			s.RitornoVietato = true
+			n.scriviSegnoProva(s)
+		}
+		for i := 1; i <= 3; i++ {
+			n.a.accensione = func() (string, error) { return "accensione-" + string(rune('0'+i)), nil }
+			n.acceso, n.fermate, n.avvii = false, 0, 0
+			if !n.interrompiA(7) || n.eventi[6] != "salute" { // il primo evento è la richiesta tolta
+				t.Fatalf("blackout %d: %v", i, n.eventi)
+			}
+			if s := n.segno(); s.Riprese != i || s.RitornoVietato != vietato || n.avvii != 1 || n.ultimo(t).Id != "" {
+				t.Fatalf("blackout %d: %+v, avvii %d", i, s, n.avvii)
+			}
+		}
+		n.riaccendiIlPC(4)
+		e, err := n.riprendi()
+		// La quarta volta la nuova non si riavvia: il primo avvio viene dopo l'esito.
+		if i, j := slices.Index(n.eventi, "avvia"), slices.IndexFunc(n.eventi, func(x string) bool {
+			return x == aggiorna.EsitoRitornoInCorso || x == aggiorna.EsitoFallito
+		}); j < 0 || i < j {
+			t.Errorf("vietato %v: %v", vietato, n.eventi)
+		}
+		if vietato {
+			n.restaFerma(e, err, "troppe volte")
+			continue
+		}
+		if e != aggiorna.EsitoRitornato || err == nil {
+			t.Fatalf("%q %v", e, err)
+		}
+		n.tornata()
+	}
+}
+
+// La corrente manca a ogni passo della ripresa: alla riaccensione si finisce, tranne con le rinomine a metà.
+func TestProvaRipresaBlackoutOvunque(t *testing.T) {
+	for _, c := range []struct {
+		nome                string
+		inMovimento, sorda  bool
+		minimo, fermiAttesi int
+	}{{"risponde", false, false, 10, 0}, {"non risponde", false, true, 20, 4}, {"ritorno già deciso", true, false, 18, 4}} {
+		t.Run(c.nome, func(t *testing.T) {
+			fermi := 0
+			for k := 1; ; k++ {
+				n := inProva(t, c.inMovimento)
+				n.nuovaSorda = c.sorda
+				if !n.interrompiA(k) {
+					if k <= c.minimo || fermi != c.fermiAttesi {
+						t.Errorf("%d passi, %d fermi", k-1, fermi)
+					}
+					break
+				}
+				passo := n.eventi[k-1]
+				_, errDB := os.Lstat(n.dati(NomeDatabase))
+				_, errCopia := os.Lstat(n.dati(CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase))
+				gruppo, _ := filepath.Glob(n.dati(PrefissoDopo + idInterrotta + "*"))
+				aMetà := len(gruppo) > 0 && errCopia == nil
+				n.a.accensione = func() (string, error) { return "accensione-2", nil }
+				n.eventi, n.spegniA, n.acceso, n.fermate, n.avvii = nil, 0, false, 0, 0
+				prima := n.foto()
+				if u := n.ultimo(t); u.Id == idInterrotta && (u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoRitornato) {
+					if err := n.a.servizio.Avvia(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+				} else if e, err := n.riprendi(); aMetà {
+					fermi++
+					if err == nil || e != "" || errDB == nil && len(gruppo) == 0 {
+						t.Errorf("passo %d (%s): doveva restare fermo: %q %v", k, passo, e, err)
+					}
+					n.comePrima(prima)
+					continue
+				}
+				if u := n.ultimo(t); u.Esito == aggiorna.EsitoRiuscito {
+					n.provaFinita()
+				} else {
+					n.tornata()
+				}
+				if t.Failed() {
+					t.Fatalf("spento al passo %d (%s)", k, passo)
+				}
+			}
+		})
+	}
+}
+
+// Ogni condizione del quadro tolta da sola: niente toccato, byte per byte.
+func TestProvaNonRipresa(t *testing.T) {
+	togli := func(f func(n *negozio) string) func(*negozio) {
+		return func(n *negozio) {
+			p := f(n)
+			if _, err := os.Lstat(p); err != nil {
+				n.t.Fatal(err)
+			}
+			if err := os.RemoveAll(p); err != nil {
+				n.t.Fatal(err)
+			}
+		}
+	}
+	file := func(x string) func(*negozio) { return func(n *negozio) { scriviFile(n.t, n.dati(x), "x") } }
+	stato := func(f func(n *negozio, s *aggiorna.Scambio)) func(*negozio) {
+		return func(n *negozio) {
+			s := movimentoDi(n.prova)
+			f(n, &s)
+			if err := aggiorna.RegistraScambio(n.a.fileStato, s); err != nil {
+				n.t.Fatal(err)
+			}
+		}
+	}
+	registro := func(operaz, da, a, id string, passo int) func(*negozio) {
+		return func(n *negozio) {
+			if err := os.Remove(n.dati(giornale.NomeGiornale)); err != nil {
+				n.t.Fatal(err)
+			}
+			n.interrompi(n.t, operaz, da, a, id, passo)
+		}
+	}
+	copia := CartellaCopie + "/" + idInterrotta
+	agg := giornale.OperazioneAggiornamento
+	tutti := map[string]func(*negozio){
+		"giornale assente":            togli(func(n *negozio) string { return n.dati(giornale.NomeGiornale) }),
+		"giornale di un'altra":        registro(agg, "1.0.0", "1.3.0", idDaDisfare, 2),
+		"giornale al passo di prima":  registro(agg, "1.0.0", "1.3.0", idInterrotta, 1),
+		"giornale di un ritorno":      registro(giornale.OperazioneTornaIndietro, "1.0.0", "1.3.0", idInterrotta, 2),
+		"giornale verso un'altra":     registro(agg, "1.0.0", "1.4.0", idInterrotta, 2),
+		"stato rotto":                 func(n *negozio) { scriviFile(n.t, n.a.fileStato, "{") },
+		"nuova senza programma":       togli(func(n *negozio) string { return binarioDi(n.a.radice, "1.3.0") }),
+		"database assente":            togli(func(n *negozio) string { return n.dati(NomeDatabase) }),
+		"database vuoto":              func(n *negozio) { scriviFile(n.t, n.dati(NomeDatabase), "") },
+		"journal accanto":             file(NomeDatabase + "-journal"),
+		"copia assente":               togli(func(n *negozio) string { return n.dati(copia + "/" + NomeDatabase) }),
+		"cartella della copia":        togli(func(n *negozio) string { return n.dati(copia) }),
+		"copia con un wal":            file(copia + "/" + NomeDatabase + "-wal"),
+		"database già messo da parte": file(PrefissoDopo + idInterrotta + "-20261219T014100Z"),
+		"solo un vicino da parte":     file(PrefissoDopo + idInterrotta + "-20261219T014100Z-wal"),
+		"cartella messa da parte":     file(CartellaMessiDaParte + "/20261219-014100-" + idInterrotta + "/x"),
+		"esito fallito":               stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito, s.DatiNuovi = aggiorna.EsitoFallito, "" }),
+		"ritorno in corso":            stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRitornoInCorso }),
+		"movimento da un'altra":       stato(func(_ *negozio, s *aggiorna.Scambio) { s.Da = "0.9.0" }),
+		"movimento verso un'altra":    stato(func(_ *negozio, s *aggiorna.Scambio) { s.A = "1.4.0" }),
+		"movimento in un altro posto": stato(func(n *negozio, s *aggiorna.Scambio) { s.DatiNuovi = n.dati("altrove") }),
+		"movimento di un'altra operazione": stato(func(n *negozio, s *aggiorna.Scambio) {
+			s.Id, s.DatiNuovi = idDaDisfare, n.dati(PrefissoDopo+idDaDisfare+"-20261219T014100Z")
+		}),
+	}
+	soloMovimento := map[string]func(*negozio){
+		"versione di prima assente": togli(func(n *negozio) string { return filepath.Join(n.a.radice, "releases", "1.0.0") }),
+		"scritto dopo il movimento": func(n *negozio) { scritti(n.t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento+time.Second)) },
+	}
+	for _, inMovimento := range []bool{false, true} {
+		casi := maps.Clone(tutti)
+		if inMovimento {
+			maps.Copy(casi, soloMovimento)
+		}
+		for nome, guasta := range casi {
+			n := inProva(t, inMovimento)
+			guasta(n)
+			prima := n.foto()
+			if e, err := n.riprendi(); err == nil || e != "" || n.fermate+n.avvii != 0 {
+				t.Errorf("%s (movimento %v): %q %v, fermate %d, avvii %d", nome, inMovimento, e, err, n.fermate, n.avvii)
+			}
+			n.comePrima(prima)
+
+			// Lo stesso guasto quando il servizio è già stato fermato: niente toccato, e si riaccende per la pagina di blocco.
+			n = inProva(t, inMovimento)
+			prima = n.foto()
+			n.dopoLaFermata = func() { guasta(n); prima = n.foto() }
+			if e, err := n.riprendi(); err == nil || e != "" || n.acceso {
+				t.Errorf("%s dopo la fermata (movimento %v): %q %v, acceso %v", nome, inMovimento, e, err, n.acceso)
+			}
+			n.comePrima(prima)
+		}
+	}
+	n := inProva(t, true)
+	scritti(t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento))
+	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
+		t.Errorf("scritto al limite del movimento: %q", e)
+	}
+}
+
+// I guasti dell'aiutante prima di riavviare la nuova sono un rifiuto; la nuova già al lavoro non si ferma.
+func TestProvaRipresaGuasti(t *testing.T) {
+	t.Run("già al lavoro", func(t *testing.T) {
+		n := inProva(t, false)
+		n.acceso = true
+		if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 0 || !n.acceso || !strings.Contains(err.Error(), "attiva e risponde") {
+			t.Errorf("%q %v", e, err)
+		}
+	})
+	t.Run("già tentata in questa accensione", func(t *testing.T) {
+		n := inProva(t, false)
+		if err := n.a.segnaTentativo(idInterrotta); err != nil {
+			t.Fatal(err)
+		}
+		if e, err := n.riprendi(); err == nil || e != "" || n.fermate != 0 {
+			t.Errorf("%q %v", e, err)
+		}
+	})
+	t.Run("fermata non riuscita", func(t *testing.T) {
+		n := inProva(t, false)
+		n.fermaKo = func(int) error { return errFinto }
+		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.avvii != 0 {
+			t.Errorf("%q %v", e, err)
+		}
+	})
+	t.Run("segno non scritto", func(t *testing.T) {
+		n := inProva(t, false)
+		fsync, volte := fsyncDellaCartella, 0
+		fsyncDellaCartella = func(d string) error {
+			if d == n.a.cartellaStato {
+				if volte++; volte == 2 { // il primo è il tentativo
+					return errFinto
+				}
+			}
+			return fsync(d)
+		}
+		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.ultimo(t).Id != "" || n.acceso {
+			t.Errorf("%q %v", e, err)
+		}
+	})
+	t.Run("current non durevole", func(t *testing.T) {
+		n := inProva(t, false)
+		fsync := fsyncDellaCartella
+		fsyncDellaCartella = func(d string) error {
+			if d == n.a.radice {
+				return errFinto
+			}
+			return fsync(d)
+		}
+		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.avvii != 0 || n.segno().Riprese != 0 {
+			t.Errorf("%q %v, avvii %d", e, err, n.avvii)
+		}
+	})
+}
+
+// Un segnale durante la ripresa. Mentre si aspetta una versione non resta nessun esito, e si finisce all'accensione dopo; fra le
+// rinomine il ritorno va avanti fino all'attesa della versione di prima.
+func TestProvaRipresaSegnale(t *testing.T) {
+	for _, c := range []struct{ nome, evento, resta string }{
+		{"aspettando la nuova", "avvia", ""},
+		{"fra le rinomine", "rinomina " + NomeDatabase, aggiorna.EsitoRitornoInCorso},
+		{"aspettando la versione di prima", aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornoInCorso},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			liscio := inProva(t, c.resta != "")
+			_, _ = liscio.riprendi()
+			k := slices.Index(liscio.eventi, c.evento) + 1
+			if k == 0 {
+				t.Fatalf("%v", liscio.eventi)
+			}
+			n := inProva(t, c.resta != "")
+			n.nuovaSorda, n.avviaKo = true, true // l'attesa deve finire per il segnale
+			n.a.tempoAvvio = 20 * time.Second
+			registra, scambia, rinomina := n.a.registra, n.a.scambia, n.a.rinominaIn
+			manda := func(nome string) {
+				if nome == c.evento {
+					if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+						t.Error(err)
+					}
+					time.Sleep(50 * time.Millisecond)
+				}
+			}
+			n.a.registra = func(f string, s aggiorna.Scambio) error { err := registra(f, s); manda(s.Esito); return err }
+			n.a.scambia = func(r, v string) error { return scambia(r, v) }
+			n.a.rinominaIn = func(d int, da string, e int, a string) error {
+				err := rinomina(d, da, e, a)
+				manda("rinomina " + da)
+				return err
+			}
+			if c.evento == "avvia" {
+				n.a.stessoBinario = func(int, string) error { return nil }
+				n.a.salute = saluteFunzione(func() error { manda("avvia"); return errFinto })
+			}
+			e, err := n.riprendi()
+			u := n.ultimo(t)
+			if e != "" || err == nil || (c.resta == "" && u.Id != "") || (c.resta != "" && u.Esito != c.resta) {
+				t.Fatalf("%q %v %+v", e, err, u)
+			}
+			n.a.tempoAvvio, n.a.salute, n.a.rinominaIn, n.a.registra = 300*time.Millisecond, saluteNegozio{n}, rinomina, registra
+			n.nuovaSorda, n.avviaKo = false, false
+			n.riaccendiIlPC(2)
+			if _, err := n.riprendi(); err != nil {
+				t.Fatal(err)
+			}
+			if c.resta == "" {
+				n.provaFinita()
+			} else {
+				n.tornata()
+			}
+		})
+	}
+}
+
+// Nel giro normale il segno si scrive prima di cambiare current; se non si scrive l'aggiornamento va avanti lo stesso.
+func TestSegnoDellaProvaNelGiroNormale(t *testing.T) {
+	for _, ko := range []bool{false, true} {
+		p := nuovaProva(t)
+		p.richiedi(t, "1.3.0")
+		var registro strings.Builder
+		p.a.registro = &registro
+		if ko {
+			p.a.accensione = func() (string, error) { return "", errFinto }
+		}
+		scambia, visto := p.a.scambia, false
+		p.a.scambia = func(r, v string) error {
+			var s segnoProva
+			b, err := os.ReadFile(filepath.Join(p.a.cartellaStato, NomeProva))
+			visto = err == nil && jsonv2.Unmarshal(b, &s) == nil && s == segnoProva{Id: p.id, Accensione: "accensione-1", Quando: p.a.adesso()}
+			return scambia(r, v)
+		}
+		if e, err := p.a.esegui(t.Context()); e != aggiorna.EsitoRiuscito || err != nil || visto == ko || strings.Contains(registro.String(), "segno della prova") != ko {
+			t.Errorf("ko %v: %q %v, visto %v, registro %q", ko, e, err, visto, registro.String())
+		}
+	}
+}
+
+type saluteFunzione func() error
+
+func (s saluteFunzione) Prova(context.Context) error { return s() }

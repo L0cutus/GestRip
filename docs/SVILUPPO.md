@@ -1946,7 +1946,7 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-269 (slice 272 per la parte A, 29/12/2026, voce 55).** Con il database già rimesso (ritorno, torna-indietro, rientro) nessuna versione si avvia se il cambio
   di `current` non è durevole: un secondo fsync, poi «fallito» che comincia con `InizioCurrentIncerto`. Non si annulla, perché il database dell'altra versione è già da
   parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. La parte B2 è la voce della slice 276, la C
-  (finire la prova della versione nuova) è da fare.
+  quella della 280.
 - **D-269 parte B1 e D-271 (slice 274, 29/12/2026, voce 70).** Prima di spostare un database l'aiutante scrive, durevole, «dati-in-movimento» e ferma di nuovo il servizio
   (`annunciaLoSpostamento`, una sola per ritorno, torna-indietro e rientro). Finché c'è non parte nessuna versione; gli esiti che ne autorizzano una si scrivono solo con `current`
   durevole. Rimasto lì, aggiornamento, torna-indietro e import si rifiutano (`scambio.DatiInMovimento`) finché il giornale o il suo storico non dicono «risolta a mano» per quello
@@ -1958,6 +1958,13 @@ Via del coordinatore del 17/11, tutto approvato:
   della 269 non ferma il servizio: può trovarlo acceso, se è morto solo il comando. Restano al tecnico le rinomine a metà, il rientro e un torna-indietro
   «dati-in-movimento» con `current` già sulla versione di prima: sul disco è uguale a un rientro appena annunciato. Le frasi stanno in
   `cmd/gestrip/frasi_ripresa.go`.
+- **D-269 parte C e D-280 (slice 280, 29/12/2026).** Un aggiornamento interrotto con la versione nuova già corrente e il database non spostato lo finisce l'aiutante
+  (`quadroInProva` e `finisciLaProva`, `internal/scambio/ripresa_prova_linux.go`), con i passi e i lucchetti della 276. **Nessun esito:** riavvia la nuova e la controlla; se risponde
+  è «riuscito» e nessun dato si sposta. **«Dati-in-movimento» e niente spostato:** finisce il ritorno senza riavviarla, se il database non è stato scritto dopo quell'esito.
+  Finire si può sempre; **tornare indietro solo con il permesso**, valutato prima di ogni riavvio della nuova e, negato una volta, negato per sempre: segno di quell'operazione,
+  accensione del PC diversa, ora non nel futuro, database scritto al più 20 minuti dopo quell'ora, versione di prima installata. Il segno è `prova.json` (di root, accanto a `ripresa.json`): l'aiutante lo
+  scrive prima di cambiare `current`, e la ripresa prima di ogni riavvio. Tre riavvii interrotti, poi si torna indietro o ci si ferma. Un segnale mentre la ripresa aspetta una versione non lascia
+  un esito; durante le rinomine aspetta che siano finite.
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
   blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
   `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima

@@ -258,6 +258,12 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	if err != nil {
 		return g.fallitoPrima(ctx, err, "copia del database di prima non riuscita o non valida, niente scambio, riavviata la vecchia")
 	}
+	// Prima del cambio: non c'è mai la nuova corrente senza il segno. Senza, l'aggiornamento va avanti lo stesso: manca solo il
+	// permesso di tornare indietro dopo un'interruzione (slice 280, D-280).
+	if err := a.segnaProva(g.ric.Id); err != nil {
+		_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: segno della prova non scritto: se si interrompe tutto non si potrà tornare "+
+			"indietro da soli: %v\n", err)
+	}
 	var nota string
 	if err := a.scambia(a.radice, v); err != nil {
 		// L'errore dice da solo dov'è current, senza rileggerlo: cambiato ma non durevole (si annulla, prima di ogni altra
@@ -387,6 +393,10 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
+	if interrotto.Load() && g.ripresa {
+		// Nessuno aspetta l'esito: resta «ritorno-in-corso», e lo finisce la prossima accensione (finisciIlRitorno).
+		return "", errors.Join(causa, err, errors.New(fatto+", ma un segnale ha interrotto il controllo: si finisce alla prossima accensione"))
+	}
 	if interrotto.Load() {
 		esito, errG := g.fallito(err, motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
 			"di prima, lasciata avviata"+dati)
@@ -564,6 +574,8 @@ type giro struct {
 	scritto bool
 	// fermato: l'ultimo comando dato al servizio è una fermata riuscita (ferma e avvia).
 	fermato bool
+	// ripresa: il giro finisce un aggiornamento interrotto (slice 280): il comando non c'è più.
+	ripresa bool
 	// riferimento: nel torna-indietro (slice 214), l'id dell'aggiornamento da disfare, solo dopo averlo controllato;
 	// va in ogni esito dopo (aggiorna.Scambio.Riferimento).
 	riferimento string

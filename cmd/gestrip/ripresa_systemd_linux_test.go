@@ -322,6 +322,40 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		t.Errorf("i dati messi da parte sono cambiati: %v", err)
 	}
 
+	// 4b. La versione nuova era in prova (slice 280): lei chiede, l'aiutante la ferma, la riavvia, la controlla e la riavvia; lei chiude
+	// il giornale. Senza prova.json, come dopo un aggiornamento fatto da una versione che non lo scriveva: finire si può.
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	id = strings.Repeat("f", 32)
+	must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
+	l, err = giornale.Prendi(scambio.CartellaDati)
+	must(t, err)
+	op, err = giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
+	must(t, err)
+	must(t, errors.Join(op.Passo(2), l.Rilascia()))
+	corrente("1.5.0")
+	partenza = time.Now()
+	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	aspetta("la prova non è finita", 2*time.Minute, func() bool {
+		return giornale.Leggi(scambio.CartellaDati).Stato == giornale.Riuscita
+	})
+	aspetta("/healthz non risponde dopo la prova", time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+	t.Logf("prova finita da sola in %.1f s", time.Since(partenza).Seconds())
+	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.5.0" {
+		t.Errorf("current %v %v", c, err)
+	}
+	if s, _, err := aggiorna.LeggiStato(scambio.FileStato); err != nil || s.UltimoScambio.Id != id || s.UltimoScambio.Esito != aggiorna.EsitoRiuscito {
+		t.Errorf("stato %+v %v", s.UltimoScambio, err)
+	}
+	if _, err := os.Stat(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase)); err != nil {
+		t.Errorf("la copia di prima: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(scambio.CartellaStato, scambio.NomeProva)); err != nil || !strings.Contains(string(b), `"ritorno_vietato":true`) {
+		t.Errorf("segno della prova: %s %v", b, err)
+	}
+
 	// 5. Lo stesso ritorno, ma current non si può cambiare (cartella immutabile): l'aiutante vero scrive «fallito» e riaccende
 	// il servizio solo per la pagina di blocco (slice 278). La nuova trova il database di prima e non lo apre.
 	aMetà("e")

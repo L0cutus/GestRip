@@ -44,6 +44,8 @@ const (
 	FileRipresa = CartellaStato + "/" + NomeRipresa
 	// NomeRegistro e FileRegistro: il registro dell'ultima richiesta di scambio, cominciata o rifiutata (slice 274).
 	NomeRegistro = "ultima-richiesta.json"
+	// NomeProva: il segno della versione nuova in prova (slice 280, D-280), che dice se dopo un'interruzione si può tornare indietro.
+	NomeProva    = "prova.json"
 	FileRegistro = CartellaStato + "/" + NomeRegistro
 	// CartellaDati è la cartella dei dati di serve, dell'utente del servizio: il database, il giornale, la richiesta
 	// e le copie per il ritorno (slice 212). È la cartella di dbDiDefault in cmd/gestrip (lo controlla un test).
@@ -334,6 +336,8 @@ type infoFile struct {
 	dimensione int64
 	// dispositivo e inode: la copia controllata deve essere la stessa rimessa al posto del database.
 	dev, ino uint64
+	// scritto è l'ora dell'ultima scrittura (mtime).
+	scritto time.Time
 }
 
 // binarioDi è il binario della versione v nella radice.

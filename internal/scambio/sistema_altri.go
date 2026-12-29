@@ -43,6 +43,7 @@ func (a *ambiente) segnaCominciata(string) error        { return errSoloLinux }
 func (a *ambiente) segnaRifiutata(string, error) error  { return errSoloLinux }
 
 func (a *ambiente) segnaInstallazione(string, string) error { return errSoloLinux }
+func (a *ambiente) segnaProva(string) error                 { return errSoloLinux }
 
 func (a *ambiente) ancoraAtteso(string) error { return errSoloLinux }
 

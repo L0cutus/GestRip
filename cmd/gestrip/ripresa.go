@@ -17,13 +17,15 @@ import (
 )
 
 // All'avvio serve prova a chiudere da solo un aggiornamento o un torna-indietro interrotto (slice 269, D-264, D-266, voci 55
-// e 56). Tre casi soli:
+// e 56). Quattro casi soli:
 //   - l'aiutante ha già scritto l'esito finale di quell'operazione e current è dove l'esito dice: si scrive la fine nel
 //     giornale e si parte;
 //   - current è ancora la versione di partenza: si chiede all'aiutante di controllare che il database non sia mai stato
 //     toccato («riprendi»). Se lo conferma scrive l'esito e riavvia serve, che ricade nel primo caso;
 //   - un ritorno cominciato e non finito (ritornoDaFinire, slice 276): la stessa richiesta, e l'aiutante lo finisce se il
-//     database di prima è già al suo posto.
+//     database di prima è già al suo posto;
+//   - la versione nuova era in prova quando tutto si è interrotto (provaDaFinire, slice 280): la stessa richiesta, e l'aiutante la
+//     riavvia e la controlla.
 // In ogni altro caso non si fa niente e vale il fermo di sempre (controllaGiornale).
 
 // luoghiRipresa sono i percorsi della ripresa; i test ne passano di finti.
@@ -187,7 +189,8 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 	}
 	ritorno := suo && ritornoDaFinire(r, s.UltimoScambio.Esito, programma)
 	fallitoPulito := suo && s.UltimoScambio.Esito == aggiorna.EsitoFallito && s.UltimoScambio.DatiNuovi == ""
-	if !ritorno && (r.Da != programma || (suo && !fallitoPulito)) {
+	prova := !suo && provaDaFinire(r, programma)
+	if !ritorno && !prova && (r.Da != programma || (suo && !fallitoPulito)) {
 		return false
 	}
 	chiesto, err := chiediRipresa(l, r.Id)
@@ -198,10 +201,18 @@ func riprendiAllAvvio(db string, avvisi io.Writer, programma, fileStato string, 
 	case chiesto && ritorno:
 		dillo("ho chiesto all'aiutante di controllare com'è rimasto il disco e, se può, di finire il ritorno; se ci riesce GestRip " +
 			"riparte da solo fra poco")
+	case chiesto && prova:
+		dillo("ho chiesto all'aiutante di controllare com'è rimasto il disco e, se può, di finire la prova della versione %s; se risponde "+
+			"GestRip riparte da solo fra poco", r.A)
 	case chiesto:
 		dillo("ho chiesto all'aiutante di controllare che i dati non siano stati toccati; se è così GestRip riparte da solo fra poco")
 	}
 	return false
+}
+
+// provaDaFinire: current è già la versione nuova e l'aiutante non ha scritto niente di questo aggiornamento, che era all'ultimo passo.
+func provaDaFinire(r *giornale.Registrazione, programma string) bool {
+	return r.Operazione == operazioneAggiornamento && r.A == programma && r.Passo > 0 && r.Passo == len(r.Passi) && r.Passi[r.Passo-1] == passoAvvio
 }
 
 // ritornoDaFinire: il database può essere già stato spostato (slice 276), o non ancora («dati-in-movimento» di un
