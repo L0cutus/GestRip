@@ -91,6 +91,8 @@ const (
 	TempoVersione = 10 * time.Second
 	// TempoSystemctl è il tempo massimo di un comando systemctl (stop, start --no-block, show).
 	TempoSystemctl = 3 * time.Minute
+	// TempoSpegnimento è il tempo massimo per sapere da systemd se il PC si sta spegnendo: poco, perché allora non ce n'è.
+	TempoSpegnimento = 5 * time.Second
 	// TempoAvvio è l'unico tempo massimo dell'attesa della versione nuova dopo `start --no-block`: servizio attivo,
 	// /healthz «ok» e processo principale che è il binario nuovo. Comprende la migrazione del database all'avvio.
 	// Vincolo per la T5.4: il TimeoutStartSec di gestrip.service deve stare sotto questo tempo, così systemd ha già
@@ -299,6 +301,8 @@ type ambiente struct {
 	// l'identificativo dell'accensione del PC (boot_id). Slice 269.
 	comandoAspetta func(id string) (bool, error)
 	accensione     func() (string, error)
+	// siSpegne dice se il PC si sta spegnendo o riavviando (slice 281); se non si sa, falso.
+	siSpegne func() bool
 	// dopoIMedia si chiama dopo i collegamenti dei media, prima del database (nil nel programma).
 	dopoIMedia func()
 }

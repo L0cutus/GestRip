@@ -66,6 +66,7 @@ func ambienteVero(programma string) (*ambiente, error) {
 		registro:            os.Stderr,
 		comandoAspetta:      func(id string) (bool, error) { return comandoAspettaVero(CartellaDati, id) },
 		accensione:          Accensione,
+		siSpegne:            spegnimentoVero().siSpegne,
 		collega:             collegaSenzaSeguire,
 		chown: func(fd int, u Utente) error {
 			return unix.Fchown(fd, int(u.Uid), int(u.Gid))
@@ -307,6 +308,17 @@ func servizioVero() servizioSystemctl {
 	return servizioSystemctl{programma: Systemctl, tempo: TempoSystemctl}
 }
 
+// spegnimentoVero è systemctl con il tempo di siSpegne.
+func spegnimentoVero() servizioSystemctl {
+	return servizioSystemctl{programma: Systemctl, tempo: TempoSpegnimento}
+}
+
+// siSpegne: systemd dice «stopping» da quando comincia lo spegnimento, prima di fermare le unità, e l'uscita è 1: conta il testo.
+func (s servizioSystemctl) siSpegne() bool {
+	b, _ := s.uscita(context.Background(), "is-system-running")
+	return string(bytes.TrimSpace(b)) == "stopping"
+}
+
 func (s servizioSystemctl) Ferma(ctx context.Context) error {
 	_, err := s.esegui(ctx, "stop", NomeServizio)
 	return err
@@ -378,6 +390,15 @@ func leggiShow(out []byte) (StatoServizio, error) {
 }
 
 func (s servizioSystemctl) esegui(ctx context.Context, args ...string) ([]byte, error) {
+	b, err := s.uscita(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// uscita è esegui che dà quello che systemctl ha scritto anche quando esce con un errore.
+func (s servizioSystemctl) uscita(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, annulla := context.WithTimeout(ctx, s.tempo)
 	defer annulla()
 	cmd := exec.CommandContext(ctx, s.programma, append([]string{"--no-ask-password"}, args...)...)
@@ -391,7 +412,7 @@ func (s servizioSystemctl) esegui(ctx context.Context, args ...string) ([]byte, 
 		return nil, fmt.Errorf("systemctl %s: tempo massimo di %v scaduto o interrotto", strings.Join(args, " "), s.tempo)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("systemctl %s: %w (%s)", strings.Join(args, " "), err, bytes.TrimSpace(errori.b.Bytes()))
+		return uscita.b.Bytes(), fmt.Errorf("systemctl %s: %w (%s)", strings.Join(args, " "), err, bytes.TrimSpace(errori.b.Bytes()))
 	}
 	if uscita.troppa {
 		return nil, fmt.Errorf("systemctl %s: uscita troppo lunga", strings.Join(args, " "))

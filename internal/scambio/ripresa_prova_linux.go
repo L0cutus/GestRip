@@ -374,7 +374,7 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 		if errA == nil {
 			return a.provaRiuscita(fermo, g, lascia)
 		}
-		if ctx.Err() != nil { // un segnale, o chi ha chiamato non aspetta più: non è la nuova che non risponde
+		if ctx.Err() != nil || a.siSpegne() { // un segnale, o chi ha chiamato non aspetta più: non è la nuova che non risponde
 			return "", fmt.Errorf("prova della versione nuova %s interrotta: si finisce alla prossima accensione: %w", nuova, errA)
 		}
 		causa, motivo = errA, "la versione nuova "+nuova+" non risponde nemmeno dopo l'interruzione"

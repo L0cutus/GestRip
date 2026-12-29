@@ -196,6 +196,8 @@ blackout sa dove si era fermato.
 - in tutti gli altri casi, o se ha anche un solo dubbio, **resta fermo** e non tocca niente (sezione «Se GestRip non parte:
   il giornale fermo»).
 
+Vale lo stesso se il PC viene spento o riavviato normalmente mentre GestRip controlla una versione.
+
 Quando riparte, nella pagina «Aggiornamenti» la riga «Ultima operazione del giornale» dice «Si è interrotto, di solito
 perché è mancata la corrente.» e com'è finita. Se l'operazione non è stata fatta, dice anche se si può riprovare. Se era
 prenotata per la notte, **non riparte da sola**: se serve ancora, prenotala di nuovo.

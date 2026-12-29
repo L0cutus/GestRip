@@ -1007,11 +1007,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    prima del negozio, nella slice della 72.** Se il comando è stato ucciso
    e il tecnico risolve a mano proprio mentre l'aiutante sposta i dati, il giornale non ferma più: passano i comandi della console e, dalla 274, anche
    `aggiorna`, che riconosce l'operazione come risolta. Letto nel codice, non riprodotto.
-77. **Un riavvio ordinato del PC durante il controllo della versione di prima vuole il tecnico, un blackout nello stesso punto no (lettura della
-   276, 29/12/2026). Difetto di prima, da decidere con il perimetro di C.** Nel ritorno automatico e nel torna-indietro l'aiutante intercetta il segnale di
-   spegnimento (pulsante o riavvio), scrive «fallito» e serve il tecnico; il ritorno automatico lascia il servizio avviato, il torna-indietro lo ferma. Se nello stesso
-   punto manca la corrente resta «ritorno-in-corso», e dalla 276 alla riaccensione si finisce da solo. La ripresa della 276 non intercetta niente e si comporta come il blackout
-   (`TestRitornoRipresoSpegnimentoOrdinato`). Rimedio da valutare: lasciare «ritorno-in-corso» anche nei giri normali. Letto nel codice, non riprodotto.
+77. **Un riavvio ordinato del PC durante il controllo di una versione voleva il tecnico, un blackout nello stesso punto no (lettura della 276, 29/12/2026). Chiusa con
+   la slice 281.** Se il PC si sta spegnendo l'aiutante non scrive l'esito e non avvia niente, nel ritorno automatico, nel torna-indietro e nella prova della versione nuova: alla
+   riaccensione si finisce come dopo un blackout. Resta com'era il rientro, che non si riprende da solo. Provato con systemd in un contenitore, non su un PC che si spegne davvero.
 78. **`deploy/posa.sh` dice «active» anche con GestRip fermo sulla pagina di blocco (slice 277, 29/12/2026). Da chiudere prima del negozio.** Dalla 277 il servizio
    resta acceso anche quando mostra solo la pagina «GestRip è fermo». Alla fine `posa.sh` scrive «stato: gestrip.service active», e chi installa può credere che GestRip
    lavori. Deve guardare anche `/healthz` («ok»), come fa già la procedura in `deploy/README.md`.

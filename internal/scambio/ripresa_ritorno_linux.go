@@ -339,6 +339,9 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 	if errA == nil {
 		_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
 	}
+	if errA != nil && a.siSpegne() {
+		return "", spegnimento(errA) // resta «ritorno-in-corso»
+	}
 	if errA != nil {
 		come := "servizio fermato"
 		if errF := g.ferma(fermo); errF != nil {

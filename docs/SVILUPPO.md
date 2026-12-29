@@ -1966,6 +1966,9 @@ Via del coordinatore del 17/11, tutto approvato:
   scrive prima di cambiare `current`, e la ripresa prima di ogni riavvio. Tre riavvii interrotti, poi si torna indietro o ci si ferma. Un segnale mentre la ripresa aspetta una versione non lascia
   un esito; durante le rinomine aspetta che siano finite.
   **Prima di scrivere «i dati ci sono tutti»** `serve` controlla il database (`db.Integro`: `quick_check` in sola lettura, al più 60 s, in `riprendiAllAvvio`); se non è «ok» chiude con la frase di sempre e lo scrive nel registro.
+- **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
+  (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
+  aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
   blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
   `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima

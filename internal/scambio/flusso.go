@@ -287,6 +287,9 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	if err == nil {
 		ultimo, err = a.aspettaLaVersione(ctx, binario, RiavviiMassimi)
 	}
+	if err != nil && !interrotto.Load() && a.siSpegne() {
+		return "", spegnimento(err) // la nuova può essersi fermata un attimo prima del segnale
+	}
 	if interrotto.Load() {
 		return g.interrotto(ctx, err)
 	}
@@ -393,6 +396,9 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
+	if (interrotto.Load() || err != nil) && a.siSpegne() {
+		return "", errors.Join(causa, spegnimento(err)) // resta «ritorno-in-corso»: lo finisce finisciIlRitorno
+	}
 	if g.ripresa && (interrotto.Load() || ctx.Err() != nil) {
 		// Nessuno aspetta l'esito: resta «ritorno-in-corso», e lo finisce la prossima accensione (finisciIlRitorno).
 		return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto: si finisce alla prossima accensione"))
@@ -677,7 +683,8 @@ func (g *giro) chiudi(esitoFallito string, causa error, motivo string) (string, 
 
 // interrotto: un segnale nella finestra del servizio. Si avvia la versione di current (senza il contesto annullato).
 // Se current è ancora sulla versione di prima (segnale prima dello scambio) è «fallito-prima», scritto prima
-// dell'avvio; altrimenti si avvia la nuova e si registra «fallito: interrotto» (come nella 211b).
+// dell'avvio; altrimenti si avvia la nuova e si registra «fallito: interrotto» (come nella 211b). Se però è il PC che si spegne non si
+// avvia e non si scrive niente (spegnimento).
 func (g *giro) interrotto(ctx context.Context, causa error) (string, error) {
 	ctx = context.WithoutCancel(ctx)
 	quale := "nessuna"
@@ -688,8 +695,17 @@ func (g *giro) interrotto(ctx context.Context, causa error) (string, error) {
 	if quale == g.da {
 		return g.fallitoPrima(ctx, causa, motivo)
 	}
+	if quale == g.ric.Versione && g.a.siSpegne() {
+		return "", spegnimento(causa) // senza esito: la prova la finisce finisciLaProva
+	}
 	causa = errors.Join(causa, g.avvia(ctx))
 	return g.fallito(causa, motivo)
+}
+
+// spegnimento (slice 281): il PC si sta spegnendo o riavviando mentre l'aiutante aspetta una versione. Il controllo non dice più niente
+// di quella versione, e nessuno aspetta l'esito: resta tutto come dopo un blackout, e si finisce alla prossima accensione.
+func spegnimento(causa error) error {
+	return errors.Join(errors.New("il computer si sta spegnendo: nessun esito, si finisce alla prossima accensione"), causa)
 }
 
 // erroreDiPubblico è un errore scritto dall'aiutante stesso, senza percorsi interni: va nello stato com'è.

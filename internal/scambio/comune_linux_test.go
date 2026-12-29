@@ -351,6 +351,7 @@ func nuovaProva(t *testing.T) *prova {
 		// Il comando che ha scritto la richiesta aspetta (slice 269); i test della ripresa lo cambiano.
 		comandoAspetta:  func(string) (bool, error) { return true, nil },
 		accensione:      func() (string, error) { return "accensione-1", nil },
+		siSpegne:        func() bool { return false },
 		rinominaIn:      rinominaSenzaSovrascrivereIn,
 		fsyncCartella:   fsyncDescrittore,
 		tempoAvvio:      300 * time.Millisecond,
