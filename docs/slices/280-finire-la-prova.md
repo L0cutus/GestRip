@@ -34,6 +34,7 @@ versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), 
 - **Da `serve`, quando chiude il giornale e prima di aprirsi:** un `quick_check` in sola lettura (`db.Integro`), al più 60 secondi. Solo se è «ok» si scrive «i dati ci sono tutti».
   Database rovinato, tempo scaduto o controllo non riuscito: il giornale si chiude lo stesso con la frase di sempre («era già finito bene»), e il registro del servizio dice perché.
   Un database rovinato non ferma GestRip: che cosa farne vale per ogni blackout (voce 81). `quick_check` non confronta gli indici con le tabelle.
+  Il database non cambia; accanto SQLite può creare o aggiornare lo `-shm` anche in sola lettura: è previsto, e l'apertura normale subito dopo lo riusa.
 - **Uno stop durante il controllo:** niente è chiuso, si rifà al prossimo avvio.
 - **Le ultime scritture:** con `synchronous=NORMAL` e WAL, un blackout può togliere le ultime operazioni confermate poco prima. Il database resta coerente. Vale per ogni blackout, non solo qui.
 

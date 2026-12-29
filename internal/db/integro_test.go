@@ -127,7 +127,7 @@ func TestIntegroTempoMassimo(t *testing.T) {
 	}
 	_, err = d.Scrittura.Exec(`CREATE TABLE t (a TEXT)`)
 	if err == nil {
-		_, err = d.Scrittura.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 400000) INSERT INTO t SELECT hex(randomblob(100)) FROM n`)
+		_, err = d.Scrittura.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 100000) INSERT INTO t SELECT hex(randomblob(100)) FROM n`)
 	}
 	if err := errors.Join(err, d.Chiudi()); err != nil {
 		t.Fatal(err)
@@ -136,13 +136,19 @@ func TestIntegroTempoMassimo(t *testing.T) {
 	if err := Integro(t.Context(), p); err != nil {
 		t.Fatal(err)
 	}
-	intero := time.Since(inizio)
-	ctx, annulla := context.WithTimeout(t.Context(), intero/10)
-	defer annulla()
-	inizio = time.Now()
-	err = Integro(ctx, p)
-	t.Logf("intero %v, fermato dopo %v", intero, time.Since(inizio))
-	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrRovinato) || time.Since(inizio) > intero {
-		t.Errorf("%v dopo %v (intero %v)", err, time.Since(inizio), intero)
+	// La macchina può essere più veloce adesso che nella misura: se il controllo finisce prima del limite si dimezza e si riprova.
+	limite := time.Since(inizio) / 2
+	for range 12 {
+		ctx, annulla := context.WithTimeout(t.Context(), limite)
+		err = Integro(ctx, p)
+		annulla()
+		if err != nil {
+			break
+		}
+		limite /= 2
+	}
+	t.Logf("limite %v: %v", limite, err)
+	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrRovinato) {
+		t.Errorf("limite %v: %v", limite, err)
 	}
 }

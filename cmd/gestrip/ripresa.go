@@ -133,7 +133,8 @@ func chiusuraPer(r *giornale.Registrazione, esito string) (chiusura, bool) {
 
 // riprendiAllAvvio fa quello che si può per un giornale «interrotta». Non dà errori: quello che non va è una riga negli
 // avvisi, e poi decide controllaGiornale come sempre. daRifare: fra poco può riuscire (il giornale o i download tenuti da un altro
-// comando, una scrittura non riuscita, uno stop durante il controllo del database). Allora serve esce e systemd riprova, invece di restare con la pagina di blocco (277).
+// comando, una scrittura non riuscita, uno stop durante il controllo del database). Allora serve esce e systemd riprova, invece di
+// restare con la pagina di blocco (277).
 func riprendiAllAvvio(ctx context.Context, percorso string, avvisi io.Writer, programma, fileStato string, l *luoghiRipresa, o clock.Orologio) (daRifare bool) {
 	if l == nil {
 		return false
