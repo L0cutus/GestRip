@@ -174,27 +174,7 @@ func (a *ambiente) segnaTentativo(id string) error {
 
 // scriviSegno scrive un piccolo file JSON dell'aiutante nella cartella dello stato, leggibile da serve.
 func (a *ambiente) scriviSegno(nome string, v any) error {
-	b, err := jsonv2.Marshal(v)
-	if err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(a.cartellaStato, "."+nome+"-*.tmp")
-	if err != nil {
-		return fmt.Errorf("%s: %w", nome, err)
-	}
-	defer func() { _ = os.Remove(f.Name()) }() // dopo la rinomina non c'è più
-	_, err = f.Write(append(b, '\n'))
-	err = errors.Join(err, f.Chmod(0o644), f.Sync(), f.Close())
-	if err == nil {
-		err = os.Rename(f.Name(), filepath.Join(a.cartellaStato, nome))
-	}
-	if err == nil {
-		err = fsyncDellaCartella(a.cartellaStato)
-	}
-	if err != nil {
-		return fmt.Errorf("%s: %w", nome, err)
-	}
-	return nil
+	return scriviDurevole(a.cartellaStato, nome, v, 0o644)
 }
 
 // nomeInstallazione dice quale operazione sta copiando quale versione in releases. Il giornale lo può scrivere l'utente del

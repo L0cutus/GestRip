@@ -234,7 +234,7 @@ func (a *ambiente) rimettiIlDatabase(g *giro, dopo string) error {
 // scambiaIlDatabase, a servizio fermo: il database della cartella dfd e i suoi -wal, -shm, -journal vanno da parte
 // con rinomine nella cartella dest con il nome base (più gli stessi suffissi; dest può essere dfd stessa), poi la copia
 // (gestrip.db nella cartella cfd) va al posto del database, poi fsync delle cartelle. Prima tutti i controlli (copia:
-// la stessa controllata prima, stesso dispositivo, inode e dimensione; database e vicini: file normali dell'utente del
+// la stessa controllata prima, stesso dispositivo, inode, dimensione e ora di scrittura; database e vicini: file normali dell'utente del
 // servizio). Se una rinomina fallisce, quelle già fatte si disfano in ordine inverso. L'errore è sempre un
 // *erroreRitorno: toccato se la cartella dei dati non è più com'era.
 func (a *ambiente) scambiaIlDatabase(u Utente, dfd, cfd int, copia infoFile, dest int, base string) error {
@@ -242,9 +242,9 @@ func (a *ambiente) scambiaIlDatabase(u Utente, dfd, cfd int, copia infoFile, des
 	if err != nil {
 		return &erroreRitorno{err: err}
 	}
-	if c.dev != copia.dev || c.ino != copia.ino || c.dimensione != copia.dimensione {
+	if c.dev != copia.dev || c.ino != copia.ino || c.dimensione != copia.dimensione || !c.scritto.Equal(copia.scritto) {
 		return &erroreRitorno{err: pubblico("la copia del database non è più quella controllata dopo averla fatta " +
-			"(file o dimensione cambiati): non la rimetto")}
+			"(file, dimensione o ora cambiati): non la rimetto")}
 	}
 	db, err := a.fileDellUtente(dfd, NomeDatabase, u, 0o022)
 	if err != nil {

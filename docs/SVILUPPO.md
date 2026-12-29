@@ -1962,7 +1962,7 @@ Via del coordinatore del 17/11, tutto approvato:
   (`quadroInProva` e `finisciLaProva`, `internal/scambio/ripresa_prova_linux.go`), con i passi e i lucchetti della 276. **Nessun esito:** riavvia la nuova e la controlla; se risponde
   è «riuscito» e nessun dato si sposta. **«Dati-in-movimento» e niente spostato:** finisce il ritorno senza riavviarla, se il database non è stato scritto dopo quell'esito.
   Finire si può sempre; **tornare indietro solo con il permesso**, valutato prima di ogni riavvio della nuova e, negato una volta, negato per sempre: segno di quell'operazione,
-  accensione del PC diversa, ora non nel futuro, database scritto al più 20 minuti dopo quell'ora, copia di prima ancora quella del segno, versione di prima installata. Il segno è `prova.json` (di root, accanto a `ripresa.json`): l'aiutante lo
+  versione nuova mai aperta (`prova-aperta.json`, scritto da `serve` prima di `apriFacce`: può solo vietare), accensione del PC diversa, ora non nel futuro, database scritto al più 20 minuti dopo quell'ora, copia di prima ancora quella del segno, versione di prima installata. Il segno è `prova.json` (di root, accanto a `ripresa.json`): l'aiutante lo
   scrive prima di cambiare `current`, e la ripresa prima di ogni riavvio. Tre riavvii interrotti, poi si torna indietro o ci si ferma. Un segnale mentre la ripresa aspetta una versione non lascia
   un esito; durante le rinomine aspetta che siano finite.
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di

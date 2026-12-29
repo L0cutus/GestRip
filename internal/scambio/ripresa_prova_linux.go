@@ -7,6 +7,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -23,8 +24,8 @@ import (
 // La ripresa di un aggiornamento interrotto con la versione nuova già corrente e il database non ancora spostato (slice 280,
 // D-269 parte C, D-280), quadro U5. Due casi:
 //   - nessun esito: la nuova era in prova. Si finisce la prova, cioè la si riavvia e la si controlla. Se risponde l'aggiornamento è
-//     riuscito e nessun dato si sposta; se no si torna indietro, ma solo se dopo il tempo della prova nessuno ha scritto nel database.
-//     Quello che la nuova ha scritto in quel tempo va da parte, come nel ritorno di sempre;
+//     riuscito e nessun dato si sposta; se no si torna indietro, ma solo se la nuova non si era mai aperta al negozio (NomeAperta) e
+//     dopo il tempo della prova nessuno ha scritto nel database. Si guarda prima di riavviarla;
 //   - «dati-in-movimento» e niente spostato: l'aiutante aveva già deciso di tornare, e da allora nessuna versione può partire. Si
 //     finisce il ritorno.
 
@@ -70,14 +71,69 @@ func (a *ambiente) segnaProva(g *giro) error {
 	return a.scriviSegno(NomeProva, segnoProva{Id: g.ric.Id, Accensione: acc, Quando: a.adesso(), RitornoPermesso: true, Copia: segnoDi(g.copia)})
 }
 
-// leggiProva dà il segno dell'operazione id; falso se non c'è, non si legge, è incompleto o è di un'altra.
-func (a *ambiente) leggiProva(id string) (segnoProva, bool) {
-	var s segnoProva
+// errSenzaSegno: per quell'operazione il segno non è mai stato scritto.
+var errSenzaSegno = errors.New("non c'è il segno di quando è cominciata la prova")
+
+// leggiProva dà il segno dell'operazione id: errSenzaSegno se non c'è o è di un'altra, un altro errore se non si legge o è
+// incompleto (e allora poteva essere il suo).
+func (a *ambiente) leggiProva(id string) (segnoProva, error) {
+	vuoto := segnoProva{Id: id}
 	b, err := os.ReadFile(filepath.Join(a.cartellaStato, NomeProva))
-	if err != nil || jsonv2.Unmarshal(b, &s) != nil || s.Id != id || s.Accensione == "" || s.Quando.IsZero() || s.Riprese < 0 {
-		return segnoProva{Id: id}, false
+	if errors.Is(err, os.ErrNotExist) {
+		return vuoto, errSenzaSegno
 	}
-	return s, true
+	var s segnoProva
+	var campi map[string]any // un campo che manca non deve valere zero
+	if err := errors.Join(err, jsonv2.Unmarshal(b, &campi), jsonv2.Unmarshal(b, &s)); err != nil {
+		return vuoto, fmt.Errorf("il segno della prova non si legge: %w", err)
+	}
+	for _, c := range []string{"id", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
+		if _, ok := campi[c]; !ok {
+			return vuoto, fmt.Errorf("il segno della prova è incompleto: manca %s", c)
+		}
+	}
+	if !aggiorna.IdValido(s.Id) || s.Accensione == "" || s.Quando.IsZero() || s.Riprese < 0 {
+		return vuoto, errors.New("il segno della prova è incompleto")
+	}
+	if s.Id != id {
+		return vuoto, errSenzaSegno
+	}
+	return s, nil
+}
+
+// maiAperta dà errore se la versione nuova dell'operazione id si è aperta al negozio, o non si può escludere (NomeAperta).
+func (a *ambiente) maiAperta(id string, u Utente) error {
+	nonSiSa := func(err error) error { return fmt.Errorf("non si sa se la versione nuova si era già aperta: %w", err) }
+	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)
+	if err != nil {
+		return nonSiSa(err)
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	c, err := a.fileDellUtente(dfd, NomeAperta, u, 0o022)
+	if err != nil {
+		return nonSiSa(err)
+	}
+	if !c.presente {
+		return nil
+	}
+	fd, err := unix.Openat(dfd, NomeAperta, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nonSiSa(err)
+	}
+	f := os.NewFile(uintptr(fd), NomeAperta)
+	b, err := io.ReadAll(io.LimitReader(f, 4<<10))
+	_ = f.Close() // solo lettura
+	var s segnoAperta
+	if err := errors.Join(err, jsonv2.Unmarshal(b, &s)); err != nil {
+		return nonSiSa(err)
+	}
+	if !aggiorna.IdValido(s.Id) {
+		return nonSiSa(errors.New(NomeAperta + " non è valido"))
+	}
+	if s.Id == id {
+		return errors.New("la versione nuova si era già aperta: qualcuno può averci lavorato")
+	}
+	return nil
 }
 
 const copiaCambiata = "la copia del database di prima non è più quella controllata prima dell'aggiornamento"
@@ -94,12 +150,15 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		return s, "", err
 	}
 	adesso := a.adesso()
-	s, ok := a.leggiProva(g.ric.Id)
-	switch errV := a.installata(g.da); {
-	case !ok:
-		perché = "non c'è il segno di quando è cominciata la prova"
+	s, errS := a.leggiProva(g.ric.Id)
+	errA, errV := a.maiAperta(g.ric.Id, g.utente), a.installata(g.da)
+	switch {
+	case errS != nil:
+		perché = errS.Error()
 	case !s.RitornoPermesso:
 		perché = "era già vietato"
+	case errA != nil:
+		perché = errA.Error()
 	case s.Accensione == acc:
 		perché = "il computer non si è mai spento: con la versione nuova si può aver lavorato"
 	case s.Quando.After(adesso):
@@ -215,8 +274,13 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		if scritto.After(u0.Quando.Add(margineMovimento)) {
 			return nil, errors.New("nel database si è scritto dopo «dati-in-movimento»: qualcuno ci ha lavorato")
 		}
-		// Il segno manca se l'aggiornamento l'ha fatto una versione che non lo scriveva: la decisione di tornare c'era già.
-		if s, ok := a.leggiProva(id); ok && s.Copia != segnoDi(copia) {
+		// NomeAperta qui non conta: la decisione di tornare è stata presa con l'aiutante vivo. Per lo stesso motivo il segno può non
+		// esserci (l'aggiornamento l'ha fatto una versione che non lo scriveva), ma se c'è si deve leggere.
+		switch s, err := a.leggiProva(id); {
+		case errors.Is(err, errSenzaSegno):
+		case err != nil:
+			return nil, err
+		case s.Copia != segnoDi(copia):
 			return nil, errors.New(copiaCambiata)
 		}
 	}

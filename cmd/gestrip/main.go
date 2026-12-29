@@ -943,6 +943,14 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err != nil {
 		return fermatoOErrore(ctx, err)
 	}
+	// La versione nuova in prova dice, prima di aprirsi, che da qui in poi qualcuno può lavorarci (slice 280): dopo un'interruzione
+	// l'aiutante non torna indietro da solo. Prima di qui nel database scrivono solo le migrazioni e la chiave del server; coda,
+	// Telegram e lavori partono dopo.
+	if r := let.Reg; ripresa != nil && inProvaAdesso(r, programma) {
+		if err := scambio.SegnaAperta(filepath.Dir(o.DB), r.Id); err != nil {
+			return fmt.Errorf("la versione nuova è in prova e non riesco a segnare che si apre: %w", err)
+		}
+	}
 	li, lp, err := apriFacce(o)
 	if err != nil {
 		return err

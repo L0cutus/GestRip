@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
@@ -68,4 +69,42 @@ var fsyncDellaCartella = func(p string) error {
 		return err
 	}
 	return errors.Join(d.Sync(), d.Close())
+}
+
+// segnoAperta è NomeAperta.
+type segnoAperta struct {
+	Id string `json:"id"`
+}
+
+// SegnaAperta scrive, durevole, che la versione nuova dell'aggiornamento id sta per aprirsi al negozio. Se non riesce non deve aprirsi.
+func SegnaAperta(cartellaDati, id string) error {
+	if !aggiorna.IdValido(id) {
+		return fmt.Errorf("%s: id non valido", NomeAperta)
+	}
+	return scriviDurevole(cartellaDati, NomeAperta, segnoAperta{Id: id}, 0o600)
+}
+
+// scriviDurevole scrive v in cartella/nome: temporaneo nella stessa cartella, fsync, rinomina, fsync della cartella.
+func scriviDurevole(cartella, nome string, v any, permessi os.FileMode) error {
+	b, err := jsonv2.Marshal(v)
+	if err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(cartella, "."+nome+"-*.tmp")
+	if err != nil {
+		return fmt.Errorf("%s: %w", nome, err)
+	}
+	defer func() { _ = os.Remove(f.Name()) }() // dopo la rinomina non c'è più
+	_, err = f.Write(append(b, '\n'))
+	err = errors.Join(err, f.Chmod(permessi), f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), filepath.Join(cartella, nome))
+	}
+	if err == nil {
+		err = fsyncDellaCartella(cartella)
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", nome, err)
+	}
+	return nil
 }

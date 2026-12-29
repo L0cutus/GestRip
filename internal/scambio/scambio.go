@@ -69,6 +69,9 @@ const (
 	// CartellaRichiesta è la cartella della richiesta, di proprietà dell'utente del servizio: il suo proprietario È
 	// l'utente del servizio per l'aiutante.
 	CartellaRichiesta = CartellaDati + "/scambio"
+	// NomeAperta, dentro CartellaDati: l'id dell'aggiornamento la cui versione nuova si è aperta mentre era in prova (slice 280). Lo
+	// scrive serve, quindi per l'aiutante può solo vietare il ritorno.
+	NomeAperta = "prova-aperta.json"
 	// NomeRichiesta è il file di richiesta in CartellaRichiesta.
 	NomeRichiesta = "richiesta.json"
 	// FileRichiesta è il percorso intero della richiesta (quello che guarda gestrip-scambio.path).

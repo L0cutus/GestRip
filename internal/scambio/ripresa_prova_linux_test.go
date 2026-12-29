@@ -98,6 +98,13 @@ func copiaDi(t *testing.T, p *prova) segnoCopia {
 	return segnoCopia{Inode: fi.Sys().(*syscall.Stat_t).Ino, Byte: fi.Size(), Scritta: fi.ModTime().UTC()}
 }
 
+func segnaAperta(n *negozio, id string) {
+	n.t.Helper()
+	if err := SegnaAperta(n.a.cartellaDati, id); err != nil {
+		n.t.Fatal(err)
+	}
+}
+
 func movimentoDi(p *prova) aggiorna.Scambio {
 	return aggiorna.Scambio{Esito: aggiorna.EsitoDatiInMovimento, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Messaggio: "x",
 		Quando: inizioProva(p.a).Add(11 * time.Minute), DatiNuovi: filepath.Join(p.a.cartellaDati, PrefissoDopo+idInterrotta+"-20261219T014100Z")}
@@ -140,14 +147,23 @@ func (n *negozio) contenuti(m map[string]string) {
 	}
 }
 
-// ferma: «fallito» con la nuova corrente, nessun dato toccato.
+func ultimoAvvio(eventi []string) int {
+	for i, e := range slices.Backward(eventi) {
+		if e == "avvia" {
+			return i
+		}
+	}
+	return -1
+}
+
+// restaFerma: «fallito» con la nuova corrente, nessun dato toccato; dopo, il servizio riacceso per la pagina di blocco.
 func (n *negozio) restaFerma(e string, err error, perché string) {
 	n.t.Helper()
 	u := n.ultimo(n.t)
 	if err == nil || e != aggiorna.EsitoFallito || u.Esito != e || u.Id != idInterrotta || u.DatiNuovi != "" || !strings.Contains(u.Messaggio, perché) {
 		n.t.Errorf("%q %v %+v", e, err, u)
 	}
-	if n.acceso || n.corrente(n.t) != "1.3.0" || n.avvii == 0 {
+	if n.acceso || n.corrente(n.t) != "1.3.0" || slices.Index(n.eventi, aggiorna.EsitoFallito) > ultimoAvvio(n.eventi) {
 		n.t.Errorf("acceso %v, avvii %d, current %s", n.acceso, n.avvii, n.corrente(n.t))
 	}
 	n.contenuti(map[string]string{NomeDatabase: contenutoNuovo, NomeDatabase + "-wal": walNuovo, CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase: contenutoDiPrima})
@@ -222,19 +238,20 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 		perché string
 	}{
 		"segno assente":                {func(n *negozio) { _ = os.Remove(filepath.Join(n.a.cartellaStato, segno)) }, "non c'è il segno"},
-		"segno rotto":                  {func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, segno), "{") }, "non c'è il segno"},
+		"segno rotto":                  {func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, segno), "{") }, "non si legge"},
 		"segno di un'altra operazione": {cambia(func(_ *negozio, s *segnoProva) { s.Id = idDaDisfare }), "non c'è il segno"},
-		"riprese negative":             {cambia(func(_ *negozio, s *segnoProva) { s.Riprese = -1 }), "non c'è il segno"},
+		"riprese negative":             {cambia(func(_ *negozio, s *segnoProva) { s.Riprese = -1 }), "incompleto"},
 		"già vietato":                  {cambia(func(_ *negozio, s *segnoProva) { s.RitornoPermesso = false }), "già vietato"},
-		"accensione mancante":          {cambia(func(_ *negozio, s *segnoProva) { s.Accensione = "" }), "non c'è il segno"},
-		"ora mancante":                 {cambia(func(_ *negozio, s *segnoProva) { s.Quando = time.Time{} }), "non c'è il segno"},
-		"permesso mancante": {func(n *negozio) {
-			b, err := os.ReadFile(filepath.Join(n.a.cartellaStato, segno))
-			if err != nil {
+		"accensione mancante":          {cambia(func(_ *negozio, s *segnoProva) { s.Accensione = "" }), "incompleto"},
+		"ora mancante":                 {cambia(func(_ *negozio, s *segnoProva) { s.Quando = time.Time{} }), "incompleto"},
+		"si era aperta":                {func(n *negozio) { segnaAperta(n, idInterrotta) }, "già aperta"},
+		"apertura rotta":               {func(n *negozio) { scriviFile(n.t, n.dati(NomeAperta), "{") }, "non si sa se"},
+		"apertura senza id":            {func(n *negozio) { scriviFile(n.t, n.dati(NomeAperta), "{}") }, "non si sa se"},
+		"apertura con un collegamento": {func(n *negozio) {
+			if err := os.Symlink("altrove", n.dati(NomeAperta)); err != nil {
 				n.t.Fatal(err)
 			}
-			scriviFile(n.t, filepath.Join(n.a.cartellaStato, segno), strings.Replace(string(b), `"ritorno_permesso":true,`, "", 1))
-		}, "già vietato"},
+		}, "non si sa se"},
 		"copia scambiata": {func(n *negozio) {
 			c := n.dati(CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase)
 			if err := errors.Join(os.Rename(c, c+".x"), os.WriteFile(c, []byte(contenutoDiPrima), 0o600), os.Remove(c+".x")); err != nil {
@@ -276,6 +293,51 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 			n.provaFinita()
 		})
 	}
+	for _, campo := range []string{"id", "accensione", "quando", "riprese", "ritorno_permesso", "copia"} {
+		n := inProva(t, false)
+		var m map[string]any
+		file := filepath.Join(n.a.cartellaStato, segno)
+		b, err := os.ReadFile(file)
+		if err := errors.Join(err, jsonv2.Unmarshal(b, &m)); err != nil {
+			t.Fatal(err)
+		}
+		delete(m, campo)
+		b, err = jsonv2.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scriviFile(t, file, string(b))
+		n.nuovaSorda = true
+		e, err := n.riprendi()
+		n.restaFerma(e, err, "incompleto: manca "+campo)
+	}
+	// Aperta la versione nuova di un aggiornamento di prima: non conta.
+	n := inProva(t, false)
+	segnaAperta(n, idDaDisfare)
+	n.nuovaSorda = true
+	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
+		t.Errorf("aperta un'altra: %q", e)
+	}
+	// Se si apre solo durante la ripresa, con l'aiutante vivo, il ritorno è quello di sempre.
+	n = inProva(t, false)
+	n.nuovaSorda, n.nuovaApre = true, true
+	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
+		t.Errorf("aperta nella ripresa: %q", e)
+	}
+	// La copia cambia, stesso file e stessa lunghezza, mentre si aspetta la nuova.
+	n = inProva(t, false)
+	n.nuovaSorda = true
+	n.a.salute = saluteFunzione(func() error {
+		if n.acceso {
+			c := n.dati(CartellaCopie + "/" + idInterrotta + "/" + NomeDatabase)
+			if err := os.Chtimes(c, time.Time{}, n.a.adesso().Add(time.Hour)); err != nil {
+				t.Error(err)
+			}
+		}
+		return errFinto
+	})
+	e, err := n.riprendi()
+	n.restaFerma(e, err, "")
 	for _, f := range []string{NomeDatabase, NomeDatabase + "-wal"} {
 		n := inProva(t, false)
 		scritto(f, margineProva)(n)
@@ -290,48 +352,48 @@ func TestProvaPermessoDiTornare(t *testing.T) {
 }
 
 // Muoiono comando e aiutante, il PC resta acceso con la nuova al lavoro tutta la notte, poi manca la corrente e la nuova non
-// riparte. Se nessuno ha scritto niente tornare indietro non perde niente, e si torna; se alle 2:30 il backup ha scritto nel
-// database non si può sapere che cosa c'è di nuovo, e si resta fermi.
+// riparte. Si era aperta: si resta fermi, che il backup delle 2:30 abbia scritto nel database o no. Se risponde si finisce.
 func TestProvaNotteIntera(t *testing.T) {
 	for _, backup := range []bool{false, true} {
-		n := inProva(t, false)
-		s := n.segno()
-		s.Quando = n.a.adesso().Add(-12 * time.Hour)
-		n.scriviSegnoProva(s)
-		scritti(t, n.a, s.Quando.Add(5*time.Minute))
-		if backup {
-			if err := os.Chtimes(n.dati(NomeDatabase+"-wal"), time.Time{}, s.Quando.Add(6*time.Hour)); err != nil {
-				t.Fatal(err)
+		for _, sorda := range []bool{false, true} {
+			n := inProva(t, false)
+			s := n.segno()
+			s.Quando = n.a.adesso().Add(-12 * time.Hour)
+			n.scriviSegnoProva(s)
+			segnaAperta(n, idInterrotta)
+			scritti(t, n.a, s.Quando.Add(5*time.Minute))
+			if backup {
+				if err := os.Chtimes(n.dati(NomeDatabase+"-wal"), time.Time{}, s.Quando.Add(6*time.Hour)); err != nil {
+					t.Fatal(err)
+				}
 			}
-		}
-		n.nuovaSorda = true
-		e, err := n.riprendi()
-		if backup {
-			n.restaFerma(e, err, "si è lavorato")
-		} else if e != aggiorna.EsitoRitornato {
-			t.Errorf("%q %v", e, err)
-		} else {
-			n.tornata(aggiorna.InizioAggiornamentoTornato)
+			n.nuovaSorda = sorda
+			e, err := n.riprendi()
+			if sorda {
+				n.restaFerma(e, err, "già aperta")
+			} else {
+				n.provaFinita()
+			}
 		}
 	}
 }
 
 // Quattro blackout di fila mentre si aspetta la nuova: tre volte si riavvia, la quarta si torna indietro, o si resta fermi.
 func TestProvaBlackoutRipetuti(t *testing.T) {
-	for _, vietato := range []bool{false, true} {
+	for _, vietato := range []bool{false, true} { // vietato: la nuova al primo riavvio si apre
 		n := inProva(t, false)
-		if vietato {
-			s := n.segno()
-			s.RitornoPermesso = false
-			n.scriviSegnoProva(s)
-		}
+		n.nuovaApre = vietato
 		for i := 1; i <= 3; i++ {
 			n.a.accensione = func() (string, error) { return "accensione-" + string(rune('0'+i)), nil }
 			n.acceso, n.fermate, n.avvii = false, 0, 0
-			if !n.interrompiA(7) || n.eventi[6] != "salute" { // il primo evento è la richiesta tolta
+			passo := 7 // il primo evento è la richiesta tolta
+			if vietato {
+				passo++ // il segno che si apre
+			}
+			if !n.interrompiA(passo) || n.eventi[passo-1] != "salute" {
 				t.Fatalf("blackout %d: %v", i, n.eventi)
 			}
-			if s := n.segno(); s.Riprese != i || s.RitornoPermesso == vietato || n.avvii != 1 || n.ultimo(t).Id != "" {
+			if s := n.segno(); s.Riprese != i || s.RitornoPermesso != (!vietato || i == 1) || n.avvii != 1 || n.ultimo(t).Id != "" {
 				t.Fatalf("blackout %d: %+v, avvii %d", i, s, n.avvii)
 			}
 		}
@@ -357,15 +419,16 @@ func TestProvaBlackoutRipetuti(t *testing.T) {
 // La corrente manca a ogni passo della ripresa: alla riaccensione si finisce, tranne con le rinomine a metà.
 func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 	for _, c := range []struct {
-		nome                string
-		inMovimento, sorda  bool
-		minimo, fermiAttesi int
-	}{{"risponde", false, false, 10, 0}, {"non risponde", false, true, 20, 4}, {"ritorno già deciso", true, false, 18, 4}} {
+		nome                       string
+		inMovimento, sorda, aperta bool
+		minimo, fermiAttesi        int
+	}{{"risponde", false, false, false, 10, 0}, {"risponde e si apre", false, false, true, 10, 0}, {"non risponde", false, true, false, 20, 4},
+		{"si apre e non risponde", false, true, true, 20, 4}, {"ritorno già deciso", true, false, false, 18, 4}} {
 		t.Run(c.nome, func(t *testing.T) {
 			fermi := 0
 			for k := 1; ; k++ {
 				n := inProva(t, c.inMovimento)
-				n.nuovaSorda = c.sorda
+				n.nuovaSorda, n.nuovaApre = c.sorda, c.aperta
 				if !n.interrompiA(k) {
 					if k <= c.minimo || fermi != c.fermiAttesi {
 						t.Errorf("%d passi, %d fermi", k-1, fermi)
@@ -380,6 +443,8 @@ func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 				n.a.accensione = func() (string, error) { return "accensione-2", nil }
 				n.eventi, n.spegniA, n.acceso, n.fermate, n.avvii = nil, 0, false, 0, 0
 				prima := n.foto()
+				_, errAperta := os.Lstat(n.dati(NomeAperta))
+				apertaPrima, decisoPrima := errAperta == nil, n.ultimo(t).Id == idInterrotta
 				if u := n.ultimo(t); u.Id == idInterrotta && (u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoRitornato) {
 					if err := n.a.servizio.Avvia(t.Context()); err != nil {
 						t.Fatal(err)
@@ -397,7 +462,12 @@ func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 					n.tornata(aggiorna.InizioRitornoRipreso)
 				case !c.sorda:
 					n.provaFinita()
+				case apertaPrima && n.ultimo(t).Esito == aggiorna.EsitoFallito && !decisoPrima:
+					n.restaFerma(aggiorna.EsitoFallito, errFinto, "")
 				default:
+					if apertaPrima && !decisoPrima {
+						t.Errorf("passo %d (%s): si era aperta, non si torna", k, passo)
+					}
 					n.tornata("") // se il ritorno era già cominciato la frase è l'altra
 				}
 				if t.Failed() {
@@ -474,6 +544,7 @@ func TestProvaNonRipresa(t *testing.T) {
 			s.Copia.Inode++
 			n.scriviSegnoProva(s)
 		},
+		"segno rotto":               func(n *negozio) { scriviFile(n.t, filepath.Join(n.a.cartellaStato, NomeProva), "{") },
 		"scritto dopo il movimento": func(n *negozio) { scritti(n.t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento+time.Second)) },
 	}
 	for _, inMovimento := range []bool{false, true} {
@@ -500,10 +571,31 @@ func TestProvaNonRipresa(t *testing.T) {
 			n.comePrima(prima)
 		}
 	}
-	n := inProva(t, true)
-	scritti(t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento))
-	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
-		t.Errorf("scritto al limite del movimento: %q", e)
+	for nome, cambia := range map[string]func(*negozio){
+		"scritto al limite": func(n *negozio) { scritti(t, n.a, movimentoDi(n.prova).Quando.Add(margineMovimento)) },
+		"senza segno": func(n *negozio) {
+			if err := os.Remove(filepath.Join(n.a.cartellaStato, NomeProva)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"si era aperta": func(n *negozio) { segnaAperta(n, idInterrotta) },
+	} {
+		n := inProva(t, true)
+		cambia(n)
+		if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato {
+			t.Errorf("movimento, %s: %q", nome, e)
+		}
+	}
+	// current sulla versione di prima non è la prova della nuova.
+	n := inProva(t, false)
+	if _, err := n.a.quadroInProva(idInterrotta, n.utente, giornale.Interrotta); err != nil {
+		t.Fatal(err)
+	}
+	if err := aggiorna.Scambia(n.a.radice, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.a.quadroInProva(idInterrotta, n.utente, giornale.Interrotta); err == nil || !strings.Contains(err.Error(), "non quella nuova") {
+		t.Errorf("current sulla versione di prima: %v", err)
 	}
 }
 
@@ -630,18 +722,32 @@ func TestProvaRipresaSegnale(t *testing.T) {
 
 // Chi ha chiamato non aspetta più: non vuol dire che la nuova non risponde.
 func TestProvaRipresaContestoAnnullato(t *testing.T) {
-	n := inProva(t, false)
-	ctx, annulla := context.WithCancel(t.Context())
-	defer annulla()
-	n.nuovaSorda = true
-	n.a.salute = saluteFunzione(func() error {
-		if n.acceso {
-			annulla()
+	for _, inMovimento := range []bool{false, true} {
+		n := inProva(t, inMovimento)
+		ctx, annulla := context.WithCancel(t.Context())
+		defer annulla()
+		n.nuovaSorda, n.avviaKo = true, true
+		n.a.salute = saluteFunzione(func() error {
+			if n.acceso {
+				annulla()
+			}
+			return errFinto
+		})
+		e, err := n.a.riprendi(ctx, idInterrotta, n.utente)
+		if u := n.ultimo(t); e != "" || !errors.Is(err, context.Canceled) || (!inMovimento && u.Id != "") ||
+			(inMovimento && u.Esito != aggiorna.EsitoRitornoInCorso) || (n.corrente(t) == "1.0.0") != inMovimento {
+			t.Errorf("movimento %v: %q %v %+v", inMovimento, e, err, u)
 		}
-		return errFinto
-	})
-	if e, err := n.a.riprendi(ctx, idInterrotta, n.utente); e != "" || !errors.Is(err, context.Canceled) || n.ultimo(t).Id != "" || n.corrente(t) != "1.3.0" {
-		t.Errorf("%q %v %+v", e, err, n.ultimo(t))
+		n.a.salute, n.nuovaSorda, n.avviaKo = saluteNegozio{n}, false, false
+		n.riaccendiIlPC(2)
+		if _, err := n.riprendi(); err != nil {
+			t.Fatal(err)
+		}
+		if inMovimento {
+			n.tornata(aggiorna.InizioRitornoRipreso)
+		} else {
+			n.provaFinita()
+		}
 	}
 }
 

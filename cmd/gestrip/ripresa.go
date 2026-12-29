@@ -215,6 +215,11 @@ func provaDaFinire(r *giornale.Registrazione, programma string) bool {
 	return r.Operazione == operazioneAggiornamento && r.A == programma && r.Passo > 0 && r.Passo == len(r.Passi) && r.Passi[r.Passo-1] == passoAvvio
 }
 
+// inProvaAdesso: r è l'aggiornamento, ancora senza esito, che ha avviato questo programma per provarlo.
+func inProvaAdesso(r *giornale.Registrazione, programma string) bool {
+	return r != nil && r.Esito == "" && r.Risolta == nil && provaDaFinire(r, programma)
+}
+
 // ritornoDaFinire: il database può essere già stato spostato (slice 276), o non ancora («dati-in-movimento» di un
 // torna-indietro, slice 274): quale dei due lo guarda l'aiutante. Con «dati-in-movimento» chiede la versione corrente, qualunque
 // delle due sia, ma in un torna-indietro solo l'attuale: con current su quella di prima può essere un rientro cominciato. Con
@@ -316,5 +321,5 @@ func prenotata(r *giornale.Registrazione, sc aggiorna.Scambio, p prenotazione.Pr
 
 // richiusaDaSola dà il testo per la pagina di un'operazione chiusa da chiudiInterrotta.
 func richiusaDaSola(r *giornale.Registrazione) (string, bool) {
-	return r.Errore, r.Esito != "" && (strings.HasPrefix(r.Errore, inizioRichiusa) || strings.Contains(r.Errore, ritornoFinito))
+	return r.Errore, r.Esito != "" && (strings.HasPrefix(r.Errore, inizioRichiusa) || strings.Contains(r.Errore, ritornoFinito) || strings.Contains(r.Errore, tornatoDaSolo))
 }

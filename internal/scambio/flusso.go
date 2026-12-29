@@ -393,9 +393,9 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
-	if interrotto.Load() && g.ripresa {
+	if g.ripresa && (interrotto.Load() || ctx.Err() != nil) {
 		// Nessuno aspetta l'esito: resta «ritorno-in-corso», e lo finisce la prossima accensione (finisciIlRitorno).
-		return "", errors.Join(causa, err, errors.New(fatto+", ma un segnale ha interrotto il controllo: si finisce alla prossima accensione"))
+		return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto: si finisce alla prossima accensione"))
 	}
 	if interrotto.Load() {
 		esito, errG := g.fallito(err, motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+

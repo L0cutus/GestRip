@@ -12,6 +12,9 @@ import (
 // ritornoFinito è nelle frasi delle operazioni finite dalla ripresa: la pagina «Aggiornamenti» le riconosce da qui.
 const ritornoFinito = "è finito: GestRip è alla versione "
 
+// tornatoDaSolo: lo stesso per la prova che non è riuscita (slice 280).
+const tornatoDaSolo = "GestRip è tornato da solo alla versione "
+
 const datiAParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 " +
 	"giorni: se ti serve, chiama chi ti aiuta con GestRip. Tutti devono rifare l'accesso."
 
@@ -28,7 +31,7 @@ func fraseProvaFinita(nuova string) string {
 // sì di Stefano.
 func fraseProvaTornata(r *giornale.Registrazione) string {
 	return "L'aggiornamento alla " + r.A + " si era interrotto, di solito perché è mancata la corrente, e non è andato a buon fine. " +
-		"Adesso il ritorno " + ritornoFinito + r.Da + ", con i dati di prima dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) +
+		tornatoDaSolo + r.Da + ", con i dati di prima dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) +
 		"." + datiAParte
 }
 

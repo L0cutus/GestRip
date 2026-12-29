@@ -85,6 +85,7 @@ type negozio struct {
 	avviaKo, altroB bool
 	nuovaPuò        bool // slice 280: la nuova è in prova, e senza un esito può partire
 	nuovaSorda      bool // parte ma non risponde
+	nuovaApre       bool // parte e si apre: lo segna come serve
 	altroSullaPorta bool // risponde un programma che non è il servizio
 	lucchettiKo     bool // lasciare i lucchetti dà errore
 	registraKo      map[string]error
@@ -248,6 +249,11 @@ func (s servizioNegozio) Avvia(context.Context) error {
 		n.acceso, n.sordo = true, n.avviaKo || (v == "1.3.0" && n.nuovaSorda)
 		n.chiuso = giornale.Leggi(n.a.cartellaDati).Stato == giornale.Interrotta
 		wal := filepath.Join(n.a.cartellaDati, NomeDatabase+"-wal")
+		if v == "1.3.0" && n.nuovaApre {
+			if err := SegnaAperta(n.a.cartellaDati, idInterrotta); err != nil {
+				n.t.Error(err)
+			}
+		}
 		if v == "1.0.0" {
 			scriviFile(n.t, wal, "wal di prima")
 		} else if err := os.Chtimes(wal, time.Time{}, n.a.adesso()); err != nil { // la nuova scrive mentre è in prova

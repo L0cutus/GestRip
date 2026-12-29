@@ -4,9 +4,11 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/prenotazione"
@@ -264,6 +267,65 @@ func TestRipresaProvaDaFinire(t *testing.T) {
 	p := nuovaRipresa(t, operazioneTornaIndietro, "1.3.0", "1.3.0")
 	if avvisi := p.avvia("1.3.0"); p.richiesta(t) != nil {
 		t.Errorf("chiesto per un torna-indietro: %s", avvisi)
+	}
+}
+
+// La nuova in prova segna che si apre prima di aprire le porte; se non ci riesce non si apre. Fuori dalla prova non scrive niente.
+func TestServeSegnaCheSiApre(t *testing.T) {
+	occupata, err := net.Listen("tcp", "127.0.0.1:0")
+	must(t, err)
+	defer func() { _ = occupata.Close() }()
+	prova := func(operazione, da, arrivo string, rompi func(aperta string), interna string) (string, error) {
+		p := nuovaRipresa(t, operazione, arrivo, arrivo)
+		must(t, os.Remove(p.db)) // serve ne crea uno vero
+		if da == "" {
+			must(t, os.Remove(filepath.Join(p.dati, giornale.NomeGiornale)))
+		} else { // comando e aiutante vivi, come nel giro normale
+			l, err := giornale.Prendi(p.dati)
+			must(t, err)
+			defer func() { _ = l.Rilascia() }()
+			la, err := giornale.PrendiAggiornamento(p.dati)
+			must(t, err)
+			defer func() { _ = la.Rilascia() }()
+		}
+		if operazione == operazioneTornaIndietro {
+			p.esito(t, aggiorna.Scambio{Esito: aggiorna.EsitoRitornoInCorso, Id: idRipresa, Da: "1.4.0", A: arrivo, DatiNuovi: "/x/y", Riferimento: idRipresaAlt})
+		}
+		aperta := filepath.Join(p.dati, scambio.NomeAperta)
+		if rompi != nil {
+			rompi(aperta)
+		}
+		ctx, ferma := context.WithTimeout(t.Context(), time.Minute)
+		defer ferma()
+		o := opzioniServe{DB: p.db, Interna: interna, Pubblica: "127.0.0.1:0", SenzaVolumeCifrato: true, SenzaLavoriAutomatici: true, avvisi: io.Discard,
+			versione: arrivo, fileStatoScambio: p.stato, ripresa: p.l, effimere: &apparecchio.Intervallo{}}
+		partita := false
+		err := serve(ctx, o, func(net.Addr, net.Addr) { partita = true; ferma() })
+		if partita != (rompi == nil && interna == "127.0.0.1:0") {
+			t.Errorf("%s verso %s: partita %v, %v", operazione, arrivo, partita, err)
+		}
+		b, errB := os.ReadFile(aperta)
+		if errB != nil && !errors.Is(errB, fs.ErrNotExist) && rompi == nil {
+			t.Error(errB)
+		}
+		return string(b), err
+	}
+	const voluto = `{"id":"` + idRipresa + `"}` + "\n"
+	if b, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", nil, "127.0.0.1:0"); b != voluto || err != nil {
+		t.Errorf("in prova: %q %v", b, err)
+	}
+	if b, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", nil, occupata.Addr().String()); b != voluto || err == nil {
+		t.Errorf("il segno viene dopo le porte: %q %v", b, err)
+	}
+	if _, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", func(f string) { must(t, os.Mkdir(f, 0o700)) }, "127.0.0.1:0"); err == nil ||
+		!strings.Contains(err.Error(), "è in prova") {
+		t.Errorf("segno non scritto: %v", err)
+	}
+	if b, err := prova(operazioneAggiornamento, "", "1.5.0", nil, "127.0.0.1:0"); b != "" || err != nil {
+		t.Errorf("avvio normale: %q %v", b, err)
+	}
+	if b, err := prova(operazioneTornaIndietro, "1.4.0", "1.3.0", nil, "127.0.0.1:0"); b != "" || err != nil {
+		t.Errorf("torna-indietro: %q %v", b, err)
 	}
 }
 
@@ -573,7 +635,7 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 		{operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.InizioProvaRipresa + "x", fraseProvaFinita("1.5.0")},
 		{operazioneAggiornamento, "1.5.0", "1.5.0", "x", inizioRichiusa + "L'aggiornamento però era già finito bene: GestRip è alla versione 1.5.0."},
 		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioAggiornamentoTornato + "x", "L'aggiornamento alla 1.5.0 si era interrotto, " +
-			"di solito perché è mancata la corrente, e non è andato a buon fine. Adesso il ritorno è finito: GestRip è alla versione 1.4.0, con " +
+			"di solito perché è mancata la corrente, e non è andato a buon fine. GestRip è tornato da solo alla versione 1.4.0, con " +
 			"i dati di prima dell'aggiornamento iniziato il 28/12/2026 alle 23:00." + aParte},
 		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioRitornoRipreso + "x", "La versione nuova 1.5.0 non è partita bene, e mentre " +
 			"GestRip tornava alla 1.4.0 si è interrotto tutto, di solito perché è mancata la corrente. Adesso il ritorno è finito: GestRip è alla " +

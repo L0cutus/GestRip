@@ -355,6 +355,9 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(scambio.CartellaStato, scambio.NomeProva)); err != nil || !strings.Contains(string(b), `"ritorno_permesso":false`) {
 		t.Errorf("segno della prova: %s %v", b, err)
 	}
+	if b, err := os.ReadFile(filepath.Join(scambio.CartellaDati, scambio.NomeAperta)); err != nil || !strings.Contains(string(b), id) {
+		t.Errorf("la nuova non ha segnato che si apriva: %s %v", b, err)
+	}
 
 	// 5. Lo stesso ritorno, ma current non si può cambiare (cartella immutabile): l'aiutante vero scrive «fallito» e riaccende
 	// il servizio solo per la pagina di blocco (slice 278). La nuova trova il database di prima e non lo apre.
