@@ -955,8 +955,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    quello che la rotazione avrebbe tolto comunque, per esempio il backup della notte sostituito da uno nuovo dello stesso giorno. La 271 allunga la finestra
    del tempo di una rilettura sulla chiavetta, solo quando c'è un archivio scaduto. Rimedio: rileggere la configurazione prima del caricamento e prima della
    rotazione remota, come fa già `TogliDiPrima`.
-70. **Un avvio a mano di GestRip nei secondi di un ritorno può far partire la versione sbagliata (revisione della 272, 29/12/2026). Difetto di
-   prima della 272, da correggere con la parte B della D-269.** Fra il database di prima rimesso e l'esito «ritorno-in-corso» la versione nuova trova il giornale
+70. **Un avvio esterno di GestRip nei secondi di un ritorno può far partire la versione sbagliata (revisione della 272, 29/12/2026). Difetto di
+   prima della 272, da correggere come primo passo della parte B della D-269: prima di qualunque ripresa automatica e prima del negozio.** Fra il database di prima rimesso e l'esito «ritorno-in-corso» la versione nuova trova il giornale
    «in corso» e nessun esito, e per lei è un permesso: un `systemctl start` dato da root in quei secondi la fa partire sul database di prima, che può migrare. Nel
    rientro «rientro-in-corso» autorizza l'attuale prima che il cambio di versione sia confermato; lì dalla 272 l'aiutante, se si ferma, ferma di nuovo il servizio. Serve uno
    stato di passaggio, scritto prima di spostare i dati, che non autorizzi nessuna versione. Minore, nello stesso punto: dopo un rientro con il cambio incerto la console

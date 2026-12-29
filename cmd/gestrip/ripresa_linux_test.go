@@ -416,7 +416,7 @@ func TestAggiornaCurrentIncerto(t *testing.T) {
 // Il disco che ha sbagliato una scrittura resta scritto nel giornale anche con un ritorno riuscito (slice 272); con la versione
 // corrente incerta il torna-indietro è «fallita senza ritorno» dovunque punti current.
 func TestTornaIndietroDiscoCheSbaglia(t *testing.T) {
-	esito := func(e, messaggio, corrente string) (string, error, giornale.Lettura) {
+	esito := func(e, messaggio, corrente string) (string, giornale.Lettura, error) {
 		p := nuovaProvaTorna(t)
 		p.aiutante = func(t *testing.T, p *provaAggiorna) {
 			p.leggiRichiestaTorna(t)
@@ -427,21 +427,21 @@ func TestTornaIndietroDiscoCheSbaglia(t *testing.T) {
 			}
 		}
 		out, err := p.torna("TORNA-INDIETRO", true)
-		return out, err, giornale.Leggi(p.dati)
+		return out, giornale.Leggi(p.dati), err
 	}
 	for _, nota := range []bool{true, false} {
 		m := "fatto"
 		if nota {
 			m += "; ATTENZIONE: " + aggiorna.NotaDisco
 		}
-		out, err, let := esito(aggiorna.EsitoRitornato, m, "1.4.0")
+		out, let, err := esito(aggiorna.EsitoRitornato, m, "1.4.0")
 		if err != nil || let.Stato != giornale.Riuscita || strings.Contains(let.Reg.Errore, aggiorna.NotaDisco) != nota ||
 			strings.Contains(out, aggiorna.NotaDisco) != nota || (let.Reg.Errore != "") != nota {
 			t.Errorf("nota %v: %v, %v %q\n%s", nota, err, let.Stato, let.Reg.Errore, out)
 		}
 	}
 	for _, corrente := range []string{"1.4.0", "1.5.0"} {
-		if _, err, let := esito(aggiorna.EsitoFallito, aggiorna.InizioCurrentIncerto+"disco", corrente); err == nil ||
+		if _, let, err := esito(aggiorna.EsitoFallito, aggiorna.InizioCurrentIncerto+"disco", corrente); err == nil ||
 			let.Stato != giornale.FallitaSenzaRitorno {
 			t.Errorf("%s: %v, %v", corrente, err, let.Stato)
 		}
