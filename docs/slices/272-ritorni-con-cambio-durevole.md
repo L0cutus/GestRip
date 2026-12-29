@@ -23,8 +23,8 @@
 - Il secondo fsync può dire di sì senza che sia vero: per questo la nota resta anche quando si riparte.
 - Se si blocca il disco **e** manca la corrente fra l'esito e la fine del giornale, il giornale lo chiude `serve` senza la nota: resta in `stato.json` e nel registro.
 - Nel ritorno automatico lavora l'aiutante della versione di prima: la regola vale dal primo aggiornamento fatto **da** questa versione.
-- **C'era già, trovato da Codex:** nei secondi fra il database rimesso e «ritorno-in-corso» un avvio a mano del servizio (`systemctl start`, solo root) fa partire la versione nuova sul
-  database di prima, perché per lei «nessun esito» è un permesso. Nel rientro l'avvio a mano passa prima del cambio confermato. Serve uno stato di passaggio che non autorizzi nessuno: in lista, con la parte B.
+- **C'era già, trovato da Codex:** nei secondi fra il database rimesso e «ritorno-in-corso» un avvio esterno del servizio (root a mano, o `needrestart` dopo un aggiornamento di Ubuntu) fa partire la versione nuova sul
+  database di prima, perché per lei «nessun esito» è un permesso. Nel rientro quell'avvio passa prima del cambio confermato. Serve uno stato di passaggio che non autorizzi nessuno: voce 70, primo passo della parte B.
 - **C'era già:** dopo un rientro con il cambio incerto la console aggiunge che il database è nella cartella messa da parte, mentre è già tornato al suo posto (il messaggio prima lo dice giusto). In lista.
 - I blackout durante l'attesa o a metà ritorno restano fermi: parti B e C.
 
@@ -35,3 +35,4 @@
   (`ErrCollegamentoVecchio`); l'errore senza nome ha la sua riga fra i guasti, e ferma.
 - Mutazioni: 24 su 24 uccise.
 - Banco: non serve, `serve` e le pagine non cambiano.
+- `scripts/check` 0 su `4d494a1` (353 voci, 301 chiuse, 0 rosse); `-race` verde su `internal/scambio` e `internal/aggiorna`; CI di prova verde (52461904228), con systemd vero.
