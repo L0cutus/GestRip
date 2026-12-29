@@ -172,8 +172,8 @@ func (r ricambio) timerAttivo(ctx context.Context) error {
 	if strings.TrimSpace(x) == "active" {
 		return nil
 	}
-	return fmt.Errorf("%s non è attivo (%w): la demo resterebbe accesa senza azzerarsi più. Prima: systemctl enable --now %s %s",
-		timer, err, timer, servizio)
+	return fmt.Errorf("%s non è attivo (%w): la demo resterebbe accesa senza azzerarsi più. Prima: sudo %s",
+		timer, err, accendi)
 }
 
 // subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde.

@@ -88,7 +88,7 @@ func montata(p string) error {
 		return fmt.Errorf("%s: montaggio non controllato: %w", p, err)
 	}
 	if f.Type != unix.TMPFS_MAGIC || qui.Dev == sopra.Dev {
-		return fmt.Errorf("%s non è il montaggio in memoria della demo, non tocco niente. Per accendere la demo: systemctl enable --now %s %s", p, timer, servizio)
+		return fmt.Errorf("%s non è il montaggio in memoria della demo, non tocco niente. Per accendere la demo: sudo %s", p, accendi)
 	}
 	return nil
 }

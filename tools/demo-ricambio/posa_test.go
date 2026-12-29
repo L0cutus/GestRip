@@ -84,6 +84,7 @@ func TestUnitàDellaDemo(t *testing.T) {
 	uguali(t, servizio, serv, "ExecStartPre="+radice+"/demo-ricambio rete|"+radice+"/demo-ricambio avvio")
 	uguali(t, servizio, serv, "User="+utente, "Group="+utente, "Type=exec", "StateDirectory="+strings.TrimPrefix(cartellaDati, "/var/lib/"),
 		"StateDirectoryMode=0700", "RequiresMountsFor="+cartellaDati, "AssertPathIsMountPoint="+cartellaDati, "StartLimitIntervalSec=0",
+		"BindsTo="+timer, "After="+timer,
 		"ExecStart="+radice+"/gestrip serve -db "+db+" -config "+configurazione+
 			" -interna "+facciaInterna+" -pubblica "+facciaPubblica+" -senza-volume-cifrato",
 		"IPAddressDeny=any", "IPAddressAllow=localhost", "Restart=on-failure", "MemorySwapMax=0", "WantedBy=multi-user.target")
@@ -141,22 +142,16 @@ func TestUnitàDellaDemo(t *testing.T) {
 	}
 }
 
-// comeSiSpegne è il comando del README per spegnere la demo, senza sudo.
-func comeSiSpegne(t *testing.T) []string {
-	t.Helper()
+// Accendere e spegnere si scrivono nel README come li prova TestDemoConSystemdVero, e in nessun altro modo.
+func TestComandiNelREADME(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(deployDemo, "README.md"))
 	must(t, err)
-	m := regexp.MustCompile(`(?m)^ *sudo (flock .*)$`).FindAllStringSubmatch(string(b), -1)
-	if len(m) != 1 {
-		t.Fatalf("README: %d comandi per spegnere, voluto uno", len(m))
+	var visti []string
+	for _, m := range regexp.MustCompile(`sudo ([^\n`+"`"+`]*systemctl [^\n`+"`"+`]*)`).FindAllStringSubmatch(string(b), -1) {
+		visti = append(visti, m[1])
 	}
-	return strings.Fields(m[0][1])
-}
-
-// Lo spegnimento scritto nel README aspetta il lucchetto del ricambio e ferma anche il timer. Lo esegue TestDemoConSystemdVero.
-func TestSpegnimentoNelREADME(t *testing.T) {
-	if s := strings.Join(comeSiSpegne(t), " "); s != "flock "+fileLucchetto+" systemctl disable --now "+timer+" "+servizio {
-		t.Errorf("%q", s)
+	if s := strings.Join(visti, "\n"); s != spegni+"\n"+accendi {
+		t.Errorf("comandi nel README:\n%s", s)
 	}
 }
 

@@ -41,9 +41,15 @@ Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è i
   sudo flock /etc/gestrip-demo/ricambio.lock systemctl disable --now gestrip-demo-ricambio.timer gestrip-demo.service
   ```
 
-  Senza `flock`, un ricambio già partito riaccenderebbe la demo e la lascerebbe aperta senza più azzeramenti.
-- **Riaccendere:** `sudo systemctl enable --now gestrip-demo-ricambio.timer gestrip-demo.service`, tutti e due insieme. Poi `subito`,
-  se intanto si è cambiata la durata o la password.
+  Senza `flock`, un ricambio già partito potrebbe riaccenderla.
+- **Riaccendere:** anche qui con il lucchetto, per non partire mentre un ricambio scambia le cartelle. Poi `subito`, se intanto si è
+  cambiata la durata o la password.
+
+  ```
+  sudo flock /etc/gestrip-demo/ricambio.lock systemctl enable --now gestrip-demo-ricambio.timer gestrip-demo.service
+  ```
+
+  La demo e il suo timer vanno sempre insieme (`BindsTo=`): fermare il timer ferma la demo, avviare la demo avvia il timer.
 - **Vedere che cosa è successo:** `journalctl -u gestrip-demo -u gestrip-demo-ricambio`.
 
 ## Come funziona il ricambio

@@ -8,6 +8,7 @@
   Quinto e sesto: `subito` a demo spenta la riaccendeva senza il timer; ora si rifiuta.
   Settimo: lo spegnimento prende il lucchetto del ricambio, e il messaggio senza l'area dice di riaccendere anche il timer; corretti.
   Ottavo: nemmeno la ripresa di un ricambio a metà riaccende la demo se il timer è fermo; corretto.
+  Nono: demo e timer legati in systemd (`BindsTo`), e anche la riaccensione prende il lucchetto; corretti.
 - Solo file nel repo: niente è stato posato o acceso su un server.
 
 ## Cosa cambia nel programma, solo in demo

@@ -52,7 +52,8 @@ func TestDemoConSystemdVero(t *testing.T) {
 	daRoot(t, "true")
 	unità := []string{"gestrip-demo-ricambio.timer", "gestrip-demo-ricambio.service", servizio, montaggio}
 	const senzaDivieto = "/etc/systemd/system/gestrip-demo.service.d"
-	luoghi := []string{"/opt/gestrip-demo", "/etc/gestrip-demo", cartellaDati, senzaDivieto}
+	const maiDaSolo = "/etc/systemd/system/gestrip-demo-ricambio.timer.d"
+	luoghi := []string{"/opt/gestrip-demo", "/etc/gestrip-demo", cartellaDati, senzaDivieto, maiDaSolo}
 	for _, u := range unità {
 		luoghi = append(luoghi, "/etc/systemd/system/"+u)
 	}
@@ -102,6 +103,10 @@ func TestDemoConSystemdVero(t *testing.T) {
 			t.Errorf("pulizia: processi rimasti %q %v", out, err)
 		}
 	})
+	// Il timer è acceso ma non scatta: i giri li fa la prova, quando vuole lei.
+	fermo := filepath.Join(dir, "mai-da-solo.conf")
+	must(t, os.WriteFile(fermo, []byte("[Timer]\nOnCalendar=\nOnCalendar=2099-01-01\n"), 0o600))
+	daRoot(t, "install", "-D", "-m", "0644", fermo, maiDaSolo+"/mai-da-solo.conf")
 	daRoot(t, "bash", posa, dir)
 	password := rand.Text()
 	pw := filepath.Join(dir, "password")
@@ -159,11 +164,10 @@ func TestDemoConSystemdVero(t *testing.T) {
 		t.Fatal("la sessione nuova non vale")
 	}
 
-	// 2. Il giro del timer: con la demo appena nata non cambia niente. Poi il timer si ferma: i giri li fa la prova.
+	// 2. Il giro del timer: con la demo appena nata non cambia niente.
 	segna()
 	daRoot(t, "systemctl", "start", "gestrip-demo-ricambio.service")
 	quale()
-	daRoot(t, "systemctl", "stop", "gestrip-demo-ricambio.timer")
 
 	// 3. Niente in uscita: dal gruppo di processi della demo non si raggiunge un indirizzo che non è loopback, nemmeno di
 	// questa macchina; loopback sì. Da fuori quel gruppo lo stesso indirizzo risponde.
@@ -191,13 +195,7 @@ func TestDemoConSystemdVero(t *testing.T) {
 	}
 
 	// 4. A mano, subito: negozio nuovo, e l'accesso di prima non vale più.
-	// Con il timer fermo si rifiuta: la demo resterebbe accesa senza azzerarsi più.
-	if out, err := provaDaRoot(radice+"/demo-ricambio", "subito"); err == nil || !strings.Contains(out, "non è attivo") {
-		t.Errorf("subito con il timer fermo: %v %s", err, out)
-	}
-	daRoot(t, "systemctl", "start", timer)
 	daRoot(t, radice+"/demo-ricambio", "subito")
-	daRoot(t, "systemctl", "stop", timer)
 	risponde("ricambio a mano")
 	cambiato("ricambio a mano")
 	if v.dentroLaLista(t, base) {
@@ -272,19 +270,35 @@ func TestDemoConSystemdVero(t *testing.T) {
 		t.Errorf("dopo una fermata a mano la demo è %q", s)
 	}
 
-	// 10. Riaccesa e spenta come dice il README, mentre un «subito» lavora: alla fine è spenta, timer compreso.
-	daRoot(t, "systemctl", "enable", "--now", timer, servizio)
+	// 10. La demo non resta mai accesa senza il timer: fermato il timer si ferma, e «subito» si rifiuta; avviata lei, parte anche lui.
+	attive := func(cosa, voluto string) {
+		t.Helper()
+		for _, u := range []string{servizio, timer} {
+			if s, _ := provaDaRoot("systemctl", "is-active", u); s != voluto {
+				t.Errorf("%s: %s è %q", cosa, u, s)
+			}
+		}
+	}
+	daRoot(t, "systemctl", "start", servizio)
+	attive("avviata la demo", "active")
+	daRoot(t, "systemctl", "stop", timer)
+	attive("fermato il timer", "inactive")
+	if out, err := provaDaRoot(radice+"/demo-ricambio", "subito"); err == nil || !strings.Contains(out, "non è attivo") {
+		t.Errorf("subito con il timer fermo: %v %s", err, out)
+	}
+	attive("dopo il rifiuto", "inactive")
+
+	// 11. Riaccesa e spenta come dice il README, mentre un «subito» lavora: alla fine è spenta, timer compreso.
+	daRoot(t, strings.Fields(accendi)...)
 	risponde("riaccesa")
-	spegni := comeSiSpegne(t)
+	attive("riaccesa", "active")
 	in := exec.Command("sudo", "-n", radice+"/demo-ricambio", "subito")
 	must(t, in.Start())
 	time.Sleep(300 * time.Millisecond)
-	daRoot(t, spegni...)
+	daRoot(t, strings.Fields(spegni)...)
 	_ = in.Wait() // riuscito, o rifiutato perché arrivato dopo lo spegnimento
+	attive("spenta", "inactive")
 	for _, u := range []string{servizio, timer} {
-		if s, _ := provaDaRoot("systemctl", "is-active", u); s != "inactive" {
-			t.Errorf("dopo lo spegnimento %s è %q", u, s)
-		}
 		if s, _ := provaDaRoot("systemctl", "is-enabled", u); s != "disabled" {
 			t.Errorf("dopo lo spegnimento %s è %q", u, s)
 		}

@@ -42,6 +42,13 @@ const (
 	facciaPubblica = "127.0.0.1:27112"
 )
 
+// I comandi del README per accendere e spegnere la demo. Con il lucchetto del ricambio non cadono a metà di uno, quando la demo è
+// ferma e le cartelle si stanno scambiando.
+const (
+	accendi = "flock " + fileLucchetto + " systemctl enable --now " + timer + " " + servizio
+	spegni  = "flock " + fileLucchetto + " systemctl disable --now " + timer + " " + servizio
+)
+
 // Le misure dell'area della demo. Un negozio finto con i disegni pesa circa 1 MB (docs/slices/270).
 const (
 	mega = 1 << 20

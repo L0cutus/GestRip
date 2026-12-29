@@ -6,6 +6,9 @@ Description=GestRip: demo pubblica con un negozio finto
 # L'area in memoria, a dimensione fissa: senza, la demo scriverebbe sul disco vero e non parte.
 RequiresMountsFor=/var/lib/gestrip-demo
 AssertPathIsMountPoint=/var/lib/gestrip-demo
+# Mai accesa senza il controllo che la azzera: chi avvia la demo avvia il timer, e se il timer si ferma si ferma anche lei.
+BindsTo=gestrip-demo-ricambio.timer
+After=gestrip-demo-ricambio.timer
 # Riprova per sempre: una demo caduta si rialza da sola, al più con il ricambio dopo.
 StartLimitIntervalSec=0
 

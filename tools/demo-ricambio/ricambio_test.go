@@ -531,7 +531,7 @@ func TestSubitoVuoleIlTimer(t *testing.T) {
 		}
 		b.metti(t, "timer-fermo", "si")
 		err := b.r.subito(context.Background())
-		if err == nil || !strings.Contains(err.Error(), "enable --now "+timer+" "+servizio) || b.attiva() != accesa || b.numero(t) != "1" || b.voci(t) != inUso {
+		if err == nil || !strings.Contains(err.Error(), accendi) || b.attiva() != accesa || b.numero(t) != "1" || b.voci(t) != inUso {
 			t.Errorf("accesa %v: %v, negozio %s, attiva %v", accesa, err, b.numero(t), b.attiva())
 		}
 	}
