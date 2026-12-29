@@ -508,6 +508,33 @@ func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 	}
 }
 
+// Il «riuscito» che fa dire «i dati ci sono tutti» (C-142): solo con il database al suo posto, niente messo da parte e la nuova che risponde.
+func TestProvaRiuscitaSoloConIDati(t *testing.T) {
+	for nome, c := range map[string]struct {
+		guasta func(n *negozio)
+		esce   bool
+	}{
+		"tutto a posto": {func(*negozio) {}, true},
+		"database assente": {func(n *negozio) {
+			if err := os.Remove(n.dati(NomeDatabase)); err != nil {
+				n.t.Fatal(err)
+			}
+		}, false},
+		"database messo da parte": {func(n *negozio) { scriviFile(n.t, n.dati(PrefissoDopo+idInterrotta+"-20261219T014100Z"), "x") }, false},
+		"cartella messa da parte": {func(n *negozio) {
+			scriviFile(n.t, n.dati(CartellaMessiDaParte+"/20261219-014100-"+idInterrotta+"/x"), "x")
+		}, false},
+		"la nuova non risponde": {func(n *negozio) { n.nuovaSorda = true }, false},
+	} {
+		n := inProva(t, false)
+		c.guasta(n)
+		e, err := n.riprendi()
+		if u := n.ultimo(t); (e == aggiorna.EsitoRiuscito) != c.esce || (u.Esito == aggiorna.EsitoRiuscito) != c.esce {
+			t.Errorf("%s: %q %v, stato %+v", nome, e, err, u)
+		}
+	}
+}
+
 // Ogni condizione del quadro tolta da sola: niente toccato, byte per byte.
 func TestProvaNonRipresa(t *testing.T) {
 	togli := func(f func(n *negozio) string) func(*negozio) {

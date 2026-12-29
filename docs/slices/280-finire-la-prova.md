@@ -2,7 +2,7 @@
 
 - **Via:** coordinatore, 29/12/2026. **Decisioni:** D-269 parte C, D-280. **Rischio:** alto.
 - **Modello:** Opus (la sessione). **Revisione:** DA SCRIVERE.
-- **Due frasi nuove** (`fraseProvaFinita` e `fraseProvaTornata`): bozze. La pubblicazione aspetta il sì di Stefano.
+- **Due frasi nuove:** `fraseProvaFinita` approvata da Stefano (C-142); `fraseProvaTornata` ancora bozza: la pubblicazione aspetta il suo sì.
 
 ## Cosa cambia
 - **Blackout mentre si prova la versione nuova:** alla riaccensione l'aiutante la riavvia e la controlla. Se risponde l'aggiornamento è riuscito e nessun dato si sposta. Prima restava fermo.
@@ -26,6 +26,12 @@ indietro da soli solo se non era arrivata ad aprirsi. Vale anche alla quarta int
 ## Dal primo aggiornamento
 Finire la prova usa solo `serve` e aiutante della versione nuova: vale già dal primo aggiornamento verso una versione che ha la 280. Tornare indietro no: il segno lo scrive l'aiutante della
 versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), che si finisce anche senza segno.
+
+## «I dati ci sono tutti»: che cosa è controllato
+- **Dall'aiutante, prima di riavviare la nuova:** `gestrip.db` c'è, non è vuoto ed è dell'utente giusto; niente messo da parte per quell'operazione; la copia di prima c'è.
+- **Dalla versione nuova, prima di rispondere «ok»:** il database si apre (SQLite rilegge da solo il suo `-wal`), l'elenco delle migrazioni è completo e con le impronte giuste, `SELECT 1` risponde.
+- **L'integrità no.** Nessun `quick_check` o `integrity_check` sul database vero: `quick_check` gira solo sulla copia fatta prima di una migrazione. Una pagina rovinata dal disco non si vede.
+- **Le ultime scritture:** con `synchronous=NORMAL` e WAL, un blackout può togliere le ultime operazioni confermate poco prima. Il database resta coerente. Vale per ogni blackout, non solo qui.
 
 ## Diverso dal perimetro
 - Il programma della versione nuova non si interroga prima di riavviarla: l'ha già fatto il giro normale, e se non parte lo dice l'attesa.

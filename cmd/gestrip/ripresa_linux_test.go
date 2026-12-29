@@ -636,6 +636,28 @@ func TestDemoNonRiprende(t *testing.T) {
 	}
 }
 
+// «I dati ci sono tutti» (C-142) esce solo da un «riuscito» della ripresa, senza niente messo da parte.
+func TestRipresaFraseDatiTutti(t *testing.T) {
+	buono := aggiorna.Scambio{Esito: aggiorna.EsitoRiuscito, Messaggio: aggiorna.InizioProvaRipresa + "x"}
+	r := &giornale.Registrazione{Operazione: operazioneAggiornamento, Da: "1.4.0", A: "1.5.0"}
+	for nome, c := range map[string]struct {
+		cambia func(*aggiorna.Scambio)
+		esce   bool
+	}{
+		"buono":               {func(*aggiorna.Scambio) {}, true},
+		"dati messi da parte": {func(s *aggiorna.Scambio) { s.DatiNuovi = "/x/y" }, false},
+		"tornato":             {func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoRitornato }, false},
+		"fallito":             {func(s *aggiorna.Scambio) { s.Esito = aggiorna.EsitoFallito }, false},
+		"giro normale":        {func(s *aggiorna.Scambio) { s.Messaggio = "x" }, false},
+	} {
+		s := buono
+		c.cambia(&s)
+		if f := fraseDiChiusura(r, s, chiusura{testo: "x"}); strings.Contains(f, "i dati ci sono tutti") != c.esce {
+			t.Errorf("%s: %q", nome, f)
+		}
+	}
+}
+
 // Le frasi di un ritorno finito dalla ripresa (slice 276; testi approvati con C-137, D-277), nella pagina «Aggiornamenti».
 func TestRipresaFrasiDelRitorno(t *testing.T) {
 	const aParte = " Quello che è stato scritto dopo non si vede più, ma è conservato a parte su questo computer per almeno 90 giorni: " +
@@ -644,7 +666,8 @@ func TestRipresaFrasiDelRitorno(t *testing.T) {
 	for _, c := range []struct {
 		operazione, arrivo, current, messaggio, voluta string
 	}{
-		{operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.InizioProvaRipresa + "x", fraseProvaFinita("1.5.0")},
+		{operazioneAggiornamento, "1.5.0", "1.5.0", aggiorna.InizioProvaRipresa + "x", "L'aggiornamento alla 1.5.0 si era interrotto, di " +
+			"solito perché è mancata la corrente. Adesso è finito: GestRip è alla versione 1.5.0 e i dati ci sono tutti."},
 		{operazioneAggiornamento, "1.5.0", "1.5.0", "x", inizioRichiusa + "L'aggiornamento però era già finito bene: GestRip è alla versione 1.5.0."},
 		{operazioneAggiornamento, "1.5.0", "1.4.0", aggiorna.InizioAggiornamentoTornato + "x", "L'aggiornamento alla 1.5.0 si era interrotto, " +
 			"di solito perché è mancata la corrente, e non è andato a buon fine. GestRip è tornato da solo alla versione 1.4.0, con " +

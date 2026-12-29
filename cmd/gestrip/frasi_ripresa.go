@@ -21,7 +21,8 @@ const datiAParte = " Quello che è stato scritto dopo non si vede più, ma è co
 const fraseDisco = " Il disco di questo computer ha sbagliato una scrittura. GestRip funziona, ma fai controllare il disco da chi " +
 	"ti aiuta con GestRip."
 
-// fraseProvaFinita: l'aggiornamento finito dalla ripresa (slice 280). BOZZA: aspetta il sì di Stefano.
+// fraseProvaFinita: l'aggiornamento finito dalla ripresa (slice 280), approvata da Stefano parola per parola (C-142). «I dati ci sono
+// tutti» vale perché finisciLaProva dà «riuscito» solo con il database al suo posto, niente messo da parte e la nuova che risponde.
 func fraseProvaFinita(nuova string) string {
 	return "L'aggiornamento alla " + nuova + " si era interrotto, di solito perché è mancata la corrente. Adesso " + ritornoFinito + nuova +
 		" e i dati ci sono tutti."
@@ -48,7 +49,7 @@ func fraseDiChiusura(r *giornale.Registrazione, sc aggiorna.Scambio, ch chiusura
 				"dell'aggiornamento iniziato il " + quandoPtr(r.Iniziata) + "." + datiAParte
 		}
 	}
-	if sc.Esito == aggiorna.EsitoRiuscito && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa) {
+	if sc.Esito == aggiorna.EsitoRiuscito && sc.DatiNuovi == "" && strings.HasPrefix(sc.Messaggio, aggiorna.InizioProvaRipresa) {
 		testo = fraseProvaFinita(r.A)
 	}
 	if sc.Esito == aggiorna.EsitoRitornato && strings.HasPrefix(sc.Messaggio, aggiorna.InizioAggiornamentoTornato) {
