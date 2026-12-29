@@ -271,6 +271,24 @@ func TestDemoConSystemdVero(t *testing.T) {
 	if s, _ := provaDaRoot("systemctl", "is-active", servizio); s != "inactive" {
 		t.Errorf("dopo una fermata a mano la demo è %q", s)
 	}
+
+	// 10. Riaccesa e spenta come dice il README, mentre un «subito» lavora: alla fine è spenta, timer compreso.
+	daRoot(t, "systemctl", "enable", "--now", timer, servizio)
+	risponde("riaccesa")
+	spegni := comeSiSpegne(t)
+	in := exec.Command("sudo", "-n", radice+"/demo-ricambio", "subito")
+	must(t, in.Start())
+	time.Sleep(300 * time.Millisecond)
+	daRoot(t, spegni...)
+	_ = in.Wait() // riuscito, o rifiutato perché arrivato dopo lo spegnimento
+	for _, u := range []string{servizio, timer} {
+		if s, _ := provaDaRoot("systemctl", "is-active", u); s != "inactive" {
+			t.Errorf("dopo lo spegnimento %s è %q", u, s)
+		}
+		if s, _ := provaDaRoot("systemctl", "is-enabled", u); s != "disabled" {
+			t.Errorf("dopo lo spegnimento %s è %q", u, s)
+		}
+	}
 }
 
 // uscitaDi è il codice con cui è uscito un comando; -1 se non è uscito da sé.

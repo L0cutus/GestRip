@@ -35,16 +35,13 @@ Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è i
 - **Cambiare la durata:** `demo_ricambio` in `/etc/gestrip-demo/apparecchio.conf` (ore intere, da `1h` a `24h`), poi `subito`. È
   l'unico posto: da lì la leggono il ricambio, la fascia e la `/privacy`.
 - **Cambiare la password:** riscrivere il file, poi `subito`.
-- **Spegnere:** tre comandi, in quest'ordine:
+- **Spegnere:** un comando solo, che aspetta la fine di un ricambio in corso e non ne lascia partire altri:
 
   ```
-  sudo systemctl disable --now gestrip-demo-ricambio.timer
-  sudo systemctl stop gestrip-demo-ricambio.service
-  sudo systemctl disable --now gestrip-demo.service
+  sudo flock /etc/gestrip-demo/ricambio.lock systemctl disable --now gestrip-demo-ricambio.timer gestrip-demo.service
   ```
 
-  Fermare il timer non ferma un ricambio già partito, che riaccenderebbe la demo e la lascerebbe aperta senza più azzeramenti: per
-  questo si ferma anche il ricambio, prima della demo. Se era a metà lo finisce il primo controllo dopo la riaccensione.
+  Senza `flock`, un ricambio già partito riaccenderebbe la demo e la lascerebbe aperta senza più azzeramenti.
 - **Riaccendere:** `sudo systemctl enable --now gestrip-demo-ricambio.timer gestrip-demo.service`, tutti e due insieme. Poi `subito`,
   se intanto si è cambiata la durata o la password.
 - **Vedere che cosa è successo:** `journalctl -u gestrip-demo -u gestrip-demo-ricambio`.

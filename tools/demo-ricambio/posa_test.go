@@ -141,6 +141,25 @@ func TestUnitàDellaDemo(t *testing.T) {
 	}
 }
 
+// comeSiSpegne è il comando del README per spegnere la demo, senza sudo.
+func comeSiSpegne(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(deployDemo, "README.md"))
+	must(t, err)
+	m := regexp.MustCompile(`(?m)^ *sudo (flock .*)$`).FindAllStringSubmatch(string(b), -1)
+	if len(m) != 1 {
+		t.Fatalf("README: %d comandi per spegnere, voluto uno", len(m))
+	}
+	return strings.Fields(m[0][1])
+}
+
+// Lo spegnimento scritto nel README aspetta il lucchetto del ricambio e ferma anche il timer. Lo esegue TestDemoConSystemdVero.
+func TestSpegnimentoNelREADME(t *testing.T) {
+	if s := strings.Join(comeSiSpegne(t), " "); s != "flock "+fileLucchetto+" systemctl disable --now "+timer+" "+servizio {
+		t.Errorf("%q", s)
+	}
+}
+
 // Nessun file della demo nomina come proprio qualcosa del negozio: ogni «gestrip…» è della demo, salvo il nome del programma e
 // del database. posa-demo.sh nomina il negozio solo per rifiutarsi, e lo prova TestPosaRifiutaIlNegozio.
 func TestDemoNonNominaIlNegozio(t *testing.T) {

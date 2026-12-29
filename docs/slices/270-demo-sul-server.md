@@ -6,6 +6,7 @@
   Secondo giro: 1 critica e 1 alta chiuse, 8 riscontri alti o medi ancora aperti, «non si unisce»; corretti, o scartati da chi conduce la slice.
   Terzo giro: due corretti, tre nei limiti. Quarto giro: il codice va bene, un difetto alto nelle istruzioni per spegnere la demo; corrette.
   Quinto e sesto: `subito` a demo spenta la riaccendeva senza il timer; ora si rifiuta.
+  Settimo: lo spegnimento prende il lucchetto del ricambio, e il messaggio senza l'area dice di riaccendere anche il timer; corretti.
 - Solo file nel repo: niente è stato posato o acceso su un server.
 
 ## Cosa cambia nel programma, solo in demo
