@@ -69,7 +69,7 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 		for _, c := range guasti {
 			t.Run(giro.nome+"/"+c.nome, func(t *testing.T) {
 				p, registro, adesso := giro.prepara(t)
-				durevole, guastato, secondi := "", false, 0
+				durevole, guastato, secondi, dopoIlCambio := "", false, 0, 0
 				vero := p.a.scambia
 				p.a.scambia = func(radice, v string) error {
 					if v != giro.verso || !adesso() {
@@ -77,7 +77,7 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 						durevole = p.corrente(t)
 						return err
 					}
-					guastato, durevole = true, giro.da
+					guastato, durevole, dopoIlCambio = true, giro.da, len(p.chiamate)
 					if c.cambia {
 						if err := aggiorna.Scambia(radice, v); err != nil {
 							t.Fatal(err)
@@ -137,6 +137,10 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 				} else if esito != aggiorna.EsitoFallito || avviate != 0 {
 					t.Fatalf("%q, %d avvii, %q", esito, avviate, u.Messaggio)
 				}
+				// Fermato di nuovo solo nel dubbio, prima dell'esito: può averlo avviato qualcuno a mano.
+				if !c.avanti && slices.Contains(p.chiamate[dopoIlCambio:], "ferma") != c.incerto {
+					t.Errorf("chiamate %v", p.chiamate)
+				}
 				if strings.HasPrefix(u.Messaggio, aggiorna.InizioCurrentIncerto) != c.incerto {
 					t.Errorf("inizio del messaggio: %q", u.Messaggio)
 				}
@@ -165,6 +169,20 @@ func TestDopoIlDatabaseCurrentIlleggibile(t *testing.T) {
 	if m := p.ultimo(t).Messaggio; esito != aggiorna.EsitoFallito || !strings.Contains(fmt.Sprint(err), aggiorna.ErrNessunaCorrente.Error()) ||
 		!strings.HasPrefix(m, aggiorna.InizioCurrentIncerto) || slices.Contains(p.chiamate, "avvia") {
 		t.Errorf("%q %v %q %v", esito, err, m, p.chiamate)
+	}
+}
+
+// La seconda fermata non riuscita si dice: il servizio può essere acceso.
+func TestDopoIlDatabaseFermataNonRiuscita(t *testing.T) {
+	p := nuovaProvaTorna(t)
+	p.a.scambia = func(radice, v string) error {
+		p.errori["ferma"] = errFinto
+		return errors.Join(aggiorna.Scambia(radice, v), errFinto)
+	}
+	esito, err := p.a.esegui(context.Background())
+	if m := p.ultimo(t).Messaggio; esito != aggiorna.EsitoFallito || err == nil || !strings.HasPrefix(m, aggiorna.InizioCurrentIncerto) ||
+		!strings.Contains(m, "fermata del servizio non è riuscita") {
+		t.Errorf("%q %v %q", esito, err, m)
 	}
 }
 

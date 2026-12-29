@@ -650,12 +650,16 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 	trascorso := a.cronometro()
 	var ultimoErr error  // l'ultimo errore di lettura del file di stato, per il messaggio dell'attesa scaduta
 	var datiNuovi string // da un «ritorno-in-corso» rimasto, per il messaggio dell'attesa scaduta
+	var disco string     // la nota sul disco di un esito di transizione rimasto (slice 272), per il giornale e il messaggio
 	var rientro string   // da un «rientro-in-corso» rimasto (slice 214b), per lo stesso messaggio
 	for {
 		s, presente, err := aggiorna.LeggiStato(a.fileStato)
 		if err == nil && presente && s.UltimoScambio.Id == id && s.UltimoScambio.Esito != "" {
 			// «ritorno-in-corso» non è un esito: l'aiutante sta controllando la versione di prima (D-222). Nemmeno
 			// «rientro-in-corso»: sta rimettendo e controllando l'attuale (slice 214b, D-225).
+			if strings.Contains(s.UltimoScambio.Messaggio, aggiorna.NotaDisco) {
+				disco = "; ATTENZIONE: " + aggiorna.NotaDisco
+			}
 			switch s.UltimoScambio.Esito {
 			case aggiorna.EsitoRitornoInCorso:
 				datiNuovi, rientro = s.UltimoScambio.DatiNuovi, ""
@@ -670,7 +674,7 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 		}
 		if trascorso() >= a.attesa {
 			// Per prima cosa il giornale; solo dopo si toglie la richiesta.
-			errF := op.Fine(giornale.EsitoFallitaSenzaRitorno, "nessun esito dall'aiutante dello scambio entro "+durata(a.attesa))
+			errF := op.Fine(giornale.EsitoFallitaSenzaRitorno, "nessun esito dall'aiutante dello scambio entro "+durata(a.attesa)+disco)
 			// Una richiesta mai letta non deve far partire uno scambio più tardi, a giornale già chiuso.
 			errT := a.togliRichiesta(fileRichiesta)
 			if errors.Is(errT, fs.ErrNotExist) {
@@ -683,7 +687,7 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 					errT = fmt.Errorf("richiesta di scambio tolta, ma la cancellazione non è resa durevole (fsync della cartella): %w", errS)
 				}
 			}
-			lettura := ""
+			lettura := disco
 			if ultimoErr != nil {
 				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
 			}

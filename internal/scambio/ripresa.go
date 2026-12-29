@@ -60,3 +60,12 @@ func GiàTentata(file, id, accensione string) (bool, error) {
 	}
 	return aggiorna.IdValido(id) && t.Id == id && t.Accensione == accensione, nil
 }
+
+// fsyncDellaCartella rende durevole una rinomina (un aggancio per i test).
+var fsyncDellaCartella = func(p string) error {
+	d, err := os.Open(p)
+	if err != nil {
+		return err
+	}
+	return errors.Join(d.Sync(), d.Close())
+}

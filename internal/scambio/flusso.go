@@ -396,8 +396,13 @@ func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
 	case errC == nil && c.String() != v:
 		return cambioDopoIlDatabase{guasto: "current non è tornato alla versione " + v, err: err}
 	}
-	return cambioDopoIlDatabase{inizio: aggiorna.InizioCurrentIncerto, err: errors.Join(err, errC),
-		guasto: "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"}
+	guasto := "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"
+	// L'aiutante non l'ha avviato, ma può averlo fatto qualcuno a mano intanto: il rientro, per esempio, autorizza già l'attuale.
+	errF := a.servizio.Ferma(context.Background())
+	if errF != nil {
+		guasto += " e la fermata del servizio non è riuscita, va controllato"
+	}
+	return cambioDopoIlDatabase{inizio: aggiorna.InizioCurrentIncerto, err: errors.Join(err, errC, errF), guasto: guasto}
 }
 
 // senzaSoglia: aspettaLaVersione non guarda i riavvii e aspetta fino al tempo massimo.

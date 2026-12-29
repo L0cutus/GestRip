@@ -424,6 +424,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (`faccia` non accetta i percorsi con la barra finale, come per le altre pagine). Viene dalla 148, non dalla 149.
    **Raccomandazione:** controllare se lo stesso vale per le altre pagine dello standalone (`/handovers/`, `/settings/`…)
    e decidere una regola unica (redirect alla pagina senza barra o la pagina stessa); in lista, non corretto.
+   **Chiusa con la misura 259 (29/12/2026): non è così.** `percorsoPhoenix` toglie le barre in più dalla slice 006, prima della 149. Su tutte le rotte delle due facce (201
+   dell'interna, 46 della pubblica) l'indirizzo con «/» in fondo, con «//» in fondo o con una barra in più all'inizio dà lo stesso codice e la stessa pagina, come il router di
+   Phoenix. Unica eccezione, voluta e con la sua prova: gli asset (`/assets/…`) si servono solo dall'indirizzo esatto. Niente da correggere.
 
 25. **500 «foto non letta» su una richiesta annullata dal browser (banco s150b, 03/12/2026, trovata nella 150).** Nello
    scenario browser `firma-riquadro` il Go ha risposto 500 a `GET /repairs/{id}/photos/{foto}` con
@@ -951,6 +954,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    quello che la rotazione avrebbe tolto comunque, per esempio il backup della notte sostituito da uno nuovo dello stesso giorno. La 271 allunga la finestra
    del tempo di una rilettura sulla chiavetta, solo quando c'è un archivio scaduto. Rimedio: rileggere la configurazione prima del caricamento e prima della
    rotazione remota, come fa già `TogliDiPrima`.
+70. **Un avvio a mano di GestRip nei secondi di un ritorno può far partire la versione sbagliata (revisione della 272, 29/12/2026). Difetto di
+   prima della 272, da correggere con la parte B della D-269.** Fra il database di prima rimesso e l'esito «ritorno-in-corso» la versione nuova trova il giornale
+   «in corso» e nessun esito, e per lei è un permesso: un `systemctl start` dato da root in quei secondi la fa partire sul database di prima, che può migrare. Nel
+   rientro «rientro-in-corso» autorizza l'attuale prima che il cambio di versione sia confermato; lì dalla 272 l'aiutante, se si ferma, ferma di nuovo il servizio. Serve uno
+   stato di passaggio, scritto prima di spostare i dati, che non autorizzi nessuna versione. Minore, nello stesso punto: dopo un rientro con il cambio incerto la console
+   aggiunge che il database è nella cartella messa da parte, mentre è già tornato al suo posto.
 
 ## Note per lo standalone
 

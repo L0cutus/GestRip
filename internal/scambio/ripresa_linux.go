@@ -182,15 +182,6 @@ func (a *ambiente) scriviSegno(nome string, v any) error {
 	return nil
 }
 
-// fsyncDellaCartella rende durevole una rinomina (un aggancio per i test).
-var fsyncDellaCartella = func(p string) error {
-	d, err := os.Open(p)
-	if err != nil {
-		return err
-	}
-	return errors.Join(d.Sync(), d.Close())
-}
-
 // nomeInstallazione dice quale operazione sta copiando quale versione in releases. Il giornale lo può scrivere l'utente del
 // servizio: da solo non basta perché root tolga una versione.
 const nomeInstallazione = "installazione.json"

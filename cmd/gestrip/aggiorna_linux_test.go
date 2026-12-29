@@ -1274,6 +1274,23 @@ func TestAggiornaRitornoInCorsoRimasto(t *testing.T) {
 	if let := giornale.Leggi(p.dati); let.Stato != giornale.FallitaSenzaRitorno {
 		t.Fatalf("giornale %v", let.Stato)
 	}
+	// La nota sul disco dell'esito di transizione resta nel giornale e nel messaggio (slice 272).
+	for _, nota := range []bool{false, true} {
+		p := nuovaProvaAggiorna(t)
+		p.aiutante = func(t *testing.T, p *provaAggiorna) {
+			p.leggiRichiesta(t)
+			m := "in corso"
+			if nota {
+				m += "; ATTENZIONE: " + aggiorna.NotaDisco
+			}
+			registraConDati(t, p.fileStato, aggiorna.EsitoRitornoInCorso, m, datiNuoviDiProva)
+		}
+		_, err := p.esegui()
+		if r := giornale.Leggi(p.dati).Reg; err == nil || strings.Contains(err.Error(), aggiorna.NotaDisco) != nota ||
+			strings.Contains(r.Errore, aggiorna.NotaDisco) != nota {
+			t.Errorf("nota %v: %v, giornale %q", nota, err, r.Errore)
+		}
+	}
 }
 
 func TestAggiornaETornaIndietroRifiutoChiavetta(t *testing.T) {
