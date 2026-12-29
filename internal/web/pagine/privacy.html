@@ -1,6 +1,6 @@
 {{define "privacy"}}{{template "testa" .}}{{with .Dati}}<link rel="stylesheet" href="{{asset "privacy.css"}}">
 {{/* L'informativa approvata da Stefano (slice 176, D-235, C-94): le sezioni 1-8 della bozza parola per parola, con le
-quattro frasi sostitutive della C-94, senza i riquadri solo di OTTO, il paragrafo su WhatsApp Cloud API, la nota sul
+quattro frasi sostitutive della C-94 e le due della C-133 sulle copie (slice 275, D-273), senza i riquadri solo di OTTO, il paragrafo su WhatsApp Cloud API, la nota sul
 nome intero e le righe «Come leggerla». Dal profilo del negozio le due frasi della sezione 1 e l'email della sezione 8,
 già composte da portale_privacy.go (un campo vuoto accorcia la frase); dalle impostazioni i giorni del cestino e i
 mesi delle foto. Differenza voluta con lo standalone, che resta con il suo testo. Il pulsante stampa con l'ascoltatore
@@ -19,7 +19,7 @@ delegato di app.js (data-print-page), mai con un gestore in linea. */}}<main cla
 <h2>2. Dove stanno i dati</h2>
 <p>Il programma che usiamo per riparazioni e vendite (GestRip) funziona su un computer che sta nel nostro negozio, con il disco cifrato. Non usiamo un servizio esterno che conservi i tuoi dati al posto nostro.</p>
 <p>Le pagine che apri dal link o dal QR della ricevuta arrivano su internet attraverso Tailscale, un servizio di collegamento sicuro. Le pagine viaggiano cifrate fino al computer del negozio e Tailscale non può leggerne il contenuto; vede solo dati tecnici di collegamento, come l'indirizzo IP. Tailscale (società nordamericana, con rappresentante nell'Unione europea) agisce come nostro responsabile del trattamento in base a un accordo che prevede le clausole contrattuali standard approvate dalla Commissione europea per i trasferimenti fuori dall'Unione.</p>
-<p>Ogni notte facciamo una copia di sicurezza cifrata su una chiavetta che resta in negozio, e una copia dello stesso file, già cifrato prima di partire, su uno spazio di archiviazione in Germania (Hetzner Online GmbH). Chi custodisce la copia non può leggerla. Teniamo 7 copie giornaliere e 4 settimanali: un dato cancellato sparisce anche dalle copie in circa 5 settimane.</p>
+<p>Ogni notte facciamo una copia di sicurezza cifrata su una chiavetta che resta in negozio, e una copia dello stesso file, già cifrato prima di partire, su uno spazio di archiviazione in Germania (Hetzner Online GmbH). Chi custodisce la copia non può leggerla. Teniamo 7 copie giornaliere e 4 settimanali: un dato cancellato sparisce anche dalle copie in circa 5 settimane. Se torniamo a una versione precedente del programma, alcune copie possono restare più a lungo, di solito 3 o 4 mesi.</p>
 
 <h2>3. Quali dati trattiamo e perché</h2>
 <p><b>Riparazioni e acquisto di oro usato.</b> Nome e telefono; descrizione dell'oggetto; note per te, note interne e note per l'artigiano; preventivo e prezzo; date e stato del lavoro; l'eventuale motivo per cui rifiuti il preventivo; le foto dell'oggetto (al salvataggio togliamo la posizione e i dati della fotocamera); la firma alla consegna, con la data e, se ritira un'altra persona, il suo nome; i messaggi che ci scambiamo sulla tua pagina, su Telegram o su WhatsApp. Servono a fare il lavoro, a tenerti informato e a provare che l'oggetto ti è stato riconsegnato.</p>
@@ -51,7 +51,7 @@ delegato di app.js (data-print-page), mai con un gestore in linea. */}}<main cla
 
 <h2>6. Per quanto tempo</h2>
 <ul id="privacy-tempi">
-<li>Schede delle riparazioni, clienti, messaggi e vendite: finché non le eliminiamo. Le eliminazioni restano recuperabili per {{.GiorniCestino}} giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza in circa 5 settimane.</li>
+<li>Schede delle riparazioni, clienti, messaggi e vendite: finché non le eliminiamo. Le eliminazioni restano recuperabili per {{.GiorniCestino}} giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza di solito in circa 5 settimane.</li>
 <li>Foto dei lavori chiusi: ridotte dopo {{.MesiRiduzione}} mesi, cancellate dopo {{.MesiElimina}} mesi.</li>
 <li>Firme di consegna, documenti e foto delle vendite: conservati come prova, finché la scheda esiste.</li>
 <li>Link della tua pagina: 90 giorni; se ti mandiamo un avviso dopo la scadenza, ricevi un link nuovo, valido altri 90 giorni. Link per l'artigiano: 90 giorni. Pagina della garanzia: fino a 24 mesi dopo la fine della garanzia.</li>

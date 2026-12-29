@@ -62,7 +62,7 @@ Un negozio nuovo può pesare al più 96 MB, (256 − 64) / 2: oltre si rifiuta p
   che cosa ascolta lì, e sul server della demo non deve starci altro di delicato.
 - `posa.sh` del negozio non guarda se la macchina ha una demo.
 - `posa-demo.sh` non fa backup dei programmi che sostituisce.
-- Restano da decidere prima di aprire: il contatto nella `/privacy`, i testi della 268, la password, chi mette la demo in rete.
+- Restano da decidere prima di aprire: la password e chi mette la demo in rete (contatto e testi: decisi con la D-272, slice 275).
 
 ## Prove
 - `internal/accounts`, `internal/audit`, `internal/web`, `internal/apparecchio`, `cmd/gestrip`: quote al limite, ogni pagina e link sbagliato a quota piena, durata, demo spenta.

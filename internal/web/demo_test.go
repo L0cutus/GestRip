@@ -1325,6 +1325,12 @@ func TestDemoPrivacyESpenta(t *testing.T) {
 				contiene(t, "privacy", privacy.corpo, "<p>"+html.EscapeString(s)+"</p>")
 			}
 			nonContiene(t, "privacy", privacy.corpo, "Bottega di Prova", "bottega@esempio.it")
+			// Testi definitivi (D-272): il contatto è il gruppo Telegram, senza segnaposto, indirizzi o link d'invito.
+			testo := testoLetto(privacy.corpo, "demo-privacy")
+			if !strings.HasSuffix(testo, "Per domande, o per far togliere subito qualcosa, scrivi nel gruppo Telegram di GestRip.") {
+				t.Errorf("il contatto non chiude la pagina: %q", testo)
+			}
+			nonContiene(t, "privacy", strings.ToLower(testo), "[", "]", "da decidere", "bozza", "@", "t.me", "http")
 			controllaPagina(t, "privacy", privacy)
 			continue
 		}

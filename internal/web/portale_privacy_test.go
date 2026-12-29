@@ -166,7 +166,7 @@ func testoLetto(corpo, id string) string {
 var reTagInLinea = regexp.MustCompile(`</?(?:b|i|a|span)\b[^>]*>`)
 
 // testoPrivacyPieno sono le sezioni 1-8 della bozza approvata (sha256 776f1058af94…, slice 176, D-235) con le quattro
-// frasi della C-94, senza i riquadri di OTTO, WhatsApp Cloud API, la nota sul nome intero e «Come leggerla»; le
+// frasi della C-94 e le due della C-133 (D-273), senza i riquadri di OTTO, WhatsApp Cloud API, la nota sul nome intero e «Come leggerla»; le
 // graffe riempite da profiloEImpostazioni. Gli apostrofi persi nella bozza («l indirizzo») sono rimessi.
 const testoPrivacyPieno = "1. " +
 	"Chi tratta i tuoi dati Il titolare del trattamento è Bottega Inventata S.r.l., Via Finta 1, Paese Finto, P.IVA 01234567890. " +
@@ -181,7 +181,8 @@ const testoPrivacyPieno = "1. " +
 	"agisce come nostro responsabile del trattamento in base a un accordo che prevede le clausole contrattuali standard approvate dalla Commissione europea per i trasferimenti fuori dall'Unione. " +
 	"Ogni notte facciamo una copia di sicurezza cifrata su una chiavetta che resta in negozio, e una copia dello stesso file, già cifrato prima di partire, su uno spazio di archiviazione in Germania (Hetzner Online GmbH). " +
 	"Chi custodisce la copia non può leggerla. Teniamo 7 copie giornaliere e 4 settimanali: " +
-	"un dato cancellato sparisce anche dalle copie in circa 5 settimane. 3. " +
+	"un dato cancellato sparisce anche dalle copie in circa 5 settimane." +
+	" Se torniamo a una versione precedente del programma, alcune copie possono restare più a lungo, di solito 3 o 4 mesi. 3. " +
 	"Quali dati trattiamo e perché Riparazioni e acquisto di oro usato. Nome e telefono; " +
 	"descrizione dell'oggetto; note per te, note interne e note per l'artigiano; preventivo e prezzo; " +
 	"date e stato del lavoro; l'eventuale motivo per cui rifiuti il preventivo; " +
@@ -235,7 +236,7 @@ const testoPrivacyPieno = "1. " +
 	"Obbligo di legge (art. 6.1.c): registro di emergenza e documenti fiscali. 6. " +
 	"Per quanto tempo Schede delle riparazioni, clienti, messaggi e vendite: finché non le eliminiamo. " +
 	"Le eliminazioni restano recuperabili per 45 giorni; " +
-	"dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza in circa 5 settimane. " +
+	"dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza di solito in circa 5 settimane. " +
 	"Foto dei lavori chiusi: ridotte dopo 6 mesi, cancellate dopo 18 mesi. " +
 	"Firme di consegna, documenti e foto delle vendite: conservati come prova, finché la scheda esiste. " +
 	"Link della tua pagina: 90 giorni; " +
@@ -269,7 +270,7 @@ func TestPrivacyTestoCompleto(t *testing.T) {
 	}
 	atteso := "Informativa sul trattamento dei dati personali dei clienti 🖨 Stampa per esporre in negozio " +
 		"Ai sensi degli articoli 13 e 14 del Regolamento (UE) 2016/679 (GDPR). " + testoPrivacyPieno +
-		" Ultimo aggiornamento: 2026-12-23 Inquadra per l'informativa completa online"
+		" Ultimo aggiornamento: 2026-12-29 Inquadra per l'informativa completa online"
 	if g := testoLetto(r.corpo, "informativa-print"); g != atteso {
 		t.Errorf("testo diverso:\n%s\natteso:\n%s", g, atteso)
 	}
@@ -379,18 +380,19 @@ func TestPrivacyFrasiC94(t *testing.T) {
 	testo := testoLetto(r.corpo, "informativa-print")
 	for _, f := range []string{
 		"Link della tua pagina: 90 giorni; se ti mandiamo un avviso dopo la scadenza, ricevi un link nuovo, valido altri 90 giorni.",
-		"Le eliminazioni restano recuperabili per 30 giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza in circa 5 settimane.",
+		"Le eliminazioni restano recuperabili per 30 giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza di solito in circa 5 settimane.",
 		"Aprire la tua pagina senza foto non lascia traccia; quando si vedono le foto o la pagina della garanzia annotiamo che sono state viste e da quale indirizzo IP.",
 		"gli mandiamo un link con le foto che servono e la descrizione del lavoro, con le note scritte per te. Non riceve",
 		"Se scegliamo di raccogliere i testi dettati per migliorare il riconoscimento, li teniamo al massimo 12 mesi e, quando li esportiamo, nome, cognome e telefono vengono sostituiti da nomi di fantasia.",
-		"Ultimo aggiornamento: 2026-12-23",
+		"un dato cancellato sparisce anche dalle copie in circa 5 settimane. Se torniamo a una versione precedente del programma, alcune copie possono restare più a lungo, di solito 3 o 4 mesi. 3. Quali dati",
+		"Ultimo aggiornamento: 2026-12-29",
 	} {
 		if !strings.Contains(testo, f) {
 			t.Errorf("manca %q", f)
 		}
 	}
 	for _, x := range []string{
-		"che ripartono a ogni nostro avviso", "poi i dati spariscono", "Aprire la pagina e basta", "le sole foto e note",
+		"copie di sicurezza in circa", "che ripartono a ogni nostro avviso", "poi i dati spariscono", "Aprire la pagina e basta", "le sole foto e note",
 		"Cloud API", "WhatsApp Business", "WhatsApp Ireland", "Solo sul sito di OTTO", "Le nostre caselle email", "Cookie e navigazione del sito",
 		"Collegamento da inserire", "oggi il programma mostra il nome intero", "Come leggerla", "Bozza", "{", "}", "2026-10-27",
 		"Informativa Privacy", "Titolare del trattamento:", "Dati raccolti per la riparazione", "Whisper",
@@ -400,7 +402,7 @@ func TestPrivacyFrasiC94(t *testing.T) {
 		}
 	}
 	nonContiene(t, "privacy", r.corpo, `class="otto"`, `class="nota"`, "onclick", "window.print")
-	contiene(t, "privacy", r.corpo, `<p id="privacy-updated">`+"\nUltimo aggiornamento: 2026-12-23\n</p>")
+	contiene(t, "privacy", r.corpo, `<p id="privacy-updated">`+"\nUltimo aggiornamento: 2026-12-29\n</p>")
 }
 
 // inventario: CLI-54

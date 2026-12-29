@@ -40,9 +40,9 @@ self.addEventListener("activate", (event) => {
 });
 `
 
-// aggiornamentoPrivacy è la data di pubblicazione del testo approvato (slice 176, D-235): differenza voluta con lo
+// aggiornamentoPrivacy è la data di pubblicazione del testo approvato (slice 176, D-235; ultime frasi slice 275, D-273): differenza voluta con lo
 // standalone, che resta con il suo testo e la sua data.
-const aggiornamentoPrivacy = "2026-12-23"
+const aggiornamentoPrivacy = "2026-12-29"
 
 // registraPortaleEPrivacy registra sulla faccia pubblica il portale ritirato e l'informativa.
 func (f *facciaWeb) registraPortaleEPrivacy(mux *http.ServeMux) {

@@ -221,12 +221,13 @@
         "visibile:informativa-print/h2@9": "(assente)",
         "testo:Il titolare del trattamento è ": "presente",
         "testo:Link della tua pagina: 90 giorni; se ti mandiamo un avviso dopo la scadenza, ricevi un link nuovo, valido altri 90 giorni.": "presente",
-        "testo:giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza in circa 5 settimane.": "presente",
+        "testo:giorni; dopo, il negozio le elimina definitivamente e i dati spariscono anche dalle copie di sicurezza di solito in circa 5 settimane.": "presente",
+        "testo:Se torniamo a una versione precedente del programma, alcune copie possono restare più a lungo, di solito 3 o 4 mesi.": "presente",
         "testo:Aprire la tua pagina senza foto non lascia traccia; quando si vedono le foto o la pagina della garanzia annotiamo che sono state viste e da quale indirizzo IP.": "presente",
         "testo:gli mandiamo un link con le foto che servono e la descrizione del lavoro, con le note scritte per te.": "presente",
         "testo:Cloud API": "assente",
         "testo:Solo sul sito di OTTO": "assente",
-        "visibile:privacy-updated": "Ultimo aggiornamento: 2026-12-23",
+        "visibile:privacy-updated": "Ultimo aggiornamento: 2026-12-29",
         "attributo:informativa-print/a@1:href": "https://www.garanteprivacy.it",
         "attributo:informativa-print/a@2:href": "(assente)"
       }

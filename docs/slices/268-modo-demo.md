@@ -63,5 +63,5 @@ aggiornamenti) e ora cadono.
 Guardata in Chrome il 29/12/2026, 390 e 1366 pixel: la fascia sta in cima anche scorrendo, non copre niente e la pagina non scorre di lato.
 
 ## Testi in bozza
-Da approvare, tutti in `internal/web/demo_testi.go`: la fascia (`testoFasciaDemo`), la pagina `/privacy` (`testoPrivacyDemo`, con il contatto ancora da
+**Approvati il 29/12/2026 (D-272) e completati con la 275:** il contatto è il gruppo Telegram. Allora erano da approvare, tutti in `internal/web/demo_testi.go`: la fascia (`testoFasciaDemo`), la pagina `/privacy` (`testoPrivacyDemo`, con il contatto ancora da
 decidere) e la frase del rifiuto (`msgSpentoInDemo`).

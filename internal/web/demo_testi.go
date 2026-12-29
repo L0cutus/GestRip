@@ -7,7 +7,7 @@ import (
 
 // I testi del modo demo (slice 268, D-263), tutti qui.
 //
-// BOZZE: testoFasciaDemo e testoPrivacyDemo li deve approvare il titolare del progetto prima che la demo vada in linea.
+// Approvati il 29/12/2026 (D-272): un cambio a testoFasciaDemo o testoPrivacyDemo va approvato di nuovo.
 // Sono testo semplice (html/template lo scrive com'è, senza HTML). La durata è quella della riga demo_ricambio del file
 // dell'apparecchio (slice 270), la stessa che legge chi azzera la demo: i testi non possono promettere altro.
 func testoFasciaDemo(ricambio time.Duration) string {
@@ -40,7 +40,7 @@ func testoPrivacyDemo(ricambio time.Duration) []string {
 		"Per funzionare la prova usa solo cookie tecnici e conserva, insieme alle azioni fatte, l'indirizzo di rete (IP) da cui arrivano. " +
 			"Non ci sono statistiche né pubblicità.",
 		ogniQuanto(ricambio) + " i dati della prova, compreso quello che hai scritto, si cancellano e si ricomincia da capo.",
-		"Per domande, o per far togliere subito qualcosa: [contatto da decidere].",
+		"Per domande, o per far togliere subito qualcosa, scrivi nel gruppo Telegram di GestRip.",
 	}
 }
 

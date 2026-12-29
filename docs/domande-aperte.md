@@ -943,7 +943,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
      chiede se usarla per i backup. Una chiavetta qualunque infilata nel PC non diventa mai da sola quella dei backup.
    - GestRip non formatta e non cancella niente di quello che c'è sopra. Se il formato non va bene lo dice in parole semplici.
    - La 230 aggiorna il messaggio della chiavetta piena (`codaDiPrima` in `internal/backup/dopo_ritorno.go`) e il capitolo 11 del manuale.
-68. **L'informativa privacy dice «circa 5 settimane» anche per i backup di prima di un ritorno (revisione della 271, 29/12/2026). Aspetta una
+68. **CHIUSA con la 275 (D-273, C-133): valgono le frasi della pagina, non le proposte scritte qui sotto.** **L'informativa privacy dice «circa 5 settimane» anche per i backup di prima di un ritorno (revisione della 271, 29/12/2026). Aspetta una
    decisione di Stefano.** Perché: dopo un ritorno a una versione precedente quelle copie restano oltre le 5 settimane, e prima della 271
    restavano per sempre. Finché non risponde `internal/web/pagine/privacy.html` resta com'è. Due **proposte**, non testi approvati:
    - punto 2, dopo «in circa 5 settimane»: «Se torniamo a una versione precedente del programma, le copie fatte prima di quel momento possono
