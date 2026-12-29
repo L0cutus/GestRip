@@ -2,8 +2,9 @@
 
 - **Decisioni:** D-263 e D-267 (coordinatore, 29/12/2026), terza di tre slice (267 negozio finto, 268 modo demo).
 - **Banco:** da fare: a demo spenta le pagine devono restare identiche al byte.
-- **Modello:** implementatore Opus. Revisione: Codex, primo giro 1 critica, 9 alte, 3 medie, «non si unisce»; corrette, o lasciate nei limiti dal coordinatore.
-  Secondo giro: 1 critica e 1 alta chiuse, 8 riscontri alti o medi ancora aperti, «non si unisce»; corretti, o scartati dal coordinatore.
+- **Modello:** implementatore Opus. Revisione: Codex, primo giro 1 critica, 9 alte, 3 medie, «non si unisce»; corrette, o lasciate nei limiti da chi conduce la slice.
+  Secondo giro: 1 critica e 1 alta chiuse, 8 riscontri alti o medi ancora aperti, «non si unisce»; corretti, o scartati da chi conduce la slice.
+  Terzo giro: due corretti, tre nei limiti. Quarto giro: il codice va bene, un difetto alto nelle istruzioni per spegnere la demo; corrette.
 - Solo file nel repo: niente è stato posato o acceso su un server.
 
 ## Cosa cambia nel programma, solo in demo
