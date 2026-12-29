@@ -47,7 +47,10 @@
 - Migrazione: da un database della versione precedente con dati; la precedente rifiuta quello nuovo e, dopo il ritorno, apre la copia.
 - Mutazioni sulle guardie: 79, tutte uccise nell'ultimo giro. Le sopravvissute dei giri prima hanno portato prove nuove; per due la condizione era un doppione
   di un'altra guardia ed è stata tolta dal codice.
-- Provati solo i pacchetti toccati, con prove mirate. **Da fare:** suite intere, `-race`, banco, CI, VM.
+- Suite intera una volta dopo il rebase sulla 270 (`cmd/gestrip`, `internal/...`, `tools/...`): due prove con gli elenchi da aggiornare per la tabella nuova
+  (`internal/importer`, `internal/media`), corrette e rifatte verdi. Restano rosse `tools/pacchetto` e una di `internal/apparecchio` perché i temporanei
+  stavano dentro la cartella del repo (percorso rifiutato o scambiato dalla prova): da rifare con i temporanei fuori. `go vet` e `staticcheck` (pacchetti toccati) puliti.
+- **Da fare:** `-race`, banco, CI, VM.
 
 ## Per il manuale
 Fatto: capitolo 11 (quanti backup restano, poco spazio sulla chiavetta) e capitolo 15 («Cosa succede dopo il ritorno»).

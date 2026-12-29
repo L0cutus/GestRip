@@ -59,6 +59,8 @@ var nonOggetti = map[media.Riferimento]string{
 	{Tabella: "cattura_import_flask", Colonna: "file_accanto_json"}: "elenco dei file accanto al database del Flask, fuori dall'archivio",
 	{Tabella: "schema_migrations", Colonna: "sha256"}:               "impronta di una migrazione",
 	// I backup: archivi cifrati fuori dall'archivio dei media (cartella, chiavetta, sftp), con impronta e conteggi.
+	{Tabella: "archivi_solo_rotazione", Colonna: "archivio"}:      "percorso di un archivio di backup, fuori da media/",
+	{Tabella: "archivi_solo_rotazione", Colonna: "sha256"}:        "impronta dell'archivio di backup",
 	{Tabella: "verifiche_backup", Colonna: "archivio"}:            "percorso di un archivio di backup, fuori da media/",
 	{Tabella: "verifiche_backup", Colonna: "sha256"}:              "impronta dell'archivio di backup",
 	{Tabella: "verifiche_backup", Colonna: "media_rovinati"}:      "quanti file rovinati nel backup",
