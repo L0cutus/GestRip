@@ -73,10 +73,13 @@ func (a *ambiente) ancoraAtteso(id string) error {
 	return nil
 }
 
+// leggiStatoDaFile è una variabile solo per i test.
+var leggiStatoDaFile = aggiorna.LeggiStato
+
 // leggiStatoConCalma riprova una lettura dello stato non riuscita: un errore di un istante non deve decidere niente.
 func (a *ambiente) leggiStatoConCalma() (aggiorna.Stato, bool, error) {
 	for i := 0; ; i++ {
-		s, presente, err := aggiorna.LeggiStato(a.fileStato)
+		s, presente, err := leggiStatoDaFile(a.fileStato)
 		if err == nil || i == 2 {
 			return s, presente, err
 		}

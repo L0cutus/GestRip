@@ -61,6 +61,8 @@ func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	return Richiesta{}, Utente{}, errSoloLinux
 }
 
+func (a *ambiente) riaccendi(context.Context, string) error { return errSoloLinux }
+
 func (a *ambiente) leggiStatoConCalma() (aggiorna.Stato, bool, error) {
 	return aggiorna.LeggiStato(a.fileStato)
 }

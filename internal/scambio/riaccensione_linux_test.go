@@ -147,6 +147,27 @@ func TestRiaccensioneDopoFallito(t *testing.T) {
 	}
 }
 
+// Prima di riaccendere lo stato si legge una volta sola: se fra due letture sparisse, la seconda non direbbe più niente contro la
+// versione nuova.
+func TestRiaccensioneUnaLetturaSola(t *testing.T) {
+	vera := leggiStatoDaFile
+	t.Cleanup(func() { leggiStatoDaFile = vera })
+	p := nuovaProva(t)
+	p.richiedi(t, "1.3.0")
+	p.errori["salute"] = errFinto
+	letture := 0
+	leggiStatoDaFile = func(f string) (aggiorna.Stato, bool, error) {
+		if s, presente, err := vera(f); err != nil || s.UltimoScambio.Esito != aggiorna.EsitoFallito {
+			return s, presente, err
+		}
+		letture++
+		return vera(f)
+	}
+	if esito, _ := p.a.esegui(context.Background()); esito != aggiorna.EsitoFallito || letture != 1 || p.chiamate[len(p.chiamate)-1] != "riaccendi" {
+		t.Errorf("%q, %d letture dopo «fallito»: %v", esito, letture, p.chiamate)
+	}
+}
+
 // Il conto delle fermate dice sempre l'ultima, anche quella fatta con current incerto.
 func TestFermataConCurrentIncerto(t *testing.T) {
 	vero := fsyncDellaCartella
@@ -192,8 +213,8 @@ func TestRiaccensioneALucchettiLasciati(t *testing.T) {
 			riaccesa := false
 			n.a.servizio = servizioCheAvvisa{n.a.servizio, func() {
 				riaccesa = true
-				if s := giornale.Leggi(n.a.cartellaDati).Stato; s != giornale.Interrotta {
-					t.Errorf("riaccesa con il giornale %s", s)
+				if s := giornale.Leggi(n.a.cartellaDati).Stato; s != giornale.Interrotta || giornale.AggiornamentoInCorso(n.a.cartellaDati) {
+					t.Errorf("riaccesa con il giornale %s, lucchetto dell'aggiornamento tenuto %v", s, giornale.AggiornamentoInCorso(n.a.cartellaDati))
 				}
 			}}
 			if e, err := n.riprendi(); e != aggiorna.EsitoFallito || err == nil || !riaccesa {
