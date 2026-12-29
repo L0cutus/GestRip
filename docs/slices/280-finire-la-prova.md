@@ -32,6 +32,7 @@ versione di prima. Fa eccezione un ritorno già deciso («dati-in-movimento»), 
 
 ## Limiti
 - Orologio spostato indietro dopo l'inizio della prova: il secondo controllo può non accorgersi di niente; resta il primo.
+- Un segno rovinato **e** un giornale con altre versioni, insieme: la contraddizione non si vede, e se la nuova risponde l'aggiornamento si chiude «riuscito». Servono due file guasti.
 - Un disco montato con `lazytime` può perdere l'ora dell'ultima scrittura in un blackout. Non è la scelta di serie.
 - Nel caso peggiore la ripresa aspetta due versioni, fino a 15 minuti l'una: più dei «20 minuti» detti a chi usa GestRip. Una versione che esce subito si riconosce prima.
 - Rinomine a metà e rientro restano fermi. Un avvio da fuori rimasto sospeso è la voce 74.

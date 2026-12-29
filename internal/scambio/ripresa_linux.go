@@ -257,6 +257,12 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 	if c.String() != r.Da {
 		return nil, fmt.Errorf("current è la versione %s, non quella di partenza %s", c, r.Da)
 	}
+	if r.Operazione == giornale.OperazioneAggiornamento {
+		segno, errS := a.leggiProva(id)
+		if err := contraddice(segno, errS, r); err != nil {
+			return nil, err
+		}
+	}
 	g := &giro{a: a, ric: Richiesta{Id: id, Versione: r.A}, da: r.Da, utente: u}
 
 	dfd, err := a.apriCartellaDellUtente(unix.AT_FDCWD, a.cartellaDati, u)

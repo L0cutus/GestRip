@@ -420,6 +420,32 @@ func TestProvaBlackoutRipetuti(t *testing.T) {
 	}
 }
 
+// Senza un segno buono (aggiornamento fatto da una versione che non lo scriveva) la ripresa ne scrive uno suo: dopo un secondo blackout
+// deve valere, e la nuova che risponde finisce l'aggiornamento.
+func TestProvaSenzaSegnoDueBlackout(t *testing.T) {
+	for _, contenuto := range []string{"", "{"} {
+		n := inProva(t, false)
+		file := filepath.Join(n.a.cartellaStato, NomeProva)
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+		if contenuto != "" {
+			scriviFile(t, file, contenuto)
+		}
+		if !n.interrompiA(7) || n.avvii != 1 {
+			t.Fatalf("%v", n.eventi)
+		}
+		n.riaccendiIlPC(2)
+		if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || err != nil {
+			t.Fatalf("%q %v", e, err)
+		}
+		n.provaFinita()
+		if s := n.segno(); s.RitornoPermesso || s.Riprese != 2 {
+			t.Errorf("segno %+v", s)
+		}
+	}
+}
+
 // La corrente manca a ogni passo della ripresa: alla riaccensione si finisce, tranne con le rinomine a metà.
 func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 	for _, c := range []struct {
@@ -747,8 +773,8 @@ func TestProvaRipresaInCiclo(t *testing.T) {
 	n.a.servizio = ciclo
 	inizio := time.Now()
 	e, err := n.riprendi()
-	if n.restaFerma(e, err, "già aperta"); time.Since(inizio) > 20*time.Second || !strings.Contains(err.Error(), "riavvi") {
-		t.Errorf("ha aspettato %v: %v", time.Since(inizio), err)
+	if n.restaFerma(e, err, "già aperta"); time.Since(inizio) > 20*time.Second || !strings.Contains(err.Error(), "riavvi") || ciclo.letture["1.3.0"] != RiavviiMassimi+1 {
+		t.Errorf("ha aspettato %v, %d letture: %v", time.Since(inizio), ciclo.letture["1.3.0"], err)
 	}
 	// Una caduta sotto la soglia non basta: poi risponde.
 	n = inProva(t, false)

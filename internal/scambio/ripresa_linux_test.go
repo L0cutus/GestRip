@@ -276,6 +276,11 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 		{"fallito con dati da parte", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", DatiNuovi: "/x/y"})
 		}},
+		{"segno della prova di altre versioni", false, func(t *testing.T, p *prova) {
+			if err := p.a.scriviSegno(NomeProva, segnoProva{Id: idInterrotta, Da: "0.9.0", A: "1.0.0", Accensione: "x", Quando: p.a.adesso()}); err != nil {
+				t.Fatal(err)
+			}
+		}},
 		{"versione corrente incerta", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: idInterrotta, Da: "1.0.0", A: "1.3.0",
 				Messaggio: aggiorna.InizioCurrentIncerto + "x"})

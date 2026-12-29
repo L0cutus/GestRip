@@ -103,6 +103,14 @@ func (a *ambiente) leggiProva(id string) (segnoProva, error) {
 	return s, nil
 }
 
+// contraddice dà errore se il segno, letto senza errori, parla di altre versioni che il giornale.
+func contraddice(s segnoProva, errS error, r *giornale.Registrazione) error {
+	if errS == nil && (s.Da != r.Da || s.A != r.A) {
+		return errors.New(altreVersioni)
+	}
+	return nil
+}
+
 // maiAperta dà errore se la versione nuova dell'operazione id si è aperta al negozio, o non si può escludere (NomeAperta).
 func (a *ambiente) maiAperta(id string, u Utente) error {
 	nonSiSa := func(err error) error { return fmt.Errorf("non si sa se la versione nuova si era già aperta: %w", err) }
@@ -176,6 +184,7 @@ func (a *ambiente) provaDopo(g *giro) (s segnoProva, perché string, err error) 
 		perché = errV.Error()
 	}
 	s.RitornoPermesso = perché == ""
+	s.Da, s.A = g.da, g.ric.Versione // un segno nuovo, con il ritorno vietato: alla prossima interruzione deve valere
 	s.Accensione, s.Quando = acc, adesso
 	return s, perché, nil
 }
@@ -274,8 +283,8 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 	// Il giornale contraddice il segno di root: non si finisce niente, perché l'esito darebbe alla copia una versione che non è la sua, e
 	// un torna-indietro dopo ci crederebbe.
 	segno, errS := a.leggiProva(id)
-	if errS == nil && (segno.Da != r.Da || segno.A != r.A) {
-		return nil, errors.New(altreVersioni)
+	if err := contraddice(segno, errS, r); err != nil {
+		return nil, err
 	}
 	if torna {
 		scritto, err := a.ultimaScrittura(u)
