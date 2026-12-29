@@ -131,8 +131,16 @@ func TestAggiungiArchiviSoloRotazione(t *testing.T) {
 	if err := SegnaArchiviDiversi(ctx, d, []int64{r[1].ID}, at); err != nil {
 		t.Fatal(err)
 	}
+	if err := SegnaArchiviTolti(ctx, d, []int64{r[1].ID}, at); err != nil {
+		t.Fatal(err)
+	}
+	for id, atteso := range map[string]bool{"1": true, "2": true, "3": false} {
+		if si, err := RitornoAnnotato(ctx, d.Lettura, strings.Repeat(id, 32)); err != nil || si != atteso {
+			t.Errorf("ritorno %s annotato: %v %v", id, si, err)
+		}
+	}
 	if r, _ := ArchiviSoloRotazione(ctx, d.Lettura, DestinazioneChiavetta); !r[0].ProvatoIl.Equal(at.Add(time.Minute)) || r[0].Diverso ||
-		!r[1].ProvatoIl.IsZero() || !r[1].Diverso {
+		r[0].Tolto || !r[1].ProvatoIl.IsZero() || !r[1].Diverso || !r[1].Tolto {
 		t.Errorf("segni %+v", r)
 	}
 	for _, q := range []string{

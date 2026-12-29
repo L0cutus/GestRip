@@ -1945,8 +1945,10 @@ Via del coordinatore del 17/11, tutto approvato:
   e la rotazione non li toglieva mai. Il lavoro notturno, prima del suo primo giro, ne copia le righe da **tutti** i database messi da parte nella tabella
   `archivi_solo_rotazione` (0032): mai una colonna in `verifiche_backup`, perché chi sblocca le cancellazioni (D-11) o sceglie i 7 + 4 (D-114) non deve vederle.
   Il database messo da parte non si apre: se ne apre una copia temporanea con il suo `-wal`. `Ruota` e `ruota` tolgono un archivio di quelli solo se
-  sono passati 90 giorni dal ritorno, `verifiche_backup` non ha righe con quel percorso, e percorso, byte e SHA-256 ricalcolato combaciano; sul server uno
-  per notte, a flusso, in al più due ore. Ogni dubbio è un avviso e l'archivio resta.
+  sono passati 90 giorni dal ritorno, `verifiche_backup` non ha righe con quel percorso, e percorso, byte e SHA-256 ricalcolato combaciano. Uno per backup
+  sulla chiavetta, uno per turno sul server (connessione a parte, per ultima, al più due ore). Prima servono al loro posto, con i byte giusti, tutti i 7 + 4
+  scelti da `daTenere` sul **registro** (`settePiuQuattro`), e il backup appena fatto. `tolto_il` si scrive prima di cancellare: quel percorso non si tocca più.
+  Un'ora nel futuro nel registro ferma tutto. Ogni dubbio è un avviso e l'archivio resta. `esecuzioni_backup` non si sfoltisce: servono i 90 turni.
   **Orologio:** oltre alla data servono 90 turni di backup diversi nello storico dopo il ritorno, così un orologio andato avanti non fa scadere niente
   prima; le notti a PC spento allungano l'attesa. Non parte in demo, su una copia isolata, con `-senza-lavori-automatici` e senza chiavetta.
 - **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in

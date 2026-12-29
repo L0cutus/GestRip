@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -191,8 +190,8 @@ func (s Stato) Problemi() []Problema {
 		motivo := "Il motivo è nella pagina Backup: sistemato il problema, premi «Esegui adesso»."
 		if s.Chiavetta == nil && motivoDiscoNelloStorico(s.Esecuzioni[0].Errore) {
 			motivo = s.Esecuzioni[0].Errore
-		} else if _, frase, ok := strings.Cut(s.Esecuzioni[0].Errore, ". "+inizioDiPrima); ok {
-			motivo = "La chiavetta dei backup è piena. " + inizioDiPrima + frase // slice 271
+		} else if m := reDiPrima.FindStringSubmatch(s.Esecuzioni[0].Errore); m != nil {
+			motivo = "La chiavetta dei backup è piena. " + m[1] // slice 271
 		}
 		v = append(v, Problema{ProblemaBackupFallito, "L'ultimo backup (" + clock.Timbro(s.Esecuzioni[0].IniziatoIl) +
 			") non è riuscito. " + motivo})

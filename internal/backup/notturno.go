@@ -385,6 +385,7 @@ func (n *Notturno) EseguiAdesso() error {
 func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, iniziato time.Time, ora time.Duration) (e Esecuzione, eseguito bool, err error) {
 	riga := Esecuzione{Avvio: avvio, Turno: Turno(iniziato, ora), IniziatoIl: iniziato}
 	var eg EsitoGiro
+	var g Giro
 	func() {
 		defer func() {
 			if v := recover(); v != nil {
@@ -392,7 +393,7 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 				eg, err = EsitoGiro{}, errors.New(DettaglioPanico)
 			}
 		}()
-		g := Giro{Lucchetto: l, DB: n.d, Archivio: n.archivio, Chiavetta: n.chiavetta, Cattura: n.o, Registro: n.o, Verifica: n.verifica,
+		g = Giro{Lucchetto: l, DB: n.d, Archivio: n.archivio, Chiavetta: n.chiavetta, Cattura: n.o, Registro: n.o, Verifica: n.verifica,
 			Avvio: avvio}
 		// La copia remota (128), se configurata: la configurazione si rilegge a ogni backup. Un database che non la
 		// legge non ferma il backup sulla chiavetta: la copia fallisce con il codice «configurazione».
@@ -406,19 +407,38 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 		g.Remoto = rm
 		eg, err = g.Esegui(ctx)
 	}()
-	for _, r := range []EsitoRotazione{eg.Rotazione, eg.Remoto.Rotazione} {
-		if len(r.DiPrima) > 0 {
-			n.log.Info("rotazione: tolti archivi scaduti di prima di un ritorno", "archivi", r.DiPrima)
-		}
-		for _, a := range r.Avvisi {
-			n.log.Warn("rotazione: " + a)
-		}
-	}
+	n.logDiPrima(eg.Rotazione)
 	if !eg.Riuscito && err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 		n.log.Info("backup fermato dallo stop del programma: il turno resta da fare", "avvio", avvio)
 		return Esecuzione{}, false, err
 	}
-	return n.registra(ctx, riga, eg, err)
+	e, eseguito, err = n.registra(ctx, riga, eg, err)
+	n.diPrimaSulServer(ctx, g, eg)
+	return e, eseguito, err
+}
+
+// diPrimaSulServer è Giro.DiPrimaSulServer (271), dopo la riga dello storico: può durare ore, e un errore o un panico è
+// solo un avviso.
+func (n *Notturno) diPrimaSulServer(ctx context.Context, g Giro, eg EsitoGiro) {
+	defer func() {
+		if v := recover(); v != nil {
+			n.log.Error("rotazione remota di prima di un ritorno interrotta da un panico", "tipo", fmt.Sprintf("%T", v), "stack", string(debug.Stack()))
+		}
+	}()
+	e, err := g.DiPrimaSulServer(ctx, eg)
+	if err != nil {
+		e.avvisa("archivi di prima di un ritorno sul server non toccati: %v", err)
+	}
+	n.logDiPrima(e)
+}
+
+func (n *Notturno) logDiPrima(e EsitoRotazione) {
+	if len(e.DiPrima) > 0 {
+		n.log.Info("rotazione: tolti archivi scaduti di prima di un ritorno", "archivi", e.DiPrima)
+	}
+	for _, a := range e.Avvisi {
+		n.log.Warn("rotazione: " + a)
+	}
 }
 
 // Per i dischi nello storico del backup e delle prove va solo il motivo per il titolare.

@@ -25,6 +25,7 @@ type ArchivioSoloRotazione struct {
 	ScadeIl      time.Time
 	ProvatoIl    time.Time // zero: mai
 	Diverso      bool      // l'impronta ricalcolata non era SHA256
+	Tolto        bool      // la rotazione l'ha cancellato (o stava per farlo)
 }
 
 // ArchiviDellaCopia legge, da una copia di un database messo da parte da un ritorno, gli archivi del suo registro sulla
@@ -108,7 +109,8 @@ func AggiungiArchiviSoloRotazione(ctx context.Context, d *DB, v []ArchivioSoloRo
 // ArchiviSoloRotazione dà tutte le righe di una destinazione, in ordine di id.
 func ArchiviSoloRotazione(ctx context.Context, q Elencatore, destinazione string) ([]ArchivioSoloRotazione, error) {
 	rr, err := q.QueryContext(ctx, `SELECT id, destinazione, archivio, sha256, byte, catturato_il, ritorno, ritornato_il,
-		scade_il, coalesce(provato_il, ''), diverso_il IS NOT NULL FROM archivi_solo_rotazione WHERE destinazione = ? ORDER BY id`,
+		scade_il, coalesce(provato_il, ''), diverso_il IS NOT NULL,
+		tolto_il IS NOT NULL FROM archivi_solo_rotazione WHERE destinazione = ? ORDER BY id`,
 		destinazione)
 	if err != nil {
 		return nil, fmt.Errorf("archivi di prima del ritorno: %w", err)
@@ -119,7 +121,7 @@ func ArchiviSoloRotazione(ctx context.Context, q Elencatore, destinazione string
 		var a ArchivioSoloRotazione
 		var catturato, ritornato, scade, provato string
 		if err := rr.Scan(&a.ID, &a.Destinazione, &a.Archivio, &a.SHA256, &a.Byte, &catturato, &a.Ritorno, &ritornato, &scade,
-			&provato, &a.Diverso); err != nil {
+			&provato, &a.Diverso, &a.Tolto); err != nil {
 			return nil, fmt.Errorf("archivi di prima del ritorno: %w", err)
 		}
 		for _, x := range []struct {
@@ -149,6 +151,20 @@ func SegnaArchiviProvati(ctx context.Context, d *DB, id []int64, adesso time.Tim
 // SegnaArchiviDiversi scrive sulle righe id che l'impronta ricalcolata è un'altra (diverso_il): non si provano più.
 func SegnaArchiviDiversi(ctx context.Context, d *DB, id []int64, adesso time.Time) error {
 	return segnaArchivi(ctx, d, `UPDATE archivi_solo_rotazione SET diverso_il = ? WHERE id = ?`, id, adesso)
+}
+
+// SegnaArchiviTolti scrive sulle righe id che l'archivio si sta per cancellare (tolto_il): quel percorso non si tocca più.
+func SegnaArchiviTolti(ctx context.Context, d *DB, id []int64, adesso time.Time) error {
+	return segnaArchivi(ctx, d, `UPDATE archivi_solo_rotazione SET tolto_il = ? WHERE id = ?`, id, adesso)
+}
+
+// RitornoAnnotato dice se le righe di quel ritorno ci sono già (si scrivono tutte in una transazione).
+func RitornoAnnotato(ctx context.Context, q Interrogatore, ritorno string) (bool, error) {
+	var si bool
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM archivi_solo_rotazione WHERE ritorno = ?)`, ritorno).Scan(&si); err != nil {
+		return false, fmt.Errorf("archivi di prima del ritorno: %w", err)
+	}
+	return si, nil
 }
 
 func segnaArchivi(ctx context.Context, d *DB, q string, id []int64, adesso time.Time) error {

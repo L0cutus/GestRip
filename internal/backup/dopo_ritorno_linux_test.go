@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math/rand/v2"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -166,23 +169,27 @@ func TestDopoUnRitorno(t *testing.T) {
 	n.recuperoProtetto(ctx)
 	pn.o.Sposta(48 * time.Hour)
 	n.recuperoProtetto(ctx)
-	if volte != 1 {
-		t.Errorf("riuscito, ma rifatto: %d copie", volte)
+	if volte != 0 {
+		t.Errorf("già annotato, ma ricopiato %d volte", volte)
 	}
 	if v := righeDiPrima(t, d, db.DestinazioneChiavetta); len(v) != 2 || !n.recuperato {
 		t.Errorf("dopo un riavvio %d righe", len(v))
 	}
 
 	// Le notti dal 4/9 all'1/12 sono 89 nello storico, quella del 2/12 (la novantesima) è vera ma è prima delle 90
-	// giornate intere; il 3/12 si tolgono.
+	// giornate intere; il 3/12 e il 4/12 se ne toglie uno per notte.
 	notti(t, d, ritorno, 89)
 	giro(n, alle(2026, 12, 2, 2, 30))
 	if v := voceDi(t, pn.s.chiavetta); !slices.Contains(v, due) || !slices.Contains(v, tre) {
 		t.Fatalf("tolti prima dei 90 giorni: %v", v)
 	}
 	giro(n, alle(2026, 12, 3, 2, 30))
+	if v := voceDi(t, pn.s.chiavetta); slices.Contains(v, due) || !slices.Contains(v, tre) {
+		t.Fatalf("la prima notte se ne toglie uno, il più vecchio: %v", v)
+	}
+	giro(n, alle(2026, 12, 4, 2, 30))
 	v2 := voceDi(t, pn.s.chiavetta)
-	if slices.Contains(v2, due) || slices.Contains(v2, tre) || !slices.Contains(v2, uno) || len(v2) != 4 { // uno, quello subito dopo il ritorno, 2/12 e 3/12
+	if slices.Contains(v2, due) || slices.Contains(v2, tre) || !slices.Contains(v2, uno) || len(v2) != 5 { // uno, quello subito dopo il ritorno, 2/12, 3/12 e 4/12
 		t.Errorf("dopo i 90 giorni: %v", v2)
 	}
 }
@@ -277,7 +284,7 @@ func TestRecuperoTuttiIMessiDaParte(t *testing.T) {
 	if v := percorsi(); !slices.Equal(v, attesi) {
 		t.Errorf("copiati %v, attesi %v", v, attesi)
 	}
-	if s := log.String(); strings.Count(s, "level=WARN") != 1 || !strings.Contains(s, filepath.Base(rotto)) || pn.n.recuperato {
+	if s := log.String(); strings.Count(s, "level=WARN") != 1 || !strings.Contains(s, filepath.Base(rotto)) || strings.Contains(s, "-wal") || pn.n.recuperato {
 		t.Errorf("avvisi: %s", s)
 	}
 	if len(resti(t, dati)) != 0 {
@@ -446,13 +453,30 @@ func TestRecuperoLucchettoSpentoEBlackout(t *testing.T) {
 		t.Error("lucchetto occupato: righe copiate")
 	}
 	rimasta := filepath.Join(pn.p.dir, prefissoRecupero+"123")
+	// Un blackout a metà della copia: la cartella con dentro mezzo database e mezzo -wal.
 	if err := os.Mkdir(rimasta, 0o700); err != nil {
 		t.Fatal(err)
+	}
+	for _, x := range []string{"", "-wal"} {
+		if err := os.WriteFile(filepath.Join(rimasta, scambio.NomeDatabase+x), []byte(strings.Repeat("x", 5000)), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if v, err := l.PulisciResti(); err != nil || !slices.Contains(v, filepath.Base(rimasta)) {
 		t.Errorf("resti tolti %v %v", v, err)
 	}
+	if v := resti(t, pn.p.dir); len(v) != 0 {
+		t.Errorf("resti %v", v)
+	}
 	_ = l.Rilascia()
+	// Lo stop a metà della copia: niente righe, niente resti, e non conta come tentativo.
+	fermo, annulla := context.WithCancel(ctx)
+	dopoCopiaMesso = func(string) { annulla() }
+	pn.n.recuperoProtetto(fermo)
+	dopoCopiaMesso = nil
+	if v := resti(t, pn.p.dir); conta() != 0 || len(v) != 0 || pn.n.recuperato {
+		t.Errorf("con lo stop: %d righe, resti %v", conta(), v)
+	}
 	pn.n.recuperoProtetto(ctx)
 	if conta() != 1 || !pn.n.recuperato {
 		t.Errorf("al giro dopo: %d righe", conta())
@@ -601,7 +625,30 @@ func TestRuotaDiPrimaDiUnRitorno(t *testing.T) {
 				return vecchio(d, n)
 			}
 		}},
-		{"la tabella non si legge", false, "non guardati", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+		{"un'ora nel futuro nel registro, senza il file", false, "un'ora nel futuro", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+			f := verificaFinta(db.DestinazioneChiavetta, filepath.Join(r.chiavetta, NomeArchivio(adesso.Add(time.Hour))), adesso.Add(time.Hour))
+			f.Riuscita, f.Errore, f.Conteggi = false, "finta", nil
+			if err := db.RegistraVerificaBackup(context.Background(), r.d, f); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"il backup appena fatto sparisce prima della cancellazione", false, "il backup appena fatto", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+			primaDiTogliereArchivio = func(n string) {
+				if n == filepath.Base(v.File) {
+					_ = os.Remove(filepath.Join(r.chiavetta, NomeArchivio(alle(2026, 11, 25, 2, 30))))
+				}
+			}
+		}},
+		{"manca un settimanale del registro", false, "ne mancano 1", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+			w := r.archivio(t, alle(2026, 11, 1, 2, 30), true, true)
+			if err := os.Remove(w.File); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"il segno «tolto» non si scrive", false, "segno finto", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
+			esegui(t, r, `CREATE TRIGGER t BEFORE UPDATE OF tolto_il ON archivi_solo_rotazione BEGIN SELECT RAISE(ABORT, 'segno finto'); END`)
+		}},
+		{"la tabella non si legge", false, "non toccati", func(t *testing.T, r *ruotaProva, v Risultato, adesso *time.Time) {
 			esegui(t, r, `DROP TABLE archivi_solo_rotazione`)
 		}},
 	} {
@@ -689,14 +736,14 @@ func TestImprontaDiPrimaEFsync(t *testing.T) {
 
 	vera := togliVoce
 	defer func() { togliVoce = vera }()
-	togliVoce = func(c *os.File, x string) error {
-		if x == n {
-			return errors.New("finto")
-		}
-		return vera(c, x)
+	if _, err := r.d.Scrittura.Exec(`UPDATE archivi_solo_rotazione SET scade_il = ?`, ist(adesso.Add(time.Hour))); err != nil {
+		t.Fatal(err)
 	}
 	if e, err := d.Ruota(context.Background(), r.d, nuovo, adesso); err != nil || len(e.Tolti) != 3 || len(e.DiPrima) != 0 {
 		t.Fatalf("prima volta: %+v %v", e, err)
+	}
+	if _, err := r.d.Scrittura.Exec(`UPDATE archivi_solo_rotazione SET scade_il = ?`, ist(adesso)); err != nil {
+		t.Fatal(err)
 	}
 	togliVoce = func(c *os.File, x string) error { return errors.Join(vera(c, x), c.Close()) } // chiusa: il fsync fallisce
 	if e, err := d.Ruota(context.Background(), r.d, nuovo, adesso); err == nil || !strings.Contains(err.Error(), "fsync") ||
@@ -786,6 +833,17 @@ func TestSoloLaRotazioneLeggeLaTabella(t *testing.T) {
 	}
 }
 
+// notteRemota è la copia remota di un backup nuovo di at e quello che si fa per ultimo, TogliDiPrima.
+func (c *copiaProva) notteRemota(t *testing.T, at time.Time) EsitoRotazione {
+	t.Helper()
+	ris, v := c.archivioGrande(t, at, 5000)
+	e, err := c.copia(t, context.Background(), ris, v, at)
+	if err != nil || !e.Registrato || !e.Ruotata {
+		t.Fatalf("copia: %+v %v", e, err)
+	}
+	return c.rm.TogliDiPrima(context.Background(), c.d, e.Archivio, ris, OraPredefinita, clock.NuovoFinto(at.Add(10*time.Minute)))
+}
+
 // remotoDiPrima mette sul server un archivio di prima di un ritorno dell'11/8, scaduto dal 9/11.
 func (c *copiaProva) remotoDiPrima(t *testing.T, at time.Time, cartella string) string {
 	t.Helper()
@@ -809,31 +867,49 @@ func TestRotazioneRemotaDiPrimaDiUnRitorno(t *testing.T) {
 	uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
 	estraneo := c.remotoRegistrato(t, alle(2026, 8, 8, 2, 30), false, false)
 	c.remotoDiPrima(t, alle(2026, 8, 7, 2, 30), "/altra-cartella") // stesso nome altrove: anche questo resta
-	notte := func(g int) EsitoCopiaRemota {
+	notte := func(g int) EsitoRotazione {
 		t.Helper()
-		at := alle(2026, 11, g, 2, 30)
-		ris, v := c.archivioGrande(t, at, 5000)
 		prima := voceDi(t, c.dati)
-		e, err := c.copia(t, context.Background(), ris, v, at.Add(10*time.Minute))
-		if err != nil || !e.Registrato || len(e.Rotazione.Avvisi) != 0 {
-			t.Fatalf("notte %d: %+v %v", g, e, err)
+		e := c.notteRemota(t, alle(2026, 11, g, 2, 30))
+		if len(e.Avvisi) != 0 {
+			t.Fatalf("notte %d: %+v", g, e)
 		}
 		if dopo := voceDi(t, c.dati); !slices.Equal(prima, dopo) {
 			t.Errorf("scritto sul disco: %v, prima %v", dopo, prima)
 		}
 		return e
 	}
-	if e := notte(9); len(e.Rotazione.DiPrima) != 0 {
-		t.Errorf("prima della scadenza: %+v", e.Rotazione)
+	if e := notte(9); len(e.DiPrima) != 0 {
+		t.Errorf("prima della scadenza: %+v", e)
 	}
-	if e := notte(20); !slices.Equal(e.Rotazione.DiPrima, []string{uno}) || !slices.Contains(e.Rotazione.Lasciati, due) {
-		t.Errorf("prima notte: %+v", e.Rotazione)
+	if e := notte(20); !slices.Equal(e.DiPrima, []string{uno}) || slices.Contains(c.sulServer(t), uno) {
+		t.Errorf("prima notte: %+v", e)
 	}
-	if e := notte(21); !slices.Equal(e.Rotazione.DiPrima, []string{due}) {
-		t.Errorf("seconda notte: %+v", e.Rotazione)
+	// Nello stesso turno («Esegui adesso», il comando, un riavvio) non se ne prova un altro; al turno dopo sì.
+	riavviato := *c.rm
+	c.rm = &riavviato
+	for _, at := range []time.Time{alle(2026, 11, 20, 15, 0), alle(2026, 11, 21, 2, 15)} {
+		if e := c.notteRemota(t, at); len(e.DiPrima)+len(e.Avvisi) != 0 {
+			t.Errorf("stesso turno, %v: %+v", at, e)
+		}
 	}
-	if e := notte(22); len(e.Rotazione.DiPrima) != 0 || !slices.Contains(c.sulServer(t), estraneo) {
-		t.Errorf("terza notte: %+v, sul server %v", e.Rotazione, c.sulServer(t))
+	if e := notte(21); !slices.Equal(e.DiPrima, []string{due}) {
+		t.Errorf("seconda notte: %+v", e)
+	}
+	if e := notte(22); len(e.DiPrima) != 0 || !slices.Contains(c.sulServer(t), estraneo) {
+		t.Errorf("terza notte: %+v, sul server %v", e, c.sulServer(t))
+	}
+	// Una copia rimessa a mano dove ne è stato tolto uno resta.
+	b, err := os.ReadFile(c.srv.Locale(path.Join(cartellaRemota, estraneo)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b = []byte(strings.Replace(string(b), alle(2026, 8, 8, 2, 30).Format(time.RFC3339), alle(2026, 8, 9, 2, 30).Format(time.RFC3339), 1))
+	if err := os.WriteFile(c.srv.Locale(path.Join(cartellaRemota, uno)), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if e := notte(23); len(e.DiPrima)+len(e.Avvisi) != 0 || !slices.Contains(c.sulServer(t), uno) {
+		t.Errorf("rimesso a mano: %+v", e)
 	}
 }
 
@@ -843,7 +919,7 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 	for _, c := range []struct {
 		nome, avviso string
 		prepara      func(t *testing.T, c *copiaProva, file string)
-		altro        bool // la connessione resta buona: la notte dopo si toglie l'altro
+		altro        bool // la notte dopo si toglie l'altro (no se manca uno dei 7 + 4)
 	}{
 		{"un'altra impronta", "il contenuto non è quello registrato", func(t *testing.T, c *copiaProva, file string) {
 			b, _ := os.ReadFile(file)
@@ -859,7 +935,7 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			c.rm.TempoSenzaRisposte = 300 * time.Millisecond
 			c.srv.Imposta(sftpfinto.Guasti{FermoAllaLettura: true})
 		}, true},
-		{"dura troppo", errTempoImpronta.Error(), func(t *testing.T, c *copiaProva, file string) {
+		{"dura troppo", "durata massima", func(t *testing.T, c *copiaProva, file string) {
 			c.rm.TempoImpronta = 20 * time.Millisecond
 			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() { time.Sleep(100 * time.Millisecond) }})
 		}, true},
@@ -890,13 +966,23 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() { _ = os.Chtimes(file, time.Unix(1, 0), time.Unix(1, 0)) }})
 		}, true},
 		{"cambia dopo l'elenco", "non è più il file dell'elenco", func(t *testing.T, c *copiaProva, file string) {
-			// Il secondo elenco è quello della rotazione (il primo è dei .pending).
+			// Il terzo elenco (il primo è dei .pending, il secondo della rotazione di sempre).
 			n := 0
 			c.srv.Imposta(sftpfinto.Guasti{DopoLista: func() {
-				if n++; n == 2 {
+				if n++; n == 3 {
 					_ = os.Chtimes(file, time.Unix(1, 0), time.Unix(1, 0))
 				}
 			}})
+		}, true},
+		{"la copia appena fatta sparisce durante la lettura", errNuovoCambiato.Error(), func(t *testing.T, c *copiaProva, file string) {
+			c.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() {
+				_ = os.Remove(c.srv.Locale(path.Join(cartellaRemota, NomeArchivio(alle(2026, 11, 26, 2, 30)))))
+			}})
+		}, false},
+		{"la copia appena fatta cambia prima della cancellazione", errNuovoCambiato.Error(), func(t *testing.T, c *copiaProva, file string) {
+			primaDiTogliereRemoto = func(string) {
+				_ = os.Chtimes(c.srv.Locale(path.Join(cartellaRemota, NomeArchivio(alle(2026, 11, 26, 2, 30)))), time.Unix(1, 0), time.Unix(1, 0))
+			}
 		}, true},
 		{"non si cancella", "resta", func(t *testing.T, c *copiaProva, file string) {
 			c.srv.Imposta(sftpfinto.Guasti{RifiutaRemove: true})
@@ -910,15 +996,10 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			due := p.remotoDiPrima(t, alle(2026, 8, 10, 2, 30), cartellaRemota)
 			c.prepara(t, p, p.srv.Locale(path.Join(cartellaRemota, uno)))
 			at := alle(2026, 11, 26, 2, 30)
-			ris, v := p.archivioGrande(t, at, 5000)
-			var e EsitoCopiaRemota
-			var err error
-			aspettaChiusura(t, 20*time.Second, func() { e, err = p.copia(t, context.Background(), ris, v, at) })
-			if err != nil || !e.Registrato || len(e.Rotazione.DiPrima) != 0 {
-				t.Fatalf("copia: %+v %v", e, err)
-			}
-			if a := strings.Join(e.Rotazione.Avvisi, "\n"); !strings.Contains(a, uno) || !strings.Contains(a, c.avviso) {
-				t.Errorf("avvisi %q", a)
+			var e EsitoRotazione
+			aspettaChiusura(t, 20*time.Second, func() { e = p.notteRemota(t, at) })
+			if a := strings.Join(e.Avvisi, "\n"); len(e.DiPrima) != 0 || !strings.Contains(a, uno) || !strings.Contains(a, c.avviso) {
+				t.Errorf("esito %+v", e)
 			}
 			if s := p.sulServer(t); !slices.Contains(s, uno) || !slices.Contains(s, due) {
 				t.Errorf("sul server %v", s)
@@ -931,10 +1012,8 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 			primaDiTogliereRemoto = nil
 			p.srv.Imposta(sftpfinto.Guasti{})
 			p.rm.TempoImpronta, p.rm.TempoSenzaRisposte = 0, 0
-			ris, v = p.archivioGrande(t, at.AddDate(0, 0, 1), 5000)
-			e, err = p.copia(t, context.Background(), ris, v, at.AddDate(0, 0, 1))
-			if err != nil || !slices.Equal(e.Rotazione.DiPrima, []string{due}) {
-				t.Errorf("la notte dopo: %+v %v", e, err)
+			if e := p.notteRemota(t, at.AddDate(0, 0, 1)); slices.Equal(e.DiPrima, []string{due}) != c.altro {
+				t.Errorf("la notte dopo: %+v", e)
 			}
 		})
 	}
@@ -946,10 +1025,8 @@ func TestRotazioneRemotaDiPrimaConUnDubbio(t *testing.T) {
 		alle(2026, 8, 9, 2, 30))); err != nil {
 		t.Fatal(err)
 	}
-	at := alle(2026, 11, 26, 2, 30)
-	ris, v := p.archivioGrande(t, at, 5000)
-	if e, err := p.copia(t, context.Background(), ris, v, at); err != nil || len(e.Rotazione.DiPrima)+len(e.Rotazione.Avvisi) != 0 {
-		t.Errorf("conosciuto: %+v %v", e, err)
+	if e := p.notteRemota(t, alle(2026, 11, 26, 2, 30)); len(e.DiPrima)+len(e.Avvisi) != 0 {
+		t.Errorf("conosciuto: %+v", e)
 	}
 }
 
@@ -991,7 +1068,8 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 		t.Fatalf("giro: %+v %v %v", e, fatto, err)
 	}
 	frase := "Sulla chiavetta ci sono 3 backup di prima di un ritorno alla versione precedente (meno di 0,1 GB): si tolgono da soli " +
-		"dal 19/02/2027, dopo un backup riuscito. Per avere posto prima chiama l'assistenza."
+		"a partire dal 19/02/2027, dopo un backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ha " +
+		"installato GestRip. Conserva quella piena e non cancellare i file a mano."
 	if !strings.HasSuffix(e.Errore, frase) {
 		t.Errorf("motivo %q", e.Errore)
 	}
@@ -1009,12 +1087,23 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 	}
 	// Anche se il disco si riempie a metà; un altro errore resta com'è.
 	dest := r.apri(t)
-	if err := dest.conArchiviDiPrima(ctx, d, pn.o.Adesso(), &os.PathError{Op: "write", Path: "x", Err: syscall.ENOSPC}); !strings.Contains(err.Error(), ". Sulla chiavetta ci sono 3 backup") {
+	if err := dest.conArchiviDiPrima(ctx, d, pn.o.Adesso(), fmt.Errorf("x: %w", &os.PathError{Op: "write", Path: filepath.Join(pn.s.chiavetta, "x"), Err: syscall.ENOSPC})); !strings.Contains(err.Error(), ". Sulla chiavetta ci sono 3 backup") {
 		t.Errorf("ENOSPC: %v", err)
 	}
-	altro := errors.New("altro")
-	if err := dest.conArchiviDiPrima(ctx, d, pn.o.Adesso(), altro); err != altro {
-		t.Errorf("altro errore: %v", err)
+	for _, altro := range []error{errors.New("altro"), &os.PathError{Op: "mkdir", Path: filepath.Join(pn.p.dir, "x"), Err: syscall.ENOSPC},
+		&os.PathError{Op: "write", Path: filepath.Join(pn.s.chiavetta, "x"), Err: syscall.EIO}, syscall.ENOSPC} {
+		if err := dest.conArchiviDiPrima(ctx, d, pn.o.Adesso(), altro); err != altro {
+			t.Errorf("altro errore: %v", err)
+		}
+	}
+	// Un errore che contiene l'inizio della frase, per esempio nel nome di un file, non entra nell'avviso.
+	for _, m := range []string{"file inatteso x. Sulla chiavetta ci sono 3 backup di prima di un ritorno, chiama il 123", "x. " + frase + "\ny", "x. " + frase + " Chiama il 123.", frase} {
+		s.Esecuzioni[0].Errore = m
+		for _, p := range s.Problemi() {
+			if strings.Contains(p.Testo, "Sulla chiavetta ci sono") {
+				t.Errorf("motivo %q: avviso %q", m, p.Testo)
+			}
+		}
 	}
 	if _, err := d.Scrittura.Exec(`DELETE FROM archivi_solo_rotazione`); err != nil {
 		t.Fatal(err)
@@ -1026,12 +1115,393 @@ func TestChiavettaPienaDopoUnRitorno(t *testing.T) {
 
 func TestTestoDiPrima(t *testing.T) {
 	adesso := alle(2027, 3, 1, 2, 30)
-	if s := testoDiPrima(1, 3_600_000_000, adesso, adesso); s != "Sulla chiavetta c'è 1 backup di prima di un ritorno alla versione "+
-		"precedente (3,6 GB): si toglie da solo dopo il prossimo backup riuscito. Per avere posto prima chiama l'assistenza." {
-		t.Error(s)
+	fine := " backup riuscito. Per avere posto prima serve una chiavetta più grande, preparata da chi ha installato GestRip. " +
+		"Conserva quella piena e non cancellare i file a mano."
+	for s, atteso := range map[string]string{
+		testoDiPrima(1, 3_600_000_000, adesso, adesso): "Sulla chiavetta c'è 1 backup di prima di un ritorno alla versione precedente (3,6 GB): " +
+			"si toglie da solo a partire dal prossimo" + fine,
+		testoDiPrima(11, 39_600_000_000, alle(2027, 3, 2, 0, 30), adesso): "Sulla chiavetta ci sono 11 backup di prima di un ritorno alla versione " +
+			"precedente (39,6 GB): si tolgono da soli a partire dal 02/03/2027, dopo un" + fine,
+		testoDiPrima(2, 10, adesso, adesso): "Sulla chiavetta ci sono 2 backup di prima di un ritorno alla versione precedente (meno di 0,1 GB): " +
+			"si tolgono da soli a partire dal prossimo" + fine,
+	} {
+		if s != atteso {
+			t.Errorf("%q, atteso %q", s, atteso)
+		}
+		if m := reDiPrima.FindStringSubmatch("errore. " + s); m == nil || m[1] != s {
+			t.Errorf("non riconosciuta: %q", s)
+		}
 	}
-	if s := testoDiPrima(11, 39_600_000_000, alle(2027, 3, 2, 0, 30), adesso); !strings.Contains(s, "11 backup di prima") ||
-		!strings.Contains(s, "(39,6 GB): si tolgono da soli dal 02/03/2027, dopo") {
-		t.Error(s)
+}
+
+// Un archivio tolto non si toglie una seconda volta: né una copia rimessa a mano, né il file rimasto da un blackout fra
+// il segno e la cancellazione; e un ritorno annotato dopo non riattiva quel percorso.
+func TestDiPrimaToltoUnaVoltaSola(t *testing.T) {
+	ctx := context.Background()
+	for _, blackout := range []bool{false, true} {
+		r, nuovo, vecchio, adesso := scenaDiPrima(t)
+		d := r.apri(t)
+		b, err := os.ReadFile(vecchio.File)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if blackout {
+			primaDiTogliereArchivio = func(n string) {
+				if n == filepath.Base(vecchio.File) {
+					panic("blackout finto")
+				}
+			}
+			func() {
+				defer func() { primaDiTogliereArchivio = nil; _ = recover() }()
+				_, _ = d.Ruota(ctx, r.d, nuovo, adesso)
+			}()
+		} else if e, err := d.Ruota(ctx, r.d, nuovo, adesso); err != nil || len(e.DiPrima) != 1 {
+			t.Fatalf("%+v %v", e, err)
+		} else if err := os.WriteFile(vecchio.File, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		aggiungiDiPrima(t, r.d, db.DestinazioneChiavetta, vecchio.File, vecchio, strings.Repeat("b", 32), alle(2026, 8, 11, 12, 0))
+		if e, err := d.Ruota(ctx, r.d, nuovo, adesso); err != nil || len(e.DiPrima)+len(e.Avvisi) != 0 {
+			t.Errorf("blackout %v, seconda volta: %+v %v", blackout, e, err)
+		}
+		if _, err := os.Lstat(vecchio.File); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// Uno per backup, a turno: uno che non si legge resta e la volta dopo tocca all'altro. Uno stop, o il backup appena fatto
+// che cambia durante la lettura, fermano tutto prima del segno: la riga si usa ancora.
+func TestRuotaDiPrimaUnoPerVolta(t *testing.T) {
+	ctx := context.Background()
+	r, nuovo, vecchio, adesso := scenaDiPrima(t)
+	d := r.apri(t)
+	altro := r.archivio(t, alle(2026, 8, 10, 14, 0), false, false)
+	aggiungiDiPrima(t, r.d, db.DestinazioneChiavetta, altro.File, altro, idRitorno, alle(2026, 8, 11, 12, 0))
+	tolti := func() (n int) {
+		for _, x := range righeDiPrima(t, r.d, db.DestinazioneChiavetta) {
+			if x.Tolto {
+				n++
+			}
+		}
+		return n
+	}
+	i := 0
+	cambia := ctxCheCambia{ctx, func() { i++; _ = os.Chtimes(nuovo.File, adesso.Add(time.Duration(i)*time.Second), adesso) }}
+	if e, err := d.Ruota(cambia, r.d, nuovo, adesso); err != nil || len(e.DiPrima) != 0 || tolti() != 0 {
+		t.Errorf("backup nuovo cambiato: %+v %v, segnati tolti %d", e, err, tolti())
+	}
+	if _, err := r.d.Scrittura.Exec(`UPDATE archivi_solo_rotazione SET provato_il = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(vecchio.File, 0); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := d.Ruota(ctx, r.d, nuovo, adesso); err != nil || len(e.DiPrima) != 0 || len(e.Avvisi) != 1 || !strings.Contains(e.Avvisi[0], filepath.Base(vecchio.File)) {
+		t.Errorf("illeggibile: %+v %v", e, err)
+	}
+	if e, err := d.Ruota(ctx, r.d, nuovo, adesso.Add(time.Minute)); err != nil || !slices.Equal(e.DiPrima, []string{filepath.Base(altro.File)}) {
+		t.Errorf("la volta dopo: %+v %v", e, err)
+	}
+	// Lo stop arrivato dopo la lettura e prima del segno, e fra il segno e la cancellazione.
+	for _, dopoIlSegno := range []bool{false, true} {
+		r, _, vecchio, adesso := scenaDiPrima(t)
+		aa := voceAperta(t, r.apri(t), vecchio)
+		fermo, annulla := context.WithCancel(ctx)
+		var e EsitoRotazione
+		p := diPrima{archivioInCartella: aa, buone: righeDiPrima(t, r.d, db.DestinazioneChiavetta)}
+		cancellato := false
+		p.togli(fermo, r.d, adesso, &e, func() (string, error) {
+			if !dopoIlSegno {
+				annulla()
+			}
+			return vecchio.SHA256, nil
+		}, func() error { return nil }, func(string) { annulla() }, func() error { cancellato = true; return nil })
+		annulla()
+		x := righeDiPrima(t, r.d, db.DestinazioneChiavetta)[0]
+		if cancellato || len(e.DiPrima) != 0 || len(e.Avvisi) != 1 || x.Tolto != dopoIlSegno {
+			t.Errorf("stop, dopo il segno %v: %+v, cancellato %v, riga %+v", dopoIlSegno, e, cancellato, x)
+		}
+	}
+}
+
+func voceAperta(t *testing.T, d *Destinazione, v Risultato) archivioInCartella {
+	t.Helper()
+	w, err := guardaVoce(d.d, filepath.Base(v.File))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return archivioInCartella{voce: w}
+}
+
+// Un'altra chiavetta con le copie identiche dei vecchi e il solo backup nuovo: i 7 + 4 del registro non ci sono, non si
+// toglie niente. Quando si sono riformati sì. Anche uno solo con altri byte ferma. Lo stesso sul server.
+func TestDiPrimaSoloConI7piu4(t *testing.T) {
+	ctx := context.Background()
+	r, _, vecchio, _ := scenaDiPrima(t)
+	d := r.apri(t)
+	for _, n := range voceDi(t, r.chiavetta) {
+		if n != filepath.Base(vecchio.File) {
+			if err := os.Remove(filepath.Join(r.chiavetta, n)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tolto := time.Time{}
+	for _, at := range ogniNotte(alle(2026, 11, 26, 0, 0), alle(2027, 1, 20, 0, 0)) {
+		e, err := d.Ruota(ctx, r.d, r.archivio(t, at, true, true), at.Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(e.DiPrima) == 1 {
+			tolto = at
+			break
+		}
+		if len(e.Avvisi) != 1 || !strings.Contains(e.Avvisi[0], "da tenere (7 + 4)") {
+			t.Fatalf("%v: %+v", at, e)
+		}
+	}
+	// La settimana del 23/11 è mista: il suo ultimo archivio è di domenica 29, su quella nuova. Quella del 16/11, l'ultima
+	// solo sulla vecchia, esce quando il più vecchio dei giornalieri è nella quinta settimana dopo (21/12): il 27/12.
+	if g := tolto.In(clock.Roma).Format(time.DateOnly); g != "2026-12-27" {
+		t.Errorf("tolto il %s", g)
+	}
+
+	r, nuovo, _, adesso := scenaDiPrima(t)
+	if err := os.WriteFile(filepath.Join(r.chiavetta, NomeArchivio(alle(2026, 11, 22, 2, 30))), []byte("altri byte"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := r.apri(t).Ruota(ctx, r.d, nuovo, adesso); err != nil || len(e.DiPrima) != 0 || !strings.Contains(strings.Join(e.Avvisi, ""), "ne mancano 1") {
+		t.Errorf("altri byte: %+v %v", e, err)
+	}
+
+	// Un file non normale non conta, anche con i byte giusti.
+	n := NomeArchivio(alle(2026, 11, 25, 2, 30))
+	if err := settePiuQuattro([]db.ArchivioRegistrato{{Riuscita: true, Archivio: "/x/" + n, Byte: 5}},
+		[]archivioInCartella{{voce: voceCartella{nome: n, byte: 5}}}); err == nil {
+		t.Error("contato un file non normale")
+	}
+
+	for _, manca := range []string{"", "file", "byte", "collegamento"} {
+		c := nuovaCopiaProva(t)
+		notti(t, c.d, alle(2026, 8, 11, 12, 0), 90)
+		uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
+		f := c.srv.Locale(path.Join(cartellaRemota, c.remotoRegistratoIn(t, alle(2026, 11, 20, 2, 30), cartellaRemota, "/home"+cartellaRemota, true, true)))
+		switch manca {
+		case "file":
+			_ = os.Remove(f)
+		case "collegamento":
+			fi, _ := os.Stat(f)
+			_ = os.Remove(f)
+			_ = os.Symlink(strings.Repeat("x", int(fi.Size())), f)
+		case "byte":
+			_ = os.WriteFile(f, []byte("altri byte"), 0o600)
+		}
+		e := c.notteRemota(t, alle(2026, 11, 26, 2, 30))
+		if slices.Contains(e.DiPrima, uno) != (manca == "") || slices.Contains(c.sulServer(t), uno) != (manca != "") || (len(e.Avvisi) == 0) != (manca == "") {
+			t.Errorf("server, manca %q: %+v", manca, e)
+		}
+	}
+}
+
+// In un uso normale, con più backup al giorno, verifiche fallite, settimane saltate e l'ora che cambia, i 7 + 4 scelti dal
+// registro intero sono sempre fra quelli che la rotazione di sempre ha tenuto: la guardia non resta ferma. Con archivi
+// persi (tolti dalla versione nuova prima di un ritorno, o a mano) riparte da sola.
+func TestI7piu4DelRegistroCiSonoSempre(t *testing.T) {
+	for seme := range uint64(30) {
+		caso := rand.New(rand.NewPCG(seme, 271))
+		var registro []db.ArchivioRegistrato
+		var presenti []archivioInCartella
+		persi, ferma := -1, 0
+		for g := range 400 {
+			if g%90 > 70 && g%90 < 70+int(seme%15) {
+				continue // il PC spento anche due settimane
+			}
+			for range 1 + caso.IntN(3) {
+				at := alle(2026, 1, 1+g, 0, 0).Add(time.Duration(caso.IntN(24*60*60)) * time.Second)
+				if len(presenti) > 0 && !at.After(presenti[0].t) {
+					continue
+				}
+				ok := caso.IntN(8) > 0
+				n := NomeArchivio(at)
+				registro = append(registro, db.ArchivioRegistrato{Riuscita: ok, Archivio: "/x/" + n, Byte: int64(g + 1)})
+				presenti = append([]archivioInCartella{{voce: voceCartella{nome: n, normale: true, byte: int64(g + 1)}, t: at,
+					registrato: true, verificato: ok}}, presenti...)
+				tieni := daTenere(presenti, fusoRotazione)
+				presenti = slices.DeleteFunc(presenti, func(a archivioInCartella) bool { return ok && !tieni[a.voce.nome] })
+				err := settePiuQuattro(registro, presenti)
+				if persi < 0 && err != nil {
+					t.Fatalf("seme %d, giorno %d: %v", seme, g, err)
+				}
+				if err != nil {
+					ferma = g
+				}
+			}
+			if g == 200 {
+				persi = g
+				presenti = presenti[:1]
+			}
+		}
+		if ferma < 200 || ferma > 260 {
+			t.Errorf("seme %d: con gli archivi persi il giorno 200 ferma fino al %d", seme, ferma)
+		}
+	}
+}
+
+// Senza niente di scaduto da provare, o con la rotazione remota non riuscita, non si apre nemmeno la connessione. Se la
+// copia appena fatta non è più nell'elenco lo si dice.
+func TestDiPrimaSulServerSenzaMotivo(t *testing.T) {
+	ctx := context.Background()
+	c := nuovaCopiaProva(t)
+	notti(t, c.d, alle(2026, 8, 11, 12, 0), 90)
+	uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
+	at := alle(2026, 11, 26, 2, 30)
+	ris, v := c.archivioGrande(t, at, 5000)
+	copia, err := c.copia(t, ctx, ris, v, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collegamenti := 0
+	vera := c.rm.Componi
+	c.rm.Componi = func(ctx context.Context, indirizzo string) (net.Conn, error) {
+		collegamenti++
+		return vera(ctx, indirizzo)
+	}
+	o := clock.NuovoFinto(at.Add(10 * time.Minute))
+	for _, q := range []string{`tolto_il = '2026-11-20T00:00:00.000000Z'`, `diverso_il = '2026-11-20T00:00:00.000000Z'`, `scade_il = '2026-12-20T00:00:00.000000Z'`} {
+		if _, err := c.d.Scrittura.Exec(`UPDATE archivi_solo_rotazione SET ` + q); err != nil {
+			t.Fatal(err)
+		}
+		if e := c.rm.TogliDiPrima(ctx, c.d, copia.Archivio, ris, OraPredefinita, o); len(e.DiPrima)+len(e.Avvisi)+collegamenti != 0 {
+			t.Errorf("%s: %+v, %d collegamenti", q, e, collegamenti)
+		}
+		if _, err := c.d.Scrittura.Exec(`UPDATE archivi_solo_rotazione SET tolto_il = NULL, diverso_il = NULL, scade_il = '2026-11-09T10:00:00.000000Z'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := Giro{DB: c.d, Remoto: c.rm, Registro: o}
+	copia.Ruotata = false
+	if e, err := g.DiPrimaSulServer(ctx, EsitoGiro{Risultato: ris, Remoto: copia}); err != nil || len(e.DiPrima)+len(e.Avvisi)+collegamenti != 0 {
+		t.Errorf("rotazione non riuscita: %+v %v", e, err)
+	}
+	copia.Ruotata = true
+	var righe strings.Builder
+	g.Dire = func(r string) error { righe.WriteString(r); return nil }
+	f := c.srv.Locale(copia.Archivio)
+	if err := os.Rename(f, f+".via"); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := g.DiPrimaSulServer(ctx, EsitoGiro{Risultato: ris, Remoto: copia}); err != nil || len(e.DiPrima) != 0 ||
+		!strings.Contains(righe.String(), errNuovoCambiato.Error()) {
+		t.Errorf("copia sparita: %+v %v %q", e, err, righe.String())
+	}
+	if err := os.Rename(f+".via", f); err != nil {
+		t.Fatal(err)
+	}
+	if e, err := g.DiPrimaSulServer(ctx, EsitoGiro{Risultato: ris, Remoto: copia}); err != nil || !slices.Equal(e.DiPrima, []string{uno}) ||
+		!strings.Contains(righe.String(), "tolto "+uno+" dal server") {
+		t.Errorf("alla fine: %+v %v %q", e, err, righe.String())
+	}
+}
+
+// Il tempo massimo ferma qualunque operazione, non solo la lettura: il giro finisce subito dopo, anche se il server
+// tiene viva la connessione. La copia resta riuscita.
+func TestDiPrimaTempoMassimoSulServer(t *testing.T) {
+	lento := func() { time.Sleep(3 * time.Second) }
+	for nome, g := range map[string]func(n *int) sftpfinto.Guasti{
+		"elenco": func(n *int) sftpfinto.Guasti {
+			return sftpfinto.Guasti{DopoLista: func() {
+				if *n++; *n == 3 {
+					lento()
+				}
+			}}
+		},
+		"lettura":        func(*int) sftpfinto.Guasti { return sftpfinto.Guasti{AllaPrimaLettura: lento} },
+		"lettura e fine": func(*int) sftpfinto.Guasti { return sftpfinto.Guasti{FermoAllaLettura: true} },
+	} {
+		t.Run(nome, func(t *testing.T) {
+			c := nuovaCopiaProva(t)
+			notti(t, c.d, alle(2026, 8, 11, 12, 0), 90)
+			uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
+			c.rm.TempoImpronta, c.rm.TempoSenzaRisposte = 300*time.Millisecond, time.Minute
+			n := 0
+			c.srv.Imposta(g(&n))
+			at := alle(2026, 11, 26, 2, 30)
+			ris, v := c.archivioGrande(t, at, 5000)
+			copia, err := c.copia(t, context.Background(), ris, v, at)
+			if err != nil || !copia.Ruotata {
+				t.Fatal(err)
+			}
+			p := clock.Parti()
+			e := c.rm.TogliDiPrima(context.Background(), c.d, copia.Archivio, ris, OraPredefinita, clock.NuovoFinto(at.Add(10*time.Minute)))
+			if d := p.Trascorso(); d > 2*time.Second {
+				t.Errorf("finito dopo %v", d)
+			}
+			if len(e.DiPrima) != 0 || len(e.Avvisi) != 1 || !strings.Contains(e.Avvisi[0], "durata massima") || !slices.Contains(c.sulServer(t), uno) {
+				t.Errorf("esito %+v", e)
+			}
+		})
+	}
+}
+
+// La rilettura dal server comincia quando la copia remota e il backup sono già scritti: ventisei ore dopo la copia di
+// prima, con la rilettura ancora in corso, nessun allarme; e un blackout lì non perde niente.
+func TestDiPrimaDopoAverRegistratoTutto(t *testing.T) {
+	ctx := context.Background()
+	at := alle(2026, 11, 26, 2, 30)
+	sc := nuovaScenaRemota(t, at)
+	c := &copiaProva{ruotaProva: &ruotaProva{scena: sc.pn.s, d: sc.d}, srv: sc.srv}
+	notti(t, sc.d, alle(2026, 8, 11, 12, 0), 90)
+	uno := c.remotoDiPrima(t, alle(2026, 8, 9, 2, 30), cartellaRemota)
+	visto := false
+	sc.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() {
+		visto = true
+		var copie, esecuzioni int
+		if err := sc.d.Lettura.QueryRow(`SELECT (SELECT count(*) FROM copie_remote WHERE esito = 'ok'),
+			(SELECT count(*) FROM esecuzioni_backup WHERE esito = 'ok')`).Scan(&copie, &esecuzioni); err != nil || copie != 1 || esecuzioni != 1 {
+			t.Errorf("durante la rilettura: %d copie e %d backup, %v", copie, esecuzioni, err)
+		}
+	}})
+	log := registroProva(sc.pn.n)
+	if e, fatto, err := sc.pn.n.Giro(ctx); err != nil || !fatto || e.Esito != EsitoOK {
+		t.Fatalf("giro: %+v %v %v", e, fatto, err)
+	}
+	if !visto || slices.Contains(c.sulServer(t), uno) || !strings.Contains(log.String(), uno) {
+		t.Errorf("riletto %v, sul server %v, registro %s", visto, c.sulServer(t), log)
+	}
+}
+
+// Voce B della decisione: i 90 turni arrivano solo se lo storico non si sfoltisce. Cento turni e un backup vero ci sono
+// ancora tutti, e nessun codice né migrazione cancella righe di esecuzioni_backup (il ripristino la svuota con la
+// tabella nuova). Chi vuole sfoltirla deve tenere almeno GiorniDopoIlRitorno turni dopo ogni ritorno annotato.
+func TestLoStoricoTiene90Turni(t *testing.T) {
+	pn := nuovaProvaNotturno(t, alle(2026, 11, 26, 2, 30))
+	ritorno := alle(2026, 8, 1, 12, 0)
+	notti(t, pn.p.s.DB, ritorno, 100)
+	if _, _, err := pn.n.Giro(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.NottiDiBackup(context.Background(), pn.p.s.DB.Lettura, ritorno, pn.o.Adesso()); err != nil || n != 101 {
+		t.Errorf("%d turni, %v", n, err)
+	}
+	cancella := regexp.MustCompile(`(?i)(delete\s+from|drop\s+table(\s+if\s+exists)?|replace\s+into|update|alter\s+table)\s+["\x60]?esecuzioni_backup`)
+	permessi := map[string]bool{"internal/backup/notturno.go": true, "internal/db/archivi_rotazione.go": true, "internal/db/ripristino.go": true,
+		"internal/importer/mappa.go": true, "internal/db/migrazioni/0022_esecuzioni_backup.sql": true,
+		"internal/db/migrazioni/0023_prove_ripristino.sql": true, "internal/db/migrazioni/0024_copie_remote.sql": true}
+	radice := filepath.Join("..", "..")
+	for _, dir := range []string{"internal", "cmd"} {
+		if err := filepath.WalkDir(filepath.Join(radice, dir), func(p string, x fs.DirEntry, err error) error {
+			if err != nil || x.IsDir() || strings.HasSuffix(p, "_test.go") || !strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, ".sql") {
+				return err
+			}
+			b, err := os.ReadFile(p)
+			rel, _ := filepath.Rel(radice, p)
+			if s := string(b); strings.Contains(s, "esecuzioni_backup") && !permessi[filepath.ToSlash(rel)] || cancella.MatchString(s) {
+				t.Errorf("%s: esecuzioni_backup serve intera alla scadenza della slice 271", rel)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

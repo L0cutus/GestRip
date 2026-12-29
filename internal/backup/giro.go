@@ -253,12 +253,6 @@ func (g Giro) copiaRemota(ctx context.Context, dest *Destinazione, r Risultato, 
 	for _, n := range er.Rotazione.Tolti {
 		dire("tolto %s dal server remoto (rotazione 7 + 4)\n", n)
 	}
-	for _, n := range er.Rotazione.DiPrima {
-		dire("tolto %s dal server remoto (di prima di un ritorno alla versione precedente, scaduto)\n", n)
-	}
-	for _, a := range er.Rotazione.Avvisi {
-		dire("%s\n", a)
-	}
 	for _, n := range er.Rotazione.Lasciati {
 		dire("lasciato %s sul server remoto: non è nel registro o non è un file normale, non lo tocco\n", n)
 	}

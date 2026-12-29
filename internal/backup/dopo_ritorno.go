@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strconv"
@@ -45,7 +46,7 @@ import (
 // parte (pulizia.GiorniConservazione; un test controlla che siano uguali).
 const GiorniDopoIlRitorno = 90
 
-// TempoMassimoImprontaRemota è il tempo massimo per rileggere dal server l'impronta di un archivio (uno per notte):
+// TempoMassimoImprontaRemota è il tempo massimo per rileggere dal server l'impronta di un archivio (uno per turno):
 // bastano per 3,6 GB a 4 Mbit/s. Oltre l'archivio resta e si prova il prossimo la notte dopo.
 const TempoMassimoImprontaRemota = 2 * time.Hour
 
@@ -111,11 +112,20 @@ func istanteDelRitorno(nome, ultimo, adesso time.Time) time.Time {
 	return ultimo
 }
 
-// recuperaRighe copia in archivi_solo_rotazione le righe dei database messi da parte che mancano nel registro. fatto
+// recuperaRighe copia in archivi_solo_rotazione le righe dei database messi da parte che mancano nel registro; un
+// ritorno già annotato non si ricopia. fatto
 // falso: il lucchetto dei backup è occupato, si riprova. Un database che non si legge non ferma gli altri. Vuole il
 // lucchetto perché la cartella temporanea ha un nome che la pulizia dei resti toglie.
 func (n *Notturno) recuperaRighe(ctx context.Context) (fatto bool, err error) {
-	messi, err := messiDaParte(n.dati)
+	tutti, err := messiDaParte(n.dati)
+	var messi []messoDaParte
+	for _, m := range tutti {
+		gia, errG := db.RitornoAnnotato(ctx, n.d.Lettura, m.id)
+		err = errors.Join(err, errG)
+		if errG == nil && !gia {
+			messi = append(messi, m)
+		}
+	}
 	if len(messi) == 0 {
 		return true, err
 	}
@@ -279,7 +289,8 @@ type diPrima struct {
 }
 
 // scegliDiPrima sceglie fra gli archivi aa quelli di prima di un ritorno. conosciuto dice se verifiche_backup ha una riga
-// con quel percorso, anche con altri byte (un dubbio: resta); suo se una riga della tabella è di quel nome.
+// con quel percorso, anche con altri byte (un dubbio: resta); suo se una riga della tabella è di quel nome. Un percorso
+// da cui la rotazione ha già tolto un archivio non si guarda più: quello che c'è adesso l'ha messo qualcuno.
 func scegliDiPrima(aa []archivioInCartella, righe []db.ArchivioSoloRotazione, conosciuto func(nome string) bool,
 	suo func(r db.ArchivioSoloRotazione, nome string) bool) []diPrima {
 	var v []diPrima
@@ -287,17 +298,18 @@ func scegliDiPrima(aa []archivioInCartella, righe []db.ArchivioSoloRotazione, co
 		if conosciuto(a.voce.nome) {
 			continue
 		}
-		p := diPrima{archivioInCartella: a}
+		p, tolto := diPrima{archivioInCartella: a}, false
 		for _, r := range righe {
 			if !suo(r, a.voce.nome) {
 				continue
 			}
+			tolto = tolto || r.Tolto
 			p.righe = append(p.righe, r)
 			if r.Byte == a.voce.byte && !r.Diverso {
 				p.buone = append(p.buone, r)
 			}
 		}
-		if len(p.buone) > 0 {
+		if len(p.buone) > 0 && !tolto {
 			v = append(v, p)
 		}
 	}
@@ -326,8 +338,12 @@ func (p diPrima) siToglieDal(ctx context.Context, q db.Interrogatore, adesso tim
 	return dal, nil
 }
 
-// scaduti tiene, di v, gli archivi che adesso si possono togliere.
-func scaduti(ctx context.Context, q db.Interrogatore, v []diPrima, adesso time.Time) ([]diPrima, error) {
+// scaduti tiene, di v, gli archivi che adesso si possono togliere. È un errore, e non si toglie niente:
+//   - con un'ora nel futuro nel registro dei backup: l'orologio di adesso non è affidabile (la rotazione di sempre si
+//     ferma solo se il file di quella riga c'è ancora);
+//   - se nella destinazione manca uno dei 7 + 4 (settePiuQuattro).
+func scaduti(ctx context.Context, q db.Interrogatore, v []diPrima, registro []db.ArchivioRegistrato, presenti []archivioInCartella,
+	adesso time.Time) ([]diPrima, error) {
 	var s []diPrima
 	for _, p := range v {
 		dal, err := p.siToglieDal(ctx, q, adesso)
@@ -338,7 +354,51 @@ func scaduti(ctx context.Context, q db.Interrogatore, v []diPrima, adesso time.T
 			s = append(s, p)
 		}
 	}
+	if len(s) == 0 {
+		return nil, nil
+	}
+	if _, avanti, err := db.IstantiRegistroBackup(ctx, q); err != nil {
+		return nil, err
+	} else if avanti.After(adesso) {
+		return nil, errors.New("nel registro dei backup c'è un'ora nel futuro (orologio?)")
+	}
+	if err := settePiuQuattro(registro, presenti); err != nil {
+		return nil, err
+	}
 	return s, nil
+}
+
+// settePiuQuattro è un errore se nella destinazione non ci sono, con i byte giusti, tutti gli archivi che la rotazione
+// vuole tenere secondo il registro (le righe della cartella). daTenere di solito sceglie fra i file presenti e non si
+// accorge di quelli che mancano: su una chiavetta cambiata, con sopra le copie dei vecchi e un backup solo, i vecchi
+// sono tutto quello che c'è. Un archivio che manca smette di contare quando esce dalla finestra: al più 7 giorni di
+// backup e poi 4 settimane.
+func settePiuQuattro(registro []db.ArchivioRegistrato, presenti []archivioInCartella) error {
+	byte := map[string]int64{}
+	for _, r := range registro { // in ordine di id: vale l'ultima verifica
+		if r.Riuscita {
+			byte[path.Base(r.Archivio)] = r.Byte
+		}
+	}
+	var aa []archivioInCartella
+	for n, b := range byte {
+		if t, ok := istanteDelNome(reArchivio, n); ok {
+			aa = append(aa, archivioInCartella{voce: voceCartella{nome: n, byte: b}, t: t, verificato: true})
+		}
+	}
+	slices.SortFunc(aa, func(a, b archivioInCartella) int { return b.t.Compare(a.t) })
+	mancano := 0
+	for n := range daTenere(aa, fusoRotazione) {
+		if !slices.ContainsFunc(presenti, func(p archivioInCartella) bool {
+			return p.voce.nome == n && p.voce.normale && p.voce.byte == byte[n]
+		}) {
+			mancano++
+		}
+	}
+	if mancano > 0 {
+		return fmt.Errorf("dei backup da tenere (7 + 4) ne mancano %d", mancano)
+	}
+	return nil
 }
 
 func (p diPrima) id() []int64 {
@@ -354,46 +414,109 @@ func (p diPrima) haImpronta(sha string) bool {
 	return slices.ContainsFunc(p.buone, func(r db.ArchivioSoloRotazione) bool { return r.SHA256 == sha })
 }
 
-// togliDiPrima toglie dalla chiavetta gli archivi di prima di un ritorno scaduti, fra quelli (aa) che Ruota ha guardato.
-// Di ognuno rilegge tutti i byte dal file aperto nella cartella bloccata, che dev'essere quello dell'elenco prima e dopo
-// la lettura. Un dubbio o un errore è un avviso in e, e l'archivio resta.
-func (d *Destinazione) togliDiPrima(ctx context.Context, q *db.DB, registro []db.ArchivioRegistrato, aa []archivioInCartella,
-	adesso time.Time, e *EsitoRotazione) {
-	v, err := d.diPrima(ctx, q, registro, aa)
-	if err == nil {
-		v, err = scaduti(ctx, q.Lettura, v, adesso)
+// prossimo è l'archivio da rileggere adesso: quello provato meno di recente, poi il più vecchio.
+func prossimo(v []diPrima) diPrima {
+	provato := func(p diPrima) time.Time {
+		return slices.MaxFunc(p.buone, func(a, b db.ArchivioSoloRotazione) int { return a.ProvatoIl.Compare(b.ProvatoIl) }).ProvatoIl
 	}
-	if err != nil {
-		e.avvisa("archivi di prima di un ritorno non guardati: %v", err)
+	return slices.MinFunc(v, func(a, b diPrima) int {
+		if c := provato(a).Compare(provato(b)); c != 0 {
+			return c
+		}
+		return a.t.Compare(b.t)
+	})
+}
+
+// togli rilegge l'archivio p con impronta e, se è uno di quelli registrati, lo cancella con cancella. Un dubbio o un
+// errore è un avviso in e, e l'archivio resta. Prima di leggere si segna provato: uno che non si riesce mai a leggere
+// non ferma gli altri. Prima di cancellare si segna tolto: se la corrente manca in mezzo l'archivio resta per sempre, ma
+// una copia rimessa lì da qualcuno non si cancella mai. pronto guarda che il backup appena fatto e p siano ancora
+// quelli visti; si chiede prima del segno, per non consumare la riga, e di nuovo subito prima di cancellare.
+func (p diPrima) togli(ctx context.Context, q *db.DB, adesso time.Time, e *EsitoRotazione, impronta func() (string, error),
+	pronto func() error, ultimo func(nome string), cancella func() error) {
+	n := p.voce.nome
+	resta := func(err error) { e.avvisa("%s, di prima di un ritorno, resta: %v", n, err) }
+	if err := db.SegnaArchiviProvati(ctx, q, p.id(), adesso); err != nil {
+		resta(err)
 		return
 	}
-	for _, p := range v {
-		n := p.voce.nome
-		sha, err := d.improntaDi(ctx, p.voce)
-		if err != nil {
-			e.avvisa("%s, di prima di un ritorno, resta: %v", n, err)
-			continue
-		}
-		if !p.haImpronta(sha) {
-			e.avvisa("%s, di prima di un ritorno, resta: il contenuto non è quello registrato", n)
-			if err := db.SegnaArchiviDiversi(ctx, q, p.id(), adesso); err != nil {
-				e.avvisa("%s: %v", n, err)
-			}
-			continue
-		}
-		if primaDiTogliereArchivio != nil {
-			primaDiTogliereArchivio(n)
-		}
-		if w, err := guardaVoce(d.d, n); err != nil || w != p.voce {
-			e.avvisa("%s, di prima di un ritorno, resta: è cambiato mentre si controllava", n)
-			continue
-		}
-		if err := togliVoce(d.d, n); err != nil {
-			e.avvisa("%s, di prima di un ritorno, resta: %v", n, err)
-			continue
-		}
-		e.toltoDiPrima(n)
+	sha, err := impronta()
+	if err != nil {
+		resta(err)
+		return
 	}
+	if !p.haImpronta(sha) {
+		resta(errors.New("il contenuto non è quello registrato"))
+		if err := db.SegnaArchiviDiversi(ctx, q, p.id(), adesso); err != nil {
+			e.avvisa("%s: %v", n, err)
+		}
+		return
+	}
+	controlla := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return pronto()
+	}
+	if err := controlla(); err != nil {
+		resta(err)
+		return
+	}
+	if err := db.SegnaArchiviTolti(ctx, q, p.id(), adesso); err != nil {
+		resta(err)
+		return
+	}
+	if ultimo != nil {
+		ultimo(n)
+	}
+	if err := controlla(); err != nil {
+		resta(err)
+		return
+	}
+	if err := cancella(); err != nil {
+		resta(err)
+		return
+	}
+	e.toltoDiPrima(n)
+}
+
+// Gli errori di pronto.
+var (
+	errNuovoCambiato = errors.New("il backup appena fatto non c'è più o è cambiato")
+	errCambiato      = errors.New("è cambiato mentre si controllava")
+)
+
+// togliDiPrima toglie dalla chiavetta un archivio di prima di un ritorno scaduto, fra quelli (aa) che Ruota ha guardato:
+// uno per backup, perché rileggerli tutti ritarderebbe la copia remota di ore. nuovo è il nome del backup appena fatto.
+// Il file riletto è quello aperto nella cartella bloccata, e dev'essere quello dell'elenco prima e dopo la lettura.
+func (d *Destinazione) togliDiPrima(ctx context.Context, q *db.DB, registro []db.ArchivioRegistrato, aa []archivioInCartella,
+	nuovo string, adesso time.Time, e *EsitoRotazione) {
+	v, err := d.diPrima(ctx, q, registro, aa)
+	if err == nil {
+		// aa ha ancora gli archivi appena tolti da Ruota, ma fra i 7 + 4 non ce n'è nessuno: se quelli scelti dal registro
+		// ci sono tutti, daTenere li aveva scelti anche fra i presenti.
+		v, err = scaduti(ctx, q.Lettura, v, registro, aa, adesso)
+	}
+	if err != nil {
+		e.avvisa("archivi di prima di un ritorno non toccati: %v", err)
+		return
+	}
+	if len(v) == 0 {
+		return
+	}
+	// Ruota l'ha già trovato.
+	visto := aa[slices.IndexFunc(aa, func(a archivioInCartella) bool { return a.voce.nome == nuovo })].voce
+	p := prossimo(v)
+	p.togli(ctx, q, adesso, e, func() (string, error) { return d.improntaDi(ctx, p.voce) },
+		func() error {
+			if w, err := guardaVoce(d.d, nuovo); err != nil || w != visto {
+				return errNuovoCambiato
+			}
+			if w, err := guardaVoce(d.d, p.voce.nome); err != nil || w != p.voce {
+				return errCambiato
+			}
+			return nil
+		}, primaDiTogliereArchivio, func() error { return togliVoce(d.d, p.voce.nome) })
 }
 
 // diPrima sono gli archivi di prima di un ritorno fra quelli della chiavetta.
@@ -429,97 +552,123 @@ func (d *Destinazione) improntaDi(ctx context.Context, v voceCartella) (string, 
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// togliDiPrima è quella della chiavetta per la cartella remota, ma prova un archivio solo per notte: rileggerlo vuol
-// dire scaricarlo tutto (a flusso, niente su disco), in al più tempoImpronta. Si comincia da quello provato meno di
-// recente, segnato prima di cominciare: uno che non si riesce mai a leggere non ferma gli altri. visti sono le voci
-// dell'elenco, registro le righe «sftp» della cartella. SFTP non dà l'inode: il file si riconosce, come nella
-// rotazione di sempre, da tipo, byte e ora di modifica.
-func (s *sessione) togliDiPrima(ctx context.Context, q *db.DB, cartella string, registro []db.ArchivioRegistrato,
-	aa []archivioInCartella, visti map[string]os.FileInfo, adesso time.Time, e *EsitoRotazione) {
-	righe, err := db.ArchiviSoloRotazione(ctx, q.Lettura, db.DestinazioneSFTP)
-	var v []diPrima
-	if err == nil {
-		v, err = scaduti(ctx, q.Lettura, scegliDiPrima(aa, righe,
-			func(n string) bool {
-				return slices.ContainsFunc(registro, func(r db.ArchivioRegistrato) bool { return path.Base(r.Archivio) == n })
-			},
-			func(r db.ArchivioSoloRotazione, n string) bool {
-				return path.Base(r.Archivio) == n && db.StessaCartellaRemota(path.Dir(r.Archivio), cartella)
-			}), adesso)
+// TogliDiPrima toglie dal server un archivio di prima di un ritorno scaduto, dopo la copia remota riuscita di ris (il
+// file archivio) e la sua rotazione. Uno per turno di backup (ora è l'ora del backup), anche con «Esegui adesso», il
+// comando o un riavvio: rileggerlo vuol dire scaricarlo tutto (a flusso, niente su disco). Ha una connessione sua,
+// aperta solo se in tabella c'è qualcosa di scaduto, che il sorvegliante chiude dopo TempoImpronta: finisce così
+// qualunque operazione in corso, anche con un server che risponde piano. Si fa dopo aver scritto le righe della copia e
+// del backup, che in quelle ore non devono sembrare mancanti né perdersi con la corrente. Un dubbio o un errore è un
+// avviso, e l'archivio resta. SFTP non dà l'inode: il file si riconosce, come nella rotazione di sempre, da tipo, byte e
+// ora di modifica.
+func (r *Remoto) TogliDiPrima(ctx context.Context, q *db.DB, archivio string, ris Risultato, ora time.Duration,
+	adesso clock.Orologio) (e EsitoRotazione) {
+	nonToccati := func(err error) EsitoRotazione {
+		e.avvisa("archivi di prima di un ritorno sul server non toccati: %v", err)
+		return e
 	}
+	cartella, inizio := r.Config.Cartella, adesso.Adesso()
+	righe, err := db.ArchiviSoloRotazione(ctx, q.Lettura, db.DestinazioneSFTP)
 	if err != nil {
-		e.avvisa("archivi remoti di prima di un ritorno non guardati: %v", err)
-		return
+		return nonToccati(err)
+	}
+	daProvare := false
+	for _, x := range righe {
+		if !x.ProvatoIl.IsZero() && Turno(x.ProvatoIl, ora) == Turno(inizio, ora) {
+			return e
+		}
+		daProvare = daProvare || !x.Tolto && !x.Diverso && !inizio.Before(x.ScadeIl)
+	}
+	if !daProvare {
+		return e
+	}
+	registro, err := db.ArchiviRemotiNellaCartella(ctx, q.Lettura, cartella)
+	if err != nil {
+		return nonToccati(err)
+	}
+	firma, err := LeggiChiaveSFTP(r.Dati)
+	if err != nil {
+		return nonToccati(err)
+	}
+	ctx, annulla := context.WithTimeoutCause(ctx, durataODi(r.TempoImpronta, TempoMassimoImprontaRemota), errTempoMassimo)
+	defer annulla()
+	s, err := r.collega(ctx, firma)
+	if err != nil {
+		return nonToccati(senzaIndirizzo(err))
+	}
+	defer s.chiudi()
+	voci, err := s.sftp.ReadDir(cartella)
+	if err != nil {
+		return nonToccati(senzaIndirizzo(s.causa(err)))
+	}
+	var aa []archivioInCartella
+	visti := map[string]os.FileInfo{}
+	nuovo := path.Base(archivio)
+	for _, fi := range voci {
+		if t, ok := istanteDelNome(reArchivio, fi.Name()); ok && fi.Mode().IsRegular() {
+			visti[fi.Name()] = fi
+			aa = append(aa, archivioInCartella{voce: voceCartella{nome: fi.Name(), normale: true, byte: fi.Size()}, t: t})
+		}
+	}
+	if fi := visti[nuovo]; fi == nil || fi.Size() != ris.ByteCifrati {
+		return nonToccati(errNuovoCambiato)
+	}
+	v, err := scaduti(ctx, q.Lettura, scegliDiPrima(aa, righe,
+		func(n string) bool {
+			return slices.ContainsFunc(registro, func(r db.ArchivioRegistrato) bool { return path.Base(r.Archivio) == n })
+		},
+		func(r db.ArchivioSoloRotazione, n string) bool {
+			return path.Base(r.Archivio) == n && db.StessaCartellaRemota(path.Dir(r.Archivio), cartella)
+		}), registro, aa, inizio)
+	if err != nil {
+		return nonToccati(err)
 	}
 	if len(v) == 0 {
-		return
+		return e
 	}
-	provato := func(p diPrima) time.Time {
-		return slices.MaxFunc(p.buone, func(a, b db.ArchivioSoloRotazione) int { return a.ProvatoIl.Compare(b.ProvatoIl) }).ProvatoIl
+	uguale := func(n string, fi os.FileInfo) bool {
+		return fi.Mode().IsRegular() && fi.Size() == visti[n].Size() && fi.ModTime().Equal(visti[n].ModTime())
 	}
-	p := slices.MinFunc(v, func(a, b diPrima) int {
-		if c := provato(a).Compare(provato(b)); c != 0 {
-			return c
-		}
-		return a.t.Compare(b.t)
-	})
+	p := prossimo(v)
 	n := p.voce.nome
-	if err := db.SegnaArchiviProvati(ctx, q, p.id(), adesso); err != nil {
-		e.avvisa("%s sul server, di prima di un ritorno, resta: %v", n, err)
-		return
-	}
-	prima, sulServer := visti[n], path.Join(cartella, n)
-	uguale := func(fi os.FileInfo) bool {
-		return fi.Mode().IsRegular() && fi.Size() == prima.Size() && fi.ModTime().Equal(prima.ModTime())
-	}
-	sha, err := s.improntaDi(ctx, sulServer, prima.Size(), uguale)
-	if err != nil {
-		e.avvisa("%s sul server, di prima di un ritorno, resta: %v", n, senzaIndirizzo(s.causa(err)))
-		return
-	}
-	if !p.haImpronta(sha) {
-		e.avvisa("%s sul server, di prima di un ritorno, resta: il contenuto non è quello registrato", n)
-		if err := db.SegnaArchiviDiversi(ctx, q, p.id(), adesso); err != nil {
-			e.avvisa("%s: %v", n, err)
+	p.togli(ctx, q, inizio, &e, func() (string, error) {
+		sha, err := s.improntaDi(path.Join(cartella, n), visti[n].Size(), func(fi os.FileInfo) bool { return uguale(n, fi) })
+		if err != nil {
+			return "", senzaIndirizzo(s.causa(err))
 		}
-		return
-	}
-	if primaDiTogliereRemoto != nil {
-		primaDiTogliereRemoto(n)
-	}
-	if fi, err := s.sftp.Lstat(sulServer); err != nil || !uguale(fi) {
-		e.avvisa("%s sul server, di prima di un ritorno, resta: è cambiato mentre si controllava", n)
-		return
-	}
-	if err := s.sftp.Remove(sulServer); err != nil {
-		e.avvisa("%s sul server, di prima di un ritorno, resta: %v", n, senzaIndirizzo(s.causa(err)))
-		return
-	}
-	e.toltoDiPrima(n)
+		return sha, nil
+	}, func() error {
+		if fi, err := s.sftp.Lstat(archivio); err != nil || !uguale(nuovo, fi) {
+			return errNuovoCambiato
+		}
+		if fi, err := s.sftp.Lstat(path.Join(cartella, n)); err != nil || !uguale(n, fi) {
+			return errCambiato
+		}
+		return nil
+	}, primaDiTogliereRemoto, func() error {
+		if err := s.sftp.Remove(path.Join(cartella, n)); err != nil {
+			return senzaIndirizzo(s.causa(err))
+		}
+		return nil
+	})
+	return e
 }
 
-// errTempoImpronta: la rilettura di un archivio remoto è durata più di tempoImpronta.
-var errTempoImpronta = errors.New("rileggerlo dura più del tempo massimo")
-
 // improntaDi scarica il file p del server calcolando lo SHA-256, senza scrivere niente. Il file aperto dev'essere uguale
-// a quello dell'elenco, e i byte quelli attesi. Un server zitto lo ferma il sorvegliante.
-func (s *sessione) improntaDi(ctx context.Context, p string, byte int64, uguale func(os.FileInfo) bool) (string, error) {
-	ctx, annulla := context.WithTimeoutCause(ctx, s.tempoImpronta, errTempoImpronta)
-	defer annulla()
+// a quello dell'elenco, e i byte quelli attesi. Un server zitto, o troppo lento, lo ferma il sorvegliante.
+func (s *sessione) improntaDi(p string, byte int64, uguale func(os.FileInfo) bool) (string, error) {
 	f, err := s.sftp.Open(p)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = f.Close() }() // sola lettura
-	if fi, err := f.Stat(); err != nil || !uguale(fi) {
-		return "", errors.Join(errors.New("non è più il file dell'elenco"), err)
+	if fi, err := f.Stat(); err != nil {
+		return "", err
+	} else if !uguale(fi) {
+		return "", errors.New("non è più il file dell'elenco")
 	}
 	h := sha256.New()
-	n, err := f.WriteTo(&scrittoreConTetto{w: scrittoreConContesto{ctx: ctx, w: h}, resta: byte})
+	n, err := f.WriteTo(&scrittoreConTetto{w: h, resta: byte})
 	if err != nil {
-		if ctx.Err() != nil {
-			err = context.Cause(ctx)
-		}
 		return "", err
 	}
 	if n != byte {
@@ -528,15 +677,48 @@ func (s *sessione) improntaDi(ctx context.Context, p string, byte int64, uguale 
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// inizioDiPrima apre la frase sugli archivi di prima di un ritorno nel motivo di un backup fallito: Problemi la riconosce
-// nello storico e la porta nell'avviso.
-const inizioDiPrima = "Sulla chiavetta "
+// DiPrimaSulServer è Remoto.TogliDiPrima dopo un giro, se la sua copia remota e la rotazione sono riuscite: chi fa il
+// giro la chiama per ultima, con il lucchetto ancora preso, quando ha scritto le sue righe. Dice cosa ha fatto con Dire.
+func (g Giro) DiPrimaSulServer(ctx context.Context, eg EsitoGiro) (EsitoRotazione, error) {
+	if g.Remoto == nil || !eg.Remoto.Ruotata {
+		return EsitoRotazione{}, nil
+	}
+	ora, err := (&Notturno{d: g.DB}).Ora(ctx)
+	if err != nil {
+		return EsitoRotazione{}, err
+	}
+	e := g.Remoto.TogliDiPrima(ctx, g.DB, eg.Remoto.Archivio, eg.Risultato, ora, orologioODi(g.Registro))
+	for _, n := range e.DiPrima {
+		if err := g.dire("tolto %s dal server remoto (di prima di un ritorno alla versione precedente, scaduto)\n", n); err != nil {
+			return e, err
+		}
+	}
+	for _, a := range e.Avvisi {
+		if err := g.dire("server remoto: %s\n", a); err != nil {
+			return e, err
+		}
+	}
+	return e, nil
+}
+
+// codaDiPrima chiude la frase di testoDiPrima: che cosa fare (testo approvato il 29/12/2026; lo cambia la slice 230).
+const codaDiPrima = " Per avere posto prima serve una chiavetta più grande, preparata da chi ha installato GestRip. " +
+	"Conserva quella piena e non cancellare i file a mano."
+
+// reDiPrima è la frase di testoDiPrima in fondo al motivo di un backup fallito: Problemi la riconosce intera, così il
+// nome di un file dentro un altro errore non finisce mai nell'avviso.
+var reDiPrima = regexp.MustCompile(`\. (Sulla chiavetta (?:c'è 1 backup|ci sono [0-9]+ backup) di prima di un ritorno alla versione precedente ` +
+	`\((?:meno di 0,1|[0-9]+,[0-9]) GB\): si (?:toglie da solo|tolgono da soli) a partire dal ` +
+	`(?:[0-9]{2}/[0-9]{2}/[0-9]{4}, dopo un|prossimo) backup riuscito\.` + regexp.QuoteMeta(codaDiPrima) + `)$`)
 
 // conArchiviDiPrima aggiunge all'errore di un backup che non ci sta sulla chiavetta quanti archivi di prima di un ritorno
 // ci sono, quanto occupano e da quando si tolgono da soli. Non cancella niente e non dice al titolare di farlo. Se non
 // si riesce a contarli l'errore resta com'è.
 func (d *Destinazione) conArchiviDiPrima(ctx context.Context, q *db.DB, adesso time.Time, errPieno error) error {
-	if !errors.Is(errPieno, ErrSpazioDestinazione) && !errors.Is(errPieno, syscall.ENOSPC) {
+	// ENOSPC può venire anche dal disco dei dati (la copia del database): conta solo su un file della chiavetta.
+	var suFile *os.PathError
+	if !errors.Is(errPieno, ErrSpazioDestinazione) &&
+		(!errors.As(errPieno, &suFile) || !errors.Is(suFile, syscall.ENOSPC) || filepath.Dir(suFile.Path) != d.Cartella) {
 		return errPieno
 	}
 	registro, err := db.ArchiviNellaCartella(ctx, q.Lettura, d.Cartella)
@@ -577,21 +759,21 @@ func (d *Destinazione) conArchiviDiPrima(ctx context.Context, q *db.DB, adesso t
 }
 
 // testoDiPrima è la frase per il titolare. I GB sono quelli delle chiavette (10^9). «Dopo un backup riuscito» perché la
-// rotazione parte solo da lì: finché la chiavetta è piena non si toglie niente da solo, e il posto lo fa l'assistenza.
+// rotazione parte solo da lì: finché la chiavetta è piena non si toglie
+// niente da solo. «A partire»: se ne toglie uno per backup.
 func testoDiPrima(quanti int, byte int64, dal, adesso time.Time) string {
-	cosa := "ci sono " + strconv.Itoa(quanti) + " backup"
-	si, da := "si tolgono", "da soli"
+	cosa, si := "ci sono "+strconv.Itoa(quanti)+" backup", "si tolgono da soli"
 	if quanti == 1 {
-		cosa, si, da = "c'è 1 backup", "si toglie", "da solo"
+		cosa, si = "c'è 1 backup", "si toglie da solo"
 	}
 	gb := "meno di 0,1 GB"
 	if byte >= 1e8 {
 		gb = strings.Replace(strconv.FormatFloat(float64(byte)/1e9, 'f', 1, 64), ".", ",", 1) + " GB"
 	}
-	quando := "dal " + clock.Locale(dal).Format("02/01/2006") + ", dopo un backup riuscito"
+	quando := clock.Locale(dal).Format("02/01/2006") + ", dopo un"
 	if !adesso.Before(dal) {
-		quando = "dopo il prossimo backup riuscito"
+		quando = "prossimo"
 	}
-	return inizioDiPrima + cosa + " di prima di un ritorno alla versione precedente (" + gb + "): " + si + " " + da + " " + quando +
-		". Per avere posto prima chiama l'assistenza."
+	return "Sulla chiavetta " + cosa + " di prima di un ritorno alla versione precedente (" + gb + "): " + si +
+		" a partire dal " + quando + " backup riuscito." + codaDiPrima
 }

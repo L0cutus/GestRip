@@ -251,7 +251,7 @@ func (d *Destinazione) Ruota(ctx context.Context, q *db.DB, nuovo Risultato, ade
 		}
 		e.Tolti = append(e.Tolti, a.voce.nome)
 	}
-	d.togliDiPrima(ctx, q, righe, aa, adesso, &e)
+	d.togliDiPrima(ctx, q, righe, aa, filepath.Base(nuovo.File), adesso, &e)
 	if len(e.Tolti)+len(e.DiPrima) > 0 {
 		if err := d.d.Sync(); err != nil {
 			return e, fmt.Errorf("backup: rotazione, fsync della chiavetta: %w", err)

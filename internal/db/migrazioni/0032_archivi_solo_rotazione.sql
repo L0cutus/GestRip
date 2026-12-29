@@ -12,8 +12,10 @@
 --   - destinazione, archivio, sha256, byte, catturato_il: come in verifiche_backup;
 --   - ritorno: l'id dell'operazione, dal nome dei dati messi da parte; ritornato_il: quando;
 --   - scade_il: 90 giorni dopo, la stessa conservazione dei dati messi da parte. Prima l'archivio non si tocca;
---   - provato_il: l'ultima volta che la rotazione remota ne ha cominciato a rileggere l'impronta (ne prova uno per
---     notte, da quello provato meno di recente);
+--   - provato_il: l'ultima volta che la rotazione ne ha cominciato a rileggere l'impronta (ne prova uno per backup
+--     sulla chiavetta e uno per turno sul server, da quello provato meno di recente);
+--   - tolto_il: scritto subito prima di cancellare l'archivio. Da allora quel percorso non si tocca più: un file che
+--     ricompare lì l'ha messo qualcuno (o la corrente è mancata fra il segno e la cancellazione), e resta;
 --   - diverso_il: quando l'impronta ricalcolata non è risultata sha256. Quel file non è il nostro archivio: resta, e
 --     non si rilegge più.
 CREATE TABLE archivi_solo_rotazione (
@@ -27,6 +29,7 @@ CREATE TABLE archivi_solo_rotazione (
   ritornato_il TEXT    NOT NULL CHECK (ritornato_il GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]Z'),
   scade_il     TEXT    NOT NULL CHECK (scade_il > ritornato_il AND scade_il GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]Z'),
   provato_il   TEXT    CHECK (provato_il IS NULL OR provato_il GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]Z'),
+  tolto_il     TEXT    CHECK (tolto_il IS NULL OR tolto_il GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]Z'),
   diverso_il   TEXT    CHECK (diverso_il IS NULL OR diverso_il GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]T[0-2][0-9]:[0-5][0-9]:[0-6][0-9].[0-9][0-9][0-9][0-9][0-9][0-9]Z'),
   UNIQUE (destinazione, archivio, sha256, byte, ritorno)
 ) STRICT;

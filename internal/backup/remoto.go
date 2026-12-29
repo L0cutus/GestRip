@@ -437,6 +437,8 @@ type EsitoCopiaRemota struct {
 	Archivio     string
 	Registrato   bool
 	Rotazione    EsitoRotazione
+	// Ruotata: anche la rotazione remota è riuscita (DiPrimaSulServer, slice 271).
+	Ruotata bool
 }
 
 // sorvegliante chiude la connessione (e la lettura dell'archivio) quando il server resta zitto troppo, quando la
@@ -547,8 +549,6 @@ type sessione struct {
 	sftp  *sftp.Client
 	sorv  *sorvegliante
 	causa func(error) error
-	// tempoImpronta è il tempo massimo per rileggere un archivio di prima di un ritorno (slice 271).
-	tempoImpronta time.Duration
 }
 
 func (s *sessione) chiudi() {
@@ -663,8 +663,7 @@ func (r *Remoto) collega(ctx context.Context, firma ssh.Signer) (*sessione, erro
 		return fallito(causa(errRemoto(CodiceRemotoRete, fmt.Errorf("SFTP non parte sul server remoto: %w", senzaIndirizzo(err)))))
 	}
 	_ = conn.SetDeadline(time.Time{})
-	return &sessione{conn: conn, ssh: client, sftp: sc, sorv: sorv, causa: causa,
-		tempoImpronta: durataODi(r.TempoImpronta, TempoMassimoImprontaRemota)}, nil
+	return &sessione{conn: conn, ssh: client, sftp: sc, sorv: sorv, causa: causa}, nil
 }
 
 // Prova apre la sessione con la configurazione e la chiave dell'apparecchio e controlla la cartella: è quello che il
@@ -874,6 +873,7 @@ func (r *Remoto) Copia(ctx context.Context, d *db.DB, dest *Destinazione, ris Ri
 	if err != nil {
 		return e, s.causa(errRemoto(CodiceRemotoRotazione, err))
 	}
+	e.Ruotata = true
 	return e, nil
 }
 
@@ -1005,8 +1005,7 @@ func ordinate(voci []os.FileInfo) []os.FileInfo {
 // nomi esatti e i file normali; cancella solo archivi con una riga «sftp» del registro con gli stessi byte, nella
 // cartella o nella stessa vista dall'altra porta della Storage Box (db.StessaCartellaRemota, slice 133c); un nome
 // registrato nel futuro o più nuovo della copia ferma tutto; la copia appena fatta non si toglie mai; prima di ogni
-// Remove riguarda il nome (tipo, byte, ora di modifica). Alla fine, al più un archivio di prima di un ritorno
-// (sessione.togliDiPrima, slice 271).
+// Remove riguarda il nome (tipo, byte, ora di modifica).
 func (s *sessione) ruota(ctx context.Context, q *db.DB, cartella, nuovo string, ris Risultato, adesso time.Time) (EsitoRotazione, error) {
 	if path.Dir(nuovo) != cartella {
 		return EsitoRotazione{}, fmt.Errorf("%w: la copia non sta nella cartella remota", ErrRotazione)
@@ -1105,7 +1104,6 @@ func (s *sessione) ruota(ctx context.Context, q *db.DB, cartella, nuovo string, 
 		}
 		e.Tolti = append(e.Tolti, a.voce.nome)
 	}
-	s.togliDiPrima(ctx, q, cartella, righe, aa, visti, adesso, &e)
 	return e, nil
 }
 

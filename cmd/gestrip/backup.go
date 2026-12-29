@@ -240,8 +240,10 @@ func faiBackup(ctx context.Context, o opzioniBackup, out io.Writer) (err error) 
 		}
 		g.Remoto = rm
 	}
-	_, err = g.Esegui(ctx)
-	return err
+	eg, err := g.Esegui(ctx)
+	// Per ultima, come nel backup notturno: può scaricare un archivio intero (slice 271).
+	_, errPrima := g.DiPrimaSulServer(ctx, eg)
+	return errors.Join(err, errPrima)
 }
 
 // verificaBackup verifica per intero un archivio già scritto (backup.VerificaArchivio) con la chiave

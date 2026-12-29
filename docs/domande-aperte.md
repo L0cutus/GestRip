@@ -907,9 +907,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    remota. Nessun dato si perde, ma la chiavetta può riempirsi e allora il backup fallisce con l'allarme. È lo stesso limite del
    ripristino (slice 123, dubbio 1), ma il ritorno è più comune e finora non era in lista. **Deciso (D-265, D-268) e fatto con la
    slice 271 (29/12/2026; banco e CI da fare):** le righe mancanti si copiano dai database messi da parte in una tabella a parte che serve solo alla
-   rotazione, e gli archivi si tolgono 90 giorni dopo il ritorno se percorso, byte e impronta combaciano. **Resta da decidere:** la rotazione parte solo
-   dopo un backup riuscito, quindi con la chiavetta già piena nemmeno gli archivi scaduti si tolgono da soli e il posto lo fa l'assistenza (il pulsante
-   della voce 67). Il ripristino da un backup resta com'era: i suoi archivi senza riga non si toccano.
+   rotazione, e gli archivi si tolgono 90 giorni dopo il ritorno se percorso, byte e impronta combaciano. La rotazione parte solo
+   dopo un backup riuscito, e così resta (coordinatore, 29/12/2026): con la chiavetta già piena nemmeno gli archivi scaduti si tolgono da soli, e il messaggio
+   dice di mettere una chiavetta più grande (voce 67).
+   **In lista, difetto di prima della 271:** la rotazione ordinaria toglie un archivio che il registro conosce per percorso e byte, senza ricalcolarne
+   l'impronta. Se lo stesso percorso è stato riusato con gli stessi byte e un contenuto diverso, può togliere il file sbagliato. Il ripristino da un backup resta com'era: i suoi archivi senza riga non si toccano.
 67. **La chiavetta dei backup può riempirsi e il titolare lo sa solo a backup fallito (misura della 271, 29/12/2026). Da fare prima di dare il
    programma ad altri negozi, dove il tecnico non c'è; non urgente.** Un archivio pesa quanto i dati (3,6 GB con 3.400 foto da 1 MiB e 34 MB di
    database: la cifratura non comprime). Senza ritorni a una versione precedente sulla chiavetta ce ne sono al massimo 12 insieme, 43 GB. Un ritorno
@@ -928,6 +930,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - **avviso in anticipo** quando sulla chiavetta non ci stanno più due backup come l'ultimo: oggi suona solo l'allarme del backup già fallito;
    - **grandezza della chiavetta:** oggi il programma non la guarda. Va detta troppo piccola quando lo dicono i dati del negozio, non con un numero fisso;
    - **pulsante per il titolare** che libera il posto occupato dagli archivi di prima di un ritorno, senza chiamare il tecnico.
+
+   **Requisito per la slice 230** (montaggio fisso della chiavetta). Solo in lista: la 230 non parte adesso, le scelte sull'installazione sono sospese.
+   - Oggi una chiavetta nuova non si può mettere da soli: il montaggio nel punto di `backup_chiavetta` non lo fa ancora nessuno.
+   - Una chiavetta nuova in exFAT o ext4 si inserisce e si usa senza console e senza configurazione, ma non in silenzio: GestRip la mostra al titolare e
+     chiede se usarla per i backup. Una chiavetta qualunque infilata nel PC non diventa mai da sola quella dei backup.
+   - GestRip non formatta e non cancella niente di quello che c'è sopra. Se il formato non va bene lo dice in parole semplici.
+   - La 230 aggiorna il messaggio della chiavetta piena (`codaDiPrima` in `internal/backup/dopo_ritorno.go`) e il capitolo 11 del manuale.
 
 ## Note per lo standalone
 
