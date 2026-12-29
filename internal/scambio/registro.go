@@ -12,8 +12,8 @@ import (
 )
 
 // Il registro dell'ultima richiesta di scambio (slice 274, D-271): un file di root con id, fase e motivo. Lo scrive solo
-// l'aiutante, per una richiesta che il suo comando sta aspettando. Per lo stesso id la fase non cambia mai, e una richiesta già nel
-// registro non si esegue più:
+// l'aiutante, per una richiesta che il suo comando sta aspettando. Una richiesta già nel registro non si esegue più, e da
+// «cominciata» non si passa mai a «rifiutata» (il contrario sì, se il registro per un momento non si legge: il comando allora aspetta):
 //   - «cominciata», prima di toccare qualunque cosa per lei;
 //   - «rifiutata», se non si è toccato niente e nello stato non si può scrivere (non si legge, o ha un «dati-in-movimento» di
 //     un'altra operazione): il comando che la legge chiude subito, invece di aspettare fino alla scadenza.

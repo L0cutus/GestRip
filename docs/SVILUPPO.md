@@ -1951,7 +1951,7 @@ Via del coordinatore del 17/11, tutto approvato:
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
   niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono
   subito «fallita con ritorno pulito», se `current` è ancora sulla partenza e lo stato non ha mai parlato di quell'id; se no aspettano la scadenza. **Un id
-  che è già nel registro non si esegue più** e la sua fase non cambia. Un registro che non si legge si riscrive «cominciata» con l'id della richiesta,
+  che è già nel registro non si esegue più**, e da «cominciata» non si passa mai a «rifiutata». Un registro che non si legge si riscrive «cominciata» con l'id della richiesta,
   che non si esegue (se il suo comando aspetta; se no resta com'è): il comando aspetta la scadenza, la richiesta dopo passa. La ripresa della 269 non lo guarda e non lo scrive.
 - **D-265 e D-268 (slice 271, 29/12/2026, voce 66).** Gli archivi di backup fatti fra un aggiornamento e il suo ritorno perdono la riga in `verifiche_backup`
   e la rotazione non li toglieva mai. Il lavoro notturno, prima del suo primo giro, ne copia le righe da **tutti** i database messi da parte nella tabella

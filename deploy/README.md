@@ -375,18 +375,26 @@ provati. Vanno provati su una macchina di prova prima di usarli in negozio.**
 
 La procedura intera, da root, sul PC del negozio:
 
-1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 9 non si avvia niente. Fermare il timer non ferma un giro
-   notturno già partito: si ferma anche `gestrip-notte.service`, ma dopo `gestrip-scambio.service`, che non si ferma mai a metà: se
-   è attivo («activating») si aspetta che finisca da solo. Si va avanti solo se le quattro righe di `is-active` dicono «inactive» o «failed» e le tre di
-   `is-enabled` dicono «disabled».
+1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 9 non si avvia niente. L'ordine conta: prima si toglie quello
+   che può far partire un'operazione nuova, poi si aspetta che finisca quella eventualmente in corso, e solo alla fine si ferma
+   GestRip. Fermarlo prima farebbe credere all'aiutante che la versione che sta provando non risponda.
 
    ```
-   systemctl disable --now gestrip-notte.timer gestrip-scambio.path gestrip.service
-   systemctl is-active gestrip-scambio.service     # se dice «activating» si aspetta e si ripete
-   systemctl stop gestrip-notte.service
-   systemctl is-active gestrip.service gestrip-notte.service gestrip-notte.timer gestrip-scambio.service
-   systemctl is-enabled gestrip.service gestrip-notte.timer gestrip-scambio.path
+   systemctl disable --now gestrip-notte.timer gestrip-scambio.path
+   systemctl is-active gestrip-scambio.service gestrip-notte.service     # se uno dice «activating» o «active» si aspetta e si ripete
    ```
+
+   Quando nessuno dei due è più attivo:
+
+   ```
+   systemctl disable --now gestrip.service
+   systemctl is-active gestrip.service gestrip-notte.service gestrip-notte.timer gestrip-scambio.service gestrip-scambio.path
+   systemctl is-enabled gestrip.service gestrip-notte.timer gestrip-scambio.path
+   pgrep -u gestrip -a
+   ```
+
+   Si va avanti solo se le cinque righe di `is-active` dicono «inactive» o «failed», le tre di `is-enabled` dicono «disabled» e
+   `pgrep` non mostra nessun `gestrip` (per esempio un `gestrip aggiorna` lanciato a mano in un'altra finestra: si aspetta che finisca).
 
 2. **Il programma che ripristina è quello di `current`**, lo stesso che poi leggerà i dati. Prima si guarda qual è: dopo
    un'operazione ferma a metà può essere la versione nuova o quella di prima. Un backup di una versione più nuova si rifiuta, uno
@@ -429,16 +437,32 @@ La procedura intera, da root, sul PC del negozio:
 
 5. **La risoluzione, sulla cartella di prima.** Solo adesso, così la cartella risolta non è più quella che il servizio aprirebbe.
    `risolvi` rifiuta root e vuole il `-db` della cartella di prima. Stampa il nome dello storico
-   («conservato così com'era in …/giornale-storico-….json»): serve al punto 6. Se era già stata risolta prima, risponde che non c'è
-   niente da risolvere e il nome dello storico lo dice `giornale stato`.
+   («conservato così com'era in …/giornale-storico-….json»): serve al punto 6. Se risponde che non c'è niente da risolvere, l'operazione
+   è già stata risolta prima: i nomi si cercano come spiegato sotto.
 
    ```
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip-prima/gestrip.db
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale risolvi -db /var/lib/gestrip-prima/gestrip.db -conferma RISOLTO -nota "dati ripristinati da un backup"
    ```
 
-6. **La copia dei due file**, fatta come utente `gestrip`: solo file ordinari, mai sopra uno che c'è già, e al primo errore si
-   ferma. Al posto di `AAAAMMGG-hhmmss` va il nome dello storico del punto 5. Si va avanti solo se alla fine esce «COPIATI».
+   **Quali file copiare, e il controllo che siano quelli giusti.** L'operazione ferma è quella con l'`id` scritto in `ultimo_scambio` di
+   `stato.json`. Si guarda quell'id e si cercano i due file che servono, al posto di `ID` e di `giornale-storico-AAAAMMGG-hhmmss.json`:
+
+   ```
+   cat /var/lib/gestrip-scambio/stato.json
+   cd /var/lib/gestrip-prima
+   grep -l 'ID' giornale.json giornale-storico-*.json                                        # il giornale di quell'operazione
+   grep -l 'giornale-storico-AAAAMMGG-hhmmss.json' giornale.json giornale-storico-*.json     # la sua risoluzione, che lo nomina
+   cd /
+   ```
+
+   Il primo `grep` deve dare uno storico, il secondo il file che lo nomina: di solito è `giornale.json`. Se dopo la risoluzione è
+   cominciata un'altra operazione, la risoluzione è anche lei in uno storico: allora i file da copiare sono **tre**, i due storici e
+   `giornale.json`. Se uno dei due `grep` non trova niente, o trova più file, ci si ferma e si chiama chi segue lo sviluppo.
+
+6. **La copia dei file del punto 5**, fatta come utente `gestrip`: solo file ordinari, mai sopra uno che c'è già, e al primo errore si
+   ferma. Alla fine del comando vanno i nomi trovati al punto 5, gli storici
+   prima e `giornale.json` per ultimo. Si va avanti solo se alla fine esce «COPIATI».
 
    ```
    runuser -u gestrip -- bash -euc '
@@ -470,8 +494,8 @@ La procedura intera, da root, sul PC del negozio:
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip conferma-ripristino -db /var/lib/gestrip/gestrip.db
    ```
 
-8. **Il controllo prima di riaccendere.** Il database c'è e non è vuoto, i due file del punto 6 ci sono, e il giornale dice
-   «risolta a mano». Se manca qualcosa non si riaccende niente.
+8. **Il controllo prima di riaccendere.** Il database c'è e non è vuoto, i file copiati al punto 6 ci sono, e il giornale dice
+   «risolta a mano» (o l'esito dell'operazione dopo, se i file erano tre). Se manca qualcosa non si riaccende niente.
 
    ```
    runuser -u gestrip -- test -s /var/lib/gestrip/gestrip.db && echo "database c'è"

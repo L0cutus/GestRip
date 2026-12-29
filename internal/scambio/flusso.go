@@ -31,8 +31,8 @@ import (
 // scambia, avvia senza aspettare, attesa della nuova, massimo, esito; se la nuova non risponde, il ritorno
 // (ritorno). Ogni rifiuto prima della fermata non tocca il servizio.
 //
-// La cancellazione della richiesta è durevole prima di verifica, installazione, current, database e servizio (non
-// prima della pulizia e della potatura): se il suo fsync non riesce il giro finisce lì, con «fallito». Anche una
+// La cancellazione della richiesta è durevole prima di verifica, installazione, current, database e servizio (la
+// pulizia delle temporanee resta prima): se il suo fsync non riesce il giro finisce lì, con «fallito». Anche una
 // pulizia o una lettura di current non riuscite finiscono il giro con «fallito». Per un torna-indietro questi tre
 // «fallito» passano da rifiutaSubito (slice 254, D-251): portano il riferimento se si può controllare, e dopo
 // «rientrato» o «rientro-in-corso» non si scrivono.
@@ -326,8 +326,8 @@ func (a *ambiente) annullaLoScambio(ctx context.Context, g *giro, causa error) (
 // scritto PRIMA di avviare la vecchia (l'eccezione di serve per la vecchia lo accetta, D-220/D-222; gestrip aggiorna
 // non lo prende come esito e continua ad aspettare); avvio e lo stesso controllo della nuova sul binario vecchio;
 // «ritornato» solo dopo che la vecchia ha risposto. Se la vecchia non risponde si ferma e l'esito diventa «fallito».
-// Se un passo prima dell'avvio non riesce, current resta sulla nuova, il servizio fermo e l'esito «fallito» dice fin
-// dove si è arrivati (con current sulla nuova gestrip aggiorna scrive «fallita senza ritorno» e serve non riparte).
+// Se un passo prima dell'avvio non riesce il servizio resta fermo e l'esito «fallito» dice fin dove si è arrivati e dov'è
+// current: sulla nuova, oppure incerto (scambiaDopoIlDatabase); gestrip aggiorna scrive «fallita senza ritorno» e serve non riparte.
 // Ogni esito dopo lo spostamento dei dati porta il loro percorso (Scambio.DatiNuovi).
 //
 // I passi fino all'avvio non si interrompono con un segnale (pochi secondi; un SIGKILL resta scoperto, come nella
