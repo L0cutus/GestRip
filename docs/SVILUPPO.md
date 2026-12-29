@@ -7227,11 +7227,14 @@ voce OPS-22 in parte (la prova vera è della 217).
      (`pacchetto.VerificaConChiaviDelProgramma`: oggi le chiavi del programma sono vuote, quindi ogni pacchetto vero
      si rifiuta; i test usano la chiave finta); `aggiorna.Ammissibile` con `MassimoInstallato(scambio.Radice,
      scambio.FileStato)`; chiavetta dei backup non configurata, o configurata ma non utilizzabile
-     (`backup.ControllaChiavetta`: non montata, stesso dispositivo dei dati, non scrivibile); database assente; copia isolata (come il backup);
-     negozio aperto; una richiesta già presente;
+     (`backup.ControllaChiavetta`: non montata, stesso dispositivo dei dati, non scrivibile). Il database non si apre;
   2. lucchetto del giornale (tenuto **per tutto il giro, attesa compresa**), poi il **lucchetto dell'aggiornamento**
      `.lucchetto-aggiornamento` (`giornale.PrendiAggiornamento`, tenuto solo da aggiorna, lasciato per primo), poi
-     lucchetto dei backup: occupati → rifiuto, prima di `Inizia`;
+     lucchetto dei backup: occupati → rifiuto, prima di `Inizia`. Dalla 274 **il database si apre solo qui**, con i lucchetti presi,
+     il giornale non fermo, lo stato dell'aiutante letto e senza dati in movimento, `current` riletto e ancora uguale al programma:
+     prima l'aiutante di un altro comando poteva spostarlo in quel momento. Poi, ancora prima di `Inizia`, i rifiuti che lo leggono
+     (copia isolata, negozio aperto) e una richiesta già presente. Il database si chiude prima di lasciare i lucchetti. Lo stesso in
+     `torna-indietro` e in `gestrip notte`, che usa gli stessi due giri;
   3. `giornale.IniziaConId` (operazione «aggiornamento», da = versione del programma, a = versione del pacchetto,
      passi «backup a caldo verificato», «avvio e controllo», **id = l'id della richiesta**); passo 1: `backup.Giro`
      sulla chiavetta configurata con la verifica completa (senza copia remota); poi lucchetto dei backup e database

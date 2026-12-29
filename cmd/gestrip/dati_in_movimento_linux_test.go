@@ -344,6 +344,9 @@ func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 			}
 			if c.conCopia {
 				storico := giornale.Leggi(prima).Reg.Risolta.Storico
+				// Le due ricerche che il tecnico fa a mano con la procedura.
+				trovaNelGiornale(t, prima, `"id": "`+idFermato+`"`, storico)
+				trovaNelGiornale(t, prima, `"storico": "`+storico+`"`, giornale.NomeGiornale)
 				for _, n := range []string{giornale.NomeGiornale, storico} {
 					b, err := os.ReadFile(filepath.Join(prima, n))
 					must(t, err)
@@ -384,6 +387,24 @@ func TestAggiornamentoDopoUnRipristino(t *testing.T) {
 				t.Errorf("toccato qualcosa: %v", p.eventi)
 			}
 		})
+	}
+}
+
+// trovaNelGiornale: fra il giornale e gli storici di dati il testo sta solo nel file voluto.
+func trovaNelGiornale(t *testing.T, dati, testo, voluto string) {
+	t.Helper()
+	storici, err := filepath.Glob(filepath.Join(dati, "giornale-storico-*.json"))
+	must(t, err)
+	var in []string
+	for _, f := range append(storici, filepath.Join(dati, giornale.NomeGiornale)) {
+		b, err := os.ReadFile(f)
+		must(t, err)
+		if bytes.Contains(b, []byte(testo)) {
+			in = append(in, filepath.Base(f))
+		}
+	}
+	if !slices.Equal(in, []string{voluto}) {
+		t.Errorf("%s è in %v, voluto solo in %s", testo, in, voluto)
 	}
 }
 

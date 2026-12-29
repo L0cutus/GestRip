@@ -260,6 +260,9 @@ func idCasuale() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
+// apriDatabase è l'apertura del database di aggiorna e torna-indietro. Un aggancio per i test.
+var apriDatabase = db.Apri
+
 // backupDellAggiornamento è il giro dei backup di sempre (backup.Giro, lo stesso del comando gestrip backup e del
 // notturno) sulla chiavetta configurata, con la verifica completa. Senza copia remota: serve il backup locale
 // verificato prima dello scambio, la copia remota la fa il notturno. Riuscito con un errore dopo (la rotazione): il
@@ -375,15 +378,29 @@ func (a *ambienteAggiorna) controllaCartellaDati() error {
 	return nil
 }
 
+// controllaCorrente rifiuta se la versione corrente non è quella di questo programma. comando è quello da rilanciare.
+func (a *ambienteAggiorna) controllaCorrente(comando string) error {
+	corrente, err := aggiorna.Corrente(a.radice)
+	if err != nil {
+		return fmt.Errorf("non riesco a leggere la versione corrente in %s: %w. Non ho toccato niente", a.radice, err)
+	}
+	if corrente.String() != a.programma {
+		c := filepath.Join(a.radice, aggiorna.NomeCorrente)
+		return fmt.Errorf("questo programma è la versione %s, ma la versione corrente è %s: lancia il gestrip di %s "+
+			"(%s/bin/gestrip %s …). Non ho toccato niente", a.programma, corrente, c, c, comando)
+	}
+	return nil
+}
+
 // esegui è gestrip aggiorna. Ordine (D-220):
 //
 //  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio (i controlli
 //     dell'aiutante), current diversa dal binario lanciato, versione ritirata nei download (D-244), pacchetto (verifica
 //     completa con le chiavi del programma),
-//     ammissibilità con il massimo mai installato, chiavetta non configurata o non utilizzabile, database, copia
-//     isolata, orario (D-215), richiesta già presente;
-//  2. lucchetto del giornale (tenuto fino alla fine, attesa compresa), lucchetto dell'aggiornamento (solo aggiorna,
-//     lo sonda l'eccezione di serve), lucchetto dei backup: occupati → rifiuto;
+//     ammissibilità con il massimo mai installato, chiavetta non configurata o non utilizzabile. Il database non si apre;
+//  2. lucchetto del giornale (tenuto fino alla fine, attesa compresa), giornale non fermo, lucchetto dell'aggiornamento (solo
+//     aggiorna, lo sonda l'eccezione di serve), stato dell'aiutante, di nuovo massimo e current, lucchetto dei backup;
+//     poi si apre il database (slice 274): copia isolata, orario (D-215), richiesta già presente. Ancora rifiuti;
 //  3. giornale: Inizia con l'id della richiesta; passo 1, backup a caldo verificato; lucchetto dei backup e
 //     database lasciati;
 //  4. di nuovo l'orario: con il negozio aperto si chiude «fallita con ritorno pulito» senza richiesta (il backup
@@ -413,14 +430,8 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	}
 	// Il binario lanciato deve essere quello della versione corrente: la versione «da» del giornale e il confronto
 	// dopo un «fallito» la danno per tale.
-	corrente, err := aggiorna.Corrente(a.radice)
-	if err != nil {
-		return fmt.Errorf("non riesco a leggere la versione corrente in %s: %w. Non ho toccato niente", a.radice, err)
-	}
-	if corrente.String() != a.programma {
-		return fmt.Errorf("questo programma è la versione %s, ma la versione corrente è %s: lancia il gestrip di %s "+
-			"(%s/bin/gestrip aggiorna …). Non ho toccato niente", a.programma, corrente, filepath.Join(a.radice, aggiorna.NomeCorrente),
-			filepath.Join(a.radice, aggiorna.NomeCorrente))
+	if err := a.controllaCorrente("aggiorna"); err != nil {
+		return err
 	}
 	sorgente, err := filepath.Abs(cartella)
 	if err != nil {
@@ -469,30 +480,6 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err := a.controllaChiavetta(conf.ChiavettaBackup, filepath.Dir(a.db)); err != nil {
 		return chiavettaInutilizzabile(err)
 	}
-	if err := databaseEsistente(a.db); err != nil {
-		return err
-	}
-	d, err := db.Apri(a.db)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
-	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
-		return err
-	}
-	regola, err := regolaDellOrario(ctxPrima, d)
-	if err != nil {
-		return err
-	}
-	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
-		return fmt.Errorf("adesso non si aggiorna: %s. Non ho toccato niente", fuoriOrario(f))
-	}
-	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
-	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("c'è già una richiesta di scambio in %s (un altro aggiornamento la sta aspettando, o è rimasta): "+
-			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
-	}
-
 	dati := filepath.Dir(a.db)
 	lg, err := giornale.Prendi(dati)
 	if err != nil {
@@ -527,11 +514,40 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err := aggiorna.Ammissibile(a.programma, massimo, conf.Canale(), r.Manifest); err != nil {
 		return err
 	}
+	// E la versione corrente è ancora questa (slice 274): un altro giro può averla cambiata, e il giornale direbbe una partenza sbagliata.
+	if err := a.controllaCorrente("aggiorna"); err != nil {
+		return err
+	}
 	lb, err := backup.PrendiLucchetto(dati)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = lb.Rilascia() }() // già rilasciato dopo il backup; la seconda volta non fa niente
+	// Solo adesso si apre il database (slice 274): prima, l'aiutante di un altro comando poteva spostarlo in quel momento. Aprirlo ne
+	// crea uno vuoto se manca, e cambia quello che c'è. Si chiude prima di lasciare i lucchetti.
+	if err := databaseEsistente(a.db); err != nil {
+		return err
+	}
+	d, err := apriDatabase(a.db)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
+	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
+		return err
+	}
+	regola, err := regolaDellOrario(ctxPrima, d)
+	if err != nil {
+		return err
+	}
+	if f := aggiorna.FinestraDiScambio(a.orologio.Adesso(), regola, aggiorna.MargineApertura); !f.Si {
+		return fmt.Errorf("adesso non si aggiorna: %s. Non ho toccato niente", fuoriOrario(f))
+	}
+	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
+	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("c'è già una richiesta di scambio in %s (un altro aggiornamento la sta aspettando, o è rimasta): "+
+			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
+	}
 	id, err := a.nuovoId()
 	if err != nil {
 		return fmt.Errorf("id della richiesta: %w", err)
@@ -552,10 +568,10 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del backup", err)
 	}
 	errB := a.backup(ctxPrima, lb, d, conf.ChiavettaBackup, out)
-	errB = errors.Join(errB, lb.Rilascia())
-	if errC := d.Chiudi(); errC != nil && errB == nil {
+	if errC := d.Chiudi(); errC != nil && errB == nil { // prima dei lucchetti
 		errB = fmt.Errorf("chiusura del database dopo il backup: %w", errC)
 	}
+	errB = errors.Join(errB, lb.Rilascia())
 	if errB != nil {
 		// Un backup fermato dal tetto di gestrip notte dice il tetto, non «context deadline exceeded».
 		if e := interrottoPrima(ctxPrima); errors.Is(e, errTettoPrimaDellaRichiesta) {

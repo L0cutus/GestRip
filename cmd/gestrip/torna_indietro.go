@@ -25,7 +25,6 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/backup"
-	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
@@ -70,9 +69,10 @@ type aggiornamentoFatto struct {
 //
 //  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio e cartella dei dati,
 //     current diversa dal binario lanciato, l'aggiornamento da disfare (aggiornamentoDaDisfare), chiavetta dei
-//     backup, database, copia isolata, orario (D-215), richiesta già presente;
+//     backup. Il database non si apre;
 //  2. lucchetti del giornale, dell'aggiornamento e dei backup (occupati → rifiuto), poi di nuovo l'aggiornamento da
-//     disfare sotto lucchetto;
+//     disfare e current sotto lucchetto; solo allora si apre il database (slice 274): copia isolata, orario (D-215),
+//     richiesta già presente. Ancora rifiuti;
 //  3. giornale «torna-indietro» (da = questo programma, a = la versione di prima, id = quello della richiesta); passo
 //     1, backup a caldo verificato;
 //  4. di nuovo l'orario;
@@ -106,14 +106,8 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if err := a.controllaCartellaDati(); err != nil {
 		return err
 	}
-	corrente, err := aggiorna.Corrente(a.radice)
-	if err != nil {
-		return fmt.Errorf("non riesco a leggere la versione corrente in %s: %w. Non ho toccato niente", a.radice, err)
-	}
-	if corrente.String() != a.programma {
-		return fmt.Errorf("questo programma è la versione %s, ma la versione corrente è %s: lancia il gestrip di %s "+
-			"(%s/bin/gestrip torna-indietro …). Non ho toccato niente", a.programma, corrente,
-			filepath.Join(a.radice, aggiorna.NomeCorrente), filepath.Join(a.radice, aggiorna.NomeCorrente))
+	if err := a.controllaCorrente("torna-indietro"); err != nil {
+		return err
 	}
 	rif, err := a.aggiornamentoDaDisfare()
 	if err != nil {
@@ -136,30 +130,6 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if err := a.controllaChiavetta(conf.ChiavettaBackup, dati); err != nil {
 		return chiavettaInutilizzabile(err)
 	}
-	if err := databaseEsistente(a.db); err != nil {
-		return err
-	}
-	d, err := db.Apri(a.db)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
-	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
-		return err
-	}
-	regola, err := regolaDellOrario(ctxPrima, d)
-	if err != nil {
-		return err
-	}
-	if f := a.finestraDelRitorno(regola); !f.Si {
-		return fmt.Errorf("adesso non si torna indietro: %s. Non ho toccato niente", fuoriOrarioTorna(f))
-	}
-	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
-	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("c'è già una richiesta di scambio in %s (un'altra operazione la sta aspettando, o è rimasta): "+
-			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
-	}
-
 	lg, err := giornale.Prendi(dati)
 	if err != nil {
 		return err
@@ -183,6 +153,33 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	} else if ora.id != rif.id {
 		return giornaleCambiato()
+	}
+	if err := a.controllaCorrente("torna-indietro"); err != nil {
+		return err
+	}
+	// Solo adesso si apre il database, come in esegui (slice 274).
+	if err := databaseEsistente(a.db); err != nil {
+		return err
+	}
+	d, err := apriDatabase(a.db)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, d.Chiudi()) }() // idempotente: si chiude anche prima della richiesta
+	if err := rifiutaCopiaIsolata(ctxPrima, d); err != nil {
+		return err
+	}
+	regola, err := regolaDellOrario(ctxPrima, d)
+	if err != nil {
+		return err
+	}
+	if f := a.finestraDelRitorno(regola); !f.Si {
+		return fmt.Errorf("adesso non si torna indietro: %s. Non ho toccato niente", fuoriOrarioTorna(f))
+	}
+	fileRichiesta := filepath.Join(a.cartellaRichiesta, scambio.NomeRichiesta)
+	if _, err := os.Lstat(fileRichiesta); !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("c'è già una richiesta di scambio in %s (un'altra operazione la sta aspettando, o è rimasta): "+
+			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
 	}
 	// Per gestrip notte: il ritorno è ancora quello prenotato e la versione di prima dichiara il marcatore.
 	if a.controlloDelRitorno != nil {
@@ -209,10 +206,10 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return a.chiudi(op, giornale.EsitoFallitaConRitorno, "giornale non scritto al passo del backup", err)
 	}
 	errB := a.backup(ctxPrima, lb, d, conf.ChiavettaBackup, out)
-	errB = errors.Join(errB, lb.Rilascia())
-	if errC := d.Chiudi(); errC != nil && errB == nil {
+	if errC := d.Chiudi(); errC != nil && errB == nil { // prima dei lucchetti
 		errB = fmt.Errorf("chiusura del database dopo il backup: %w", errC)
 	}
+	errB = errors.Join(errB, lb.Rilascia())
 	if errB != nil {
 		// Un backup fermato dal tetto di gestrip notte dice il tetto, non «context deadline exceeded».
 		if e := interrottoPrima(ctxPrima); errors.Is(e, errTettoPrimaDellaRichiesta) {
