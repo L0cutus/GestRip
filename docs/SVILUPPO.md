@@ -1945,8 +1945,12 @@ Via del coordinatore del 17/11, tutto approvato:
   un'operazione senza esito `serve` parte solo se è la versione di `current`.
 - **D-269 (slice 272 per la parte A, 29/12/2026, voce 55).** Con il database già rimesso (ritorno, torna-indietro, rientro) nessuna versione si avvia se il cambio
   di `current` non è durevole: un secondo fsync, poi «fallito» che comincia con `InizioCurrentIncerto`. Non si annulla, perché il database dell'altra versione è già da
-  parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. Le parti B (finire un ritorno con il database già rimesso) e C
+  parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. Le parti B2 (finire un ritorno con il database già rimesso) e C
   (finire la prova della versione nuova) sono da fare.
+- **D-269 parte B1 e D-271 (slice 274, 29/12/2026, voce 70).** Prima di spostare un database l'aiutante scrive, durevole, «dati-in-movimento» e ferma di nuovo il servizio
+  (`annunciaLoSpostamento`, una sola per ritorno, torna-indietro e rientro). Finché c'è non parte nessuna versione; gli esiti che ne autorizzano una si scrivono solo con `current`
+  durevole. Rimasto lì, aggiornamento, torna-indietro e import si rifiutano (`scambio.DatiInMovimento`) finché il giornale o il suo storico non dicono «risolta a mano» per quello
+  stesso id. Ogni comando che apre il database della macchina deve prendere prima i lucchetti e guardare il giornale (mancano quelli delle voci 75 e 76).
 - **Registro dell'ultima richiesta (slice 274, D-271).** `/var/lib/gestrip-scambio/ultima-richiesta.json`, di root: `id`, `fase` e `motivo` (`internal/scambio/registro.go`).
   «cominciata» si scrive, durevole, prima di toccare qualunque cosa per quella richiesta, potatura compresa. «rifiutata» solo quando l'aiutante non ha toccato
   niente e non può scriverlo nello stato (stato illeggibile, o `dati-in-movimento` di un'altra operazione): `aggiorna` e `torna-indietro` chiudono

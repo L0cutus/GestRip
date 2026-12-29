@@ -955,7 +955,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    quello che la rotazione avrebbe tolto comunque, per esempio il backup della notte sostituito da uno nuovo dello stesso giorno. La 271 allunga la finestra
    del tempo di una rilettura sulla chiavetta, solo quando c'è un archivio scaduto. Rimedio: rileggere la configurazione prima del caricamento e prima della
    rotazione remota, come fa già `TogliDiPrima`.
-70. **Un avvio esterno di GestRip nei secondi di un ritorno può far partire la versione sbagliata (revisione della 272, 29/12/2026). Difetto di
+70. **CORRETTA con la 274 (`docs/slices/274-dati-in-movimento.md`; quello che resta è nelle voci 72 e 74).** **Un avvio esterno di GestRip nei secondi di un ritorno può far partire la versione sbagliata (revisione della 272, 29/12/2026). Difetto di
    prima della 272, da correggere come primo passo della parte B della D-269: prima di qualunque ripresa automatica e prima del negozio.** Fra il database di prima rimesso e l'esito «ritorno-in-corso» la versione nuova trova il giornale
    «in corso» e nessun esito, e per lei è un permesso: un `systemctl start` dato da root in quei secondi la fa partire sul database di prima, che può migrare. Nel
    rientro «rientro-in-corso» autorizza l'attuale prima che il cambio di versione sia confermato; lì dalla 272 l'aiutante, se si ferma, ferma di nuovo il servizio. Serve uno
@@ -968,6 +968,43 @@ dove cadono meglio (coordinatore, 07/11/2026).
    poi l'aiutante trova il binario sbagliato, la ferma e scrive «fallito». Nel torna-indietro non succede: senza esito nessuna delle due versioni ha il permesso.
    **Non possono:** `Restart=` (uno `stop` lo annulla), il timer e `gestrip notte` (non avviano il servizio), `gestrip-scambio.path` (avvia solo l'aiutante), le dipendenze fra unità
    (non ce ne sono), `posa.sh` (suggerisce il comando), un riavvio del PC (il giornale diventa «interrotta» e nessuna versione parte).
+71. **La console e la pagina dicono «già ripartito» prima che GestRip sia ripartito (revisione della 274, 29/12/2026).
+   Difetto di prima, da correggere con la B2, che tocca gli stessi testi.** L'aiutante scrive «fallito-prima» e solo dopo
+   chiede l'avvio del servizio. `gestrip aggiorna` e `torna-indietro` possono leggere l'esito in mezzo e dire «L'aiutante
+   l'ha già riavviato»; la pagina degli aggiornamenti dice «GestRip è ripartito com'era». Se l'aiutante muore fra le due
+   cose, o l'avvio non riesce, non è vero.
+72. **Un avvio esterno durante il cambio verso la versione nuova può farla partire prima del tempo (revisione della 274,
+   29/12/2026). Difetto di prima, da chiudere prima del negozio, nella slice «avvii e comandi da fuori durante lo spostamento» (72, 74, 75 e 76).**
+   Nello scambio iniziale, fra la rinomina di `current` e il suo fsync, la nuova può passare il giornale se qualcuno avvia
+   il servizio in quell'istante, e può migrare il database. Se poi l'fsync fallisce, l'aiutante rimette `current` sulla
+   vecchia dando per scontato che la nuova non sia mai partita. I tre giri di ritorno li copre la 274; questo no.
+73. **Con `stato.json` dell'aiutante rotto per sempre gli aggiornamenti restano rifiutati e non c'è un'uscita (slice 274, 29/12/2026). Da
+   chiudere prima del negozio.** Dalla 274 uno stato che non si legge ferma aggiornamento e torna-indietro (D-271): GestRip funziona, ma non si
+   aggiorna più. Il messaggio dice quale file è, che serve il tecnico e di non cancellarlo. Spostarlo da parte oggi farebbe perdere:
+   «dati-in-movimento» (resta solo il giornale, che in una cartella ripristinata può mancare); il confronto con l'ultimo id, quindi una richiesta
+   ricomparsa si eseguirebbe; il segno «versione corrente incerta» che guarda la ripresa; la protezione dei dati messi da parte, dal primo stato
+   nuovo in poi (restano i 90 giorni e l'avviso); il torna-indietro, che si rifiuta. Il massimo installato si ricava da `releases/`, salvo versioni
+   tolte a mano. Serve un'uscita che non perda questi controlli.
+   **Insieme, prima del negozio:** provare almeno una volta su una macchina di prova i comandi di sistema della procedura dopo un ripristino
+   (`deploy/README.md`, «Dati in movimento e ripristino da un backup»): **non provati**; la prova automatica fa lo stesso giro solo con i comandi di GestRip.
+74. **Un avvio esterno in ritardo può superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026). Difetto di prima,
+   da chiudere prima del negozio, nella slice «avvii e comandi da fuori durante lo spostamento» (72, 74, 75 e 76).** Nel ritorno automatico la versione nuova, avviata da fuori
+   dopo la seconda fermata, può restare sospesa prima di leggere il giornale. Se intanto un segnale interrompe il controllo della versione di prima,
+   l'aiutante scrive «fallito» e lascia il servizio avviato; il comando trova `current` sulla partenza e chiude «fallita con ritorno». Quando la nuova
+   riprende trova il giornale chiuso: `versioneFuoriPosto` confronta la versione con `current` solo con un'operazione senza esito, quindi può aprire e
+   migrare il database di prima. Molto raro: servono un avvio da fuori, un processo in ritardo e un segnale. Letto nel codice, non riprodotto.
+   Rimedio proposto: sul database della macchina confrontare sempre il programma con `current`, anche a giornale chiuso, e nel ramo interrotto
+   non lasciare avviato un processo di cui non si è controllata la versione.
+75. **`conferma-ripristino` può aprire il database mentre l'aiutante lo sposta (elenco della 274, 29/12/2026). Difetto di prima, da chiudere
+   prima del negozio, nella slice della 72.** Prende solo il lucchetto
+   delle operazioni e non guarda il giornale (`conferma_ripristino.go`). Con il comando di un aggiornamento ucciso e l'aiutante ancora al lavoro il
+   lucchetto è libero: può aprire il database che si sta spostando, o crearne uno vuoto al suo posto. Gli altri comandi della console guardano anche
+   giornale e richiesta (`guardiaConsole`). La copia per il ritorno (`copia_ritorno.go`, comando interno) lanciata a mano non la ferma niente.
+   Letto nel codice, non riprodotto.
+76. **`giornale risolvi` non controlla se l'aiutante sta ancora lavorando (elenco della 274, 29/12/2026). Difetto di prima, da chiudere
+   prima del negozio, nella slice della 72.** Se il comando è stato ucciso
+   e il tecnico risolve a mano proprio mentre l'aiutante sposta i dati, il giornale non ferma più: passano i comandi della console e, dalla 274, anche
+   `aggiorna`, che riconosce l'operazione come risolta. Letto nel codice, non riprodotto.
 
 ## Note per lo standalone
 
