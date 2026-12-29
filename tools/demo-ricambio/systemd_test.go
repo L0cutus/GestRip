@@ -191,7 +191,13 @@ func TestDemoConSystemdVero(t *testing.T) {
 	}
 
 	// 4. A mano, subito: negozio nuovo, e l'accesso di prima non vale più.
+	// Con il timer fermo si rifiuta: la demo resterebbe accesa senza azzerarsi più.
+	if out, err := provaDaRoot(radice+"/demo-ricambio", "subito"); err == nil || !strings.Contains(out, "non è attivo") {
+		t.Errorf("subito con il timer fermo: %v %s", err, out)
+	}
+	daRoot(t, "systemctl", "start", timer)
 	daRoot(t, radice+"/demo-ricambio", "subito")
+	daRoot(t, "systemctl", "stop", timer)
 	risponde("ricambio a mano")
 	cambiato("ricambio a mano")
 	if v.dentroLaLista(t, base) {

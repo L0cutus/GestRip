@@ -141,6 +141,11 @@ func apriBanco(dir string) *banco {
 					return "inactive\n", errors.New("exit status 3")
 				}
 				return "active\n", nil
+			case "is-active " + timer:
+				if leggi("timer-fermo") != "" {
+					return "inactive\n", errors.New("exit status 3")
+				}
+				return "active\n", nil
 			case "stop " + servizio:
 				return "", os.RemoveAll(attiva)
 			case "start " + servizio:
@@ -511,6 +516,21 @@ func TestSubitoRiprende(t *testing.T) {
 	b.metti(t, "libero-dopo", strconv.Itoa(200*mega))
 	if err := b.r.subito(context.Background()); err == nil || b.numero(t) != "1" || !b.attiva() || b.voci(t) != inUso {
 		t.Errorf("%v: negozio %s, voci %q, attiva %v\n%s", err, b.numero(t), b.voci(t), b.attiva(), b.log)
+	}
+}
+
+// Con il timer fermo «subito» non tocca niente, demo spenta o accesa che sia, e dice come riaccendere.
+func TestSubitoVuoleIlTimer(t *testing.T) {
+	for _, accesa := range []bool{true, false} {
+		b := nuovoBanco(t)
+		if !accesa {
+			must(t, os.RemoveAll(filepath.Join(b.dir, "attiva")))
+		}
+		b.metti(t, "timer-fermo", "si")
+		err := b.r.subito(context.Background())
+		if err == nil || !strings.Contains(err.Error(), "enable --now "+timer+" "+servizio) || b.attiva() != accesa || b.numero(t) != "1" || b.voci(t) != inUso {
+			t.Errorf("accesa %v: %v, negozio %s, attiva %v", accesa, err, b.numero(t), b.attiva())
+		}
 	}
 }
 

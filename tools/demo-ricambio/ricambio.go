@@ -154,8 +154,13 @@ func (r ricambio) riprendi(ctx context.Context, altro bool) error {
 	return r.fai(ctx, "riuscito")
 }
 
-// subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde.
+// subito azzera adesso. Un ricambio rimasto a metà si finisce prima, per tornare a un negozio che risponde. Con il timer fermo la
+// demo è spenta: accenderla da qui la lascerebbe aperta senza più azzeramenti.
 func (r ricambio) subito(ctx context.Context) error {
+	if x, err := r.systemctl(ctx, "is-active", timer); strings.TrimSpace(x) != "active" {
+		return fmt.Errorf("%s non è attivo (%w): la demo resterebbe accesa senza azzerarsi più. Prima: systemctl enable --now %s %s",
+			timer, err, timer, servizio)
+	}
 	s, err := r.leggiStato(ctx)
 	if err != nil {
 		return err

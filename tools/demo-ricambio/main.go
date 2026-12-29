@@ -32,6 +32,7 @@ import (
 const (
 	utente         = "gestrip-demo"
 	servizio       = "gestrip-demo.service"
+	timer          = "gestrip-demo-ricambio.timer"
 	radice         = "/opt/gestrip-demo/bin"
 	cartellaDati   = "/var/lib/gestrip-demo"
 	configurazione = "/etc/gestrip-demo/apparecchio.conf"

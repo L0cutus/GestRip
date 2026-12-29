@@ -30,8 +30,8 @@ Le facce ascoltano solo su loopback: chi le espone in rete, con il TLS, non è i
 
 ## Uso
 
-- **Azzerare adesso:** `sudo /opt/gestrip-demo/bin/demo-ricambio subito`, solo con la demo accesa. Se è spenta non usarlo, nemmeno
-  dopo aver cambiato durata o password: accenderebbe la demo senza il timer, quindi senza più azzeramenti. Prima **Riaccendere**, qui sotto.
+- **Azzerare adesso:** `sudo /opt/gestrip-demo/bin/demo-ricambio subito`. Solo con la demo accesa: se il suo timer è fermo si rifiuta,
+  perché la demo resterebbe aperta senza più azzeramenti. Allora prima **Riaccendere**, qui sotto.
 - **Cambiare la durata:** `demo_ricambio` in `/etc/gestrip-demo/apparecchio.conf` (ore intere, da `1h` a `24h`), poi `subito`. È
   l'unico posto: da lì la leggono il ricambio, la fascia e la `/privacy`.
 - **Cambiare la password:** riscrivere il file, poi `subito`.
