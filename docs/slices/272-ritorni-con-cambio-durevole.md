@@ -1,0 +1,32 @@
+# 272 — Dopo un ritorno nessuna versione parte se il disco non conferma il cambio
+
+- **Via:** coordinatore, 29/12/2026. **Decisione:** D-269 (parte A di tre). **Voce:** 55. **Rischio:** alto (aiutante, database dei clienti).
+- **Modello:** Opus. Revisione: Codex, da fare.
+
+## Cosa cambia
+- Prima: nel ritorno automatico, nel torna-indietro e nel rientro il servizio partiva anche se il cambio di `current` non era sicuro sul disco. Dopo un blackout `current` poteva
+  tornare all'altra versione, con il database già scritto da questa.
+- **Ora i tre giri usano la stessa funzione** (`scambiaDopoIlDatabase`):
+  - cambio sicuro: si va avanti;
+  - fsync caduto: se ne prova un secondo. Riesce: si va avanti, ma l'esito e il registro dicono che il disco ha sbagliato una scrittura e va controllato. Cade: **non parte niente**;
+  - cambio non fatto: fermo, come prima;
+  - qualunque altro dubbio (errore sconosciuto con `current` già cambiato, `current` illeggibile): fermo. Prima si andava avanti.
+- Quando ci si ferma per un dubbio l'esito comincia con «versione corrente incerta»: `gestrip aggiorna` scrive «fallita senza ritorno» anche se in quel momento `current` è sulla versione di
+  prima. Torna-indietro e rientro ci arrivavano già, perché i dati messi da parte sono nell'esito.
+- `gestrip torna-indietro` riuscito con quella nota la scrive nel giornale e la mostra. Per l'aggiornamento il giornale porta già tutto il messaggio dell'aiutante.
+- Il database non cambia mai per questa regola: è già quello della versione che doveva partire, e l'altro è già da parte.
+
+## Limiti
+- Con un disco che sbaglia due fsync GestRip resta fermo, dove prima partiva. Il titolare vede il fermo di sempre; il motivo è in `gestrip giornale stato`.
+- Il secondo fsync può dire di sì senza che sia vero: per questo la nota resta anche quando si riparte.
+- Se si blocca il disco **e** manca la corrente fra l'esito e la fine del giornale, il giornale lo chiude `serve` senza la nota: resta in `stato.json` e nel registro.
+- Nel ritorno automatico lavora l'aiutante della versione di prima: la regola vale dal primo aggiornamento fatto **da** questa versione.
+- I blackout durante l'attesa o a metà ritorno restano fermi: parti B e C.
+
+## Prove
+- 9 guasti del cambio per ognuno dei tre giri, con un disco finto che ricorda l'ultimo `current` durevole: nessuna versione parte se quello è un altro.
+- `gestrip torna-indietro`: nota nel giornale e sullo schermo; «fallita senza ritorno» dovunque punti `current`.
+- Prove vecchie cambiate: tre davano un errore senza nome a cambio già fatto e si aspettavano che si andasse avanti. Ora usano l'errore vero di quel caso
+  (`ErrCollegamentoVecchio`); l'errore senza nome ha la sua riga fra i guasti, e ferma.
+- Mutazioni: 19 su 19 uccise.
+- Banco: non serve, `serve` e le pagine non cambiano.

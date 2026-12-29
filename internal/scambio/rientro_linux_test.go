@@ -542,7 +542,7 @@ func TestRientroScambiaRotto(t *testing.T) {
 				return err
 			}
 			if p.dopoRientroInCorso {
-				return errFinto
+				return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 			}
 			return nil
 		}
@@ -927,7 +927,7 @@ func TestRientroMessaggi(t *testing.T) {
 				return err
 			}
 			if p.dopoRientroInCorso {
-				return errFinto
+				return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 			}
 			return nil
 		}

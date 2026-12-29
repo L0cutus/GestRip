@@ -326,12 +326,12 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return g.fallito(errors.Join(causa, err), motivo+"; ritorno non riuscito, database della nuova lasciato com'era, "+
 			"servizio fermo, current sulla nuova")
 	}
-	if err := a.scambia(a.radice, g.da); err != nil {
-		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != g.da {
-			return g.fallito(errors.Join(causa, err), motivo+"; database di prima rimesso al suo posto ma current non è "+
-				"tornato alla versione "+g.da+": servizio fermo"+dati)
-		}
+	c := a.scambiaDopoIlDatabase(g.da)
+	if c.err != nil {
+		return g.fallito(errors.Join(causa, c.err), c.inizio+motivo+"; database di prima rimesso al suo posto ma "+c.guasto+
+			": servizio fermo"+dati)
 	}
+	dati += c.nota
 	if err := g.registra(aggiorna.EsitoRitornoInCorso, motivo+": database di prima rimesso e current sulla versione "+g.da+
 		", che si avvia e si controlla adesso"+dati); err != nil {
 		// Senza l'esito la vecchia non passerebbe il giornale: non la si avvia, gestrip aggiorna non vede esito.
@@ -358,6 +358,46 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return aggiorna.EsitoRitornoInCorso, errors.Join(causa, err)
 	}
 	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
+}
+
+// cambioDopoIlDatabase è com'è andato scambiaDopoIlDatabase. Con err la versione non si avvia, e il messaggio dell'esito è
+// inizio (InizioCurrentIncerto, oppure "" se current è di sicuro rimasto dov'era), poi il resto con guasto dentro. Senza err
+// c'è solo nota, da aggiungere a ogni esito dopo.
+type cambioDopoIlDatabase struct {
+	nota, inizio, guasto string
+	err                  error
+}
+
+// scambiaDopoIlDatabase porta current alla versione v quando il suo database è già al suo posto: ritorno, torna-indietro e
+// rientro (slice 272, D-269). La versione si può avviare solo se il cambio è durevole: se scrivesse nel database e poi
+// mancasse la corrente, current potrebbe tornare all'altra versione con quei dati. Se cade solo l'fsync se ne prova un
+// secondo; qui annullare non serve, il database dell'altra versione è già da parte.
+func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
+	err := a.scambia(a.radice, v)
+	nota := ""
+	if errors.Is(err, aggiorna.ErrCollegamentoVecchio) {
+		nota = "; current scambiato ma con un errore: " + testoPerStato(err)
+	}
+	c, errC := aggiorna.Corrente(a.radice)
+	switch {
+	case err == nil:
+		return cambioDopoIlDatabase{}
+	case errors.Is(err, aggiorna.ErrScambioNonDurevole):
+		if errC == nil && c.String() == v {
+			errF := fsyncDellaCartella(a.radice)
+			if errF == nil {
+				_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: ATTENZIONE: %s: %v\n", aggiorna.NotaDisco, err)
+				return cambioDopoIlDatabase{nota: nota + "; ATTENZIONE: " + aggiorna.NotaDisco}
+			}
+			err = errors.Join(err, fmt.Errorf("secondo fsync: %w", errF))
+		}
+	case errors.Is(err, aggiorna.ErrCollegamentoVecchio):
+		return cambioDopoIlDatabase{nota: nota}
+	case errC == nil && c.String() != v:
+		return cambioDopoIlDatabase{guasto: "current non è tornato alla versione " + v, err: err}
+	}
+	return cambioDopoIlDatabase{inizio: aggiorna.InizioCurrentIncerto, err: errors.Join(err, errC),
+		guasto: "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"}
 }
 
 // senzaSoglia: aspettaLaVersione non guarda i riavvii e aspetta fino al tempo massimo.

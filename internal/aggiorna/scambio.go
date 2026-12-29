@@ -48,6 +48,10 @@ var ErrCollegamentoVecchio = errors.New("aggiorna: scambio fatto, collegamento v
 // gestrip aggiorna scrive «fallita senza ritorno» dovunque punti adesso (slice 269).
 const InizioCurrentIncerto = "versione corrente incerta: "
 
+// NotaDisco è la nota di un cambio di current riuscito solo al secondo fsync, dopo che il database era già stato rimesso
+// (slice 272, D-269). Il secondo «sì» può essere falso: chi la legge deve far controllare il disco anche se tutto riparte.
+const NotaDisco = "il disco ha sbagliato una scrittura durante il cambio di versione e va controllato, anche se GestRip è ripartito"
+
 // Scambia fa puntare current a releases/<versione>: un collegamento simbolico relativo nuovo con un nome temporaneo
 // nella radice prende il posto di current in modo atomico (in ogni istante current punta alla versione vecchia o alla
 // nuova), poi fsync della radice, anche quando il collegamento vecchio non si toglie; se l'fsync cade l'errore avvolge

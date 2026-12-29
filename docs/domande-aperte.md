@@ -806,6 +806,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    questa. A giornale interrotto si resta fermi (la 269 vuole `current` dove dice l'esito); a giornale già chiuso l'altra versione parte, e dopo un rientro è una versione vecchia sui dati della
    nuova, fermata solo se lo schema è più nuovo. **Proposta:** la stessa regola dell'andata, niente avvio senza cambio durevole, con un secondo
    tentativo di fsync e poi «fallita senza ritorno».
+   **Chiuso con la slice 272 (D-269, 29/12/2026).** Restano fermi i blackout in attesa e a metà ritorno: parti B e C della D-269.
 56. **Aiutante che riparte da solo dopo un blackout (ricetta della 217, 24/12/2026). Dedotto dal codice, da provare.** Se la
    corrente manca fra la scrittura di `richiesta.json` e la sua lettura, al riavvio la path unit vede ancora la richiesta e
    potrebbe avviare lo scambio con il giornale «interrotta»: circa 30 minuti a vuoto con il servizio fermo.

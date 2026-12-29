@@ -283,6 +283,7 @@ func nuovaProva(t *testing.T) *prova {
 			}
 			return aggiorna.Installa(radice, sorgente, r, programma, canale, fileStato)
 		},
+		registro: io.Discard,
 		sincronizzaReleases: func(radice string) error {
 			if err := p.passo("fsync releases"); err != nil {
 				return err

@@ -29,7 +29,7 @@ import (
 //     voluta all'ordine della 212); se non si scrive, niente rientro e «fallito» come prima della 214b;
 //  2. il database (rimettiLAttuale): rinomine disfatte → «fallito» come prima della 214b; disfa non riuscito o fsync
 //     mancato → «fallito» che dice dove sta ogni file;
-//  3. current all'attuale (Scambia, con la regola dell'errore dopo lo scambio della 214);
+//  3. current all'attuale (scambiaDopoIlDatabase: senza un cambio durevole l'attuale non si avvia, slice 272);
 //  4. avvio e lo stesso controllo (TempoAvvio) sul binario dell'attuale → «rientrato»; se non risponde, o un segnale
 //     è arrivato durante il controllo, l'attuale si ferma e «fallito» con il database e current dell'attuale.
 //
@@ -70,16 +70,12 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" (cartella dei dati lasciata com'era)")
 	}
 	dove := ", database provato dalla versione di prima in " + provata
-	notaR := ""
-	if err := a.scambia(a.radice, attuale); err != nil {
-		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != attuale {
-			return g.fallito(errors.Join(causa, err), nonRispondeR+"; rientro alla versione "+attuale+": database "+
-				"dell'attuale di nuovo al suo posto nella cartella dei dati"+dove+", ma current non è tornato alla "+
-				"versione "+attuale+": servizio fermo"+saltati+nota)
-		}
-		// Come nella 214: Scambia può fallire DOPO lo scambio, current è già sull'attuale.
-		notaR = "; current scambiato ma con un errore: " + testoPerStato(err)
+	c := a.scambiaDopoIlDatabase(attuale)
+	if c.err != nil {
+		return g.fallito(errors.Join(causa, c.err), c.inizio+nonRispondeR+"; rientro alla versione "+attuale+": database "+
+			"dell'attuale di nuovo al suo posto nella cartella dei dati"+dove+", ma "+c.guasto+": servizio fermo"+saltati+nota)
 	}
+	notaR := c.nota
 	rimessa := fattoR + " ma la versione di prima non risponde; rientro fatto (versione " + attuale + " con i suoi dati" +
 		dove + ")"
 	if interrotto.Load() {

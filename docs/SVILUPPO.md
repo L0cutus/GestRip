@@ -1941,6 +1941,10 @@ Via del coordinatore del 17/11, tutto approvato:
   boot_id) e l'aiutante certifica con `fallito-prima`, tenendo il lucchetto dell'aggiornamento; il giornale lo chiude sempre `serve`. Ogni dubbio è un
   rifiuto. Perché il quadro sia sicuro la versione nuova non parte mai con un cambio di `current` non durevole (`ErrScambioNonDurevole`), e con
   un'operazione senza esito `serve` parte solo se è la versione di `current`.
+- **D-269 (slice 272 per la parte A, 29/12/2026, voce 55).** Con il database già rimesso (ritorno, torna-indietro, rientro) nessuna versione si avvia se il cambio
+  di `current` non è durevole: un secondo fsync, poi «fallito» che comincia con `InizioCurrentIncerto`. Non si annulla, perché il database dell'altra versione è già da
+  parte. Un secondo fsync riuscito può mentire: `NotaDisco` resta nell'esito e nel giornale. Le parti B (finire un ritorno con il database già rimesso) e C
+  (finire la prova della versione nuova) sono da fare.
 - **D-265 e D-268 (slice 271, 29/12/2026, voce 66).** Gli archivi di backup fatti fra un aggiornamento e il suo ritorno perdono la riga in `verifiche_backup`
   e la rotazione non li toglieva mai. Il lavoro notturno, prima del suo primo giro, ne copia le righe da **tutti** i database messi da parte nella tabella
   `archivi_solo_rotazione` (0032): mai una colonna in `verifiche_backup`, perché chi sblocca le cancellazioni (D-11) o sceglie i 7 + 4 (D-114) non deve vederle.
@@ -7341,8 +7345,8 @@ messi da parte con una rinomina, mai cancellati.
      inverso; se anche il disfare non riesce, o se l'fsync dopo le rinomine non riesce, l'esito porta comunque il
      percorso dei dati messi da parte. Il `-wal` va via **prima** che la copia entri: un `-wal` della nuova accanto
      alla copia verrebbe applicato a lei;
-  3. **poi `current`** alla vecchia (`Scambia`, che non guarda le versioni); se non riesce, «fallito» con il database
-     di prima già al posto, servizio fermo;
+  3. **poi `current`** alla vecchia (`scambiaDopoIlDatabase`, che non guarda le versioni); se non riesce o non è durevole, «fallito» con il
+     database di prima già al posto, servizio fermo (slice 272, D-269);
   4. «**ritorno-in-corso**» in `stato.json` **prima** di avviare la vecchia (esito di transizione: l'eccezione di
      `serve` per la vecchia lo accetta, gestrip aggiorna no e continua ad aspettare; D-222, aggiunta del coordinatore);
   5. start e lo stesso controllo della nuova (`aspettaLaVersione`: attivo, `/healthz` «ok», `/proc/<pid>/exe` = binario
@@ -7649,9 +7653,9 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
      `messi-da-parte/<nome>` non è più quella cartella, stesso dispositivo e inode, rifiuto: «fallito-prima»),
      la copia al posto del database, fsync delle tre cartelle; disfa se a metà. Non disfatto o fsync mancato →
      «fallito» con `dati_nuovi`, servizio fermo; disfatto → «fallito-prima», l'attuale riparte;
-  6. **poi `current`** alla versione di prima (`Scambia`; se non riesce e `current` è ancora l'attuale: «fallito»
-     con `dati_nuovi`, servizio fermo; se dà errore ma `current` è già sulla versione di prima si va avanti e
-     l'errore va in nota nei messaggi di «ritorno-in-corso» e «ritornato», come nell'aggiornamento);
+  6. **poi `current`** alla versione di prima (`scambiaDopoIlDatabase`, slice 272, D-269; se non riesce o non è durevole: «fallito»
+     con `dati_nuovi`, servizio fermo; se è durevole ma il collegamento vecchio è rimasto, o l'fsync è riuscito solo la
+     seconda volta, si va avanti e lo dice una nota nei messaggi di «ritorno-in-corso» e «ritornato»);
   7. «ritorno-in-corso» con `dati_nuovi` = la cartella messa da parte, poi start e lo stesso controllo della 212
      (attivo, `/healthz` «ok», `/proc/<pid>/exe` = binario di prima) → «ritornato» (uscita 0 dell'aiutante).
   Dallo stop a «ritorno-in-corso» nessun segnale ferma i passi (`context.WithoutCancel`, un test lo fa cadere se si
@@ -7682,8 +7686,8 @@ va da parte, mai cancellato. Un passo solo indietro, niente catene; un tentativo
      `scambio-prima/<rif>`: è stato aperto e magari migrato, non è più la copia intatta (D-225; misurato: una copia
      aperta da `serve` e chiusa in ordine torna un file solo e passerebbe i controlli della copia, quindi non sono
      loro a escluderla);
-  3. `current` all'attuale (`Scambia`, con la regola della 214 per l'errore che arriva dopo lo scambio: si va avanti
-     e l'errore va in nota);
+  3. `current` all'attuale (`scambiaDopoIlDatabase`, con le stesse regole del passo 6 qui sopra: senza un cambio durevole
+     l'attuale non si avvia);
   4. avvio e lo stesso controllo, con lo stesso `TempoAvvio` (15 minuti), sul binario dell'attuale → «**rientrato**»
      (`dati_nuovi` = la cartella messa da parte, che contiene `prima-provata/` e i collegamenti dei media).
   Nessun login da rifare: il database è quello dell'attuale com'era prima del torna-indietro. L'archivio media non si

@@ -109,15 +109,11 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	}
 	g.datiNuovi = cartella
 	g.messo = a.gruppoMesso(cfd, g.utente)
-	nota := ""
-	if err := a.scambia(a.radice, prima); err != nil {
-		if c, errC := aggiorna.Corrente(a.radice); errC != nil || c.String() != prima {
-			return g.fallito(err, "database di prima rimesso ma current non è tornato alla versione "+prima+
-				": servizio fermo"+dati)
-		}
-		// Scambia può fallire DOPO lo scambio (collegamento vecchio non tolto, fsync della radice): current è già lì.
-		nota = "; current scambiato ma con un errore: " + testoPerStato(err)
+	c := a.scambiaDopoIlDatabase(prima)
+	if c.err != nil {
+		return g.fallito(c.err, c.inizio+"database di prima rimesso ma "+c.guasto+": servizio fermo"+dati)
 	}
+	nota := c.nota
 	if err := g.registra(aggiorna.EsitoRitornoInCorso, "torna-indietro: database di prima rimesso e current sulla "+
 		"versione "+prima+", che si avvia e si controlla adesso"+dati+nota); err != nil {
 		// Senza l'esito la versione di prima non passerebbe il giornale: non la si avvia.

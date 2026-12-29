@@ -654,7 +654,7 @@ func TestTornaIndietroScambioConErroreDopo(t *testing.T) {
 		if err := aggiorna.Scambia(radice, v); err != nil {
 			return err
 		}
-		return errFinto
+		return fmt.Errorf("%w: %w", aggiorna.ErrCollegamentoVecchio, errFinto)
 	}
 	var messaggi []string
 	reg := p.a.registra

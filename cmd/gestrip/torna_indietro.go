@@ -266,12 +266,16 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 	}
 	c, errC := a.correnteDopoLoScambio(a.radice)
 	if sc.Esito == aggiorna.EsitoRitornato && errC == nil && c == rif.da {
-		if err := op.Fine(giornale.EsitoRiuscita, ""); err != nil {
+		nota, avviso := "", ""
+		if strings.Contains(sc.Messaggio, aggiorna.NotaDisco) { // slice 272: resta scritto anche con un ritorno riuscito
+			nota, avviso = "ATTENZIONE: "+aggiorna.NotaDisco, "ATTENZIONE: "+aggiorna.NotaDisco+".\n"
+		}
+		if err := op.Fine(giornale.EsitoRiuscita, nota); err != nil {
 			return fermo("l'aiutante dice «ritornato», ma il giornale non si scrive: %w", err)
 		}
 		_, _ = fmt.Fprintf(out, "Torna indietro riuscito: GestRip ora è alla versione %s, con il database com'era prima "+
-			"dell'aggiornamento del %s, e risponde.\nTutti devono rifare il login.%s\n", rif.da, quando(rif.quando),
-			datiTornaIndietro(sc))
+			"dell'aggiornamento del %s, e risponde.\nTutti devono rifare il login.%s\n%s", rif.da, quando(rif.quando),
+			datiTornaIndietro(sc), avviso)
 		return nil
 	}
 	motivo := "l'aiutante dello scambio dice «" + sc.Esito + "»: " + sc.Messaggio
