@@ -142,6 +142,10 @@ func TestVerificaBuono(t *testing.T) {
 	if r.Versione.String() != "1.3.0" || r.Manifest.Canale != "stabile" || len(r.Manifest.File) != len(fileDiBase) {
 		t.Fatalf("risultato %+v", r)
 	}
+	// I byte verificati di manifest e firma, per chi li conserva con la versione (slice 261).
+	if !bytes.Equal(r.ByteManifest, p.byteMan) || !bytes.Equal(r.ByteFirma, leggi(t, p.cartella, NomeFirma)) {
+		t.Errorf("byte consegnati diversi da quelli del pacchetto: %q %q", r.ByteManifest, r.ByteFirma)
+	}
 	atteso := manifestDi("1.3.0", "stabile", fileDiBase)
 	for i, f := range r.Manifest.File {
 		if f != atteso.File[i] {
@@ -488,6 +492,7 @@ func TestPercorsi(t *testing.T) {
 		{[]string{strings.Repeat("a", 256)}, fmt.Sprintf(`percorso non accettato nel manifest: %q: un nome è più lungo di 255 byte`, strings.Repeat("a", 256))},
 		{[]string{strings.Repeat("a/", 512) + "b"}, fmt.Sprintf(`percorso non accettato nel manifest: %q: è più lungo di 1024 byte`, strings.Repeat("a/", 512)+"…")},
 		{[]string{"manifest.json"}, `percorso non accettato nel manifest: "manifest.json": è il nome del manifest o della firma`},
+		{[]string{"manifest.json.minisig"}, `percorso non accettato nel manifest: "manifest.json.minisig": è il nome del manifest o della firma`},
 		{[]string{"Manifest.JSON.minisig"}, `percorso non accettato nel manifest: "Manifest.JSON.minisig": è il nome del manifest o della firma`},
 		{[]string{"bin/x", "bin/x"}, `percorso non accettato nel manifest: "bin/x": compare due volte`},
 		{[]string{"bin/x", "BIN/x"}, `percorso non accettato nel manifest: "BIN/x": differisce solo per maiuscole e minuscole da "bin/x"`},

@@ -13,6 +13,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/backup"
+	"github.com/L0cutus/gestrip/internal/pacchetto"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
@@ -131,7 +132,7 @@ func TestPosaConLeCostanti(t *testing.T) {
 		"CURRENT": scambio.Radice + "/" + aggiorna.NomeCorrente, "CONF": apparecchio.PercorsoConfigurazione,
 		"ETC": filepath.Dir(apparecchio.PercorsoConfigurazione), "DATI": scambio.CartellaDati,
 		"SCAMBIO": scambio.CartellaRichiesta, "SEGRETI": scambio.CartellaDati + "/" + backup.CartellaSegreti,
-		"STATO": scambio.CartellaStato,
+		"STATO": scambio.CartellaStato, "MANIFEST": pacchetto.NomeManifest, "FIRMA": pacchetto.NomeFirma,
 	}
 	for k, v := range attese {
 		if vars[k] != v {

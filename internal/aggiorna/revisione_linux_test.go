@@ -220,7 +220,7 @@ func TestInstallaSenzaFsyncDiReleases(t *testing.T) {
 
 func TestInstallaInodeInsufficienti(t *testing.T) {
 	conAggancio(t, &spazioLibero, func(string) (uint64, uint64, error) {
-		return 1 << 40, uint64(len(fileDiBase)) + 4 + MargineInode, nil // uno in meno del necessario
+		return 1 << 40, uint64(len(fileDiBase)) + 4 + 2 + MargineInode, nil // uno in meno del necessario
 	})
 	src, ris := pacchettoVerificato(t, "1.3.0", fileDiBase)
 	radice := radiceDiProva(t)

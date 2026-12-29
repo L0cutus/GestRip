@@ -31,7 +31,7 @@ STAT="${POSA_STAT:-stat}"
 
 # Gli stessi nomi delle costanti del codice (un test lo controlla): internal/scambio (Radice, CartellaDati,
 # CartellaRichiesta, CartellaStato, NomeServizio), internal/aggiorna (releases, current), internal/apparecchio
-# (PercorsoConfigurazione), internal/backup (secrets).
+# (PercorsoConfigurazione), internal/backup (secrets), internal/pacchetto (manifest.json e la sua firma).
 UTENTE=gestrip
 OPT=/opt/gestrip
 RELEASES=$OPT/releases
@@ -48,6 +48,8 @@ LOGIND=$LOGIND_DIR/gestrip.conf
 UNITA=(gestrip.service gestrip-scambio.path gestrip-scambio.service gestrip-notte.service gestrip-notte.timer)
 ACCESE=(gestrip.service gestrip-scambio.path gestrip-notte.timer)
 SONNO=(sleep.target suspend.target hibernate.target hybrid-sleep.target)
+MANIFEST=manifest.json
+FIRMA=manifest.json.minisig
 VERSIONE_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$'
 
 QUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -109,6 +111,26 @@ sostituisci() {
 		fatto "$f: scritto"
 		SCRITTO=1
 	fi
+}
+
+# Manifest e firma nella radice di una versione (slice 261, D-256) li lascia l'aiutante e non sono del programma: non
+# contano nei confronti. Solo lì e solo se sono file normali: gli stessi nomi più in basso si confrontano come tutti.
+# voci_radice D: tipo e nome di ogni altra voce della radice di D, una per riga (un a capo in un nome diventa «/»).
+voci_radice() {
+	find "$1" -mindepth 1 -maxdepth 1 ! \( -type f \( -name "$MANIFEST" -o -name "$FIRMA" \) \) -printf '%y %f\0' |
+		LC_ALL=C sort -z | tr '\n\0' '/\n'
+}
+# stessa_versione A B: stesso contenuto. Le stesse voci nella radice, poi diff voce per voce: conta solo la sua uscita,
+# mai il testo, e un suo errore vale «diverse».
+stessa_versione() {
+	local voci altre riga nome
+	voci=$(voci_radice "$1") && altre=$(voci_radice "$2") || return 1
+	[[ $voci == "$altre" ]] || return 1
+	while IFS= read -r riga; do
+		nome=${riga#* }
+		nome=${nome//\//$'\n'}
+		diff -rq --no-dereference -- "$1/$nome" "$2/$nome" >/dev/null || return 1
+	done <<<"$voci"
 }
 
 AVVIA=0
@@ -210,7 +232,7 @@ if [[ -L $R$CURRENT ]]; then
 	[[ $punta == "releases/$V" && $V =~ $VERSIONE_RE && -d $R$RELEASES/$V && ! -L $R$RELEASES/$V ]] ||
 		rifiuta "$CURRENT punta a «$punta», che non è una versione installata: va controllato a mano"
 	if [[ -d $SORGENTE ]]; then
-		uguale() { diff -rq --no-dereference -- "$SORGENTE" "$R$RELEASES/$V" >/dev/null; }
+		uguale() { stessa_versione "$SORGENTE" "$R$RELEASES/$V"; }
 	else
 		uguale() { cmp -s -- "$SORGENTE" "$R$RELEASES/$V/bin/gestrip"; }
 	fi
@@ -244,9 +266,11 @@ else
 		rifiuta "la cartella si chiama $nome ma il programma dice $V"
 	fi
 	DEST=$RELEASES/$V
-	elenco() { (cd "$1" && find . -printf '%y %m %p\n' | LC_ALL=C sort); }
+	elenco() {
+		(cd "$1" && find . ! \( -type f \( -path "./$MANIFEST" -o -path "./$FIRMA" \) \) -printf '%y %m %p\n' | LC_ALL=C sort)
+	}
 	if [[ -e $R$DEST || -L $R$DEST ]]; then
-		if [[ -d $R$DEST && ! -L $R$DEST ]] && diff -rq --no-dereference -- "$TMP" "$R$DEST" >/dev/null &&
+		if [[ -d $R$DEST && ! -L $R$DEST ]] && stessa_versione "$TMP" "$R$DEST" &&
 			[[ $(elenco "$TMP") == "$(elenco "$R$DEST")" ]]; then
 			log "$DEST: già fatto (identica)"
 			rm -rf -- "$TMP"

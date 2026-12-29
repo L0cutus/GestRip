@@ -1953,6 +1953,10 @@ Via del coordinatore del 17/11, tutto approvato:
   server anche la cartella e la configurazione della copia remota).
   **Orologio:** oltre alla data servono 90 turni diversi con un backup **riuscito** nello storico dopo il ritorno, così un orologio andato avanti non fa scadere niente
   prima; le notti a PC spento o con il backup fallito allungano l'attesa. Non parte in demo, su una copia isolata, con `-senza-lavori-automatici` e senza chiavetta.
+- **D-256 (slice 261, 29/12/2026).** Il manifest e la firma di un pacchetto restano nella radice della versione installata, `releases/<v>`, 0644: sono i byte
+  già letti e verificati (`pacchetto.Risultato`), mai riletti dalla sorgente. Contano nello spazio e negli inode; senza quei byte `Installa` non installa niente.
+  `posa.sh` non li guarda quando confronta due versioni, ma solo nella radice e solo se sono file normali. Nessuno li pretende e nessuno li legge:
+  le versioni di prima non li hanno, e la posa copia la sorgente com'è. **Quindi la loro sola presenza non prova che la versione sia stata verificata.**
 - **D-254 (slice 258, 28/12/2026, voce 54).** Nell'attesa della versione nuova dopo un aggiornamento l'aiutante torna indietro prima dei 15 minuti se in
   una stessa risposta di systemd il servizio è `activating`/`auto-restart`, senza processo, e `NRestarts` è salito di almeno 3 dal minimo visto in quell'attesa
   (92 secondi nello studio). Mai il valore assoluto, che uno stop durante l'attesa del riavvio non azzera; mai con un processo vivo. Con
@@ -6888,7 +6892,8 @@ giornale dell'aggiornamento (211), strumento che crea e firma i pacchetti (209) 
   (`LimiteFirma`), al più 5000 file (`MassimoFile`: 5000 voci con percorsi di qualche decina di caratteri stanno sotto
   1 MiB), al più 4 GiB per file (`MassimoPerFile`) e 16 GiB in tutto (`MassimoTotale`), sui numeri del manifest e
   prima di guardare la cartella.
-- **Risultato per la 211.** La verifica restituisce il manifest (con dimensioni e SHA-256 firmate) e la versione. Chi
+- **Risultato per la 211.** La verifica restituisce il manifest (con dimensioni e SHA-256 firmate), la versione e, dalla
+  261, i byte verificati di `manifest.json` e della firma. Chi
   installa deve ricontrollare dimensione e impronta sulla copia che installa davvero: fra la verifica e l'installazione
   non deve restare una finestra in cui i file possono cambiare.
 - **Comando.** `gestrip verifica-pacchetto CARTELLA` verifica con le chiavi del programma e la sua versione e non
@@ -7021,6 +7026,8 @@ su un file di stato dato (in produzione `/var/lib/gestrip-scambio/stato.json`); 
   letto al più per la dimensione firmata più un byte, con SHA-256 e conteggio **mentre si scrive la copia**: così la
   copia installata è proprio quella misurata e non resta una finestra fra verifica e installazione (un file che cambia
   prima o durante la copia si rifiuta; un collegamento fisico che cambia dopo non tocca la copia, che è un file nuovo).
+  Dalla 261 (D-256) scrive nella temporanea anche `manifest.json` e la sua firma, dai byte verificati di `r` (creati
+  nuovi, contati nello spazio e negli inode; `r` senza quei byte è un errore).
   Permessi 0755 per `eseguibile`, 0644 gli altri, cartelle 0755, qualunque sia la umask. fsync di ogni file, di ogni
   cartella (dalla più profonda) e della temporanea, poi rinomina con `RENAME_NOREPLACE` (una cartella comparsa nel
   frattempo non si sostituisce) e fsync di `releases/`. Con un errore o un rifiuto prima della rinomina la temporanea si

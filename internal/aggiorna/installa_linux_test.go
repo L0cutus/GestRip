@@ -395,22 +395,26 @@ func TestInstallaGiaPresente(t *testing.T) {
 }
 
 func TestInstallaSpazio(t *testing.T) {
-	var totale uint64
-	for _, f := range fileDiBase {
-		totale += uint64(len(f.contenuto))
+	// I file, più manifest e firma che restano con la versione (slice 261).
+	totaleDi := func(ris pacchetto.Risultato) uint64 {
+		totale := uint64(len(ris.ByteManifest) + len(ris.ByteFirma))
+		for _, f := range fileDiBase {
+			totale += uint64(len(f.contenuto))
+		}
+		return totale
 	}
 	t.Run("insufficiente", func(t *testing.T) {
-		conAggancio(t, &spazioLibero, func(string) (uint64, uint64, error) { return totale + MargineSpazio - 1, 1 << 30, nil })
 		src, ris := pacchettoVerificato(t, "1.3.0", fileDiBase)
+		conAggancio(t, &spazioLibero, func(string) (uint64, uint64, error) { return totaleDi(ris) + MargineSpazio - 1, 1 << 30, nil })
 		radice := radiceDiProva(t)
 		rifiutoCon(t, installa(t, radice, src, ris), "spazio libero insufficiente")
 		releasesVuota(t, radice)
 	})
 	t.Run("al bordo", func(t *testing.T) {
-		conAggancio(t, &spazioLibero, func(string) (uint64, uint64, error) {
-			return totale + MargineSpazio, uint64(len(fileDiBase)) + 4 + 1 + MargineInode, nil
-		})
 		src, ris := pacchettoVerificato(t, "1.3.0", fileDiBase)
+		conAggancio(t, &spazioLibero, func(string) (uint64, uint64, error) {
+			return totaleDi(ris) + MargineSpazio, uint64(len(fileDiBase)) + 4 + 1 + 2 + MargineInode, nil
+		})
 		if err := installa(t, radiceDiProva(t), src, ris); err != nil {
 			t.Fatal(err)
 		}

@@ -288,12 +288,17 @@ unità diverse si riscrivono e systemd si ricarica.
 5. **`current` prima di tutto**: se c'è, deve puntare a `releases/<versione>` con lo stesso contenuto della versione
    data (è la stessa posa di prima: già fatto, niente si copia). Se punta a un'altra versione (o a un contenuto
    diverso) la posa si rifiuta **senza copiare niente**: non è un aggiornamento, per cambiare versione c'è
-   `gestrip aggiorna`;
+   `gestrip aggiorna`. In questo confronto, e in quello con una `releases/<versione>` che c'è già (punto 6),
+   `manifest.json` e `manifest.json.minisig` **nella radice della versione** non contano (slice 261, D-256): li lascia
+   lì l'aiutante quando installa un pacchetto, e la cartella data alla posa può non averli o averne altri. In una
+   sottocartella, o se non sono file normali, contano come tutto il resto. Un errore del confronto è un rifiuto;
 6. se `current` manca, la versione: copiata in una cartella temporanea dentro `releases/`, con i permessi
    dell'aiutante (cartelle ed eseguibili 0755, il resto 0644, tutto di root). Il numero lo dice il programma stesso
    (`gestrip versione`, prima riga), lanciato come `gestrip` e non come root. Poi `sync -f`, una rinomina in
    `releases/<versione>` e `sync -f` di `releases`. Se il nome della cartella è una versione deve essere la stessa.
-   Una build di sviluppo («sviluppo») si rifiuta. Poi `current` → `releases/<versione>`: collegamento relativo sul
+   Una build di sviluppo («sviluppo») si rifiuta. La cartella si copia com'è: se contiene un manifest e una firma la posa
+   li copia **senza verificarli**, quindi trovarli in `releases/<versione>` non prova che la versione sia stata
+   verificata. Poi `current` → `releases/<versione>`: collegamento relativo sul
    nome temporaneo `.current.tmp-posa`, `sync -f` di `/opt/gestrip`, un controllo che `current` manchi ancora subito
    prima di `mv -T`, e un altro `sync -f`. **Limite:** `mv` non sa fare `RENAME_NOREPLACE` come `aggiorna.Scambia`,
    quindi fra il controllo e la rinomina resta una finestra in cui un `current` comparso verrebbe sostituito. È

@@ -79,8 +79,10 @@ func rifiuta(formato string, a ...any) error {
 //
 // La copia installata è quella misurata: dimensione e SHA-256 si calcolano sui byte letti MENTRE si scrivono nella
 // copia e si confrontano con i valori firmati; un file che cambia fra la verifica e la copia si rifiuta, e uno che
-// cambia dopo non tocca la copia (che è un file nuovo, mai un collegamento). Prima di cominciare lo spazio libero deve
-// bastare per i file più MargineSpazio, e gli inode liberi per file, cartelle e MargineInode. La copia va in
+// cambia dopo non tocca la copia (che è un file nuovo, mai un collegamento). Accanto ai file restano manifest.json e la
+// sua firma, scritti dai byte verificati di r e mai riletti dalla sorgente (slice 261, D-256). Prima di cominciare lo
+// spazio libero deve bastare per i file, manifest e firma compresi, più MargineSpazio, e gli inode liberi per file,
+// cartelle e MargineInode. La copia va in
 // releases/<versione>.tmp-<casuale>; ogni file e ogni cartella hanno fsync, poi la temporanea si rinomina senza
 // sostituire (RENAME_NOREPLACE) e si fa l'fsync di releases. Con un errore o un rifiuto prima della rinomina la
 // temporanea si toglie (se il processo muore resta: la toglie PulisciTemporanee). I rifiuti sono *pacchetto.Rifiuto;
@@ -91,10 +93,14 @@ func Installa(radice, sorgente string, r pacchetto.Risultato, programma, canale,
 	if r.Manifest.Versione != v {
 		return fmt.Errorf("aggiorna: risultato della verifica incoerente (versione %s, manifest %q)", v, visibile(r.Manifest.Versione))
 	}
+	if len(r.ByteManifest) == 0 || len(r.ByteFirma) == 0 {
+		return errors.New("aggiorna: risultato della verifica incoerente (senza i byte del manifest o della firma)")
+	}
 	totale, err := totaleNeiTetti(r.Manifest.File)
 	if err != nil {
 		return err
 	}
+	totale += uint64(len(r.ByteManifest)) + uint64(len(r.ByteFirma))
 	releases := filepath.Join(radice, CartellaReleases)
 	if st, err := os.Lstat(releases); err != nil || !st.IsDir() {
 		return fmt.Errorf("aggiorna: %s non c'è o non è una cartella (un collegamento simbolico non vale)", releases)
@@ -114,7 +120,7 @@ func Installa(radice, sorgente string, r pacchetto.Risultato, programma, canale,
 			cartelleNecessarie[d] = true
 		}
 	}
-	inodeNecessari := uint64(len(r.Manifest.File)+len(cartelleNecessarie)+1) + MargineInode
+	inodeNecessari := uint64(len(r.Manifest.File)+len(cartelleNecessarie)+1+2) + MargineInode // la temporanea; manifest e firma
 	libero, inodeLiberi, err := spazioLibero(releases)
 	if err != nil {
 		return fmt.Errorf("aggiorna: non riesco a misurare lo spazio libero in %s: %w", releases, err)
@@ -162,6 +168,12 @@ func Installa(radice, sorgente string, r pacchetto.Risultato, programma, canale,
 		if err := copia(src, dst, f); err != nil {
 			return err
 		}
+	}
+	if err := scriviNuovo(dst, pacchetto.NomeManifest, r.ByteManifest); err != nil {
+		return err
+	}
+	if err := scriviNuovo(dst, pacchetto.NomeFirma, r.ByteFirma); err != nil {
+		return err
 	}
 	for i := len(cartelle) - 1; i >= 0; i-- {
 		if err := sincronizzaCartella(filepath.Join(tmp, filepath.FromSlash(cartelle[i]))); err != nil {
@@ -391,6 +403,35 @@ func copia(src, dst *os.Root, f pacchetto.VoceFile) (err error) {
 	chiuso = true
 	if err := out.Close(); err != nil {
 		return fmt.Errorf("aggiorna: chiusura di %q: %w", f.Percorso, err)
+	}
+	return nil
+}
+
+// scriviNuovo scrive b nel file nuovo nome della temporanea, 0644 qualunque sia la umask, con fsync.
+func scriviNuovo(dst *os.Root, nome string, b []byte) error {
+	const perm fs.FileMode = 0o644
+	out, err := dst.OpenFile(nome, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, perm)
+	if err != nil {
+		return fmt.Errorf("aggiorna: creazione di %q: %w", nome, err)
+	}
+	chiuso := false
+	defer func() {
+		if !chiuso {
+			_ = out.Close() // già in errore: la temporanea si toglie
+		}
+	}()
+	if err := out.Chmod(perm); err != nil {
+		return fmt.Errorf("aggiorna: permessi di %q: %w", nome, err)
+	}
+	if err := scriviTutto(out, b); err != nil {
+		return fmt.Errorf("aggiorna: scrittura di %q: %w", nome, err)
+	}
+	if err := sincronizza(out); err != nil {
+		return fmt.Errorf("aggiorna: fsync di %q: %w", nome, err)
+	}
+	chiuso = true
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("aggiorna: chiusura di %q: %w", nome, err)
 	}
 	return nil
 }

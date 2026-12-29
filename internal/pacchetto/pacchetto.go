@@ -95,9 +95,14 @@ type VoceFile struct {
 // ricontrollare dimensione e impronta sulla copia che installa davvero (per esempio copiando in una cartella sua e
 // calcolando l'impronta su quella copia, o calcolandola mentre copia), in modo che fra il controllo e l'installazione
 // non resti una finestra in cui i file possono cambiare.
+//
+// ByteManifest e ByteFirma sono i byte di manifest.json e della sua firma letti una volta sola e verificati (slice 261,
+// D-256): chi installa conserva questi, mai i file della cartella, che intanto possono essere cambiati.
 type Risultato struct {
-	Manifest Manifest
-	Versione versione.V
+	Manifest     Manifest
+	Versione     versione.V
+	ByteManifest []byte
+	ByteFirma    []byte
 }
 
 // Rifiuto è un pacchetto rifiutato; il messaggio è per il tecnico, in italiano, e cita al più i percorsi del pacchetto.
@@ -204,7 +209,7 @@ func verifica(c cartellaPacchetto, chiavi []minisign.PublicKey, corrente version
 			return Risultato{}, err
 		}
 	}
-	return Risultato{Manifest: m, Versione: v}, nil
+	return Risultato{Manifest: m, Versione: v, ByteManifest: byteMan, ByteFirma: byteFirma}, nil
 }
 
 // leggiFisso legge manifest o firma con il limite, traducendo gli errori in rifiuti.
