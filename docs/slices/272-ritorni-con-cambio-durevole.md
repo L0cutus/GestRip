@@ -1,7 +1,7 @@
 # 272 — Dopo un ritorno nessuna versione parte se il disco non conferma il cambio
 
 - **Via:** coordinatore, 29/12/2026. **Decisione:** D-269 (parte A di tre). **Voce:** 55. **Rischio:** alto (aiutante, database dei clienti).
-- **Modello:** Opus. Revisione: Codex, primo giro 2 alte e 1 bassa che c'erano già, 1 media e 2 basse nuove; nuove corrette.
+- **Modello:** Opus. Revisione: Codex, primo giro 2 alte e 1 bassa che c'erano già, 1 media e 2 basse nuove; nuove corrette. Secondo giro: «si unisce», 3 basse corrette.
 
 ## Cosa cambia
 - Prima: nel ritorno automatico, nel torna-indietro e nel rientro il servizio partiva anche se il cambio di `current` non era sicuro sul disco. Dopo un blackout `current` poteva

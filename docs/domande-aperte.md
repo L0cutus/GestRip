@@ -424,9 +424,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (`faccia` non accetta i percorsi con la barra finale, come per le altre pagine). Viene dalla 148, non dalla 149.
    **Raccomandazione:** controllare se lo stesso vale per le altre pagine dello standalone (`/handovers/`, `/settings/`…)
    e decidere una regola unica (redirect alla pagina senza barra o la pagina stessa); in lista, non corretto.
-   **Chiusa con la misura 259 (29/12/2026): non è così.** `percorsoPhoenix` toglie le barre in più dalla slice 006, prima della 149. Su tutte le rotte delle due facce (201
-   dell'interna, 46 della pubblica) l'indirizzo con «/» in fondo, con «//» in fondo o con una barra in più all'inizio dà lo stesso codice e la stessa pagina, come il router di
-   Phoenix. Unica eccezione, voluta e con la sua prova: gli asset (`/assets/…`) si servono solo dall'indirizzo esatto. Niente da correggere.
+   **Chiusa con la misura 259 (29/12/2026): non è così.** `percorsoPhoenix` toglie le barre in più dalla slice 006, prima della 149. Provate tutte le rotte delle due facce tranne
+   `/logout` (201 dell'interna, 46 della pubblica), con dati finti: l'indirizzo con «/» in fondo, con «//» in fondo o con una barra in più all'inizio dà sempre lo stesso codice. Nove
+   pagine cambiano nel corpo, ma cambiano anche ricaricando lo stesso indirizzo (avvisi mostrati una volta, codice dell'invio). Lo standalone non è stato acceso: per lui vale il
+   confronto dei percorsi del router di Phoenix già scritto nella 167. Unica eccezione, voluta e con la sua prova: gli asset (`/assets/…`) si servono solo dall'indirizzo esatto. Niente da correggere.
 
 25. **500 «foto non letta» su una richiesta annullata dal browser (banco s150b, 03/12/2026, trovata nella 150).** Nello
    scenario browser `firma-riquadro` il Go ha risposto 500 a `GET /repairs/{id}/photos/{foto}` con
@@ -960,6 +961,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    rientro «rientro-in-corso» autorizza l'attuale prima che il cambio di versione sia confermato; lì dalla 272 l'aiutante, se si ferma, ferma di nuovo il servizio. Serve uno
    stato di passaggio, scritto prima di spostare i dati, che non autorizzi nessuna versione. Minore, nello stesso punto: dopo un rientro con il cambio incerto la console
    aggiunge che il database è nella cartella messa da parte, mentre è già tornato al suo posto.
+   **Senza una persona alla tastiera (letto, non provato, 29/12/2026): uno solo può farlo, `needrestart`.** Dopo un aggiornamento di Ubuntu cerca i processi che usano librerie
+   vecchie e dà `systemctl restart` alla loro unità, che avvia anche un servizio fermo. Il programma è statico e non lo riguarda, ma il motore locale (`llama-server`) gira dentro
+   `gestrip.service` e può usare librerie di sistema. Deve però aver visto il motore acceso e dare il riavvio proprio fra il database rimesso e «ritorno-in-corso» (rinomine e
+   fsync), durante un aggiornamento di GestRip che sta fallendo. Che cosa succede: la versione nuova può migrare il database di prima, che non ha altre copie in `scambio-prima`;
+   poi l'aiutante trova il binario sbagliato, la ferma e scrive «fallito». Nel torna-indietro non succede: senza esito nessuna delle due versioni ha il permesso.
+   **Non possono:** `Restart=` (uno `stop` lo annulla), il timer e `gestrip notte` (non avviano il servizio), `gestrip-scambio.path` (avvia solo l'aiutante), le dipendenze fra unità
+   (non ce ne sono), `posa.sh` (suggerisce il comando), un riavvio del PC (il giornale diventa «interrotta» e nessuna versione parte).
 
 ## Note per lo standalone
 

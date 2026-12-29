@@ -73,7 +73,7 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	c := a.scambiaDopoIlDatabase(attuale)
 	if c.err != nil {
 		return g.fallito(errors.Join(causa, c.err), c.inizio+nonRispondeR+"; rientro alla versione "+attuale+": database "+
-			"dell'attuale di nuovo al suo posto nella cartella dei dati"+dove+", ma "+c.guasto+": servizio fermo"+saltati+nota)
+			"dell'attuale di nuovo al suo posto nella cartella dei dati"+dove+", ma "+c.guasto+saltati+nota)
 	}
 	notaR := c.nota
 	rimessa := fattoR + " ma la versione di prima non risponde; rientro fatto (versione " + attuale + " con i suoi dati" +

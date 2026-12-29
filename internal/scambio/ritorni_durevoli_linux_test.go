@@ -147,6 +147,9 @@ func TestDopoIlDatabaseSoloConUnCambioDurevole(t *testing.T) {
 				if !c.avanti && !c.incerto && !strings.Contains(u.Messaggio, "current non è tornato alla versione "+giro.verso) {
 					t.Errorf("messaggio %q", u.Messaggio)
 				}
+				if strings.Contains(u.Messaggio, ": servizio fermo") == c.avanti {
+					t.Errorf("servizio fermo: %q", u.Messaggio)
+				}
 				for _, m := range messaggi {
 					if strings.Contains(m, aggiorna.NotaDisco) != c.notaDisco ||
 						strings.Contains(m, "current scambiato ma con un errore") != c.notaVecchio {
@@ -181,7 +184,7 @@ func TestDopoIlDatabaseFermataNonRiuscita(t *testing.T) {
 	}
 	esito, err := p.a.esegui(context.Background())
 	if m := p.ultimo(t).Messaggio; esito != aggiorna.EsitoFallito || err == nil || !strings.HasPrefix(m, aggiorna.InizioCurrentIncerto) ||
-		!strings.Contains(m, "fermata del servizio non è riuscita") {
+		!strings.Contains(m, "fermata del servizio non riuscita") || strings.Contains(m, "servizio fermo") {
 		t.Errorf("%q %v %q", esito, err, m)
 	}
 }

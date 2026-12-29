@@ -328,8 +328,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	}
 	c := a.scambiaDopoIlDatabase(g.da)
 	if c.err != nil {
-		return g.fallito(errors.Join(causa, c.err), c.inizio+motivo+"; database di prima rimesso al suo posto ma "+c.guasto+
-			": servizio fermo"+dati)
+		return g.fallito(errors.Join(causa, c.err), c.inizio+motivo+"; database di prima rimesso al suo posto ma "+c.guasto+dati)
 	}
 	dati += c.nota
 	if err := g.registra(aggiorna.EsitoRitornoInCorso, motivo+": database di prima rimesso e current sulla versione "+g.da+
@@ -361,7 +360,7 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 }
 
 // cambioDopoIlDatabase è com'è andato scambiaDopoIlDatabase. Con err la versione non si avvia, e il messaggio dell'esito è
-// inizio (InizioCurrentIncerto, oppure "" se current è di sicuro rimasto dov'era), poi il resto con guasto dentro. Senza err
+// inizio (InizioCurrentIncerto, oppure "" se current è di sicuro rimasto dov'era), poi il resto con guasto, che dice anche se il servizio è fermo. Senza err
 // c'è solo nota, da aggiungere a ogni esito dopo.
 type cambioDopoIlDatabase struct {
 	nota, inizio, guasto string
@@ -394,13 +393,15 @@ func (a *ambiente) scambiaDopoIlDatabase(v string) cambioDopoIlDatabase {
 	case errors.Is(err, aggiorna.ErrCollegamentoVecchio):
 		return cambioDopoIlDatabase{nota: nota}
 	case errC == nil && c.String() != v:
-		return cambioDopoIlDatabase{guasto: "current non è tornato alla versione " + v, err: err}
+		return cambioDopoIlDatabase{guasto: "current non è tornato alla versione " + v + ": servizio fermo", err: err}
 	}
 	guasto := "non è certo che current resti sulla versione " + v + " dopo un blackout (il disco va controllato)"
 	// L'aiutante non l'ha avviato, ma può averlo fatto qualcuno a mano intanto: il rientro, per esempio, autorizza già l'attuale.
 	errF := a.servizio.Ferma(context.Background())
 	if errF != nil {
-		guasto += " e la fermata del servizio non è riuscita, va controllato"
+		guasto += ": fermata del servizio non riuscita (servizio da controllare)"
+	} else {
+		guasto += ": servizio fermo"
 	}
 	return cambioDopoIlDatabase{inizio: aggiorna.InizioCurrentIncerto, err: errors.Join(err, errC, errF), guasto: guasto}
 }

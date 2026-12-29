@@ -689,7 +689,7 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 			}
 			lettura := disco
 			if ultimoErr != nil {
-				lettura = "; ultima lettura del file di stato: " + ultimoErr.Error()
+				lettura += "; ultima lettura del file di stato: " + ultimoErr.Error()
 			}
 			if datiNuovi != "" {
 				lettura += "; l'aiutante aveva già rimesso il database di prima (tutti devono rifare il login), " + dove +

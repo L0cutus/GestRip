@@ -111,7 +111,7 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	g.messo = a.gruppoMesso(cfd, g.utente)
 	c := a.scambiaDopoIlDatabase(prima)
 	if c.err != nil {
-		return g.fallito(c.err, c.inizio+"database di prima rimesso ma "+c.guasto+": servizio fermo"+dati)
+		return g.fallito(c.err, c.inizio+"database di prima rimesso ma "+c.guasto+dati)
 	}
 	nota := c.nota
 	if err := g.registra(aggiorna.EsitoRitornoInCorso, "torna-indietro: database di prima rimesso e current sulla "+
