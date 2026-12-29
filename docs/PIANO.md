@@ -574,9 +574,23 @@ segue le dipendenze.
     OPS-22 è chiusa (211c); OPS-20 e OPS-21 aspettavano la 217 e si rivedono con il coordinatore; OPS-23 resta parziale fino alla
     chiave di firma vera (copertura, slice 218a, D-232). Restano le voci 55, 56 e 66 di `domande-aperte.md`.
 - **T5.4 Installer:**
-  - **29/12/2026, D-278:** per i negozi che vogliono usare il PC che hanno già si prova prima una macchina virtuale Linux; un
-    programma Windows nativo solo se risulta troppo complicata. Prova dopo il passaggio al Go nel primo negozio; la T5.4 resta in
-    pausa.
+  - **PC tipo degli altri negozi e macchina virtuale (29/12/2026, D-278, D-282 e D-283).** Il mini PC dedicato non è più l'unica strada: la
+    configurazione di riferimento per gli altri orefici è il PC che hanno già.
+    - **PC tipo:** Windows 10 o 11 con 16 GB di memoria, usato tutti i giorni, spento ogni sera, usato anche per altro. Sistema e memoria
+      sono un'ipotesi di Stefano, e anche che si usi per altro è un'ipotesi di lavoro; le prime risposte dei negozi, ancora poche, dicono
+      Windows 11 e spento ogni sera, e niente sulla memoria. Windows 10: il supporto normale è finito nel 2025 e gli aggiornamenti estesi
+      per privati non valgono per uso commerciale; il consiglio, non ancora deciso, è raccomandare Windows 11 nella guida. Con 8 GB: da
+      vedere nella prova, non promesso.
+    - **Come ci gira GestRip:** in una macchina virtuale Linux, che si accende e si spegne con il negozio. Un programma Windows nativo è
+      escluso, anche come ripiego (D-283). Per gli altri negozi le strade sono due: la macchina virtuale sul PC che hanno già, o un mini PC
+      dedicato comprato da loro.
+    - **Conseguenze:** all'accensione si recuperano il backup e le code saltati a PC spento; l'aggiornamento delle 23:00 lì non partirebbe
+      mai, quindi serve un pulsante «aggiorna e poi spegni» oppure l'aggiornamento all'accensione (da scegliere); la password del disco si
+      scrive a ogni accensione (D-278).
+    - **Perché non Docker:** su Windows usa comunque una macchina Linux sotto, quindi non toglie un pezzo; chiede Docker Desktop; da solo non
+      cifra il disco con una password; aggiornamenti e ritorno indietro, fatti per systemd, sarebbero in buona parte da rifare.
+    - **Ordine invariato:** prima il passaggio al Go nel primo negozio, poi una prova piccola, da approvare a parte. Fino ad allora la T5.4
+      resta in pausa: niente codice e niente macchine virtuali. Le parti 6.3 e 6.4 (mini PC, costi) si rivedono dopo quella prova.
   - la guida d'installazione è a prova di principiante, con le schermate di ogni passaggio generate
     in automatico dall'installer (come il video demo), così non invecchiano; va provata da qualcuno
     che non ha mai installato niente;
