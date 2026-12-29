@@ -22,16 +22,18 @@ import (
 
 // spegniAllaProva: alla prova numero k (da 1) il PC comincia a spegnersi. Con il segnale arriva un SIGTERM, senza la versione
 // risulta solo fallita.
-func spegniAllaProva(t *testing.T, p *prova, k int, segnale bool) {
+func spegniAllaProva(t *testing.T, p *prova, k int, segnale bool) *int {
 	t.Helper()
-	n, spento := 0, false
+	n, spento, chiamate := 0, false, 0
 	p.a.siSpegne = func() bool { return spento }
 	p.a.salute = saluteFunzione(func() error {
 		n++
 		if n < k {
 			return nil
 		}
-		spento = true
+		if !spento {
+			spento, chiamate = true, len(p.chiamate)
+		}
 		if segnale {
 			if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
 				return err
@@ -41,6 +43,7 @@ func spegniAllaProva(t *testing.T, p *prova, k int, segnale bool) {
 		return errFinto
 	})
 	p.a.servizio = servizioCheFallisce{p.a.servizio, &spento, segnale}
+	return &chiamate
 }
 
 // servizioCheFallisce: con il PC che si spegne e senza segnale il servizio risulta «failed».
@@ -57,8 +60,8 @@ func (s servizioCheFallisce) Stato(ctx context.Context) (StatoServizio, error) {
 	return s.Servizio.Stato(ctx)
 }
 
-// interrottoDalloSpegnimento: nessun esito finale, e niente comandi al servizio dopo l'ultimo «avvia».
-func interrottoDalloSpegnimento(t *testing.T, p *prova, esito string, err error, resta string) {
+// interrottoDalloSpegnimento: nessun esito finale, e da quando comincia lo spegnimento (spento, il numero di chiamate fatte) niente comandi.
+func interrottoDalloSpegnimento(t *testing.T, p *prova, esito string, err error, spento *int, resta string) {
 	t.Helper()
 	if esito != "" || err == nil || !strings.Contains(err.Error(), "si sta spegnendo") {
 		t.Fatalf("%q %v", esito, err)
@@ -67,15 +70,8 @@ func interrottoDalloSpegnimento(t *testing.T, p *prova, esito string, err error,
 	if u := s.UltimoScambio; (resta == "") == (u.Id == p.id) || (resta != "" && u.Esito != resta) {
 		t.Fatalf("stato %+v", u)
 	}
-	i := slices.Index(p.chiamate, "avvia")
-	for j, c := range slices.Backward(p.chiamate) {
-		if c == "avvia" {
-			i = j
-			break
-		}
-	}
-	if resto := p.chiamate[i+1:]; i < 0 || slices.Contains(resto, "ferma") || slices.Contains(resto, "esito") {
-		t.Errorf("chiamate %v", p.chiamate)
+	if resto := p.chiamate[*spento:]; *spento == 0 || slices.ContainsFunc(resto, func(c string) bool { return c != "stato" }) {
+		t.Errorf("dopo l'inizio dello spegnimento %v (tutte: %v)", resto, p.chiamate)
 	}
 }
 
@@ -94,9 +90,9 @@ func TestSpegnimentoDuranteLaProva(t *testing.T) {
 	for _, segnale := range []bool{false, true} {
 		p := nuovaProva(t)
 		p.richiedi(t, "1.3.0")
-		spegniAllaProva(t, p, 1, segnale)
+		spento := spegniAllaProva(t, p, 1, segnale)
 		esito, err := p.a.esegui(t.Context())
-		interrottoDalloSpegnimento(t, p, esito, err, "")
+		interrottoDalloSpegnimento(t, p, esito, err, spento, "")
 		if p.corrente(t) != "1.3.0" {
 			t.Fatal("current")
 		}
@@ -128,6 +124,16 @@ func TestSpegnimentoPrimaDellAvvio(t *testing.T) {
 	}
 }
 
+// La nuova ha già risposto: è «riuscito» anche se il PC si sta spegnendo.
+func TestSpegnimentoDopoLaRisposta(t *testing.T) {
+	p := nuovaProva(t)
+	p.richiedi(t, "1.3.0")
+	p.a.siSpegne = func() bool { return true }
+	if esito, err := p.a.esegui(t.Context()); esito != aggiorna.EsitoRiuscito || err != nil {
+		t.Errorf("%q %v", esito, err)
+	}
+}
+
 // Prima del cambio di current niente è diverso: «fallito-prima», e alla riaccensione serve chiude da solo.
 func TestSpegnimentoPrimaDelloScambio(t *testing.T) {
 	p := nuovaProva(t)
@@ -143,9 +149,9 @@ func TestSpegnimentoDuranteIlRitorno(t *testing.T) {
 		p := nuovaProva(t)
 		p.richiedi(t, "1.3.0")
 		p.erroriUnaVolta["binario"] = errFinto // la nuova non va: si torna indietro
-		spegniAllaProva(t, p, 2, segnale)
+		spento := spegniAllaProva(t, p, 2, segnale)
 		esito, err := p.a.esegui(t.Context())
-		interrottoDalloSpegnimento(t, p, esito, err, aggiorna.EsitoRitornoInCorso)
+		interrottoDalloSpegnimento(t, p, esito, err, spento, aggiorna.EsitoRitornoInCorso)
 		if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima {
 			t.Fatal("ritorno non fatto")
 		}
@@ -155,12 +161,65 @@ func TestSpegnimentoDuranteIlRitorno(t *testing.T) {
 	}
 }
 
+// Il segnale arriva mentre si cambia current nel ritorno: i passi finiscono, ma la versione di prima non si avvia.
+func TestSpegnimentoDuranteLeRinomine(t *testing.T) {
+	segnala := func(p *prova, v string) {
+		scambia := p.a.scambia
+		p.a.siSpegne = func() bool { return p.corrente(t) == v }
+		p.a.scambia = func(r, x string) error {
+			err := scambia(r, x)
+			if x == v {
+				if err := unix.Kill(os.Getpid(), unix.SIGTERM); err != nil {
+					t.Error(err)
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			return err
+		}
+	}
+	for _, torna := range []bool{false, true} {
+		var p *prova
+		avvii := 0
+		if torna {
+			p = nuovaProvaTorna(t).prova
+		} else {
+			p, avvii = nuovaProva(t), 1 // la nuova, prima
+			p.richiedi(t, "1.3.0")
+			p.erroriUnaVolta["binario"] = errFinto
+		}
+		segnala(p, "1.0.0")
+		esito, err := p.a.esegui(t.Context())
+		s, _ := p.stato(t)
+		n := 0
+		for _, c := range p.chiamate {
+			if c == "avvia" {
+				n++
+			}
+		}
+		if esito != "" || err == nil || s.UltimoScambio.Esito != aggiorna.EsitoRitornoInCorso || n != avvii || p.leggi(t, NomeDatabase) != contenutoDiPrima {
+			t.Errorf("torna %v: %q %v %+v %v", torna, esito, err, s.UltimoScambio, p.chiamate)
+		}
+	}
+}
+
+// Il segnale arriva durante la domanda a systemd, che risponde di no: la ripresa non torna indietro lo stesso.
+func TestSpegnimentoDuranteLaDomanda(t *testing.T) {
+	n := inProva(t, false)
+	n.nuovaSorda = true
+	ctx, annulla := context.WithCancel(t.Context())
+	defer annulla()
+	n.a.siSpegne = func() bool { annulla(); return false }
+	if e, err := n.a.riprendi(ctx, idInterrotta, n.utente); e != "" || err == nil || n.ultimo(t).Id != "" || n.corrente(t) != "1.3.0" {
+		t.Errorf("%q %v %+v", e, err, n.ultimo(t))
+	}
+}
+
 func TestSpegnimentoDuranteIlTornaIndietro(t *testing.T) {
 	for _, segnale := range []bool{false, true} {
 		p := nuovaProvaTorna(t)
-		spegniAllaProva(t, p.prova, 1, segnale)
+		spento := spegniAllaProva(t, p.prova, 1, segnale)
 		esito, err := p.a.esegui(t.Context())
-		interrottoDalloSpegnimento(t, p.prova, esito, err, aggiorna.EsitoRitornoInCorso)
+		interrottoDalloSpegnimento(t, p.prova, esito, err, spento, aggiorna.EsitoRitornoInCorso)
 		if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima {
 			t.Fatal("ritorno non fatto")
 		}
@@ -214,12 +273,13 @@ func TestSpegnimentoDuranteLaRipresa(t *testing.T) {
 func TestSiSpegne(t *testing.T) {
 	for corpo, voluto := range map[string]bool{
 		`[ "$*" = "--no-ask-password is-system-running" ] || exit 9; echo stopping; exit 1`: true,
-		"echo running":                 false,
-		"echo degraded; exit 1":        false,
-		"echo stopping piano":          false,
-		"echo stopping >&2; exit 1":    false,
-		"exit 1":                       false,
-		"echo stopping; /bin/sleep 60": false,
+		"echo running":                                 false,
+		"echo degraded; exit 1":                        false,
+		"echo stopping piano":                          false,
+		`printf "%-300s" stopping; echo piano; exit 1`: false,
+		"echo stopping >&2; exit 1":                    false,
+		"exit 1":                                       false,
+		"echo stopping; /bin/sleep 60":                 false,
 	} {
 		inizio := time.Now()
 		s := servizioSystemctl{programma: copione(t, corpo), tempo: 300 * time.Millisecond}
@@ -227,7 +287,13 @@ func TestSiSpegne(t *testing.T) {
 			t.Errorf("%q: %v", corpo, !voluto)
 		}
 	}
-	if v := spegnimentoVero(); v.programma != Systemctl || v.tempo != TempoSpegnimento || TempoSpegnimento > 10*time.Second {
+	// Il segnale dello spegnimento uccide la prima domanda: si rifà.
+	dir := t.TempDir()
+	s := servizioSystemctl{programma: copione(t, `if /bin/mkdir `+dir+`/prima 2>/dev/null; then kill -TERM $$; fi; echo stopping; exit 1`), tempo: 5 * time.Second}
+	if !s.siSpegne() {
+		t.Error("domanda uccisa e non rifatta")
+	}
+	if v := spegnimentoVero(); v.programma != Systemctl || v.tempo != TempoSpegnimento || TempoSpegnimento != 5*time.Second {
 		t.Errorf("%+v", v)
 	}
 	if errors.Is(spegnimento(nil), nil) {

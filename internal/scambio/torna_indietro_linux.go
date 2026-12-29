@@ -124,6 +124,9 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		// Senza l'esito la versione di prima non passerebbe il giornale: non la si avvia.
 		return "", err
 	}
+	if interrotto.Load() && a.siSpegne() {
+		return "", spegnimento(nil) // non si avvia nemmeno
+	}
 	err = g.avvia(fermo)
 	if err == nil {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)

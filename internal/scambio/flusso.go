@@ -391,6 +391,9 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		// Senza l'esito la vecchia non passerebbe il giornale: non la si avvia, gestrip aggiorna non vede esito.
 		return "", errors.Join(causa, err)
 	}
+	if interrotto.Load() && a.siSpegne() {
+		return "", errors.Join(causa, spegnimento(nil)) // la vecchia non si avvia nemmeno
+	}
 	err := g.avvia(fermo)
 	if err == nil {
 		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)

@@ -314,9 +314,22 @@ func spegnimentoVero() servizioSystemctl {
 }
 
 // siSpegne: systemd dice «stopping» da quando comincia lo spegnimento, prima di fermare le unità, e l'uscita è 1: conta il testo.
+//
+// Il segnale dello spegnimento arriva a tutta l'unità dell'aiutante, e può uccidere anche questa domanda: senza risposta si rifà, fino a
+// tre volte e in tutto nel tempo di s.
 func (s servizioSystemctl) siSpegne() bool {
-	b, _ := s.uscita(context.Background(), "is-system-running")
-	return string(bytes.TrimSpace(b)) == "stopping"
+	ctx, annulla := context.WithTimeout(context.Background(), s.tempo)
+	defer annulla()
+	for range 3 {
+		b, _ := s.uscita(ctx, "is-system-running")
+		if r := string(bytes.TrimSpace(b)); r != "" {
+			return r == "stopping"
+		}
+		if !clock.Aspetta(ctx, 100*time.Millisecond) {
+			break
+		}
+	}
+	return false
 }
 
 func (s servizioSystemctl) Ferma(ctx context.Context) error {
@@ -410,6 +423,9 @@ func (s servizioSystemctl) uscita(ctx context.Context, args ...string) ([]byte, 
 	err := cmd.Run()
 	if ctx.Err() != nil {
 		return nil, fmt.Errorf("systemctl %s: tempo massimo di %v scaduto o interrotto", strings.Join(args, " "), s.tempo)
+	}
+	if err != nil && uscita.troppa {
+		uscita.b.Reset() // un pezzo non è una risposta
 	}
 	if err != nil {
 		return uscita.b.Bytes(), fmt.Errorf("systemctl %s: %w (%s)", strings.Join(args, " "), err, bytes.TrimSpace(errori.b.Bytes()))
