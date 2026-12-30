@@ -156,7 +156,9 @@ chiavetta).
 **«Decaduta».** La prenotazione decade, e non riparte più da sola, se nel frattempo la versione è cambiata o il
 pacchetto non c'è più, o se GestRip è fermo e serve chi ti aiuta con GestRip («il giornale delle operazioni è fermo: serve chi ti aiuta con GestRip;
 dopo, prenota di nuovo»). Il riquadro dice «Decaduta:» con il motivo e «Non si aggiorna: per aggiornare va prenotato di
-nuovo.». Se la versione è ancora pronta, il pulsante «Aggiorna stanotte» torna e si prenota di nuovo.
+nuovo.». Se la versione è ancora pronta, il pulsante «Aggiorna stanotte» torna e si prenota di nuovo. Se
+invece il motivo dice che il pacchetto è difettoso, prenotare di nuovo la stessa versione non serve: ne va chiesta una
+corretta a chi ti aiuta con GestRip.
 
 ![Il riquadro «Aggiorna stanotte» con una prenotazione decaduta](img/15-decaduta-desktop.png)
 
@@ -421,8 +423,10 @@ scrive `./-NOME`.
 - Si fa **solo a negozio chiuso**: con l'orario di GestRip (06:30–21:00, uguale per tutti i giorni di apertura) dalle
   21:00 alle 04:25 nei giorni di apertura, e nei giorni di chiusura fino a 2 ore e 5 minuti prima dell'apertura del
   giorno dopo. A negozio aperto il comando rifiuta, non tocca niente e dice da quando si potrà rifare.
-- Prima di tutto fa un **backup verificato sulla chiavetta**: senza chiavetta configurata e inserita non aggiorna.
-- Poi passa il lavoro all'**aiutante dello scambio**, un programma del sistema che ferma GestRip, mette da parte una
+- Se il pacchetto è difettoso lo rifiuta subito, prima del backup, e non tocca niente: ne va chiesto uno corretto a chi ti
+  aiuta con GestRip.
+- Poi fa un **backup verificato sulla chiavetta**: senza chiavetta configurata e inserita non aggiorna.
+- Dopo il backup passa il lavoro all'**aiutante dello scambio**, un programma del sistema che ferma GestRip, mette da parte una
   copia del database, installa la versione nuova e la avvia; il comando aspetta l'esito, **al più 110 minuti**. In
   quel tempo **non spegnere il computer**; Ctrl-C e la chiusura del terminale non fermano l'aggiornamento.
 - Se finisce bene: «Aggiornamento riuscito: GestRip ora è alla versione … e risponde.».

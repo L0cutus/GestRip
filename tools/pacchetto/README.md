@@ -87,6 +87,7 @@ Dopo la copia: chiudi il terminale (la chiave cifrata è rimasta scritta lì) e 
 2. Metti nella cartella preparata (`~/gestrip-1.3.0-preparata`) gli altri file del pacchetto. Regole: niente
    collegamenti, niente cartelle vuote, nomi solo con lettere e cifre senza accenti, `.`, `-` e `_`, nessun nome che
    comincia con `.` o `-`, nessun file `manifest.json` o `manifest.json.minisig` (li scrive il programma).
+   `bin/gestrip` ci deve essere ed essere eseguibile, e così `llama-server`, se c'è (`chmod +x`): se no `crea` si rifiuta.
 3. Inserisci la chiavetta e firma:
 
        ~/pacchetto crea -versione 1.3.0 -da ~/gestrip-1.3.0-preparata -chiave "/media/$USER/<NOME>/gestrip-firma/minisign.key" -out ~/gestrip-1.3.0
@@ -129,7 +130,7 @@ fisso, né in una chat o in una mail.
    stessa cartella.
 4. Prova che la chiave ricopiata funziona, con una cartella di prova con un file solo:
 
-       mkdir -p ~/prova-chiave && echo prova > ~/prova-chiave/prova.txt
+       mkdir -p ~/prova-chiave/bin && echo prova > ~/prova-chiave/bin/gestrip && chmod +x ~/prova-chiave/bin/gestrip
        ~/pacchetto crea -versione 0.0.1 -da ~/prova-chiave -chiave "/media/$USER/<NOME>/gestrip-firma/minisign.key" -out ~/prova-chiave-pacchetto
        ~/pacchetto verifica -chiave-pubblica "/media/$USER/<NOME>/gestrip-firma/minisign.pub" -versione-programma 0.0.0 ~/prova-chiave-pacchetto
 

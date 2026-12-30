@@ -1077,6 +1077,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
 98. **Aiutante fermato mentre aspetta la versione nuova, con il comando morto: scrive ancora «fallito» (revisione della 291, 30/12/2026). Media, dopo il negozio. Solo letto, era così da prima.**
    Se il comando è morto e arriva un SIGTERM all'aiutante (non lo spegnimento del PC) prima che si accorga della pagina di blocco, `interrotto` avvia `current` e scrive «fallito», che la ripresa
    rifiuta: serve chi interviene. Prima della 291 la finestra durava 15 minuti, adesso pochi secondi. Nel ritorno e nel torna-indietro c'è già `lasciaAllaRipresa` (283, 286).
+99. **Pacchetto rifiutato e chiavetta notturna configurata in un altro posto, insieme: la prenotazione non decade (revisione della 266, 30/12/2026). Bassa. Solo letto, era così da prima.**
+   `notte` controlla che `backup_chiavetta` sia quella dell'unità prima di guardare il pacchetto, e quel rifiuto rimanda alla notte dopo. Finché la riga è sbagliata
+   il pacchetto non si guarda; sistemata quella, la prenotazione decade con il suo motivo. Vale per ogni pacchetto rifiutato, non solo per quello della 266. Niente viene toccato.
 
 ## Note per lo standalone
 

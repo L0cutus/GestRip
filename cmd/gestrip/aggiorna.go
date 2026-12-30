@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -34,6 +35,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 	"github.com/L0cutus/gestrip/internal/scambio"
 	"github.com/L0cutus/gestrip/internal/segreti"
+	"github.com/L0cutus/gestrip/internal/sidecar"
 )
 
 // Il giornale di un aggiornamento: nome dell'operazione e passi. Il passo «avvio e controllo» si scrive PRIMA della
@@ -392,12 +394,35 @@ func (a *ambienteAggiorna) controllaCorrente(comando string) error {
 	return nil
 }
 
+// testoProgrammaDifettoso è il rifiuto di programmaNelPacchetto, con la versione del pacchetto. Senza punto finale e senza «Non ho
+// toccato niente»: li aggiungono messaggioAggiorna e decadi; la pagina Aggiornamenti ci mette dopo la data.
+const testoProgrammaDifettoso = "il pacchetto %s è difettoso: il programma che legge i dettati manca o non si può avviare. " +
+	"Chiedi un pacchetto nuovo a chi ti aiuta con GestRip"
+
+// programmaNelPacchetto rifiuta un pacchetto che lascerebbe GestRip senza il programma dell'estrazione dai dettati (slice 266, D-262).
+// Se la configurazione lo prende da <radice>/current/, dopo lo scambio sarà quello del pacchetto: il manifest deve averlo, ed
+// eseguibile, se no serve non parte (non eseguibile) o parte senza estrazione (assente). Vale anche se manca già adesso. In ogni altro
+// caso non dice niente, perché un pacchetto buono non va mai rifiutato: nessuna estrazione, programma altrove, o un «..» nel percorso
+// (current è un collegamento: togliendo il «..» dal testo si può finire in un posto diverso da quello che apre il kernel).
+func programmaNelPacchetto(conf apparecchio.Configurazione, radice string, r pacchetto.Risultato) error {
+	i := slices.IndexFunc(conf.Sidecar, func(c sidecar.Comando) bool { return c.Nome == apparecchio.SidecarEstrazione })
+	if i < 0 || slices.Contains(strings.Split(conf.Sidecar[i].Programma, "/"), "..") {
+		return nil
+	}
+	relativo, dentro := strings.CutPrefix(filepath.Clean(conf.Sidecar[i].Programma), filepath.Join(radice, aggiorna.NomeCorrente)+"/")
+	if !dentro || slices.ContainsFunc(r.Manifest.File, func(f pacchetto.VoceFile) bool { return f.Percorso == relativo && f.Eseguibile }) {
+		return nil
+	}
+	return &pacchetto.Rifiuto{Messaggio: fmt.Sprintf(testoProgrammaDifettoso, r.Versione)}
+}
+
 // esegui è gestrip aggiorna. Ordine (D-220):
 //
 //  1. rifiuti che non toccano niente: root, segreti nell'ambiente, cartella dello scambio (i controlli
 //     dell'aiutante), current diversa dal binario lanciato, versione ritirata nei download (D-244), pacchetto (verifica
 //     completa con le chiavi del programma),
-//     ammissibilità con il massimo mai installato, chiavetta non configurata o non utilizzabile. Il database non si apre;
+//     ammissibilità con il massimo mai installato, programma dell'estrazione che nel pacchetto manca o non è eseguibile
+//     (programmaNelPacchetto, D-262), chiavetta non configurata o non utilizzabile. Il database non si apre;
 //  2. lucchetto del giornale (tenuto fino alla fine, attesa compresa), giornale non fermo, lucchetto dell'aggiornamento (solo
 //     aggiorna, lo sonda l'eccezione di serve), stato dell'aiutante, di nuovo massimo e current, lucchetto dei backup;
 //     poi si apre il database (slice 274): copia isolata, orario (D-215), richiesta già presente. Ancora rifiuti;
@@ -471,6 +496,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}
 	if err := aggiorna.Ammissibile(a.programma, massimo, conf.Canale(), r.Manifest); err != nil {
+		return err
+	}
+	if err := programmaNelPacchetto(conf, a.radice, r); err != nil {
 		return err
 	}
 	v := r.Versione.String()
@@ -938,7 +966,10 @@ func avvisaDatiInMovimento(avvisi io.Writer) {
 func messaggioAggiorna(err error) string {
 	var r *pacchetto.Rifiuto
 	if errors.As(err, &r) {
-		return "pacchetto rifiutato: " + r.Messaggio + ". Non ho toccato niente"
+		return pacchettoRifiutato(r) + ". Non ho toccato niente"
 	}
 	return err.Error()
 }
+
+// pacchettoRifiutato è il rifiuto senza la coda, per chi la aggiunge da sé (decadi).
+func pacchettoRifiutato(r *pacchetto.Rifiuto) string { return "pacchetto rifiutato: " + r.Messaggio }

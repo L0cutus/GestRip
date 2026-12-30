@@ -97,7 +97,7 @@ jobs:
           grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"
       - name: comando morto con systemd vero
         # Slice 291 (D-293): gestrip aggiorna ucciso con la versione nuova in prova; la unit path fa ripartire l'aiutante, una volta sola.
-        # Come i passi sopra: si pretende la riga del PASS, un salto è rosso. Pulisce tutto quello che posa.
+        # Dalla 266 anche il ritorno da solo, con il comando vivo. Come i passi sopra: si pretende la riga del PASS, un salto è rosso. Pulisce tutto quello che posa.
         if: ${{ !cancelled() }}
         env:
           GESTRIP_PROVA_COMANDO_MORTO: "1"

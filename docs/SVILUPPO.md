@@ -7065,7 +7065,8 @@ Stefano in `tools/pacchetto/README.md`. Uscite 0 riuscito, 1 rifiuto o errore (`
   (se no solo un avviso `ATTENZIONE`). Passo 2: copia senza seguire collegamenti (rifiuta collegamenti simbolici, file
   speciali, cartelle vuote, `manifest.json` e la firma nella radice, la chiave come collegamento fisico, un file
   cambiato fra l'elenco e la copia) in una temporanea `.<nome>.tmp-*` accanto, con cartelle 0755 e file 0644/0755
-  qualunque sia la umask, e il manifest. Passo 3: password, decifratura, firma. Passo 4: riverifica con
+  qualunque sia la umask, e il manifest. Dalla 266 (D-262), prima della password, rifiuta anche se `bin/gestrip` manca o non è
+  eseguibile, o se un file di nome `llama-server`, dovunque sia, non è eseguibile. Passo 3: password, decifratura, firma. Passo 4: riverifica con
   `pacchetto.Verifica`, la pubblica derivata dalla privata e versione del programma `0.0.0-beta.1` (la più piccola
   valida, quindi `0.0.0-beta.1` non si può creare); i nomi che la 208 non accetta li rifiuta qui, con il messaggio
   della 208. Passo 5: rinomina con `RENAME_NOREPLACE`. Con un errore o un segnale la temporanea si toglie. Manifest:
@@ -7269,7 +7270,8 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
 - **Prova della procedura di ripristino con systemd vero, in CI (slice 289b, D-291)**: `TestProceduraConSystemdVero` posa GestRip con
   `deploy/posa.sh` e dà da root i comandi letti da `deploy/README.md`. Si accende con `GESTRIP_PROVA_PROCEDURA=1` e rifiuta fuori da GitHub Actions.
 - **Prova del comando morto con systemd vero, in CI (slice 291, D-293)**: `TestComandoMortoConSystemdVero` uccide `gestrip aggiorna` con la versione nuova in
-  prova e conta i giri dell'aiutante: due, mai di più. I binari hanno una chiave fidata generata dalla prova e accettano un disco loop come chiavetta
+  prova e conta i giri dell'aiutante: due, mai di più. Dalla 266 c'è anche il comando lasciato vivo con una versione guasta: un giro solo, ritorno da sé,
+  database di quell'aggiornamento al suo posto e massimo installato che non scende. I binari hanno una chiave fidata generata dalla prova e accettano un disco loop come chiavetta
   (`go build -overlay`). Si accende con `GESTRIP_PROVA_COMANDO_MORTO=1` e rifiuta fuori da GitHub Actions.
 - **Prova di `NeedDaemonReload` con systemd vero, in CI (slice 241, D-241)**: `TestNeedDaemonReloadConSystemdVero`
   (`cmd/gestrip`) scrive in `/etc/systemd/system` un'unità sua, la riscrive senza ricaricare e controlla che systemd dica
@@ -7310,7 +7312,9 @@ voce OPS-22 in parte (la prova vera è della 217).
      `current` illeggibile → rifiuto); verifica completa del pacchetto
      (`pacchetto.VerificaConChiaviDelProgramma`: oggi le chiavi del programma sono vuote, quindi ogni pacchetto vero
      si rifiuta; i test usano la chiave finta); `aggiorna.Ammissibile` con `MassimoInstallato(scambio.Radice,
-     scambio.FileStato)`; chiavetta dei backup non configurata, o configurata ma non utilizzabile
+     scambio.FileStato)`; dalla 266 (D-262, D-294) il programma dell'estrazione: se la configurazione lo prende da `current/`, il
+     manifest deve averlo ed eseguibile, anche se oggi manca già (`programmaNelPacchetto`; altrove, o con un «..» nel percorso, non si
+     controlla niente); chiavetta dei backup non configurata, o configurata ma non utilizzabile
      (`backup.ControllaChiavetta`: non montata, stesso dispositivo dei dati, non scrivibile). Il database non si apre;
   2. lucchetto del giornale (tenuto **per tutto il giro, attesa compresa**), poi il **lucchetto dell'aggiornamento**
      `.lucchetto-aggiornamento` (`giornale.PrendiAggiornamento`, tenuto solo da aggiorna, lasciato per primo), poi
@@ -8312,8 +8316,8 @@ Scritture che cadono a metà e ora della conferma: D-261 (slice 265).
     dopo alle 23:00.»;
   - **decadenza**: cartella dei download o pacchetto della versione spariti (installato, ritirato, sostituito da una
     più nuova), cartella che non è vera (anche un collegamento al posto della cartella dei download), manifest che è
-    un collegamento o non è un file normale, impronta diversa, pacchetto rifiutato dalla verifica o non ammissibile
-    (`*pacchetto.Rifiuto`, anche «il programma è già questa versione»: non cambierebbe la notte dopo), e il **giornale
+    un collegamento o non è un file normale, impronta diversa, pacchetto rifiutato dalla verifica, non ammissibile
+    o senza il programma dell'estrazione (`*pacchetto.Rifiuto`, anche «il programma è già questa versione»: non cambierebbe la notte dopo), e il **giornale
     fermo** (ogni stato che ferma l'avvio, controllato sotto il lucchetto e anche come `*giornale.ErrFermo` di
     `IniziaConId`): motivo «il giornale delle operazioni è fermo: serve il tecnico; dopo, prenota di nuovo». Così una
     prenotazione rimasta attiva dopo un blackout fra l'inizio del giornale e il suo togli non riparte da sola dopo la
@@ -8715,7 +8719,8 @@ e `pagine/torna_indietro.html`, `pagine/aggiornamenti.html` (pulsante, riquadri,
     vedere con una stampante vera o finta;
   - **chiavetta dei backup** prima della 230: un montaggio presente all'avvio diventa in sola lettura dentro l'unità, e
     il backup notturno di `serve` lo rifiuta («montata in sola lettura»); uno montato dopo forse no (propagazione);
-  - **sidecar llama-server** (231) dentro `ProtectSystem=strict`, `MemoryMax=5G`, `PrivateTmp`: non dovrebbe scrivere
+  - **sidecar llama-server** (231; il controllo sul manifest prima dello scambio c'è già dalla 266, quello sulla copia
+    installata è un'altra cosa e resta della 231) dentro `ProtectSystem=strict`, `MemoryMax=5G`, `PrivateTmp`: non dovrebbe scrivere
     fuori dalla sua memoria; il modello sta fuori da `ReadWritePaths` e si legge soltanto;
   - `ProtectKernelLogs=yes` (l'aiutante e la notte non l'hanno): `serve` non legge `/dev/kmsg`;
   - il controllo del volume cifrato legge `/proc/self/mountinfo` e `/sys/dev/block` con `ProtectKernelTunables=yes`

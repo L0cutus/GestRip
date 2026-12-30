@@ -360,6 +360,11 @@ func TestNotteDecade(t *testing.T) {
 			if !presente || pr.Attiva() || !strings.Contains(pr.Decaduta.Motivo, c.dice) || !pr.Decaduta.Quando.Equal(p.orologio.Adesso()) {
 				t.Fatalf("prenotazione %+v %+v", pr, pr.Decaduta)
 			}
+			// La coda sta nel messaggio, una volta sola, e mai nel motivo che va in pagina (slice 266).
+			const coda = "Non ho toccato niente"
+			if strings.Contains(pr.Decaduta.Motivo, coda) || strings.Count(err.Error(), coda) != 1 {
+				t.Errorf("motivo %q, messaggio %q", pr.Decaduta.Motivo, err)
+			}
 			// La notte dopo: niente da fare, niente scritto.
 			prima, _ := os.ReadFile(p.file)
 			p.orologio.Sposta(24 * time.Hour)

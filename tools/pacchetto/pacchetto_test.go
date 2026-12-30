@@ -747,6 +747,81 @@ func TestCreaRifiuti(t *testing.T) {
 	})
 }
 
+// Il programma e llama-server devono essere eseguibili (slice 266, D-262): il rifiuto arriva prima della password e non lascia niente.
+// Gli altri file non si guardano, e llama-server può non esserci.
+func TestCreaProgrammiEseguibili(t *testing.T) {
+	privata, pubblica := chiaveSuDisco(t)
+	permessi := func(t *testing.T, nome string, p os.FileMode) {
+		t.Helper()
+		if err := os.Chmod(nome, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for nome, c := range map[string]struct {
+		prepara, durante func(t *testing.T, da string)
+		rifiuto          string // %s è la cartella preparata; vuoto: il pacchetto si crea
+	}{
+		"senza bin/gestrip": {prepara: func(t *testing.T, da string) {
+			if err := os.Rename(filepath.Join(da, "bin"), filepath.Join(da, "programmi")); err != nil {
+				t.Fatal(err)
+			}
+		}, rifiuto: `manca "bin/gestrip" nella cartella preparata: è il programma, mettilo in "%s/bin/gestrip"`},
+		"bin/gestrip senza x": {prepara: func(t *testing.T, da string) { permessi(t, filepath.Join(da, "bin", "gestrip"), 0o644) },
+			rifiuto: `"bin/gestrip" non è eseguibile: rendilo tale con chmod +x "%s/bin/gestrip"`},
+		"llama-server senza x": {prepara: func(t *testing.T, da string) { scrivi(t, filepath.Join(da, "llama-server"), "x", 0o644) },
+			rifiuto: `"llama-server" non è eseguibile: rendilo tale con chmod +x "%s/llama-server"`},
+		"llama-server senza x in una sottocartella": {prepara: func(t *testing.T, da string) {
+			scrivi(t, filepath.Join(da, "ai", "bin", "llama-server"), "x", 0o600)
+		}, rifiuto: `"ai/bin/llama-server" non è eseguibile: rendilo tale con chmod +x "%s/ai/bin/llama-server"`},
+		"x tolto fra l'elenco e la copia": {durante: func(t *testing.T, da string) { permessi(t, filepath.Join(da, "bin", "gestrip"), 0o600) },
+			rifiuto: `"bin/gestrip" non è eseguibile: rendilo tale con chmod +x "%s/bin/gestrip"`},
+		"x messo fra l'elenco e la copia": {prepara: func(t *testing.T, da string) { permessi(t, filepath.Join(da, "bin", "gestrip"), 0o644) },
+			durante: func(t *testing.T, da string) { permessi(t, filepath.Join(da, "bin", "gestrip"), 0o755) }},
+		"senza llama-server":      {},
+		"x solo per il gruppo":    {prepara: func(t *testing.T, da string) { permessi(t, filepath.Join(da, "bin", "gestrip"), 0o654) }},
+		"llama-server eseguibile": {prepara: func(t *testing.T, da string) { scrivi(t, filepath.Join(da, "ai", "llama-server"), "x", 0o755) }},
+		"librerie e altri senza x": {prepara: func(t *testing.T, da string) {
+			for _, n := range []string{"ai/libggml.so", "ai/llama-server.txt", "ai/Llama-Server", "llama-server-note", "altro/gestrip"} {
+				scrivi(t, filepath.Join(da, filepath.FromSlash(n)), "x", 0o644)
+			}
+		}},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			da := preparata(t)
+			if c.prepara != nil {
+				c.prepara(t, da)
+			}
+			agganci(t, passwordFinta)
+			chiesta, risposta := 0, leggiPassword
+			leggiPassword = func(d string, w io.Writer) ([]byte, error) { chiesta++; return risposta(d, w) }
+			if c.durante != nil {
+				primaDellaCopia = func(string) { c.durante(t, da) }
+			}
+			base := t.TempDir()
+			out := filepath.Join(base, "p")
+			codice, _, e := lancia("crea", "-versione", "1.3.0", "-da", da, "-chiave", privata, "-out", out)
+			if c.rifiuto == "" {
+				if codice != 0 || chiesta != 1 {
+					t.Fatalf("uscita %d, password chiesta %d volte, %q", codice, chiesta, e)
+				}
+				if _, err := pacchetto.Verifica(out, []minisign.PublicKey{leggiPub(t, pubblica)}, "1.2.0"); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if atteso := "pacchetto: " + fmt.Sprintf(c.rifiuto, da) + "\n"; codice != 1 || e != atteso {
+				t.Errorf("uscita %d, %q, atteso %q", codice, e, atteso)
+			}
+			if chiesta != 0 {
+				t.Error("password chiesta")
+			}
+			if voci, err := os.ReadDir(base); err != nil || len(voci) != 0 {
+				t.Errorf("è rimasto: %v %v", voci, err)
+			}
+		})
+	}
+}
+
 // Chiavi che non vanno: non cifrata, SLH-DSA (di minisign 2.0, anche con la password giusta), file che non è una chiave.
 func TestCreaChiaviNonAccettate(t *testing.T) {
 	dir := t.TempDir()

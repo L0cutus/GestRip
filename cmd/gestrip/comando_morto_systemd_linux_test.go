@@ -42,7 +42,7 @@ import (
 // La prova vera del comando morto (slice 291, D-293, voce 92): `gestrip aggiorna` ucciso mentre la versione nuova è in prova. Dice che
 // l'aiutante smette subito di aspettare, che gestrip-scambio.path lo fa ripartire da solo per la richiesta «riprendi» rimasta lì, e che
 // i giri sono due e mai di più. Comando, aiutante, serve e unità sono quelli veri. Gira in CI (passo a sé): scrive in /opt, /etc e
-// /var/lib, quindi vuole una macchina usa e getta.
+// /var/lib, quindi vuole una macchina usa e getta. Con le stesse cose posate fa anche il ritorno per intero, con il comando vivo (slice 266).
 
 const (
 	accensioneProvaComandoMorto = "GESTRIP_PROVA_COMANDO_MORTO"
@@ -366,6 +366,100 @@ func dopoIDueGiri(t *testing.T, id string, dal time.Time, vista bool) time.Time 
 	return secondo
 }
 
+// tornaDaSola: `gestrip aggiorna` alla 1.5.1 guasta, lasciato vivo. L'aiutante vede i riavvii e rimette da solo la 1.5.0 con il database di
+// prima, in un giro solo, e il comando esce dicendolo.
+func tornaDaSola(t *testing.T, percorso string) {
+	// Un segno scritto adesso, con la 1.5.0 al lavoro: la copia fatta per l'aggiornamento di prima, dalla 1.4.0, non ce l'ha.
+	const segno = "2026-12-31T11:22:33.000000Z"
+	d, err := db.ApriEsistente(percorso)
+	must(t, err)
+	e, err := d.Scrittura.Exec(`UPDATE impostazioni SET aggiornata_il = ? WHERE chiave = ?`, segno, jobs.ChiaveGiorniApertura)
+	must(t, errors.Join(err, d.Chiudi()))
+	if n, err := e.RowsAffected(); err != nil || n != 1 {
+		t.Fatalf("segno nel database: %d righe, %v", n, err)
+	}
+	dal := time.Now()
+	prima, err := os.Stat(percorso)
+	must(t, err)
+	ctx, annulla := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer annulla()
+	b, err := exec.CommandContext(ctx, scambio.Programma, "aggiorna", filepath.Join(chiavettaDellaProva, "gestrip-1.5.1")).CombinedOutput()
+	detto := string(b)
+	t.Logf("comando finito in %.1f s: %v\n%s", time.Since(dal).Seconds(), err, detto)
+	var uscita *exec.ExitError
+	if !errors.As(err, &uscita) || uscita.ExitCode() != uscitaNienteCambiato ||
+		!strings.Contains(detto, "la versione 1.5.1 non rispondeva e GestRip è tornato da solo alla versione 1.5.0 con il database di prima") {
+		t.Fatalf("il comando non dice il ritorno: %v", err)
+	}
+	// L'aiutante esce poco dopo l'esito, e senza Restart= resta fermo: il caso dopo conta solo i suoi giri.
+	aspettaChe(t, "l'aiutante non finisce", time.Minute, func() bool {
+		s := mostra(t, scambio.NomeAiutante, "ActiveState")
+		return s == "inactive" || s == "failed"
+	})
+
+	s, _, err := aggiorna.LeggiStato(scambio.FileStato)
+	must(t, err)
+	u := s.UltimoScambio
+	if u.Esito != aggiorna.EsitoRitornato || u.Da != "1.5.0" || u.A != "1.5.1" || !strings.Contains(u.Messaggio, "la versione nuova non resta in funzione") {
+		t.Fatalf("stato %+v", u)
+	}
+	if let := giornale.Leggi(scambio.CartellaDati); let.Stato != giornale.FallitaConRitorno || let.Reg.Id != u.Id {
+		t.Errorf("giornale %v", let.Stato)
+	}
+	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.5.0" {
+		t.Errorf("current %v %v", c, err)
+	}
+	// La 1.5.1 non si reinstalla: il ritorno non abbassa il massimo.
+	if m, err := aggiorna.MassimoInstallato(scambio.Radice, scambio.FileStato); err != nil || m != "1.5.1" {
+		t.Errorf("massimo installato %q %v", m, err)
+	}
+	giri := 0
+	for _, v := range journalDi(t, scambio.NomeAiutante, dal) {
+		if v.tipo == avvioDiUnità {
+			giri++
+		}
+	}
+	if giri != 1 {
+		t.Errorf("giri dell'aiutante: %d, voluto uno", giri)
+	}
+	if n := quanteDicono(journalDi(t, scambio.NomeServizio, dal), guastoDellaProva); n <= scambio.RiavviiMassimi {
+		t.Errorf("la nuova guasta è caduta %d volte, volute più di %d", n, scambio.RiavviiMassimi)
+	}
+
+	// Il database che aveva la nuova è da parte, e al suo posto c'è la copia fatta per questo aggiornamento, con il segno.
+	daParte, err := os.Stat(u.DatiNuovi)
+	must(t, err)
+	adesso, err := os.Stat(percorso)
+	must(t, err)
+	if !os.SameFile(daParte, prima) || os.SameFile(adesso, prima) {
+		t.Errorf("il database di prima non è al suo posto (dati della nuova in %s)", u.DatiNuovi)
+	}
+	d, err = db.ApriEsistente(percorso)
+	must(t, err)
+	var valore string
+	err = d.Lettura.QueryRow(`SELECT aggiornata_il FROM impostazioni WHERE chiave = ?`, jobs.ChiaveGiorniApertura).Scan(&valore)
+	if err := errors.Join(err, d.Chiudi()); err != nil || valore != segno {
+		t.Errorf("nel database di prima il segno è %q, voluto %q (%v)", valore, segno, err)
+	}
+
+	// Risponde proprio la 1.5.0.
+	if !rispondeOk() {
+		t.Error("la 1.5.0 non risponde")
+	}
+	file := strings.Fields(comandoDaRoot(t, "stat", "-L", "-c", "%d:%i", "/proc/"+mostra(t, scambio.NomeServizio, "MainPID")+"/exe",
+		filepath.Join(scambio.Radice, aggiorna.CartellaReleases, "1.5.0", "bin", "gestrip")))
+	if len(file) != 2 || file[0] != file[1] {
+		t.Errorf("il processo del servizio non è la 1.5.0: %q", file)
+	}
+
+	// Il caso dopo vuole che non ci siano database messi da parte: questi li toglie chi li ha fatti nascere.
+	messi, err := filepath.Glob(percorso + ".dopo-*")
+	must(t, err)
+	for _, f := range messi {
+		must(t, os.Remove(f))
+	}
+}
+
 func TestComandoMortoConSystemdVero(t *testing.T) {
 	if os.Getenv(accensioneProvaComandoMorto) != "1" {
 		t.Skipf("prova vera con sudo e systemd, solo in CI; si accende con %s=1", accensioneProvaComandoMorto)
@@ -403,6 +497,8 @@ func TestComandoMortoConSystemdVero(t *testing.T) {
 	vecchia := compilaPerLaProva(t, "1.4.0", comuni)
 	buona := compilaPerLaProva(t, "1.5.0", comuni)
 	guasta := compilaPerLaProva(t, "1.6.0", append(slices.Clone(comuni), sostituzioneDelGuasto))
+	// Un numero suo, fra la buona e la 1.6.0: una versione tornata indietro non si reinstalla.
+	guastaVivo := compilaPerLaProva(t, "1.5.1", append(slices.Clone(comuni), sostituzioneDelGuasto))
 
 	dir := t.TempDir()
 	inizio := time.Now()
@@ -447,7 +543,7 @@ func TestComandoMortoConSystemdVero(t *testing.T) {
 	comandoDaRoot(t, "ln", "-s", "releases/1.4.0", scambio.Radice+"/current")
 	comandoDaRoot(t, "install", "-d", "-m", "0700", "-o", io.Uid, "-g", io.Gid, scambio.CartellaDati, scambio.CartellaRichiesta)
 
-	// La chiavetta: un file system suo, dell'utente del servizio, con i due pacchetti.
+	// La chiavetta: un file system suo, dell'utente del servizio, con i pacchetti.
 	disco := filepath.Join(dir, "chiavetta.img")
 	must(t, os.WriteFile(disco, nil, 0o600))
 	must(t, os.Truncate(disco, 2<<30))
@@ -457,6 +553,7 @@ func TestComandoMortoConSystemdVero(t *testing.T) {
 	comandoDaRoot(t, "chown", io.Uid+":"+io.Gid, chiavettaDellaProva)
 	pacchettoDellaProva(t, chiavettaDellaProva+"/gestrip-1.5.0", "1.5.0", buona, priv)
 	pacchettoDellaProva(t, chiavettaDellaProva+"/gestrip-1.6.0", "1.6.0", guasta, priv)
+	pacchettoDellaProva(t, chiavettaDellaProva+"/gestrip-1.5.1", "1.5.1", guastaVivo, priv)
 
 	// posa mette un file di root dove non c'è niente.
 	posa := func(dove, testo string) {
@@ -511,7 +608,7 @@ func TestComandoMortoConSystemdVero(t *testing.T) {
 	comandoDaRoot(t, "systemctl", "start", "gestrip.service")
 	aspettaChe(t, "la 1.4.0 non risponde", time.Minute, rispondeOk)
 
-	// Da qui la prova uccide il comando e guarda: nessun systemctl che avvia, ferma o riavvia.
+	// Da qui la prova lancia il comando, di solito lo uccide, e guarda: nessun systemctl che avvia, ferma o riavvia.
 	buonaFinita := t.Run("nuova buona", func(t *testing.T) {
 		dal := time.Now()
 		id := uccidiInProva(t, "1.5.0")
@@ -537,6 +634,12 @@ func TestComandoMortoConSystemdVero(t *testing.T) {
 	})
 	if !buonaFinita {
 		return // la nuova guasta parte dalla 1.5.0 al lavoro
+	}
+
+	// Lascia la 1.5.0 al lavoro sul database di prima, con il giornale chiuso: da lì parte il caso dopo.
+	tornata := t.Run("nuova guasta, comando vivo", func(t *testing.T) { tornaDaSola(t, percorso) })
+	if !tornata {
+		return
 	}
 
 	t.Run("nuova guasta", func(t *testing.T) {

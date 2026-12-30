@@ -111,8 +111,8 @@ func argomentiNotte(args []string) error {
 //  4. il giro di gestrip aggiorna (esegui), con la prenotazione tolta appena il giornale è iniziato.
 //
 // Destino della prenotazione: un rifiuto con il lucchetto preso e prima dell'inizio del giornale la lascia con
-// l'ultimo tentativo e il motivo (si riprova la notte dopo), tranne un pacchetto rifiutato dalla verifica o non
-// ammissibile (*pacchetto.Rifiuto: non cambierebbe la notte dopo), che la fa decadere; dopo l'inizio del giornale non
+// l'ultimo tentativo e il motivo (si riprova la notte dopo), tranne un pacchetto rifiutato dalla verifica, non
+// ammissibile o difettoso (*pacchetto.Rifiuto: non cambierebbe la notte dopo), che la fa decadere; dopo l'inizio del giornale non
 // c'è più, e l'esito è nel giornale e nello stato dell'aiutante come per gestrip aggiorna. Codici d'uscita quelli di
 // gestrip aggiorna.
 func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
@@ -205,7 +205,7 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 		return a.rimettiSeAltroServe(out, file, p.Prenotazione, err)
 	}
 	if r := (*pacchetto.Rifiuto)(nil); errors.As(err, &r) {
-		return a.decadi(out, file, letti, p.Prenotazione, messaggioAggiorna(err))
+		return a.decadi(out, file, letti, p.Prenotazione, pacchettoRifiutato(r))
 	}
 	if f := (*giornale.ErrFermo)(nil); errors.As(err, &f) {
 		return a.giornaleFermo(out, file, letti, p.Prenotazione, f.Lettura.Stato)

@@ -159,6 +159,10 @@ func comandoCrea(argomenti []string, stdout, stderr io.Writer) error {
 		}
 		m.File = append(m.File, vf)
 	}
+	// Un controllo solo, qui: vale quello che la copia ha letto, qualunque cosa sia successa dopo l'elenco.
+	if err := controllaEseguibili(sorgente, m.File); err != nil {
+		return err
+	}
 	byteMan, err := codificaManifest(m)
 	if err != nil {
 		return err
@@ -339,6 +343,24 @@ func copiaFile(sorgente, temporanea string, vc voceSorgente) (pacchetto.VoceFile
 		return pacchetto.VoceFile{}, fmt.Errorf("non riesco a copiare %q: %v", vc.percorso, err)
 	}
 	return pacchetto.VoceFile{Percorso: vc.percorso, Dimensione: n, SHA256: hex.EncodeToString(h.Sum(nil)), Eseguibile: eseguibile}, nil
+}
+
+// controllaEseguibili rifiuta un pacchetto che nessun PC potrebbe usare (slice 266, D-262): bin/gestrip deve esserci ed essere
+// eseguibile, e ogni file di nome llama-server, il programma dell'estrazione dai dettati, deve essere eseguibile. llama-server può
+// mancare: se serve lo sa solo il PC (gestrip aggiorna). Gli altri file non si guardano: una libreria .so senza bit x va bene.
+func controllaEseguibili(sorgente string, file []pacchetto.VoceFile) error {
+	const programma = "bin/gestrip"
+	trovato := false
+	for _, f := range file {
+		trovato = trovato || f.Percorso == programma
+		if !f.Eseguibile && (f.Percorso == programma || path.Base(f.Percorso) == "llama-server") {
+			return fmt.Errorf("%q non è eseguibile: rendilo tale con chmod +x %q", f.Percorso, filepath.Join(sorgente, f.Percorso))
+		}
+	}
+	if !trovato {
+		return fmt.Errorf("manca %q nella cartella preparata: è il programma, mettilo in %q", programma, filepath.Join(sorgente, programma))
+	}
+	return nil
 }
 
 // creaCartelle crea le cartelle di un percorso relativo dentro la temporanea con i permessi 0755, qualunque sia la
