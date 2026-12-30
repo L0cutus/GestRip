@@ -26,4 +26,5 @@ Capitolo 15: che cosa succede con un secondo `gestrip serve`. Le frasi per il ti
 
 ## Prove
 - Difetto riprodotto prima del codice con quattro sonde, tutte rosse; il caso del processo sospeso è diventato una prova.
-- **Mutazioni:** 22 su 22. Tre erano vive al primo giro (i comandi che creano il file prima della richiesta): aggiunto il controllo.
+- **Mutazioni:** 22 su 22 sul codice, 5 su 5 sulle correzioni della revisione. Cinque in tutto erano vive al primo giro: aggiunte le prove (i comandi che creano il file prima della richiesta; la
+  cartella dei dati che manca; il giornale che si ferma mentre `serve` è sospeso).

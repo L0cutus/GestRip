@@ -25,7 +25,31 @@ import (
 
 // Voce 87 (slice 285, D-287): la 1.4.0 lanciata a mano passa i controlli e si ferma (qui su una FIFO al posto di
 // mountinfo, letto fra i controlli e db.Apri); intanto l'aggiornamento finisce, current è la 1.5.0; poi si sveglia.
+// Oppure l'operazione è cominciata e si è interrotta: current è ancora la 1.4.0, ma il giornale adesso la ferma.
 func TestServeSospesoDuranteUnAggiornamento(t *testing.T) {
+	t.Run("aggiornamento finito", func(t *testing.T) {
+		serveSospeso(t, "1.5.0", func(t *testing.T, p *provaRipresa) {
+			must(t, os.MkdirAll(filepath.Join(p.l.radice, "releases", "1.5.0"), 0o700))
+			must(t, aggiorna.Scambia(p.l.radice, "1.5.0"))
+			s, err := sql.Open("sqlite", p.db)
+			must(t, err)
+			_, err = s.Exec(`CREATE TABLE della_1_5_0 (x TEXT)`) // il database migrato: la 1.4.0 non la conosce
+			must(t, errors.Join(err, s.Close()))
+		})
+	})
+	t.Run("operazione interrotta", func(t *testing.T) {
+		serveSospeso(t, "", func(t *testing.T, p *provaRipresa) {
+			l, err := giornale.Prendi(p.dati)
+			must(t, err)
+			_, err = giornale.IniziaConId(l, p.o, operazioneAggiornamento, "1.4.0", "1.5.0", idRipresa, passiAggiornamento)
+			must(t, errors.Join(err, l.Rilascia()))
+		})
+	})
+}
+
+// serveSospeso: intanto succede mentre serve è sospeso; al risveglio non deve partire, e l'errore deve dire motivo.
+func serveSospeso(t *testing.T, motivo string, intanto func(*testing.T, *provaRipresa)) {
+	t.Helper()
 	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
 	must(t, os.Remove(p.db))
 	must(t, os.Remove(filepath.Join(p.dati, "giornale.json"))) // nessuna operazione: un giorno normale
@@ -66,14 +90,7 @@ func TestServeSospesoDuranteUnAggiornamento(t *testing.T) {
 		}
 	}
 
-	// L'aggiornamento, tutto intero: current alla 1.5.0 e database migrato dalla nuova (una tabella che la 1.4.0 non conosce).
-	must(t, os.MkdirAll(filepath.Join(p.l.radice, "releases", "1.5.0"), 0o700))
-	must(t, aggiorna.Scambia(p.l.radice, "1.5.0"))
-	s, err := sql.Open("sqlite", p.db)
-	must(t, err)
-	_, err = s.Exec(`CREATE TABLE della_1_5_0 (x TEXT)`)
-	must(t, err)
-	must(t, s.Close())
+	intanto(t, p)
 
 	_, err = w.Write(testo)
 	must(t, err)
@@ -81,11 +98,11 @@ func TestServeSospesoDuranteUnAggiornamento(t *testing.T) {
 	select {
 	case <-pronto:
 		c, _ := aggiorna.Corrente(p.l.radice)
-		t.Errorf("la 1.4.0 è partita sul database della versione in uso (%s)", c)
+		t.Errorf("la 1.4.0 è partita, in uso c'è la %s", c)
 		ferma()
 		t.Log(<-finito)
 	case err := <-finito:
-		if err == nil || !strings.Contains(err.Error(), "1.5.0") {
+		if err == nil || !strings.Contains(err.Error(), motivo) {
 			t.Errorf("non parte, ma per altro: %v", err)
 		}
 	case <-time.After(30 * time.Second):
@@ -99,10 +116,8 @@ func TestServeTieneIlSuoLucchetto(t *testing.T) {
 	percorso := filepath.Join(dati, "gestrip.db")
 	o := opzioniServe{DB: percorso, radiceSistema: sistemaSintetico(t, dati, true), avvisi: io.Discard, Interna: "127.0.0.1:0",
 		Pubblica: "127.0.0.1:0", SenzaLavoriAutomatici: true}
-	manca := o
-	manca.DB = filepath.Join(dati, "manca", "gestrip.db")
-	if err := serve(context.Background(), manca, nil); err == nil || !strings.Contains(err.Error(), "la cartella dei dati") {
-		t.Errorf("cartella dei dati che manca: %v", err)
+	if l, err := tieniIlDatabase(filepath.Join(dati, "manca")); err == nil { // la cartella può tornare prima di db.Apri
+		t.Errorf("cartella dei dati che manca: avanti senza lucchetto (%v)", l)
 	}
 	must(t, giornale.PreparaLucchettoServe(dati))
 	ex, err := giornale.EscludiServe(dati)
