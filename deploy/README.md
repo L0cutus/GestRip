@@ -386,8 +386,10 @@ si chiude quel programma, con Ctrl+C nel suo terminale. `pgrep -af 'gestrip serv
 dopo «fallito» tiene accesa la pagina di blocco: il suo numero è quello di `systemctl show -p MainPID --value gestrip.service`, e quello
 da chiudere è l'altro. Poi si segue la procedura qui sotto come per ogni altro «fallito». Quello che ha scritto è nel database che c'è adesso nella cartella dei dati.
 
-**Se `stato.json` non si legge più**, gli aggiornamenti restano rifiutati. Il file non si sposta e non si cancella: si chiama chi
-segue lo sviluppo (voce 73 di `docs/domande-aperte.md`).
+**Se `stato.json` non si legge più**, gli aggiornamenti restano rifiutati. **Se è sparito** no, ed è peggio: GestRip crede che non ce ne
+sia mai stato uno, quindi non se ne fanno finché non è ricostruito. Il file non si sposta e non si cancella a mano: si segue
+«Se il file di stato degli aggiornamenti è rovinato», più sotto. Se è rovinato anche il database, da questa procedura si fanno i punti 1, 2, 3, 4, 7 e
+8 (il 5 e il 6 non servono: vogliono l'id scritto in `stato.json`), poi si ricostruisce lo stato, e solo dopo si fa il punto 9.
 
 **Che cosa è stato provato** (slice 289b, 30/12/2026): i comandi di questa procedura, letti da questa pagina, girano a ogni modifica del
 programma su una macchina virtuale di GitHub con systemd e root veri, dopo una posa vera. Gli spegnimenti sono solo simulati, fermandosi fra
@@ -411,7 +413,7 @@ python3 -c 'import json; print(json.load(open("/var/lib/gestrip-scambio/stato.js
 
 I punti 5 e 6 si saltano solo se il primo comando dice «non blocca l'avvio di GestRip» oppure «nessuna operazione (il giornale non
 c'è)», **e** il secondo dice che il file non esiste, oppure un esito diverso da «dati-in-movimento». Se non dice niente, o dà un altro
-errore, non si sa: ci si ferma e si guarda il file. In ogni altro caso la procedura si segue tutta. Saltandoli:
+errore, lo stato è rovinato: vale quello che c'è scritto qui sopra per `stato.json` che non si legge. In ogni altro caso la procedura si segue tutta. Saltandoli:
 - si fanno i punti 1, 2, 3, 4, 7, 8 e 9. Un giornale già concluso («riuscita», «risolta a mano»…) resta in `gestrip-prima` e non si copia;
 - al punto 8 non ci sono file copiati da controllare: `ls` mostra il database e dice che `giornale*.json` non c'è (esce con un errore), ed è giusto così;
   `giornale stato` deve dire «nessuna operazione (il giornale non c'è): niente in sospeso»;
@@ -589,3 +591,46 @@ di prima, gli aggiornamenti restano fermi e serve chi segue lo sviluppo.
 GestRip in cartelle temporanee. `TestProceduraConSystemdVero` (`cmd/gestrip/procedura_systemd_linux_test.go`) dà i comandi di questa pagina da
 root, solo in CI: li legge da qui, quindi chi cambia un comando cambia la prova. `TestProceduraDelREADME` gira ovunque e cade se cambiano
 forma, segnaposto o frasi su cui la prova si appoggia.
+
+## Se il file di stato degli aggiornamenti è rovinato
+
+`/var/lib/gestrip-scambio/stato.json` dice com'è finito l'ultimo cambio di versione. Se non si legge più, la pagina «Aggiornamenti» dice «il file di
+stato dell'aiutante degli aggiornamenti non si legge» e ogni aggiornamento si rifiuta; GestRip intanto lavora. `gestrip ricostruisci-stato` (slice
+289a, D-292) mette da parte il file rovinato e ne scrive uno nuovo con quello che si sa dal registro dell'aiutante, dal giornale e dalle versioni
+installate. **Che cosa si perde:** `torna-indietro`, fino al prossimo aggiornamento riuscito. Da root, sul PC del negozio:
+
+1. **Tutto fermo**, con il punto 1 della procedura qui sopra.
+
+2. **Il database giusto al suo posto.** Lo stato era anche l'unico a dire se un'operazione si era fermata mentre spostava i dati. Si guarda il giornale:
+
+   ```
+   runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip/gestrip.db
+   ```
+
+   Se dice che GestRip è fermo, si controlla quale database è al suo posto e si risolve, come spiega il comando stesso.
+
+3. **Prima si guarda.** Senza conferma il comando non scrive niente:
+
+   ```
+   /opt/gestrip/current/bin/gestrip ricostruisci-stato
+   ```
+
+   Dice la versione in uso, l'ultima operazione che conosce e i dati messi da parte. Se scrive «non posso sapere se i dati erano in movimento: controlla
+   quale database è al suo posto», si controlla davvero: le date di `gestrip.db` e dei dati messi da parte, e se serve si ripristina un backup con la
+   procedura qui sopra. Se si rifiuta, dice perché e come se ne esce: una richiesta di scambio rimasta lì, per esempio, si sposta con il comando che scrive.
+   Se la «versione più alta mai installata» è sbagliata (la legge anche dal file rovinato) si aggiunge `-massimo VERSIONE`; se ci sono più gruppi di dati
+   messi da parte, `-dati-da-parte NOME`: quello scelto resta al sicuro dalla pulizia solo fino al prossimo tentativo di aggiornamento.
+
+4. **Poi si conferma**, con le stesse opzioni del punto 3:
+
+   ```
+   /opt/gestrip/current/bin/gestrip ricostruisci-stato -conferma RICOSTRUISCI
+   ```
+
+   Se il PC si spegne qui, si rifà il punto 1 e si rilancia, con le stesse opzioni. «lo stato è già stato ricostruito» vuol dire che era riuscito: si va
+   avanti. Con «non c'è niente da ricostruire» invece ci si ferma e si legge il perché. Il file rovinato resta in `/var/lib/gestrip-scambio`, con `.rovinato-` e la data nel nome.
+
+5. **Si riaccende**, con il punto 9 della procedura qui sopra.
+
+**Prova:** le prove `TestRicostruisci…` di `internal/scambio`, e un ramo di `TestProceduraConSystemdVero` che dà questi comandi da root in CI e poi
+rimette lì una richiesta vecchia: l'aiutante vero la toglie e non fa niente. Un disco che non legge o non rinomina più il file non è provato.

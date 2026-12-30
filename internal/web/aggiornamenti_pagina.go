@@ -186,7 +186,10 @@ func operazione(u UltimaOperazione, nessuna string) string {
 		fmt.Fprintf(&b, " da %s a %s", u.Da, u.A)
 	}
 	if !u.Quando.IsZero() {
-		b.WriteString(", " + quando(u.Quando))
+		if b.Len() > 0 { // senza operazione: lo stato ricostruito a mano (slice 289a)
+			b.WriteString(", ")
+		}
+		b.WriteString(quando(u.Quando))
 	}
 	b.WriteString(": " + u.Esito)
 	return b.String()

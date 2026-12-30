@@ -81,7 +81,9 @@ Le righe in alto:
   Qui, la mattina dopo, si legge com'è andata la notte;
 - **«Ultimo scambio dell'aiutante»**: lo stesso visto dal programma che cambia la versione (l'**aiutante**), per esempio
   «riuscito», «tornato da solo alla versione di prima, perché la nuova non rispondeva» o «non riuscito: serve
-  chi ti aiuta con GestRip»;
+  chi ti aiuta con GestRip». Se dice «il file di stato dell'aiutante degli aggiornamenti non si legge: chiedi a chi ti aiuta con GestRip», GestRip
+  lavora ma non si aggiorna finché quel file non è stato sistemato. Dopo, la riga dice «sistemato a mano da chi ti aiuta con GestRip. Puoi aggiornare;
+  non puoi tornare alla versione di prima.»: resta così fino al prossimo aggiornamento, e non c'è niente da fare;
 - **«Versioni tenute»**: le versioni rimaste sul PC, con «(quella in uso)» accanto a quella in uso.
 
 **«Risolta a mano da chi ti aiuta con GestRip».** Se un'operazione si era fermata a metà e chi ti aiuta con GestRip l'ha sbloccata (più sotto, «Se

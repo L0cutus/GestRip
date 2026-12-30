@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -348,6 +349,10 @@ var esitiInParole = map[string]string{
 	aggiorna.EsitoRientrato:       "tornato alla versione attuale, perché quella di prima non rispondeva",
 }
 
+// fraseStatoRicostruito prende il posto dell'esito dopo gestrip ricostruisci-stato (slice 289a, D-292): non è un'operazione non riuscita.
+// PROVVISORIA finché Stefano non la approva: sta solo qui e nel capitolo 15 del manuale.
+const fraseStatoRicostruito = "sistemato a mano da chi ti aiuta con GestRip. Puoi aggiornare; non puoi tornare alla versione di prima."
+
 // esitiDiPassaggio: l'aiutante sta ancora lavorando, o si è fermato lì.
 var esitiDiPassaggio = []string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento,
 	aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso}
@@ -364,6 +369,9 @@ func ultimoScambio(file, dati string) web.UltimaOperazione {
 		return web.UltimaOperazione{Nessuna: true}
 	}
 	u := s.UltimoScambio
+	if strings.HasPrefix(u.Messaggio, aggiorna.InizioStatoRicostruito) {
+		return web.UltimaOperazione{Quando: u.Quando, Esito: fraseStatoRicostruito}
+	}
 	op := operazioneAggiornamento
 	if u.Riferimento != "" {
 		op = operazioneTornaIndietro

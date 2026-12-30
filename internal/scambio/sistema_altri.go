@@ -25,6 +25,11 @@ func ControllaVersioneQui(context.Context, string, string, string, time.Duration
 // AiutanteAlLavoro: fuori da Linux l'aiutante non c'è.
 func AiutanteAlLavoro(context.Context) (bool, error) { return false, nil }
 
+// RicostruisciStato c'è solo su Linux (slice 289a).
+func RicostruisciStato(context.Context, string, OpzioniRicostruisci, io.Writer) error {
+	return errSoloLinux
+}
+
 func (a *ambiente) prendiLucchetto() (func(), error)        { return nil, errSoloLinux }
 func (a *ambiente) scartaRichiesta() error                  { return errSoloLinux }
 func (a *ambiente) controllaSpazio(Utente) error            { return errSoloLinux }

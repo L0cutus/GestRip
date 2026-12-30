@@ -227,3 +227,11 @@ func TestOperazioneRisoltaAMano(t *testing.T) {
 		}
 	}
 }
+
+// Uno stato ricostruito a mano non ha un'operazione: la riga comincia dalla data (slice 289a).
+func TestOperazioneSenzaNome(t *testing.T) {
+	q := time.Date(2026, 12, 30, 15, 0, 0, 0, time.UTC)
+	if s := operazione(UltimaOperazione{Quando: q, Esito: "sistemato"}, "nessuna"); s != quando(q)+": sistemato" {
+		t.Errorf("%q", s)
+	}
+}

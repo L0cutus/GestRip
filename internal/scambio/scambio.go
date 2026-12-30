@@ -306,6 +306,8 @@ type ambiente struct {
 	accensione     func() (string, error)
 	// siSpegne dice se il PC si sta spegnendo o riavviando (slice 281); se non si sa, falso.
 	siSpegne func() bool
+	// unitàAttive dà le unità di GestRip non ferme, per ricostruisci-stato (slice 289a).
+	unitàAttive func(context.Context) ([]string, error)
 	// serveEscluso è il lucchetto di serve, tenuto da fermaPerIDati fino al prossimo avvio (slice 285).
 	serveEscluso *giornale.LucchettoServe
 	// dopoIMedia si chiama dopo i collegamenti dei media, prima del database (nil nel programma).

@@ -980,7 +980,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    il servizio in quell'istante, e poteva migrare il database. Se poi l'fsync falliva, l'aiutante rimetteva `current` sulla
    vecchia dando per scontato che la nuova non fosse mai partita. Lo stesso con un blackout in quell'istante, che riportava `current` alla vecchia. Adesso
    «cambio-in-corso» ferma tutte e due le versioni finché il cambio non è durevole, e «prova-in-corso» lascia partire solo la nuova.
-73. **Con `stato.json` dell'aiutante rotto per sempre gli aggiornamenti restano rifiutati e non c'è un'uscita (slice 274, 29/12/2026). Da
+73. **CHIUSA nel codice con la slice 289a (D-292).** **Con `stato.json` dell'aiutante rotto per sempre gli aggiornamenti restano rifiutati e non c'è un'uscita (slice 274, 29/12/2026). Da
    chiudere prima del negozio.** Dalla 274 uno stato che non si legge ferma aggiornamento e torna-indietro (D-271): GestRip funziona, ma non si
    aggiorna più. Il messaggio dice quale file è, che serve il tecnico e di non cancellarlo. Spostarlo da parte oggi farebbe perdere:
    «dati-in-movimento» (resta solo il giornale, che in una cartella ripristinata può mancare); il confronto con l'ultimo id, quindi una richiesta
@@ -988,7 +988,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    nuovo in poi (restano i 90 giorni e l'avviso); il torna-indietro, che si rifiuta. Il massimo installato si ricava da `releases/`, salvo versioni
    tolte a mano. Serve un'uscita che non perda questi controlli.
    **Fatto con la 289b (D-291), 30/12/2026:** i comandi di sistema della procedura dopo un ripristino (`deploy/README.md`), nei due rami «dati in movimento» e
-   «database rovinato», girano in CI con systemd vero (`TestProceduraConSystemdVero`). Restano, prima del negozio: l'uscita per `stato.json` (289a) e un
+   «database rovinato», girano in CI con systemd vero (`TestProceduraConSystemdVero`).
+   **Fatto con la 289a (D-292):** `gestrip ricostruisci-stato`, da root e a servizi fermi, mette da parte lo stato rovinato e ne scrive uno nuovo. Si perde il
+   torna-indietro fino al prossimo aggiornamento riuscito. Se il giornale non dice com'è finita l'ultima operazione, il comando lo scrive prima della conferma. **Resta, prima del negozio:** un
    giro a mano su una macchina di prova con volume cifrato, spegnimento vero e chiave scritta sul terminale.
 74. **Chiusa con la slice 283 (D-285).** **Un avvio esterno in ritardo poteva superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026).** Nel ritorno automatico la versione nuova, avviata da fuori
    dopo la seconda fermata, può restare sospesa prima di leggere il giornale. Se intanto un segnale interrompe il controllo della versione di prima,

@@ -68,7 +68,19 @@ func ambienteVero(programma string) (*ambiente, error) {
 		comandoAspetta:      func(id string) (bool, error) { return comandoAspettaVero(CartellaDati, id) },
 		accensione:          Accensione,
 		siSpegne:            spegnimentoVero().siSpegne,
-		collega:             collegaSenzaSeguire,
+		unitàAttive: func(ctx context.Context) (attive []string, err error) {
+			for _, u := range unitàDaFermare {
+				attiva, err := servizioSystemctl{programma: Systemctl, tempo: TempoSpegnimento}.attiva(ctx, "/run/systemd/system", u)
+				if err != nil {
+					return nil, err
+				}
+				if attiva {
+					attive = append(attive, u)
+				}
+			}
+			return attive, nil
+		},
+		collega: collegaSenzaSeguire,
 		chown: func(fd int, u Utente) error {
 			return unix.Fchown(fd, int(u.Uid), int(u.Gid))
 		},
@@ -339,13 +351,17 @@ func AiutanteAlLavoro(ctx context.Context) (bool, error) {
 	return servizioSystemctl{programma: Systemctl, tempo: TempoSpegnimento}.aiutanteAlLavoro(ctx, "/run/systemd/system")
 }
 
-// aiutanteAlLavoro: cartella c'è solo se il PC è avviato con systemd (sd_booted); se no, per esempio da un disco di soccorso,
-// nessuno può lanciare l'aiutante. Un'unità che non c'è è «inactive».
 func (s servizioSystemctl) aiutanteAlLavoro(ctx context.Context, cartella string) (bool, error) {
+	return s.attiva(ctx, cartella, NomeAiutante)
+}
+
+// attiva dice se unità non è ferma: cartella c'è solo se il PC è avviato con systemd (sd_booted); se no, per esempio da un disco di soccorso,
+// nessuno può lanciare l'aiutante. Un'unità che non c'è è «inactive».
+func (s servizioSystemctl) attiva(ctx context.Context, cartella, unità string) (bool, error) {
 	if _, err := os.Lstat(cartella); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
-	out, err := s.esegui(ctx, "show", "-p", "ActiveState", NomeAiutante)
+	out, err := s.esegui(ctx, "show", "-p", "ActiveState", unità)
 	if err != nil {
 		return false, err
 	}

@@ -7263,6 +7263,9 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   del PASS. **Su un PC di sviluppo si salta**: vuole sudo senza password e crea `/opt/gestrip`, `/var/lib/gestrip` e
   `/var/lib/gestrip-scambio` (se una c'è già si ferma senza toccarla), quindi va bene solo su una macchina usa e getta.
   Non prova il giro intero (path, `systemctl`, scambio, ritorno): quello resta alla 217a.
+- **Stato dell'aiutante ricostruito a mano (slice 289a, D-292)**: `gestrip ricostruisci-stato` (`internal/scambio/ricostruisci_linux.go`) scrive «fallito» con
+  un messaggio che comincia con `aggiorna.InizioStatoRicostruito`: niente esiti nuovi, quindi anche una versione più vecchia lo legge. Mette da parte prima
+  il registro rotto e poi lo stato, senza mai sovrascrivere: chi cambia l'ordine rompe il rilancio dopo uno spegnimento (`TestRicostruisciSpento`).
 - **Prova della procedura di ripristino con systemd vero, in CI (slice 289b, D-291)**: `TestProceduraConSystemdVero` posa GestRip con
   `deploy/posa.sh` e dà da root i comandi letti da `deploy/README.md`. Si accende con `GESTRIP_PROVA_PROCEDURA=1` e rifiuta fuori da GitHub Actions.
 - **Prova di `NeedDaemonReload` con systemd vero, in CI (slice 241, D-241)**: `TestNeedDaemonReloadConSystemdVero`

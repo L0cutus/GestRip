@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"os/user"
@@ -49,12 +50,17 @@ type puntoProcedura struct {
 	blocchi []string
 }
 
-// leggiProcedura dà i punti della procedura; in [0] c'è quello che viene prima, con i due comandi che decidono se saltare 5 e 6.
-func leggiProcedura(t *testing.T) []puntoProcedura {
+const (
+	sezioneRipristino = "Dati in movimento e ripristino da un backup"
+	sezioneStato      = "Se il file di stato degli aggiornamenti è rovinato"
+)
+
+// leggiProcedura dà i punti di una sezione; in [0] c'è quello che viene prima: nel ripristino, i due comandi che decidono se saltare 5 e 6.
+func leggiProcedura(t *testing.T, titolo string) []puntoProcedura {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "README.md"))
 	must(t, err)
-	_, sezione, ok := strings.Cut(string(b), "\n## Dati in movimento e ripristino da un backup")
+	_, sezione, ok := strings.Cut(string(b), "\n## "+titolo)
 	if !ok {
 		t.Fatal("deploy/README.md: manca la sezione della procedura")
 	}
@@ -178,7 +184,7 @@ var ripartenze = []struct {
 
 // Chi cambia la procedura lo scopre qui, senza root: punti, comandi, segnaposto e frasi su cui si appoggia la prova vera.
 func TestProceduraDelREADME(t *testing.T) {
-	punti := leggiProcedura(t)
+	punti := leggiProcedura(t, sezioneRipristino)
 	// Quanti comandi in ogni blocco di ogni punto; il primo è quello prima della procedura.
 	voluti := [][]int{{2}, {2, 4}, {2}, {3}, {6}, {2, 5}, {1}, {1}, {3}, {3}}
 	if len(punti) != len(voluti) {
@@ -246,7 +252,7 @@ type rispostaRoot struct {
 
 // provaProcedura è la macchina della prova.
 type provaProcedura struct {
-	punti            []puntoProcedura
+	punti, stato     []puntoProcedura
 	segno            string // divide le uscite dei comandi
 	chiave, archivio string
 	posa             string // il comando che ripete la posa
@@ -777,9 +783,9 @@ func TestProceduraConSystemdVero(t *testing.T) {
 		_, err := exec.LookPath(c)
 		must(t, err)
 	}
-	p := &provaProcedura{punti: leggiProcedura(t), segno: rand.Text()}
-	if len(p.punti) != 10 {
-		t.Fatalf("README: %d punti", len(p.punti)-1)
+	p := &provaProcedura{punti: leggiProcedura(t, sezioneRipristino), stato: leggiProcedura(t, sezioneStato), segno: rand.Text()}
+	if len(p.punti) != 10 || len(p.stato) != 6 {
+		t.Fatalf("README: %d e %d punti", len(p.punti)-1, len(p.stato)-1)
 	}
 	binario := filepath.Join(t.TempDir(), "gestrip")
 	build := exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
@@ -921,7 +927,10 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	}
 	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 	comandoDaRoot(t, "rm", "-rf", "--one-file-system", "--", cartellaPrima)
-	t.Run("dati in movimento", func(t *testing.T) { p.datiSpostatiAMetà(t, vivo) })
+	if !t.Run("dati in movimento", func(t *testing.T) { p.datiSpostatiAMetà(t, vivo) }) {
+		return
+	}
+	t.Run("stato rovinato", p.statoRovinato)
 }
 
 // databaseRovinato è il giro senza i punti 5 e 6.
@@ -1007,6 +1016,127 @@ func (p *provaProcedura) datiSpostatiAMetà(t *testing.T, vivo string) {
 			t.Errorf("nella cartella di prima è cambiato %s", nome)
 		}
 	}
+}
+
+// La sezione dello stato rovinato: un comando a punto, e nessun segnaposto.
+func TestProceduraDelloStatoNelREADME(t *testing.T) {
+	var comandiDati []string
+	for i, p := range leggiProcedura(t, sezioneStato) {
+		for _, b := range p.blocchi {
+			if err := bashValido(b); err != nil || len(comandi(t, b)) != 1 {
+				t.Errorf("punto %d: %v\n%s", i, err, b)
+			}
+			comandiDati = append(comandiDati, fmt.Sprintf("%d %s", i, b))
+		}
+	}
+	const programma = scambio.Radice + "/current/bin/gestrip "
+	voluti := []string{
+		"2 runuser -u gestrip -- " + programma + "giornale stato -db " + databaseMacchina,
+		"3 " + programma + scambio.ComandoRicostruisci,
+		"4 " + programma + scambio.ComandoRicostruisci + " -conferma " + scambio.ParolaRicostruisci,
+	}
+	if !slices.Equal(comandiDati, voluti) {
+		t.Errorf("comandi: %q", comandiDati)
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "README.md"))
+	must(t, err)
+	contieneTutto(t, "README", strings.Join(strings.Fields(string(b)), " "), scambio.NonSiSaDeiDati, scambio.ErrNienteDaRicostruire.Error())
+}
+
+// statoRovinato è la seconda procedura, dopo la prima: stato e registro dell'aiutante che non si leggono, e una richiesta rimasta lì. Alla
+// fine la stessa richiesta torna, con tutto acceso: l'aiutante vero la toglie e non fa niente.
+func (p *provaProcedura) statoRovinato(t *testing.T) {
+	id := strings.Repeat("b", 32) // quella risolta a mano nel ramo di prima: il giornale la conosce
+	rotto := filepath.Join(t.TempDir(), "rotto")
+	must(t, os.WriteFile(rotto, []byte(`{"formato":1,"mass`), 0o600))
+	mettiStato(t, rotto)
+	registroRotto := filepath.Join(t.TempDir(), "registro")
+	must(t, os.WriteFile(registroRotto, []byte(`{"id":"b`), 0o600))
+	comandoDaRoot(t, "install", "-m", "0644", registroRotto, scambio.FileRegistro)
+	b, err := scambio.CodificaRichiesta(scambio.Richiesta{Id: id, Versione: "1.5.0", Sorgente: "/var/lib/gestrip/pacchetto"})
+	must(t, err)
+	richiesta := filepath.Join(t.TempDir(), "richiesta")
+	must(t, os.WriteFile(richiesta, b, 0o600))
+	const postoRichiesta = scambio.CartellaRichiesta + "/" + scambio.NomeRichiesta
+	guarda, conferma := p.stato[3].blocchi[0], p.stato[4].blocchi[0]
+	rifiuta := func(dice string) string {
+		t.Helper()
+		r := p.esegui(t, "", conferma)[0]
+		if r.codice != 1 || !strings.Contains(r.uscita, dice) {
+			t.Fatalf("voluto un rifiuto con «%s»: %+v", dice, r)
+		}
+		return r.uscita
+	}
+
+	rifiuta(scambio.NomeServizio) // tutto acceso
+	p.fermaTutto(t)
+	contieneTutto(t, "punto 2", p.riesce(t, "", p.stato[2].blocchi[0])[0].uscita, "risolta a mano")
+	mettiFile(t, richiesta, postoRichiesta)
+	sposta := regexp.MustCompile(`(?m)^\s*(mv -nT \S+ \S+)$`).FindStringSubmatch(rifiuta("richiesta di scambio"))
+	if sposta == nil {
+		t.Fatal("il rifiuto non dice come spostare la richiesta")
+	}
+	p.riesce(t, "", sposta[1])
+
+	prima := p.impronte(t, scambio.CartellaStato)
+	testo := p.riesce(t, "", guarda)[0].uscita
+	contieneTutto(t, "punto 3", testo, "Versione in uso: 1.4.0", id, "risolta a mano", "-conferma "+scambio.ParolaRicostruisci)
+	if strings.Contains(testo, scambio.NonSiSaDeiDati) {
+		t.Errorf("il giornale dice com'è finita:\n%s", testo)
+	}
+	if dopo := p.impronte(t, scambio.CartellaStato); !maps.Equal(prima, dopo) {
+		t.Errorf("senza conferma è cambiato qualcosa: %v, era %v", dopo, prima)
+	}
+	contieneTutto(t, "punto 4", p.riesce(t, "", conferma)[0].uscita, "Fatto")
+	contieneTutto(t, "README, punto 4", p.stato[4].testo, scambio.ErrGiàRicostruito.Error()[:len("lo stato è già stato ricostruito")])
+	rifiuta(scambio.ErrGiàRicostruito.Error()) // rilanciato
+	dopo := p.impronte(t, scambio.CartellaStato)
+	for _, originale := range []string{filepath.Base(scambio.FileStato), scambio.NomeRegistro} {
+		copie := 0
+		for nome, impronta := range dopo {
+			if strings.HasPrefix(nome, originale+".rovinato-") && impronta == prima[originale] {
+				copie++
+			}
+		}
+		if copie != 1 {
+			t.Errorf("%s rovinato: %d copie conservate", originale, copie)
+		}
+	}
+
+	c := comandi(t, p.punti[9].blocchi[0])
+	p.riesce(t, "", c[0])
+	sano := func() bool { r := p.esegui(t, "", c[2])[0]; return r.codice == 0 && r.uscita == "ok" }
+	aspettaChe(t, "GestRip non risponde «ok»", time.Minute, sano)
+
+	// La richiesta vecchia, con la path accesa e l'aiutante vero.
+	leggi := func() string {
+		return comandoDaRoot(t, "cat", scambio.FileStato) + comandoDaRoot(t, "readlink", scambio.Radice+"/current") +
+			mostra(t, scambio.NomeServizio, "MainPID") + mostra(t, scambio.NomeServizio, "NRestarts")
+	}
+	comEra := leggi()
+	for _, x := range []struct{ id, dice string }{{id, "richiesta già eseguita, non la ripeto"}, {strings.Repeat("c", 32), "non la riprendo da solo"}} {
+		b, err := scambio.CodificaRichiesta(scambio.Richiesta{Id: x.id, Versione: "1.5.0", Sorgente: "/var/lib/gestrip/pacchetto"})
+		must(t, err)
+		must(t, os.WriteFile(richiesta, b, 0o600))
+		p.richiestaVecchia(t, richiesta, postoRichiesta, x.dice)
+		if s := leggi(); s != comEra || !sano() {
+			t.Errorf("con la richiesta vecchia %s è cambiato qualcosa:\n%s\nera:\n%s", x.id, s, comEra)
+		}
+	}
+}
+
+// richiestaVecchia rimette una richiesta che nessuno aspetta e guarda perché l'aiutante la rifiuta.
+func (p *provaProcedura) richiestaVecchia(t *testing.T, richiesta, postoRichiesta, dice string) {
+	t.Helper()
+	giri := mostra(t, scambio.NomeAiutante, "InvocationID")
+	mettiFile(t, richiesta, postoRichiesta+".prova") // il nome giusto arriva tutto insieme, come fa il comando
+	comandoDaRoot(t, "mv", "-nT", postoRichiesta+".prova", postoRichiesta)
+	aspettaChe(t, "l'aiutante non ha tolto la richiesta vecchia", time.Minute, func() bool {
+		return p.esegui(t, "", "test ! -e "+postoRichiesta)[0].codice == 0 && mostra(t, scambio.NomeAiutante, "InvocationID") != giri &&
+			mostra(t, scambio.NomeAiutante, "ActiveState") == "failed"
+	})
+	contieneTutto(t, "perché l'aiutante rifiuta", comandoDaRoot(t, "journalctl", "--no-pager", "_SYSTEMD_INVOCATION_ID="+mostra(t, scambio.NomeAiutante, "InvocationID")),
+		dice)
 }
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.

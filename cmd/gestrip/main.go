@@ -69,6 +69,9 @@
 //
 // scambio (slice 211b, D-214) è l'aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service (deploy/),
 // senza argomenti e con i percorsi fissi nel codice (internal/scambio).
+//
+// ricostruisci-stato (slice 289a, D-292) è del tecnico, da root e a servizi fermi: rifà lo stato dell'aiutante quando il file è rovinato.
+// Senza -conferma RICOSTRUISCI guarda soltanto (ricostruisci_stato.go).
 package main
 
 import (
@@ -463,6 +466,16 @@ func main() {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			os.Exit(1)
 		}
+	case scambio.ComandoRicostruisci:
+		o, err := opzioniDiRicostruisci(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(2)
+		}
+		if err := scambio.RicostruisciStato(context.Background(), versione.Versione, o, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "gestrip:", err)
+			os.Exit(1)
+		}
 	default:
 		uso()
 	}
@@ -495,6 +508,7 @@ func uso() {
 	fmt.Fprintln(os.Stderr, "     gestrip notte   (installa l'aggiornamento prenotato dal titolare: lo lancia solo gestrip-notte.timer alle 23:00, senza argomenti)")
 	fmt.Fprintln(os.Stderr, "     gestrip torna-indietro [-conferma "+tornaindietro.Parola+"]   (rimette la versione e il database di prima dell'ultimo aggiornamento; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip scambio   (aiutante root dell'aggiornamento: lo lancia solo gestrip-scambio.service, senza argomenti)")
+	fmt.Fprintln(os.Stderr, "     gestrip ricostruisci-stato [-massimo VERSIONE] [-dati-da-parte NOME] [-conferma "+scambio.ParolaRicostruisci+"]   (da root, a servizi fermi: rifà il file di stato degli aggiornamenti rovinato; senza -conferma mostra soltanto)")
 	fmt.Fprintln(os.Stderr, "     gestrip image-worker normalizza|miniatura   (processo figlio delle foto: lo avvia serve)")
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, "reset-link, primo-titolare, invito, esporta-dettati, chiave-backup, backup, chiave-sftp, backup-remoto e prova-backup")
