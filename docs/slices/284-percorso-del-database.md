@@ -19,7 +19,11 @@ Capitoli 14 e 15: con `-db` si indica il file, non la cartella.
 
 ## Limiti
 - «link/../gestrip.db»: i «..» dopo un collegamento si tolgono dal testo, quindi può essere un file diverso da quello che mostra `ls`. Giornale e database restano nella stessa cartella.
+- In `import` la barra finale si toglie: «-media cartella/» con cartella che è un collegamento prima passava, ora è rifiutata («un link non vale»). Più severo e accettato; dedotto leggendo, non provato.
 - Il resto della voce 86 (la guardia prima del controllo che il file ci sia) resta in lista.
 
 ## Prove
-- Rosse prima del codice: i due casi di `serve` e la tabella dei comandi, lanciando il programma vero. Le correzioni della revisione controllate togliendole una per volta. **Mutazioni:** 10 su 10.
+- Rosse prima del codice: i due casi di `serve` e la tabella dei comandi, lanciando il programma vero. Per le correzioni della revisione il rosso non è stato visto prima del codice:
+  solo dopo, con le mutazioni. **Mutazioni:** 10 su 10.
+- **Primo `scripts/check` rosso** per una prova che la slice non tocca, `TestRotazioneRemotaDiPrimaConUnDubbio/dura_troppo` (`internal/backup`, limite di 20 ms): sotto carico il tempo scade in un altro punto e
+  l'avviso è diverso. Da sola passa 8 volte su 8. Non corretta qui: segnalata al coordinatore.
