@@ -26,3 +26,5 @@ Niente di nuovo da scrivere: in quel caso raro GestRip finisce da solo, come gi�
 - Difetto riprodotto prima del codice: la prova arrivava a «fallito». Adesso va fino in fondo: «ritorno-in-corso», servizio riacceso, ripresa, «ritornato».
 - Con un comando vivo vero, con uno di cui non si sa e con la fermata non riuscita resta «fallito».
 - **Mutazioni:** 9 uccise su 10. Quella viva è equivalente: senza segnale, in quel punto, la fermata è già fallita e la funzione rinuncia lo stesso.
+- **`scripts/check`** su `04c2a21`: 0 in 571 s, con l'esito del banco della 285. **CI di prova** sullo stesso commit: verde (52691177505). Dopo ci sono solo documenti.
+- **Banco:** non fatto, deciso dal coordinatore: il diff sta in `internal/scambio` e nei documenti.
