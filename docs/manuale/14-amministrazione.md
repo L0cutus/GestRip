@@ -381,7 +381,8 @@ se anche il gruppo o gli altri utenti del PC possono modificarlo, GestRip non pa
 
 Tutti e due i comandi costruiscono il link sull'indirizzo di GestRip scritto nel file di configurazione del PC. Con
 `-url INDIRIZZO` se ne usa un altro, solo per quel link. Il database usato è `/var/lib/gestrip/gestrip.db`; con
-`-db FILE` se ne indica un altro. Se il database non c'è: «database … non trovato: lo crea «gestrip serve»».
+`-db FILE` se ne indica un altro: il file, non la cartella («-db è una cartella: indica il file del database, di solito gestrip.db. Non ho
+fatto niente»). Se il database non c'è: «database … non trovato: lo crea «gestrip serve»».
 
 ### `gestrip esporta-dettati`: l'esportazione dei dettati
 

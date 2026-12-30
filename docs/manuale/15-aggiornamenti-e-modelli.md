@@ -448,7 +448,8 @@ riprova**: serve chi ti aiuta con GestRip.
     gestrip giornale risolvi -conferma RISOLTO [-nota "COSA HAI FATTO"] [-db FILE]
 
 `gestrip giornale stato` dice cosa c'è nel giornale delle operazioni, se GestRip è fermo e cosa fare; non cambia
-niente. Quando GestRip non parte per il giornale, è il comando che il messaggio chiede di lanciare.
+niente. Quando GestRip non parte per il giornale, è il comando che il messaggio chiede di lanciare. Con `-db` si indica il file del
+database, non la sua cartella.
 
 **Prima di toccare i file di GestRip si ferma tutto, e si risolve per ultimo.** Anche con il giornale fermo il servizio può
 essere acceso, per mostrare la pagina «GestRip è fermo»; appena il giornale è risolto riparte da solo, in circa mezzo minuto, e

@@ -67,6 +67,10 @@ func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
 		strings.IndexFunc(o.Nota, daNascondere) >= 0 {
 		return opzioniGiornale{}, fmt.Errorf("%w (la nota sta su una riga, al più %d caratteri)", errUsoGiornale, lunghezzaNota)
 	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniGiornale{}, err
+	}
 	return o, nil
 }
 

@@ -77,6 +77,10 @@ func opzioniDiChiave(args []string) (opzioniChiave, error) {
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return opzioniChiave{}, errUsoChiave
 	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniChiave{}, err
+	}
 	return o, nil
 }
 
@@ -91,6 +95,10 @@ func opzioniDiBackup(args []string) (opzioniBackup, error) {
 		(strings.TrimSpace(o.Cartella) == "") == (strings.TrimSpace(o.Chiavetta) == "") {
 		return opzioniBackup{}, errUsoBackup
 	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniBackup{}, err
+	}
 	return o, nil
 }
 
@@ -103,6 +111,10 @@ func opzioniDiVerificaBackup(args []string) (opzioniVerificaBackup, error) {
 		return opzioniVerificaBackup{}, errUsoVerificaBackup
 	}
 	o.Archivio = fs.Arg(0)
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniVerificaBackup{}, err
+	}
 	return o, nil
 }
 
@@ -115,6 +127,10 @@ func opzioniDiProvaBackup(args []string) (opzioniProvaBackup, error) {
 	fs.BoolVar(&o.Remota, "remota", false, "prova della copia remota: scarica l'ultima copia dal server e la verifica")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || (strings.TrimSpace(o.Chiavetta) == "") != o.Remota {
 		return opzioniProvaBackup{}, errUsoProvaBackup
+	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniProvaBackup{}, err
 	}
 	return o, nil
 }

@@ -125,7 +125,8 @@ func TestCartellaDellaMacchina(t *testing.T) {
 }
 
 // Con «gestrip.db/.» la cartella di -db sarebbe un'altra, senza giornale né lucchetti, ma db.Apri aprirebbe il file vero: chi scrive si
-// deve fermare prima. Vale con il database al suo posto: se manca, serve passa (voce 86, ancora aperta).
+// deve fermare prima. Dalla 284 un percorso così non arriva più fin qui (percorsoDelDatabase): questa è la seconda difesa, che vale con il
+// database al suo posto.
 func TestDatabaseConUnPuntoInFondo(t *testing.T) {
 	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
 	must(t, os.Remove(p.db))

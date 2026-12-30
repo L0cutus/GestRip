@@ -134,6 +134,7 @@ func main() {
 		fs := flag.NewFlagSet("serve", flag.ExitOnError)
 		o := opzioniDiServe(fs)
 		_ = fs.Parse(os.Args[2:]) // ExitOnError: con un errore esce da sola
+		o.DB = databaseOppureEsce(o.DB)
 		o.inAvvio = avvioDeiTest
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -162,6 +163,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			os.Exit(2)
 		}
+		o.DB = databaseOppureEsce(o.DB)
 		if !terminale(os.Stdout) {
 			fmt.Fprintln(os.Stderr, "gestrip: il link si stampa solo su un terminale (non su un file, una pipe o il journal)")
 			os.Exit(1)
@@ -181,6 +183,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			os.Exit(2)
 		}
+		o.DB = databaseOppureEsce(o.DB)
 		if !terminale(os.Stdout) {
 			fmt.Fprintln(os.Stderr, "gestrip: il link si stampa solo su un terminale (non su un file, una pipe o il journal)")
 			os.Exit(1)
@@ -203,6 +206,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "gestrip:", err)
 			os.Exit(2)
 		}
+		o.DB = databaseOppureEsce(o.DB)
 		if !terminale(os.Stdout) {
 			fmt.Fprintln(os.Stderr, "gestrip: il link si stampa solo su un terminale (non su un file, una pipe o il journal)")
 			os.Exit(1)
@@ -1773,6 +1777,16 @@ func indirizzoDelLink(u, config string) (string, error) {
 		return "", fmt.Errorf("%w: %s, oppure dai -url per questo link", err, apparecchio.ComeConfigurare(config))
 	}
 	return base, err
+}
+
+// databaseOppureEsce è percorsoDelDatabase per i comandi che leggono le opzioni qui in main: uno sbagliato è un uso sbagliato, uscita 2.
+func databaseOppureEsce(scritto string) string {
+	p, err := percorsoDelDatabase(scritto)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gestrip:", err)
+		os.Exit(2)
+	}
+	return p
 }
 
 // argomentiFiniti: dopo le opzioni non deve restare niente (un -ruolo scritto male finirebbe lì).

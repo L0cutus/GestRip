@@ -38,6 +38,10 @@ func opzioniDiEsporta(args []string) (opzioniEsporta, error) {
 		return opzioniEsporta{}, errUsoEsporta
 	}
 	o.File = fs.Arg(0)
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniEsporta{}, err
+	}
 	return o, nil
 }
 

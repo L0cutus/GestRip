@@ -54,6 +54,10 @@ func opzioniDiChiaveSFTP(args []string) (opzioniChiaveSFTP, error) {
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return opzioniChiaveSFTP{}, errUsoChiaveSFTP
 	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniChiaveSFTP{}, err
+	}
 	return o, nil
 }
 
@@ -74,6 +78,10 @@ func opzioniDiBackupRemoto(args []string) (opzioniBackupRemoto, error) {
 	fs.BoolVar(&o.Togli, "togli", false, "spegne la copia remota (gli archivi sul server restano)")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return opzioniBackupRemoto{}, errUsoBackupRemoto
+	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniBackupRemoto{}, err
 	}
 	if o.Togli {
 		if o.Host != "" || o.Utente != "" || o.Cartella != "" || o.Impronta != "" {

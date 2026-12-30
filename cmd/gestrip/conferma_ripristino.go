@@ -40,6 +40,10 @@ func opzioniDiConfermaRipristino(args []string) (opzioniConfermaRipristino, erro
 	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
 		return opzioniConfermaRipristino{}, errUsoConfermaRipristino
 	}
+	var err error
+	if o.DB, err = percorsoDelDatabase(o.DB); err != nil {
+		return opzioniConfermaRipristino{}, err
+	}
 	return o, nil
 }
 

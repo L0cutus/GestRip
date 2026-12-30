@@ -1983,6 +1983,10 @@ Via del coordinatore del 17/11, tutto approvato:
   da un collegamento (`èLaCartellaDellaMacchina`); per `giornale risolvi` conta solo lei, per il resto anche il nome `gestrip.db`.
   **Che cosa copre:** gli avvii con `systemctl`, che l'aiutante ferma con l'unità, e quelli a mano che arrivano ai controlli dopo il cambio. **Non copre** un `serve` a mano, fuori dall'unità, che i controlli
   li ha già passati (voce 87).
+- **D-286 (slice 284, 30/12/2026, parte della voce 86).** `-db` passa da `percorsoDelDatabase` appena letti gli argomenti, in tutti i comandi che ce l'hanno: assoluto e ripulito, così giornale,
+  lucchetti e segreti sono nella cartella del file che si apre. Un relativo parte dalla cartella corrente vera (`unix.Getwd`), non da `PWD`. Vuoto o una cartella: uscita 2 con il motivo, anche per
+  `gestrip giornale`, che prima con «cartella/» funzionava e con «cartella» rispondeva «niente in sospeso» guardando la cartella sopra. Un comando nuovo con `-db` deve passare di lì
+  (`comandiConDb` nelle prove).
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
