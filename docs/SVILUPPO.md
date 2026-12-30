@@ -7263,6 +7263,8 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   del PASS. **Su un PC di sviluppo si salta**: vuole sudo senza password e crea `/opt/gestrip`, `/var/lib/gestrip` e
   `/var/lib/gestrip-scambio` (se una c'è già si ferma senza toccarla), quindi va bene solo su una macchina usa e getta.
   Non prova il giro intero (path, `systemctl`, scambio, ritorno): quello resta alla 217a.
+- **Prova della procedura di ripristino con systemd vero, in CI (slice 289b, D-291)**: `TestProceduraConSystemdVero` posa GestRip con
+  `deploy/posa.sh` e dà da root i comandi letti da `deploy/README.md`. Si accende con `GESTRIP_PROVA_PROCEDURA=1` e rifiuta fuori da GitHub Actions.
 - **Prova di `NeedDaemonReload` con systemd vero, in CI (slice 241, D-241)**: `TestNeedDaemonReloadConSystemdVero`
   (`cmd/gestrip`) scrive in `/etc/systemd/system` un'unità sua, la riscrive senza ricaricare e controlla che systemd dica
   «no», «yes» e, dopo il `daemon-reload`, di nuovo «no»: è la risposta su cui si appoggia `deploy/posa.sh`. Si accende con

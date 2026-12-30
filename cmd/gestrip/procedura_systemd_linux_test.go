@@ -218,11 +218,17 @@ func TestProceduraDelREADME(t *testing.T) {
 			}
 		}
 	}
-	for punto, inizi := range map[int][]string{3: {guardaPrima}, 4: {guardaCartelle, mettiDaParte}, 5: {cercaStorico}, 6: {confrontaCopia, spostaCopiaRotta, copiaFinita}} {
+	for punto, inizi := range map[int][]string{2: {guardaPrima}, 4: {guardaCartelle, mettiDaParte}, 5: {cercaStorico}, 6: {confrontaCopia, spostaCopiaRotta, copiaFinita}} {
 		for _, inizio := range inizi {
 			if err := bashValido(punti[punto].nelTesto(t, inizio)); err != nil {
 				t.Errorf("punto %d: %v", punto, err)
 			}
+		}
+	}
+	for punto, frase := range map[int]string{1: "Se il PC si spegne qui o al punto 2, si ricomincia da questo punto.",
+		7: "Se il PC si spegne qui, si rilancia.", 9: "Se il PC si spegne al punto 8 o qui, si rifà il punto 8 e poi questo."} {
+		if !strings.Contains(punti[punto].testo, frase) {
+			t.Errorf("punto %d: manca «%s»", punto, frase)
 		}
 	}
 	for _, r := range ripartenze {
@@ -466,6 +472,11 @@ func (p *provaProcedura) fermaTutto(t *testing.T) {
 	if r[0].codice != 0 || !righeTutte(r[1].uscita, 5, "inactive", "failed") || !righeTutte(r[2].uscita, 3, "disabled") || r[3].codice != 1 || r[3].uscita != "" {
 		t.Fatalf("punto 1: non è tutto fermo: %+v", r)
 	}
+	// Spento al punto 1 o 2: si ricomincia dal punto 1, e non cambia niente.
+	p.riesce(t, "", comandi(t, p.punti[1].blocchi[0])[0], c[0])
+	if r := p.esegui(t, "", c[1:]...); !righeTutte(r[0].uscita, 5, "inactive", "failed") || !righeTutte(r[1].uscita, 3, "disabled") || r[2].codice != 1 {
+		t.Fatalf("punto 1 rifatto: %+v", r)
+	}
 	if b, err := exec.Command("curl", "-sS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").CombinedOutput(); err == nil {
 		t.Fatalf("punto 1: qualcuno risponde ancora: %s", b)
 	}
@@ -514,11 +525,11 @@ func (p *provaProcedura) spentoNelRipristino(t *testing.T) {
 	}
 }
 
-// nienteDiPrima è il controllo del punto 3 prima di cominciare.
+// nienteDiPrima è il controllo alla fine del punto 2.
 func (p *provaProcedura) nienteDiPrima(t *testing.T) {
 	t.Helper()
-	if r := p.esegui(t, "", p.punti[3].nelTesto(t, guardaPrima))[0]; r.codice == 0 || strings.Count(r.uscita, "No such file or directory") != 2 {
-		t.Fatalf("punto 3: c'è qualcosa di un ripristino di prima: %+v", r)
+	if r := p.esegui(t, "", p.punti[2].nelTesto(t, guardaPrima))[0]; r.codice == 0 || strings.Count(r.uscita, "No such file or directory") != 2 {
+		t.Fatalf("punto 2: c'è qualcosa di un ripristino di prima: %+v", r)
 	}
 }
 
@@ -607,14 +618,17 @@ func (p *provaProcedura) risolvi(t *testing.T, id string) string {
 	comandoDaRoot(t, "ln", cartellaPrima+"/"+giornale.NomeGiornale, cartellaPrima+"/"+doppione)
 	r := p.riesce(t, "", comandi(t, p.punti[5].blocchi[0])...)
 	contieneTutto(t, "punto 5, stato", r[0].uscita, "Stato: interrotta")
-	m := regexp.MustCompile(`conservato così com'era in ` + cartellaPrima + `/(giornale-storico-\d{8}-\d{6}\.json)\.`).FindStringSubmatch(r[1].uscita)
+	m := regexp.MustCompile(`conservato così com'era in ` + cartellaPrima + `/(giornale-storico-\d{8}-\d{6}(?:-\d+)?\.json)\.`).FindStringSubmatch(r[1].uscita)
 	if m == nil {
 		t.Fatalf("punto 5: risolvi non dice lo storico:\n%s", r[1].uscita)
 	}
 	cerca := comandi(t, metti(t, metti(t, p.punti[5].blocchi[1], segnaId, `"`+id+`"`), segnaStorico, m[1]))
 	r = p.riesce(t, "", cerca...)
 	contieneTutto(t, "punto 5, stato.json", r[0].uscita, id, aggiorna.EsitoDatiInMovimento)
-	if !slices.Equal(strings.Fields(r[2].uscita), []string{doppione, m[1]}) || r[3].uscita != giornale.NomeGiornale {
+	trovati, attesi := strings.Fields(r[2].uscita), []string{doppione, m[1]}
+	slices.Sort(trovati)
+	slices.Sort(attesi)
+	if !slices.Equal(trovati, attesi) || r[3].uscita != giornale.NomeGiornale {
 		t.Fatalf("punto 5: i grep danno %q e %q, voluti %q con %q, e %q", r[2].uscita, r[3].uscita, doppione, m[1], giornale.NomeGiornale)
 	}
 	comandoDaRoot(t, "cmp", cartellaPrima+"/"+doppione, cartellaPrima+"/"+m[1])
@@ -722,6 +736,7 @@ func (p *provaProcedura) riparte(t *testing.T, storico string) {
 	}
 
 	c := comandi(t, p.punti[9].blocchi[0])
+	comandoDaRoot(t, "systemctl", "enable", "--now", "gestrip-notte.timer") // spento a metà del punto 9: si rifà tutto
 	if r := p.esegui(t, "", c...); r[0].codice != 0 {
 		t.Fatalf("punto 9: %+v", r[0])
 	}
@@ -797,6 +812,15 @@ func TestProceduraConSystemdVero(t *testing.T) {
 			t.Fatalf("%s c'è già (o non si guarda: %v): la prova non tocca niente", l, err)
 		}
 	}
+	// posa.sh toglie anche i resti di pose interrotte, di chiunque siano: se ce ne sono ci si ferma, e non si puliscono.
+	resti, err := filepath.Glob(cartellaUnità + "*.posa-tmp")
+	must(t, err)
+	if _, err := os.Lstat(cartellaLogind + ".posa-tmp"); !errors.Is(err, fs.ErrNotExist) {
+		resti = append(resti, cartellaLogind+".posa-tmp")
+	}
+	if len(resti) != 0 {
+		t.Fatalf("resti di un'altra posa: %q: la prova non tocca niente", resti)
+	}
 	senza := func(archivio string) bool { // getent esce con 2 se il nome non c'è
 		var uscita *exec.ExitError
 		return errors.As(exec.Command("getent", archivio, utenteDelServizio).Run(), &uscita) && uscita.ExitCode() == 2
@@ -816,9 +840,13 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	sonnoPrima := map[string]string{}
 	var daRiaccendere []string // i target del sonno che maschera la posa
 	for _, s := range []string{"sleep.target", "suspend.target", "hibernate.target", "hybrid-sleep.target"} {
-		if abilitato(s) != "masked" { // la stessa domanda di posa.sh
+		switch prima := abilitato(s); prima { // la stessa domanda di posa.sh
+		case "":
+			t.Fatalf("%s: systemctl is-enabled non risponde", s)
+		case "masked":
+		default:
 			daRiaccendere = append(daRiaccendere, s)
-			sonnoPrima[s] = abilitato(s)
+			sonnoPrima[s] = prima
 		}
 	}
 	_, errLogind := os.Lstat(cartellaLogind)
@@ -921,8 +949,8 @@ func (p *provaProcedura) databaseRovinato(t *testing.T, vivo string) {
 	prima := p.impronte(t, scambio.CartellaDati)
 	p.nienteDiPrima(t)
 	p.ripristina(t)
-	if r := p.esegui(t, "", p.punti[3].nelTesto(t, guardaPrima))[0]; strings.Count(r.uscita, "No such file or directory") != 1 {
-		t.Fatalf("punto 3: una cartella rimasta non si vede: %+v", r)
+	if r := p.esegui(t, "", p.punti[2].nelTesto(t, guardaPrima))[0]; strings.Count(r.uscita, "No such file or directory") != 1 {
+		t.Fatalf("punto 2: una cartella rimasta non si vede: %+v", r)
 	}
 	p.scambia(t, false)
 	p.riparte(t, "")

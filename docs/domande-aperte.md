@@ -987,9 +987,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    ricomparsa si eseguirebbe; il segno «versione corrente incerta» che guarda la ripresa; la protezione dei dati messi da parte, dal primo stato
    nuovo in poi (restano i 90 giorni e l'avviso); il torna-indietro, che si rifiuta. Il massimo installato si ricava da `releases/`, salvo versioni
    tolte a mano. Serve un'uscita che non perda questi controlli.
-   **Insieme, prima del negozio:** provare almeno una volta su una macchina di prova i comandi di sistema della procedura dopo un ripristino
-   (`deploy/README.md`, «Dati in movimento e ripristino da un backup»): **non provati**; la prova automatica fa lo stesso giro solo con i comandi di GestRip.
-   Dalla 288 anche il ramo «database rovinato, nessuna operazione in sospeso» della stessa procedura: non provato su una macchina.
+   **Fatto con la 289b (D-291), 30/12/2026:** i comandi di sistema della procedura dopo un ripristino (`deploy/README.md`), nei due rami «dati in movimento» e
+   «database rovinato», girano in CI con systemd vero (`TestProceduraConSystemdVero`). Restano, prima del negozio: l'uscita per `stato.json` (289a) e un
+   giro a mano su una macchina di prova con volume cifrato, spegnimento vero e chiave scritta sul terminale.
 74. **Chiusa con la slice 283 (D-285).** **Un avvio esterno in ritardo poteva superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026).** Nel ritorno automatico la versione nuova, avviata da fuori
    dopo la seconda fermata, può restare sospesa prima di leggere il giornale. Se intanto un segnale interrompe il controllo della versione di prima,
    l'aiutante scriveva «fallito» e lasciava il servizio avviato; il comando trova `current` sulla partenza e chiude «fallita con ritorno». Quando la nuova

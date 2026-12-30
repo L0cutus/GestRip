@@ -389,8 +389,11 @@ da chiudere è l'altro. Poi si segue la procedura qui sotto come per ogni altro 
 **Se `stato.json` non si legge più**, gli aggiornamenti restano rifiutati. Il file non si sposta e non si cancella: si chiama chi
 segue lo sviluppo (voce 73 di `docs/domande-aperte.md`).
 
-**ATTENZIONE: i comandi di sistema di questa procedura (`systemctl`, `runuser`, `install`, `mv`, `chown`…) NON sono ancora stati
-provati. Vanno provati su una macchina di prova prima di usarli in negozio.**
+**Che cosa è stato provato** (slice 289b, 30/12/2026): i comandi di questa procedura, letti da questa pagina, girano a ogni modifica del
+programma su una macchina virtuale di GitHub con systemd e root veri, dopo una posa vera. Gli spegnimenti sono solo simulati, fermandosi fra
+una riga e l'altra. **Non ancora provati:** il volume cifrato, una corrente tolta davvero, la chiave dei backup scritta su un terminale
+vero, il caso con un'altra operazione cominciata dopo la risoluzione (punto 5). Serve ancora un giro a mano su una macchina di prova prima
+di usarla in negozio.
 
 **Se la pagina di blocco dice che il database risulta rovinato** (slice 288, D-290), l'errore di SQLite è in `journalctl -u gestrip`. `serve`
 controlla il database a ogni avvio, in sola lettura; rovinato, non lo apre per lavorarci e non lo migra. È rovinato anche un file di zero byte, se il negozio ha già
@@ -449,14 +452,14 @@ La procedura intera, da root, sul PC del negozio:
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip versione
    ```
 
+   Poi si guarda che non ci sia niente di un ripristino di prima, che più sotto si scambierebbe per quello di adesso:
+   `ls -ld /var/lib/gestrip-prima /var/lib/gestrip-ripristino` deve dire per tutte e due che non esistono. Se una c'è, non si cancella: si
+   guarda di quando è, le si dà un altro nome con la data, per esempio `gestrip-prima-20261230`, e si rifà il controllo. Al punto 3 si passa
+   solo quando mancano tutte e due; da lì in poi, dopo uno spegnimento, questo controllo non si rifà e vale quello che dice il punto 4.
+
 3. **Il ripristino in una cartella nuova.** `restore` rifiuta root e scrive accanto alla cartella nuova prima di darle il nome,
    quindi serve una cartella di appoggio di `gestrip`, sullo stesso disco di `/var/lib/gestrip` (i due `stat` devono dare lo stesso
    numero). L'archivio deve essere leggibile da `gestrip`. La chiave la chiede il comando.
-
-   **Prima di cominciare, e solo la prima volta** (non quando si riprende dopo uno spegnimento), si guarda che non ci sia niente di un
-   ripristino di prima, che più sotto si scambierebbe per quello di adesso: `ls -ld /var/lib/gestrip-prima /var/lib/gestrip-ripristino`
-   deve dire per tutte e due che non esistono. Se una c'è, non si cancella: si guarda di quando è e le si dà un altro nome con la data, per
-   esempio `gestrip-prima-20261230`.
 
    ```
    install -d -o gestrip -g gestrip -m 0700 /var/lib/gestrip-ripristino
@@ -583,5 +586,6 @@ nuova, vanno copiati qui…»): si fa allora, a servizio fermo. **Limite accetta
 di prima, gli aggiornamenti restano fermi e serve chi segue lo sviluppo.
 
 **Prova:** `TestAggiornamentoDopoUnRipristino` (`cmd/gestrip/dati_in_movimento_linux_test.go`) fa lo stesso giro con i comandi veri di
-GestRip in cartelle temporanee; i comandi di sistema di questa pagina non li prova (vedi l'avviso in cima alla procedura). I due `grep`
-del punto 5 e il `pgrep` del punto 1 sono stati provati a mano su file e processi finti (29/12/2026).
+GestRip in cartelle temporanee. `TestProceduraConSystemdVero` (`cmd/gestrip/procedura_systemd_linux_test.go`) dà i comandi di questa pagina da
+root, solo in CI: li legge da qui, quindi chi cambia un comando cambia la prova. `TestProceduraDelREADME` gira ovunque e cade se cambiano
+forma, segnaposto o frasi su cui la prova si appoggia.
