@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 
@@ -57,7 +61,7 @@ func nuovaRadice(t *testing.T) (radiceFinta, []string) {
 	for _, c := range []string{r.radice + "/opt", r.radice + "/var/lib", r.radice + "/etc/systemd/system", r.f, r.versione + "/bin"} {
 		must(t, os.MkdirAll(c, 0o755))
 	}
-	env := append(os.Environ(), "F="+r.f, "POSA_RADICE="+r.radice, "POSA_UID=0")
+	env := append(os.Environ(), "F="+r.f, "POSA_RADICE="+r.radice, "POSA_UID=0", "POSA_SALUTE=127.0.0.1:1", "POSA_ATTESA=0")
 	for nome, corpo := range finti {
 		must(t, os.WriteFile(filepath.Join(r.f, nome), []byte("#!/bin/sh\n"+corpo+"\n"), 0o755))
 		env = append(env, "POSA_"+strings.ToUpper(nome)+"="+filepath.Join(r.f, nome))
@@ -273,16 +277,149 @@ func TestPosaAvvia(t *testing.T) {
 	r, env := nuovaRadice(t)
 	// La path abilitata ma non attiva va comunque avviata.
 	r.scrivi(t, filepath.Join(r.f, "stato"), "enabled gestrip-scambio.path\n", 0o600)
-	out, err := posa(t, env, "--avvia", r.versione)
+	indirizzo, _ := saluteFinta(t, []risposta{{}})
+	out, err := posa(t, append(env, "POSA_SALUTE="+indirizzo), "--avvia", r.versione)
 	if err != nil || !strings.Contains(r.leggi(t, "systemctl.log"), "enable --now gestrip.service\n") ||
 		!strings.Contains(r.leggi(t, "systemctl.log"), "enable --now gestrip-scambio.path\n") ||
-		!strings.Contains(out, "stato: gestrip.service active") {
+		!strings.Contains(out, "gestrip.service è attivo ma GestRip non risponde ancora") {
 		t.Fatalf("%v\n%s\n%s", err, out, r.leggi(t, "systemctl.log"))
 	}
 	r.scrivi(t, r.radice+"/etc/systemd/system/gestrip.service", "vecchia\n", 0o644)
 	if out, err = posa(t, env, r.versione); err != nil || !strings.Contains(out, "vale dal prossimo riavvio del servizio") {
 		t.Errorf("%v\n%s", err, out)
 	}
+}
+
+// Alla fine la posa dice se GestRip lavora, non solo se il servizio è acceso (slice 287, voce 78): smette di chiedere solo con «ok», se
+// no decide l'ultima risposta. L'uscita resta 0.
+func TestPosaDiceSeLavora(t *testing.T) {
+	const lavora, fermo, muto, altro = "stato: GestRip lavora (gestrip.service attivo e risponde)",
+		"ma GestRip NON lavora: è fermo o non riesce a leggere i dati. Il motivo: journalctl -u gestrip",
+		"ma GestRip non risponde ancora", "risponde qualcosa che non è GestRip"
+	esiti := []string{lavora, fermo, muto, altro}
+	ko, ok := risposta{503, "unavailable"}, risposta{200, "ok"}
+	for _, c := range []struct {
+		nome     string
+		risposte []risposta // una per domanda; l'ultima resta
+		attesa   string
+		vuole    string
+		domande  int // -1: più di una
+	}{
+		{"ok", []risposta{ok}, "30", lavora, 1},
+		{"unavailable e poi ok", []risposta{ko, ko, ok}, "30", lavora, 3},
+		{"muto e poi ok", []risposta{{}, ok}, "30", lavora, 2},
+		{"altro e poi ok", []risposta{{404, "pagina"}, ok}, "30", lavora, 2},
+		{"unavailable", []risposta{ko}, "0", fermo, 1},
+		{"muto", []risposta{{}}, "0", muto, 1},
+		{"altro", []risposta{{200, "ok ma non è GestRip"}}, "0", altro, 1},
+		{"altro che finisce con ok", []risposta{{200, "pagina\n\nok"}}, "0", altro, 1},
+		{"ok con 503", []risposta{{503, "ok"}}, "0", altro, 1},
+		{"unavailable con 200", []risposta{{200, "unavailable"}}, "0", altro, 1},
+		{"ok con un byte zero", []risposta{{200, "o\x00k"}}, "0", altro, 1},
+		{"unavailable e poi muto", []risposta{ko, {}}, "5", fermo, -1},
+		{"unavailable e poi altro", []risposta{ko, {404, "pagina"}}, "5", altro, -1},
+		{"altro e poi unavailable", []risposta{{404, "pagina"}, ko}, "5", fermo, -1},
+	} {
+		for _, acceso := range []bool{false, true} { // acceso: lavorava già, e la posa si rilancia senza --avvia
+			t.Run(fmt.Sprintf("%s, già acceso %v", c.nome, acceso), func(t *testing.T) {
+				t.Parallel()
+				r, env := nuovaRadice(t)
+				indirizzo, domande := saluteFinta(t, c.risposte)
+				arg := []string{"--avvia", r.versione}
+				if acceso {
+					r.scrivi(t, filepath.Join(r.f, "stato"), "enabled gestrip.service\nactive gestrip.service\n", 0o600)
+					arg = arg[1:]
+				}
+				out, err := posa(t, append(env, "POSA_SALUTE="+indirizzo, "POSA_ATTESA="+c.attesa), arg...)
+				if err != nil || !strings.Contains(out, "posa: aspetto che GestRip risponda (al più 60 secondi)\n") {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				for _, e := range esiti {
+					if strings.Contains(out, e) != (e == c.vuole) {
+						t.Errorf("«%s» detto %v:\n%s", e, e != c.vuole, out)
+					}
+				}
+				if n := int(domande.Load()); n != c.domande && (c.domande >= 0 || n < 2) {
+					t.Errorf("domande %d, volute %d", n, c.domande)
+				}
+			})
+		}
+	}
+	// Un server che risponde e non chiude la connessione: la risposta vale. Una senza intestazioni non è GestRip.
+	for detta, vuole := range map[string]string{"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok": lavora, "ok": altro} {
+		r, env := nuovaRadice(t)
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		must(t, err)
+		t.Cleanup(func() { _ = l.Close() })
+		go func() {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = c.Close() })
+			_, _ = c.Write([]byte(detta))
+		}()
+		out, err := posa(t, append(env, "POSA_SALUTE="+l.Addr().String()), "--avvia", r.versione)
+		if err != nil || !strings.Contains(out, vuole) {
+			t.Errorf("connessione aperta, %q: %v\n%s", detta, err, out)
+		}
+	}
+	// In riavvio o fallito, senza --avvia: non è una prima installazione, quindi niente «metti i dati».
+	for _, stato := range []string{"activating", "failed"} {
+		r, env := nuovaRadice(t)
+		r.scrivi(t, filepath.Join(r.f, "systemctl"), "#!/bin/sh\n"+strings.Replace(finti["systemctl"], "is-active) ",
+			`is-active) if [ "$2" = gestrip.service ]; then echo `+stato+`; exit 3; fi; `, 1)+"\n", 0o755)
+		out, err := posa(t, env, r.versione)
+		if err != nil || !strings.Contains(out, "stato: gestrip.service "+stato+": controlla con journalctl -u gestrip") || strings.Contains(out, "metti i dati") {
+			t.Errorf("%s: %v\n%s", stato, err, out)
+		}
+	}
+	// Spento, non si chiede niente. Spento mentre si aspettava: lo dice lo stato del servizio.
+	r, env := nuovaRadice(t)
+	indirizzo, domande := saluteFinta(t, []risposta{ok})
+	env = append(env, "POSA_SALUTE="+indirizzo)
+	if out, err := posa(t, env, r.versione); err != nil || domande.Load() != 0 || strings.Contains(out, "aspetto") || !strings.Contains(out, "abilitato, non avviato") {
+		t.Errorf("spento: %v, domande %d\n%s", err, domande.Load(), out)
+	}
+	r, env = nuovaRadice(t)
+	r.scrivi(t, filepath.Join(r.f, "systemctl"), "#!/bin/sh\n"+strings.Replace(finti["systemctl"], "is-active) ",
+		`is-active) if [ "$2" = gestrip.service ] && [ -e "$F/chiesto" ]; then echo failed; exit 3; fi; `, 1)+"\n", 0o755)
+	indirizzo, _ = saluteFinta(t, []risposta{{503, "unavailable"}}, filepath.Join(r.f, "chiesto"))
+	out, err := posa(t, append(env, "POSA_SALUTE="+indirizzo), "--avvia", r.versione)
+	if err != nil || !strings.Contains(out, "stato: gestrip.service failed: controlla con journalctl -u gestrip") || strings.Contains(out, "ATTENZIONE") {
+		t.Errorf("morto nell'attesa: %v\n%s", err, out)
+	}
+}
+
+// risposta di /healthz; codice 0: la connessione si chiude senza rispondere.
+type risposta struct {
+	codice int
+	corpo  string
+}
+
+// saluteFinta è un server su 127.0.0.1 che dà quelle risposte in ordine e conta le domande. segno: un file da creare alla prima.
+func saluteFinta(t *testing.T, risposte []risposta, segno ...string) (string, *atomic.Int32) {
+	t.Helper()
+	n := new(atomic.Int32)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		i := int(n.Add(1)) - 1
+		for _, f := range segno {
+			if err := os.WriteFile(f, nil, 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+		x := risposte[min(i, len(risposte)-1)]
+		if r.Method != http.MethodGet || r.URL.Path != "/healthz" || r.Host != r.Context().Value(http.LocalAddrContextKey).(net.Addr).String() {
+			t.Errorf("domanda %s %s a %s", r.Method, r.URL.Path, r.Host)
+		}
+		if x.codice == 0 {
+			panic(http.ErrAbortHandler)
+		}
+		w.WriteHeader(x.codice)
+		_, _ = w.Write([]byte(x.corpo))
+	}))
+	t.Cleanup(s.Close)
+	return s.Listener.Addr().String(), n
 }
 
 // Un PC già posato con l'unità dell'aiutante di prima della D-239 (User=root): la posa rilanciata con la stessa versione

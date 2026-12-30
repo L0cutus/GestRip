@@ -958,6 +958,12 @@ const RICETTE = {
     await vai(page, base, '/ready-lots/history/1');
     await page.locator('#ready-lot-resend').waitFor();
     await fissaOra(page, 'main');
+    // Il link scade 90 giorni dopo l'invio (buste.DurataLinkLotto), un'ora più tardi per l'ora legale: fissaOra ci ha messo la data
+    // dell'invio.
+    await page.locator('#ready-lot-history-link').evaluate((el, [invio, scadenza]) => {
+      if (!el.textContent.includes(invio)) throw new Error('scadenza del link non trovata: ' + el.textContent);
+      el.textContent = el.textContent.replace(invio, scadenza);
+    }, [`${GIORNO_FISSO} ${ORA_FISSA}`, '13/06/2026 11:30']);
   },
   // La pagina pubblica del lotto 1 dei dati sintetici, come la vede l'oreficeria (nessun accesso serve).
   'lotto-pubblico': async (page, {base}) => {

@@ -132,7 +132,7 @@ func TestPosaConLeCostanti(t *testing.T) {
 		"CURRENT": scambio.Radice + "/" + aggiorna.NomeCorrente, "CONF": apparecchio.PercorsoConfigurazione,
 		"ETC": filepath.Dir(apparecchio.PercorsoConfigurazione), "DATI": scambio.CartellaDati,
 		"SCAMBIO": scambio.CartellaRichiesta, "SEGRETI": scambio.CartellaDati + "/" + backup.CartellaSegreti,
-		"STATO": scambio.CartellaStato, "MANIFEST": pacchetto.NomeManifest, "FIRMA": pacchetto.NomeFirma,
+		"SALUTE": scambio.IndirizzoSalute, "STATO": scambio.CartellaStato, "MANIFEST": pacchetto.NomeManifest, "FIRMA": pacchetto.NomeFirma,
 	}
 	for k, v := range attese {
 		if vars[k] != v {

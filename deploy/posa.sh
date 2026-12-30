@@ -17,7 +17,8 @@
 #
 # Le variabili POSA_* servono SOLO alle prove in una cartella finta (cmd/gestrip/posa_linux_test.go); in negozio non si
 # usano: POSA_RADICE mette un prefisso a tutti i percorsi assoluti, POSA_UID prende il posto di `id -u`, POSA_SYSTEMCTL,
-# POSA_USERADD, POSA_GETENT, POSA_RUNUSER, POSA_CHOWN e POSA_STAT dei comandi omonimi.
+# POSA_USERADD, POSA_GETENT, POSA_RUNUSER, POSA_CHOWN e POSA_STAT dei comandi omonimi, POSA_SALUTE dell'indirizzo di
+# /healthz e POSA_ATTESA dei secondi da aspettare.
 set -euo pipefail
 umask 022
 
@@ -30,7 +31,7 @@ CHOWN="${POSA_CHOWN:-chown}"
 STAT="${POSA_STAT:-stat}"
 
 # Gli stessi nomi delle costanti del codice (un test lo controlla): internal/scambio (Radice, CartellaDati,
-# CartellaRichiesta, CartellaStato, NomeServizio), internal/aggiorna (releases, current), internal/apparecchio
+# CartellaRichiesta, CartellaStato, NomeServizio, IndirizzoSalute), internal/aggiorna (releases, current), internal/apparecchio
 # (PercorsoConfigurazione), internal/backup (secrets), internal/pacchetto (manifest.json e la sua firma).
 UTENTE=gestrip
 OPT=/opt/gestrip
@@ -50,6 +51,8 @@ ACCESE=(gestrip.service gestrip-scambio.path gestrip-notte.timer)
 SONNO=(sleep.target suspend.target hibernate.target hybrid-sleep.target)
 MANIFEST=manifest.json
 FIRMA=manifest.json.minisig
+SALUTE=127.0.0.1:27101
+ATTESA=60
 VERSIONE_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.[1-9][0-9]*)?$'
 
 QUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -64,6 +67,35 @@ rifiuta() { printf 'posa: RIFIUTO: %s\nposa: non ho corretto niente; quello già
 
 # stato_di P: «proprietario:gruppo:permessi» (per esempio gestrip:gestrip:750), senza seguire un collegamento.
 stato_di() { "$STAT" -c '%U:%G:%a' -- "$R$1"; }
+
+# chiedi_salute INDIRIZZO: «ok» o «unavailable» come li dice /healthz (200 e 503), «altro» per ogni altra risposta, vuoto se non
+# risponde nessuno. Con /dev/tcp di bash e non con curl, che su un Ubuntu appena installato può mancare. Un server che non chiude la
+# connessione si lascia dopo 5 secondi, tenendo quello che ha detto.
+chiedi_salute() {
+	local r
+	# shellcheck disable=SC2016 # $1 e $2 li espande il bash di dentro
+	r=$(timeout 5 bash -c 'exec 3<>"/dev/tcp/$1/$2" && printf "GET /healthz HTTP/1.0\r\nHost: %s:%s\r\n\r\n" "$1" "$2" >&3 &&
+		exec cat <&3' _ "${1%:*}" "${1##*:}" 2>/dev/null | head -c 4096 | tr -d '\r' | tr '\0' '?') || true
+	case $r in
+	"") ;;
+	"HTTP/1."[01]" 200 "*$'\n\nok') [[ ${r#*$'\n\n'} == ok ]] && echo ok || echo altro ;;
+	"HTTP/1."[01]" 503 "*$'\n\nunavailable') [[ ${r#*$'\n\n'} == unavailable ]] && echo unavailable || echo altro ;;
+	*) echo altro ;;
+	esac
+}
+
+# aspetta_salute: chiede ogni secondo fino a «ok», per al più ATTESA secondi, e dà l'ultima risposta. «unavailable» non basta per
+# smettere: la dice anche un serve che sta ancora partendo.
+aspetta_salute() {
+	local r ultima="" fine=$((SECONDS + ${POSA_ATTESA:-$ATTESA}))
+	while :; do
+		r=$(chiedi_salute "${POSA_SALUTE:-$SALUTE}")
+		ultima=${r:-$ultima}
+		if [[ $r == ok ]] || ((SECONDS >= fine)); then break; fi
+		sleep 1
+	done
+	printf '%s' "$ultima"
+}
 
 # cartella P PROPRIETARIO:GRUPPO PERMESSI: la crea se manca; se c'è deve essere già così. Si crea come P.posa-tmp, con
 # proprietario e permessi, e poi prende il nome con una rinomina: una posa interrotta non lascia mai P di root al posto
@@ -378,14 +410,31 @@ else
 	log "riassunto: ${#FATTI[@]} cose fatte:"
 	printf 'posa:   - %s\n' "${FATTI[@]}"
 fi
+# «active» non basta: con il giornale fermo serve resta acceso solo per la pagina «GestRip è fermo» (slice 277 e 287).
 stato=$("$SYSTEMCTL" is-active gestrip.service 2>/dev/null || true)
-if [[ $AVVIA == 0 && $stato != active ]]; then
+salute=""
+if [[ $stato == active ]]; then
+	log "aspetto che GestRip risponda (al più $ATTESA secondi)"
+	salute=$(aspetta_salute)
+	stato=$("$SYSTEMCTL" is-active gestrip.service 2>/dev/null || true)
+elif [[ $AVVIA == 0 && $stato == inactive ]]; then # «activating» e «failed» no: è già partito
+	stato="non avviato"
+fi
+if [[ $stato == "non avviato" ]]; then
 	log "stato: gestrip.service abilitato, non avviato"
 	log "prossimo passo: metti i dati (import: docs/guida-import.md; ripristino da un backup: capitolo 11 del manuale," \
 		"«Backup e ripristino»), poi avvia con: sudo systemctl start gestrip"
-elif [[ $stato == active ]]; then
-	log "stato: gestrip.service active"
-else
+elif [[ $stato != active ]]; then
 	log "stato: gestrip.service ${stato:-sconosciuto}: controlla con journalctl -u gestrip"
+elif [[ $salute == ok ]]; then
+	log "stato: GestRip lavora (gestrip.service attivo e risponde)"
+elif [[ $salute == unavailable ]]; then
+	log "ATTENZIONE: gestrip.service è attivo ma GestRip NON lavora: è fermo o non riesce a leggere i dati. Il motivo:" \
+		"journalctl -u gestrip"
+elif [[ -z $salute ]]; then
+	log "ATTENZIONE: gestrip.service è attivo ma GestRip non risponde ancora: può essere che stia preparando i dati. Riprova" \
+		"fra qualche minuto con: curl http://$SALUTE/healthz (deve dire «ok»); se non cambia, journalctl -u gestrip"
+else
+	log "ATTENZIONE: su $SALUTE risponde qualcosa che non è GestRip: controlla con journalctl -u gestrip"
 fi
 log "i comandi della console si danno come utente del servizio: sudo -u $UTENTE $CURRENT/bin/gestrip …"

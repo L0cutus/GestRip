@@ -272,8 +272,8 @@ Si apre dalla pagina «Aggiornamenti» con il link **«Torna alla versione di pr
 aggiornamento da disfare. La pagina mostra:
 
 - **«Versione di adesso»**, **«Versione di prima»** e **«Aggiornamento iniziato il»**;
-- il riquadro **«Cosa è stato scritto dopo l'aggiornamento»**: una tabella con «Adesso», «Prima dell'aggiornamento» e
-  «Differenza» per buste, vendite, foto, righe del registro di emergenza, clienti e consegne agli artigiani, e quante
+- il riquadro **«Cosa è stato scritto dopo l'aggiornamento»**: una tabella con «Adesso», «Prima» (com'era
+  prima dell'aggiornamento) e «Differenza» per buste, vendite, foto, righe del registro di emergenza, clienti e consegne agli artigiani, e quante
   «Azioni registrate dopo l'aggiornamento» ci sono (comprese quelle che non cambiano i conteggi, come i cambi di stato
   delle buste). Sotto: «Questi dati non si buttano: vengono messi da parte e chi ti aiuta con GestRip li può recuperare.», con la
   cartella dove andranno (una cartella nuova dentro `messi-da-parte/`, con un nome come `AAAAMMGG-hhmmss-…`);

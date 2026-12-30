@@ -321,8 +321,11 @@ unità diverse si riscrivono e systemd si ricarica.
 9. `gestrip versione` del programma di `current`, come utente `gestrip`, con `runuser` (fatto per root: niente
    password, niente PAM interattivo, non dipende da `sudoers`; i comandi del tecnico invece si danno con
    `sudo -u gestrip`). Poi la riga di stato vera: «gestrip.service abilitato, non avviato» (con il prossimo passo)
-   quando è così; altrimenti lo stato di `systemctl is-active`, con «controlla con journalctl -u gestrip» se non è
-   `active`.
+   quando è così; se il servizio non è `active` il suo stato, con «controlla con journalctl -u gestrip». Se è `active` non
+   basta (slice 287): la posa chiede `/healthz` ogni secondo, per circa un minuto, e smette subito solo con «ok». Se no
+   decide l'ultima risposta: «unavailable» vuol dire che GestRip è fermo o non legge i dati, nessuna risposta che può stare
+   ancora preparando i dati, altro che su quella porta c'è un altro programma. «Non avviato» lo dice solo se systemd risponde
+   `inactive`: un servizio in riavvio o fallito è già partito, e si guarda il registro. La posa esce con 0 anche così: è riuscita lei.
 
 **Cosa non fa:** non aggiorna; non tocca mai un `apparecchio.conf` che c'è né `secrets/`; **senza `--avvia` non crea
 il database** (lo crea `serve` al primo avvio, se prima non arrivano import o ripristino); non lancia `primo-titolare`
@@ -349,7 +352,7 @@ I controlli si fanno nell'ordine dei passi: quello che è già stato fatto prima
 l'utente), e rilanciare dopo aver sistemato a mano finisce il lavoro.
 
 **Prove:** le variabili `POSA_RADICE` (un prefisso per tutti i percorsi assoluti), `POSA_UID` (al posto di `id -u`),
-`POSA_SYSTEMCTL`, `POSA_USERADD`, `POSA_GETENT`, `POSA_RUNUSER`, `POSA_CHOWN` e `POSA_STAT` servono **solo** alla prova
+`POSA_SYSTEMCTL`, `POSA_USERADD`, `POSA_GETENT`, `POSA_RUNUSER`, `POSA_CHOWN`, `POSA_STAT`, `POSA_SALUTE` e `POSA_ATTESA` servono **solo** alla prova
 in una cartella finta (`cmd/gestrip/posa_linux_test.go`); in negozio non si usano. Il test fa due pose di fila (la
 seconda non cambia niente, non chiama `useradd` e chiama systemctl solo per chiedere), controlla che senza `--avvia`
 `gestrip.service` non parta e con `--avvia` sì, l'avviso dell'unità riscritta, il `daemon-reload`

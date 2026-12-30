@@ -1998,6 +1998,10 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-288 (slice 286, 30/12/2026, voce 84).** La scelta della 283 per un segnale durante il controllo della versione di prima sta in una funzione sola, `lasciaAllaRipresa`, usata dal ritorno
   automatico e dal torna-indietro. Fermata riuscita e comando di sicuro morto: nessun esito, resta «ritorno-in-corso», il servizio si riaccende e la ripresa (`finisciIlRitorno`, non cambiata)
   arriva a «ritornato», se la versione di prima ha almeno la 276: una più vecchia non sa chiederla. Fermata non riuscita, comando vivo o non si sa: «fallito». Il rientro resta com'era: nessuna ripresa lo finisce (voce 89).
+- **D-289 (slice 287, 30/12/2026, voci 78, 79 e 82).** `posa.sh` alla fine chiede `/healthz` (con `/dev/tcp` di bash: curl può mancare) ogni secondo per al più 60 secondi. Smette solo con
+  «ok»; se no decide l'ultima risposta avuta, perché «unavailable» lo dà sia la pagina di blocco sia un `serve` non ancora pronto. Esce con 0 anche con GestRip fermo: la posa è riuscita.
+  Le prove usano `POSA_SALUTE` e `POSA_ATTESA`. Nelle figure `fissaOra` mette la stessa data ovunque: dove due date devono essere diverse la ricetta corregge la seconda (`storico-lotto`).
+  `banco manuale` con un'istanza che non si chiama `man` cambia le figure con le email di prova: il nome dell'istanza finisce lì dentro.
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.

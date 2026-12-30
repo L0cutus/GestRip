@@ -104,6 +104,8 @@ func TestPaginaTornaIndietro(t *testing.T) {
 	}
 	contiene(t, "pagina", r.corpo, "Torna alla versione di prima", `id="rollback-now">1.5.0<`, `id="rollback-previous">1.4.0<`,
 		"15/12/2026 alle 22:00",
+		// Slice 287: sul telefono le quattro colonne stanno nel riquadro, e sotto i 390 pixel scorrono lì dentro.
+		`<div class="tabella-scorrevole"><table class="backup-tabella">`, `<th scope="col">Prima</th>`,
 		`<th scope="row">buste</th><td>1205</td><td>1200</td><td>5 in più</td>`,
 		`<th scope="row">vendite</th><td>40</td><td>38</td><td>2 in più</td>`,
 		`<th scope="row">foto</th><td>3000</td><td>3000</td><td>nessuna differenza</td>`,

@@ -1008,22 +1008,16 @@ dove cadono meglio (coordinatore, 07/11/2026).
 77. **Un riavvio ordinato del PC durante il controllo di una versione voleva il tecnico, un blackout nello stesso punto no (lettura della 276, 29/12/2026). Chiusa con
    la slice 281.** Se il PC si sta spegnendo l'aiutante non scrive l'esito e non avvia niente, nel ritorno automatico, nel torna-indietro e nella prova della versione nuova: alla
    riaccensione si finisce come dopo un blackout. Resta com'era il rientro, che non si riprende da solo. Provato con systemd in un contenitore, non su un PC che si spegne davvero.
-78. **`deploy/posa.sh` dice «active» anche con GestRip fermo sulla pagina di blocco (slice 277, 29/12/2026). Da chiudere prima del negozio.** Dalla 277 il servizio
-   resta acceso anche quando mostra solo la pagina «GestRip è fermo». Alla fine `posa.sh` scrive «stato: gestrip.service active», e chi installa può credere che GestRip
-   lavori. Deve guardare anche `/healthz` («ok»), come fa già la procedura in `deploy/README.md`.
-79. **Tabella tagliata sul telefono in «Torna alla versione di prima» (trovata con la slice 279, 29/12/2026). Bassa, da chiudere prima del negozio.** A 390 pixel la tabella «Cosa è
-   stato scritto dopo l'aggiornamento» esce dal riquadro e la colonna delle differenze non si legge tutta. Con la parte C della D-269 o con una slice di pagine.
+78. **CHIUSA con la slice 287 (D-289).** `deploy/posa.sh` diceva «active» anche con GestRip fermo sulla pagina di blocco. Adesso chiede `/healthz` per al più 60 secondi e dice se GestRip lavora.
+79. **CHIUSA con la slice 287 (D-289).** Tabella tagliata sul telefono in «Torna alla versione di prima»: a 390 pixel si vede tutta, con l'intestazione «Prima» e margini più stretti; sotto
+   scorre dentro il riquadro.
 80. **Dopo un blackout potevano mancare le ultime operazioni già confermate (letto nel codice con la slice 280, 29/12/2026). Chiusa con la slice 282 (D-281, D-284).** Il database usava
    WAL con `synchronous=NORMAL`: restava coerente, ma le ultime transazioni potevano non essere ancora sul disco. Adesso `FULL` per ogni scrittura. Misura e limiti in
    `docs/slices/282-scritture-durevoli.md`.
 81. **Che cosa fare con un database rovinato dopo un blackout (slice 280, 29/12/2026). Da decidere prima del negozio.** La 280 lo controlla solo quando finisce da sola la prova di un
    aggiornamento, e se è rovinato lo scrive solo nel registro del servizio: GestRip parte lo stesso e il titolare non lo sa. Dopo ogni altro blackout nessuno lo controlla.
-82. **Undici figure del manuale non corrispondono più alle pagine (banco della 281, 29/12/2026). Bassa, da chiudere prima del negozio.** `banco manuale` le rifà diverse da quelle nel
-   repo. Confrontate a occhio: `04-stampanti-desktop` (manca la scheda «Aggiornamenti») e `09-storico-lotto-desktop` (ha ancora il link pubblico, tolto dalla pagina). Solo misurate, da
-   guardare: `06-fotocamera-telefono`, `12-impostazioni-cestino-desktop`, `12-impostazioni-foto-desktop`, `12-registro-cestino-desktop`, `12-registro-conservazione-desktop`,
-   `14-utenti-desktop`, `14-utenti-disattivati-desktop`. Uguali o quasi, si possono lasciare: `10-raccolta-dettati-desktop`, `13-garanzia-rifiuto-telefono`.
-   **Prima cosa da fare:** nella 09 nuova il link «vale fino al 15/03/2026 10:30», la stessa data dell'invio. Con tutta probabilità è lo script delle figure (`manuale.mjs`), che
-   mette la stessa data fissa a tutte e due.
+82. **CHIUSA con la slice 287 (D-289).** Undici figure del manuale diverse dalle pagine: cinque rifatte (`04-stampanti`, `09-storico-lotto`, `12-impostazioni-cestino`, `12-impostazioni-foto`,
+   `14-utenti`), sei lasciate perché cambiavano solo per il nome dell'istanza di prova, il fotogramma della fotocamera finta, o niente a occhio. La data doppia della 09 veniva dallo script.
 83. **Due nomi di file non resi durevoli in modo esplicito (letto nel codice con la slice 282, 29/12/2026). Bassa.** Alla prima foto in assoluto `SalvaConLucchetto` (`internal/media`) crea la
    cartella `media` senza fsync della cartella sopra; `backupPrima` (`internal/db/migra.go`) non fa fsync della cartella dopo la copia `.prima-di-…`. Il contenuto dei file è sincronizzato,
    il loro nome no: dopo un blackout in quell'istante la cartella o la copia potrebbe mancare. Non provato.
