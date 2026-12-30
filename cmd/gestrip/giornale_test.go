@@ -289,7 +289,7 @@ func TestOpzioniDiGiornale(t *testing.T) {
 	cattivi := [][]string{nil, {"boh"}, {"stato", "x"}, {"stato", "-conferma", "RISOLTO"}, {"stato", "-nota", "x"},
 		{"risolvi", "-conferma", "RISOLTO", "x"}, {"risolvi", "-nota", "a\nb"}, {"risolvi", "-nota", strings.Repeat("a", 501)},
 		{"risolvi", "-nota", "a\u202eb"}, {"risolvi", "-nota", "a\u2028b"}, {"risolvi", "-nota", "a\u2029b"}, {"risolvi", "-nota", "a\u200bb"},
-		{"stato", "-db", ""}}
+	}
 	for _, a := range cattivi {
 		if _, err := opzioniDiGiornale(a); !errors.Is(err, errUsoGiornale) {
 			t.Errorf("%q: %v", a, err)

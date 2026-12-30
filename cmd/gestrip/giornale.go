@@ -60,7 +60,7 @@ func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
 		fl.StringVar(&o.Conferma, "conferma", "", "la parola "+parolaRisolto+", per sbloccare dopo aver controllato")
 		fl.StringVar(&o.Nota, "nota", "", "cosa ha controllato o rimesso a posto chi ti aiuta con GestRip (facoltativa)")
 	}
-	if err := fl.Parse(args[1:]); err != nil || fl.NArg() != 0 || strings.TrimSpace(o.DB) == "" {
+	if err := fl.Parse(args[1:]); err != nil || fl.NArg() != 0 {
 		return opzioniGiornale{}, errUsoGiornale
 	}
 	if utf8.RuneCountInString(o.Nota) > lunghezzaNota || !utf8.ValidString(o.Nota) ||

@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/buste"
@@ -60,7 +61,10 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 	// Mai da root, mai durante un'operazione del giornale né con il giornale fermo (slice console, D-227).
 	lg, err := guardiaConsole(o.DB, false)
 	if err != nil {
-		return err
+		if rifiutoDellaConsole(err) { // i suoi percorsi li toglie messaggioEsportazione
+			return err
+		}
+		return &erroreConPercorso{err, o.DB}
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
 	d, err := db.Apri(o.DB)
@@ -69,7 +73,7 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 		if errors.As(err, &pe) {
 			return fmt.Errorf("apertura del database: %w", pe.Err)
 		}
-		return err
+		return &erroreConPercorso{err, o.DB}
 	}
 	defer func() { err = errors.Join(err, d.Chiudi()) }()
 	c, err := buste.Nuove(d, clock.Sistema{}).EsportaDettati(ctx, o.File)
@@ -82,6 +86,21 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 		}
 	}
 	return nil
+}
+
+// erroreConPercorso è un errore che può avere dentro il percorso del database db: messaggioEsportazione lo toglie.
+type erroreConPercorso struct {
+	error
+	db string
+}
+
+func (e *erroreConPercorso) Unwrap() error { return e.error }
+
+// senzaPercorso è il testo con «gestrip.db» al posto del percorso del database, e senza la sua cartella: dalla 284 il percorso è sempre
+// intero, e può avere dentro il nome di un cliente.
+func (e *erroreConPercorso) senzaPercorso() string {
+	testo := strings.ReplaceAll(e.Error(), e.db, "gestrip.db")
+	return strings.ReplaceAll(testo, strings.TrimSuffix(filepath.Dir(e.db), "/")+"/", "")
 }
 
 // messaggioEsportazione è il testo di un errore dell'esportazione, come i Mix.raise dello standalone; per ErrFileTenuto
@@ -109,6 +128,10 @@ func messaggioEsportazione(err error) string {
 	var tenuto *buste.ErrFileTenuto
 	if errors.As(err, &tenuto) {
 		return "Esportazione non completata: " + tenuto.Error() + "."
+	}
+	var con *erroreConPercorso
+	if errors.As(err, &con) {
+		return "Esportazione non riuscita: " + con.senzaPercorso() + "."
 	}
 	return "Esportazione non riuscita: " + err.Error() + "."
 }

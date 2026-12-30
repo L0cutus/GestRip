@@ -2,12 +2,16 @@
 
 - **Via:** coordinatore, 30/12/2026. **Decisione:** D-286, parte della voce 86. **Rischio:** medio: poche righe, ma toccano `serve`.
 - **Modello:** Opus (la sessione). LSP non usato.
+- **Revisione:** Codex, un giro: nessuna ALTA. Due MEDIA nate dalla slice, corrette: `esporta-dettati` avrebbe scritto il percorso intero del database in un errore; `restore` e `serve` con lo stesso relativo
+  potevano scegliere cartelle diverse. Due BASSE corrette (motivo del rifiuto in `giornale`, tempi fissi nelle prove).
 
 ## Cosa cambia
 - La cartella da cui i comandi prendono giornale, lucchetti e segreti è sempre quella del file che aprono. Prima veniva dal percorso scritto, che `db.Apri` poi ripuliva.
 - **Due casi chiusi in `serve` lanciato a mano:** «gestrip.db/.» con il database che manca ne creava uno vuoto accanto a un giornale fermo; un relativo con «..», da una cartella raggiunta con un collegamento,
   apriva un database e leggeva il giornale di un'altra cartella.
 - **Un `-db` vuoto o che è una cartella** è un uso sbagliato (uscita 2), con il motivo. Riguarda anche `gestrip giornale`: con «cartella» rispondeva «niente in sospeso» guardando la cartella sopra.
+- **`restore` e `import`** con un percorso relativo scelgono la stessa cartella di `serve` lanciato dallo stesso posto.
+- **`esporta-dettati`** continua a non scrivere percorsi negli errori, anche adesso che quello del database è sempre intero.
 - `gestrip.service`, la demo e i comandi di `deploy/README.md` usano già il percorso intero del file: per loro non cambia niente.
 
 ## Per il manuale
@@ -18,4 +22,4 @@ Capitoli 14 e 15: con `-db` si indica il file, non la cartella.
 - Il resto della voce 86 (la guardia prima del controllo che il file ci sia) resta in lista.
 
 ## Prove
-- Rosse prima del codice: i due casi di `serve` e la tabella dei comandi, lanciando il programma vero. **Mutazioni:** 4 su 4.
+- Rosse prima del codice: i due casi di `serve` e la tabella dei comandi, lanciando il programma vero. Le correzioni della revisione controllate togliendole una per volta. **Mutazioni:** 10 su 10.

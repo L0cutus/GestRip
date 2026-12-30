@@ -137,6 +137,37 @@ func TestEsportaDettatiMessaggiSenzaPercorso(t *testing.T) {
 			}
 		})
 	}
+	// Con un -db relativo il percorso del database è quello intero, con la cartella corrente: non deve uscire nemmeno lì (slice 284).
+	for _, c := range []struct{ collegato, atteso string }{
+		{"", "-db gestrip.db è un collegamento simbolico"}, {"-wal", "database gestrip.db-wal: è un link"},
+	} {
+		dir := filepath.Join(t.TempDir(), "Mario Rossi")
+		dbr := filepath.Join(dir, "di Bianchi.db")
+		if err := errors.Join(os.Mkdir(dir, 0o700), os.Symlink(dbp, dbr+c.collegato)); err != nil {
+			t.Fatal(err)
+		}
+		if c.collegato != "" {
+			if err := os.WriteFile(dbr, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Chdir(dir)
+		o, err := opzioniDiEsporta([]string{"-db", "di Bianchi.db", "x.jsonl"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = esportaDettati(context.Background(), o, &bytes.Buffer{})
+		if err == nil {
+			t.Fatal("nessun errore")
+		}
+		if m := messaggioEsportazione(err); !strings.Contains(m, c.atteso) || strings.Contains(m, "Rossi") || strings.Contains(m, "Bianchi") {
+			t.Errorf("messaggio %q", m)
+		}
+	}
+	lucchetto := &erroreConPercorso{errors.New("open /a/Mario Rossi/.lucchetto-giornale: permission denied"), "/a/Mario Rossi/gestrip.db"}
+	if got := messaggioEsportazione(lucchetto); got != "Esportazione non riuscita: open .lucchetto-giornale: permission denied." {
+		t.Errorf("messaggio %q", got)
+	}
 	if got := messaggioEsportazione(&buste.ErrFileTenuto{Mancanti: 2, Lette: 3}); got != "Esportazione non completata: la cancellazione dei dettati ha dato errore, ma 2 righe su 3 non ci sono più: il file resta." {
 		t.Errorf("messaggio D-112 %q", got)
 	}

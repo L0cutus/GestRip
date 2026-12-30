@@ -101,7 +101,7 @@ func ripristina(ctx context.Context, o opzioniRipristino, out io.Writer, in io.R
 	}
 	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
 	avvisaDatiInMovimento(richiesta)
-	cartella, err := filepath.Abs(o.Cartella)
+	cartella, err := percorsoAssoluto(o.Cartella) // come -db di serve (slice 284)
 	if err != nil {
 		return err
 	}

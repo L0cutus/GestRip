@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -26,16 +27,13 @@ var comandiConDb = map[string][]string{
 	"giornale stato": nil, "giornale risolvi": nil,
 }
 
-// lancia fa girare il programma vero, per poco: quello che scrive e l'uscita (-1: ancora acceso allo scadere).
-func lancia(t *testing.T, dir string, tempo time.Duration, argomenti ...string) (string, int) {
+// lancia fa girare il programma vero fino in fondo: quello che scrive e l'uscita.
+func lancia(t *testing.T, argomenti ...string) (string, int) {
 	t.Helper()
-	ctx, ferma := context.WithTimeout(t.Context(), tempo)
+	ctx, ferma := context.WithTimeout(t.Context(), time.Minute)
 	defer ferma()
 	cmd := exec.CommandContext(ctx, os.Args[0], argomenti...)
 	cmd.Env = append(os.Environ(), "GESTRIP_TEST_FIGLIO=1")
-	if dir != "" { // come una shell entrata da un collegamento
-		cmd.Dir, cmd.Env = dir, append(cmd.Env, "PWD="+dir)
-	}
 	var b bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &b, &b
 	err := cmd.Run()
@@ -43,6 +41,31 @@ func lancia(t *testing.T, dir string, tempo time.Duration, argomenti ...string) 
 		t.Fatal(err)
 	}
 	return b.String(), cmd.ProcessState.ExitCode()
+}
+
+// servi avvia serve con quel -db e legge quello che scrive finché dice se parte o no; dir, se c'è, è la cartella corrente com'è in una shell entrata da un
+// collegamento. A fine prova il figlio si ferma.
+func servi(t *testing.T, dir, percorso string) string {
+	t.Helper()
+	_, righe := figlioCon(t, func(cmd *exec.Cmd) {
+		if dir != "" {
+			cmd.Dir, cmd.Env = dir, append(cmd.Env, "PWD="+dir)
+		}
+	}, nil, "serve", "-senza-volume-cifrato", "-senza-lavori-automatici", "-db", percorso, "-interna", "127.0.0.1:0", "-pubblica", "127.0.0.1:0",
+		"-config", filepath.Join(t.TempDir(), "manca.conf"))
+	var b strings.Builder
+	scadenza := time.After(time.Minute) // largo: ci si ferma alla frase
+	for {
+		select {
+		case r, ok := <-righe:
+			b.WriteString(r + "\n")
+			if !ok || strings.Contains(r, "in ascolto") || strings.Contains(r, "GestRip non parte") {
+				return b.String()
+			}
+		case <-scadenza:
+			t.Fatalf("serve non dice niente: %s", b.String())
+		}
+	}
 }
 
 func assente(t *testing.T, file string) {
@@ -64,11 +87,8 @@ func TestDbVuotoOCartella(t *testing.T) {
 		t.Run(nome, func(t *testing.T) {
 			t.Parallel()
 			for _, c := range []struct{ percorso, motivo string }{{"", "-db è vuoto"}, {p.dati, "-db è una cartella"}, {p.dati + "/", "-db è una cartella"}} {
-				if c.percorso == "" && strings.HasPrefix(nome, "giornale") {
-					c.motivo = errUsoGiornale.Error() // com'era
-				}
 				argomenti := append(append(strings.Fields(nome), "-db", c.percorso), altri...)
-				if s, uscita := lancia(t, "", 30*time.Second, argomenti...); uscita != 2 || !strings.Contains(s, c.motivo) || strings.Contains(s, p.dati) {
+				if s, uscita := lancia(t, argomenti...); uscita != 2 || !strings.Contains(s, c.motivo) || strings.Contains(s, p.dati) {
 					t.Errorf("%q: uscita %d, %s", c.percorso, uscita, s)
 				}
 			}
@@ -108,13 +128,12 @@ func TestServeConUnPuntoInFondoEDatabaseAssente(t *testing.T) {
 			t.Parallel()
 			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
 			must(t, os.Remove(p.db))
-			s, _ := lancia(t, "", 4*time.Second, "serve", "-senza-volume-cifrato", "-senza-lavori-automatici", "-db", p.db+fine, "-interna", "127.0.0.1:0",
-				"-pubblica", "127.0.0.1:0", "-config", filepath.Join(p.dati, "manca.conf"))
+			s := servi(t, "", p.db+fine)
 			if strings.Contains(s, "in ascolto") || !strings.Contains(s, "GestRip non parte") {
 				t.Errorf("%q: %s", fine, s)
 			}
 			assente(t, p.db)
-			if s, uscita := lancia(t, "", 20*time.Second, "giornale", "stato", "-db", p.db+fine); uscita != 0 || !strings.Contains(s, "interrotta") {
+			if s, uscita := lancia(t, "giornale", "stato", "-db", p.db+fine); uscita != 0 || !strings.Contains(s, "interrotta") {
 				t.Errorf("giornale stato %q: uscita %d, %s", fine, uscita, s)
 			}
 		})
@@ -132,8 +151,7 @@ func TestServeRelativoDaUnCollegamento(t *testing.T) {
 			must(t, errors.Join(os.MkdirAll(vera, 0o700), os.MkdirAll(filepath.Join(base, "altrove", "qui"), 0o700), os.Mkdir(scritta, 0o700),
 				os.Symlink(filepath.Join(base, "altrove", "qui"), link)))
 			mettiGiornale(t, map[string]string{"vera": vera, "scritta": scritta}[fermo], interrottaAlPasso2)
-			s, _ := lancia(t, link, 6*time.Second, "serve", "-senza-volume-cifrato", "-senza-lavori-automatici", "-db", "../dati/gestrip.db", "-interna", "127.0.0.1:0",
-				"-pubblica", "127.0.0.1:0", "-config", filepath.Join(base, "manca.conf"))
+			s := servi(t, link, "../dati/gestrip.db")
 			assente(t, filepath.Join(scritta, "gestrip.db")) // mai toccata
 			if fermo == "vera" {
 				assente(t, filepath.Join(vera, "gestrip.db"))
@@ -146,5 +164,34 @@ func TestServeRelativoDaUnCollegamento(t *testing.T) {
 				t.Errorf("giornale fermo in %s: %v, %s", fermo, err, s)
 			}
 		})
+	}
+}
+
+// restore e import con un relativo scelgono la stessa cartella di serve: se no serve, lanciato dallo stesso posto, troverebbe vuota la sua e
+// ci creerebbe un database nuovo.
+func TestRestoreEImportRelativiDaUnCollegamento(t *testing.T) {
+	base := t.TempDir()
+	qui, link := filepath.Join(base, "altrove", "qui"), filepath.Join(base, "link")
+	must(t, errors.Join(os.MkdirAll(qui, 0o700), os.Symlink(qui, link)))
+	chiave := filepath.Join(base, "chiave")
+	must(t, os.WriteFile(chiave, []byte("non è una chiave"), 0o600))
+	t.Chdir(link)
+	t.Setenv("PWD", link)
+	voluta := filepath.Join(base, "altrove", "dati")
+	err := ripristina(t.Context(), opzioniRipristino{Archivio: "x", Chiave: chiave, Cartella: "../dati"}, io.Discard, strings.NewReader(""), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "la cartella dei dati "+voluta+" non è stata creata") {
+		t.Errorf("restore: %v", err)
+	}
+	o := opzioniImport{SenzaVolumeCifrato: true}
+	o.Destinazione, o.Sorgente, o.Report = "../dati/gestrip.db", "../s.db", "../r.json"
+	must(t, assolutiDiImport(&o.Opzioni))
+	if o.Destinazione != filepath.Join(voluta, "gestrip.db") || o.Sorgente != filepath.Join(base, "altrove", "s.db") || o.Report != filepath.Join(base, "altrove", "r.json") || o.Media != "" {
+		t.Errorf("import: %+v", o.Opzioni)
+	}
+	must(t, os.Mkdir(voluta, 0o700))
+	o = opzioniImport{radiceSistema: t.TempDir()} // il comando intero, fino al controllo del volume, che dice la cartella
+	o.Destinazione = "../dati/gestrip.db"
+	if _, err := importa(t.Context(), o, io.Discard); err == nil || !strings.Contains(err.Error(), voluta) {
+		t.Errorf("import: %v", err)
 	}
 }
