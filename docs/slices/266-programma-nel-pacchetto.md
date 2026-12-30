@@ -27,6 +27,7 @@ documenti corretti; il medio è il limite della barra finale, qui sopra: per Cod
 
 **Prove:** `programma_nel_pacchetto_linux_test.go` (12 rifiuti, 13 pacchetti buoni, i bordi del percorso, la notte), `TestCreaProgrammiEseguibili`, `TestNotteDecade`. Mutazioni 20 su 20 uccise.
 Nuovo caso in `TestComandoMortoConSystemdVero`, solo CI: versione guasta con il comando vivo, ritorno per intero, un giro solo, database di quell'aggiornamento al suo posto.
-**Non è ancora mai girato:** manca la CI di prova. Manca anche `scripts/check` (fermo C-154).
+`scripts/check` 0 su `11d49f4` (559 s). **CI di prova** verde sullo stesso commit (52838684724): il ritorno per intero è finito in 116 secondi, il comando esce con 1 e dice che
+GestRip è tornato alla versione di prima; tutta la prova con systemd vero dura 351 secondi, su un massimo di 10 minuti. Il coordinatore ha letto tutto il diff del codice.
 
 **Banco:** non serve (D-294): nessuna pagina, query o rotta cambia.
