@@ -85,28 +85,12 @@ var (
 // alla riga 2, read_object vuole size in 1..@max_output_bytes alla riga 130).
 const maxByteMedia = media.MaxByte
 
-// RestiDiImport sono i resti di un import interrotto accanto al database destinazione, in ordine:
-// le cartelle di lavoro .gestrip-import-* e, se il database non c'è, la cartella media (dopo un
-// arresto di colpo fra l'attivazione dei media e quella del database). serve e un import nuovo
-// rifiutano finché ci sono: si tolgono a mano.
+// RestiDiImport sono i resti di un import interrotto accanto al database destinazione, in ordine: le
+// cartelle di lavoro .gestrip-import-*, che restano solo dopo un arresto di colpo. Finché ci sono un
+// import nuovo rifiuta, e serve anche se il database non c'è. La cartella media da sola non è un resto:
+// sono le foto di un negozio a cui manca il database (slice 290, backup.ControllaMancante).
 func RestiDiImport(destinazione string) ([]string, error) {
-	resti, err := cartelleDiLavoro(filepath.Dir(destinazione))
-	if err != nil {
-		return nil, err
-	}
-	_, err = os.Lstat(destinazione)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		m := CartellaMediaDi(destinazione)
-		if _, err := os.Lstat(m); err == nil {
-			resti = append(resti, m)
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-	case err != nil:
-		return nil, err
-	}
-	return resti, nil
+	return cartelleDiLavoro(filepath.Dir(destinazione))
 }
 
 // senzaPercorsi è senzaPercorso per più errori insieme (i nil si tolgono): i messaggi dei media
@@ -146,7 +130,8 @@ func controllaCartelleMedia(o Opzioni) error {
 		return errors.New("-senza-media per ora vale solo con -sintetico")
 	}
 	if err := nonEsiste("la cartella media della destinazione", CartellaMediaDi(o.Destinazione)); err != nil {
-		return fmt.Errorf("%w; se nessun database la usa è probabilmente il resto di un import interrotto: toglila a mano", err)
+		return fmt.Errorf("%w; possono essere le foto di un negozio a cui manca il database, o il resto di un import interrotto. "+
+			"Non cancellarla: fai l'import in una cartella dei dati nuova", err)
 	}
 	for _, c := range []struct{ cosa, p string }{{"media della sorgente", o.Media}, {"delle miniature", o.Miniature}} {
 		if c.p == "" {

@@ -1,0 +1,24 @@
+# Slice 290: il database che manca (D-293, voce 93)
+
+**Problema.** `db.Apri` crea il file se non c'è. In un negozio che ha già lavorato, con `gestrip.db` sparito, GestRip ripartiva vuoto; con la
+cartella `media` accanto invece non partiva, senza pagina, e il messaggio consigliava di togliere «i resti», cioè le foto dei clienti.
+
+**Che cosa cambia**
+- `backup.ControllaMancante`: il database manca e accanto c'è `.lucchetto-backup`, `media` (anche vuota) o un `-wal` non vuoto. `serve` mostra la
+  pagina di blocco, con un motivo nuovo; se l'aiutante sta aspettando proprio questa versione esce con un errore, come per il database rovinato.
+- I soli resti di un import (`.gestrip-import-*`) restano un errore. Nessun messaggio, di `serve` o di `import`, dice più di togliere qualcosa.
+- Solo chi deve creare un database può farlo. `db.Apri` (crea se manca) resta a `serve` quando la prima installazione è riconosciuta, all'import e al
+  ripristino, che lo costruiscono in una cartella loro. Tutti gli altri usano `db.ApriEsistente`: un file sparito fra il controllo e l'apertura è un errore.
+- Il collegamento in scrittura usa `mode=rw`: nemmeno una connessione riaperta dal driver crea il file.
+- `import` rifiuta una destinazione con accanto un `-wal` o un `-journal`: sono di un altro database, e SQLite li applicherebbe a quello nuovo.
+
+**Il file che sparisce mentre `serve` lavora** (provato). Il backup fallisce prima di scrivere e la rotazione non parte. Dopo una scrittura
+interrotta il driver butta la connessione e ne apre un'altra: senza `mode=rw` nasceva un file vuoto di 4096 byte.
+
+**Non cambia:** la prima installazione, `import` e `restore`. Le frasi nuove davanti al negozio sono provvisorie (`internal/web/blocco.go`).
+
+**Fuori tema, una riga:** `internal/scambio/sistema_altri.go` (289a) non si compilava fuori da Linux, mancava l'import di `io`.
+
+**Revisione:** Codex, un giro, 7 rilievi (2 alti, 3 medi, 2 bassi), tutti corretti.
+
+**Voce 97:** chiusa con una riga in `deploy/README.md`.

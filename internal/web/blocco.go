@@ -9,8 +9,9 @@ import (
 )
 
 // La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274) o
-// per il database rovinato (slice 288, D-290).
-// Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie), confrontate per intero nei test.
+// per il database rovinato (slice 288, D-290) o che manca (slice 290, D-293).
+// Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie; quelle del database che manca, D-293,
+// provvisorie), confrontate per intero nei test.
 
 // Blocco dice che cosa scrivere nella pagina. I testi che vengono dal giornale arrivano già resi visibili.
 type Blocco struct {
@@ -30,6 +31,8 @@ const (
 	BloccoNonRiuscito
 	// BloccoDatabaseRovinato: non il giornale, il database (slice 288, D-290).
 	BloccoDatabaseRovinato
+	// BloccoDatabaseMancante: il database non c'è, e il negozio ha già lavorato (slice 290, D-293).
+	BloccoDatabaseMancante
 )
 
 // Successo è la frase su che cosa è successo.
@@ -41,6 +44,8 @@ func (b Blocco) Successo() string {
 		return "L'ultimo aggiornamento non è riuscito, e GestRip non è potuto tornare da solo alla versione di prima."
 	case BloccoDatabaseRovinato:
 		return "Il database, cioè l'archivio di clienti e riparazioni, risulta rovinato. Può succedere quando manca la corrente."
+	case BloccoDatabaseMancante:
+		return "Il database, cioè l'archivio di clienti e riparazioni, non è al suo posto."
 	default:
 		return "Il file in cui GestRip segna gli aggiornamenti è rovinato: non si può sapere se l'ultimo è finito bene."
 	}
@@ -63,6 +68,9 @@ func (b Blocco) CheFare() string {
 	case BloccoDatabaseRovinato:
 		return "Chiama chi ti aiuta con GestRip: bisogna rimettere i dati dall'ultimo backup buono. Quello che è stato scritto dopo " +
 			"quel backup potrebbe mancare."
+	case BloccoDatabaseMancante:
+		return "Chiama chi ti aiuta con GestRip: bisogna ritrovarlo o rimettere i dati dall'ultimo backup buono. Quello che è stato " +
+			"scritto dopo quel backup potrebbe mancare."
 	}
 	return "Chiama chi ti aiuta con GestRip."
 }

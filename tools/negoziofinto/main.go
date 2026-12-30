@@ -79,7 +79,7 @@ func esegui(args []string, out io.Writer, segreto string) error {
 	if len(voci) != 0 {
 		return errors.New("cartella dei dati non vuota")
 	}
-	// Senza gestrip.db la presenza di media blocca già serve (RestiDiImport).
+	// Senza gestrip.db la presenza di media blocca già serve (backup.ControllaMancante).
 	if err := os.Mkdir(filepath.Join(*dati, media.Cartella), 0700); err != nil {
 		return err
 	}

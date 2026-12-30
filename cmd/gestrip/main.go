@@ -592,6 +592,8 @@ type opzioniServe struct {
 	// al giornale e allo stato (nil: ogniQuantoIlBlocco sull'orologio vero). Servono ai test (slice 277).
 	conBlocco     func(interna, pubblica net.Addr)
 	aspettaBlocco func(context.Context) bool
+	// primaDiAprire, per i test: fra i controlli e l'apertura del database.
+	primaDiAprire func()
 }
 
 // avvioDeiTest è inAvvio per il processo figlio dei test (figlio_linux_test.go); nil fuori dai test.
@@ -941,18 +943,34 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if err := controllaLettura(let, o.DB, io.Discard, programma, fileStato); err != nil {
 		return err
 	}
-	// db.Apri crea il database se manca: accanto ai resti di un import interrotto (la cartella
-	// media già attivata o la cartella di lavoro) ne nascerebbe uno vuoto vicino alle foto dei
-	// clienti. Prima si tolgono i resti a mano o si rifà l'import.
+	// db.Apri crea il database se manca: si lascia fare solo alla prima installazione. Dove il negozio ha già lavorato, la pagina di blocco
+	// (slice 290, D-293); accanto alla sola cartella di lavoro di un import interrotto, un errore.
+	foto, apri := comeStaIlDatabase(o.DB), db.ApriEsistente
 	if _, err := os.Lstat(o.DB); errors.Is(err, fs.ErrNotExist) {
-		resti, err := importer.RestiDiImport(o.DB)
-		if err != nil {
-			return fmt.Errorf("il database %s non c'è e non riesco a cercare accanto i resti di un import: %w", o.DB, err)
+		resti, errResti := importer.RestiDiImport(o.DB)
+		if err := backup.ControllaMancante(o.DB); err != nil {
+			err = fmt.Errorf("GestRip non parte: %w. Non cancellare niente, nemmeno le foto: va ritrovato, o si rimettono i dati da un backup", err)
+			if len(resti) > 0 {
+				err = fmt.Errorf("%w. C'è anche %s, di un import interrotto", err, resti[0])
+			}
+			if aiutanteAspetta(ctx, let, fileStato) {
+				return err
+			}
+			if err := ls.Rilascia(); err != nil { // come sotto: il ripristino e l'aiutante devono poter lavorare
+				return err
+			}
+			return mostraIlBlocco(ctx, o, conf, avvisi, bloccoMancante, err, func() bool {
+				return guardaIlFermo(o.DB, fileStato) != partenza || comeStaIlDatabase(o.DB) != foto
+			})
+		}
+		if errResti != nil {
+			return fmt.Errorf("il database %s non c'è e non riesco a cercare accanto i resti di un import: %w", o.DB, errResti)
 		}
 		if len(resti) > 0 {
-			return fmt.Errorf("il database %s non c'è e accanto c'è %s: probabilmente il resto di un import interrotto; "+
-				"non creo un database vuoto (togli a mano i resti e rifai l'import, o indica il database giusto)", o.DB, resti[0])
+			return fmt.Errorf("il database %s non c'è e accanto c'è %s: probabilmente il resto di un import interrotto; non creo un "+
+				"database vuoto. Non cancellare niente: rifai l'import in una cartella dei dati nuova, o indica il database giusto", o.DB, resti[0])
 		}
+		apri = db.Apri
 	} else if err := controllo.err; errors.Is(err, db.ErrRovinato) {
 		// Prima di db.Apri: il -wal non è ancora entrato nel file e le migrazioni non hanno scritto niente.
 		// La demo è pubblica: mai la pagina.
@@ -966,14 +984,17 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		if err := ls.Rilascia(); err != nil {
 			return err
 		}
-		foto := controllo.foto
+		foto = controllo.foto
 		return mostraIlBlocco(ctx, o, conf, avvisi, bloccoDatabase, errDatabaseRovinato, func() bool {
 			return guardaIlFermo(o.DB, fileStato) != partenza || comeStaIlDatabase(o.DB) != foto
 		})
 	} else if err != nil && !giàDetto {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: il controllo del database non è riuscito, non so se è intero: parto lo stesso: %v\n", err)
 	}
-	d, err := db.Apri(o.DB)
+	if o.primaDiAprire != nil {
+		o.primaDiAprire()
+	}
+	d, err := apri(o.DB)
 	if err != nil {
 		return err
 	}
@@ -1513,7 +1534,7 @@ func resetLink(ctx context.Context, o opzioniReset, out io.Writer) (err error) {
 		return err
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}
@@ -1559,7 +1580,7 @@ func invito(ctx context.Context, o opzioniInvito, out io.Writer) (err error) {
 		return err
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}
@@ -1639,7 +1660,7 @@ func primoTitolare(ctx context.Context, o opzioniPrimo, out io.Writer) (err erro
 		return err
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}

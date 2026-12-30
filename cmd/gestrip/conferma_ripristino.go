@@ -95,7 +95,7 @@ func confermaRipristino(ctx context.Context, o opzioniConfermaRipristino, out io
 	if err := databaseEsistente(o.DB); err != nil {
 		return err
 	}
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}

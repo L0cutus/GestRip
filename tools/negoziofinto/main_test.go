@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
 	"image/jpeg"
 	"io/fs"
 	"os"
@@ -14,11 +15,11 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/buste"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/imaging"
-	"github.com/L0cutus/gestrip/internal/importer"
 	"github.com/L0cutus/gestrip/internal/media"
 	"github.com/L0cutus/gestrip/internal/vendite"
 )
@@ -251,10 +252,8 @@ func TestFotoEInterruzione(t *testing.T) {
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
 		t.Fatal("database pubblicato")
 	}
-	resti, err := importer.RestiDiImport(p)
-	controlla(t, err)
-	if len(resti) == 0 {
-		t.Fatal("serve potrebbe partire")
+	if err := backup.ControllaMancante(p); !errors.Is(err, backup.ErrMancante) {
+		t.Fatalf("serve potrebbe partire: %v", err)
 	}
 	b, err := os.ReadFile(filepath.Join(dir, incompleto))
 	controlla(t, err)

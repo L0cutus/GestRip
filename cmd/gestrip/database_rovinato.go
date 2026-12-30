@@ -25,6 +25,10 @@ var errDatabaseRovinato = errors.New("GestRip non parte: il database è rovinato
 var bloccoDatabase = web.Blocco{Motivo: web.BloccoDatabaseRovinato, Dettagli: "database rovinato, il dettaglio è nel registro",
 	Comando: "journalctl -u gestrip"}
 
+// bloccoMancante è quello che la pagina dice di un database che manca (slice 290, D-293): il percorso e il segno stanno nel registro.
+var bloccoMancante = web.Blocco{Motivo: web.BloccoDatabaseMancante, Dettagli: "il database manca, il dettaglio è nel registro",
+	Comando: "journalctl -u gestrip"}
+
 // controlloDelDatabase è il controllo con il suo ultimo esito. Alla fine di una prova interrotta lo fa già la ripresa: se da allora il
 // file è lo stesso serve non lo rifà, e non aspetta un altro minuto dopo uno scaduto.
 type controlloDelDatabase struct {

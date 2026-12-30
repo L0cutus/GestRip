@@ -266,6 +266,11 @@ dall'ultimo backup buono. Quello che è stato scritto dopo quel backup potrebbe 
 della pagina torna il programma. Per chi interviene: il dettaglio è in `journalctl -u gestrip`, e la procedura per rimettere i dati è in
 `deploy/README.md`.
 
+**Se la pagina dice che il database non è al suo posto** il file con clienti e riparazioni non c'è più dove GestRip lo cerca: può averlo
+spostato qualcuno, o può essersi guastato il disco. GestRip si ferma apposta, invece di ripartire vuoto come se fosse nuovo. Non cancellare
+niente, nemmeno le foto, e chiama chi ti aiuta con GestRip: lo ritrova, oppure rimette i dati dall'ultimo backup buono. Quello che è stato
+scritto dopo quel backup potrebbe mancare. Per chi interviene: `journalctl -u gestrip` e `deploy/README.md`.
+
 Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento di chi ti aiuta con GestRip va prenotata di nuovo.
 
 ## Tornare alla versione di prima

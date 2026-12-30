@@ -234,7 +234,7 @@ func faiBackup(ctx context.Context, o opzioniBackup, out io.Writer) (err error) 
 		return err
 	}
 	defer func() { err = errors.Join(err, l.Rilascia()) }()
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}
@@ -324,7 +324,7 @@ func provaBackup(ctx context.Context, o opzioniProvaBackup, out io.Writer) (err 
 		return err
 	}
 	defer func() { err = errors.Join(err, l.Rilascia()) }()
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}

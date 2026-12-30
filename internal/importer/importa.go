@@ -149,18 +149,25 @@ func Importa(ctx context.Context, o Opzioni) (es Esito, err error) {
 		return Esito{}, fmt.Errorf("%w: %w", ErrInterrotto, err)
 	}
 	// I resti di un import finito senza pulizia (SIGKILL, corrente) possono avere una copia della
-	// sorgente: si tolgono a mano, l'import non li cancella da solo.
+	// sorgente: l'import non li cancella da solo.
 	resti, err := cartelleDiLavoro(dirDest)
 	if err != nil {
 		return Esito{}, err
 	}
 	if len(resti) > 0 {
-		return Esito{}, fmt.Errorf("resti di un import interrotto in %s: toglili a mano prima di riprovare", resti[0])
+		return Esito{}, fmt.Errorf("resti di un import interrotto in %s: non cancellare niente, fai l'import in una cartella dei dati nuova", resti[0])
 	}
-	// I media dopo i resti: una cartella media senza database è di solito il resto di un import
-	// interrotto fra le due attivazioni.
+	// I media dopo i resti: una cartella media senza database sono le foto di un negozio a cui il database
+	// manca, o il resto di un import interrotto fra le due attivazioni.
 	if err := controllaCartelleMedia(o); err != nil {
 		return Esito{}, err
+	}
+	// Un -wal o un -journal rimasto dove il database non c'è più è di un altro database: SQLite lo applicherebbe a quello importato.
+	for _, x := range []string{"-wal", "-journal"} {
+		if err := nonEsiste("accanto alla destinazione", o.Destinazione+x); err != nil {
+			return Esito{}, fmt.Errorf("%w; può avere le ultime scritture di un database che manca. Non cancellarlo: fai l'import in una "+
+				"cartella dei dati nuova", err)
+		}
 	}
 	if err := controllaSpazio(o, dirDest); err != nil {
 		return Esito{}, err
@@ -173,7 +180,7 @@ func Importa(ctx context.Context, o Opzioni) (es Esito, err error) {
 	}
 	defer func() {
 		if e := os.RemoveAll(lavoro); e != nil {
-			err = errors.Join(err, fmt.Errorf("cartella di lavoro %s da togliere a mano: %w", lavoro, senzaPercorso(e)))
+			err = errors.Join(err, fmt.Errorf("cartella di lavoro %s rimasta: %w", lavoro, senzaPercorso(e)))
 		} else if e := sincronizzaCartella(dirDest); e != nil {
 			err = errors.Join(err, fmt.Errorf("cartella %s: %w", dirDest, e))
 		}
@@ -244,7 +251,7 @@ func Importa(ctx context.Context, o Opzioni) (es Esito, err error) {
 	}
 	defer func() {
 		if e := os.Remove(tmpRep); e != nil && !errors.Is(e, fs.ErrNotExist) {
-			err = errors.Join(err, fmt.Errorf("report: temporaneo %s da togliere a mano: %w", tmpRep, e))
+			err = errors.Join(err, fmt.Errorf("report: temporaneo %s rimasto: %w", tmpRep, e))
 		}
 	}()
 	dirRep := filepath.Dir(o.Report)

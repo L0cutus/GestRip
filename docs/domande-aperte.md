@@ -1043,7 +1043,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
    qui non basta, perché nessuna ripresa finisce un rientro. Si guarda insieme alla 88, dopo la 81: un perimetro solo, in sola lettura (coordinatore, 30/12/2026).
 90. **Un file in più accanto alla copia del database ferma la ripresa del torna-indietro (revisione della 286, 30/12/2026). Solo letto, c'era già.** Comando e aiutante accettano la copia in
    `scambio-prima/<id>/` anche se nella cartella c'è altro (un `-shm` rimasto, una nota); `quadroRimesso` invece la vuole vuota. Dopo un blackout o un segnale la ripresa rifiuta e serve il
-   tecnico. Non si conosce un modo normale in cui quel file nasca. Rimedio proposto: controllare la cartella prima di spostare i dati, non allentare la ripresa.
+   tecnico. Non si conosce un modo normale in cui quel file nasca. Provato il 30/12/2026: con un file in più il giro intero finisce bene, la ripresa rifiuta.
+   **Deciso (D-293), dopo il passaggio al negozio:** la ripresa guarda solo `gestrip.db`, `-wal` e `-journal`; un `-shm` o una nota non contano. Rifiutare prima di spostare i dati, come
+   si proponeva qui, toglierebbe un torna-indietro che oggi riesce.
 91. **Dopo una ripresa l'esito non dice più quante voci dei media sono state saltate (revisione della 286, 30/12/2026). Bassa, solo letto, c'era già.** `finisciIlRitorno` riscrive il
    messaggio e tiene solo la nota sul disco. L'elenco resta nel giornale di systemd.
 92. **Comando dell'aggiornamento morto e aiutante ancora vivo: circa 30 minuti fermi, poi serve chi interviene (slice 288, 30/12/2026). C'era già, vale anche con un database sano.** Se il
@@ -1054,9 +1056,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
      `gestrip-notte.service`; i suoi tempi massimi no, perché l'attesa (110 minuti) e l'unità (300) sono più lunghi dell'aiutante (105);
    - *ragionato, non provato:* il kernel che lo ferma per memoria finita (`gestrip-notte.service` non ha limiti suoi, ma tutto il PC può restare senza), un `kill -9`, un panico del programma,
      una sessione SSH che systemd chiude uccidendone i processi (`KillUserProcesses=yes`, di solito spento). Un blackout ferma anche l'aiutante: è il caso già coperto dalla ripresa.
-93. **Se `gestrip.db` manca del tutto GestRip può ripartire da nuovo (slice 288, 30/12/2026). Solo letto.** Con la cartella `media` presente `serve` si rifiuta già (la crede il resto di un
-   import). Senza `media`, cioè in un negozio che non ha mai salvato una foto, crea un database vuoto anche se accanto ci sono altri dati. Il segno della 288 per il file di zero byte
-   (`.lucchetto-backup`) vale anche qui: `serve` lo crea dopo il database, e dalla 288 i comandi non lo prendono più se il database manca o è vuoto. Stesso perimetro della 92, o prima.
+93. **CHIUSA con la slice 290 (D-293).** Se `gestrip.db` mancava, senza foto GestRip ripartiva da nuovo e vuoto; con le foto non partiva, senza pagina, e consigliava di togliere «i resti», cioè le foto. Adesso,
+   dove il negozio ha già lavorato, c'è la pagina di blocco. Se il file sparisce **mentre `serve` lavora** (provato): il backup fallisce, nessun archivio nuovo, quelli vecchi restano. Prima però una scrittura
+   interrotta faceva rinascere un file vuoto, che al riavvio sarebbe passato per buono: chiuso. Restano: il motivo del backup fallito nello storico è tecnico («dimensione del database: stat …»), e quello che si scrive
+   dopo la sparizione si perde alla fermata di `serve`.
 94. **`gestrip torna-indietro` non serve con il database rovinato (slice 288, 30/12/2026). Slice a parte, senza posto.** Prima vuole un backup verificato, che con il database rovinato si rifiuta: «niente
    cambiato» (di zero byte: si ferma ancora prima, senza aprirlo). La copia controllata di prima dell'aggiornamento resta in `scambio-prima/<id>/`, ma nessun comando la usa in questo caso. La strada resta il ripristino da un backup
    (`deploy/README.md`).
@@ -1067,7 +1070,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    rovinato invece si rifiutano. Tracce per accorgersene: il registro dell'aiutante (`ultima-richiesta.json`, di root: la più affidabile), un `stato.json.rovinato-*` accanto, un
    aggiornamento o un torna-indietro nel giornale o nel suo storico (li scrive l'utente del servizio, e in una cartella ripristinata possono mancare). Su una macchina appena posata non c'è
    nessuna delle tre. Sono le stesse che guarda `gestrip ricostruisci-stato`. Per ora `deploy/README.md` dice di ricostruirlo prima di aggiornare.
-97. **I dati messi da parte e ricordati da un «fallito» perdono la protezione al tentativo di aggiornamento dopo (revisione della 289a, 30/12/2026). Solo letto, era così da prima.** La
+97. **CHIUSA senza codice con la slice 290 (D-293): `deploy/README.md` dice di copiarli altrove prima di risolvere.** **I dati messi da parte e ricordati da un «fallito» perdono la protezione al tentativo di aggiornamento dopo (revisione della 289a, 30/12/2026). Solo letto, era così da prima.** La
    pulizia tiene fuori dai 90 giorni solo i `dati_nuovi` dell'ultimo scambio: un tentativo nuovo, anche fallito subito, scrive il suo esito senza. Da lì valgono i 90 giorni dalla data nel
    nome, con almeno 14 giorni di avviso al titolare. `gestrip ricostruisci-stato` lo dice prima della conferma.
 

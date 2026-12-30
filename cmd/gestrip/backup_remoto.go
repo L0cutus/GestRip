@@ -143,7 +143,7 @@ func backupRemoto(ctx context.Context, o opzioniBackupRemoto, out io.Writer, oro
 		return err
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		return err
 	}

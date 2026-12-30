@@ -71,20 +71,30 @@ func dsn(percorso string, sola bool) string {
 	if sola {
 		q.Set("mode", "ro")
 	} else {
+		// Mai creare il file (slice 290): lo crea privato, prima. Dopo una scrittura interrotta il driver butta la connessione e ne apre
+		// un'altra: con il file sparito mentre serve lavora ne nascerebbe uno vuoto, che al riavvio passerebbe per un negozio nuovo.
+		q.Set("mode", "rw")
 		q.Set("_txlock", "immediate")
 	}
 	return URIDi(percorso) + "?" + q.Encode()
 }
 
-// Apri apre (e se serve crea) il database in percorso, privato (0600, OPS-12).
-func Apri(percorso string) (*DB, error) {
+// Apri apre (e se serve crea) il database in percorso, privato (0600, OPS-12). Solo per chi deve poterlo creare: la prima installazione,
+// l'import, il ripristino. Tutti gli altri ApriEsistente.
+func Apri(percorso string) (*DB, error) { return apri(percorso, os.O_CREATE) }
+
+// ApriEsistente è Apri per un database che deve esserci già: se manca, anche sparito un attimo dopo i controlli di chi chiama, è un errore
+// (fs.ErrNotExist) e non ne nasce uno vuoto (slice 290).
+func ApriEsistente(percorso string) (*DB, error) { return apri(percorso, 0) }
+
+func apri(percorso string, crea int) (*DB, error) {
 	// Assoluto prima di tutto: un relativo che comincia con «file:» o è «:memory:» SQLite lo
 	// leggerebbe come URI o come database in memoria, anche nel VACUUM INTO del backup.
 	percorso, err := filepath.Abs(percorso)
 	if err != nil {
 		return nil, err
 	}
-	if err := privato(percorso); err != nil {
+	if err := privato(percorso, crea); err != nil {
 		return nil, err
 	}
 	w, err := sql.Open("sqlite", dsn(percorso, false))
@@ -107,20 +117,20 @@ func Apri(percorso string) (*DB, error) {
 	return &DB{Scrittura: w, Lettura: r, percorso: percorso}, nil
 }
 
-// privato crea il file del database se manca e lo mette a 0600 prima che SQLite lo apra, come
+// privato crea il file del database se manca (solo con crea = os.O_CREATE) e lo mette a 0600 prima che SQLite lo apra, come
 // prepare! dello standalone a ogni avvio (lì con chmod dopo l'apertura). SQLite crea il -wal e lo
 // -shm con i permessi del database, quindi nascono 0600; quelli rimasti da prima si rimettono a
 // 0600 qui. Il database, il -wal e lo -shm devono essere file regolari e non link: con un link
 // (anche pendente, che O_CREATE farebbe nascere altrove) i dati finirebbero fuori dalla cartella
 // controllata sul volume cifrato. Nello standalone un database link era accettato. L'apertura non
 // resta appesa su una FIFO.
-func privato(percorso string) error {
+func privato(percorso string, crea int) error {
 	for _, accanto := range []string{percorso, percorso + "-wal", percorso + "-shm"} {
 		if fi, err := os.Lstat(accanto); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("database %s: è un link, deve essere il file stesso", accanto)
 		}
 	}
-	f, err := os.OpenFile(percorso, os.O_RDONLY|os.O_CREATE|aperturaPrivata, 0o600)
+	f, err := os.OpenFile(percorso, os.O_RDONLY|crea|aperturaPrivata, 0o600)
 	if err != nil {
 		return fmt.Errorf("apertura di %s: %w", percorso, err)
 	}

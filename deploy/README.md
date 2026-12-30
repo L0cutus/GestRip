@@ -403,7 +403,20 @@ lavorato. Appena i file cambiano la pagina si chiude da sola e systemd riavvia `
 versione, invece, `serve` esce con un errore: se era la versione nuova, e il ritorno è permesso, l'aiutante torna indietro dopo circa un
 minuto e mezzo più la durata dei controlli; se era un ritorno aspetta comunque 15 minuti.
 
-Se ne esce con la procedura qui sotto. Di solito però non c'è nessuna operazione in sospeso, e allora i punti 5 e 6 si saltano. Per
+**Se la pagina di blocco dice che il database non è al suo posto** (slice 290, D-293), `gestrip.db` manca da una cartella dove il negozio ha già
+lavorato: accanto c'è `.lucchetto-backup`, la cartella `media` o un `gestrip.db-wal` non vuoto. `serve` non ne crea uno nuovo. **Non si
+cancella niente**: in `media` ci sono le foto dei clienti, in un `gestrip.db-wal` possono esserci le ultime scritture. Prima si cerca il file (spostato o
+rinominato da qualcuno, un disco non montato). Se si trova:
+- **non si copia direttamente al suo posto**: la pagina se ne accorge entro cinque secondi e GestRip partirebbe con una copia a metà. Prima si ferma tutto, come al
+  punto 1 della procedura qui sotto; si riaccende come al punto 9;
+- deve essere proprio l'ultimo database del negozio, non una copia vecchia (`gestrip.db.prima-di-…`, `scambio-prima/`). Se non è certo, si rimettono i dati da un backup;
+- il suo `-wal` va con lui. Un `gestrip.db-wal` di un altro database, lasciato accanto, lo rovina. Se non si sa di chi è, non si prova: si mettono tutti i file
+  al sicuro in un'altra cartella e si chiama chi segue lo sviluppo;
+- proprietario `gestrip:gestrip`, permessi 0600.
+
+Se non si trova, si rimettono i dati da un backup. Per ricominciare davvero da zero, o per rifare un import, serve una cartella dei dati nuova e vuota.
+
+Se il database è rovinato, o manca e non si ritrova, se ne esce con la procedura qui sotto. Di solito però non c'è nessuna operazione in sospeso, e allora i punti 5 e 6 si saltano. Per
 saperlo, dopo il punto 1:
 
 ```
@@ -420,6 +433,9 @@ errore, lo stato è rovinato: vale quello che c'è scritto qui sopra per `stato.
 - con la cartella nuova non si può più fare `torna-indietro` dell'ultimo aggiornamento: la sua copia è in `gestrip-prima`.
 
 Il database rovinato resta in `gestrip-prima`, con le foto: non si cancella finché i dati ripristinati non sono stati controllati.
+
+**Prima di `gestrip giornale risolvi`, i dati messi da parte che si vogliono tenere vanno copiati altrove** (voce 97). Dopo la risoluzione un
+tentativo nuovo di aggiornamento toglie loro la protezione: passati 90 giorni dalla data nel nome si cancellano, con almeno 14 giorni di avviso.
 
 La procedura intera, da root, sul PC del negozio:
 

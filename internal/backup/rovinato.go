@@ -68,6 +68,30 @@ func ControllaVuoto(percorso string) error {
 	return nil
 }
 
+// ErrMancante: il database non c'è, ma accanto c'è il segno di un negozio che ha già lavorato.
+var ErrMancante = errors.New("il database manca")
+
+// ControllaMancante vede il database sparito da una cartella dove il negozio ha già lavorato (slice 290, D-293, voce 93): db.Apri ne
+// creerebbe uno vuoto, e in un mese la rotazione toglierebbe i backup buoni. I segni sono il lucchetto dei backup, che serve crea dopo le
+// migrazioni, un -wal non vuoto e la cartella media, anche vuota: una prima installazione non ne ha nessuno. Un segno che non si riesce a
+// guardare vale come se ci fosse. Se il database c'è, o non si sa, nil: lo dicono gli altri controlli.
+func ControllaMancante(percorso string) error {
+	if _, err := os.Lstat(percorso); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	for _, segno := range []string{filepath.Join(filepath.Dir(percorso), LucchettoBackup), percorso + "-wal", media.CartellaDi(percorso)} {
+		fi, err := os.Lstat(segno)
+		switch {
+		case errors.Is(err, fs.ErrNotExist), err == nil && segno == percorso+"-wal" && fi.Size() == 0:
+			continue
+		case err != nil:
+			return fmt.Errorf("%w: %s non c'è, e non so se il negozio ha già lavorato: %w", ErrMancante, percorso, err)
+		}
+		return fmt.Errorf("%w: %s non c'è, ma il negozio ha già lavorato (accanto c'è %s)", ErrMancante, percorso, segno)
+	}
+	return nil
+}
+
 // controllaOriginale dà un *databaseRovinato se il database è rovinato; intero: di sicuro no. Legge il file con una connessione nuova,
 // perché quelle aperte possono avere ancora in memoria le pagine buone. Se non si sa (tempo scaduto, disco che non risponde) una riga e
 // si va avanti.

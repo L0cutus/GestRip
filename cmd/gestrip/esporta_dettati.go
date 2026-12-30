@@ -67,7 +67,7 @@ func esportaDettati(ctx context.Context, o opzioniEsporta, out io.Writer) (err e
 		return &erroreConPercorso{err, o.DB}
 	}
 	defer func() { _ = lg.Rilascia() }() // per ultimo: dopo il database
-	d, err := db.Apri(o.DB)
+	d, err := db.ApriEsistente(o.DB)
 	if err != nil {
 		var pe *fs.PathError
 		if errors.As(err, &pe) {

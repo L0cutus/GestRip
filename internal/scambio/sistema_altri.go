@@ -5,6 +5,7 @@ package scambio
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"

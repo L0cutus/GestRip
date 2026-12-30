@@ -63,7 +63,7 @@ func comandoCopiaPerIlRitorno(ctx context.Context, args []string, dati string, o
 		}
 		return fmt.Errorf("copia per il ritorno: %w", err)
 	}
-	d, err := db.Apri(percorso)
+	d, err := db.ApriEsistente(percorso)
 	if err != nil {
 		return fmt.Errorf("copia per il ritorno: %w", err)
 	}

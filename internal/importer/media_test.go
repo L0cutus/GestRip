@@ -795,7 +795,7 @@ func TestMediaErroriSenzaChiavi(t *testing.T) {
 }
 
 // M1a: i resti di un import interrotto si guardano prima della cartella media; una cartella
-// media senza il database accanto è detta come il probabile resto di un import interrotto.
+// media senza il database accanto può essere di un negozio: non si dice mai di cancellarla.
 func TestMediaRestiDiUnImportInterrotto(t *testing.T) {
 	t.Run("resti e media", func(t *testing.T) {
 		dir, o := preparaImport(t, nil)
@@ -816,10 +816,22 @@ func TestMediaRestiDiUnImportInterrotto(t *testing.T) {
 		}
 		_, err := Importa(context.Background(), o)
 		if err == nil || !strings.Contains(err.Error(), "esiste già") || !strings.Contains(err.Error(), "import interrotto") ||
-			!strings.Contains(err.Error(), "a mano") {
+			!strings.Contains(err.Error(), "Non cancellarla") {
 			t.Errorf("errore %v", err)
 		}
 	})
+	for _, x := range []string{"-wal", "-journal"} { // slice 290: di un database che manca
+		t.Run("solo "+x, func(t *testing.T) {
+			_, o := preparaImport(t, nil)
+			scriviFile(t, o.Destinazione+x)
+			if _, err := Importa(context.Background(), o); err == nil || !strings.Contains(err.Error(), "Non cancellarlo") {
+				t.Errorf("errore %v", err)
+			}
+			if _, err := os.Lstat(o.Destinazione + x); err != nil {
+				t.Error(err)
+			}
+		})
+	}
 	t.Run("RestiDiImport", func(t *testing.T) {
 		dir := t.TempDir()
 		db := filepath.Join(dir, "gestrip.db")
@@ -831,7 +843,7 @@ func TestMediaRestiDiUnImportInterrotto(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if r, err := RestiDiImport(db); err != nil || !reflect.DeepEqual(r, []string{filepath.Join(dir, ".gestrip-import-9"), filepath.Join(dir, "media")}) {
+		if r, err := RestiDiImport(db); err != nil || !reflect.DeepEqual(r, []string{filepath.Join(dir, ".gestrip-import-9")}) {
 			t.Errorf("resti %v %v", r, err)
 		}
 		scriviFile(t, db)

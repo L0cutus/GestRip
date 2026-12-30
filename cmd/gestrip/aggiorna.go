@@ -261,7 +261,7 @@ func idCasuale() (string, error) {
 }
 
 // apriDatabase è l'apertura del database di aggiorna e torna-indietro. Un aggancio per i test.
-var apriDatabase = db.Apri
+var apriDatabase = db.ApriEsistente
 
 // backupDellAggiornamento è il giro dei backup di sempre (backup.Giro, lo stesso del comando gestrip backup e del
 // notturno) sulla chiavetta configurata, con la verifica completa. Senza copia remota: serve il backup locale

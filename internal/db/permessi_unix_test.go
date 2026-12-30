@@ -216,7 +216,7 @@ func TestApriRifiutaAccantoNonRegolari(t *testing.T) {
 func TestPrivato(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "gestrip.db")
 	conUmask(t, 0o022, func() {
-		if err := privato(p); err != nil {
+		if err := privato(p, os.O_CREATE); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -231,7 +231,7 @@ func TestPrivato(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := privato(p); err != nil {
+	if err := privato(p, os.O_CREATE); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{p, p + "-wal", p + "-shm"} {
@@ -245,7 +245,7 @@ func TestPrivato(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := privato(p); err != nil {
+	if err := privato(p, os.O_CREATE); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{p, p + "-wal", p + "-shm"} {
@@ -261,7 +261,7 @@ func TestPrivato(t *testing.T) {
 	if err := os.Chmod(q+"-shm", 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := privato(q); err != nil {
+	if err := privato(q, os.O_CREATE); err != nil {
 		t.Fatal(err)
 	}
 	if got := permessi(t, q+"-shm"); got != 0o600 {

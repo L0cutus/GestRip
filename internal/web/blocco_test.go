@@ -46,6 +46,10 @@ func TestPaginaDiBloccoParole(t *testing.T) {
 				"GestRip si è fermato apposta, per non peggiorare il danno.\n" +
 				"Che cosa fare. Chiama chi ti aiuta con GestRip: bisogna rimettere i dati dall'ultimo backup buono. Quello che è stato scritto " +
 				"dopo quel backup potrebbe mancare.\n" + nonCancellare + "Per chi interviene: x. Comando: c"},
+		{Blocco{Motivo: BloccoDatabaseMancante, Dettagli: "x", Comando: "c"}, // slice 290, D-293: provvisorie
+			"GestRip è fermo\nIl database, cioè l'archivio di clienti e riparazioni, non è al suo posto.\n" + apposta +
+				"Che cosa fare. Chiama chi ti aiuta con GestRip: bisogna ritrovarlo o rimettere i dati dall'ultimo backup buono. Quello che è " +
+				"stato scritto dopo quel backup potrebbe mancare.\n" + nonCancellare + "Per chi interviene: x. Comando: c"},
 	} {
 		h, _, err := PagineDiBlocco(c.b)
 		if err != nil {
