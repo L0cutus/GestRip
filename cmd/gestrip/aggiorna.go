@@ -495,6 +495,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}
+	if conf.Assente {
+		return fmt.Errorf("niente aggiornamento: %w. Non ho toccato niente", apparecchio.Mancante(a.config))
+	}
 	if err := aggiorna.Ammissibile(a.programma, massimo, conf.Canale(), r.Manifest); err != nil {
 		return err
 	}

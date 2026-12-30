@@ -112,7 +112,7 @@ func risponde(si bool, err error) func(context.Context) (bool, error) {
 func esceSenzaPagina(t *testing.T, o opzioniServe) (string, error) {
 	t.Helper()
 	var avvisi bytes.Buffer
-	o.Interna, o.Pubblica, o.SenzaVolumeCifrato, o.avvisi = "127.0.0.1:0", "127.0.0.1:0", true, &avvisi
+	o.Interna, o.Pubblica, o.SenzaVolumeCifrato, o.avvisi = "127.0.0.1:0", "127.0.0.1:0", o.radiceSistema == "", &avvisi // come blocca
 	if o.fileStatoScambio == "" {
 		o.fileStatoScambio = filepath.Join(t.TempDir(), "stato.json")
 	}

@@ -445,6 +445,10 @@ func TestTornaIndietroRifiuti(t *testing.T) {
 			}
 			return nil
 		}, dice: "-journal"},
+		{nome: "file di configurazione che manca", prepara: func(t *testing.T, p *provaAggiorna) func() {
+			must(t, os.Remove(p.config))
+			return nil
+		}, dice: "non torno indietro: il file con le impostazioni di questo computer non è al suo posto"},
 		{nome: "chiavetta non configurata", prepara: func(t *testing.T, p *provaAggiorna) func() {
 			if err := os.WriteFile(p.config, nil, 0o600); err != nil {
 				t.Fatal(err)

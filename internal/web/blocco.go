@@ -11,14 +11,15 @@ import (
 // La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274) o
 // per il database rovinato (slice 288, D-290) o che manca (slice 290, D-293).
 // Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie; quelle del database che manca, C-153,
-// D-293), confrontate per intero nei test.
+// D-293; quelle del file delle impostazioni, D-298), confrontate per intero nei test.
 
 // Blocco dice che cosa scrivere nella pagina. I testi che vengono dal giornale arrivano già resi visibili.
 type Blocco struct {
 	Motivo MotivoDelBlocco
 	// Dettagli è la riga per chi interviene, senza punto finale; vuota se il giornale non si legge.
 	Dettagli string
-	Comando  string
+	// Comando è quello da dare; vuoto se non ce n'è uno.
+	Comando string
 }
 
 // MotivoDelBlocco è uno dei casi della pagina.
@@ -33,6 +34,8 @@ const (
 	BloccoDatabaseRovinato
 	// BloccoDatabaseMancante: il database non c'è, e il negozio ha già lavorato (slice 290, D-293).
 	BloccoDatabaseMancante
+	// BloccoConfigurazioneMancante: manca il file di configurazione del PC (slice 292, D-298).
+	BloccoConfigurazioneMancante
 )
 
 // Successo è la frase su che cosa è successo.
@@ -46,6 +49,8 @@ func (b Blocco) Successo() string {
 		return "Il database, cioè l'archivio di clienti e riparazioni, risulta rovinato. Può succedere quando manca la corrente."
 	case BloccoDatabaseMancante:
 		return "Il database, cioè l'archivio di clienti e riparazioni, non è al suo posto."
+	case BloccoConfigurazioneMancante:
+		return "Il file con le impostazioni di questo computer non è al suo posto."
 	default:
 		return "Il file in cui GestRip segna gli aggiornamenti è rovinato: non si può sapere se l'ultimo è finito bene."
 	}
@@ -53,8 +58,11 @@ func (b Blocco) Successo() string {
 
 // Apposta è la frase sul perché si è fermato.
 func (b Blocco) Apposta() string {
-	if b.Motivo == BloccoDatabaseRovinato {
+	switch b.Motivo {
+	case BloccoDatabaseRovinato:
 		return "GestRip si è fermato apposta, per non peggiorare il danno."
+	case BloccoConfigurazioneMancante:
+		return "GestRip si è fermato apposta: senza quel file non farebbe i backup e i dettati potrebbero uscire dal negozio."
 	}
 	return "GestRip si è fermato apposta, per non rischiare di rovinare i dati."
 }
@@ -71,6 +79,8 @@ func (b Blocco) CheFare() string {
 	case BloccoDatabaseMancante:
 		return "Chiama chi ti aiuta con GestRip: bisogna ritrovarlo o rimettere i dati dall'ultimo backup buono. Quello che è stato " +
 			"scritto dopo quel backup potrebbe mancare."
+	case BloccoConfigurazioneMancante:
+		return "Chiama chi ti aiuta con GestRip: bisogna rimettere quel file. I tuoi dati non sono stati toccati."
 	}
 	return "Chiama chi ti aiuta con GestRip."
 }
@@ -94,7 +104,7 @@ var modelloDelBlocco = template.Must(template.New("blocco").Parse(`<!DOCTYPE htm
 <p><b>Che cosa fare.</b> {{.CheFare}}</p>
 <p><a href="/">Riprova</a></p>
 <p>Non cancellare e non spostare niente. Spegnere e riaccendere più volte non serve.</p>
-<p><small>Per chi interviene{{with .Dettagli}}: {{.}}{{end}}. Comando: {{.Comando}}</small></p>
+<p><small>Per chi interviene{{with .Dettagli}}: {{.}}{{end}}{{with .Comando}}. Comando: {{.}}{{end}}</small></p>
 </main></body></html>
 `))
 

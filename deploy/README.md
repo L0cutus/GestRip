@@ -288,7 +288,8 @@ unità diverse si riscrivono e systemd si ricarica.
    caso non può nascere. `secrets/` non si crea (la crea GestRip) e, se c'è, si controlla soltanto;
 3. `/etc/gestrip/apparecchio.conf` (root 0644) solo se manca, con la sola riga `aggiornamenti_canale = stabile` e dei
    commenti: niente indirizzi (228, 229), niente chiavetta (230), niente AI del negozio (231), nessun segreto. Uno che
-   c'è si controlla soltanto, anche che l'utente `gestrip` lo possa leggere (`runuser -u gestrip -- test -r`);
+   c'è si controlla soltanto, anche che l'utente `gestrip` lo possa leggere (`runuser -u gestrip -- test -r`). Se manca ma
+   `current` c'è già, la posa si rifiuta (slice 292, D-298): uno nuovo, quasi vuoto, nasconderebbe che il file è sparito;
 4. toglie i resti di una posa interrotta: `releases/.posa.tmp-*`, `.current.tmp-posa` e i file `*.posa-tmp` che la
    posa scrive, con una riga di log ciascuno (nomi solo della posa: `aggiorna` non li conosce e non li conta);
 5. **`current` prima di tutto**: se c'è, deve puntare a `releases/<versione>` con lo stesso contenuto della versione
@@ -344,6 +345,7 @@ il database** (lo crea `serve` al primo avvio, se prima non arrivano import o ri
   vuota;
 - un `apparecchio.conf` che è un collegamento, non è un file di root, è scrivibile da gruppo e altri (GestRip e
   l'aiutante lo rifiuterebbero) o non è leggibile dall'utente `gestrip` (per esempio root 0600: `serve` non partirebbe);
+- un `apparecchio.conf` che manca quando `current` c'è già («Se manca il file di configurazione», in fondo);
 - un `current` che non è un collegamento simbolico, che punta fuori da una versione installata, o a un'altra versione;
   un `current` comparso durante la posa;
 - una versione senza `bin/gestrip`, con collegamenti simbolici o file speciali, che non risponde a `versione` o non dice
@@ -656,3 +658,80 @@ installate. **Che cosa si perde:** `torna-indietro`, fino al prossimo aggiorname
 
 **Prova:** le prove `TestRicostruisci…` di `internal/scambio`, e un ramo di `TestProceduraConSystemdVero` che dà questi comandi da root in CI e poi
 rimette lì una richiesta vecchia: l'aiutante vero la toglie e non fa niente. Un disco che non legge o non rinomina più il file non è provato.
+
+## Se manca il file di configurazione
+
+Senza `/etc/gestrip/apparecchio.conf` GestRip non lavora e mostra la pagina «GestRip è fermo» (slice 292, D-298): non farebbe i backup, e il testo dei
+dettati potrebbe andare all'AI esterna. Il file non è dentro i backup di GestRip: **dopo ogni modifica se ne mette da parte una copia fuori dal PC**.
+Non contiene password.
+
+**GestRip se ne accorge entro 5 secondi e riparte da solo circa mezzo minuto dopo**, con quello che c'è scritto in quel momento. Quindi il file non si scrive mai al
+suo posto riga per riga: si prepara accanto, si controlla, e si mette al suo posto intero. Da root, sul PC del negozio:
+
+1. **Si prepara il file accanto.** Prima si guarda la cartella:
+
+   ```
+   stat -c '%F %U:%G %a' /etc/gestrip     # deve dire «directory root:root 755»
+   ```
+
+   Se non esiste si crea con `install -d -o root -g root -m 0755 /etc/gestrip`. Se dice altro (per esempio un collegamento, o permessi diversi)
+   qualcuno l'ha cambiata: ci si ferma e si capisce perché, prima di scriverci dentro.
+
+   Con la copia messa da parte:
+
+   ```
+   install -o root -g root -m 0644 COPIA /etc/gestrip/apparecchio.conf.nuovo
+   ```
+
+   Senza copia si scrive `/etc/gestrip/apparecchio.conf.nuovo` a mano, una riga `chiave = valore` per volta. Una riga che in quel negozio non c'era
+   non si mette; una chiave sconosciuta o un valore sbagliato fermano l'avvio.
+
+   | Riga | Che cos'è | Da dove si ricava |
+   |---|---|---|
+   | `indirizzo_interno = https://…` | indirizzo di chi lavora in negozio, per inviti e reset | `tailscale serve status`: quello che porta a `127.0.0.1:27101`, con la porta |
+   | `indirizzo_pubblico = https://…` | indirizzo dei link dei clienti | `tailscale funnel status`: quello che porta a `127.0.0.1:27102`; è lo stesso dei link già mandati |
+   | `backup_chiavetta = /media/gestrip-backup` | dove è montata la chiavetta dei backup | `findmnt`; deve essere la cartella scritta in `gestrip-notte.service` |
+   | `aggiornamenti_canale = stabile` | `stabile` o `beta` | `stabile`, se il negozio non provava le versioni beta |
+   | `aggiornamenti_indirizzo = https://…` | server degli aggiornamenti | dalle note dell'installazione; senza, il controllo resta spento |
+   | `sidecar_estrazione_modello = NOME` | modello dell'AI del negozio per i dettati | dalle note dell'installazione; il comando qui sotto dice quali modelli ci sono sul disco, non quale era in uso |
+   | `sidecar_estrazione_programma = /percorso/llama-server` | il suo programma | il percorso di `llama-server` sul PC |
+   | `sidecar_estrazione_porta = 27301` | la sua porta | 27301, se non era stata cambiata |
+   | `sidecar_estrazione_salute = /health` | facoltativa | solo se era stata cambiata |
+   | `modelli_cartella = /var/lib/gestrip-models` | facoltativa, cartella dei modelli | solo se era un'altra |
+   | `sidecar_trascrizione = /percorso/programma {porta}` | programma che trascrive la voce, con i suoi argomenti | il percorso del programma sul PC |
+   | `sidecar_trascrizione_porta = 27302` | la sua porta | 27302, se non era stata cambiata |
+   | `sidecar_trascrizione_salute = /health` | facoltativa | solo se era stata cambiata |
+
+   I modelli sul disco (senza `-cartella` si guarda `/var/lib/gestrip-models`):
+
+   ```
+   /opt/gestrip/current/bin/gestrip modelli elenco -cartella CARTELLA
+   /opt/gestrip/current/bin/gestrip modelli verifica -cartella CARTELLA NOME
+   ```
+
+   Se ce n'è più di uno e le note non dicono quale, ci si ferma e si chiede a chi segue lo sviluppo.
+
+   Le tre righe obbligatorie dell'estrazione (modello, programma, porta) vanno insieme, e così le due della trascrizione. **Se il negozio usava l'AI del
+   negozio e quelle righe mancano, il testo dei dettati può andare all'AI esterna**: se non si ricavano, prima si chiede a chi segue lo sviluppo.
+   `demo` e `demo_ricambio` sul PC del negozio non ci sono mai.
+
+2. **Si controlla**, riga per riga con la tabella, e si danno proprietario e permessi giusti:
+
+   ```
+   chown root:root /etc/gestrip/apparecchio.conf.nuovo
+   chmod 0644 /etc/gestrip/apparecchio.conf.nuovo
+   cat /etc/gestrip/apparecchio.conf.nuovo
+   ```
+
+3. **Si mette al suo posto**, e dopo circa mezzo minuto si guarda se GestRip lavora:
+
+   ```
+   mv /etc/gestrip/apparecchio.conf.nuovo /etc/gestrip/apparecchio.conf
+   curl -sS http://127.0.0.1:27101/healthz     # «ok»; se no il motivo è in journalctl -u gestrip
+   ```
+
+4. **Si guarda nel programma**: un backup con «Esegui adesso» (se dice che la chiavetta è in sola lettura manca il permesso nell'unità, slice
+   230: non è il file), Impostazioni → «Assistente» e un link di un cliente. Poi si mette da parte una copia del file.
+
+Rilanciare `posa.sh` non serve: senza il file si rifiuta. **Prove:** `TestConfigurazioneMancante…` (`cmd/gestrip`) e `TestPosaSenzaConfigurazione`. I
+comandi di questa sezione non sono provati da una macchina.

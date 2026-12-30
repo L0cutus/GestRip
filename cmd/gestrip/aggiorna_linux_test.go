@@ -439,6 +439,10 @@ func TestAggiornaRifiutiPrimaDelGiornale(t *testing.T) {
 			p.a.verifica = pacchetto.VerificaConChiaviDelProgramma
 			return nil
 		}, "nessuna chiave di firma"},
+		{"file di configurazione che manca", func(t *testing.T, p *provaAggiorna) func() {
+			must(t, os.Remove(p.config))
+			return nil
+		}, "niente aggiornamento: il file con le impostazioni di questo computer non è al suo posto"},
 		{"chiavetta non configurata", func(t *testing.T, p *provaAggiorna) func() {
 			if err := os.WriteFile(p.config, nil, 0o600); err != nil {
 				t.Fatal(err)

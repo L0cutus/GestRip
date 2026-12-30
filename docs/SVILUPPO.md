@@ -2005,6 +2005,10 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
+- **D-298 (slice 292, 30/12/2026, voce 64).** `apparecchio.Configurazione.Assente`: il file di configurazione che manca non è più uguale a uno vuoto. `serve` senza
+  `-senza-volume-cifrato` mostra la pagina di blocco (dopo il giornale, prima di `controllaDemo` e del database), o esce con un errore se l'aiutante aspetta proprio questa versione. Solo la chiusura di una ripresa già finita legge il database
+  prima di questo controllo. **Ogni
+  prova che lancia `serve` come in negozio deve dargli un file**, anche vuoto. L'aiutante root resta com'era: senza file il canale è stabile. `posa.sh` lo scrive solo se `current` non c'è ancora.
 - **D-274 (slice 277, 29/12/2026).** Con il giornale «interrotta», «fallita senza ritorno» o illeggibile `serve` non esce: tiene aperte le due facce con la pagina di
   blocco (`cmd/gestrip/pagina_blocco.go`, `web.PagineDiBlocco`), 503 a tutto, `/healthz` compreso. Quindi **«servizio attivo» non vuol dire più «GestRip lavora»**: conta solo
   `/healthz` 200 «ok». Non apre il database, non prende lucchetti e non scrive. Ogni 5 secondi confronta i byte di `giornale.json` e `stato.json` con quelli letti prima
@@ -6681,7 +6685,8 @@ Dalla slice 200 il file deve essere il file stesso (aperto senza seguire link e 
 i segreti), regolare, e **non scrivibile dal gruppo né dagli altri** (`Perm()&0o022`): chi lo cambia sceglie gli
 indirizzi dei link e i programmi dei sidecar. Leggibile da tutti va bene (0644). L'errore dice il comando
 (`sudo chmod go-w …`); «non un link» solo quando l'apertura fallisce per il link (ELOOP di O_NOFOLLOW), altrimenti
-l'errore vero (permesso negato, …); un file che manca resta la configurazione vuota.
+l'errore vero (permesso negato, …); un file vuoto è una configurazione valida senza righe, uno che
+manca è `Assente`: sul PC del negozio `serve` si ferma con la pagina di blocco (slice 292, D-298).
 
 ## Opzioni di `gestrip serve` solo per sviluppo e banco
 

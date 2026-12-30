@@ -123,6 +123,9 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 	if err != nil {
 		return fmt.Errorf("configurazione del PC: %w", err)
 	}
+	if conf.Assente {
+		return fmt.Errorf("non torno indietro: %w. Non ho toccato niente", apparecchio.Mancante(a.config))
+	}
 	if strings.TrimSpace(conf.ChiavettaBackup) == "" {
 		return errors.New("la chiavetta dei backup non è configurata (backup_chiavetta nel file di configurazione del " +
 			"PC): prima di tornare indietro serve un backup verificato sulla chiavetta. Non ho toccato niente")

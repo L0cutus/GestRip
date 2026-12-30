@@ -21,8 +21,12 @@ func scrivi(t *testing.T, testo string) string {
 // dello standalone stanno nell'ambiente della macchina: i link si costruiscono lì, mai sull'Host
 // della richiesta, e non viaggia con il backup.
 func TestIndirizzoInterno(t *testing.T) {
-	if _, err := IndirizzoInterno(filepath.Join(t.TempDir(), "manca.conf")); !errors.Is(err, ErrNonConfigurato) {
+	manca := filepath.Join(t.TempDir(), "manca.conf")
+	if _, err := IndirizzoInterno(manca); !errors.Is(err, ErrFileMancante) || errors.Is(err, ErrNonConfigurato) || !strings.Contains(err.Error(), manca) {
 		t.Errorf("file mancante: %v", err)
+	}
+	if _, err := IndirizzoInterno(""); !errors.Is(err, ErrNonConfigurato) {
+		t.Errorf("senza percorso: %v", err)
 	}
 	if _, err := IndirizzoInterno(scrivi(t, "# solo un commento\n\n")); !errors.Is(err, ErrNonConfigurato) {
 		t.Errorf("senza la chiave: %v", err)
@@ -136,6 +140,20 @@ func TestControllaIndirizzo(t *testing.T) {
 }
 
 // L'istruzione dice quale riga e in quale file; senza file non ne inventa uno.
+// Assente distingue il file che manca (anche con tutta la cartella) da uno vuoto e da «nessun file chiesto» (slice 292, D-298).
+func TestAssente(t *testing.T) {
+	for p, vuole := range map[string]bool{
+		filepath.Join(t.TempDir(), "manca.conf"): true, filepath.Join(t.TempDir(), "manca", "manca.conf"): true, scrivi(t, ""): false, "": false,
+	} {
+		for _, r := range []Regole{{}, {SoloForma: true}} {
+			c, err := LeggiCon(p, r)
+			if err != nil || c.Assente != vuole {
+				t.Errorf("%q: Assente %v, %v", p, c.Assente, err)
+			}
+		}
+	}
+}
+
 func TestComeConfigurare(t *testing.T) {
 	if s := ComeConfigurare("/etc/x.conf"); s != "scrivi «indirizzo_interno = https://host[:porta]» in /etc/x.conf" {
 		t.Errorf("con file: %q", s)

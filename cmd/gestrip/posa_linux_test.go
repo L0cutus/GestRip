@@ -272,6 +272,37 @@ func TestPosaBinario(t *testing.T) {
 	}
 }
 
+// Con GestRip già installato e il file di configurazione tolto, la posa si rifiuta e non ne scrive uno quasi vuoto, che nasconderebbe il
+// guasto (slice 292, D-298): né se current è a posto, né se punta nel vuoto. Rimesso il file, passa.
+func TestPosaSenzaConfigurazione(t *testing.T) {
+	r, env := nuovaRadice(t)
+	if out, err := posa(t, env, r.versione); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	conf, via := r.radice+"/etc/gestrip/apparecchio.conf", filepath.Join(r.f, "via")
+	must(t, os.Rename(conf, via))
+	rifiutata := func(quando string) {
+		t.Helper()
+		foto := fotoDellaRadice(t, r.radice)
+		out, err := posa(t, env, r.versione)
+		if err == nil || !strings.Contains(out, "RIFIUTO: /etc/gestrip/apparecchio.conf manca") || !strings.Contains(out, "Rimetti la copia che hai messo da parte;") {
+			t.Errorf("%s: %v\n%s", quando, err, out)
+		}
+		if !maps.Equal(foto, fotoDellaRadice(t, r.radice)) {
+			t.Errorf("%s: il rifiuto ha cambiato qualcosa", quando)
+		}
+	}
+	rifiutata("current a posto")
+	rilascio := r.radice + "/opt/gestrip/releases/1.2.3"
+	must(t, os.Rename(rilascio, rilascio+"-via"))
+	rifiutata("current nel vuoto")
+	must(t, os.Rename(rilascio+"-via", rilascio))
+	must(t, os.Rename(via, conf))
+	if out, err := posa(t, env, r.versione); err != nil {
+		t.Errorf("con il file rimesso: %v\n%s", err, out)
+	}
+}
+
 // Con --avvia gestrip.service parte; un'unità riscritta mentre il servizio è attivo dà l'avviso.
 func TestPosaAvvia(t *testing.T) {
 	r, env := nuovaRadice(t)
@@ -646,6 +677,9 @@ func TestPosaRifiuta(t *testing.T) {
 		gestrip(t, r)
 		r.cartella(t, "/opt/gestrip/releases", 0o755, "root:root")
 		r.cartella(t, "/opt/gestrip", 0o755, "root:root")
+		r.cartella(t, "/etc/gestrip", 0o755, "root:root")
+		r.scrivi(t, r.radice+"/etc/gestrip/apparecchio.conf", "", 0o644)
+		r.proprietario(t, "/etc/gestrip/apparecchio.conf", "root:root")
 	}
 	conf := func(modo fs.FileMode, chi string) prep {
 		return func(t *testing.T, r radiceFinta) {

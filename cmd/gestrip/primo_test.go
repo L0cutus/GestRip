@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 )
@@ -119,7 +120,11 @@ func TestPrimoTitolareDallaConsoleRifiuti(t *testing.T) {
 		t.Errorf("i rifiuti hanno scritto: %s", got)
 	}
 	out.Reset()
-	if err := primoTitolare(context.Background(), opzioniPrimo{DB: v, Config: filepath.Join(t.TempDir(), "manca.conf")}, &out); err == nil ||
+	if err := primoTitolare(context.Background(), opzioniPrimo{DB: v, Config: filepath.Join(t.TempDir(), "manca.conf")}, &out); !errors.Is(err, apparecchio.ErrFileMancante) ||
+		strings.Contains(err.Error(), "indirizzo_interno") || !strings.Contains(err.Error(), "-url") {
+		t.Errorf("senza file: %v", err)
+	}
+	if err := primoTitolare(context.Background(), opzioniPrimo{DB: v, Config: configurazione(t, "")}, &out); err == nil ||
 		!strings.Contains(err.Error(), "indirizzo_interno = https://") || !strings.Contains(err.Error(), "-url") {
 		t.Errorf("senza indirizzo: %v", err)
 	}

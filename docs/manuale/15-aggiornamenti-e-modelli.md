@@ -242,7 +242,11 @@ GestRip è spento del tutto: chiama lo stesso chi ti aiuta.
 C'è un caso in cui la pagina non compare: l'aggiornamento non è riuscito, GestRip è tornato alla versione di prima con i suoi
 dati, ma nemmeno quella rispondeva. Allora GestRip riprova a partire davvero, e se ci riesce si lavora come sempre.
 
-**Nel registro del PC** il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando che
+La stessa pagina compare, anche senza nessun aggiornamento, se manca il file con le impostazioni del computer: «Il file con le
+impostazioni di questo computer non è al suo posto.» GestRip si ferma apposta, perché senza quel file non farebbe i backup e i
+dettati potrebbero uscire dal negozio. I dati non sono stati toccati: chi ti aiuta rimette il file e GestRip riparte da solo.
+
+**Nel registro del PC**, se il guasto è di un aggiornamento o di un ritorno, il messaggio, che comincia con «GestRip non parte:», dice cosa era in corso, a che punto si è fermato e il comando che
 deve lanciare chi ti aiuta, e finisce con:
 
 - se è rimasto a metà un aggiornamento o un ritorno: «Se è appena mancata la corrente aspetta 20 minuti: GestRip

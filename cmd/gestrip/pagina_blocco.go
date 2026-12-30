@@ -22,7 +22,7 @@ import (
 
 // La pagina di blocco (slice 277, D-274): con il giornale fermo, o con il database rovinato (slice 288), serve, invece di uscire, tiene
 // aperte le due facce con una pagina che dice che cosa è successo. Non apre il database, non prende lucchetti e non scrive niente. Non
-// passa mai da qui al programma vero: quando il giornale, lo stato dell'aiutante o il database rovinato cambiano, e comunque ogni dieci
+// passa mai da qui al programma vero: quando il giornale, lo stato dell'aiutante, il database o il file di configurazione cambiano, e comunque ogni dieci
 // minuti, esce con un errore, systemd lo riavvia e decide da capo.
 
 // ogniQuantoIlBlocco è l'attesa fra due sguardi al giornale e allo stato.
@@ -35,8 +35,8 @@ const ogniQuantoIlBlocco = 5 * time.Second
 const sguardiDelBlocco = 120
 
 // errFermoCambiato è l'uscita per un cambio: un errore, perché systemd riavvia solo quelli (Restart=on-failure).
-var errFermoCambiato = errors.New("il giornale delle operazioni, lo stato dell'aiutante o il database è cambiato: chiudo la pagina di blocco e " +
-	"ricomincio dall'avvio")
+var errFermoCambiato = errors.New("il giornale delle operazioni, lo stato dell'aiutante, il database o il file di configurazione è cambiato: chiudo la pagina " +
+	"di blocco e ricomincio dall'avvio")
 
 // errBloccoDaRifare è l'uscita dopo sguardiDelBlocco.
 var errBloccoDaRifare = errors.New("GestRip è ancora fermo: chiudo la pagina di blocco e riprovo dall'avvio")
@@ -55,12 +55,15 @@ func guardaIlFermo(db, fileStato string) ilFermo {
 	return ilFermo{comeSta(filepath.Join(filepath.Dir(db), giornale.NomeGiornale)), comeSta(fileStato)}
 }
 
+// fileAssente è comeSta di un file che non c'è.
+const fileAssente = "assente"
+
 // comeSta dà il contenuto di un file. Anche «non c'è», «non si legge» e «non è un file» sono valori: conta solo se cambiano.
 func comeSta(file string) string {
 	fi, err := os.Lstat(file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "assente"
+		return fileAssente
 	case err != nil:
 		return "errore: " + err.Error()
 	case !fi.Mode().IsRegular():
@@ -143,6 +146,12 @@ func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Config
 		}
 		return perché // si esce comunque, anche se una richiesta non è finita
 	}
+}
+
+// bloccoConfigurazione è quello che la pagina dice del file di configurazione che manca (slice 292, D-298). Nessun comando: rilanciare la
+// posa non basta, e il file si rimette a mano.
+func bloccoConfigurazione(percorso string) web.Blocco {
+	return web.Blocco{Motivo: web.BloccoConfigurazioneMancante, Dettagli: "manca " + corto(percorso) + ": " + apparecchio.ComeRimetterlo}
 }
 
 // bloccoPer è quello che la pagina dice di un giornale fermo.

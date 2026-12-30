@@ -16,6 +16,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
@@ -594,6 +595,13 @@ func TestNotteChiavettaDellUnità(t *testing.T) {
 	}
 	if pr, _ := p.leggiPrenotazione(t); !pr.Attiva() || pr.UltimoTentativo == nil || !strings.Contains(pr.UltimoTentativo.Motivo, dice) {
 		t.Fatalf("%+v", pr.UltimoTentativo)
+	}
+	must(t, os.Remove(p.config)) // il file che manca (slice 292): la prenotazione resta, e il motivo lo dice
+	if _, err := p.notte(); err == nil || !strings.Contains(err.Error(), apparecchio.ErrFileMancante.Error()) || len(p.eventi) != 0 {
+		t.Fatalf("senza file: %v", err)
+	}
+	if pr, _ := p.leggiPrenotazione(t); !pr.Attiva() || pr.UltimoTentativo == nil || !strings.Contains(pr.UltimoTentativo.Motivo, p.config) {
+		t.Fatalf("senza file: %+v", pr.UltimoTentativo)
 	}
 	if err := os.WriteFile(p.config, nil, 0o600); err != nil {
 		t.Fatal(err)

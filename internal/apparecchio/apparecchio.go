@@ -67,6 +67,17 @@ const massimoFile = 16 << 10
 // ErrNonConfigurato: l'apparecchio non ha ancora l'indirizzo della faccia interna.
 var ErrNonConfigurato = errors.New("indirizzo della faccia interna non configurato")
 
+// ErrFileMancante: il file di configurazione non c'è (slice 292, D-298). Sul PC del negozio è un guasto, perché posa.sh lo crea sempre.
+var ErrFileMancante = errors.New("il file con le impostazioni di questo computer non è al suo posto")
+
+// ComeRimetterlo è che cosa fare quando il file manca: mai scriverne uno con una riga sola, che nasconderebbe il guasto.
+const ComeRimetterlo = "rimetti la copia che hai messo da parte; se non c'è, vedi deploy/README.md"
+
+// Mancante è ErrFileMancante con il percorso e che cosa fare.
+func Mancante(percorso string) error {
+	return fmt.Errorf("%w (%s): %s", ErrFileMancante, percorso, ComeRimetterlo)
+}
+
 // ComeConfigurare dice quale riga scrivere e in quale file, per chi trova ErrNonConfigurato.
 // Senza percorso (-config vuoto) non c'è un file da indicare.
 func ComeConfigurare(percorso string) string {
@@ -78,6 +89,9 @@ func ComeConfigurare(percorso string) string {
 
 // Configurazione è il contenuto del file dell'apparecchio. Un campo vuoto non è configurato.
 type Configurazione struct {
+	// Assente dice che il file non c'è: gli altri campi sono vuoti come con un file vuoto, ma sul PC del negozio è un guasto (slice 292,
+	// D-298). Senza percorso (-config vuoto) è falso: nessuno ha chiesto un file.
+	Assente          bool
 	IndirizzoInterno string
 	// IndirizzoPubblico è la faccia pubblica (Funnel, porta 443: D-26), su cui si costruisce il
 	// link cliente di una busta (Endpoint.url() dello standalone). Decisione del 31/10/2026.
@@ -158,7 +172,7 @@ func (c Configurazione) Canale() string {
 }
 
 // Leggi legge il file di configurazione: righe «chiave = valore», righe vuote e commenti con #.
-// Un file che manca è una configurazione vuota; una chiave sconosciuta o ripetuta, una riga
+// Un file che manca è una configurazione vuota con Assente; una chiave sconosciuta o ripetuta, una riga
 // senza «=» o un indirizzo sbagliato sono errori, mai un link.
 //
 // Dalla slice 200 il file non si legge se il gruppo o gli altri possono scriverlo, se è un link o se non è un file
@@ -189,6 +203,7 @@ func leggiConSidecar(percorso string, regole Regole) (Configurazione, error) {
 	var c Configurazione
 	b, err := leggiFile(percorso)
 	if errors.Is(err, fs.ErrNotExist) {
+		c.Assente = percorso != ""
 		return c, nil
 	}
 	if err != nil {
@@ -486,12 +501,15 @@ func leggiSidecar(s *sidecar.Comando, campo, v string) error {
 	return nil
 }
 
-// IndirizzoInterno dà l'indirizzo della faccia interna dal file; ErrNonConfigurato se manca. Legge con SoloForma:
+// IndirizzoInterno dà l'indirizzo della faccia interna dal file; ErrNonConfigurato se manca la riga, ErrFileMancante se manca il file. Legge con SoloForma:
 // i comandi dei link non avviano sidecar.
 func IndirizzoInterno(percorso string) (string, error) {
 	c, err := LeggiCon(percorso, Regole{SoloForma: true})
 	if err != nil {
 		return "", err
+	}
+	if c.Assente {
+		return "", Mancante(percorso)
 	}
 	if c.IndirizzoInterno == "" {
 		return "", ErrNonConfigurato

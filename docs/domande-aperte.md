@@ -895,14 +895,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
 63. **Un modello configurato che non è nel catalogo ferma `serve` (slice 260, D-255, 28/12/2026). Da decidere PRIMA di riempire il
    catalogo dei modelli.** Oggi il catalogo è vuoto; quando avrà delle voci, un aggiornamento che ne toglie o ne rinomina una
    fermerebbe tutto il gestionale all'avvio, come faceva il programma dell'estrazione assente prima della 260.
-64. **`apparecchio.conf` che manca: `serve` parte con la configurazione vuota (revisione della 260, 28/12/2026; c'era già
-   prima). Da decidere PRIMA del negozio.** Nessun avviso dice che il file manca. Senza le righe dell'AI del negozio il testo dei
-   dettati torna all'AI esterna, se il titolare ne aveva confermato una. Si perdono anche: l'indirizzo della faccia interna
-   (link di reset e inviti) e quello della faccia pubblica (link del cliente); la chiavetta dei backup (niente backup notturno, e
-   qui di norma il banner rosso «backup automatico non configurato» c'è; `aggiorna` e `torna-indietro` si rifiutano); l'indirizzo degli
-   aggiornamenti (controllo spento) e il canale (vale stabile); la cartella dei modelli (vale quella predefinita) e i programmi
-   dell'AI con le loro porte. Le porte delle due facce no: non stanno in quel file. «Manca» e «non si legge» sono trattati in
-   modo diverso: un file che c'è ma non si legge, è un collegamento o ha i permessi sbagliati ferma l'avvio.
+64. **CHIUSA con la slice 292 (D-298).** Senza `apparecchio.conf` `serve` partiva con la configurazione vuota e nessun avviso: niente backup notturno,
+   link senza indirizzo, e il testo dei dettati poteva tornare all'AI esterna. Ora sul PC del negozio si ferma con la pagina di blocco e riparte da
+   solo quando il file torna; `posa.sh` non lo riscrive più quasi vuoto; `aggiorna`, `torna-indietro`, `notte` e i comandi dei link dicono che manca.
+   Restano in lista la 100 e la 101.
 65. **Ritorno a una versione precedente alla 260 con il programma dell'estrazione assente (revisione della 260, 28/12/2026).
    Da chiudere prima della seconda versione in negozio.** `gestrip torna-indietro` (e quello prenotato per la notte) lo autorizza,
    se quella versione ha il marcatore richiesto, ma poi la versione di prima rifiuta di partire senza quel programma: l'aiutante se ne accorge dopo lo scambio e deve rientrare
@@ -1080,6 +1076,10 @@ dove cadono meglio (coordinatore, 07/11/2026).
 99. **Pacchetto rifiutato e chiavetta notturna configurata in un altro posto, insieme: la prenotazione non decade (revisione della 266, 30/12/2026). Bassa. Solo letto, era così da prima.**
    `notte` controlla che `backup_chiavetta` sia quella dell'unità prima di guardare il pacchetto, e quel rifiuto rimanda alla notte dopo. Finché la riga è sbagliata
    il pacchetto non si guarda; sistemata quella, la prenotazione decade con il suo motivo. Vale per ogni pacchetto rifiutato, non solo per quello della 266. Niente viene toccato.
+100. **`apparecchio.conf` non è dentro i backup (slice 292, 30/12/2026).** Se si perde il disco si riscrive a mano: la ricetta è in `deploy/README.md`,
+   «Se manca il file di configurazione». Da decidere se metterne una copia accanto ai backup: è una proprietà della macchina, e su un'altra non deve valere da sola.
+101. **`apparecchio.conf` che c'è ma ha perso delle righe (slice 292, 30/12/2026).** Per GestRip è una configurazione valida: senza le righe dell'AI del negozio il
+   testo dei dettati può andare all'AI esterna, se il titolare ne ha confermata una. Della chiavetta che manca avvisa già la pagina dei backup.
 
 ## Note per lo standalone
 

@@ -378,6 +378,7 @@ della pagina.
 **Il file di configurazione del PC** (`/etc/gestrip/apparecchio.conf`) può essere scritto solo dal suo proprietario:
 se anche il gruppo o gli altri utenti del PC possono modificarlo, GestRip non parte e dice quale comando dare
 («sudo chmod go-w /etc/gestrip/apparecchio.conf»). Leggerlo possono tutti: dentro non ci sono password.
+Se il file manca, GestRip si ferma e mostra la pagina «GestRip è fermo» (capitolo 15). Non è dentro i backup: chi ti aiuta con GestRip ne tiene una copia.
 
 Tutti e due i comandi costruiscono il link sull'indirizzo di GestRip scritto nel file di configurazione del PC. Con
 `-url INDIRIZZO` se ne usa un altro, solo per quel link. Il database usato è `/var/lib/gestrip/gestrip.db`; con

@@ -334,7 +334,14 @@ func TestResetLinkIndirizzo(t *testing.T) {
 	manca := filepath.Join(t.TempDir(), "apparecchio.conf")
 	var out bytes.Buffer
 	err = resetLink(context.Background(), opzioniReset{DB: p, Config: manca}, &out)
-	if err == nil || !strings.Contains(err.Error(), "indirizzo_interno = https://") || !strings.Contains(err.Error(), manca) ||
+	// Il file che manca non si fa scrivere con una riga sola (slice 292); quello senza la riga sì.
+	if !errors.Is(err, apparecchio.ErrFileMancante) || strings.Contains(err.Error(), "indirizzo_interno") || !strings.Contains(err.Error(), manca) ||
+		!strings.Contains(err.Error(), "-url") || out.Len() > 0 || link() != 0 {
+		t.Fatalf("senza file: %v %q", err, out.String())
+	}
+	vuoto := configurazione(t, "")
+	err = resetLink(context.Background(), opzioniReset{DB: p, Config: vuoto}, &out)
+	if err == nil || !strings.Contains(err.Error(), "indirizzo_interno = https://") || !strings.Contains(err.Error(), vuoto) ||
 		!strings.Contains(err.Error(), "-url") || out.Len() > 0 || link() != 0 {
 		t.Fatalf("senza indirizzo: %v %q", err, out.String())
 	}
@@ -651,7 +658,11 @@ func TestInvitoDallaConsoleRifiuti(t *testing.T) {
 	}
 	out.Reset()
 	manca := filepath.Join(t.TempDir(), "manca.conf")
-	if err := invito(context.Background(), opzioniInvito{DB: p, Config: manca, Email: "ok@esempio.it"}, &out); err == nil ||
+	if err := invito(context.Background(), opzioniInvito{DB: p, Config: manca, Email: "ok@esempio.it"}, &out); !errors.Is(err, apparecchio.ErrFileMancante) ||
+		strings.Contains(err.Error(), "indirizzo_interno") || out.Len() > 0 {
+		t.Errorf("senza file: %v %q", err, out.String())
+	}
+	if err := invito(context.Background(), opzioniInvito{DB: p, Config: configurazione(t, ""), Email: "ok@esempio.it"}, &out); err == nil ||
 		!strings.Contains(err.Error(), "indirizzo_interno = https://") || out.Len() > 0 {
 		t.Errorf("senza indirizzo: %v %q", err, out.String())
 	}

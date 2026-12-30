@@ -46,7 +46,8 @@ func blocca(t *testing.T, o opzioniServe) *serveBloccato {
 	if o.fileStatoScambio == "" {
 		o.fileStatoScambio = filepath.Join(t.TempDir(), "stato.json")
 	}
-	o.Interna, o.Pubblica, o.SenzaVolumeCifrato, o.avvisi = "127.0.0.1:0", "127.0.0.1:0", true, b.avvisi
+	// Con radiceSistema è il PC del negozio: niente -senza-volume-cifrato.
+	o.Interna, o.Pubblica, o.SenzaVolumeCifrato, o.avvisi = "127.0.0.1:0", "127.0.0.1:0", o.radiceSistema == "", b.avvisi
 	aperta := make(chan [2]string, 1)
 	o.conBlocco = func(i, p net.Addr) { aperta <- [2]string{"http://" + i.String(), "http://" + p.String()} }
 	o.aspettaBlocco = func(ctx context.Context) bool {

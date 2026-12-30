@@ -852,10 +852,20 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		}
 		return err
 	}
-	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database; uno che manca
-	// lascia l'indirizzo interno non configurato (i link lo diranno).
+	// Un file di configurazione rovinato ferma l'avvio prima di toccare il database.
 	if errConf != nil {
 		return fmt.Errorf("configurazione del PC: %w", errConf)
+	}
+	// Uno che manca pure, con la pagina di blocco (slice 292, D-298): senza, GestRip lavorerebbe senza backup e il testo dei dettati potrebbe
+	// andare all'AI esterna. Con -senza-volume-cifrato (sviluppo, banco e demo, mai il negozio) può mancare: la demo la ferma controllaDemo.
+	if conf.Assente && !o.SenzaVolumeCifrato {
+		err := fmt.Errorf("GestRip non parte: %w", apparecchio.Mancante(o.Config))
+		if aiutanteAspetta(ctx, let, fileStato) { // come per il database: l'aiutante conta le uscite e torna indietro prima
+			return err
+		}
+		return mostraIlBlocco(ctx, o, conf, avvisi, bloccoConfigurazione(o.Config), err, func() bool {
+			return guardaIlFermo(o.DB, fileStato) != partenza || comeSta(o.Config) != fileAssente
+		})
 	}
 	// Il modo demo vuole la riga del file e il segno nel database, tutti e due (slice 268, D-263): prima di ogni altra
 	// cosa che apra o cambi il database.
@@ -1888,6 +1898,9 @@ func indirizzoDelLink(u, config string) (string, error) {
 	base, err := apparecchio.IndirizzoInterno(config)
 	if errors.Is(err, apparecchio.ErrNonConfigurato) {
 		return "", fmt.Errorf("%w: %s, oppure dai -url per questo link", err, apparecchio.ComeConfigurare(config))
+	}
+	if errors.Is(err, apparecchio.ErrFileMancante) {
+		return "", fmt.Errorf("%w. Solo per questo link puoi dare -url", err)
 	}
 	return base, err
 }

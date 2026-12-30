@@ -6,7 +6,7 @@
 #                                             /opt/gestrip/releases/<versione>: bin/gestrip e i file accanto)
 #   sudo deploy/posa.sh [--avvia] BINARIO    (il solo programma: diventa releases/<versione>/bin/gestrip)
 #
-# Crea l'utente di sistema gestrip, le cartelle, /etc/gestrip/apparecchio.conf (solo se manca), copia la versione in
+# Crea l'utente di sistema gestrip, le cartelle, /etc/gestrip/apparecchio.conf (solo alla prima posa), copia la versione in
 # /opt/gestrip/releases/<versione> e fa puntare current a lei (solo se current manca), installa e abilita le unità e
 # spegne la sospensione. gestrip.service si abilita ma NON si avvia (prima vanno messi i dati: import o ripristino),
 # salvo con --avvia; la path dello scambio e il timer della notte si avviano subito. Si può rilanciare: quello che è
@@ -228,7 +228,7 @@ if [[ -e $R$SEGRETI || -L $R$SEGRETI ]]; then
 	log "$SEGRETI: c'è, non la tocco"
 fi
 
-# 3. Configurazione della macchina: solo se manca. Nessun indirizzo e nessuna chiavetta: li scrivono le slice dopo.
+# 3. Configurazione della macchina: solo se manca e current non c'è ancora. Nessun indirizzo e nessuna chiavetta: li scrivono le slice dopo.
 if [[ -L $R$CONF ]]; then
 	rifiuta "$CONF è un collegamento simbolico: GestRip non lo leggerebbe"
 elif [[ -e $R$CONF ]]; then
@@ -239,6 +239,10 @@ elif [[ -e $R$CONF ]]; then
 	"$RUNUSER" -u "$UTENTE" -- test -r "$R$CONF" ||
 		rifiuta "$CONF ($s) non è leggibile dall'utente $UTENTE: GestRip non partirebbe (va bene root 0644)"
 	log "$CONF: c'è già, non lo tocco"
+elif [[ -e $R$CURRENT || -L $R$CURRENT ]]; then
+	# La posa scrive il file prima di current: se manca, qualcuno l'ha tolto. Uno nuovo, quasi vuoto, nasconderebbe il guasto (D-298).
+	rifiuta "$CONF manca, ma GestRip è già installato ($CURRENT c'è): non ne scrivo uno nuovo. Rimetti la copia che hai messo da \
+parte; se non c'è, vedi deploy/README.md, «Se manca il file di configurazione»"
 else
 	metti_testo "$CONF" "# Configurazione di questo PC per GestRip (scritta da posa.sh). Righe «chiave = valore».
 # Le righe degli indirizzi (indirizzo_interno, indirizzo_pubblico), della chiavetta dei backup (backup_chiavetta) e
