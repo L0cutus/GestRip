@@ -28,4 +28,10 @@ aspettava due volte 15 minuti, poi scriveva «fallito»: il negozio restava ferm
 riprese e rientro); mutazioni 23 su 24 uccise (l’altra è equivalente: con l’id vuoto nessuna richiesta corrisponde). Con systemd vero, in CI: `TestComandoMortoConSystemdVero`, comando ucciso con SIGKILL, nuova buona e nuova
 guasta, due giri dell'aiutante e mai di più. Verde
 nella CI di prova 52810518844, su `01c4f89`: nuova buona finita da sola in 19 secondi, nuova guasta «fallito» in 2 minuti. Che il secondo giro lo avvii la path è
-dedotto: nella prova nessun altro può farlo. `scripts/check` 0 sullo stesso codice. **Banco:** non ancora fatto, uno solo con la 290.
+dedotto: nella prova nessun altro può farlo. `scripts/check` 0 sullo stesso codice.
+**Check sulla punta `2835040`** (stesso codice, più i documenti): il primo giro è uscito con 1, solo per `TestLavoratoreFotoCheLoStandaloneAccetta` (voce 32: 5,69 e 5,49 s di
+CPU, tetto 5 s); da sola è passata tre volte su tre, al massimo con 2,4 s. Il secondo giro intero è uscito con 0.
+
+**Banco** su `2835040`, uno solo con la 290: verde il 30/12, 1829 s, 195 scenari. HTTP 133 scenari, 1775 passi, 1851 attese, 0 inattese; browser 62 scenari, 124 viste, 109 attese, 0 inattese. Errori e non provati: 0.
+Dopo il banco cambiano solo i documenti: `git diff 2835040 <commit pubblicato> -- . ':!docs'` è vuoto. Impronta SHA-256 di `git ls-tree -r` senza `docs/`, uguale
+per i due e per `01c4f89`: `0dc0db3e1e97a2255aa0f2e7729c55989ddb18301ae323ced2241ddc57434206`.

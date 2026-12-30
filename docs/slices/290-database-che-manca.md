@@ -31,4 +31,4 @@ fallisce, un blackout ne perde il nome, e poi sparisce il database in un negozio
 
 **Voce 97:** chiusa con una riga in `deploy/README.md`.
 
-**Prove:** mutazioni 29 su 29 uccise; `scripts/check` 0 su `99815ff`; CI di prova verde (52794819187, su `6963689`: lo stesso codice più la ripresa). **Banco:** non ancora fatto, uno solo con la 291.
+**Prove:** mutazioni 29 su 29 uccise; `scripts/check` 0 su `99815ff`; CI di prova verde (52794819187, su `6963689`: lo stesso codice più la ripresa). **Banco:** verde il 30/12, uno solo con la 291: numeri e impronta in `291-comando-morto.md`.
