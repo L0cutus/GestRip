@@ -32,9 +32,6 @@ func TestControllaMancante(t *testing.T) {
 		"lucchetto dei backup":  {func(d string) error { return os.WriteFile(filepath.Join(d, LucchettoBackup), nil, 0o600) }, true},
 		"media vuota":           {func(d string) error { return os.Mkdir(filepath.Join(d, "media"), 0o700) }, true},
 		"media, disco smontato": {func(d string) error { return os.Symlink("/non/c'è", filepath.Join(d, "media")) }, true},
-		"il database c'è": {func(d string) error {
-			return errors.Join(os.WriteFile(filepath.Join(d, db), nil, 0o600), os.WriteFile(filepath.Join(d, LucchettoBackup), nil, 0o600))
-		}, false},
 	} {
 		dir := filepath.Join(t.TempDir(), "dati")
 		if err := errors.Join(os.Mkdir(dir, 0o700), c.prepara(dir)); err != nil {
@@ -50,6 +47,93 @@ func TestControllaMancante(t *testing.T) {
 func TestControllaMancanteNonSiSa(t *testing.T) {
 	if err := ControllaMancante(filepath.Join(t.TempDir(), strings.Repeat("a", 253))); !errors.Is(err, ErrMancante) || !errors.Is(err, syscall.ENAMETOOLONG) {
 		t.Errorf("%v", err)
+	}
+}
+
+// Il segno nasce una volta e non si tocca se c'è. È proprio il lucchetto dei backup, e tenuto da un backup non ferma serve.
+func TestSegnaLavorato(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "gestrip.db")
+	segna := func() {
+		t.Helper()
+		if avviso, err := SegnaLavorato(p); avviso != nil || err != nil {
+			t.Fatal(avviso, err)
+		}
+	}
+	segna()
+	segna()
+	l, err := PrendiLucchetto(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	segna()
+	if err := l.Rilascia(); err != nil {
+		t.Error(err)
+	}
+	// Chi chiama ha visto mancare il database: se intanto è ricomparso il segno vale lo stesso.
+	for _, ricomparso := range []bool{false, true} {
+		if ricomparso {
+			if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := ControllaMancante(p); !errors.Is(err, ErrMancante) {
+			t.Errorf("ricomparso %v: %v", ricomparso, err)
+		}
+	}
+	if avviso, err := SegnaLavorato(filepath.Join(dir, "manca", "gestrip.db")); avviso != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("%v %v", avviso, err)
+	}
+}
+
+// La cartella non si sincronizza: il segno appena creato si toglie e l'avvio dopo rifà tutto; quello che c'era già resta, con un avviso.
+func TestSegnaLavoratoDiscoGuasto(t *testing.T) {
+	sincronizza, togli := sincronizzaIlSegno, togliIlSegno
+	t.Cleanup(func() { sincronizzaIlSegno, togliIlSegno = sincronizza, togli })
+	guasto, guastoTogli := errors.New("fsync finto"), errors.New("rimozione finta")
+	p := filepath.Join(t.TempDir(), "gestrip.db")
+	segno := filepath.Join(filepath.Dir(p), LucchettoBackup)
+	volte := 0
+	rotto := func(string) error { volte++; return guasto }
+	buono := func(d string) error { volte++; return sincronizza(d) }
+
+	sincronizzaIlSegno = rotto
+	if avviso, err := SegnaLavorato(p); avviso != nil || !errors.Is(err, guasto) {
+		t.Errorf("alla creazione: %v %v", avviso, err)
+	}
+	if _, err := os.Lstat(segno); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("il segno è rimasto: %v", err)
+	}
+	sincronizzaIlSegno, volte = buono, 0
+	if avviso, err := SegnaLavorato(p); avviso != nil || err != nil || volte != 1 {
+		t.Errorf("l'avvio dopo: %v %v, sincronizzata %d volte", avviso, err, volte)
+	}
+
+	// C'è già, e dentro c'è qualcosa di un altro: resta com'è.
+	if err := os.WriteFile(segno, []byte("di un altro"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	togliIlSegno = func(string) error { t.Error("ha provato a togliere un segno non suo"); return nil }
+	for _, c := range []struct {
+		sincronizza func(string) error
+		avviso      error
+	}{{rotto, guasto}, {buono, nil}} {
+		sincronizzaIlSegno, volte = c.sincronizza, 0
+		if avviso, err := SegnaLavorato(p); !errors.Is(avviso, c.avviso) || err != nil || volte != 1 {
+			t.Errorf("già lì: %v %v, sincronizzata %d volte", avviso, err, volte)
+		}
+	}
+	if b, err := os.ReadFile(segno); err != nil || string(b) != "di un altro" {
+		t.Errorf("segno toccato: %q %v", b, err)
+	}
+
+	// Nemmeno la rimozione riesce: l'errore dice tutte e due.
+	if err := os.Remove(segno); err != nil {
+		t.Fatal(err)
+	}
+	sincronizzaIlSegno, togliIlSegno = rotto, func(string) error { return guastoTogli }
+	if avviso, err := SegnaLavorato(p); avviso != nil || !errors.Is(err, guasto) || !errors.Is(err, guastoTogli) {
+		t.Errorf("rimozione: %v %v", avviso, err)
 	}
 }
 

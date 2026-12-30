@@ -45,6 +45,31 @@ func ControllaVuoto(percorso string) error {
 	if fi, err := os.Lstat(percorso); err != nil || !fi.Mode().IsRegular() || fi.Size() != 0 {
 		return nil // lo dice db.Integro
 	}
+	lavorato, err := haLavorato(percorso)
+	switch {
+	case err != nil:
+		return fmt.Errorf("%w: il file è vuoto (0 byte) e non so se il negozio ha già lavorato: %w", db.ErrRovinato, err)
+	case lavorato:
+		return fmt.Errorf("%w: il file è vuoto (0 byte), ma il negozio ha già lavorato", db.ErrRovinato)
+	}
+	return nil
+}
+
+// ControllaSenzaTabelle vede il database SQLite buono ma senza nessuna tabella dove il negozio ha già lavorato (slice 290): fino alla 289
+// ne nasceva uno se il file spariva mentre serve lavorava, e le migrazioni ne farebbero un negozio nuovo. Va chiamato dopo db.Integro.
+func ControllaSenzaTabelle(ctx context.Context, percorso string) error {
+	if lavorato, err := haLavorato(percorso); err == nil && !lavorato {
+		return nil
+	}
+	n, err := db.ContaTabelle(ctx, percorso)
+	if err != nil || n > 0 {
+		return err
+	}
+	return fmt.Errorf("%w: il file non ha dentro nessuna tabella, ma il negozio ha già lavorato", db.ErrRovinato)
+}
+
+// haLavorato: accanto al database c'è il lucchetto dei backup, o almeno un media.
+func haLavorato(percorso string) (bool, error) {
 	_, err := os.Lstat(filepath.Join(filepath.Dir(percorso), LucchettoBackup))
 	lavorato := err == nil
 	if errors.Is(err, fs.ErrNotExist) {
@@ -59,26 +84,51 @@ func ControllaVuoto(percorso string) error {
 	if errors.As(err, &pe) {
 		err = pe.Err // senza il percorso, che può avere dentro il nome di un cliente (esporta-dettati)
 	}
-	switch {
-	case err != nil:
-		return fmt.Errorf("%w: il file è vuoto (0 byte) e non so se il negozio ha già lavorato: %w", db.ErrRovinato, err)
-	case lavorato:
-		return fmt.Errorf("%w: il file è vuoto (0 byte), ma il negozio ha già lavorato", db.ErrRovinato)
+	return lavorato, err
+}
+
+// sincronizzaIlSegno e togliIlSegno: variabili per i test.
+var (
+	sincronizzaIlSegno = sincronizzaCartella
+	togliIlSegno       = os.Remove
+)
+
+// SegnaLavorato crea il lucchetto dei backup se manca, e lo rende durevole con il database accanto. serve lo chiama dopo le migrazioni e
+// prima di aprire le porte: da lì in poi è il segno di un negozio che ha lavorato (slice 290). Se non si riesce a crearlo in modo durevole
+// è un errore, e il file appena creato si toglie: l'avvio dopo non deve trovarlo e crederlo sicuro. Se c'era già non si tocca e si
+// risincronizza la cartella: può essere di un avvio ucciso prima di farlo. Lì un guasto è solo un avviso, perché un negozio che lavora
+// non resta chiuso per questo.
+func SegnaLavorato(percorso string) (avviso, err error) {
+	dir := filepath.Dir(percorso)
+	file := filepath.Join(dir, LucchettoBackup)
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // EXCL: solo se manca, mai attraverso un collegamento
+	if errors.Is(err, fs.ErrExist) {
+		if err := sincronizzaIlSegno(dir); err != nil {
+			return fmt.Errorf("non so se il segno del negozio che lavora (%s) è al sicuro sul disco: %w", LucchettoBackup, err), nil
+		}
+		return nil, nil
 	}
-	return nil
+	if err == nil {
+		if err = errors.Join(f.Close(), sincronizzaIlSegno(dir)); err != nil {
+			if errT := togliIlSegno(file); errT != nil {
+				err = errors.Join(err, fmt.Errorf("e il file appena creato non si toglie: %w", errT))
+			}
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("GestRip non parte: il segno del negozio che lavora (%s) non si scrive: %w", LucchettoBackup, err)
+	}
+	return nil, nil
 }
 
 // ErrMancante: il database non c'è, ma accanto c'è il segno di un negozio che ha già lavorato.
 var ErrMancante = errors.New("il database manca")
 
-// ControllaMancante vede il database sparito da una cartella dove il negozio ha già lavorato (slice 290, D-293, voce 93): db.Apri ne
+// ControllaMancante si chiama quando il database non c'è, e dice se la cartella è di un negozio che ha già lavorato (slice 290, D-293, voce 93): db.Apri ne
 // creerebbe uno vuoto, e in un mese la rotazione toglierebbe i backup buoni. I segni sono il lucchetto dei backup, che serve crea dopo le
 // migrazioni, un -wal non vuoto e la cartella media, anche vuota: una prima installazione non ne ha nessuno. Un segno che non si riesce a
-// guardare vale come se ci fosse. Se il database c'è, o non si sa, nil: lo dicono gli altri controlli.
+// guardare vale come se ci fosse. Non riguarda il database: nil vuol dire solo «nessun segno», e chi chiama su quello decide di crearlo.
 func ControllaMancante(percorso string) error {
-	if _, err := os.Lstat(percorso); !errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
 	for _, segno := range []string{filepath.Join(filepath.Dir(percorso), LucchettoBackup), percorso + "-wal", media.CartellaDi(percorso)} {
 		fi, err := os.Lstat(segno)
 		switch {

@@ -10,6 +10,10 @@ cartella `media` accanto invece non partiva, senza pagina, e il messaggio consig
 - Solo chi deve creare un database può farlo. `db.Apri` (crea se manca) resta a `serve` quando la prima installazione è riconosciuta, all'import e al
   ripristino, che lo costruiscono in una cartella loro. Tutti gli altri usano `db.ApriEsistente`: un file sparito fra il controllo e l'apertura è un errore.
 - Il collegamento in scrittura usa `mode=rw`: nemmeno una connessione riaperta dal driver crea il file.
+- Il segno `.lucchetto-backup` nasce dopo le migrazioni e **prima di aprire le porte**; se non si può scrivere in modo durevole `serve` lo toglie e non parte. Se
+  c'è già, la cartella si risincronizza a ogni avvio, e un guasto è solo un avviso. Prima lo creava la
+  pulizia dei backup, e un errore era solo una riga.
+- Un database SQLite buono ma senza tabelle, dove il negozio ha già lavorato, vale come rovinato: fino alla 289 ne nasceva uno.
 - `import` rifiuta una destinazione con accanto un `-wal` o un `-journal`: sono di un altro database, e SQLite li applicherebbe a quello nuovo.
 
 **Il file che sparisce mentre `serve` lavora** (provato). Il backup fallisce prima di scrivere e la rotazione non parte. Dopo una scrittura
@@ -19,6 +23,9 @@ interrotta il driver butta la connessione e ne apre un'altra: senza `mode=rw` na
 
 **Fuori tema, una riga:** `internal/scambio/sistema_altri.go` (289a) non si compilava fuori da Linux, mancava l'import di `io`.
 
-**Revisione:** Codex, un giro, 7 rilievi (2 alti, 3 medi, 2 bassi), tutti corretti.
+**Revisione:** Codex. Primo giro 7 rilievi (2 alti, 3 medi, 2 bassi), secondo 3 (2 alti, 1 medio), terzo 2 (1 alto, 1 medio), tutti corretti; l'ultima correzione l'ha riletta il coordinatore.
+
+**Limite accettato:** il segno si può ancora perdere se insieme il processo è ucciso fra la sua creazione e la sincronizzazione, quella dell'avvio dopo
+fallisce, un blackout ne perde il nome, e poi sparisce il database in un negozio senza foto.
 
 **Voce 97:** chiusa con una riga in `deploy/README.md`.

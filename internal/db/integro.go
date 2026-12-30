@@ -48,6 +48,19 @@ func Integro(ctx context.Context, percorso string) (err error) {
 	return nil
 }
 
+// ContaTabelle conta le tabelle del programma nel database in percorso, in sola lettura e con il suo -wal. Il registro delle migrazioni,
+// che nasce per primo, non conta.
+func ContaTabelle(ctx context.Context, percorso string) (n int, err error) {
+	c, err := sql.Open("sqlite", URIDi(percorso)+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, c.Close()) }()
+	c.SetMaxOpenConns(1)
+	err = c.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'schema_migrations'`).Scan(&n)
+	return n, err
+}
+
 // I codici di SQLite per un database rovinato e per un file che non è un database.
 const (
 	sqliteCorrotto    = 11

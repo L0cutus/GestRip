@@ -3,9 +3,13 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/backup"
+	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 )
 
@@ -126,6 +131,93 @@ func TestDatabaseMancanteCartellaNonElencabile(t *testing.T) {
 	must(t, errors.Join(os.Remove(p), os.Chmod(dir, 0o300)))
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
 	blocca(t, opzioniServe{DB: p, fileStatoScambio: stato})
+}
+
+// La demo è pubblica: se il database sparisce dopo il suo controllo, un errore e mai la pagina.
+func TestDatabaseMancanteDemo(t *testing.T) {
+	p, o, _ := corrente(t)
+	d, err := db.Apri(p.db)
+	must(t, err)
+	_, err = d.Scrittura.Exec(fmt.Sprintf(`PRAGMA application_id = %d`, db.SegnoNegozioFinto))
+	must(t, errors.Join(err, d.Chiudi(), os.WriteFile(filepath.Join(p.dati, backup.LucchettoBackup), nil, 0o600)))
+	o.Config = configurazione(t, "demo = si\ndemo_ricambio = 2h\n")
+	p.l.integro = func(context.Context, string) error { return os.Remove(p.db) }
+	if _, err := esceSenzaPagina(t, o); !errors.Is(err, backup.ErrMancante) {
+		t.Errorf("%v", err)
+	}
+	mancaIlDatabase(t, p.db)
+}
+
+// Un database SQLite buono ma senza tabelle, come quello che nasceva fino alla 289: dove il negozio ha lavorato è rovinato e non si migra,
+// se no è una prima installazione interrotta. Con le tabelle ancora solo nel -wal è buono.
+func TestDatabaseSenzaTabelle(t *testing.T) {
+	for _, c := range []struct{ lavorato, tabelle, registro, parte bool }{{lavorato: true}, {lavorato: true, registro: true},
+		{parte: true}, {lavorato: true, tabelle: true, parte: true}} {
+		dir := t.TempDir()
+		p, stato := filepath.Join(dir, "gestrip.db"), filepath.Join(t.TempDir(), "stato.json")
+		if c.tabelle {
+			databasePieno(t, p, true)
+		} else {
+			d, err := db.Apri(p)
+			must(t, err)
+			if c.registro { // le migrazioni cominciate e nessuna applicata
+				_, err = d.Scrittura.Exec(`CREATE TABLE schema_migrations (versione INTEGER)`)
+			}
+			must(t, errors.Join(err, d.Chiudi()))
+			if fi, err := os.Stat(p); err != nil || fi.Size() == 0 {
+				t.Fatalf("la prova non prova niente: %v %v", fi, err)
+			}
+		}
+		if c.lavorato {
+			must(t, os.WriteFile(filepath.Join(dir, backup.LucchettoBackup), nil, 0o600))
+		}
+		if c.parte {
+			if err := avviaServe(t, opzioniServe{DB: p, SenzaVolumeCifrato: true, avvisi: io.Discard, fileStatoScambio: stato}); err != nil {
+				t.Errorf("%+v: %v", c, err)
+			}
+			continue
+		}
+		b := blocca(t, opzioniServe{DB: p, fileStatoScambio: stato})
+		b.guarda(t)
+		b.guarda(t)
+		if _, corpo := richiesta(t, "GET", b.interna+"/"); !strings.Contains(corpo, fraseRovinato) {
+			t.Errorf("pagina:\n%s", corpo)
+		}
+		if n, err := db.ContaTabelle(t.Context(), p); err != nil || n != 0 {
+			t.Errorf("migrato: %d %v", n, err)
+		}
+	}
+}
+
+// Il segno c'è già quando si aprono le porte; se non si può scrivere non si parte.
+func TestSegnoPrimaDellePorte(t *testing.T) {
+	dir := t.TempDir()
+	segno := filepath.Join(dir, backup.LucchettoBackup)
+	porte := 0
+	o := opzioniServe{DB: filepath.Join(dir, "gestrip.db"), SenzaVolumeCifrato: true, avvisi: io.Discard, fileStatoScambio: filepath.Join(t.TempDir(), "stato.json")}
+	o.ascolta = func(rete, dove string) (net.Listener, error) {
+		porte++
+		if _, err := os.Lstat(segno); err != nil {
+			t.Errorf("porta aperta senza il segno: %v", err)
+		}
+		return net.Listen(rete, dove)
+	}
+	if err := avviaServe(t, o); err != nil || porte == 0 {
+		t.Fatalf("%v, porte %d", err, porte)
+	}
+	vero, guasto := segnaLavorato, errors.New("disco pieno finto")
+	t.Cleanup(func() { segnaLavorato = vero })
+	segnaLavorato = func(string) (error, error) { return nil, guasto }
+	porte = 0
+	if err := avviaServe(t, o); !errors.Is(err, guasto) || porte != 0 {
+		t.Errorf("senza il segno: %v, porte %d", err, porte)
+	}
+	var avvisi bytes.Buffer
+	o.avvisi = &avvisi
+	segnaLavorato = func(string) (error, error) { return guasto, nil }
+	if err := avviaServe(t, o); err != nil || porte == 0 || righeCon(avvisi.String(), "disco pieno finto. Parto lo stesso") != 1 {
+		t.Errorf("con l'avviso: %v, porte %d\n%s", err, porte, avvisi.String())
+	}
 }
 
 // Nel programma solo serve può creare il database del negozio: ogni altro comando usa db.ApriEsistente.

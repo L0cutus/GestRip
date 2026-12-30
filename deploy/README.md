@@ -414,6 +414,10 @@ rinominato da qualcuno, un disco non montato). Se si trova:
   al sicuro in un'altra cartella e si chiama chi segue lo sviluppo;
 - proprietario `gestrip:gestrip`, permessi 0600.
 
+**Se al primo avvio `journalctl -u gestrip` dice «il segno del negozio che lavora (.lucchetto-backup) non si scrive»**, GestRip non parte e systemd riprova
+ogni 30 secondi: quel file vuoto serve a riconoscere, un domani, un database sparito. Si guarda il resto della riga (disco pieno, permessi della cartella
+dei dati); sistemata la causa, parte da solo. In un negozio che ha già lavorato il file c'è e non si riscrive.
+
 Se non si trova, si rimettono i dati da un backup. Per ricominciare davvero da zero, o per rifare un import, serve una cartella dei dati nuova e vuota.
 
 Se il database è rovinato, o manca e non si ritrova, se ne esce con la procedura qui sotto. Di solito però non c'è nessuna operazione in sospeso, e allora i punti 5 e 6 si saltano. Per

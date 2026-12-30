@@ -953,7 +953,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			if len(resti) > 0 {
 				err = fmt.Errorf("%w. C'è anche %s, di un import interrotto", err, resti[0])
 			}
-			if aiutanteAspetta(ctx, let, fileStato) {
+			if conf.Demo || aiutanteAspetta(ctx, let, fileStato) { // la demo è pubblica: mai la pagina
 				return err
 			}
 			if err := ls.Rilascia(); err != nil { // come sotto: il ripristino e l'aiutante devono poter lavorare
@@ -1017,6 +1017,14 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	}
 	if len(applicate) > 0 {
 		fmt.Fprintf(os.Stderr, "gestrip: migrazioni applicate: %v\n", applicate)
+	}
+	// Prima delle porte: se il database sparisce, questo segno ferma l'avvio dopo invece di farne uno vuoto (slice 290).
+	avviso, err := segnaLavorato(o.DB)
+	if err != nil {
+		return err
+	}
+	if avviso != nil {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: %v. Parto lo stesso, ma il disco va controllato\n", avviso)
 	}
 	// Una copia ripristinata e non ancora confermata (slice 130, OPS-19, D-12, risposta I): lo stato sta nei dati e
 	// si rilegge a ogni avvio, così l'isolamento sopravvive ai riavvii. Uno stato che non si legge ferma l'avvio

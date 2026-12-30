@@ -29,6 +29,9 @@ var bloccoDatabase = web.Blocco{Motivo: web.BloccoDatabaseRovinato, Dettagli: "d
 var bloccoMancante = web.Blocco{Motivo: web.BloccoDatabaseMancante, Dettagli: "il database manca, il dettaglio è nel registro",
 	Comando: "journalctl -u gestrip"}
 
+// segnaLavorato è backup.SegnaLavorato; una variabile per i test.
+var segnaLavorato = backup.SegnaLavorato
+
 // controlloDelDatabase è il controllo con il suo ultimo esito. Alla fine di una prova interrotta lo fa già la ripresa: se da allora il
 // file è lo stesso serve non lo rifà, e non aspetta un altro minuto dopo uno scaduto.
 type controlloDelDatabase struct {
@@ -44,7 +47,9 @@ func (c *controlloDelDatabase) fai(ctx context.Context, percorso string) error {
 	defer annulla()
 	c.foto = comeStaIlDatabase(percorso)
 	if c.err = backup.ControllaVuoto(percorso); c.err == nil {
-		c.err = c.integro(ctx, percorso)
+		if c.err = c.integro(ctx, percorso); c.err == nil {
+			c.err = backup.ControllaSenzaTabelle(ctx, percorso)
+		}
 	}
 	c.fatto = true
 	return c.err
