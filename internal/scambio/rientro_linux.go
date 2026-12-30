@@ -54,6 +54,14 @@ func (a *ambiente) rientro(ctx context.Context, g *giro, mfd int, causa error, f
 	// database e i media dell'attuale nella cartella messa da parte.
 	comeOggi := nonRisponde + "; il database e i media di adesso sono in " + cartella + saltati + nota
 	nonFatto := "; rientro alla versione " + attuale + " non fatto"
+	// La versione di prima è già ferma, ma mentre si provava può essere partito un altro serve (slice 285).
+	if err := a.escludiServe(fermo); err != nil {
+		guasto := "non si sa se un altro GestRip sta usando i dati"
+		if errors.Is(err, errAltroServe) {
+			guasto = altroServeInMezzo
+		}
+		return g.fallito(errors.Join(causa, err), comeOggi+nonFatto+" ("+guasto+")")
+	}
 	if guasto, err := g.annunciaLoSpostamento(fermo, cartella, "torna-indietro: la versione di prima "+prima+" non risponde "+
 		"ed è ferma; rimetto la versione "+attuale+" con i suoi dati (dalla cartella messa da parte "+cartella+"; il "+
 		"database provato dalla versione di prima va in "+provata+")"+saltati+nota); err != nil {

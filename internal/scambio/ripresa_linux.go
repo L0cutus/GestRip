@@ -148,7 +148,7 @@ func (a *ambiente) riprendi(ctx context.Context, id string, u Utente) (string, e
 }
 
 func (a *ambiente) avviaDopoLaRipresa(ctx context.Context) error {
-	if err := a.servizio.Avvia(context.WithoutCancel(ctx)); err != nil {
+	if err := a.avviaServizio(context.WithoutCancel(ctx)); err != nil {
 		return fmt.Errorf("operazione interrotta già chiusa, ma l'avvio del servizio non è riuscito: %w", err)
 	}
 	return nil

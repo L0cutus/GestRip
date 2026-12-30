@@ -147,6 +147,9 @@ func (p *provaAggiorna) leggiRichiesta(t *testing.T) scambio.Richiesta {
 	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("richiesta: %v %v", fi, err)
 	}
+	if _, err := os.Lstat(filepath.Join(p.dati, giornale.NomeLucchettoServe)); err != nil {
+		t.Errorf("richiesta senza il lucchetto di serve, l'aiutante la rifiuterebbe: %v", err)
+	}
 	b, err := os.ReadFile(f)
 	if err != nil {
 		t.Fatal(err)

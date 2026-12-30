@@ -163,6 +163,35 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	})
 	t.Logf("ripartito da solo in %.1f s", time.Since(partenza).Seconds())
 
+	// 1b. Un secondo serve lanciato a mano (slice 285, voce 87): fermare il servizio non lo tocca, il suo lucchetto resta tenuto e
+	// l'aiutante lo vede; con il lucchetto preso il servizio non parte, e lasciato riparte da solo.
+	must(t, giornale.PreparaLucchettoServe(scambio.CartellaDati))
+	aMano := exec.Command(scambio.Radice+"/current/bin/gestrip", "serve", "-db", percorso, "-senza-volume-cifrato", "-senza-lavori-automatici",
+		"-interna", "127.0.0.1:18081", "-pubblica", "127.0.0.1:18082")
+	must(t, aMano.Start())
+	t.Cleanup(func() { _ = aMano.Process.Kill() }) // se la prova si ferma prima
+	aspetta("il serve a mano non risponde", time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://127.0.0.1:18081/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
+	if _, err := giornale.EscludiServe(scambio.CartellaDati); !errors.Is(err, giornale.ErrOccupato) {
+		t.Errorf("servizio fermo e serve a mano acceso: %v", err)
+	}
+	must(t, aMano.Process.Kill())
+	_ = aMano.Wait() // ucciso apposta
+	ex, err := giornale.EscludiServe(scambio.CartellaDati)
+	must(t, err)
+	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	aspetta("con l'aiutante al lavoro il servizio non si è fermato da solo", 20*time.Second, func() bool {
+		return mostra(t, "gestrip.service", "SubState") == "auto-restart"
+	})
+	must(t, ex.Rilascia())
+	aspetta("lasciato il lucchetto GestRip non riparte da solo", time.Minute, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
+
 	// 2. Un pezzo del database messo da parte: rifiuto, e al riavvio dopo nessuno chiede di nuovo.
 	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 	id := strings.Repeat("b", 32)

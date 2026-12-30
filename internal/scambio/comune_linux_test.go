@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
@@ -167,6 +169,12 @@ type servizioFinto struct{ p *prova }
 
 func (s servizioFinto) Ferma(ctx context.Context) error { return s.p.passoCtx(ctx, "ferma") }
 func (s servizioFinto) Avvia(ctx context.Context) error {
+	// Il serve vero si fermerebbe se l'aiutante tenesse ancora il suo lucchetto (slice 285).
+	l, err := giornale.TieniServe(s.p.a.cartellaDati)
+	if err := errors.Join(err, l.Rilascia()); err != nil {
+		s.p.versioneV = append(s.p.versioneV, "avvio con il lucchetto di serve ancora tenuto")
+		return fmt.Errorf("avvio con il lucchetto di serve tenuto: %w", err)
+	}
 	if s.p.dopoFallito() {
 		return s.p.passoCtx(ctx, "riaccendi")
 	}
@@ -271,6 +279,9 @@ func nuovaProva(t *testing.T) *prova {
 		if err := os.WriteFile(filepath.Join(dati, nome), []byte(c), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := giornale.PreparaLucchettoServe(dati); err != nil { // lo fa il comando prima della richiesta
+		t.Fatal(err)
 	}
 	if err := os.Symlink("releases/1.0.0", filepath.Join(radice, "current")); err != nil {
 		t.Fatal(err)

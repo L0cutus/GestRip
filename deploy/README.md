@@ -377,6 +377,11 @@ sulla cartella di prima, già spostata, che il servizio non apre.
 Se i dati si rimettono da un backup, la cartella dei dati diventa un'altra e il giornale con la risoluzione resta in quella di
 prima. Senza copiarlo GestRip riparte, ma ogni aggiornamento si rifiuta.
 
+**Se il messaggio dice «un altro gestrip serve, avviato a mano, sta usando i dati»** (slice 285, D-287), qualcuno ne ha lanciato uno da un
+terminale mentre l'operazione era in corso: l'aiutante non ha spostato il database che quello sta usando, e ha scritto «fallito». Prima
+si chiude quel programma (Ctrl+C nel suo terminale; `pgrep -af 'gestrip serve'` mostra se ce n'è più di uno), poi si segue la procedura
+qui sotto come per ogni altro «fallito». Quello che ha scritto è nel database che c'è adesso nella cartella dei dati.
+
 **Se `stato.json` non si legge più**, gli aggiornamenti restano rifiutati. Il file non si sposta e non si cancella: si chiama chi
 segue lo sviluppo (voce 73 di `docs/domande-aperte.md`).
 

@@ -187,6 +187,9 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 			return err
 		}
 	}
+	if err := giornale.PreparaLucchettoServe(filepath.Dir(a.db)); err != nil {
+		return fmt.Errorf("%w. Non ho toccato niente", err) // senza, l'aiutante non sa se un altro serve usa i dati (slice 285)
+	}
 	id, err := a.nuovoId()
 	if err != nil {
 		return fmt.Errorf("id della richiesta: %w", err)
@@ -297,6 +300,9 @@ func (a *ambienteAggiorna) aspettaEsitoTornaIndietro(ctx context.Context, op *gi
 	}
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
+	}
+	if err := rifiutoAltroServe("torna-indietro non fatto", a.programma, sc); err != nil {
+		return err
 	}
 	riavvia := "Se GestRip non risponde, riavvialo (sudo systemctl restart " + scambio.NomeServizio + ")"
 	if sc.Esito == aggiorna.EsitoFallitoPrima {

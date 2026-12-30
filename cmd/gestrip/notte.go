@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/aggiornamenti"
 	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -201,7 +202,7 @@ func (a *ambienteAggiorna) notte(ctx context.Context, out io.Writer) error {
 	}
 	err = b.esegui(ctx, sorgente, out)
 	if iniziato || err == nil {
-		return err
+		return a.rimettiSeAltroServe(out, file, p.Prenotazione, err)
 	}
 	if r := (*pacchetto.Rifiuto)(nil); errors.As(err, &r) {
 		return a.decadi(out, file, letti, p.Prenotazione, messaggioAggiorna(err))
@@ -361,6 +362,29 @@ func (a *ambienteAggiorna) rimanda(out io.Writer, file string, letti []byte, p p
 		resta = "la prenotazione, se c'è ancora, vale e"
 	}
 	return nonPartito(out, p, resta, motivo+nota(errS))
+}
+
+// rimettiSeAltroServe riscrive la prenotazione p, già tolta all'inizio del giornale, se l'operazione non si è fatta solo perché un serve
+// lanciato a mano teneva il database (slice 285, D-287): si riprova la notte dopo, come per gli altri rifiuti passeggeri. Ogni altro err
+// torna com'è. Il lucchetto dei download è preso dall'inizio, quindi il titolare non può averla annullata o rifatta: se un file c'è lo
+// stesso, non si tocca. Il giornale è già chiuso: un'interruzione prima di qui perde la prenotazione, non la raddoppia.
+func (a *ambienteAggiorna) rimettiSeAltroServe(out io.Writer, file string, p prenotazione.Prenotazione, err error) error {
+	if !errors.Is(err, errAltroServe) {
+		return err
+	}
+	motivo := prenotazione.Motivo(aggiorna.MotivoAltroServe + ". Spegni e riaccendi il computer: la prossima notte riprovo")
+	p.UltimoTentativo = &prenotazione.Tentativo{Quando: a.orologio.Adesso(), Motivo: motivo}
+	adesso, errS := prenotazione.LeggiByte(file)
+	if errS == nil && adesso != nil {
+		errS = errors.New("c'è già un'altra prenotazione: non la tocco")
+	}
+	if errS == nil {
+		errS = scriviPrenotazione(file, p)
+	}
+	if errS != nil {
+		return fmt.Errorf("%w. La prenotazione forse non è stata rimessa, va controllata nella pagina: %w", err, errS)
+	}
+	return nonPartito(out, p, "la prenotazione resta e", motivo)
 }
 
 // rimandaSenzaLucchetto è il rifiuto (uscita 1) quando il lucchetto della cartella dei download non si è preso

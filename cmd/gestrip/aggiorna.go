@@ -548,6 +548,9 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 		return fmt.Errorf("c'è già una richiesta di scambio in %s (un altro aggiornamento la sta aspettando, o è rimasta): "+
 			"controlla con gestrip giornale stato prima di toglierla. Non ho toccato niente", fileRichiesta)
 	}
+	if err := giornale.PreparaLucchettoServe(filepath.Dir(a.db)); err != nil {
+		return fmt.Errorf("%w. Non ho toccato niente", err) // senza, l'aiutante non sa se un altro serve usa i dati (slice 285)
+	}
 	id, err := a.nuovoId()
 	if err != nil {
 		return fmt.Errorf("id della richiesta: %w", err)
@@ -659,6 +662,9 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 	if err := op.Fine(giornale.EsitoFallitaConRitorno, motivo); err != nil {
 		return fermo("%s; e il giornale non si scrive: %w", motivo, err)
 	}
+	if err := rifiutoAltroServe("aggiornamento non fatto", a.programma, sc); err != nil {
+		return err
+	}
 	if sc.DatiNuovi != "" {
 		// Il ritorno ha rimesso il database di prima («ritornato», o «fallito» se poi la vecchia non ha risposto):
 		// dove sono i dati della nuova e i login annullati (D-171) li dice il campo, non il testo.
@@ -675,6 +681,20 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("aggiornamento non riuscito, GestRip è rimasto "+
 		"alla versione %s: %s. Se GestRip non risponde, riavvialo (sudo systemctl restart %s)", a.programma, visibile(motivo),
 		scambio.NomeServizio)}
+}
+
+// errAltroServe: l'aiutante non ha toccato niente perché un serve lanciato a mano tiene il database (slice 285, D-287). Dopo un riavvio del
+// PC si può rifare uguale, e gestrip notte rimette la prenotazione.
+var errAltroServe = errors.New(aggiorna.MotivoAltroServe)
+
+// rifiutoAltroServe è l'errore del comando per quell'esito, nil per ogni altro. Il giornale è già chiuso.
+func rifiutoAltroServe(cosa, programma string, sc aggiorna.Scambio) error {
+	resto, suo := strings.CutPrefix(sc.Messaggio, aggiorna.MotivoAltroServe)
+	if sc.Esito != aggiorna.EsitoFallitoPrima || !suo {
+		return nil
+	}
+	return &erroreAggiorna{codice: uscitaNienteCambiato, err: fmt.Errorf("%s, GestRip è rimasto alla versione %s: %w%s. Spegni e riaccendi "+
+		"il computer, poi riprova", cosa, programma, errAltroServe, visibile(resto))}
 }
 
 // attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa

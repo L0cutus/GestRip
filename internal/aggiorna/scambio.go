@@ -44,6 +44,10 @@ var ErrScambioNonDurevole = errors.New("aggiorna: scambio di " + NomeCorrente + 
 // ErrCollegamentoVecchio: current è cambiato in modo durevole, ma il collegamento vecchio, con il suo nome temporaneo, è rimasto.
 var ErrCollegamentoVecchio = errors.New("aggiorna: scambio fatto, collegamento vecchio non tolto")
 
+// MotivoAltroServe è il motivo di «fallito-prima» quando un gestrip serve lanciato a mano tiene il database (slice 285, D-287). Lo legge
+// anche il titolare; che cosa fare lo aggiunge il comando.
+const MotivoAltroServe = "un altro GestRip, avviato a mano su questo computer, sta usando i dati: non ho cambiato niente"
+
 // InizioCurrentIncerto apre il messaggio di un «fallito» in cui non si sa a quale versione punterà current dopo un blackout:
 // gestrip aggiorna scrive «fallita senza ritorno» dovunque punti adesso (slice 269).
 const InizioCurrentIncerto = "versione corrente incerta: "

@@ -94,6 +94,9 @@ func (p *provaRipresa) richiesta(t *testing.T) *scambio.Richiesta {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := os.Lstat(filepath.Join(p.dati, giornale.NomeLucchettoServe)); err != nil {
+		t.Errorf("richiesta senza il lucchetto di serve, l'aiutante la rifiuterebbe: %v", err)
+	}
 	r, err := scambio.DecodificaRichiesta(b)
 	if err != nil {
 		t.Fatal(err)

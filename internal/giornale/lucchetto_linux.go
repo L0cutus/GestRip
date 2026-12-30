@@ -62,6 +62,71 @@ func fileTenuto(p string) bool {
 	return errors.Is(flock(f, unix.LOCK_SH), unix.EWOULDBLOCK)
 }
 
+// apriServe apre il file del lucchetto di serve, e lo crea solo con crea. La cartella è dell'utente del servizio e può aprirlo root: mai
+// attraverso un collegamento, senza fermarsi su una FIFO, e solo un file normale. O_CLOEXEC: i figli non lo tengono.
+func apriServe(p string, crea bool) (*os.File, error) {
+	modo := os.O_RDONLY | unix.O_NOFOLLOW | unix.O_NONBLOCK | unix.O_NOCTTY | unix.O_CLOEXEC
+	if crea {
+		if err := rootInCasaDAltri(filepath.Dir(p)); err == nil {
+			modo |= os.O_CREATE
+		} else if _, errF := os.Lstat(p); errF != nil {
+			return nil, err
+		}
+	}
+	f, err := os.OpenFile(p, modo, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("lucchetto di serve: %w", err)
+	}
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		_ = f.Close() // mai bloccato: niente da perdere
+		return nil, errors.Join(fmt.Errorf("lucchetto di serve: %s non è un file normale", p), err)
+	}
+	return f, nil
+}
+
+// uidEffettivo è un aggancio per i test.
+var uidEffettivo = os.Geteuid
+
+// rootInCasaDAltri è un errore se root sta per creare il lucchetto nella cartella di un altro utente: il servizio non potrebbe più aprirlo.
+func rootInCasaDAltri(cartella string) error {
+	var st unix.Stat_t
+	if err := unix.Stat(cartella, &st); err != nil {
+		return fmt.Errorf("lucchetto di serve: %s: %w", cartella, err)
+	}
+	if uidEffettivo() == 0 && st.Uid != 0 {
+		return fmt.Errorf("la cartella %s è dell'utente con uid %d: GestRip si avvia con quell'utente, non da root", cartella, st.Uid)
+	}
+	return nil
+}
+
+func creaServe(p string) error {
+	f, err := apriServe(p, true)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+// bloccaServe prende il flock, esclusivo (e allora il file deve esserci già) o condiviso, senza aspettare.
+func bloccaServe(p string, esclusivo bool) (*os.File, error) {
+	f, err := apriServe(p, !esclusivo)
+	if err != nil {
+		return nil, err
+	}
+	tipo := unix.LOCK_SH
+	if esclusivo {
+		tipo = unix.LOCK_EX
+	}
+	if err := flock(f, tipo); err != nil {
+		_ = f.Close() // mai bloccato: niente da perdere
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return nil, ErrOccupato
+		}
+		return nil, fmt.Errorf("lucchetto di serve: %w", err)
+	}
+	return f, nil
+}
+
 func flockSenzaAttesa(f *os.File) error { return flock(f, unix.LOCK_EX) }
 
 // flock prende il lucchetto del tipo dato senza aspettare.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
@@ -244,12 +245,13 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	if err := a.ancoraAtteso(g.ric.Id); err != nil {
 		return g.fallito(err, "niente scambio, servizio non toccato")
 	}
-	err := g.ferma(ctx)
+	err := g.fermaPerIDati(ctx)
 	if interrotto.Load() {
 		return g.interrotto(ctx, err)
 	}
 	if err != nil {
-		return g.fallitoPrima(ctx, err, "fermata del servizio non riuscita, niente scambio, riavviata la vecchia")
+		motivo, causa := motivoFermata(err, "fermata del servizio non riuscita, niente scambio, riavviata la vecchia")
+		return g.fallitoPrima(ctx, causa, motivo)
 	}
 	// La copia del database di prima, SEMPRE (l'aiutante non sa se la nuova migrerà), a servizio fermo e prima di
 	// cambiare current: è quella che il ritorno rimette al suo posto.
@@ -365,9 +367,12 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	fermo := context.WithoutCancel(ctx)
 	// La nuova è stata corrente: releases/<v> resta installata (fallito non deve toglierla).
 	g.installata = false
-	if err := g.ferma(fermo); err != nil {
-		return g.fallito(errors.Join(causa, err), motivo+"; fermata della nuova non riuscita: niente ritorno, database non "+
-			"toccato, current sulla nuova")
+	if err := g.fermaPerIDati(fermo); err != nil {
+		guasto := "fermata della nuova non riuscita"
+		if errors.Is(err, errAltroServe) {
+			guasto = altroServeInMezzo
+		}
+		return g.fallito(errors.Join(causa, err), motivo+"; "+guasto+": niente ritorno, database non toccato, current sulla nuova")
 	}
 	// Il nome dei dati da parte si decide qui, perché va nello stato prima di spostarli.
 	dopo := PrefissoDopo + g.ric.Id + "-" + a.adesso().UTC().Format(FormatoTimbroDopo)
@@ -642,7 +647,63 @@ func (g *giro) ferma(ctx context.Context) error {
 
 func (g *giro) avvia(ctx context.Context) error {
 	g.fermato = false
-	return g.a.servizio.Avvia(ctx)
+	return g.a.avviaServizio(ctx)
+}
+
+// fermaPerIDati è ferma prima di toccare current o i dati (slice 285, D-287): in più nessun altro serve deve avere il database aperto, e
+// da qui all'avvio non ne parte nessuno. errAltroServe se ce n'è uno. Con un errore del lucchetto il servizio risulta comunque fermato.
+func (g *giro) fermaPerIDati(ctx context.Context) error {
+	if err := g.ferma(ctx); err != nil {
+		return err
+	}
+	return g.a.escludiServe(ctx)
+}
+
+// errAltroServe: un gestrip serve che non è il servizio, di solito lanciato a mano, tiene il database.
+var errAltroServe = pubblico("un altro GestRip, avviato a mano su questo computer, sta usando i dati")
+
+// altroServeInMezzo è per il tecnico: l'altro serve è comparso a giro cominciato, e lo spostamento dei dati non si fa.
+const altroServeInMezzo = "un altro gestrip serve, avviato a mano, sta usando i dati: va chiuso, poi si segue deploy/README.md"
+
+// escludiServe prende il lucchetto di serve, se non è già di questo giro. Riprova per poco, come gli altri lucchetti.
+func (a *ambiente) escludiServe(ctx context.Context) error {
+	if a.serveEscluso != nil {
+		return nil
+	}
+	l, err := prendiConCalma(ctx, giornale.EscludiServe, a.cartellaDati)
+	switch {
+	case errors.Is(err, giornale.ErrOccupato):
+		return errAltroServe
+	case err != nil:
+		return errors.Join(pubblico("non si sa se un altro GestRip sta usando i dati"), err)
+	}
+	a.serveEscluso = l
+	return nil
+}
+
+// prendiConCalma riprova un lucchetto occupato: può essere serve che lo prova per un istante.
+func prendiConCalma[L any](ctx context.Context, prendi func(string) (L, error), dati string) (L, error) {
+	l, err := prendi(dati)
+	for i := 0; i < 3 && errors.Is(err, giornale.ErrOccupato); i++ {
+		clock.Aspetta(ctx, 200*time.Millisecond)
+		l, err = prendi(dati)
+	}
+	return l, err
+}
+
+// avviaServizio è l'unico avvio del servizio: prima lascia il lucchetto di serve, se no la versione avviata si fermerebbe subito.
+func (a *ambiente) avviaServizio(ctx context.Context) error {
+	_ = a.serveEscluso.Rilascia() // solo il lucchetto: niente da perdere
+	a.serveEscluso = nil
+	return a.servizio.Avvia(ctx)
+}
+
+// motivoFermata è il motivo di un giro chiuso a fermaPerIDati, senza la causa se la dice già.
+func motivoFermata(err error, altro string) (motivo string, causa error) {
+	if errors.Is(err, errAltroServe) {
+		return aggiorna.MotivoAltroServe, nil
+	}
+	return altro, err
 }
 
 // dopoIlFallito, alla fine di un giro che ha lasciato il servizio fermo, lo riaccende: con il giornale che ferma serve mostra la

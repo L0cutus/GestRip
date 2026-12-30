@@ -50,6 +50,9 @@ func nuovaProvaTorna(t *testing.T) *provaAggiorna {
 	if err := os.WriteFile(filepath.Join(copia, scambio.NomeDatabase), []byte("copia di prima"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Remove(filepath.Join(p.dati, giornale.NomeLucchettoServe)); err != nil { // se manca lo rimette il torna-indietro (slice 285)
+		t.Fatal(err)
+	}
 	p.a.programma = "1.5.0"
 	p.a.nuovoId = func() (string, error) { return idTorna, nil }
 	p.aiutante, p.aiutanteFatto, p.eventi, p.trascorso = nil, false, nil, 0

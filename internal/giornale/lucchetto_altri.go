@@ -14,6 +14,16 @@ func bloccaFile(string) (*os.File, error) { return nil, errSoloLinux }
 
 func bloccaFileEsistente(string) (*os.File, error) { return nil, errSoloLinux }
 
+func creaServe(string) error { return errSoloLinux }
+
+// bloccaServe fuori da Linux: l'aiutante non c'è, quindi serve parte senza lucchetto (un *LucchettoServe senza file).
+func bloccaServe(_ string, esclusivo bool) (*os.File, error) {
+	if esclusivo {
+		return nil, errSoloLinux
+	}
+	return nil, nil
+}
+
 // lucchettoTenuto fuori da Linux dice di no: un'operazione senza esito resta «interrotta», che ferma.
 func lucchettoTenuto(string) bool { return false }
 

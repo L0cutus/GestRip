@@ -1036,11 +1036,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    altri controllano prima che il database ci sia, e mentre l'aiutante lo sposta danno il messaggio sbagliato. Non toccano dati.
    **La parte di `-db` è chiusa con la slice 284 (D-286):** il percorso diventa assoluto e ripulito una volta sola, alla lettura degli argomenti. Prima `serve` lanciato a mano poteva aprire
    un database guardando il giornale di un'altra cartella («gestrip.db/.» con il database che manca; un relativo con «..» da una cartella raggiunta con un collegamento).
-87. **Un `gestrip serve` lanciato a mano fuori dal servizio può tenere o aprire il database durante un aggiornamento (revisione della 283, 30/12/2026). Da chiudere prima del negozio, slice alta
-   sua.** L'aiutante ferma `gestrip.service`, non un processo a mano. Due casi: ha già passato i controlli, resta sospeso prima di `db.Apri` e si sveglia dopo il cambio di versione;
-   oppure è già acceso su altre porte e tiene il database aperto per tutto l'aggiornamento. C'era già prima della 283. Letto nel codice, non provato.
-   **Due strade da confrontare nel perimetro:** un lucchetto che `serve` tiene finché vive e che l'aiutante controlla prima di toccare `current` e i dati; oppure `serve` sui dati della
-   macchina parte solo dentro `gestrip.service`.
+87. **CHIUSA con la slice 285 (D-287).** Un `gestrip serve` lanciato a mano teneva o apriva il database durante un aggiornamento: riprodotto, con l'aggiornamento «riuscito» e il vecchio
+   `serve` ancora sul database, e con le sue scritture perse dopo un ritorno. Adesso `serve` tiene un lucchetto finché vive e l'aiutante lo controlla prima di toccare `current` e i dati.
+   Resta fuori il primo aggiornamento che parte da una versione di prima della 285.
+88. **Torna-indietro interrotto da un blackout, e la versione di prima non risponde: serve il tecnico (letto nel codice con la slice 285, 30/12/2026). Da decidere dopo la 84 se va prima del
+   negozio.** Senza blackout l'aiutante rientra da solo nella versione di adesso; la ripresa (`finisciIlRitorno`) no, e scrive «fallito». Sono due guasti insieme. Non riprodotto.
 
 ## Note per lo standalone
 

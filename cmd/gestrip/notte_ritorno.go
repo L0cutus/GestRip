@@ -205,7 +205,7 @@ func (a *ambienteAggiorna) notteRitorno(ctx context.Context, out io.Writer, file
 	b := a.ambienteDelRitornoNotte(file, p, &iniziato)
 	err = b.tornaIndietro(ctx, tornaindietro.Parola, true, out)
 	if iniziato || err == nil {
-		return err
+		return a.rimettiSeAltroServe(out, file, p, err)
 	}
 	if d := (*decadenza)(nil); errors.As(err, &d) {
 		return a.decadi(out, file, letti, p, d.motivo())

@@ -245,7 +245,7 @@ func riprendiAllAvvio(ctx context.Context, percorso string, avvisi io.Writer, pr
 	if !ritorno && !prova && (r.Da != programma || (suo && !fallitoPulito && !cambio)) {
 		return false
 	}
-	chiesto, err := chiediRipresa(l, r.Id)
+	chiesto, err := chiediRipresa(l, dati, r.Id)
 	switch {
 	case err != nil:
 		dillo("non riesco a chiedere il controllo all'aiutante: %v", err)
@@ -294,7 +294,7 @@ func ritornoDaFinire(r *giornale.Registrazione, esito, programma string) bool {
 
 // chiediRipresa scrive la richiesta «riprendi», al più una volta per accensione del PC e mai sopra una che c'è già (la
 // scrive con un collegamento, che non sovrascrive).
-func chiediRipresa(l *luoghiRipresa, id string) (bool, error) {
+func chiediRipresa(l *luoghiRipresa, dati, id string) (bool, error) {
 	acc, err := l.accensione()
 	if err != nil {
 		return false, err
@@ -304,6 +304,10 @@ func chiediRipresa(l *luoghiRipresa, id string) (bool, error) {
 	}
 	if _, err := os.Lstat(filepath.Join(l.richieste, scambio.NomeRichiesta)); !errors.Is(err, fs.ErrNotExist) {
 		return false, err // c'è già: la legge l'aiutante
+	}
+	// Dopo un aggiornamento da una versione che non conosceva il lucchetto il file può non esserci ancora (slice 285).
+	if err := giornale.PreparaLucchettoServe(dati); err != nil {
+		return false, err
 	}
 	scritta, err := scriviRichiesta(l.richieste, scambio.Richiesta{Tipo: scambio.TipoRiprendi, Id: id})
 	if errors.Is(err, fs.ErrExist) {

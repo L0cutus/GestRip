@@ -346,7 +346,10 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	if err := a.segnaTentativo(id); err != nil {
 		return "", rifiuto(err)
 	}
-	if err := g.ferma(fermo); err != nil {
+	if err := g.fermaPerIDati(fermo); err != nil {
+		if g.fermato { // è il lucchetto di serve (slice 285): il servizio si riaccende, e mostra la pagina di blocco
+			return "", rifiuto(errors.Join(err, a.riaccendi(fermo, "")))
+		}
 		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
 	}
 	if err := a.annunciaIlCambio(id, u); err != nil {

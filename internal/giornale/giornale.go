@@ -431,6 +431,49 @@ func AggiornamentoInCorso(dati string) bool {
 	return fileTenuto(filepath.Join(dati, NomeLucchettoAggiornamento))
 }
 
+// NomeLucchettoServe è il file del lucchetto di chi ha il database aperto, nella cartella dei dati (slice 285, D-287). Non si cancella mai.
+const NomeLucchettoServe = ".lucchetto-serve"
+
+// LucchettoServe è il lucchetto che gestrip serve tiene finché vive, condiviso: un serve lanciato a mano e dimenticato non impedisce al
+// servizio di partire. L'aiutante lo prende esclusivo, a servizio fermo, prima di toccare current e i dati: se è tenuto c'è un altro
+// serve, che systemd non conosce e non ferma (voce 87).
+type LucchettoServe struct{ f *os.File }
+
+// TieniServe prende il lucchetto condiviso di dati, e crea il file se manca. ErrOccupato: lo ha l'aiutante.
+func TieniServe(dati string) (*LucchettoServe, error) {
+	f, err := bloccaServe(filepath.Join(dati, NomeLucchettoServe), false)
+	if err != nil {
+		return nil, err
+	}
+	return &LucchettoServe{f: f}, nil
+}
+
+// PreparaLucchettoServe crea il file se manca e non tiene niente. Lo chiama chi sta per chiedere qualcosa all'aiutante, che è root e nella
+// cartella dell'utente del servizio non lascia file suoi.
+func PreparaLucchettoServe(dati string) error {
+	return creaServe(filepath.Join(dati, NomeLucchettoServe))
+}
+
+// EscludiServe prende il lucchetto esclusivo di dati senza mai creare il file. ErrOccupato: un serve è vivo. File che manca: l'errore
+// avvolge os.ErrNotExist, e non si sa se c'è un serve.
+func EscludiServe(dati string) (*LucchettoServe, error) {
+	f, err := bloccaServe(filepath.Join(dati, NomeLucchettoServe), true)
+	if err != nil {
+		return nil, err
+	}
+	return &LucchettoServe{f: f}, nil
+}
+
+// Rilascia lascia il lucchetto. Una seconda volta, o su nil, non fa niente.
+func (l *LucchettoServe) Rilascia() error {
+	if l == nil || l.f == nil {
+		return nil
+	}
+	f := l.f
+	l.f = nil
+	return f.Close()
+}
+
 // Operazione è un'operazione scritta nel giornale da Inizia.
 type Operazione struct {
 	l        *Lucchetto

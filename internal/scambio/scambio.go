@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
@@ -305,6 +306,8 @@ type ambiente struct {
 	accensione     func() (string, error)
 	// siSpegne dice se il PC si sta spegnendo o riavviando (slice 281); se non si sa, falso.
 	siSpegne func() bool
+	// serveEscluso è il lucchetto di serve, tenuto da fermaPerIDati fino al prossimo avvio (slice 285).
+	serveEscluso *giornale.LucchettoServe
 	// dopoIMedia si chiama dopo i collegamenti dei media, prima del database (nil nel programma).
 	dopoIMedia func()
 }

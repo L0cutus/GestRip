@@ -79,8 +79,9 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	if err := a.ancoraAtteso(g.ric.Id); err != nil { // slice 269, come in finestraDelServizio
 		return g.fallito(err, "torna-indietro non fatto, servizio non toccato")
 	}
-	if err := g.ferma(fermo); err != nil {
-		return g.fallitoPrima(fermo, err, "fermata del servizio non riuscita: niente toccato, riavviata la versione "+g.da)
+	if err := g.fermaPerIDati(fermo); err != nil {
+		motivo, causa := motivoFermata(err, "fermata del servizio non riuscita: niente toccato, riavviata la versione "+g.da)
+		return g.fallitoPrima(fermo, causa, motivo)
 	}
 	cartella, cfd, err := a.mettiDaParteIMedia(g, media)
 	saltati := ""

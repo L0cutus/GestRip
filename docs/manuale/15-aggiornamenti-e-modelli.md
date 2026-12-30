@@ -554,8 +554,12 @@ Sui dati del negozio parte solo la versione in uso. Una versione diversa lanciat
 aprire i dati: «questa è la versione …, ma quella in uso è la …: GestRip non parte, per non aprire i dati con la versione sbagliata. Si
 avvia con «sudo systemctl start gestrip»».
 
-**Mai un secondo `gestrip serve` lanciato a mano sui dati del negozio**, soprattutto durante un aggiornamento: l'aggiornamento ferma il
-servizio, non un programma avviato da un terminale, che continuerebbe a lavorare sui dati mentre si spostano.
+**Mai un secondo `gestrip serve` lanciato a mano sui dati del negozio**: aggiornamenti e ritorni fermano il servizio, non un programma
+avviato da un terminale. Se quando cominciano ne trovano uno acceso non fanno niente: «un altro GestRip, avviato a mano su questo computer, sta usando i
+dati: non ho cambiato niente. Spegni e riaccendi il computer, poi riprova». Di notte la prenotazione resta e si riprova la notte dopo.
+Se invece qualcuno lo avvia a operazione già cominciata, il ritorno alla versione di prima può non riuscire: GestRip mostra la pagina
+«GestRip è fermo» e serve chi ti aiuta. Al contrario, mentre un aggiornamento sposta i dati GestRip non parte: «è in corso un aggiornamento o un ritorno: GestRip non parte
+adesso. Riprova quando è finito».
 
 ## Per chi ti aiuta con GestRip: i modelli dell'AI
 

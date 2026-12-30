@@ -15,7 +15,6 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
-	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/giornale"
 )
 
@@ -274,16 +273,6 @@ func (a *ambiente) giàAlLavoro(ctx context.Context, v string) (bool, error) {
 	return st.Attivo == "active" && st.PID > 0, nil
 }
 
-// prendiConCalma riprova un lucchetto occupato: può essere serve che lo prova per un istante.
-func prendiConCalma[L any](ctx context.Context, prendi func(string) (L, error), dati string) (L, error) {
-	l, err := prendi(dati)
-	for i := 0; i < 3 && errors.Is(err, giornale.ErrOccupato); i++ {
-		clock.Aspetta(ctx, 200*time.Millisecond)
-		l, err = prendi(dati)
-	}
-	return l, err
-}
-
 // finisciIlRitorno finisce il ritorno interrotto id, già riconosciuto da quadroRimesso (g). Ordine: segno del tentativo,
 // fermata, quadro, i due lucchetti, quadro, database e current durevoli, «ritorno-in-corso», avvio e controllo, «ritornato»,
 // lucchetti lasciati e riavvio, perché il giornale lo chiude serve quando parte. Fino al cambio di current ogni dubbio è un
@@ -307,7 +296,10 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 	if err := a.segnaTentativo(id); err != nil {
 		return "", rifiuto(err)
 	}
-	if err := g.ferma(fermo); err != nil {
+	if err := g.fermaPerIDati(fermo); err != nil {
+		if g.fermato { // è il lucchetto di serve (slice 285): il servizio si riaccende, e mostra la pagina di blocco
+			return "", rifiuto(errors.Join(err, a.riaccendi(fermo, "")))
+		}
 		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
 	}
 	g, lascia, err := a.quadroSottoILucchetti(ctx, id, u, a.quadroRimesso)
@@ -366,7 +358,7 @@ func (a *ambiente) riavviaPerChiudere(ctx context.Context, lascia func() error) 
 			"serve al prossimo avvio: %w", err)
 	}
 	// L'avvio si prova anche se la fermata dà errore: il servizio può essersi fermato lo stesso.
-	if err := errors.Join(a.servizio.Ferma(ctx), a.servizio.Avvia(ctx)); err != nil {
+	if err := errors.Join(a.servizio.Ferma(ctx), a.avviaServizio(ctx)); err != nil {
 		return fmt.Errorf("operazione finita, ma il riavvio che fa chiudere il giornale non è riuscito: %w", err)
 	}
 	return nil
@@ -449,7 +441,7 @@ func (a *ambiente) riaccendi(ctx context.Context, fallito string) error {
 	if err != nil {
 		return fmt.Errorf("servizio lasciato fermo, la versione corrente non è sicura: %w", err)
 	}
-	if err := a.servizio.Avvia(ctx); err != nil {
+	if err := a.avviaServizio(ctx); err != nil {
 		return fmt.Errorf("servizio fermato e non riavviato: %w", err)
 	}
 	return nil

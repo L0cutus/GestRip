@@ -1982,12 +1982,19 @@ Via del coordinatore del 17/11, tutto approvato:
   Se la fermata riesce e il comando di sicuro non aspetta più, «fallito» lascerebbe il negozio fermo: resta «ritorno-in-corso», il servizio si riaccende e chiede la ripresa (276). La cartella della macchina si riconosce anche
   da un collegamento (`èLaCartellaDellaMacchina`); per `giornale risolvi` conta solo lei, per il resto anche il nome `gestrip.db`.
   **Che cosa copre:** gli avvii con `systemctl`, che l'aiutante ferma con l'unità, e quelli a mano che arrivano ai controlli dopo il cambio. **Non copre** un `serve` a mano, fuori dall'unità, che i controlli
-  li ha già passati (voce 87).
+  li ha già passati (chiuso con la D-287).
 - **D-286 (slice 284, 30/12/2026, parte della voce 86).** `-db` passa da `percorsoDelDatabase` appena letti gli argomenti, in tutti i comandi che ce l'hanno: assoluto e ripulito, così giornale,
   lucchetti e segreti sono nella cartella del file che si apre. Un relativo parte dalla cartella corrente vera (`unix.Getwd`), non da `PWD`. Vuoto o una cartella: uscita 2 con il motivo, anche per
   `gestrip giornale`, che prima con «cartella/» funzionava e con «cartella» rispondeva «niente in sospeso» guardando la cartella sopra. Un comando nuovo con `-db` deve passare di lì
   (`comandiConDb` nelle prove). La cartella di `restore` e i percorsi di `import` usano la stessa base (`percorsoAssoluto`): dallo stesso posto scelgono la stessa
   cartella di `serve`. `esporta-dettati` toglie dagli errori il percorso del database, che adesso è sempre intero (`senzaPercorso`).
+- **D-287 (slice 285, 30/12/2026, voce 87).** `.lucchetto-serve` nella cartella dei dati. `serve` lo prende **condiviso** subito prima di `db.Apri` e lo tiene finché vive; con il lucchetto in
+  mano rifà i controlli su giornale e versione, perché può essere rimasto sospeso per tutto un aggiornamento. Condiviso, così un `serve` a mano dimenticato non impedisce al servizio di partire.
+  L'aiutante lo prende **esclusivo** dopo la fermata (`fermaPerIDati`) e lo lascia prima di ogni avvio (`avviaServizio`, l'unico modo di avviare). Occupato alla prima fermata: «fallito-prima» con
+  `aggiorna.MotivoAltroServe`, e `gestrip notte` rimette la prenotazione (`rimettiSeAltroServe`). Occupato più avanti (ritorno automatico, rientro): «fallito», niente spostato, pagina di blocco;
+  nelle riprese un rifiuto. **Nessuna eccezione alla D-280 per questo caso** (coordinatore, 30/12/2026): per arrivarci bisogna lanciare `serve` da un terminale in quei minuti.
+  L'aiutante non crea mai il file: lo creano `serve`, `aggiorna`, `torna-indietro` e la richiesta di ripresa. Se manca rifiuta, perché non sa se un altro `serve` c'è. La pagina di blocco non lo tiene.
+  Root non lo crea nella cartella di un altro utente: il servizio non potrebbe più aprirlo.
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
@@ -8306,7 +8313,8 @@ Scritture che cadono a metà e ora della conferma: D-261 (slice 265).
   - **appena il giornale è iniziato** la prenotazione **si toglie sempre**, prima del backup, anche se poi
     l'aggiornamento fallisce: l'esito sta nel giornale e in `stato.json` come per `aggiorna`. Se non si riesce a
     toglierla, il giornale si chiude subito «fallita con ritorno pulito» senza backup né richiesta (meglio rifarla la
-    notte dopo che rischiare un secondo aggiornamento non voluto).
+    notte dopo che rischiare un secondo aggiornamento non voluto). Una sola eccezione (D-287): torna, con il motivo, se
+    l'aiutante non ha toccato niente perché un altro `gestrip serve` teneva il database;
   - **Senza il lucchetto dei download** (slice 264, D-259) `gestrip notte` non scrive mai una prenotazione attiva: se è
     occupato o non si prende, il motivo sta solo nel giornale di systemd, la prenotazione resta com'è e la pagina non
     mostra quel tentativo. Un file sparito in una qualunque lettura è «nessuna prenotazione» e non si riscrive mai.

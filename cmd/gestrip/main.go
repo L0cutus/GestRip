@@ -735,6 +735,21 @@ func controllaPorteDelleFacce(interna, pubblica string, e apparecchio.Intervallo
 	return nil
 }
 
+// errAiutanteAlLavoro: l'aiutante sta cambiando versione o spostando i dati. systemd riprova dopo RestartSec.
+var errAiutanteAlLavoro = errors.New("è in corso un aggiornamento o un ritorno: GestRip non parte adesso. Riprova quando è finito")
+
+// tieniIlDatabase prende il lucchetto di serve nella cartella dati. Senza, serve non apre mai il database.
+func tieniIlDatabase(dati string) (*giornale.LucchettoServe, error) {
+	l, err := giornale.TieniServe(dati)
+	switch {
+	case errors.Is(err, giornale.ErrOccupato):
+		return nil, errAiutanteAlLavoro
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, fmt.Errorf("la cartella dei dati %s non c'è: %w", dati, err)
+	}
+	return l, err
+}
+
 // opzioniDiServe registra le opzioni di serve in fs.
 func opzioniDiServe(fs *flag.FlagSet) *opzioniServe {
 	o := &opzioniServe{}
@@ -878,6 +893,21 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if !segretoStandalone.Presente() {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: segreto dello standalone assente (%s): i link Phoenix degli artigiani "+
 			"saranno rifiutati\n", percorsoSegretoStandalone(o.DB))
+	}
+	// Il lucchetto di chi ha il database aperto, fino alla fine (slice 285, D-287). Fra i controlli di prima e qui può essere passato un
+	// aggiornamento intero (un processo sospeso, voce 87): con il lucchetto in mano, che l'aiutante vede, si rifanno sul giornale e sulla
+	// versione di adesso. Si prende solo qui perché un serve che si ferma prima non deve lasciare niente nella cartella dei dati.
+	ls, err := tieniIlDatabase(filepath.Dir(o.DB))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ls.Rilascia() }() // dopo la chiusura del database: i defer vanno al contrario
+	let = giornale.Leggi(filepath.Dir(o.DB))
+	if err := versioneFuoriPosto(let, programma, ripresa, io.Discard); err != nil { // gli avvisi sono già usciti sopra
+		return err
+	}
+	if err := controllaLettura(let, o.DB, io.Discard, programma, fileStato); err != nil {
+		return err
 	}
 	// db.Apri crea il database se manca: accanto ai resti di un import interrotto (la cartella
 	// media già attivata o la cartella di lavoro) ne nascerebbe uno vuoto vicino alle foto dei
