@@ -32,5 +32,7 @@ approvata da Stefano il 30/12/2026** (nel pannello del coordinatore). Sta in `fr
 - **Mutazioni:** 49, uccise 47. Vive: una equivalente, una (le unità attive chieste a systemd) che vede solo la prova in CI.
 - **Codex:** tre giri, tutti «non si unisce»: 15 rilievi, poi 6, poi 3 (uno medio, due bassi). Accolti, tranne due già così prima di questa slice, scritti nei limiti (durata della protezione, stato sparito: voci 97 e 96). Le correzioni del terzo giro
   Codex non le ha rilette.
-- **`scripts/check`** 0. **CI di prova** verde su `2e025d3` (52766736453), con `TestProceduraConSystemdVero/stato_rovinato` in 3,7 secondi. La corsa dopo il terzo giro di Codex e il banco: esiti nella ripresa e
-  nel messaggio al coordinatore, qui al giro dopo.
+- **`scripts/check`** 0. **CI di prova** verde su `2e025d3` (52766736453), con `TestProceduraConSystemdVero/stato_rovinato` in 3,7 secondi. Dopo il terzo giro di Codex: verde su `dd91267`
+  (52769692486) e su `127263b` (52772888420).
+- **Banco** su `127263b`: verde, 1728 s. HTTP 133 scenari, 1775 passi, 1851 attese, 0 inattese; browser 62 scenari, 124 viste, 109 attese, 0 inattese.
+- **Pubblicata** il 30/12/2026 con la 289b (C-153), main a `127263b`, CI di main verde (52798070491).

@@ -19,7 +19,8 @@ cartella `media` accanto invece non partiva, senza pagina, e il messaggio consig
 **Il file che sparisce mentre `serve` lavora** (provato). Il backup fallisce prima di scrivere e la rotazione non parte. Dopo una scrittura
 interrotta il driver butta la connessione e ne apre un'altra: senza `mode=rw` nasceva un file vuoto di 4096 byte.
 
-**Non cambia:** la prima installazione, `import` e `restore`. Le frasi nuove davanti al negozio sono provvisorie (`internal/web/blocco.go`).
+**Non cambia:** la prima installazione, `import` e `restore`. Le frasi nuove della pagina di blocco (`internal/web/blocco.go`) sono approvate da Stefano il
+30/12/2026 (C-153); i commenti nel codice e nella prova dicono ancora «provvisorie» e si correggono con la 291.
 
 **Fuori tema, una riga:** `internal/scambio/sistema_altri.go` (289a) non si compilava fuori da Linux, mancava l'import di `io`.
 
@@ -29,3 +30,5 @@ interrotta il driver butta la connessione e ne apre un'altra: senza `mode=rw` na
 fallisce, un blackout ne perde il nome, e poi sparisce il database in un negozio senza foto.
 
 **Voce 97:** chiusa con una riga in `deploy/README.md`.
+
+**Prove:** mutazioni 29 su 29 uccise; `scripts/check` 0 su `99815ff`; CI di prova verde (52794819187, su `6963689`: lo stesso codice più la ripresa). **Banco:** non ancora fatto, uno solo con la 291.

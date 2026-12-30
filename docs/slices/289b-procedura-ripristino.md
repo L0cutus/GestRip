@@ -28,4 +28,5 @@ Niente di visibile per chi usa il programma.
 - **CI di prova:** 52746303302 su `4dd3374` rossa (la prova cercava il messaggio di `cmp` senza virgolette), 52751006045 su `689ad12` verde. Il passo nuovo dura circa 13 secondi. 52755239674
   verde su `d33711e`, il commit finale, dopo le correzioni del secondo giro di revisione.
 - **Mutazioni:** sei modifiche al README, tutte viste da `TestProceduraDelREADME` (prima stesura).
-- **`scripts/check`:** 0, con l'esito del banco della 288. **Banco:** non serve, il programma non cambia.
+- **`scripts/check`:** 0, con l'esito del banco della 288. **Banco:** non serve, il programma non cambia (quello della 289a la comprende).
+- **Pubblicata** il 30/12/2026 con la 289a (C-153), main a `127263b`, CI di main verde (52798070491).
