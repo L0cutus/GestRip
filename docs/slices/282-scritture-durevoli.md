@@ -34,3 +34,5 @@ Il disco lento è lo stesso NVMe con 10 ms in più a ogni fsync (strace), non un
 - **Mutazioni:** NORMAL e OFF nel database, NORMAL nella copia per il ritorno, 1 nell'importazione: tutte prese; anche `_sync=1` e un valore messo insieme a pezzi in un file nuovo. Togliere il parametro dal database è equivalente, perché il predefinito è FULL.
 - **Temporanei delle prove in `/dev/shm`: lasciati fuori.** Ogni prova crea un database con 32 migrazioni, quindi la suite si allunga. Intera, su disco, dura 557 secondi (9970 prove passate, 27 saltate).
   Spostando i due pacchetti che ci guadagnano (`internal/web`, `internal/buste`) si risparmierebbero circa 100 secondi, stimati dai tempi dei pacchetti. Ma anche lì ci sono prove su permessi e file, che devono restare sul disco.
+- **`scripts/check`** 0 in 538 secondi. **CI di prova** (52633382477) e **di main** (52640943240) verdi.
+- **Banco** verde: 1930 secondi contro i 1931 di prima.
