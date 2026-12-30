@@ -276,10 +276,16 @@ func (a *ambiente) comeStaLoStato(ctx context.Context, r *ricostruzione, install
 	if aggiorna.StatoDiAltraVersione(b) {
 		// Un solo bit rovinato può dare lo stesso quadro: conta solo se una versione più nuova di questo programma c'è ancora, e funziona.
 		alta := installate
-		if alta != "" && alta != a.programma && aggiorna.PiùAlta(alta, a.programma) == alta &&
-			a.versione.Controlla(ctx, binarioDi(a.radice, alta), alta, "", u) == nil {
-			return nil, fmt.Errorf("lo stato sembra buono, ma scritto da una versione più nuova di questa (%s): va usato il comando di quella, "+
-				"per esempio %s %s. Non ho fatto niente", a.programma, binarioDi(a.radice, alta), ComandoRicostruisci)
+		if alta != "" && alta != a.programma && aggiorna.PiùAlta(alta, a.programma) == alta {
+			err := a.versione.Controlla(ctx, binarioDi(a.radice, alta), alta, "", u)
+			switch {
+			case err == nil:
+				return nil, fmt.Errorf("lo stato sembra buono, ma scritto da una versione più nuova di questa (%s): va usato il comando di quella, "+
+					"per esempio %s %s. Non ho fatto niente", a.programma, binarioDi(a.radice, alta), ComandoRicostruisci)
+			case errors.Is(err, ErrTempoVersione) || ctx.Err() != nil: // lenta non vuol dire guasta: lo stato può essere suo
+				return nil, fmt.Errorf("lo stato può essere di una versione più nuova, la %s, che non ha risposto in tempo (%w): si riprova fra poco. "+
+					"Se succede ancora si chiama chi segue lo sviluppo. Non ho fatto niente", alta, err)
+			}
 		}
 	}
 	return b, nil

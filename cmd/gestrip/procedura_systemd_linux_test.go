@@ -1078,6 +1078,12 @@ func (p *provaProcedura) statoRovinato(t *testing.T) {
 	}
 	p.riesce(t, "", sposta[1])
 
+	// Un programma che può lanciare solo root non è quello che dovrà partire.
+	const programma = scambio.Radice + "/current/bin/gestrip"
+	comandoDaRoot(t, "chmod", "0700", programma)
+	rifiuta("non porta a una versione che funziona")
+	comandoDaRoot(t, "chmod", "0755", programma)
+
 	prima := p.impronte(t, scambio.CartellaStato)
 	testo := p.riesce(t, "", guarda)[0].uscita
 	contieneTutto(t, "punto 3", testo, "Versione in uso: 1.4.0", id, "risolta a mano", "-conferma "+scambio.ParolaRicostruisci)
@@ -1135,8 +1141,10 @@ func (p *provaProcedura) richiestaVecchia(t *testing.T, richiesta, postoRichiest
 		return p.esegui(t, "", "test ! -e "+postoRichiesta)[0].codice == 0 && mostra(t, scambio.NomeAiutante, "InvocationID") != giri &&
 			mostra(t, scambio.NomeAiutante, "ActiveState") == "failed"
 	})
-	contieneTutto(t, "perché l'aiutante rifiuta", comandoDaRoot(t, "journalctl", "--no-pager", "_SYSTEMD_INVOCATION_ID="+mostra(t, scambio.NomeAiutante, "InvocationID")),
-		dice)
+	giro := mostra(t, scambio.NomeAiutante, "InvocationID")
+	aspettaChe(t, "nel journal di quel giro non c'è «"+dice+"»", 10*time.Second, func() bool { // la riga può arrivare dopo la fine
+		return strings.Contains(comandoDaRoot(t, "journalctl", "--no-pager", "_SYSTEMD_INVOCATION_ID="+giro), dice)
+	})
 }
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.

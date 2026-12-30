@@ -1062,6 +1062,14 @@ dove cadono meglio (coordinatore, 07/11/2026).
    (`deploy/README.md`).
 95. **Orologio del PC tornato indietro: nello storico dei backup una riga può comparire nel posto sbagliato (revisione della 288, 30/12/2026). Bassa, solo letto.** Riguarda solo il tentativo
    fermato dal database rovinato e tenuto in memoria perché la sua riga non si è scritta: si mette in ordine per ora, le altre per numero.
+96. **Con `stato.json` dell'aiutante sparito gli aggiornamenti non si fermano (revisione della 289a, 30/12/2026). Solo letto, era così da prima.** `aggiorna.LeggiStato` dà «mai
+   aggiornato» senza errore, e comando e aiutante vanno avanti: si perde un eventuale «dati-in-movimento» e il massimo mai installato, salvo quello che c'è in `releases/`. Se è solo
+   rovinato invece si rifiutano. Tracce per accorgersene: il registro dell'aiutante (`ultima-richiesta.json`, di root: la più affidabile), un `stato.json.rovinato-*` accanto, un
+   aggiornamento o un torna-indietro nel giornale o nel suo storico (li scrive l'utente del servizio, e in una cartella ripristinata possono mancare). Su una macchina appena posata non c'è
+   nessuna delle tre. Sono le stesse che guarda `gestrip ricostruisci-stato`. Per ora `deploy/README.md` dice di ricostruirlo prima di aggiornare.
+97. **I dati messi da parte e ricordati da un «fallito» perdono la protezione al tentativo di aggiornamento dopo (revisione della 289a, 30/12/2026). Solo letto, era così da prima.** La
+   pulizia tiene fuori dai 90 giorni solo i `dati_nuovi` dell'ultimo scambio: un tentativo nuovo, anche fallito subito, scrive il suo esito senza. Da lì valgono i 90 giorni dalla data nel
+   nome, con almeno 14 giorni di avviso al titolare. `gestrip ricostruisci-stato` lo dice prima della conferma.
 
 ## Note per lo standalone
 

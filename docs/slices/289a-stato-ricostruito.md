@@ -30,6 +30,6 @@ provvisoria:** la approva Stefano. Sta in `fraseStatoRicostruito` (`cmd/gestrip/
 - **Mirate:** `TestRicostruisci…` (`internal/scambio`), fra cui lo spegnimento a ogni rinomina e sincronizzazione, i lucchetti, e 24 casi di richiesta vecchia rimessa lì (la sonda del perimetro).
 - **Con systemd vero, in CI:** ramo «stato rovinato» di `TestProceduraConSystemdVero`, con i comandi letti dal README e, alla fine, una richiesta vecchia presa e rifiutata dall'aiutante vero.
 - **Mutazioni:** 48, uccise 46. Vive: una equivalente, una (le unità attive chieste a systemd) che vede solo la prova in CI.
-- **Codex:** due giri, tutti e due «non si unisce»: 15 rilievi, poi 6. Accolti, tranne due già così prima di questa slice, scritti nei limiti (durata della protezione, stato sparito). Le correzioni del secondo giro
+- **Codex:** tre giri, tutti «non si unisce»: 15 rilievi, poi 6, poi 3 (uno medio, due bassi). Accolti, tranne due già così prima di questa slice, scritti nei limiti (durata della protezione, stato sparito: voci 97 e 96). Le correzioni del terzo giro
   Codex non le ha rilette.
 - **`scripts/check`, CI di prova e banco:** esiti nella ripresa e nel messaggio al coordinatore; i numeri entrano qui al giro dopo.

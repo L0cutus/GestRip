@@ -307,6 +307,11 @@ func TestRicostruisciRifiuti(t *testing.T) {
 			scriviFile(t, p.a.fileStato, strings.Replace(buono, `"formato":1`, `"formato":2`, 1))
 			p.programmaFinto(t, "1.4.0", "1.4.0")
 		}, OpzioniRicostruisci{}, []string{"più nuova", "1.4.0", ComandoRicostruisci}},
+		{"di una versione più nuova che non risponde in tempo", func(t *testing.T, p *prova) {
+			scriviFile(t, p.a.fileStato, strings.Replace(buono, `"formato":1`, `"formato":2`, 1))
+			p.programmaFinto(t, "1.4.0", "1.4.0")
+			p.a.versione = lentaSolo{p.a.versione, "1.4.0"}
+		}, OpzioniRicostruisci{}, []string{"si riprova", "1.4.0"}},
 		{"mai servito", func(t *testing.T, p *prova) {
 			if err := os.Remove(p.a.fileStato); err != nil {
 				t.Fatal(err)
@@ -690,13 +695,34 @@ func TestRicostruisciLucchettoCheManca(t *testing.T) {
 	}
 }
 
+// lentaSolo fa scadere il tempo alla sola versione v.
+type lentaSolo struct {
+	ControlloVersione
+	v string
+}
+
+func (l lentaSolo) Controlla(ctx context.Context, binario, attesa, capacita string, u Utente) error {
+	if attesa == l.v {
+		return rifiutoVersione{"tempo scaduto", ErrTempoVersione}
+	}
+	return l.ControlloVersione.Controlla(ctx, binario, attesa, capacita, u)
+}
+
 // Una versione più nuova che non c'è per intero non può leggere lo stato al posto nostro: si ricostruisce.
 func TestRicostruisciVersioneNuovaAMetà(t *testing.T) {
-	p := daRicostruire(t)
-	scriviFile(t, p.a.fileStato, `{"formato":2,"massimo":"1.4.0","ultimo_scambio":{"esito":"","id":"","da":"","a":"","quando":"","messaggio":""}}`)
-	scriviFile(t, binarioDi(p.a.radice, "1.4.0"), "")
-	if _, err := p.ricostruisci(OpzioniRicostruisci{Conferma: true}); err != nil {
-		t.Fatal(err)
+	for nome, prepara := range map[string]func(t *testing.T, p *prova){
+		"vuota":         func(t *testing.T, p *prova) { scriviFile(t, binarioDi(p.a.radice, "1.4.0"), "") },
+		"dice un'altra": func(t *testing.T, p *prova) { p.programmaFinto(t, "1.4.0", "1.3.0") },
+		"una cartella":  func(t *testing.T, p *prova) { scriviFile(t, filepath.Join(binarioDi(p.a.radice, "1.4.0"), "x"), "x") },
+	} {
+		t.Run(nome, func(t *testing.T) {
+			p := daRicostruire(t)
+			scriviFile(t, p.a.fileStato, `{"formato":2,"massimo":"1.4.0","ultimo_scambio":{"esito":"","id":"","da":"","a":"","quando":"","messaggio":""}}`)
+			prepara(t, p)
+			if _, err := p.ricostruisci(OpzioniRicostruisci{Conferma: true}); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
