@@ -498,11 +498,17 @@ func TestRipresaConSystemdVero(t *testing.T) {
 
 // Il passo della CI c'è, accende la prova e pretende la riga del suo PASS.
 func TestPassoDellaRipresaInCI(t *testing.T) {
+	controllaPassoInCI(t, "ripresa dopo un blackout con systemd vero", accensioneProvaRipresa, "TestRipresaConSystemdVero", "ripresa.txt")
+}
+
+// controllaPassoInCI: ci.yml ha il passo nome, che accende la prova con la sua variabile e ne scrive l'uscita in file.
+func controllaPassoInCI(t *testing.T, nome, accensione, prova, file string) {
+	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", "ci.yml"))
 	must(t, err)
-	_, passo, ok := strings.Cut(string(b), "\n      - name: ripresa dopo un blackout con systemd vero\n")
+	_, passo, ok := strings.Cut(string(b), "\n      - name: "+nome+"\n")
 	if !ok {
-		t.Fatal("ci.yml: manca il passo della ripresa")
+		t.Fatalf("ci.yml: manca il passo «%s»", nome)
 	}
 	passo, _, _ = strings.Cut(passo, "\n      - ")
 	var righe []string
@@ -511,9 +517,9 @@ func TestPassoDellaRipresaInCI(t *testing.T) {
 			righe = append(righe, r)
 		}
 	}
-	voluto := []string{"if: ${{ !cancelled() }}", "env:", accensioneProvaRipresa + `: "1"`, "run: |", "set -o pipefail",
-		`go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestRipresaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ripresa.txt"`,
-		`grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"`}
+	voluto := []string{"if: ${{ !cancelled() }}", "env:", accensione + `: "1"`, "run: |", "set -o pipefail",
+		`go test -tags nodynamic -v -count=1 -timeout 10m -run '^` + prova + `$' ./cmd/gestrip | tee "$RUNNER_TEMP/` + file + `"`,
+		`grep -q '^--- PASS: ` + prova + ` ' "$RUNNER_TEMP/` + file + `"`}
 	if strings.Join(righe, "\n") != strings.Join(voluto, "\n") {
 		t.Errorf("passo della CI:\n%s\nvoluto:\n%s", strings.Join(righe, "\n"), strings.Join(voluto, "\n"))
 	}

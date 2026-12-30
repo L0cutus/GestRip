@@ -471,11 +471,16 @@ La procedura intera, da root, sul PC del negozio:
    rmdir /var/lib/gestrip-ripristino
    ```
 
-   **Se il PC si spegne qui in mezzo** non si ricomincia dal punto 1: si rifanno solo i controlli del punto 1 (`is-active` e
+   **Se il PC si spegne qui in mezzo, o durante il punto 3,** non si ricomincia dal punto 1: si rifanno solo i controlli del punto 1 (`is-active` e
    `is-enabled`) e si guarda che cosa c'è, con `ls -ld /var/lib/gestrip /var/lib/gestrip-prima /var/lib/gestrip-ripristino/dati`:
-   - c'è `gestrip` e non c'è `gestrip-prima`: lo scambio non è cominciato, si riparte dalla prima riga;
+   - c'è `gestrip`, e non ci sono né `gestrip-prima` né `gestrip-ripristino/dati`: il ripristino non è finito, e **lo scambio non si comincia**.
+     Se c'è `/var/lib/gestrip-ripristino` si mette da parte
+     (`test ! -e /var/lib/gestrip-ripristino-a-meta && mv -T /var/lib/gestrip-ripristino /var/lib/gestrip-ripristino-a-meta`), poi si rifà il
+     punto 3. Quella cartella può avere dentro dati dei clienti: si cancella quando i dati ripristinati sono stati controllati;
+   - c'è `gestrip`, non c'è `gestrip-prima` e c'è `gestrip-ripristino/dati`: lo scambio non è cominciato, si riparte dalla prima riga;
    - c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati`: si riparte dalla **seconda** riga;
-   - ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga;
+   - ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga; se l'ultima (`rmdir`) dice
+     «No such file or directory» (in italiano «File o directory non esistente»), la cartella era già stata tolta: va bene;
    - qualunque altro caso: ci si ferma e si chiama chi segue lo sviluppo.
 
 5. **La risoluzione, sulla cartella di prima.** Solo adesso, così la cartella risolta non è più quella che il servizio aprirebbe.
@@ -527,8 +532,8 @@ La procedura intera, da root, sul PC del negozio:
    **Se esce «FERMATI», o il PC si spegne qui in mezzo**, si confronta ogni file che c'è già in `/var/lib/gestrip` con quello di
    prima, per esempio `cmp /var/lib/gestrip-prima/giornale.json /var/lib/gestrip/giornale.json`:
    - uguale: è già copiato, si rilancia il comando solo con il nome che manca;
-   - `cmp` dice che quello nuovo finisce prima («EOF on /var/lib/gestrip/…»): è una copia a metà. Si sposta, senza cancellarlo
-     (`runuser -u gestrip -- mv -n /var/lib/gestrip/giornale.json /var/lib/gestrip/giornale.json.a-meta`), e si rilancia il comando;
+   - `cmp` dice che quello nuovo finisce prima («EOF on /var/lib/gestrip/…», in italiano «EOF su …»): è una copia a metà.
+     Si sposta, senza cancellarlo (`runuser -u gestrip -- mv -n /var/lib/gestrip/giornale.json /var/lib/gestrip/giornale.json.a-meta`), e si rilancia il comando;
    - diverso in un altro modo: è un giornale di qualcun altro, ci si ferma e si chiama chi segue lo sviluppo.
 
 7. **La conferma**, come nel capitolo 11 del manuale («La conferma: questa è ora la macchina vera»): i dati ripristinati sono una

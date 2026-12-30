@@ -95,6 +95,17 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestRipresaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ripresa.txt"
           grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"
+      - name: procedura di ripristino del README con systemd vero
+        # Slice 289b (D-291): posa.sh e i comandi di deploy/README.md, «Dati in movimento e ripristino da un backup», letti dal README e
+        # dati da root. Come i passi sopra: si pretende la riga del PASS, un salto è rosso. Dopo la ripresa e prima della demo: ognuna
+        # pulisce tutto quello che posa.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_PROCEDURA: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestProceduraConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/procedura.txt"
+          grep -q '^--- PASS: TestProceduraConSystemdVero ' "$RUNNER_TEMP/procedura.txt"
       - name: demo pubblica con systemd vero
         # Slice 270 (D-267): posa-demo.sh, le unità di deploy/demo/ e l'area in memoria, con l'uscita verso la rete negata. Come i
         # passi sopra: si pretende la riga del PASS, un salto è rosso. Dopo la ripresa: quella pulisce tutto quello che posa.
