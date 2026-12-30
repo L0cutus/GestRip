@@ -750,6 +750,16 @@ Le proposte di Stefano sull'interfaccia, decise per la v1 o da tenere per dopo.
   con il campo prezzo a fuoco e la tastiera aperta.
 - **WhatsApp automatico (Cloud API) resta v2, dopo il passaggio in negozio.** Il 23/12/2026 si è deciso di anticipare il
   solo modulo `internal/whatsapp`, spento e scollegato, su un ramo a parte (D-238).
+  **Direzione: WhatsApp dentro ogni busta** (Stefano, 30/12/2026, C-155, D-295). Tutto per dopo il passaggio in negozio; per ora non cambia nessun codice.
+  - **Numero:** la Cloud API si collega al numero fisso del negozio. Il cellulare del titolare resta fuori.
+  - **Una conversazione per busta:** i messaggi del cliente si leggono nella sua busta e si risponde da GestRip. La busta si trova dal numero di chi scrive; se
+    ne ha più di una aperta, gli si chiede quale. Le domande che non riguardano una busta stanno in un elenco a parte.
+  - **Che cosa resta:** la pagina del cliente, dove si conferma ancora il preventivo, e la messaggistica di oggi come riserva, per chi non ha WhatsApp, per i
+    guasti di Meta e per gli altri orefici che non hanno il collegamento.
+  - **Limiti di Meta:** passate 24 ore dall'ultimo messaggio del cliente si possono mandare solo testi approvati da Meta. Dal 1/10/2026 anche le risposte libere
+    sono a pagamento, con 1.000 gratis al mese per numero (pagina dei prezzi di Meta, letta il 30/12/2026): da ricontrollare prima di costruire.
+  - **Ordine:** GestRip Go in negozio; il fisso collegato; i messaggi nelle buste; per ultimo un assistente per le domande generiche.
+  - **Un sì a parte per ognuno:** codice, unione del ramo `whatsapp-cloud-api`, numero, webhook, testi da mandare a Meta, informativa, invii veri.
 - **Dopo la v1:** un lotto d'avviso aperto ieri con delle buste e mai inviato sparisce dalla lista «Lotti aperti oggi» e
   resta raggiungibile solo dal suo indirizzo (ORE-04): nella v1 resta così, come lo standalone (Stefano, 15/11/2026,
   slice 088). Un'idea: elencare anche i lotti non vuoti dei giorni prima, o avvisare quando ce n'è uno.
