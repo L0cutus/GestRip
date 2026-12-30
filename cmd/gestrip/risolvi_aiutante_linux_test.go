@@ -5,12 +5,15 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/apparecchio"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
@@ -122,7 +125,7 @@ func TestCartellaDellaMacchina(t *testing.T) {
 }
 
 // Con «gestrip.db/.» la cartella di -db sarebbe un'altra, senza giornale né lucchetti, ma db.Apri aprirebbe il file vero: chi scrive si
-// deve fermare prima.
+// deve fermare prima. Vale con il database al suo posto: se manca, serve passa (voce 86, ancora aperta).
 func TestDatabaseConUnPuntoInFondo(t *testing.T) {
 	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
 	must(t, os.Remove(p.db))
@@ -166,9 +169,17 @@ func TestDatabaseConUnPuntoInFondo(t *testing.T) {
 				t.Errorf("%s con %q: %v", nome, fine, err)
 			}
 		}
-		// serve non passa dagli stessi controlli: il giornale di quella cartella non si legge, e lo ferma quello.
+		// serve non passa dagli stessi controlli: il giornale di quella cartella non si legge, e lo ferma quello. Resta la pagina di blocco.
 		if err := controllaGiornaleCon(percorso, io.Discard, "1.5.0", p.stato); err == nil || giornale.Leggi(filepath.Dir(percorso)).Stato != giornale.Illeggibile {
 			t.Errorf("serve con %q: %v, giornale %v", fine, err, giornale.Leggi(filepath.Dir(percorso)).Stato)
+		}
+		partita := false
+		ctx, ferma := context.WithTimeout(t.Context(), 2*time.Second)
+		err := serve(ctx, opzioniServe{DB: percorso, Interna: "127.0.0.1:0", Pubblica: "127.0.0.1:0", SenzaVolumeCifrato: true, SenzaLavoriAutomatici: true,
+			avvisi: io.Discard, versione: "1.5.0", fileStatoScambio: p.stato, effimere: &apparecchio.Intervallo{}}, func(net.Addr, net.Addr) { partita = true; ferma() })
+		ferma()
+		if partita {
+			t.Errorf("serve con %q è partito con il giornale fermo: %v", fine, err)
 		}
 	}
 	if dopo, err := os.ReadFile(p.db); err != nil || !bytes.Equal(prima, dopo) {
