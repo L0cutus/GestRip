@@ -438,10 +438,11 @@ La procedura intera, da root, sul PC del negozio:
 
    Si va avanti solo se le cinque righe di `is-active` dicono «inactive» o «failed», le tre di `is-enabled` dicono «disabled» e
    `pgrep` non mostra nessun `gestrip` (per esempio un `gestrip aggiorna` lanciato a mano in un'altra finestra: si aspetta che finisca).
+   Se il PC si spegne qui o al punto 2, si ricomincia da questo punto.
 
 2. **Il programma che ripristina è quello di `current`**, lo stesso che poi leggerà i dati. Prima si guarda qual è: dopo
-   un'operazione ferma a metà può essere la versione nuova o quella di prima. Un backup di una versione più nuova si rifiuta, uno
-   più vecchio si migra. Se non è la versione voluta, o non risponde, ci si ferma e si chiama chi segue lo sviluppo.
+   un'operazione ferma a metà può essere la versione nuova o quella di prima. Un backup con il database di una versione più
+   nuova, che questa non conosce, si rifiuta; uno più vecchio si migra. Se non è la versione voluta, o non risponde, ci si ferma e si chiama chi segue lo sviluppo.
 
    ```
    readlink /opt/gestrip/current
@@ -451,6 +452,11 @@ La procedura intera, da root, sul PC del negozio:
 3. **Il ripristino in una cartella nuova.** `restore` rifiuta root e scrive accanto alla cartella nuova prima di darle il nome,
    quindi serve una cartella di appoggio di `gestrip`, sullo stesso disco di `/var/lib/gestrip` (i due `stat` devono dare lo stesso
    numero). L'archivio deve essere leggibile da `gestrip`. La chiave la chiede il comando.
+
+   **Prima di cominciare, e solo la prima volta** (non quando si riprende dopo uno spegnimento), si guarda che non ci sia niente di un
+   ripristino di prima, che più sotto si scambierebbe per quello di adesso: `ls -ld /var/lib/gestrip-prima /var/lib/gestrip-ripristino`
+   deve dire per tutte e due che non esistono. Se una c'è, non si cancella: si guarda di quando è e le si dà un altro nome con la data, per
+   esempio `gestrip-prima-20261230`.
 
    ```
    install -d -o gestrip -g gestrip -m 0700 /var/lib/gestrip-ripristino
@@ -472,16 +478,17 @@ La procedura intera, da root, sul PC del negozio:
    ```
 
    **Se il PC si spegne qui in mezzo, o durante il punto 3,** non si ricomincia dal punto 1: si rifanno solo i controlli del punto 1 (`is-active` e
-   `is-enabled`) e si guarda che cosa c'è, con `ls -ld /var/lib/gestrip /var/lib/gestrip-prima /var/lib/gestrip-ripristino/dati`:
-   - c'è `gestrip`, e non ci sono né `gestrip-prima` né `gestrip-ripristino/dati`: il ripristino non è finito, e **lo scambio non si comincia**.
+   `is-enabled`) e si guarda che cosa c'è, con `ls -ld /var/lib/gestrip /var/lib/gestrip-prima /var/lib/gestrip-ripristino/dati /var/lib/gestrip-ripristino/dati/gestrip.db`.
+   I dati ripristinati ci sono solo se c'è anche `gestrip-ripristino/dati/gestrip.db`: `dati` senza quel file è un ripristino non finito.
+   - c'è `gestrip`, e non ci sono né `gestrip-prima` né `gestrip-ripristino/dati/gestrip.db`: il ripristino non è finito, e **lo scambio non si comincia**.
      Se c'è `/var/lib/gestrip-ripristino` si mette da parte
      (`test ! -e /var/lib/gestrip-ripristino-a-meta && mv -T /var/lib/gestrip-ripristino /var/lib/gestrip-ripristino-a-meta`), poi si rifà il
-     punto 3. Quella cartella può avere dentro dati dei clienti: si cancella quando i dati ripristinati sono stati controllati;
-   - c'è `gestrip`, non c'è `gestrip-prima` e c'è `gestrip-ripristino/dati`: lo scambio non è cominciato, si riparte dalla prima riga;
-   - c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati`: si riparte dalla **seconda** riga;
+     punto 3; se `gestrip-ripristino-a-meta` c'è già, si usa un altro nome. Quella cartella può avere dentro dati dei clienti: si cancella quando i dati ripristinati sono stati controllati;
+   - c'è `gestrip`, non c'è `gestrip-prima` e c'è `gestrip-ripristino/dati/gestrip.db`: lo scambio non è cominciato, si riparte dalla prima riga;
+   - c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati/gestrip.db`: si riparte dalla **seconda** riga;
    - ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga; se l'ultima (`rmdir`) dice
      «No such file or directory» (in italiano «File o directory non esistente»), la cartella era già stata tolta: va bene;
-   - qualunque altro caso: ci si ferma e si chiama chi segue lo sviluppo.
+   - qualunque altro caso, per esempio `gestrip-prima` senza `gestrip` e senza `gestrip-ripristino/dati/gestrip.db`: ci si ferma e si chiama chi segue lo sviluppo.
 
 5. **La risoluzione, sulla cartella di prima.** Solo adesso, così la cartella risolta non è più quella che il servizio aprirebbe.
    `risolvi` rifiuta root e vuole il `-db` della cartella di prima. Stampa il nome dello storico
@@ -510,6 +517,9 @@ La procedura intera, da root, sul PC del negozio:
    **In più**, se `giornale.json` ha a sua volta una riga `"storico": "…"` (anche l'altra operazione è stata risolta a mano), si copia
    pure lo storico che nomina, se non è già fra quelli trovati: `grep '"storico"' /var/lib/gestrip-prima/giornale.json`. Se uno dei due `grep` non trova niente, o trova più file, ci si ferma e si chiama chi segue lo sviluppo.
 
+   **Se il PC si è spento durante `risolvi`** si rilancia. Allora il primo `grep` può trovare due storici: sono due copie dello stesso giornale.
+   Si confrontano con `cmp`: se sono uguali si usa quello nominato da `giornale.json`, se sono diversi ci si ferma come sopra.
+
 6. **La copia dei file del punto 5**, fatta come utente `gestrip`: solo file ordinari, mai sopra uno che c'è già, e al primo errore si
    ferma. Alla fine del comando vanno i nomi trovati al punto 5, gli storici
    prima e `giornale.json` per ultimo. Si va avanti solo se alla fine esce «COPIATI».
@@ -531,9 +541,11 @@ La procedura intera, da root, sul PC del negozio:
 
    **Se esce «FERMATI», o il PC si spegne qui in mezzo**, si confronta ogni file che c'è già in `/var/lib/gestrip` con quello di
    prima, per esempio `cmp /var/lib/gestrip-prima/giornale.json /var/lib/gestrip/giornale.json`:
-   - uguale: è già copiato, si rilancia il comando solo con il nome che manca;
-   - `cmp` dice che quello nuovo finisce prima («EOF on /var/lib/gestrip/…», in italiano «EOF su …»): è una copia a metà.
-     Si sposta, senza cancellarlo (`runuser -u gestrip -- mv -n /var/lib/gestrip/giornale.json /var/lib/gestrip/giornale.json.a-meta`), e si rilancia il comando;
+   - uguale: è già copiato, si rilancia il comando solo con i nomi che mancano. Se sono tutti uguali e non ne manca nessuno, la copia è finita: si dà
+     `sync -f /var/lib/gestrip` e si va avanti;
+   - `cmp` dice che quello nuovo finisce prima («EOF on», in italiano «EOF su», con il nome di quello in `/var/lib/gestrip`): è una copia a metà.
+     Si sposta, senza cancellarlo (`runuser -u gestrip -- mv -n /var/lib/gestrip/giornale.json /var/lib/gestrip/giornale.json.a-meta`; se quel nome c'è già,
+     un altro), e si rilancia il comando;
    - diverso in un altro modo: è un giornale di qualcun altro, ci si ferma e si chiama chi segue lo sviluppo.
 
 7. **La conferma**, come nel capitolo 11 del manuale («La conferma: questa è ora la macchina vera»): i dati ripristinati sono una
@@ -543,6 +555,8 @@ La procedura intera, da root, sul PC del negozio:
    ```
    runuser -u gestrip -- /opt/gestrip/current/bin/gestrip conferma-ripristino -db /var/lib/gestrip/gestrip.db
    ```
+
+   Se il PC si spegne qui, si rilancia. «questa non è una copia ripristinata da confermare» vuol dire che la conferma era già riuscita: si va avanti.
 
 8. **Il controllo prima di riaccendere.** Il database c'è e non è vuoto, i file copiati al punto 6 ci sono, e il giornale dice
    «risolta a mano» (o l'esito dell'operazione dopo, se ce n'è stata un'altra). Se `giornale.json` nomina uno storico, quel file è
@@ -561,6 +575,8 @@ La procedura intera, da root, sul PC del negozio:
    systemctl is-active gestrip.service
    curl -sS http://127.0.0.1:27101/healthz     # dopo qualche secondo: «ok»; se dice «unavailable» GestRip è fermo e il motivo è in journalctl -u gestrip
    ```
+
+   Se il PC si spegne al punto 8 o qui, si rifà il punto 8 e poi questo.
 
 Se la copia del punto 6 è stata saltata, il rifiuto dell'aggiornamento lo dice («Se è stato ripristinato un backup in una cartella
 nuova, vanno copiati qui…»): si fa allora, a servizio fermo. **Limite accettato:** se lo storico è rotto o perso anche nella cartella

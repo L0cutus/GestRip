@@ -156,18 +156,24 @@ const (
 	cercaStorico     = `grep '"storico"'`
 	confrontaCopia   = "cmp /"
 	spostaCopiaRotta = "runuser -u gestrip -- mv -n "
+	guardaPrima      = "ls -ld /"
+	copiaFinita      = "sync -f "
 )
+
+// quadroNonPrevisto è la riga per i quadri in cui il README dice di fermarsi.
+const quadroNonPrevisto = -1
 
 // ripartenze sono i quadri del punto 4 dopo uno spegnimento, con le parole del README, e la riga da cui si riparte; 0: si rifà il punto 3.
 var ripartenze = []struct {
-	frase                string
-	gestrip, prima, dati bool
-	riga                 int
+	frase                               string
+	gestrip, prima, dati, databaseNuovo bool
+	riga                                int
 }{
-	{"c'è `gestrip`, e non ci sono né `gestrip-prima` né `gestrip-ripristino/dati`: il ripristino non è finito", true, false, false, 0},
-	{"c'è `gestrip`, non c'è `gestrip-prima` e c'è `gestrip-ripristino/dati`: lo scambio non è cominciato, si riparte dalla prima riga", true, false, true, 1},
-	{"c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati`: si riparte dalla **seconda** riga", false, true, true, 2},
-	{"ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga", true, true, false, 3},
+	{"c'è `gestrip`, e non ci sono né `gestrip-prima` né `gestrip-ripristino/dati/gestrip.db`: il ripristino non è finito", true, false, false, false, 0},
+	{"`dati` senza quel file è un ripristino non finito", true, false, true, false, 0},
+	{"c'è `gestrip`, non c'è `gestrip-prima` e c'è `gestrip-ripristino/dati/gestrip.db`: lo scambio non è cominciato, si riparte dalla prima riga", true, false, true, true, 1},
+	{"c'è `gestrip-prima`, non c'è `gestrip` e c'è `gestrip-ripristino/dati/gestrip.db`: si riparte dalla **seconda** riga", false, true, true, true, 2},
+	{"ci sono `gestrip-prima` e `gestrip`, e non c'è `gestrip-ripristino/dati`: si riparte dalla **terza** riga", true, true, false, false, 3},
 }
 
 // Chi cambia la procedura lo scopre qui, senza root: punti, comandi, segnaposto e frasi su cui si appoggia la prova vera.
@@ -212,7 +218,7 @@ func TestProceduraDelREADME(t *testing.T) {
 			}
 		}
 	}
-	for punto, inizi := range map[int][]string{4: {guardaCartelle, mettiDaParte}, 5: {cercaStorico}, 6: {confrontaCopia, spostaCopiaRotta}} {
+	for punto, inizi := range map[int][]string{3: {guardaPrima}, 4: {guardaCartelle, mettiDaParte}, 5: {cercaStorico}, 6: {confrontaCopia, spostaCopiaRotta, copiaFinita}} {
 		for _, inizio := range inizi {
 			if err := bashValido(punti[punto].nelTesto(t, inizio)); err != nil {
 				t.Errorf("punto %d: %v", punto, err)
@@ -281,6 +287,9 @@ func (p *provaProcedura) esegui(t *testing.T, dentro string, comandi ...string) 
 		must(t, err)
 		r = append(r, rispostaRoot{strings.TrimSpace(uscita), n})
 		resto = dopo
+	}
+	if err != nil { // l'ultima riga è la nostra printf
+		t.Fatalf("bash di root: %v\n%s", err, tutto.String())
 	}
 	return r
 }
@@ -445,6 +454,8 @@ func righeTutte(uscita string, quante int, ammesse ...string) bool {
 // fermaTutto è il punto 1.
 func (p *provaProcedura) fermaTutto(t *testing.T) {
 	t.Helper()
+	guardaProcessi := comandi(t, p.punti[1].blocchi[1])[3]
+	contieneTutto(t, "punto 1, con GestRip acceso", p.riesce(t, "", guardaProcessi)[0].uscita, "gestrip serve")
 	c := comandi(t, p.punti[1].blocchi[0])
 	p.riesce(t, "", c[0])
 	aspettaChe(t, "aiutante e notte non finiscono", time.Minute, func() bool {
@@ -452,7 +463,7 @@ func (p *provaProcedura) fermaTutto(t *testing.T) {
 	})
 	c = comandi(t, p.punti[1].blocchi[1])
 	r := p.esegui(t, "", c...)
-	if r[0].codice != 0 || !righeTutte(r[1].uscita, 5, "inactive", "failed") || !righeTutte(r[2].uscita, 3, "disabled") || r[3].uscita != "" {
+	if r[0].codice != 0 || !righeTutte(r[1].uscita, 5, "inactive", "failed") || !righeTutte(r[2].uscita, 3, "disabled") || r[3].codice != 1 || r[3].uscita != "" {
 		t.Fatalf("punto 1: non è tutto fermo: %+v", r)
 	}
 	if b, err := exec.Command("curl", "-sS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").CombinedOutput(); err == nil {
@@ -468,6 +479,9 @@ func (p *provaProcedura) siSaltano(t *testing.T) bool {
 	if r[0].codice != 0 || r[0].uscita == "" || r[1].uscita == "" {
 		t.Fatalf("i comandi che decidono non rispondono: %+v", r)
 	}
+	if r[1].codice != 0 && !strings.Contains(r[1].uscita, "No such file") {
+		t.Fatalf("lo stato non si legge, il README dice di fermarsi: %+v", r[1])
+	}
 	giornaleLibero := strings.Contains(r[0].uscita, "non blocca l'avvio di GestRip") ||
 		strings.Contains(r[0].uscita, "nessuna operazione (il giornale non c'è)")
 	statoLibero := r[1].codice != 0 && strings.Contains(r[1].uscita, "No such file") ||
@@ -482,10 +496,29 @@ func (p *provaProcedura) spentoNelRipristino(t *testing.T) {
 	if n := p.rigaDaCuiRipartire(t); n != 0 {
 		t.Fatalf("spento nel punto 3: si riparte dalla riga %d, voluto il punto 3", n)
 	}
+	// restore crea dati vuota e poi ci rinomina sopra la cartella piena: spento fra le due, dati c'è ma senza database.
+	comandoDaRoot(t, "install", "-d", "-o", utenteDelServizio, "-g", utenteDelServizio, "-m", "0700", cartellaRipristino+"/dati")
+	if n := p.rigaDaCuiRipartire(t); n != 0 {
+		t.Fatalf("spento con dati vuota: si riparte dalla riga %d, voluto il punto 3", n)
+	}
+	// Lo stesso con la cartella di prima già spostata: il README dice di fermarsi.
+	comandoDaRoot(t, "mv", "-T", scambio.CartellaDati, cartellaPrima)
+	if n := p.rigaDaCuiRipartire(t); n != quadroNonPrevisto {
+		t.Fatalf("dati vuota e scambio cominciato: si riparte dalla riga %d, voluto fermarsi", n)
+	}
+	comandoDaRoot(t, "mv", "-T", cartellaPrima, scambio.CartellaDati)
 	p.riesce(t, "", p.punti[4].nelTesto(t, mettiDaParte))
 	comandoDaRoot(t, "test", "-d", cartellaAMetà+"/resto")
 	if n := p.rigaDaCuiRipartire(t); n != 0 {
 		t.Fatalf("messa da parte la cartella: si riparte dalla riga %d, voluto il punto 3", n)
+	}
+}
+
+// nienteDiPrima è il controllo del punto 3 prima di cominciare.
+func (p *provaProcedura) nienteDiPrima(t *testing.T) {
+	t.Helper()
+	if r := p.esegui(t, "", p.punti[3].nelTesto(t, guardaPrima))[0]; r.codice == 0 || strings.Count(r.uscita, "No such file or directory") != 2 {
+		t.Fatalf("punto 3: c'è qualcosa di un ripristino di prima: %+v", r)
 	}
 }
 
@@ -510,17 +543,18 @@ func (p *provaProcedura) rigaDaCuiRipartire(t *testing.T) int {
 	r := p.esegui(t, "", p.punti[4].nelTesto(t, guardaCartelle))
 	c := map[string]bool{}
 	for _, riga := range strings.Split(r[0].uscita, "\n") {
-		if campi := strings.Fields(riga); strings.HasPrefix(riga, "d") {
+		if campi := strings.Fields(riga); strings.HasPrefix(riga, "d") || strings.HasPrefix(riga, "-") {
 			c[campi[len(campi)-1]] = true
 		}
 	}
 	for _, q := range ripartenze {
-		if c[scambio.CartellaDati] == q.gestrip && c[cartellaPrima] == q.prima && c[cartellaRipristino+"/dati"] == q.dati {
+		if c[scambio.CartellaDati] == q.gestrip && c[cartellaPrima] == q.prima && c[cartellaRipristino+"/dati"] == q.dati &&
+			c[cartellaRipristino+"/dati/"+scambio.NomeDatabase] == q.databaseNuovo {
 			return q.riga
 		}
 	}
-	t.Fatalf("punto 4: quadro non previsto dal README:\n%s", r[0].uscita)
-	return 0
+	t.Logf("punto 4: quadro non previsto dal README:\n%s", r[0].uscita)
+	return quadroNonPrevisto
 }
 
 // scambia è il punto 4, una riga alla volta. Con interrotto, dopo ogni riga si fa finta che il PC si sia spento: si guardano le
@@ -568,6 +602,9 @@ func (p *provaProcedura) scambia(t *testing.T, interrotto bool) {
 // risolvi è il punto 5. Dà il nome dello storico, trovato con i comandi del README.
 func (p *provaProcedura) risolvi(t *testing.T, id string) string {
 	t.Helper()
+	// Il PC si è spento durante un primo risolvi: lo storico c'è già, la risoluzione no.
+	const doppione = "giornale-storico-20261229-210000.json"
+	comandoDaRoot(t, "ln", cartellaPrima+"/"+giornale.NomeGiornale, cartellaPrima+"/"+doppione)
 	r := p.riesce(t, "", comandi(t, p.punti[5].blocchi[0])...)
 	contieneTutto(t, "punto 5, stato", r[0].uscita, "Stato: interrotta")
 	m := regexp.MustCompile(`conservato così com'era in ` + cartellaPrima + `/(giornale-storico-\d{8}-\d{6}\.json)\.`).FindStringSubmatch(r[1].uscita)
@@ -577,9 +614,10 @@ func (p *provaProcedura) risolvi(t *testing.T, id string) string {
 	cerca := comandi(t, metti(t, metti(t, p.punti[5].blocchi[1], segnaId, `"`+id+`"`), segnaStorico, m[1]))
 	r = p.riesce(t, "", cerca...)
 	contieneTutto(t, "punto 5, stato.json", r[0].uscita, id, aggiorna.EsitoDatiInMovimento)
-	if r[2].uscita != m[1] || r[3].uscita != giornale.NomeGiornale {
-		t.Fatalf("punto 5: i grep danno %q e %q, voluti %q e %q", r[2].uscita, r[3].uscita, m[1], giornale.NomeGiornale)
+	if !slices.Equal(strings.Fields(r[2].uscita), []string{doppione, m[1]}) || r[3].uscita != giornale.NomeGiornale {
+		t.Fatalf("punto 5: i grep danno %q e %q, voluti %q con %q, e %q", r[2].uscita, r[3].uscita, doppione, m[1], giornale.NomeGiornale)
 	}
+	comandoDaRoot(t, "cmp", cartellaPrima+"/"+doppione, cartellaPrima+"/"+m[1])
 	contieneTutto(t, "punto 5, l'altro storico", p.riesce(t, "", p.punti[5].nelTesto(t, cercaStorico))[0].uscita, m[1])
 	return m[1]
 }
@@ -616,15 +654,24 @@ func (p *provaProcedura) copia(t *testing.T, storico string) {
 	must(t, os.WriteFile(metà, []byte(comandoDaRoot(t, "head", "-c", "40", cartellaPrima+"/"+giornale.NomeGiornale)), 0o600))
 	mettiFile(t, metà, nuovo)
 	fermati(soloGiornale)
-	if r := p.esegui(t, "", confronta)[0]; r.codice != 1 || !strings.Contains(r.uscita, "EOF on "+nuovo) {
+	if r := p.esegui(t, "", confronta)[0]; r.codice != 1 || !strings.Contains(r.uscita, "EOF on ") || !strings.Contains(r.uscita, nuovo) {
 		t.Fatalf("punto 6: cmp su una copia a metà: %+v", r)
 	}
 	p.riesce(t, "", p.punti[6].nelTesto(t, spostaCopiaRotta))
 	contieneTutto(t, "punto 6, rilanciato", p.riesce(t, "", soloGiornale)[0].uscita, "COPIATI")
+	uguali := func() {
+		t.Helper()
+		p.riesce(t, "", confronta, strings.ReplaceAll(confronta, giornale.NomeGiornale, storico))
+	}
+	uguali()
+	fermati(soloGiornale) // spento dopo l'ultima copia: rilanciare non serve, sono già tutti uguali
+	uguali()
+	p.riesce(t, "", p.punti[6].nelTesto(t, copiaFinita))
 	comandoDaRoot(t, "test", "-s", nuovo+".a-meta")
 	// Il giro senza intoppi.
 	comandoDaRoot(t, "rm", "--", nuovo, nuovo+".a-meta", scambio.CartellaDati+"/"+storico)
 	contieneTutto(t, "punto 6", p.riesce(t, "", intero)[0].uscita, "COPIATI")
+	uguali()
 }
 
 // riparte sono i punti 7, 8 e 9, e i controlli alla fine. storico è vuoto se i punti 5 e 6 sono stati saltati.
@@ -632,6 +679,12 @@ func (p *provaProcedura) riparte(t *testing.T, storico string) {
 	t.Helper()
 	r := p.riesce(t, backup.ParolaDiConferma+"\n", p.punti[7].blocchi[0])
 	contieneTutto(t, "punto 7", r[0].uscita, "RIPRISTINO CONFERMATO")
+	// Rilanciata dopo uno spegnimento: dice quello che c'è scritto nel README.
+	const giàFatta = "questa non è una copia ripristinata da confermare"
+	contieneTutto(t, "README, punto 7", p.punti[7].testo, giàFatta)
+	if x := p.esegui(t, backup.ParolaDiConferma+"\n", p.punti[7].blocchi[0])[0]; x.codice == 0 || !strings.Contains(x.uscita, giàFatta) {
+		t.Fatalf("punto 7 rifatto: %+v", x)
+	}
 
 	r = p.esegui(t, "", comandi(t, p.punti[8].blocchi[0])...)
 	if r[0].codice != 0 || r[0].uscita != "database c'è" || r[2].codice != 0 {
@@ -697,6 +750,9 @@ func TestProceduraConSystemdVero(t *testing.T) {
 		t.Skipf("prova vera con sudo e systemd, solo in CI; si accende con %s=1", accensioneProvaProcedura)
 	}
 	// Da qui in poi niente salti: quello che manca è un errore.
+	if os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Fatal("la prova crea e cancella in /opt, /etc e /var/lib: gira solo sulla macchina usa e getta di GitHub")
+	}
 	io, err := user.Current()
 	must(t, err)
 	if io.Uid == "0" {
@@ -709,6 +765,12 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	p := &provaProcedura{punti: leggiProcedura(t), segno: rand.Text()}
 	if len(p.punti) != 10 {
 		t.Fatalf("README: %d punti", len(p.punti)-1)
+	}
+	binario := filepath.Join(t.TempDir(), "gestrip")
+	build := exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
+		"-ldflags=-X github.com/L0cutus/gestrip/internal/versione.Versione=1.4.0", ".")
+	if b, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, b)
 	}
 	comandoDaRoot(t, "true")
 	const (
@@ -727,6 +789,9 @@ func TestProceduraConSystemdVero(t *testing.T) {
 			t.Fatalf("%s: LoadState %q: forse è un GestRip vero, la prova non tocca niente", u, s)
 		}
 	}
+	for _, l := range slices.Clone(luoghi) { // posa.sh prepara accanto e poi rinomina
+		luoghi = append(luoghi, l+".posa-tmp")
+	}
 	for _, l := range luoghi {
 		if _, err := os.Lstat(l); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("%s c'è già (o non si guarda: %v): la prova non tocca niente", l, err)
@@ -744,21 +809,21 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	if libero := spazio.Bavail * uint64(spazio.Bsize); libero < backup.MargineSpazio+1<<30 {
 		t.Fatalf("in /var/lib ci sono %d byte liberi: backup e restore ne vogliono almeno 10 GiB", libero)
 	}
+	abilitato := func(u string) string {
+		b, _ := exec.Command("systemctl", "is-enabled", u).Output() // esce con un errore anche per «static»
+		return strings.TrimSpace(string(b))
+	}
+	sonnoPrima := map[string]string{}
 	var daRiaccendere []string // i target del sonno che maschera la posa
 	for _, s := range []string{"sleep.target", "suspend.target", "hibernate.target", "hybrid-sleep.target"} {
-		if mostra(t, s, "LoadState") != "masked" {
+		if abilitato(s) != "masked" { // la stessa domanda di posa.sh
 			daRiaccendere = append(daRiaccendere, s)
+			sonnoPrima[s] = abilitato(s)
 		}
 	}
 	_, errLogind := os.Lstat(cartellaLogind)
 
-	binario := filepath.Join(t.TempDir(), "gestrip")
-	build := exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
-		"-ldflags=-X github.com/L0cutus/gestrip/internal/versione.Versione=1.4.0", ".")
-	if b, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, b)
-	}
-	// Prima della pulizia non c'era niente di tutto questo: quello che c'è dopo è della prova.
+	// Fino a qui non c'era niente di tutto questo: quello che c'è dopo è della prova.
 	t.Cleanup(func() {
 		if t.Failed() {
 			s, _ := lanciaDaRoot("journalctl", "--no-pager", "-n", "120", "-u", "gestrip.service", "-u", "gestrip-scambio.service")
@@ -785,6 +850,11 @@ func TestProceduraConSystemdVero(t *testing.T) {
 			if s, err := lanciaDaRoot("systemctl", "show", "-p", "LoadState,ActiveState", u); err != nil ||
 				!strings.Contains(s, "LoadState=not-found") || !strings.Contains(s, "ActiveState=inactive") {
 				t.Errorf("pulizia: %s è %q %v", u, s, err)
+			}
+		}
+		for u, prima := range sonnoPrima {
+			if s := abilitato(u); s != prima {
+				t.Errorf("pulizia: %s era %q, adesso è %q", u, prima, s)
 			}
 		}
 		if !senza("passwd") || !senza("group") {
@@ -849,7 +919,11 @@ func (p *provaProcedura) databaseRovinato(t *testing.T, vivo string) {
 		t.Fatal("con un aggiornamento riuscito i punti 5 e 6 si saltano")
 	}
 	prima := p.impronte(t, scambio.CartellaDati)
+	p.nienteDiPrima(t)
 	p.ripristina(t)
+	if r := p.esegui(t, "", p.punti[3].nelTesto(t, guardaPrima))[0]; strings.Count(r.uscita, "No such file or directory") != 1 {
+		t.Fatalf("punto 3: una cartella rimasta non si vede: %+v", r)
+	}
 	p.scambia(t, false)
 	p.riparte(t, "")
 	dopo := p.impronte(t, cartellaPrima)
@@ -885,6 +959,7 @@ func (p *provaProcedura) datiSpostatiAMetà(t *testing.T, vivo string) {
 	if err := p.datiInMovimento(t, scambio.CartellaDati); err == nil {
 		t.Fatal("prima della procedura gli aggiornamenti devono essere rifiutati")
 	}
+	p.nienteDiPrima(t)
 	p.spentoNelRipristino(t)
 	contieneTutto(t, "punto 3, avviso", p.ripristina(t), "dati-in-movimento", "Il ripristino va avanti lo stesso")
 	p.scambia(t, true)
