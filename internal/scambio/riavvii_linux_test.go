@@ -100,11 +100,12 @@ func TestNuovaInCicloDiRiavvii(t *testing.T) {
 				t.Errorf("causa per il giornale: %v", err)
 			}
 			// Il ritorno di sempre: stesse chiamate, stessi esiti, database e current di prima.
-			if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroCompleto[:8:8]), "ferma", "esito", "ferma", "scambia",
+			if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroCompleto[:10:10]), "ferma", "esito", "ferma", "scambia",
 				"esito", "avvia", "stato", "salute", "binario", "esito")) {
 				t.Errorf("chiamate %v", got)
 			}
-			if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+			if !slices.Equal(*esiti, []string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento,
+				aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
 				t.Errorf("esiti %v", *esiti)
 			}
 			if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima || p.leggi(t, dopoAtteso) != contenutoNuovo ||

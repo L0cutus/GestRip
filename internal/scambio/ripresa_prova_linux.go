@@ -192,7 +192,7 @@ func (a *ambiente) ultimaScrittura(u Utente) (time.Time, error) {
 // quadroInProva riconosce, in sola lettura, un aggiornamento interrotto con la nuova corrente e niente ancora spostato. atteso è
 // come in quadroRimesso. Devono valere tutte insieme:
 //   - il giornale parla di quell'id, un aggiornamento fra due versioni diverse, all'ultimo passo;
-//   - per quell'id nello stato non c'è niente, oppure «dati-in-movimento» con un posto valido e nessuna scrittura nel database
+//   - per quell'id nello stato non c'è niente, oppure «cambio-in-corso» o «prova-in-corso» (slice 283), oppure «dati-in-movimento» con un posto valido e nessuna scrittura nel database
 //     dopo; di un'altra operazione nessun «dati-in-movimento» ancora aperto;
 //   - current è la versione nuova, installata; per finire un ritorno anche quella di prima lo è;
 //   - gestrip.db è al suo posto e la copia di prima è ancora in scambio-prima, con i controlli di sempre; per finire un ritorno è
@@ -211,19 +211,23 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		return nil, err
 	}
 	u0 := s.UltimoScambio
-	torna := presente && u0.Id == id
+	suo := presente && u0.Id == id
+	torna := suo && u0.Esito == aggiorna.EsitoDatiInMovimento
+	inAvanti := suo && (u0.Esito == aggiorna.EsitoCambioInCorso || u0.Esito == aggiorna.EsitoProvaInCorso)
+	if suo && ((!torna && !inAvanti) || u0.Da != r.Da || u0.A != r.A || u0.Riferimento != "") {
+		return nil, fmt.Errorf("l'esito scritto è «%s», o parla di altre versioni", u0.Esito)
+	}
 	if torna {
-		if u0.Esito != aggiorna.EsitoDatiInMovimento || u0.Da != r.Da || u0.A != r.A || u0.Riferimento != "" {
-			return nil, fmt.Errorf("l'esito scritto è «%s», o parla di altre versioni", u0.Esito)
-		}
 		if err := a.postoDelRitorno(id, u0.DatiNuovi); err != nil {
 			return nil, err
 		}
 		if err := a.installata(r.Da); err != nil {
 			return nil, err
 		}
-	} else if err := DatiInMovimento(a.cartellaDati, u0); err != nil {
-		return nil, err
+	} else if !suo {
+		if err := DatiInMovimento(a.cartellaDati, u0); err != nil {
+			return nil, err
+		}
 	}
 	c, err := aggiorna.Corrente(a.radice)
 	if err != nil {
@@ -289,8 +293,8 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 }
 
 // finisciLaProva finisce l'aggiornamento interrotto id, già riconosciuto da quadroInProva (g). Ordine: segno del tentativo,
-// fermata, quadro, i due lucchetti, quadro, current durevole; poi il ritorno, se era già deciso, oppure segno della prova, avvio e
-// controllo della nuova. Fino al segno della prova ogni dubbio è un rifiuto con niente toccato.
+// fermata, quadro, i due lucchetti, quadro, current durevole; poi il ritorno, se era già deciso, oppure segno della prova,
+// «prova-in-corso», avvio e controllo della nuova. Fino a «prova-in-corso» ogni dubbio è un rifiuto con niente toccato.
 //
 // Un segnale mentre si aspetta una versione lascia lo stato com'è, senza esito: il comando non c'è più, e alla prossima
 // accensione si riprende. Durante il ritorno le rinomine finiscono comunque.
@@ -342,7 +346,7 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	if err == nil {
 		err = ctx.Err() // prima di contare la ripresa: un segnale arrivato fin qui non deve consumarne una
 	}
-	giàDeciso := err == nil && g.statoPresente && g.stato.UltimoScambio.Id == id // «dati-in-movimento»: lo dice il quadro
+	giàDeciso := err == nil && g.statoPresente && g.stato.UltimoScambio.Id == id && g.stato.UltimoScambio.Esito == aggiorna.EsitoDatiInMovimento
 	esaurita := false
 	if err == nil && !giàDeciso {
 		if segno, vietato, err = a.provaDopo(g); err == nil {
@@ -354,6 +358,9 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	}
 	if err == nil {
 		err = ctx.Err() // un segnale mentre si scriveva il segno: niente è cominciato
+	}
+	if err == nil && !giàDeciso && !esaurita { // senza, la nuova non passerebbe il giornale (slice 283); current è già durevole
+		err = g.registra(aggiorna.EsitoProvaInCorso, "aggiornamento interrotto: la versione "+nuova+" si riavvia e si controlla adesso")
 	}
 	if err != nil {
 		return "", rifiuto(errors.Join(err, lascia(), a.riaccendi(fermo, "")))

@@ -66,12 +66,19 @@ const (
 	// durevole sulla versione giusta: finché c'è non si sa quale database è al suo posto e nessuna versione parte. Scambio.DatiNuovi
 	// c'è sempre: dove vanno i dati messi da parte. Una versione di prima della 274 legge lo stato come illeggibile e si ferma.
 	EsitoDatiInMovimento = "dati-in-movimento"
+	// EsitoCambioInCorso: esito di transizione dell'aggiornamento (slice 283, D-285). L'aiutante lo scrive, durevole, prima di cambiare
+	// current: nessuna versione parte finché il cambio non è sicuro sul disco. Il database non è ancora stato toccato.
+	EsitoCambioInCorso = "cambio-in-corso"
+	// EsitoProvaInCorso: esito di transizione dell'aggiornamento (slice 283, D-285). current è durevole sulla versione nuova, che
+	// l'aiutante avvia e controlla: parte solo lei. Poi «riuscito», o il ritorno. gestrip aggiorna non prende questi due come esiti e
+	// continua ad aspettare. Una versione di prima della 283 legge lo stato come illeggibile e si ferma.
+	EsitoProvaInCorso = "prova-in-corso"
 )
 
 // esitiConosciuti sono gli esiti che questo programma accetta nello stato (una variabile per i test: una versione più vecchia
 // ne conosce meno).
 var esitiConosciuti = []string{EsitoRiuscito, EsitoFallito, EsitoRitornoInCorso, EsitoRitornato, EsitoFallitoPrima,
-	EsitoRientroInCorso, EsitoRientrato, EsitoDatiInMovimento}
+	EsitoRientroInCorso, EsitoRientrato, EsitoDatiInMovimento, EsitoCambioInCorso, EsitoProvaInCorso}
 
 // esitiConDati sono gli esiti che possono avere dati_nuovi.
 var esitiConDati = []string{EsitoRitornoInCorso, EsitoRitornato, EsitoFallito, EsitoRientroInCorso, EsitoRientrato, EsitoDatiInMovimento}

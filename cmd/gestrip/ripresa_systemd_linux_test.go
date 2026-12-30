@@ -238,8 +238,11 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	esito := func(e string) {
 		t.Helper()
 		f := filepath.Join(t.TempDir(), "stato.json")
-		must(t, aggiorna.RegistraScambio(f, aggiorna.Scambio{Esito: e, Id: id, Da: "1.4.0", A: "1.5.0", Quando: time.Now().UTC().Truncate(time.Second),
-			Messaggio: "prova", DatiNuovi: percorso + ".dopo-" + id + "-20261229T210000Z"}))
+		sc := aggiorna.Scambio{Esito: e, Id: id, Da: "1.4.0", A: "1.5.0", Quando: time.Now().UTC().Truncate(time.Second), Messaggio: "prova"}
+		if e != aggiorna.EsitoCambioInCorso && e != aggiorna.EsitoProvaInCorso {
+			sc.DatiNuovi = percorso + ".dopo-" + id + "-20261229T210000Z"
+		}
+		must(t, aggiorna.RegistraScambio(f, sc))
 		comandoDaRoot(t, "install", "-m", "0644", f, scambio.FileStato)
 	}
 	l, err := giornale.Prendi(scambio.CartellaDati)
@@ -251,6 +254,21 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	la, err := giornale.PrendiAggiornamento(scambio.CartellaDati)
 	must(t, err)
 	defer func() { _ = la.Rilascia() }()
+	// 3a. Il cambio di versione (slice 283): con «cambio-in-corso» la nuova avviata da fuori si ferma da sola, anche se current è già
+	// lei; con «prova-in-corso» parte subito.
+	esito(aggiorna.EsitoCambioInCorso)
+	corrente("1.5.0")
+	giro = mostra(t, "gestrip.service", "InvocationID")
+	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	aspetta("la nuova avviata durante il cambio non si è fermata da sola", 20*time.Second, func() bool {
+		return mostra(t, "gestrip.service", "InvocationID") != giro && mostra(t, "gestrip.service", "SubState") == "auto-restart"
+	})
+	esito(aggiorna.EsitoProvaInCorso)
+	comandoDaRoot(t, "systemctl", "start", "--no-block", "gestrip.service")
+	aspetta("la nuova in prova non risponde", 20*time.Second, func() bool {
+		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
+		return err == nil && string(b) == "ok"
+	})
 	esito(aggiorna.EsitoDatiInMovimento)
 	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 	for _, v := range []string{"1.5.0", "1.5.0", "1.4.0"} { // current cambia prima dell'esito

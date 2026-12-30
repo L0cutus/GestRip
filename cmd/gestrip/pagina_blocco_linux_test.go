@@ -493,7 +493,7 @@ func TestPaginaDiBloccoQuandoNo(t *testing.T) {
 			must(t, err)
 			t.Cleanup(func() { _ = l.Rilascia() })
 		}},
-		{"versione fuori posto", "non quella corrente", func(t *testing.T, o *opzioniServe) {
+		{"versione fuori posto", "ma quella in uso è la 1.4.0", func(t *testing.T, o *opzioniServe) {
 			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
 			o.DB, o.fileStatoScambio, o.ripresa, o.versione = p.db, p.stato, p.l, "1.5.0"
 		}},

@@ -192,6 +192,11 @@ func TestRipresaServeChiede(t *testing.T) {
 		{"nuova, fallito", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoFallito, idRipresa, "")), false},
 		{"nuova, ritorno in corso", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoRitornoInCorso, idRipresa, "/x/y")), false},
 		{"programma che non è current", "1.4.0", "1.5.0", nil, false},
+		// Slice 283: con la partenza solo «cambio-in-corso» può voler dire «database mai toccato» (D-285).
+		{"cambio in corso", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoCambioInCorso, idRipresa, "")), true},
+		{"prova in corso con current sulla partenza", "1.4.0", "1.4.0", new(scambioDi(aggiorna.EsitoProvaInCorso, idRipresa, "")), false},
+		{"nuova, cambio in corso", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoCambioInCorso, idRipresa, "")), true},
+		{"nuova, prova in corso", "1.5.0", "1.5.0", new(scambioDi(aggiorna.EsitoProvaInCorso, idRipresa, "")), true},
 	} {
 		t.Run(c.nome, func(t *testing.T) {
 			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", c.current)
@@ -396,37 +401,92 @@ func TestRipresaEsitoIncoerente(t *testing.T) {
 }
 
 // Con tutti e due i lucchetti tenuti da altri, una versione lanciata a mano che non è current non passa dall'eccezione della
-// D-207; quella corrente sì, come nel giro normale.
+// D-207; quella corrente sì, come nel giro normale. A giornale chiuso vale lo stesso (voce 74, slice 283): la nuova partita da fuori può
+// svegliarsi dopo il ritorno, con il database di prima già al suo posto.
 func TestRipresaVersioneFuoriPosto(t *testing.T) {
+	const sbagliata = "questa è la versione 1.5.0, ma quella in uso è la 1.4.0: GestRip non parte, per non aprire i dati con la versione " +
+		"sbagliata. Si avvia con «sudo systemctl start gestrip»"
 	for _, c := range []struct {
 		current string
 		parte   bool
 	}{{"1.4.0", false}, {"1.5.0", true}} {
 		p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", c.current)
-		r := giornale.Leggi(p.dati).Reg
+		controlla := func(quando string) {
+			t.Helper()
+			var avvisi bytes.Buffer
+			err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l, &avvisi)
+			if (err == nil) != c.parte || (err != nil && err.Error() != sbagliata) || avvisi.Len() != 0 {
+				t.Errorf("%s, current %s: %v, avvisi %q", quando, c.current, err, avvisi.String())
+			}
+			if !c.parte { // anche serve intero, che chiama il controllo prima dell'eccezione e del database
+				prima := fotografia(t, p.dati)
+				err := avviaServe(t, opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.5.0",
+					fileStatoScambio: p.stato, ripresa: p.l})
+				if err == nil || err.Error() != sbagliata {
+					t.Errorf("%s, serve: %v", quando, err)
+				}
+				if dopo := fotografia(t, p.dati); dopo != prima {
+					t.Errorf("%s, dati cambiati:\n%s\n%s", quando, prima, dopo)
+				}
+			}
+			if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", nil, io.Discard); err != nil {
+				t.Errorf("%s, fuori dal database della macchina: %v", quando, err)
+			}
+		}
 		lg, err := giornale.Prendi(p.dati)
 		must(t, err)
-		op, err := giornale.Riprendi(lg, p.o, r)
+		op, err := giornale.Riprendi(lg, p.o, giornale.Leggi(p.dati).Reg)
 		must(t, err)
 		la, err := giornale.PrendiAggiornamento(p.dati)
 		must(t, err)
 		if ok, _ := eccezioneDellAggiornamento(giornale.Leggi(p.dati), "1.5.0", p.stato); !ok {
 			t.Fatal("la prova non arriva all'eccezione")
 		}
-		if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l); (err == nil) != c.parte {
-			t.Errorf("current %s: %v", c.current, err)
-		}
-		if !c.parte { // anche serve intero, che chiama il controllo prima dell'eccezione
-			err := avviaServe(t, opzioniServe{DB: p.db, SenzaVolumeCifrato: true, avvisi: io.Discard, versione: "1.5.0",
-				fileStatoScambio: p.stato, ripresa: p.l})
-			if err == nil || !strings.Contains(err.Error(), "non quella corrente") {
-				t.Errorf("serve: %v", err)
+		controlla("in corso")
+		must(t, errors.Join(op.Fine(giornale.EsitoFallitaConRitorno, "x"), la.Rilascia(), lg.Rilascia()))
+		controlla("finita")
+		must(t, os.Remove(filepath.Join(p.dati, giornale.NomeGiornale)))
+		controlla("senza giornale")
+	}
+}
+
+// current che non c'è o non si legge: con un'operazione senza esito non si parte mai; a giornale chiuso si parte solo se non c'è, e
+// con una riga negli avvisi (D-285). Un giornale che ferma da solo dice il suo motivo.
+func TestVersioneInUsoNonLeggibile(t *testing.T) {
+	for _, c := range []struct {
+		nome    string
+		current func(t *testing.T, file string)
+		chiuso  bool
+		parte   bool
+	}{
+		{"manca, giornale chiuso", func(*testing.T, string) {}, true, true},
+		{"manca, senza esito", func(*testing.T, string) {}, false, false},
+		{"non è un collegamento, giornale chiuso", func(t *testing.T, f string) { must(t, os.WriteFile(f, []byte("x"), 0o600)) }, true, false},
+		{"punta altrove, giornale chiuso", func(t *testing.T, f string) { must(t, os.Symlink("altrove", f)) }, true, false},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+			if c.chiuso {
+				must(t, os.Remove(filepath.Join(p.dati, giornale.NomeGiornale)))
 			}
-		}
-		must(t, errors.Join(op.Fine(giornale.EsitoRiuscita, ""), la.Rilascia(), lg.Rilascia()))
-		if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l); err != nil {
-			t.Errorf("operazione finita: %v", err)
-		}
+			file := filepath.Join(p.l.radice, "current")
+			must(t, os.Remove(file))
+			c.current(t, file)
+			var avvisi bytes.Buffer
+			err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.4.0", p.l, &avvisi)
+			if c.parte {
+				if err != nil || strings.Count(avvisi.String(), "\n") != 1 || !strings.Contains(avvisi.String(), "ATTENZIONE") {
+					t.Errorf("%v, avvisi %q", err, avvisi.String())
+				}
+			} else if err == nil || !strings.HasPrefix(err.Error(), "la versione in uso non si legge: GestRip non parte: ") || avvisi.Len() != 0 {
+				t.Errorf("%v, avvisi %q", err, avvisi.String())
+			}
+		})
+	}
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.4.0")
+	must(t, os.WriteFile(filepath.Join(p.dati, giornale.NomeGiornale), []byte("{"), 0o600))
+	if err := versioneFuoriPosto(giornale.Leggi(p.dati), "1.5.0", p.l, io.Discard); err != nil {
+		t.Errorf("giornale rovinato: %v", err)
 	}
 }
 

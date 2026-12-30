@@ -62,26 +62,32 @@ type chiusura struct {
 	testo   string
 }
 
-// versioneFuoriPosto ferma serve se un'operazione del giornale non ha ancora un esito e questo programma non è la versione
-// corrente. L'eccezione della D-207 si fida dei due lucchetti tenuti, ma nella ripresa quello dell'aggiornamento lo tiene
+// versioneFuoriPosto ferma serve se questo programma non è la versione corrente, anche a giornale chiuso o senza giornale (slice 283,
+// D-285). L'eccezione della D-207 si fida dei due lucchetti tenuti, ma nella ripresa quello dell'aggiornamento lo tiene
 // l'aiutante e quello del giornale può averlo un altro comando: senza questo controllo una versione lanciata a mano da
-// releases partirebbe sui dati di un'altra. Nel giro normale serve parte sempre da current.
-func versioneFuoriPosto(let giornale.Lettura, programma string, l *luoghiRipresa) error {
+// releases partirebbe sui dati di un'altra. Lo stesso una nuova partita da fuori che si sveglia dopo il ritorno, a giornale chiuso
+// (voce 74). Nel giro normale serve parte sempre da current. Se current manca del tutto (posa a mano) si parte, con una riga negli
+// avvisi, ma mai con un'operazione senza esito. Un altro giornale che ferma lo dice controllaLettura, subito dopo.
+func versioneFuoriPosto(let giornale.Lettura, programma string, l *luoghiRipresa, avvisi io.Writer) error {
 	if l == nil {
 		return nil
 	}
 	r := let.Reg
-	if r == nil || r.Esito != "" || r.Risolta != nil ||
-		(r.Operazione != operazioneAggiornamento && r.Operazione != operazioneTornaIndietro) {
+	senzaEsito := r != nil && r.Esito == "" && r.Risolta == nil && (r.Operazione == operazioneAggiornamento || r.Operazione == operazioneTornaIndietro)
+	if !senzaEsito && let.Stato.Fermo() {
 		return nil
 	}
 	c, err := aggiorna.Corrente(l.radice)
-	if err != nil {
-		return fmt.Errorf("c'è un'operazione senza esito e la versione corrente non si legge: GestRip non parte: %w", err)
-	}
-	if c.String() != programma {
-		return fmt.Errorf("c'è un'operazione senza esito e questa è la versione %s, non quella corrente (%s): GestRip non parte",
-			programma, c)
+	switch {
+	case errors.Is(err, aggiorna.ErrNessunaCorrente) && !senzaEsito:
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: in %s manca il collegamento %s: non so qual è la versione in uso, parto lo stesso (%s)\n",
+			l.radice, aggiorna.NomeCorrente, programma)
+		return nil
+	case err != nil:
+		return fmt.Errorf("la versione in uso non si legge: GestRip non parte: %w", err)
+	case c.String() != programma:
+		return fmt.Errorf("questa è la versione %s, ma quella in uso è la %s: GestRip non parte, per non aprire i dati con la versione "+
+			"sbagliata. Si avvia con «sudo systemctl start %s»", programma, c, strings.TrimSuffix(scambio.NomeServizio, ".service"))
 	}
 	return nil
 }
@@ -212,8 +218,12 @@ func riprendiAllAvvio(ctx context.Context, percorso string, avvisi io.Writer, pr
 	}
 	ritorno := suo && ritornoDaFinire(r, s.UltimoScambio.Esito, programma)
 	fallitoPulito := suo && s.UltimoScambio.Esito == aggiorna.EsitoFallito && s.UltimoScambio.DatiNuovi == ""
-	prova := !suo && provaDaFinire(r, programma)
-	if !ritorno && !prova && (r.Da != programma || (suo && !fallitoPulito)) {
+	// Slice 283: nessuno dei due dice dati spostati. Con «cambio-in-corso» la nuova non ha mai potuto partire, quindi se current è ancora
+	// la partenza il database non è stato toccato; con «prova-in-corso» e la partenza non si sa come ci si è arrivati: resta fermo.
+	cambio := suo && s.UltimoScambio.Esito == aggiorna.EsitoCambioInCorso && r.Operazione == operazioneAggiornamento
+	inProva := suo && s.UltimoScambio.Esito == aggiorna.EsitoProvaInCorso
+	prova := (!suo || cambio || inProva) && provaDaFinire(r, programma)
+	if !ritorno && !prova && (r.Da != programma || (suo && !fallitoPulito && !cambio)) {
 		return false
 	}
 	chiesto, err := chiediRipresa(l, r.Id)
@@ -239,7 +249,8 @@ func (l *luoghiRipresa) controllaDatabase(ctx context.Context, percorso string) 
 	return l.integro(ctx, percorso)
 }
 
-// provaDaFinire: current è già la versione nuova e l'aiutante non ha scritto niente di questo aggiornamento, che era all'ultimo passo.
+// provaDaFinire: current è già la versione nuova dell'aggiornamento all'ultimo passo. Che l'aiutante non abbia già
+// deciso (niente, «cambio-in-corso» o «prova-in-corso» nello stato) lo guarda chi chiama.
 func provaDaFinire(r *giornale.Registrazione, programma string) bool {
 	return r.Operazione == operazioneAggiornamento && r.A == programma && r.Passo > 0 && r.Passo == len(r.Passi) && r.Passi[r.Passo-1] == passoAvvio
 }

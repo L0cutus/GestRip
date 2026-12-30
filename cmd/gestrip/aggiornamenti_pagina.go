@@ -342,6 +342,8 @@ var esitiInParole = map[string]string{
 	aggiorna.EsitoRitornato:       "tornato da solo alla versione di prima, perché la nuova non rispondeva",
 	aggiorna.EsitoFallitoPrima:    "non fatto: fermato prima dello scambio, GestRip è rimasto com'era",
 	aggiorna.EsitoRientroInCorso:  "rientro alla versione attuale in corso",
+	aggiorna.EsitoCambioInCorso:   "cambio di versione in corso",
+	aggiorna.EsitoProvaInCorso:    "controllo della versione nuova in corso",
 	aggiorna.EsitoDatiInMovimento: "spostamento dei dati in corso",
 	aggiorna.EsitoRientrato:       "tornato alla versione attuale, perché quella di prima non rispondeva",
 }

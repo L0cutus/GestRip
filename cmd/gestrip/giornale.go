@@ -206,7 +206,8 @@ func controllaLettura(let giornale.Lettura, db string, avvisi io.Writer, program
 //     l'eccezione non vale (risposta B);
 //   - operazione «aggiornamento», passo corrente «avvio e controllo», un id valido nel giornale;
 //   - la versione nuova (arrivo = questo programma): il file di stato dell'aiutante per QUELL'id non dice niente o
-//     dice «riuscito» (risposta A; dalla 212 anche «ritornato» e «fallito-prima» la fermano: il database è quello di
+//     dice «riuscito», o dalla 283 «prova-in-corso», che l'aiutante scrive appena current è durevole («cambio-in-corso»,
+//     prima, ferma tutte e due; niente scritto lo lascia solo un aiutante di prima della 283) (risposta A; dalla 212 anche «ritornato» e «fallito-prima» la fermano: il database è quello di
 //     prima o non è mai stata avviata): file assente → vale; illeggibile (anche senza permessi) → non vale; un esito
 //     con un altro id → non conta;
 //   - la versione di prima (partenza = questo programma, slice 212, D-220 stretta, D-222): il file di stato per
@@ -247,6 +248,8 @@ func eccezioneDellAggiornamento(let giornale.Lettura, programma, fileStato strin
 	switch {
 	case !presente:
 		return true, "nessun esito dell'aiutante ancora scritto"
+	case suo && s.UltimoScambio.Esito == aggiorna.EsitoProvaInCorso:
+		return true, "l'aiutante ha cambiato versione e mi sta controllando («prova-in-corso»)"
 	case suo && s.UltimoScambio.Esito != aggiorna.EsitoRiuscito:
 		return false, ""
 	}

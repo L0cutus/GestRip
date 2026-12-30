@@ -49,7 +49,7 @@ func (p *prova) databaseIntatto(t *testing.T) {
 	}
 }
 
-var giroFinoAlBinario = []string{"verifica", "copia", "versione", "ferma", "copiadb", "scambia", "avvia", "stato", "salute",
+var giroFinoAlBinario = []string{"verifica", "copia", "versione", "ferma", "copiadb", "cambio", "scambia", "prova", "avvia", "stato", "salute",
 	"binario"}
 
 func TestRitornoRiuscito(t *testing.T) {
@@ -68,7 +68,8 @@ func TestRitornoRiuscito(t *testing.T) {
 	// «dati-in-movimento» e una seconda fermata prima di spostare i dati, «ritorno-in-corso» prima di avviare la vecchia, «ritornato» solo dopo che ha risposto.
 	p.chiamateUguali(t, append(slices.Clone(giroFinoAlBinario), "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
 		"salute", "binario", "esito")...)
-	if !slices.Equal(*esiti, []string{aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato}) {
+	if !slices.Equal(*esiti, []string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento, aggiorna.EsitoRitornoInCorso,
+		aggiorna.EsitoRitornato}) {
 		t.Fatalf("esiti %v", *esiti)
 	}
 	if p.leggi(t, NomeDatabase+"-journal") != "" || p.leggi(t, dopoAtteso+"-journal") != "-journal" {
@@ -118,7 +119,7 @@ func TestRitornoVecchiaNonRisponde(t *testing.T) {
 	p.errori["salute"] = errFinto
 	esito, err := p.a.esegui(context.Background())
 	p.fallitoCon(t, esito, err, "la versione di prima non risponde")
-	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroFinoAlBinario[:9]), "ferma", "esito", "ferma",
+	if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(slices.Clone(giroFinoAlBinario[:11]), "ferma", "esito", "ferma",
 		"scambia", "esito", "avvia", "stato", "salute", "ferma", "esito", "riaccendi")) {
 		t.Fatalf("chiamate %v", got)
 	}
@@ -468,8 +469,7 @@ func TestSegnaleDuranteIlRitorno(t *testing.T) {
 		t.Fatal("ritorno non fatto")
 	}
 	k := len(giroFinoAlBinario)
-	if !slices.Equal(p.chiamate[k:k+6], []string{"ferma", "esito", "ferma", "scambia", "esito", "avvia"}) || p.chiamate[len(p.chiamate)-1] != "esito" ||
-		slices.Contains(p.chiamate[k+3:], "ferma") {
+	if !slices.Equal(p.chiamate[k:k+6], []string{"ferma", "esito", "ferma", "scambia", "esito", "avvia"}) || !slices.Equal(p.chiamate[len(p.chiamate)-3:], []string{"ferma", "esito", "riaccendi"}) {
 		t.Fatalf("chiamate %v", p.chiamate)
 	}
 	if s, _ := p.stato(t); s.UltimoScambio.DatiNuovi == "" {

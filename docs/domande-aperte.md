@@ -975,11 +975,11 @@ dove cadono meglio (coordinatore, 07/11/2026).
    chiede l'avvio del servizio. `gestrip aggiorna` e `torna-indietro` possono leggere l'esito in mezzo e dire «L'aiutante
    l'ha già riavviato»; la pagina degli aggiornamenti dice «GestRip è ripartito com'era». Se l'aiutante muore fra le due
    cose, o l'avvio non riesce, non è vero.
-72. **Un avvio esterno durante il cambio verso la versione nuova può farla partire prima del tempo (revisione della 274,
-   29/12/2026). Difetto di prima, da chiudere prima del negozio, nella slice «avvii e comandi da fuori durante lo spostamento» (72, 74, 75 e 76).**
-   Nello scambio iniziale, fra la rinomina di `current` e il suo fsync, la nuova può passare il giornale se qualcuno avvia
-   il servizio in quell'istante, e può migrare il database. Se poi l'fsync fallisce, l'aiutante rimette `current` sulla
-   vecchia dando per scontato che la nuova non sia mai partita. I tre giri di ritorno li copre la 274; questo no.
+72. **Chiusa con la slice 283 (D-285).** **Un avvio esterno durante il cambio verso la versione nuova poteva farla partire prima del tempo (revisione della 274,
+   29/12/2026).** Nello scambio iniziale, fra la rinomina di `current` e il suo fsync, la nuova passava il giornale se qualcuno avviava
+   il servizio in quell'istante, e poteva migrare il database. Se poi l'fsync falliva, l'aiutante rimetteva `current` sulla
+   vecchia dando per scontato che la nuova non fosse mai partita. Lo stesso con un blackout in quell'istante, che riportava `current` alla vecchia. Adesso
+   «cambio-in-corso» ferma tutte e due le versioni finché il cambio non è durevole, e «prova-in-corso» lascia partire solo la nuova.
 73. **Con `stato.json` dell'aiutante rotto per sempre gli aggiornamenti restano rifiutati e non c'è un'uscita (slice 274, 29/12/2026). Da
    chiudere prima del negozio.** Dalla 274 uno stato che non si legge ferma aggiornamento e torna-indietro (D-271): GestRip funziona, ma non si
    aggiorna più. Il messaggio dice quale file è, che serve il tecnico e di non cancellarlo. Spostarlo da parte oggi farebbe perdere:
@@ -989,14 +989,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    tolte a mano. Serve un'uscita che non perda questi controlli.
    **Insieme, prima del negozio:** provare almeno una volta su una macchina di prova i comandi di sistema della procedura dopo un ripristino
    (`deploy/README.md`, «Dati in movimento e ripristino da un backup»): **non provati**; la prova automatica fa lo stesso giro solo con i comandi di GestRip.
-74. **Un avvio esterno in ritardo può superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026). Difetto di prima,
-   da chiudere prima del negozio, nella slice «avvii e comandi da fuori durante lo spostamento» (72, 74, 75 e 76).** Nel ritorno automatico la versione nuova, avviata da fuori
+74. **Chiusa con la slice 283 (D-285).** **Un avvio esterno in ritardo poteva superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026).** Nel ritorno automatico la versione nuova, avviata da fuori
    dopo la seconda fermata, può restare sospesa prima di leggere il giornale. Se intanto un segnale interrompe il controllo della versione di prima,
-   l'aiutante scrive «fallito» e lascia il servizio avviato; il comando trova `current` sulla partenza e chiude «fallita con ritorno». Quando la nuova
-   riprende trova il giornale chiuso: `versioneFuoriPosto` confronta la versione con `current` solo con un'operazione senza esito, quindi può aprire e
-   migrare il database di prima. Molto raro: servono un avvio da fuori, un processo in ritardo e un segnale. Letto nel codice, non riprodotto.
-   Rimedio proposto: sul database della macchina confrontare sempre il programma con `current`, anche a giornale chiuso, e nel ramo interrotto
-   non lasciare avviato un processo di cui non si è controllata la versione.
+   l'aiutante scriveva «fallito» e lasciava il servizio avviato; il comando trova `current` sulla partenza e chiude «fallita con ritorno». Quando la nuova
+   riprende trova il giornale chiuso: `versioneFuoriPosto` confrontava la versione con `current` solo con un'operazione senza esito, quindi poteva aprire e
+   migrare il database di prima. Molto raro: servono un avvio da fuori, un processo in ritardo e un segnale. Riprodotto in parte (la nuova a giornale chiuso); la sospensione no.
+   Adesso sul database della macchina il programma si confronta sempre con `current`, anche a giornale chiuso, e nel ramo interrotto
+   il servizio si ferma.
 75. **Chiusa con la slice 283 (D-285).** **`conferma-ripristino` poteva aprire il database mentre l'aiutante lo spostava (elenco della 274, 29/12/2026).** Prendeva solo il lucchetto
    delle operazioni e non guardava il giornale (`conferma_ripristino.go`). Con il comando di un aggiornamento ucciso e l'aiutante ancora al lavoro il
    lucchetto è libero: può aprire il database che si sta spostando, o crearne uno vuoto al suo posto. Gli altri comandi della console guardano anche

@@ -89,6 +89,18 @@ func inProva(t *testing.T, inMovimento bool) *negozio {
 	return n
 }
 
+// trovato: l'esito di transizione dell'aggiornamento già nello stato quando è mancata la corrente (slice 283); "" niente.
+func (n *negozio) trovato(esito string) {
+	n.t.Helper()
+	if esito == "" {
+		return
+	}
+	if err := aggiorna.RegistraScambio(n.a.fileStato, aggiorna.Scambio{Esito: esito, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Messaggio: "x",
+		Quando: inizioProva(n.a)}); err != nil {
+		n.t.Fatal(err)
+	}
+}
+
 // copiaDi è la copia di prima come la scrive nel segno il giro normale.
 func copiaDi(t *testing.T, p *prova) segnoCopia {
 	t.Helper()
@@ -177,7 +189,7 @@ func TestProvaRipresa(t *testing.T) {
 			t.Fatalf("%q %v", e, err)
 		}
 		n.provaFinita()
-		voluti := []string{"fsync stato", "ferma", "fsync opt", "fsync stato", "avvia", "salute", "prima di riuscito", "riuscito", "ferma", "avvia"}
+		voluti := []string{"fsync stato", "ferma", "fsync opt", "fsync stato", "prima di prova-in-corso", "prova-in-corso", "avvia", "salute", "prima di riuscito", "riuscito", "ferma", "avvia"}
 		if n.eventi = n.eventi[1:]; !slices.Equal(n.eventi, voluti) {
 			t.Errorf("passi %v\nvoluti %v", n.eventi, voluti)
 		}
@@ -383,22 +395,25 @@ func TestProvaNotteIntera(t *testing.T) {
 	}
 }
 
-// Quattro blackout di fila mentre si aspetta la nuova: tre volte si riavvia, la quarta si torna indietro, o si resta fermi.
+// Quattro blackout di fila mentre si aspetta la nuova: tre volte si riavvia, la quarta si torna indietro, o si resta fermi. Gli esiti
+// della 283 trovati nello stato non cambiano né il conto dei tentativi né il permesso di tornare.
 func TestProvaBlackoutRipetuti(t *testing.T) {
-	for _, vietato := range []bool{false, true} { // vietato: la nuova al primo riavvio si apre
+	for giro := range 6 {
+		vietato, primaDi := giro%2 == 1, []string{"", aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso}[giro/2] // vietato: la nuova al primo riavvio si apre
 		n := inProva(t, false)
+		n.trovato(primaDi)
 		n.nuovaApre = vietato
 		for i := 1; i <= 3; i++ {
 			n.a.accensione = func() (string, error) { return "accensione-" + string(rune('0'+i)), nil }
 			n.acceso, n.fermate, n.avvii = false, 0, 0
-			passo := 7 // il primo evento è la richiesta tolta
+			passo := 9 // il primo evento è la richiesta tolta
 			if vietato {
 				passo++ // il segno che si apre
 			}
 			if !n.interrompiA(passo) || n.eventi[passo-1] != "salute" {
 				t.Fatalf("blackout %d: %v", i, n.eventi)
 			}
-			if s := n.segno(); s.Riprese != i || s.RitornoPermesso != (!vietato || i == 1) || n.avvii != 1 || n.ultimo(t).Id != "" {
+			if s := n.segno(); s.Riprese != i || s.RitornoPermesso != (!vietato || i == 1) || n.avvii != 1 || n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso {
 				t.Fatalf("blackout %d: %+v, avvii %d", i, s, n.avvii)
 			}
 		}
@@ -409,6 +424,9 @@ func TestProvaBlackoutRipetuti(t *testing.T) {
 			return x == aggiorna.EsitoRitornoInCorso || x == aggiorna.EsitoFallito
 		}); j < 0 || i < j {
 			t.Errorf("vietato %v: %v", vietato, n.eventi)
+		}
+		if slices.Contains(n.eventi, aggiorna.EsitoProvaInCorso) { // darebbe alla nuova il permesso di partire da fuori
+			t.Errorf("vietato %v: «prova-in-corso» scritto a tentativi finiti: %v", vietato, n.eventi)
 		}
 		if vietato {
 			n.restaFerma(e, err, "troppe volte")
@@ -433,7 +451,7 @@ func TestProvaSenzaSegnoDueBlackout(t *testing.T) {
 		if contenuto != "" {
 			scriviFile(t, file, contenuto)
 		}
-		if !n.interrompiA(7) || n.avvii != 1 {
+		if !n.interrompiA(9) || n.avvii != 1 {
 			t.Fatalf("%v", n.eventi)
 		}
 		n.riaccendiIlPC(2)
@@ -475,7 +493,7 @@ func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 				n.eventi, n.spegniA, n.acceso, n.fermate, n.avvii = nil, 0, false, 0, 0
 				prima := n.foto()
 				_, errAperta := os.Lstat(n.dati(NomeAperta))
-				apertaPrima, decisoPrima := errAperta == nil, n.ultimo(t).Id == idInterrotta
+				apertaPrima, decisoPrima := errAperta == nil, n.ultimo(t).Id == idInterrotta && n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso
 				if u := n.ultimo(t); u.Id == idInterrotta && (u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoRitornato) {
 					if err := n.a.servizio.Avvia(t.Context()); err != nil {
 						t.Fatal(err)
@@ -604,6 +622,11 @@ func TestProvaNonRipresa(t *testing.T) {
 		s := n.segno()
 		s.A = "1.4.0"
 		n.scriviSegnoProva(s)
+	}
+	for _, e := range []string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso} { // slice 283
+		tutti[e+" da un'altra"] = stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito, s.DatiNuovi, s.Da = e, "", "0.9.0" })
+		tutti[e+" verso un'altra"] = stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito, s.DatiNuovi, s.A = e, "", "1.4.0" })
+		tutti[e+" di un torna-indietro"] = stato(func(_ *negozio, s *aggiorna.Scambio) { s.Esito, s.DatiNuovi, s.Riferimento = e, "", idDaDisfare })
 	}
 	soloMovimento := map[string]func(*negozio){
 		"versione di prima assente": togli(func(n *negozio) string { return filepath.Join(n.a.radice, "releases", "1.0.0") }),
@@ -771,7 +794,7 @@ func TestProvaRipresaSegnale(t *testing.T) {
 			if mandati != 1 || time.Since(inizio) > 15*time.Second {
 				t.Fatalf("segnali %d in %v", mandati, time.Since(inizio))
 			}
-			if e != "" || err == nil || (c.resta == "" && u.Id != "") || (c.resta != "" && u.Esito != c.resta) {
+			if e != "" || err == nil || (c.resta == "" && u.Esito != aggiorna.EsitoProvaInCorso) || (c.resta != "" && u.Esito != c.resta) {
 				t.Fatalf("%q %v %+v", e, err, u)
 			}
 			n.a.tempoAvvio, n.a.salute, n.a.rinominaIn, n.a.registra = 300*time.Millisecond, saluteNegozio{n}, rinomina, registra
@@ -909,7 +932,7 @@ func TestProvaRipresaContestoAnnullato(t *testing.T) {
 			return errFinto
 		})
 		e, err := n.a.riprendi(ctx, idInterrotta, n.utente)
-		if u := n.ultimo(t); e != "" || !errors.Is(err, context.Canceled) || (!inMovimento && u.Id != "") ||
+		if u := n.ultimo(t); e != "" || !errors.Is(err, context.Canceled) || (!inMovimento && u.Esito != aggiorna.EsitoProvaInCorso) ||
 			(inMovimento && u.Esito != aggiorna.EsitoRitornoInCorso) || (n.corrente(t) == "1.0.0") != inMovimento {
 			t.Errorf("movimento %v: %q %v %+v", inMovimento, e, err, u)
 		}

@@ -184,7 +184,7 @@ func (n *negozio) evento(nome string) {
 	for _, v := range []string{"1.0.0", "1.3.0"} {
 		if n.parte(v) && (v != "1.0.0" || !slices.Contains(n.eventi, aggiorna.EsitoRitornoInCorso)) {
 			u := n.ultimo(n.t)
-			if v == "1.3.0" && (u.Esito == aggiorna.EsitoRientrato || (n.nuovaPuò && (u.Id != idInterrotta || u.Esito == aggiorna.EsitoRiuscito))) {
+			if v == "1.3.0" && (u.Esito == aggiorna.EsitoRientrato || (n.nuovaPuò && (u.Id != idInterrotta || u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoProvaInCorso))) {
 				continue // rientro finito, o prova: è lei che deve partire
 			}
 			if v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
@@ -491,8 +491,8 @@ func TestRitornoRipresoDaiGiriVeri(t *testing.T) {
 			_, errCopia := os.Lstat(filepath.Join(m.p.a.cartellaDati, CartellaCopie, copia, NomeDatabase))
 			n := nuovoNegozio(t, m.p, g.torna)
 			n.a.accensione = func() (string, error) { return "accensione-2", nil }
-			inProva := !g.torna && errCopia == nil && m.p.corrente(t) == g.a && (u.Id != m.p.id || u.Esito == aggiorna.EsitoDatiInMovimento) &&
-				!slices.Contains(m.eventi, "rinomina")
+			inProva := !g.torna && errCopia == nil && m.p.corrente(t) == g.a && !slices.Contains(m.eventi, "rinomina") && (u.Id != m.p.id ||
+				slices.Contains([]string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento}, u.Esito))
 			n.nuovaPuò = inProva
 			scritti(t, n.a, n.a.adesso())
 			delete(m.p.erroriUnaVolta, "binario") // adesso la nuova risponde

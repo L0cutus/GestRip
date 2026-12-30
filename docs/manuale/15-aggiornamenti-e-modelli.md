@@ -549,6 +549,10 @@ I comandi di questo capitolo:
 - `gestrip versione`, `gestrip verifica-pacchetto`, `gestrip giornale stato`, `gestrip modelli` e
   `gestrip verifica-modello` funzionano sempre, anche con il giornale fermo o un'operazione in corso.
 
+Sui dati del negozio parte solo la versione in uso. Una versione diversa lanciata a mano dalla cartella delle versioni si ferma prima di
+aprire i dati: «questa è la versione …, ma quella in uso è la …: GestRip non parte, per non aprire i dati con la versione sbagliata. Si
+avvia con «sudo systemctl start gestrip»».
+
 ## Per chi ti aiuta con GestRip: i modelli dell'AI
 
 L'**AI del negozio** (capitolo 10) è un programma che gira sul PC e usa un **modello**, un file grande scaricato una

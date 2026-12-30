@@ -187,6 +187,9 @@ func TestRipresaQuadroBuono(t *testing.T) {
 			scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaMessiDaParte, "20261228-210000-"+idInterrotta, CartellaMedia, "x"), "x")
 		}},
 		{nome: "torna-indietro, dati in movimento ma niente spostato", torna: true, riferimento: idDaDisfare, prepara: preparaMovimento},
+		{nome: "cambio in corso, current mai cambiato", prepara: func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.3.0"})
+		}},
 		{nome: "copia del database a metà", prepara: func(t *testing.T, p *prova) {
 			scriviFile(t, filepath.Join(p.a.cartellaDati, CartellaCopie, idInterrotta, NomeDatabase), "metà")
 		}},
@@ -272,6 +275,19 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 		}},
 		{"ritorno in corso (U8)", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoRitornoInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.3.0"})
+		}},
+		// L'aiutante lo scrive solo con current durevole sulla nuova: con la partenza non dovrebbe esistere (D-285).
+		{"prova in corso con current sulla partenza", false, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoProvaInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.3.0"})
+		}},
+		{"cambio in corso da un'altra partenza", false, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, A: "1.3.0"})
+		}},
+		{"cambio in corso con un riferimento", false, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Riferimento: idDaDisfare})
+		}},
+		{"cambio in corso in un torna-indietro", true, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, Da: "1.0.0", A: "0.9.0", Riferimento: idDaDisfare})
 		}},
 		{"fallito con dati da parte", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoFallito, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", DatiNuovi: "/x/y"})

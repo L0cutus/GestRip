@@ -304,15 +304,6 @@ func descriviGruppo(quale string, voci []voceRientro, altrove string) string {
 	return quale + ": " + strings.Join(parti, ", ") + ";"
 }
 
-// esitoFermata è la fine del messaggio dopo una fermata del servizio: «servizio fermato», o «fermata del servizio non
-// riuscita» se non è andata (revisione della 214b, BASSA 3).
-func esitoFermata(errF error) string {
-	if errF != nil {
-		return "fermata del servizio non riuscita (servizio da controllare)"
-	}
-	return "servizio fermato"
-}
-
 // gruppoMesso dà gestrip.db e i vicini presenti nella cartella messa da parte (fd), con dispositivo e inode, subito
 // dopo lo spostamento del torna-indietro: il rientro rimette solo questi file. Con un errore dà nil (il rientro poi
 // rifiuta: meglio il tecnico che un file sconosciuto al posto del database).

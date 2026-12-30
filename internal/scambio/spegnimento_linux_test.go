@@ -86,7 +86,7 @@ func TestSpegnimentoDuranteLaProva(t *testing.T) {
 		p.richiedi(t, "1.3.0")
 		spento := spegniAllaProva(t, p, 1, segnale)
 		esito, err := p.a.esegui(t.Context())
-		interrottoDalloSpegnimento(t, p, esito, err, spento, "")
+		interrottoDalloSpegnimento(t, p, esito, err, spento, aggiorna.EsitoProvaInCorso)
 		if p.corrente(t) != "1.3.0" {
 			t.Fatal("current")
 		}
@@ -110,7 +110,7 @@ func TestSpegnimentoPrimaDellAvvio(t *testing.T) {
 		return err
 	}
 	esito, err := p.a.esegui(t.Context())
-	if s, _ := p.stato(t); esito != "" || err == nil || s.UltimoScambio.Id == p.id || slices.Contains(p.chiamate, "avvia") || p.corrente(t) != "1.3.0" {
+	if s, _ := p.stato(t); esito != "" || err == nil || s.UltimoScambio.Esito != aggiorna.EsitoProvaInCorso || slices.Contains(p.chiamate, "avvia") || p.corrente(t) != "1.3.0" {
 		t.Errorf("%q %v %v", esito, err, p.chiamate)
 	}
 }
@@ -221,7 +221,7 @@ func TestSpegnimentoDuranteLaDomanda(t *testing.T) {
 	ctx, annulla := context.WithCancel(t.Context())
 	defer annulla()
 	n.a.siSpegne = func() bool { annulla(); return false }
-	if e, err := n.a.riprendi(ctx, idInterrotta, n.utente); e != "" || err == nil || n.ultimo(t).Id != "" || n.corrente(t) != "1.3.0" {
+	if e, err := n.a.riprendi(ctx, idInterrotta, n.utente); e != "" || err == nil || n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso || n.corrente(t) != "1.3.0" {
 		t.Errorf("%q %v %+v", e, err, n.ultimo(t))
 	}
 }
@@ -259,7 +259,7 @@ func TestSpegnimentoDuranteLaRipresa(t *testing.T) {
 	}
 	n := inProva(t, false)
 	spegni(n)
-	if e, err := n.riprendi(); e != "" || err == nil || n.ultimo(t).Id != "" || n.corrente(t) != "1.3.0" {
+	if e, err := n.riprendi(); e != "" || err == nil || n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso || n.corrente(t) != "1.3.0" {
 		t.Fatalf("prova: %q %v", e, err)
 	}
 	riaccendi(n)

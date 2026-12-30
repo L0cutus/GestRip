@@ -1950,7 +1950,7 @@ Via del coordinatore del 17/11, tutto approvato:
 - **D-269 parte B1 e D-271 (slice 274, 29/12/2026, voce 70).** Prima di spostare un database l'aiutante scrive, durevole, «dati-in-movimento» e ferma di nuovo il servizio
   (`annunciaLoSpostamento`, una sola per ritorno, torna-indietro e rientro). Finché c'è non parte nessuna versione; gli esiti che ne autorizzano una si scrivono solo con `current`
   durevole. Rimasto lì, aggiornamento, torna-indietro e import si rifiutano (`scambio.DatiInMovimento`) finché il giornale o il suo storico non dicono «risolta a mano» per quello
-  stesso id. Ogni comando che apre il database della macchina deve prendere prima i lucchetti e guardare il giornale (mancano quelli delle voci 75 e 76).
+  stesso id. Ogni comando che apre il database della macchina deve prendere prima i lucchetti e guardare il giornale (quelli delle voci 75 e 76 dalla slice 283).
 - **D-269 parte B2 e D-275 (slice 276, 29/12/2026).** Un ritorno (automatico o torna-indietro) interrotto con il database di prima già rimesso lo finisce l'aiutante alla
   prima accensione (`quadroRimesso` e `finisciIlRitorno`, `internal/scambio/ripresa_ritorno_linux.go`): segno del tentativo, fermata, i due lucchetti, `current` durevole,
   «ritorno-in-corso», avvio e controllo, «ritornato», riavvio. Il riavvio serve solo a far chiudere il giornale a `serve`. Un dubbio prima di toccare `current` è un rifiuto e il
@@ -1966,6 +1966,17 @@ Via del coordinatore del 17/11, tutto approvato:
   scrive prima di cambiare `current`, e la ripresa prima di ogni riavvio. Tre riavvii interrotti, poi si torna indietro o ci si ferma. Un segnale mentre la ripresa aspetta una versione non lascia
   un esito; durante le rinomine aspetta che siano finite.
   **Prima di scrivere «i dati ci sono tutti»** `serve` controlla il database (`db.Integro`: `quick_check` in sola lettura, al più 60 s, in `riprendiAllAvvio`); se non è «ok» chiude con la frase di sempre e lo scrive nel registro.
+- **D-285 (slice 283, 30/12/2026, voci 72 e 74).** Anche il giro in avanti dice a `serve` chi può partire. «**cambio-in-corso**», durevole prima di toccare `current`: nessuna
+  versione parte, quindi fra la rinomina di `current` e il suo fsync nessuno può migrare il database. «**prova-in-corso**», solo con `current` durevole sulla nuova: parte solo lei. Se il
+  primo non si scrive è «fallito-prima» e non cambia niente; se non si scrive il secondo si fa il ritorno intero con la copia, perché lo stato può dirlo lo stesso e la nuova essere già
+  partita. Sono transizioni senza `dati_nuovi`: `aggiorna` aspetta. **Dopo un blackout:** «cambio-in-corso» con `current` sulla partenza è «database mai toccato» (`quadroIntatto`); tutti e due
+  con `current` sulla nuova sono la prova della 280 (`quadroInProva`), con lo stesso conto dei tentativi e lo stesso permesso di tornare; «prova-in-corso» con `current` sulla partenza non
+  dovrebbe esistere e resta fermo. `finisciLaProva` scrive «prova-in-corso» prima di ogni riavvio della nuova. Una versione di prima della 283 leggerebbe lo stato come illeggibile: da
+  nuova non parte e l'aiutante torna indietro; non capita, perché `Ammissibile` accetta solo versioni più nuove di quella dell'aiutante. Una nuova avviata da un aiutante di prima della 283
+  non trova esiti e parte come prima.
+  **`serve` parte solo se è la versione di `current`**, sul database della macchina, anche a giornale chiuso o senza giornale (`versioneFuoriPosto`). `current` che manca: parte con una riga negli avvisi, ma
+  mai con un'operazione senza esito. `current` che non si legge: non parte. Lanciare a mano da `releases/` una versione diversa sui dati del negozio non si può più. Nel ritorno, un segnale durante il
+  controllo della versione di prima **ferma** il servizio prima di scrivere «fallito»; poi lo riaccende `dopoIlFallito`.
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
@@ -7317,6 +7328,7 @@ voce OPS-22 in parte (la prova vera è della 217).
   `serve`); operazione «aggiornamento»; passo corrente «avvio e
   controllo»; versione di arrivo = `versione.Versione` del binario; id valido nel giornale; `stato.json` per quell'id
   non dice «fallito» (assente → vale; illeggibile o senza permessi → non vale; «fallito» con un altro id → non conta).
+  Dalla 283 la nuova passa con «prova-in-corso» e nessuna delle due con «cambio-in-corso» (D-285).
   Dalla 212 la nuova non passa neanche con «ritorno-in-corso», «ritornato» o «fallito-prima» per quell'id, e c'è l'eccezione della
   **vecchia** (sezione «Ritorno automatico»).
   Dopo un blackout il giornale è «interrotta» (lucchetto libero) e l'eccezione non vale. Una riga negli avvisi dice
@@ -7405,8 +7417,8 @@ messi da parte con una rinomina, mai cancellati.
      **vecchio**); solo dopo che la vecchia ha risposto, «**ritornato**». Se la vecchia non risponde: stop e «fallito»
      («ritorno fatto … ma la versione di prima non risponde»), con database di prima e `current` sulla vecchia.
   I passi 1-4 non si fermano per un segnale (pochi secondi, `context.WithoutCancel`; un test lo fa cadere se si
-  toglie); un segnale durante il passo 5 lo tronca: «fallito» («interrotto da un segnale durante il controllo della
-  versione di prima, lasciata avviata»). `releases/<nuova>` resta installata (è stata corrente); il massimo non cambia.
+  toglie); un segnale durante il passo 5 lo tronca: il servizio si ferma, poi «fallito» («interrotto da un segnale durante il controllo della
+  versione di prima: servizio fermato»), e lo riaccende `dopoIlFallito` (slice 283, voce 74). `releases/<nuova>` resta installata (è stata corrente); il massimo non cambia.
   Ogni esito scritto dopo lo spostamento dei dati porta il loro percorso nel campo `dati_nuovi`.
 - **Esiti nuovi** in `stato.json` (`aggiorna.EsitoRitornoInCorso`, `aggiorna.EsitoRitornato`,
   `aggiorna.EsitoFallitoPrima`):
@@ -7436,7 +7448,7 @@ messi da parte con una rinomina, mai cancellati.
   questo programma**, e `stato.json` per **quell'id** dice esplicitamente «ritorno-in-corso», «ritornato» o
   «fallito-prima». Con «fallito»,
   «riuscito», un altro id, stato assente, illeggibile o senza permessi non parte. La nuova, per il suo id, passa solo
-  senza esito o con «riuscito». Riga negli avvisi: «parto, sono la versione di prima (…)».
+  senza esito, con «riuscito» o, dalla 283, con «prova-in-corso». Riga negli avvisi: «parto, sono la versione di prima (…)».
 - **gestrip aggiorna**: «ritorno-in-corso» non è un esito, si aspetta. «ritornato», «fallito-prima» e «fallito» con
   `current` sulla versione di prima → «fallita con ritorno pulito», uscita 1; se l'esito ha `dati_nuovi` (anche
   «fallito» con la vecchia caduta subito dopo il ritorno) il messaggio dice dove sono i dati della nuova (non

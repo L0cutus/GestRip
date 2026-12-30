@@ -319,7 +319,11 @@ func nuovaProva(t *testing.T) *prova {
 			return aggiorna.AggiornaMassimo(file, v)
 		},
 		registra: func(file string, s aggiorna.Scambio) error {
-			if err := p.passo("esito"); err != nil {
+			passo := map[string]string{aggiorna.EsitoCambioInCorso: "cambio", aggiorna.EsitoProvaInCorso: "prova"}[s.Esito]
+			if passo == "" {
+				passo = "esito"
+			}
+			if err := p.passo(passo); err != nil {
 				return err
 			}
 			return aggiorna.RegistraScambio(file, s)

@@ -23,7 +23,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/pacchetto"
 )
 
-var giroCompleto = []string{"verifica", "copia", "versione", "ferma", "copiadb", "scambia", "avvia", "stato", "salute",
+var giroCompleto = []string{"verifica", "copia", "versione", "ferma", "copiadb", "cambio", "scambia", "prova", "avvia", "stato", "salute",
 	"binario", "massimo", "esito"}
 
 func TestGiroRiuscito(t *testing.T) {
@@ -79,7 +79,9 @@ func TestGuastoAOgniPasso(t *testing.T) {
 		{"ferma", "fermata", dopo("ferma", "togli", "esito", "avvia"), "1.0.0", false, aggiorna.EsitoFallitoPrima},
 		{"copiadb", "copia del database", dopo("ferma", "copiadb", "togli", "esito", "avvia"), "1.0.0", false,
 			aggiorna.EsitoFallitoPrima},
-		{"scambia", "scambio", dopo("ferma", "copiadb", "scambia", "togli", "esito", "avvia"), "1.0.0", false,
+		{"cambio", "inizio del cambio di versione non scritto", dopo("ferma", "copiadb", "cambio", "togli", "esito", "avvia"), "1.0.0", false,
+			aggiorna.EsitoFallitoPrima},
+		{"scambia", "scambio", dopo("ferma", "copiadb", "cambio", "scambia", "togli", "esito", "avvia"), "1.0.0", false,
 			aggiorna.EsitoFallitoPrima},
 		// La nuova che non risponde: il ritorno (TestRitorno*, ritorno_linux_test.go).
 	}
@@ -193,7 +195,7 @@ func TestAttesaDellaNuova(t *testing.T) {
 		if time.Since(inizio) < 2*p.a.tempoAvvio {
 			t.Fatal("fermata prima del tempo massimo")
 		}
-		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(giroCompleto[:8:8], "ferma", "esito", "ferma", "scambia", "esito",
+		if got := senzaRipetizioni(p.chiamate); !slices.Equal(got, append(giroCompleto[:10:10], "ferma", "esito", "ferma", "scambia", "esito",
 			"avvia", "stato", "ferma", "esito", "riaccendi")) {
 			t.Fatalf("chiamate %v", got)
 		}
@@ -207,7 +209,7 @@ func TestAttesaDellaNuova(t *testing.T) {
 		p.stati = []StatoServizio{{Attivo: "failed"}}
 		esito, err := p.a.esegui(context.Background())
 		p.fallitoCon(t, esito, err, "non risponde")
-		p.chiamateUguali(t, append(giroCompleto[:8:8], "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "ferma", "esito", "riaccendi")...)
+		p.chiamateUguali(t, append(giroCompleto[:10:10], "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "ferma", "esito", "riaccendi")...)
 	})
 	t.Run("salute vera", func(t *testing.T) {
 		var n atomic.Int32
@@ -237,7 +239,7 @@ func TestSegnaleNellaFinestraDelServizio(t *testing.T) {
 	}{
 		{"ferma", []string{"verifica", "copia", "versione", "ferma", "togli", "esito", "avvia"}, "1.0.0"},
 		{"copiadb", []string{"verifica", "copia", "versione", "ferma", "copiadb", "togli", "esito", "avvia"}, "1.0.0"},
-		{"salute", []string{"verifica", "copia", "versione", "ferma", "copiadb", "scambia", "avvia", "stato", "salute", "avvia",
+		{"salute", []string{"verifica", "copia", "versione", "ferma", "copiadb", "cambio", "scambia", "prova", "avvia", "stato", "salute", "avvia",
 			"esito"}, "1.3.0"},
 	}
 	for _, c := range casi {
@@ -402,7 +404,7 @@ func TestErrInstallataSenzaFsync(t *testing.T) {
 				if esito != aggiorna.EsitoRiuscito || err != nil {
 					t.Fatalf("%q %v", esito, err)
 				}
-				p.chiamateUguali(t, "verifica", "copia", "fsync releases", "versione", "ferma", "copiadb", "scambia",
+				p.chiamateUguali(t, "verifica", "copia", "fsync releases", "versione", "ferma", "copiadb", "cambio", "scambia", "prova",
 					"avvia", "stato", "salute", "binario", "massimo", "esito")
 				return
 			}

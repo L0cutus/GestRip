@@ -32,7 +32,7 @@ func TestChiParteDuranteIGiri(t *testing.T) {
 	must(t, err)
 	var tabella map[string]map[string][]string
 	must(t, json.Unmarshal(b, &tabella))
-	esiti := []string{"", aggiorna.EsitoRiuscito, aggiorna.EsitoFallito, aggiorna.EsitoFallitoPrima, aggiorna.EsitoDatiInMovimento,
+	esiti := []string{"", aggiorna.EsitoRiuscito, aggiorna.EsitoFallito, aggiorna.EsitoFallitoPrima, aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento,
 		aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRitornato, aggiorna.EsitoRientroInCorso, aggiorna.EsitoRientrato}
 	for operazione, passi := range map[string][]string{operazioneAggiornamento: passiAggiornamento, operazioneTornaIndietro: passiTornaIndietro} {
 		if len(tabella[operazione]) != len(esiti) {
@@ -129,6 +129,52 @@ func TestAttesaConDatiInMovimento(t *testing.T) {
 					t.Errorf("messaggio: %v", err)
 				}
 			})
+		}
+	}
+}
+
+// «cambio-in-corso» e «prova-in-corso» (slice 283) non sono esiti: si aspetta quello dopo; rimasti lì, l'attesa scade senza parlare di
+// dati spostati.
+func TestAttesaConCambioEProvaInCorso(t *testing.T) {
+	for _, poi := range []string{aggiorna.EsitoRiuscito, aggiorna.EsitoFallitoPrima, ""} {
+		p := nuovaProvaAggiorna(t)
+		giro := 0
+		p.a.aspetta = func(context.Context, time.Duration) bool {
+			p.trascorso += time.Minute
+			switch giro++; {
+			case giro == 1:
+				p.leggiRichiesta(t)
+				registraEsito(t, p.fileStato, aggiorna.EsitoCambioInCorso, idAggiorna, "prova")
+			case giro == 2:
+				registraEsito(t, p.fileStato, aggiorna.EsitoProvaInCorso, idAggiorna, "prova")
+			case giro == 3:
+				if s := giornale.Leggi(p.dati).Stato; s != giornale.InCorso {
+					t.Errorf("giornale chiuso: %v", s)
+				}
+				if poi == aggiorna.EsitoRiuscito {
+					p.scambia(t, "1.5.0")
+				}
+				if poi != "" {
+					registraEsito(t, p.fileStato, poi, idAggiorna, "prova")
+				}
+			}
+			return giro < 500
+		}
+		_, err := p.esegui()
+		s := giornale.Leggi(p.dati).Stato
+		switch poi {
+		case aggiorna.EsitoRiuscito:
+			if err != nil || s != giornale.Riuscita || giro != 3 {
+				t.Errorf("%v, giornale %v, giri %d", err, s, giro)
+			}
+		case aggiorna.EsitoFallitoPrima:
+			if codiceAggiorna(err) != uscitaNienteCambiato || s != giornale.FallitaConRitorno || giro != 3 {
+				t.Errorf("%v, giornale %v, giri %d", err, s, giro)
+			}
+		default:
+			if codiceAggiorna(err) != uscitaFermo || s != giornale.FallitaSenzaRitorno || strings.Contains(err.Error(), "database") {
+				t.Errorf("%v, giornale %v", err, s)
+			}
 		}
 	}
 }

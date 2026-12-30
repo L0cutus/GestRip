@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -287,6 +288,33 @@ func TestDatiInMovimentoLettoDaUnaVersioneDiPrima(t *testing.T) {
 	esitiConosciuti = []string{"riuscito", "fallito", "ritorno-in-corso", "ritornato", "fallito-prima", "rientro-in-corso", "rientrato"}
 	if _, _, err := LeggiStato(p); !errors.Is(err, ErrStatoIlleggibile) {
 		t.Fatalf("letto: %v", err)
+	}
+}
+
+// «cambio-in-corso» e «prova-in-corso» (slice 283): si rileggono, non hanno mai dati_nuovi, e una versione di prima li legge come
+// illeggibili: se fosse lei quella nuova non partirebbe, e l'aiutante tornerebbe indietro.
+func TestCambioEProvaInCorso(t *testing.T) {
+	tutti := esitiConosciuti
+	defer func() { esitiConosciuti = tutti }()
+	for _, e := range []string{EsitoCambioInCorso, EsitoProvaInCorso} {
+		p := filepath.Join(t.TempDir(), "stato.json")
+		sc := Scambio{Esito: e, Id: idDiProva, Da: "1.2.0", A: "1.3.0", Quando: time.Date(2026, 12, 30, 2, 0, 0, 0, time.UTC)}
+		if err := RegistraScambio(p, sc); err != nil {
+			t.Fatal(err)
+		}
+		if s, _, err := LeggiStato(p); err != nil || s.UltimoScambio != sc {
+			t.Fatalf("%+v %v", s, err)
+		}
+		conDati := sc
+		conDati.DatiNuovi = "/var/lib/gestrip/x"
+		if err := RegistraScambio(p, conDati); err == nil {
+			t.Errorf("%s con dati_nuovi scritto", e)
+		}
+		esitiConosciuti = tutti[:slices.Index(tutti, EsitoDatiInMovimento)+1]
+		if _, _, err := LeggiStato(p); !errors.Is(err, ErrStatoIlleggibile) {
+			t.Errorf("%s letto da una versione di prima: %v", e, err)
+		}
+		esitiConosciuti = tutti
 	}
 }
 

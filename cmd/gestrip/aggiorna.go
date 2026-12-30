@@ -678,7 +678,7 @@ func (a *ambienteAggiorna) aspettaEsito(ctx context.Context, op *giornale.Operaz
 }
 
 // attendiEsito legge il file di stato dell'aiutante finché c'è un esito con l'id della richiesta, al più a.attesa
-// (gestrip aggiorna e gestrip torna-indietro). «dati-in-movimento», «ritorno-in-corso» e «rientro-in-corso»
+// (gestrip aggiorna e gestrip torna-indietro). «cambio-in-corso», «prova-in-corso», «dati-in-movimento», «ritorno-in-corso» e «rientro-in-corso»
 // non sono esiti: si aspetta. Senza esito entro il tempo
 // «fallita senza ritorno» va nel giornale per prima cosa, poi si toglie la richiesta rimasta e si fa
 // l'fsync della sua cartella (D-250; uscita 3); un SIGTERM
@@ -712,6 +712,7 @@ func (a *ambienteAggiorna) attendiEsito(ctx context.Context, op *giornale.Operaz
 				datiNuovi, rientro, spostati = "", s.UltimoScambio.DatiNuovi, ""
 			case aggiorna.EsitoDatiInMovimento:
 				datiNuovi, rientro, spostati = "", "", s.UltimoScambio.DatiNuovi
+			case aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso: // slice 283: sta cambiando versione, o controlla la nuova
 			default:
 				return s.UltimoScambio, nil
 			}

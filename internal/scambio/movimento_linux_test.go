@@ -104,7 +104,7 @@ func osserva(t *testing.T, g giroMovimento) *mondo {
 	}
 	a.scambia = func(radice, v string) error {
 		err := scambia(radice, v)
-		if err == nil && m.nelMovimento() {
+		if c, errC := aggiorna.Corrente(radice); errC == nil && c.String() == v {
 			m.daFuori("la rinomina di current verso " + v) // si vede già, ma non è ancora durevole
 		}
 		if err == nil {
@@ -167,7 +167,7 @@ func (s servizioOsservato) Avvia(ctx context.Context) error {
 		s.m.passo("riaccendi")
 		return err
 	}
-	if v := s.m.p.corrente(s.m.t); !s.m.puòPartire(v) && s.m.eventi[len(s.m.eventi)-1] != "scambia 1.3.0" {
+	if v := s.m.p.corrente(s.m.t); !s.m.puòPartire(v) {
 		s.m.t.Errorf("l'aiutante avvia la %s, ma serve la ferma: %v", v, s.m.eventi)
 	}
 	err := s.Servizio.Avvia(ctx)
@@ -509,12 +509,13 @@ func TestMovimentoDatiIncerti(t *testing.T) {
 }
 
 // Manca la corrente a ogni passo dei tre giri. Con il giornale interrotto nessuno parte; la ripresa chiude i quadri in
-// cui il database non è stato toccato («dati-in-movimento» solo nel torna-indietro, prima della prima rinomina) e finisce quelli in
+// cui il database non è stato toccato («dati-in-movimento» solo nel torna-indietro, prima della prima rinomina; «cambio-in-corso» con
+// current ancora sulla partenza, slice 283), finisce le prove della nuova, e quelli in
 // cui il database di prima è già al suo posto (slice 276). Le rinomine a metà e il rientro restano fermi.
 func TestMovimentoBlackoutOvunque(t *testing.T) {
 	for _, g := range giriMovimento() {
 		t.Run(g.nome, func(t *testing.T) {
-			ripresiInMovimento, fermi := 0, 0
+			ripresiInMovimento, fermi, visti := 0, 0, map[string]bool{} // visti: gli esiti trovati con la nuova corrente
 			for n := 1; ; n++ {
 				m := osserva(t, g)
 				m.senzaAltr, m.spegniA = true, n
@@ -538,6 +539,9 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 					if n < 10 || fermi == 0 || (ripresiInMovimento > 0) != (g.nome == "torna-indietro") {
 						t.Errorf("%d passi, %d fermi, %d ripresi con i dati in movimento", n-1, fermi, ripresiInMovimento)
 					}
+					if g.nome == "ritorno" && !(visti[aggiorna.EsitoCambioInCorso] && visti[aggiorna.EsitoProvaInCorso] && visti[aggiorna.EsitoDatiInMovimento]) {
+						t.Errorf("con la nuova corrente visti solo %v", visti)
+					}
 					return
 				}
 				passo := fmt.Sprintf("passo %d (%s)", n, m.eventi[n-1])
@@ -556,7 +560,9 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 					(m.movimenti < 2 || u.Esito == aggiorna.EsitoRitornoInCorso) &&
 					(!g.torna || u.Esito == aggiorna.EsitoRitornoInCorso || m.p.corrente(t) != "1.0.0") // lì può essere un rientro
 				// Slice 280: la nuova era in prova, o si stava per spostare i dati.
-				inProva := !g.torna && !finale && !rinominato && m.p.corrente(t) == g.a && (!suo || u.Esito == aggiorna.EsitoDatiInMovimento)
+				inProva := !g.torna && !finale && !rinominato && m.p.corrente(t) == g.a &&
+					(!suo || slices.Contains([]string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento}, u.Esito))
+				visti[u.Esito] = visti[u.Esito] || (inProva && suo)
 				scritti(t, m.p.a, m.p.a.adesso())
 				primaDati := foto(t, m.p.a.cartellaDati)
 				primaStato, _ := os.ReadFile(m.p.a.fileStato) // può non esserci ancora
@@ -584,7 +590,7 @@ func TestMovimentoBlackoutOvunque(t *testing.T) {
 					}
 				case inProva:
 					v := m.p.ultimo(t)
-					riuscita := esito == aggiorna.EsitoRiuscito && !suo && uguali(primaDati, foto(t, m.p.a.cartellaDati)) && m.p.corrente(t) == g.a
+					riuscita := esito == aggiorna.EsitoRiuscito && u.Esito != aggiorna.EsitoDatiInMovimento && uguali(primaDati, foto(t, m.p.a.cartellaDati)) && m.p.corrente(t) == g.a
 					tornata := esito == aggiorna.EsitoRitornato && m.p.corrente(t) == g.da && v.DatiNuovi != ""
 					if v.Esito != esito || !m.acceso || (!riuscita && !tornata) {
 						t.Errorf("%s: doveva finire la prova o il ritorno: %q %v %+v", passo, esito, err, v)

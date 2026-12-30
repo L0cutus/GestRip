@@ -205,7 +205,8 @@ func (a *ambiente) installataDa(id, versione string) bool {
 // valere tutte insieme:
 //   - giornale «interrotta» con quell'id, un aggiornamento o un torna-indietro fra due versioni diverse;
 //   - current sulla versione di partenza;
-//   - nello stato, per quell'id, niente, oppure «fallito» senza dati messi da parte, oppure, solo per un torna-indietro,
+//   - nello stato, per quell'id, niente, oppure «fallito» senza dati messi da parte, oppure, solo per un aggiornamento,
+//     «cambio-in-corso» (slice 283), oppure, solo per un torna-indietro,
 //     «dati-in-movimento» con niente ancora spostato (cartellaDelMovimento, slice 274). Un «dati-in-movimento» di un'altra
 //     operazione solo se è già stata risolta a mano (DatiInMovimento): l'esito della ripresa lo coprirebbe;
 //   - gestrip.db al suo posto, e nessun pezzo di un database messo da parte da quell'operazione;
@@ -233,7 +234,9 @@ func (a *ambiente) quadroIntatto(id string, u Utente) (*giro, error) {
 		}
 		// Per l'aggiornamento «dati-in-movimento» non si accetta mai: resta fermo.
 		inMovimento := torna && u0.Esito == aggiorna.EsitoDatiInMovimento && u0.Da == r.Da
-		if !inMovimento && (u0.Esito != aggiorna.EsitoFallito || u0.DatiNuovi != "") {
+		// «cambio-in-corso» con current sulla partenza: la nuova non ha mai potuto partire (slice 283). Con «prova-in-corso» sì: resta fermo.
+		cambio := !torna && u0.Esito == aggiorna.EsitoCambioInCorso && u0.Da == r.Da && u0.Riferimento == ""
+		if !inMovimento && !cambio && (u0.Esito != aggiorna.EsitoFallito || u0.DatiNuovi != "") {
 			return nil, fmt.Errorf("l'esito scritto è «%s»: i dati possono essere già stati spostati", u0.Esito)
 		}
 		// Un riavvio del solo servizio non dice che cosa c'è davvero sul disco.

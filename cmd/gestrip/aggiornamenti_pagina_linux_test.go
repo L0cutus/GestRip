@@ -463,6 +463,18 @@ func TestPaginaAggiornamentiCorrenteDiversa(t *testing.T) {
 	}
 }
 
+// Le parole per il titolare dei due esiti della 283.
+func TestPaginaAggiornamentiCambioEProva(t *testing.T) {
+	for esito, parole := range map[string]string{aggiorna.EsitoCambioInCorso: "cambio di versione in corso",
+		aggiorna.EsitoProvaInCorso: "controllo della versione nuova in corso"} {
+		file := filepath.Join(t.TempDir(), "stato.json")
+		must(t, aggiorna.RegistraScambio(file, aggiorna.Scambio{Esito: esito, Id: idAggiorna, Da: "1.4.0", A: "1.5.0", Quando: oraChiusa, Messaggio: "prova"}))
+		if u := ultimoScambio(file); u.Operazione != operazioneAggiornamento || u.Esito != parole {
+			t.Errorf("%+v", u)
+		}
+	}
+}
+
 // Lo stato dell'aiutante di un torna-indietro (con il riferimento) si dice «torna-indietro»; il giornale dà l'ora di
 // fine se c'è, altrimenti quella d'inizio.
 func TestPaginaAggiornamentiTornaIndietroEOre(t *testing.T) {

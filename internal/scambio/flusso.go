@@ -218,7 +218,9 @@ func (a *ambiente) esegui(ctx context.Context) (string, error) {
 	return esito, a.dopoIlFallito(ctx, g, esito, err)
 }
 
-// finestraDelServizio ferma il servizio, scambia current, avvia e aspetta la nuova. Un SIGTERM, SIGINT o SIGHUP in
+// finestraDelServizio ferma il servizio, scambia current, avvia e aspetta la nuova. «cambio-in-corso» si scrive prima di toccare
+// current, «prova-in-corso» solo quando è durevole sulla nuova: chi avvia il servizio da fuori fa partire la nuova solo da lì in poi
+// (slice 283, D-285). Un SIGTERM, SIGINT o SIGHUP in
 // questa finestra (systemctl stop dell'aiutante, TimeoutStartSec) non lascia il servizio fermo senza esito: si avvia
 // la versione a cui punta current e si registra «fallito: interrotto». SIGKILL e OOM restano scoperti.
 func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario string) (string, error) {
@@ -264,6 +266,11 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 		_, _ = fmt.Fprintf(a.registro, "gestrip: scambio: segno della prova non scritto: se si interrompe tutto non si potrà tornare "+
 			"indietro da soli: %v\n", err)
 	}
+	// Fra la rinomina di current e il suo fsync qualcuno può avviare il servizio: la nuova migrerebbe il database con un cambio che un
+	// blackout può ancora disfare (voce 72, slice 283). Finché c'è «cambio-in-corso» non parte nessuno.
+	if err := g.registra(aggiorna.EsitoCambioInCorso, "sto passando dalla versione "+g.da+" alla "+v); err != nil {
+		return g.fallitoPrima(ctx, err, "inizio del cambio di versione non scritto in modo sicuro nello stato, niente scambio, riavviata la vecchia")
+	}
 	var nota string
 	if err := a.scambia(a.radice, v); err != nil {
 		// L'errore dice da solo dov'è current, senza rileggerlo: cambiato ma non durevole (si annulla, prima di ogni altra
@@ -278,6 +285,14 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 			return g.fallitoPrima(ctx, err, "scambio di current non riuscito, riavviata la vecchia")
 		}
 		nota = "current scambiato ma con un errore: " + testoPerStato(err)
+	}
+	// current è sicuro sul disco: da qui la nuova può partire. Prima di guardare i segnali, perché interrotto la avvia.
+	if err := g.registra(aggiorna.EsitoProvaInCorso, "versione "+v+" corrente: si avvia e si controlla adesso"); err != nil {
+		if a.siSpegne() {
+			return "", spegnimento(err)
+		}
+		// Lo stato può dirlo lo stesso, e la nuova essere partita da fuori: rimettere solo current non basta, serve il ritorno intero.
+		return a.ritorno(ctx, g, err, "inizio del controllo della versione nuova non scritto in modo sicuro nello stato, non l'ho avviata", &interrotto)
 	}
 	if interrotto.Load() {
 		return g.interrotto(ctx, nil)
@@ -343,8 +358,9 @@ func (a *ambiente) annullaLoScambio(ctx context.Context, g *giro, causa error) (
 // riaccende dopoIlFallito (slice 278), fuori da qui.
 //
 // I passi fino all'avvio non si interrompono con un segnale (pochi secondi; un SIGKILL resta scoperto, come nella
-// 211b); un segnale durante l'attesa della vecchia la tronca: «fallito» con la vecchia lasciata avviata sul suo
-// database.
+// 211b); un segnale durante l'attesa della vecchia la tronca: il servizio si ferma, poi «fallito» (slice 283, voce 74). Lasciato
+// avviato può essere un processo della nuova partito da fuori e ancora prima del controllo del giornale: l'avvio della vecchia non fa
+// niente se il servizio è già attivo, e quello si sveglierebbe a giornale chiuso. A riaccendere pensa dopoIlFallito, da current.
 func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo string, interrotto *atomic.Bool) (string, error) {
 	fermo := context.WithoutCancel(ctx)
 	// La nuova è stata corrente: releases/<v> resta installata (fallito non deve toglierla).
@@ -408,8 +424,9 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto: si finisce alla prossima accensione"))
 	}
 	if segnale {
-		esito, errG := g.fallito(err, motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
-			"di prima, lasciata avviata"+dati)
+		errF := g.ferma(fermo)
+		esito, errG := g.fallito(errors.Join(err, errF), motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
+			"di prima: "+esitoFermata(errF)+dati)
 		return esito, errors.Join(causa, errG)
 	}
 	if err != nil {
@@ -423,6 +440,15 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return aggiorna.EsitoRitornoInCorso, errors.Join(causa, err)
 	}
 	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
+}
+
+// esitoFermata è la fine del messaggio dopo una fermata del servizio: «servizio fermato», o «fermata del servizio non
+// riuscita» se non è andata (revisione della 214b, BASSA 3).
+func esitoFermata(errF error) string {
+	if errF != nil {
+		return "fermata del servizio non riuscita (servizio da controllare)"
+	}
+	return "servizio fermato"
 }
 
 // annunciaLoSpostamento, a servizio fermato e prima di ogni rinomina del database, è uguale nei tre giri che lo spostano
