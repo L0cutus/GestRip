@@ -27,3 +27,5 @@ Capitoli 14 e 15: con `-db` si indica il file, non la cartella.
   solo dopo, con le mutazioni. **Mutazioni:** 10 su 10.
 - **Primo `scripts/check` rosso** per una prova che la slice non tocca, `TestRotazioneRemotaDiPrimaConUnDubbio/dura_troppo` (`internal/backup`, limite di 20 ms): sotto carico il tempo scade in un altro punto e
   l'avviso è diverso. Da sola passa 8 volte su 8. Non corretta qui: segnalata al coordinatore.
+- **Secondo `scripts/check`** su `efb8a31`: 0 in 592 s, con l'esito del banco della 283. **CI di prova** sullo stesso commit: verde (52670965812).
+- **Banco:** non ancora fatto. Si fa insieme alla voce 87, prima di pubblicare.
