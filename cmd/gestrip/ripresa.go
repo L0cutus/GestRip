@@ -41,11 +41,29 @@ type luoghiRipresa struct {
 // tempoIntegro è il tempo massimo del controllo del database prima di dire che i dati ci sono tutti: GestRip intanto non risponde.
 const tempoIntegro = time.Minute
 
+// cartellaDellaMacchina è un aggancio per i test.
+var cartellaDellaMacchina = scambio.CartellaDati
+
+// nellaCartellaDellaMacchina: il file percorso, che può non esserci, sta nella cartella dei dati della macchina, anche vista da un
+// collegamento. Se le cartelle non si possono confrontare vale il percorso scritto.
+func nellaCartellaDellaMacchina(percorso string) bool {
+	p, err := filepath.Abs(percorso)
+	if err != nil {
+		return false
+	}
+	if filepath.Dir(p) == cartellaDellaMacchina {
+		return true
+	}
+	sua, errS := os.Stat(filepath.Dir(p))
+	vera, errV := os.Stat(cartellaDellaMacchina)
+	return errS == nil && errV == nil && os.SameFile(sua, vera)
+}
+
 // luoghiDellaMacchina vale solo per il database della macchina: un serve su un'altra cartella (sviluppo, banco, copia
 // isolata) o su un altro file della stessa cartella (un negozio finto, slice 268) non parla con l'aiutante e non chiude il
-// giornale, che è del negozio.
+// giornale, che è del negozio. Un collegamento al file non vale: db.Apri lo rifiuta.
 func luoghiDellaMacchina(percorso string) *luoghiRipresa {
-	if p, err := filepath.Abs(percorso); err != nil || p != filepath.Join(scambio.CartellaDati, scambio.NomeDatabase) {
+	if filepath.Base(percorso) != scambio.NomeDatabase || !nellaCartellaDellaMacchina(percorso) {
 		return nil
 	}
 	return &luoghiRipresa{radice: scambio.Radice, richieste: scambio.CartellaRichiesta, segno: scambio.FileRipresa,

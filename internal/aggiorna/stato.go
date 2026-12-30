@@ -67,7 +67,9 @@ const (
 	// c'è sempre: dove vanno i dati messi da parte. Una versione di prima della 274 legge lo stato come illeggibile e si ferma.
 	EsitoDatiInMovimento = "dati-in-movimento"
 	// EsitoCambioInCorso: esito di transizione dell'aggiornamento (slice 283, D-285). L'aiutante lo scrive, durevole, prima di cambiare
-	// current: nessuna versione parte finché il cambio non è sicuro sul disco. Il database non è ancora stato toccato.
+	// current: nessuna versione parte finché il cambio non è sicuro sul disco. Lo riscrive anche la ripresa di una prova interrotta, mentre
+	// decide. Vuol dire solo «non parte nessuno»: il database non è mai stato toccato se current è ancora sulla versione di partenza;
+	// sulla nuova può averci già lavorato lei.
 	EsitoCambioInCorso = "cambio-in-corso"
 	// EsitoProvaInCorso: esito di transizione dell'aggiornamento (slice 283, D-285). current è durevole sulla versione nuova, che
 	// l'aiutante avvia e controlla: parte solo lei. Poi «riuscito», o il ritorno. gestrip aggiorna non prende questi due come esiti e

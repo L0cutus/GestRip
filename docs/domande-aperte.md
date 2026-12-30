@@ -1003,7 +1003,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Adesso `conferma-ripristino` ha la stessa guardia, e la copia parte solo dentro il suo aggiornamento. Riprodotto con le prove, prima della correzione.
 76. **Chiusa con la slice 283 (D-285).** **`giornale risolvi` non controllava se l'aiutante stava ancora lavorando (elenco della 274, 29/12/2026).** Se il comando è stato ucciso
    e il tecnico risolve a mano proprio mentre l'aiutante sposta i dati, il giornale non ferma più: passano i comandi della console e, dalla 274, anche
-   `aggiorna`, che riconosce l'operazione come risolta. Adesso, sul database della macchina, rifiuta se l'aiutante tiene il lucchetto
+   `aggiorna`, che riconosce l'operazione come risolta. Adesso, nella cartella della macchina, rifiuta se l'aiutante tiene il lucchetto
    dell'aggiornamento o se systemd dice che sta lavorando. Riprodotto con una prova, prima della correzione.
 77. **Un riavvio ordinato del PC durante il controllo di una versione voleva il tecnico, un blackout nello stesso punto no (lettura della 276, 29/12/2026). Chiusa con
    la slice 281.** Se il PC si sta spegnendo l'aiutante non scrive l'esito e non avvia niente, nel ritorno automatico, nel torna-indietro e nella prova della versione nuova: alla
@@ -1027,6 +1027,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
 83. **Due nomi di file non resi durevoli in modo esplicito (letto nel codice con la slice 282, 29/12/2026). Bassa.** Alla prima foto in assoluto `SalvaConLucchetto` (`internal/media`) crea la
    cartella `media` senza fsync della cartella sopra; `backupPrima` (`internal/db/migra.go`) non fa fsync della cartella dopo la copia `.prima-di-…`. Il contenuto dei file è sincronizzato,
    il loro nome no: dopo un blackout in quell'istante la cartella o la copia potrebbe mancare. Non provato.
+84. **Torna-indietro con il comando morto e un segnale durante il controllo della versione di prima: il negozio resta fermo (letto nel codice con la slice 283, 30/12/2026). Da chiudere
+   prima del negozio.** L'aiutante scrive «fallito» e il giornale resta interrotto, quindi serve il tecnico. Nel ritorno automatico la 283 lascia «ritorno-in-corso» e finisce la ripresa; qui il
+   ramo è uguale ed è rimasto com'era. Non riprodotto.
+85. **L'aiutante lanciato a mano da root non si vede (revisione della 283, 30/12/2026). Bassa.** `giornale risolvi` chiede a systemd se `gestrip-scambio.service` lavora: un `gestrip scambio`
+   lanciato da un terminale non risulta. Fuori dall'uso previsto.
+86. **Altri comandi della console guardano il database prima della guardia (letto con la slice 283, 30/12/2026). Bassa.** `conferma-ripristino` adesso controlla prima giornale e richiesta; gli
+   altri controllano prima che il database ci sia, e mentre l'aiutante lo sposta danno il messaggio sbagliato. Non toccano dati.
 
 ## Note per lo standalone
 

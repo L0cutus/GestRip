@@ -325,11 +325,18 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	must(t, err)
 	partenza = time.Now()
 	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
-	alLavoro := false // mentre finisce il ritorno systemd deve dirlo: è la domanda di «giornale risolvi»
+	// Mentre finisce il ritorno systemd deve dire che l'aiutante lavora: è la domanda di «giornale risolvi». Una richiesta scritta in quel
+	// momento (slice 283: serve riacceso da un aiutante che sta uscendo) la raccoglie la unit path quando ha finito.
+	alLavoro, giroAiutante := false, ""
+	richiesta, err := scambio.CodificaRichiesta(scambio.Richiesta{Tipo: scambio.TipoRiprendi, Id: id})
+	must(t, err)
 	aspetta("il ritorno non è finito", 2*time.Minute, func() bool {
 		lavora, err := scambio.AiutanteAlLavoro(context.Background())
 		must(t, err)
-		alLavoro = alLavoro || lavora
+		if _, err := os.Lstat(scambio.FileRichiesta); lavora && !alLavoro && errors.Is(err, fs.ErrNotExist) { // la sua l'ha già tolta
+			alLavoro, giroAiutante = true, mostra(t, "gestrip-scambio.service", "InvocationID")
+			must(t, os.WriteFile(scambio.FileRichiesta, richiesta, 0o600))
+		}
 		return giornale.Leggi(scambio.CartellaDati).Stato == giornale.FallitaConRitorno
 	})
 	aspetta("/healthz non risponde dopo il ritorno", time.Minute, func() bool {
@@ -340,6 +347,12 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	if !alLavoro {
 		t.Error("l'aiutante non è mai risultato al lavoro")
 	}
+	aspetta("la richiesta scritta mentre l'aiutante lavorava non è stata raccolta", time.Minute, func() bool {
+		_, err := os.Lstat(scambio.FileRichiesta)
+		lavora, errL := scambio.AiutanteAlLavoro(context.Background())
+		must(t, errL)
+		return errors.Is(err, fs.ErrNotExist) && !lavora && mostra(t, "gestrip-scambio.service", "InvocationID") != giroAiutante
+	})
 	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.4.0" {
 		t.Errorf("current %v %v", c, err)
 	}

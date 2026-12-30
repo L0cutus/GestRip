@@ -578,7 +578,9 @@ func TestAggiornaConDatiIncerti(t *testing.T) {
 func TestPaginaConDatiInMovimento(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "stato.json")
 	inMovimento(t, f, idFermato, "", "/x/da-parte-che-non-c-è")
-	if u := ultimoScambio(f); u.Esito != "spostamento dei dati in corso" || u.Da != "1.4.0" || u.A != "1.5.0" {
+	dati := t.TempDir()
+	mettiGiornale(t, dati, func(r *giornale.Registrazione) { interrottaAlPasso2(r); r.Id = idFermato })
+	if u := ultimoScambio(f, dati); u.Esito != "spostamento dei dati in corso" || u.Da != "1.4.0" || u.A != "1.5.0" {
 		t.Errorf("%+v", u)
 	}
 }

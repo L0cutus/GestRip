@@ -189,7 +189,7 @@ func TestProvaRipresa(t *testing.T) {
 			t.Fatalf("%q %v", e, err)
 		}
 		n.provaFinita()
-		voluti := []string{"fsync stato", "ferma", "fsync opt", "fsync stato", "prima di prova-in-corso", "prova-in-corso", "avvia", "salute", "prima di riuscito", "riuscito", "ferma", "avvia"}
+		voluti := []string{"fsync stato", "ferma", "fsync opt", "prima di cambio-in-corso", "cambio-in-corso", "fsync stato", "prima di prova-in-corso", "prova-in-corso", "avvia", "salute", "prima di riuscito", "riuscito", "ferma", "avvia"}
 		if n.eventi = n.eventi[1:]; !slices.Equal(n.eventi, voluti) {
 			t.Errorf("passi %v\nvoluti %v", n.eventi, voluti)
 		}
@@ -406,7 +406,7 @@ func TestProvaBlackoutRipetuti(t *testing.T) {
 		for i := 1; i <= 3; i++ {
 			n.a.accensione = func() (string, error) { return "accensione-" + string(rune('0'+i)), nil }
 			n.acceso, n.fermate, n.avvii = false, 0, 0
-			passo := 9 // il primo evento è la richiesta tolta
+			passo := 11 // il primo evento è la richiesta tolta
 			if vietato {
 				passo++ // il segno che si apre
 			}
@@ -418,7 +418,18 @@ func TestProvaBlackoutRipetuti(t *testing.T) {
 			}
 		}
 		n.riaccendiIlPC(4)
+		// Chi arriva da fuori con i lucchetti già presi, prima della decisione: la nuova non parte, nemmeno con il «prova-in-corso» di prima.
+		guardato, dati := false, foto(t, n.a.cartellaDati)
+		n.sottoLucchetti = func() {
+			guardato = true
+			if n.parte("1.3.0") || n.parte("1.0.0") || !uguali(dati, foto(t, n.a.cartellaDati)) {
+				t.Errorf("giro %d: sotto i lucchetti parte da fuori, o dati cambiati: %+v", giro, n.ultimo(t))
+			}
+		}
 		e, err := n.riprendi()
+		if !guardato {
+			t.Error("lucchetti mai visti presi")
+		}
 		// La quarta volta la nuova non si riavvia: il primo avvio viene dopo l'esito.
 		if i, j := slices.Index(n.eventi, "avvia"), slices.IndexFunc(n.eventi, func(x string) bool {
 			return x == aggiorna.EsitoRitornoInCorso || x == aggiorna.EsitoFallito
@@ -451,7 +462,7 @@ func TestProvaSenzaSegnoDueBlackout(t *testing.T) {
 		if contenuto != "" {
 			scriviFile(t, file, contenuto)
 		}
-		if !n.interrompiA(9) || n.avvii != 1 {
+		if !n.interrompiA(11) || n.avvii != 1 {
 			t.Fatalf("%v", n.eventi)
 		}
 		n.riaccendiIlPC(2)
@@ -493,7 +504,7 @@ func TestProvaRipresaBlackoutOvunque(t *testing.T) {
 				n.eventi, n.spegniA, n.acceso, n.fermate, n.avvii = nil, 0, false, 0, 0
 				prima := n.foto()
 				_, errAperta := os.Lstat(n.dati(NomeAperta))
-				apertaPrima, decisoPrima := errAperta == nil, n.ultimo(t).Id == idInterrotta && n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso
+				apertaPrima, decisoPrima := errAperta == nil, n.ultimo(t).Id == idInterrotta && n.ultimo(t).Esito != aggiorna.EsitoProvaInCorso && n.ultimo(t).Esito != aggiorna.EsitoCambioInCorso
 				if u := n.ultimo(t); u.Id == idInterrotta && (u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoRitornato) {
 					if err := n.a.servizio.Avvia(t.Context()); err != nil {
 						t.Fatal(err)
@@ -730,7 +741,7 @@ func TestProvaRipresaGuasti(t *testing.T) {
 			}
 			return fsync(d)
 		}
-		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.ultimo(t).Id != "" || n.acceso || n.avvii != 1 {
+		if e, err := n.riprendi(); !errors.Is(err, errFinto) || e != "" || n.ultimo(t).Esito != aggiorna.EsitoCambioInCorso || n.acceso || n.avvii != 1 {
 			t.Errorf("%q %v, avvii %d", e, err, n.avvii)
 		}
 	})

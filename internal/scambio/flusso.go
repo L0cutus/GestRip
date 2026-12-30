@@ -425,6 +425,12 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	}
 	if segnale {
 		errF := g.ferma(fermo)
+		// Il comando è morto: nessuno chiude il giornale, e con «fallito» serve non partirebbe più. Resta «ritorno-in-corso»: serve, riacceso,
+		// chiede la ripresa e lo finisce finisciIlRitorno.
+		if atteso, errA := a.comandoAspetta(g.ric.Id); errF == nil && errA == nil && !atteso {
+			return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto e il comando non aspetta più: si finisce "+
+				"con la ripresa"), a.riaccendi(fermo, ""))
+		}
 		esito, errG := g.fallito(errors.Join(err, errF), motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
 			"di prima: "+esitoFermata(errF)+dati)
 		return esito, errors.Join(causa, errG)

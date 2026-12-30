@@ -32,7 +32,9 @@ Perché ogni riga del servizio:
   nuova (`TempoAvvio`, 15 minuti) e, se la nuova non risponde, il ritorno: fermata, rinomine, avvio e attesa della
   vecchia (altri 15 minuti), un'eventuale fermata. Un oneshot senza tetto resterebbe appeso per sempre. Allo scadere
   systemd manda SIGTERM: prima dello scambio l'aiutante avvia la vecchia e registra «fallito-prima»; dopo, avvia la
-  versione di `current` e registra «fallito: interrotto»; durante l'attesa della vecchia l'esito resta «ritornato».
+  versione di `current` e registra «fallito: interrotto»; durante l'attesa della vecchia ferma il servizio, registra «fallito» e lo
+  riaccende, oppure, se il comando non aspetta più, lo riaccende e lascia «ritorno-in-corso», che finisce la ripresa. Se è il PC che si
+  spegne, dal cambio di versione in poi non scrive nessun esito: si finisce alla prossima accensione.
 - `UMask=0077`: file nuovi solo di root; l'aiutante mette a mano i permessi che servono (0755/0644 per la versione,
   0644 per lo stato, che la 211c legge).
 - `LimitCORE=0`: niente core dump.

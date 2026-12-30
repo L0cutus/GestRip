@@ -283,6 +283,9 @@ func TestRipresaQuadroNonBuono(t *testing.T) {
 		{"cambio in corso da un'altra partenza", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, A: "1.3.0"})
 		}},
+		{"cambio in corso verso un'altra versione", false, func(t *testing.T, p *prova) {
+			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.4.0"})
+		}},
 		{"cambio in corso con un riferimento", false, func(t *testing.T, p *prova) {
 			p.segnaStato(t, aggiorna.Scambio{Esito: aggiorna.EsitoCambioInCorso, Id: idInterrotta, Da: "1.0.0", A: "1.3.0", Riferimento: idDaDisfare})
 		}},

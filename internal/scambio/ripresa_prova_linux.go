@@ -192,8 +192,8 @@ func (a *ambiente) ultimaScrittura(u Utente) (time.Time, error) {
 // quadroInProva riconosce, in sola lettura, un aggiornamento interrotto con la nuova corrente e niente ancora spostato. atteso è
 // come in quadroRimesso. Devono valere tutte insieme:
 //   - il giornale parla di quell'id, un aggiornamento fra due versioni diverse, all'ultimo passo;
-//   - per quell'id nello stato non c'è niente, oppure «cambio-in-corso» o «prova-in-corso» (slice 283), oppure «dati-in-movimento» con un posto valido e nessuna scrittura nel database
-//     dopo; di un'altra operazione nessun «dati-in-movimento» ancora aperto;
+//   - per quell'id nello stato non c'è niente, oppure «cambio-in-corso» o «prova-in-corso» (slice 283), oppure «dati-in-movimento» con
+//     un posto valido e nessuna scrittura nel database dopo; di un'altra operazione nessun «dati-in-movimento» ancora aperto;
 //   - current è la versione nuova, installata; per finire un ritorno anche quella di prima lo è;
 //   - gestrip.db è al suo posto e la copia di prima è ancora in scambio-prima, con i controlli di sempre; per finire un ritorno è
 //     anche quella scritta nel segno, se c'è;
@@ -292,9 +292,24 @@ func (a *ambiente) quadroInProva(id string, u Utente, atteso giornale.Stato) (*g
 		ripresa: true, segno: segno, errSegno: errS}, nil
 }
 
+// annunciaIlCambio, a servizio fermo e prima dei lucchetti, rende durevole current e scrive «cambio-in-corso»: con i lucchetti presi e
+// l'esito di prima («prova-in-corso», o niente) un avvio da fuori farebbe partire la nuova prima della decisione, anche a tentativi finiti
+// (slice 283). Il quadro si rifà subito prima di scrivere: un ritorno già deciso («dati-in-movimento») non si copre. current è già
+// durevole sulla nuova, quindi quadroIntatto non può prenderlo per un database mai toccato.
+func (a *ambiente) annunciaIlCambio(id string, u Utente) error {
+	if err := fsyncDellaCartella(a.radice); err != nil {
+		return fmt.Errorf("current non è sicuro sul disco: %w", err)
+	}
+	g, err := a.quadroInProva(id, u, giornale.Interrotta)
+	if err != nil || (g.stato.UltimoScambio.Id == id && g.stato.UltimoScambio.Esito == aggiorna.EsitoDatiInMovimento) {
+		return err
+	}
+	return g.registra(aggiorna.EsitoCambioInCorso, "aggiornamento interrotto: si ricontrolla la versione "+g.ric.Versione)
+}
+
 // finisciLaProva finisce l'aggiornamento interrotto id, già riconosciuto da quadroInProva (g). Ordine: segno del tentativo,
-// fermata, quadro, i due lucchetti, quadro, current durevole; poi il ritorno, se era già deciso, oppure segno della prova,
-// «prova-in-corso», avvio e controllo della nuova. Fino a «prova-in-corso» ogni dubbio è un rifiuto con niente toccato.
+// fermata, current durevole, quadro, «cambio-in-corso», i due lucchetti, quadro; poi il ritorno, se era già deciso, oppure segno della
+// prova, «prova-in-corso», avvio e controllo della nuova. Fino a «prova-in-corso» ogni dubbio è un rifiuto con dati e current non toccati.
 //
 // Un segnale mentre si aspetta una versione lascia lo stato com'è, senza esito: il comando non c'è più, e alla prossima
 // accensione si riprende. Durante il ritorno le rinomine finiscono comunque.
@@ -318,7 +333,7 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	fermo := context.WithoutCancel(ctx)
 	u, nuova := g.utente, g.ric.Versione
 	rifiuto := func(err error) error {
-		return fmt.Errorf("aggiornamento %s interrotto, non lo finisco da solo: %w. Dati, current e stato non toccati", id, err)
+		return fmt.Errorf("aggiornamento %s interrotto, non lo finisco da solo: %w. Dati e current non toccati", id, err)
 	}
 	lavora, err := a.giàAlLavoro(ctx, nuova)
 	if err != nil {
@@ -334,15 +349,13 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	if err := g.ferma(fermo); err != nil {
 		return "", rifiuto(fmt.Errorf("fermata del servizio non riuscita, non lo avvio: %w", err))
 	}
+	if err := a.annunciaIlCambio(id, u); err != nil {
+		return "", rifiuto(errors.Join(err, a.riaccendi(fermo, "")))
+	}
 	g, lascia, err := a.quadroSottoILucchetti(ctx, id, u, a.quadroInProva)
 	defer func() { _ = lascia() }() // già lasciati prima di ogni riavvio del servizio; qui solo per gli errori
 	var segno segnoProva
 	var vietato string
-	if err == nil {
-		if err = fsyncDellaCartella(a.radice); err != nil {
-			err = fmt.Errorf("current non è sicuro sul disco: %w", err)
-		}
-	}
 	if err == nil {
 		err = ctx.Err() // prima di contare la ripresa: un segnale arrivato fin qui non deve consumarne una
 	}

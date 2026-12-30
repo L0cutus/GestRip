@@ -1971,12 +1971,16 @@ Via del coordinatore del 17/11, tutto approvato:
   primo non si scrive è «fallito-prima» e non cambia niente; se non si scrive il secondo si fa il ritorno intero con la copia, perché lo stato può dirlo lo stesso e la nuova essere già
   partita. Sono transizioni senza `dati_nuovi`: `aggiorna` aspetta. **Dopo un blackout:** «cambio-in-corso» con `current` sulla partenza è «database mai toccato» (`quadroIntatto`); tutti e due
   con `current` sulla nuova sono la prova della 280 (`quadroInProva`), con lo stesso conto dei tentativi e lo stesso permesso di tornare; «prova-in-corso» con `current` sulla partenza non
-  dovrebbe esistere e resta fermo. `finisciLaProva` scrive «prova-in-corso» prima di ogni riavvio della nuova. Una versione di prima della 283 leggerebbe lo stato come illeggibile: da
+  dovrebbe esistere e resta fermo. `finisciLaProva`, a servizio fermo e con `current` durevole, riscrive «cambio-in-corso» prima di prendere i lucchetti (mai sopra «dati-in-movimento»):
+  mentre decide non parte nessuno, nemmeno a tentativi finiti; «prova-in-corso» torna solo prima di ogni riavvio della nuova. Quindi «cambio-in-corso» vuol dire solo «non parte nessuno», e
+  «database mai toccato» vale solo con `current` sulla partenza. Una versione di prima della 283 leggerebbe lo stato come illeggibile: da
   nuova non parte e l'aiutante torna indietro; non capita, perché `Ammissibile` accetta solo versioni più nuove di quella dell'aiutante. Una nuova avviata da un aiutante di prima della 283
   non trova esiti e parte come prima.
   **`serve` parte solo se è la versione di `current`**, sul database della macchina, anche a giornale chiuso o senza giornale (`versioneFuoriPosto`). `current` che manca: parte con una riga negli avvisi, ma
   mai con un'operazione senza esito. `current` che non si legge: non parte. Lanciare a mano da `releases/` una versione diversa sui dati del negozio non si può più. Nel ritorno, un segnale durante il
   controllo della versione di prima **ferma** il servizio prima di scrivere «fallito»; poi lo riaccende `dopoIlFallito`.
+  Se il comando non aspetta più, «fallito» lascerebbe il negozio fermo: resta «ritorno-in-corso», il servizio si riaccende e chiede la ripresa (276). La cartella della macchina si riconosce anche
+  da un collegamento (`nellaCartellaDellaMacchina`); per `giornale risolvi` conta solo lei, per il resto anche il nome `gestrip.db`.
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.

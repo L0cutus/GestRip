@@ -83,7 +83,7 @@ type negozio struct {
 	sottoLucchetti  func()
 	fermaKo         func(volta int) error
 	avviaKo, altroB bool
-	nuovaPuò        bool // slice 280: la nuova è in prova, e senza un esito può partire
+	nuovaPuò        bool // slice 280: la nuova è in prova, e parte dopo «prova-in-corso» (283)
 	nuovaSorda      bool // parte ma non risponde
 	nuovaApre       bool // parte e si apre: lo segna come serve
 	altroSullaPorta bool // risponde un programma che non è il servizio
@@ -184,8 +184,8 @@ func (n *negozio) evento(nome string) {
 	for _, v := range []string{"1.0.0", "1.3.0"} {
 		if n.parte(v) && (v != "1.0.0" || !slices.Contains(n.eventi, aggiorna.EsitoRitornoInCorso)) {
 			u := n.ultimo(n.t)
-			if v == "1.3.0" && (u.Esito == aggiorna.EsitoRientrato || (n.nuovaPuò && (u.Id != idInterrotta || u.Esito == aggiorna.EsitoRiuscito || u.Esito == aggiorna.EsitoProvaInCorso))) {
-				continue // rientro finito, o prova: è lei che deve partire
+			if v == "1.3.0" && (u.Esito == aggiorna.EsitoRientrato || (n.nuovaPuò && (u.Esito == aggiorna.EsitoRiuscito || (u.Esito == aggiorna.EsitoProvaInCorso && slices.Contains(n.eventi, u.Esito))))) {
+				continue // rientro finito, o prova annunciata in questo giro (non quella trovata nello stato): è lei che deve partire
 			}
 			if v != "1.0.0" || (u.Esito != aggiorna.EsitoRitornoInCorso && u.Esito != aggiorna.EsitoRitornato) {
 				n.t.Errorf("dopo «%s» parte da fuori la %s: %v", nome, v, n.eventi)

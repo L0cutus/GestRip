@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -463,14 +464,49 @@ func TestPaginaAggiornamentiCorrenteDiversa(t *testing.T) {
 	}
 }
 
-// Le parole per il titolare dei due esiti della 283.
-func TestPaginaAggiornamentiCambioEProva(t *testing.T) {
-	for esito, parole := range map[string]string{aggiorna.EsitoCambioInCorso: "cambio di versione in corso",
-		aggiorna.EsitoProvaInCorso: "controllo della versione nuova in corso"} {
-		file := filepath.Join(t.TempDir(), "stato.json")
-		must(t, aggiorna.RegistraScambio(file, aggiorna.Scambio{Esito: esito, Id: idAggiorna, Da: "1.4.0", A: "1.5.0", Quando: oraChiusa, Messaggio: "prova"}))
-		if u := ultimoScambio(file); u.Operazione != operazioneAggiornamento || u.Esito != parole {
-			t.Errorf("%+v", u)
+// Le parole per il titolare degli esiti di passaggio (slice 283): «… in corso» solo se il giornale ha quell'operazione ancora aperta.
+// Aiutante ucciso e giornale risolto a mano, o già a un'altra operazione: lo stato non cambia più, e la pagina non deve dire per
+// sempre che è in corso.
+func TestPaginaAggiornamentiEsitiDiPassaggio(t *testing.T) {
+	const interrotto = "interrotto prima della fine"
+	for esito, parole := range map[string]string{
+		aggiorna.EsitoCambioInCorso:   "cambio di versione in corso",
+		aggiorna.EsitoProvaInCorso:    "controllo della versione nuova in corso",
+		aggiorna.EsitoDatiInMovimento: "spostamento dei dati in corso",
+		aggiorna.EsitoRitornoInCorso:  "ritorno alla versione di prima in corso",
+		aggiorna.EsitoRientroInCorso:  "rientro alla versione attuale in corso",
+	} {
+		aperta := func(r *giornale.Registrazione) { interrottaAlPasso2(r); r.Id = idAggiorna }
+		for _, c := range []struct {
+			nome, voluto string
+			prepara      func(dati string)
+		}{
+			{"aperta", parole, func(dati string) { mettiGiornale(t, dati, aperta) }},
+			{"risolta a mano", interrotto, func(dati string) {
+				mettiGiornale(t, dati, aperta)
+				l, err := giornale.Prendi(dati)
+				must(t, err)
+				_, err = giornale.Risolvi(l, clock.NuovoFinto(oraChiusa), "")
+				must(t, errors.Join(err, l.Rilascia()))
+			}},
+			{"chiusa", interrotto, func(dati string) {
+				mettiGiornale(t, dati, func(r *giornale.Registrazione) { r.Id, r.Esito = idAggiorna, giornale.EsitoFallitaSenzaRitorno })
+			}},
+			{"aperta un'altra", interrotto, func(dati string) {
+				mettiGiornale(t, dati, func(r *giornale.Registrazione) { interrottaAlPasso2(r); r.Id = idMessiPagina })
+			}},
+			{"senza giornale", interrotto, func(string) {}},
+		} {
+			dati, file := t.TempDir(), filepath.Join(t.TempDir(), "stato.json")
+			c.prepara(dati)
+			sc := aggiorna.Scambio{Esito: esito, Id: idAggiorna, Da: "1.4.0", A: "1.5.0", Quando: oraChiusa, Messaggio: "prova"}
+			if esito != aggiorna.EsitoCambioInCorso && esito != aggiorna.EsitoProvaInCorso {
+				sc.DatiNuovi = "/x/da-parte"
+			}
+			must(t, aggiorna.RegistraScambio(file, sc))
+			if u := ultimoScambio(file, dati); u.Operazione != operazioneAggiornamento || u.Esito != c.voluto {
+				t.Errorf("%s, %s: %+v", esito, c.nome, u)
+			}
 		}
 	}
 }
@@ -483,7 +519,7 @@ func TestPaginaAggiornamentiTornaIndietroEOre(t *testing.T) {
 		Da: "1.5.0", A: "1.4.0", Quando: oraChiusa, Messaggio: "prova"}); err != nil {
 		t.Fatal(err)
 	}
-	u := ultimoScambio(file)
+	u := ultimoScambio(file, dati)
 	if u.Operazione != operazioneTornaIndietro || u.Esito != esitiInParole[aggiorna.EsitoRientrato] || u.Da != "1.5.0" {
 		t.Fatalf("%+v", u)
 	}

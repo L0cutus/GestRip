@@ -163,7 +163,7 @@ func TestRipresaProvaNonScritta(t *testing.T) {
 		if e, err := n.riprendi(); e != "" || !errors.Is(err, errFinto) || n.acceso || n.avvii != 1 || n.eventi[len(n.eventi)-1] != "avvia" {
 			t.Errorf("«%s»: %q %v, acceso %v: %v", trovato, e, err, n.acceso, n.eventi)
 		}
-		if n.ultimo(t).Esito != trovato || !uguali(prima, foto(t, n.a.cartellaDati)) {
+		if n.ultimo(t).Esito != aggiorna.EsitoCambioInCorso || !uguali(prima, foto(t, n.a.cartellaDati)) {
 			t.Errorf("«%s»: cambiato: %+v", trovato, n.ultimo(t))
 		}
 		n.registraKo = map[string]error{}
@@ -205,4 +205,113 @@ func TestRitornoInterrottoFermaIlServizio(t *testing.T) {
 			t.Errorf("ko %v: ritorno non fatto: %v", ko, err)
 		}
 	}
+}
+
+// Lo stesso segnale, ma il comando è già morto: nessuno chiude il giornale, e con «fallito» serve resterebbe fermo per sempre. Resta
+// «ritorno-in-corso» e il servizio si riaccende: è serve a chiedere la ripresa, che finisce il ritorno. Se non si sa se aspetta, «fallito».
+func TestRitornoInterrottoSenzaComando(t *testing.T) {
+	for _, c := range []struct {
+		nome       string
+		errComando error
+		fermataKo  bool
+		esito      string
+		coda       []string
+	}{
+		{"comando morto", nil, false, "", []string{"ferma", "avvia"}},
+		{"comando morto, fermata non riuscita", nil, true, aggiorna.EsitoFallito, []string{"ferma", "esito"}},
+		{"non si sa", errFinto, false, aggiorna.EsitoFallito, []string{"ferma", "esito", "riaccendi"}},
+	} {
+		p := nuovaProva(t)
+		p.richiedi(t, "1.3.0")
+		p.erroriUnaVolta["binario"] = errFinto
+		n := 0
+		p.a.servizio = servizioConSegnaleNelRitorno{servizioFinto{p}, &n}
+		registra := p.a.registra
+		p.a.registra = func(f string, s aggiorna.Scambio) error {
+			if s.Esito == aggiorna.EsitoRitornoInCorso {
+				p.a.comandoAspetta = func(string) (bool, error) { return false, c.errComando }
+				if c.fermataKo {
+					p.errori["ferma"] = errFinto
+				}
+			}
+			return registra(f, s)
+		}
+		e, err := p.a.esegui(context.Background())
+		resta := c.esito
+		if resta == "" {
+			resta = aggiorna.EsitoRitornoInCorso
+		}
+		if e != c.esito || err == nil || p.ultimo(t).Esito != resta || p.ultimo(t).DatiNuovi == "" ||
+			!slices.Equal(p.chiamate[len(p.chiamate)-len(c.coda):], c.coda) {
+			t.Errorf("%s: %q %v, resta %+v, %v", c.nome, e, err, p.ultimo(t), p.chiamate)
+		}
+		if p.corrente(t) != "1.0.0" || p.leggi(t, NomeDatabase) != contenutoDiPrima {
+			t.Errorf("%s: ritorno non fatto", c.nome)
+		}
+	}
+}
+
+// Nella ripresa «cambio-in-corso» si scrive prima dei lucchetti (slice 283). Se current non è durevole o la scrittura cade è un
+// rifiuto, prima dei lucchetti e senza contare una ripresa; se il quadro sotto i lucchetti rifiuta resta «cambio-in-corso» con current
+// sulla nuova. In tutti i casi all'accensione dopo si finisce, con lo stesso conto. «dati-in-movimento» non si copre mai.
+func TestRipresaAnnunciaIlCambio(t *testing.T) {
+	for _, trovato := range []string{"", aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso} {
+		for _, guasto := range []string{"fsync", "scrittura", "quadro"} {
+			n := inProva(t, false)
+			n.trovato(trovato)
+			resta, preso, fsync := trovato, false, fsyncDellaCartella
+			copia := n.dati(CartellaCopie + "/" + idInterrotta)
+			n.sottoLucchetti = func() { preso = true }
+			switch guasto {
+			case "fsync":
+				una := false
+				fsyncDellaCartella = func(d string) error {
+					if d == n.a.radice && !una {
+						una = true
+						return errFinto
+					}
+					return fsync(d)
+				}
+			case "scrittura":
+				n.registraKo[aggiorna.EsitoCambioInCorso] = errFinto
+			case "quadro":
+				resta = aggiorna.EsitoCambioInCorso
+				n.sottoLucchetti = func() {
+					preso = true
+					if err := os.Rename(copia, copia+".x"); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+			e, err := n.riprendi()
+			if e != "" || err == nil || (guasto != "quadro" && !errors.Is(err, errFinto)) || n.acceso || n.avvii != 1 || preso != (guasto == "quadro") {
+				t.Errorf("«%s», %s: %q %v, avvii %d, lucchetti %v: %v", trovato, guasto, e, err, n.avvii, preso, n.eventi)
+			}
+			if n.ultimo(t).Esito != resta || n.corrente(t) != "1.3.0" || n.segno().Riprese != 0 {
+				t.Errorf("«%s», %s: resta %+v, segno %+v", trovato, guasto, n.ultimo(t), n.segno())
+			}
+			if guasto == "quadro" {
+				if err := os.Rename(copia+".x", copia); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fsyncDellaCartella, n.registraKo, n.sottoLucchetti = fsync, map[string]error{}, nil
+			n.riaccendiIlPC(2)
+			if e, err := n.riprendi(); e != aggiorna.EsitoRiuscito || err != nil || n.segno().Riprese != 1 {
+				t.Fatalf("«%s», %s: %q %v, segno %+v", trovato, guasto, e, err, n.segno())
+			}
+			n.provaFinita()
+		}
+	}
+	// Il ritorno deciso si vede solo dopo la fermata: si guarda di nuovo prima di scrivere.
+	n := inProva(t, false)
+	n.dopoLaFermata = func() {
+		if err := aggiorna.RegistraScambio(n.a.fileStato, movimentoDi(n.prova)); err != nil {
+			t.Error(err)
+		}
+	}
+	if e, _ := n.riprendi(); e != aggiorna.EsitoRitornato || slices.Contains(n.eventi, "prima di "+aggiorna.EsitoCambioInCorso) {
+		t.Errorf("%q: %v", e, n.eventi)
+	}
+	n.tornata(aggiorna.InizioRitornoRipreso)
 }

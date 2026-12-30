@@ -224,7 +224,7 @@ func TestPaginaAggiornamentiStatoSoloMassimo(t *testing.T) {
 	if err := aggiorna.AggiornaMassimo(file, "1.5.0"); err != nil {
 		t.Fatal(err)
 	}
-	if u := ultimoScambio(file); !u.Nessuna || u.Problema != "" {
+	if u := ultimoScambio(file, t.TempDir()); !u.Nessuna || u.Problema != "" {
 		t.Fatalf("%+v", u)
 	}
 }

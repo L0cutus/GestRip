@@ -35,7 +35,8 @@ func comandoCopiaPerIlRitorno(ctx context.Context, args []string, dati string, o
 	}
 	id := args[0]
 	// Lanciata a mano aprirebbe un database che l'aiutante può star spostando (voce 75, slice 283). Quando la lancia lui il comando
-	// aspetta sempre, con i due lucchetti: l'ha controllato subito prima di fermare il servizio.
+	// aspetta con i due lucchetti: l'ha controllato subito prima di fermare il servizio. Se è morto durante la fermata la copia si rifiuta
+	// e l'aiutante chiude con «fallito-prima», senza aver toccato niente.
 	let := giornale.Leggi(dati)
 	if let.Stato != giornale.InCorso || let.Reg.Id != id || let.Reg.Operazione != operazioneAggiornamento || !giornale.AggiornamentoInCorso(dati) {
 		return fmt.Errorf("copia per il ritorno: l'aggiornamento %s non è in corso: non ho fatto niente", id)

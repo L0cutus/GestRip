@@ -203,7 +203,7 @@ func (s paginaAggiornamentiDiServe) Stato(ctx context.Context) web.StatoAggiorna
 	if s.isolata {
 		st.Stato, st.VersioniProblema = web.UltimaOperazione{Problema: testoIsolata}, testoIsolata
 	} else {
-		if st.Stato, e = entro(cc, s, parteStato, func() web.UltimaOperazione { return ultimoScambio(s.a.fileStato) }); e != parteFatta {
+		if st.Stato, e = entro(cc, s, parteStato, func() web.UltimaOperazione { return ultimoScambio(s.a.fileStato, dati) }); e != parteFatta {
 			st.Stato = web.UltimaOperazione{Problema: problema(e, testoScaduto)}
 		}
 		s.versioni(cc, &st)
@@ -348,8 +348,14 @@ var esitiInParole = map[string]string{
 	aggiorna.EsitoRientrato:       "tornato alla versione attuale, perché quella di prima non rispondeva",
 }
 
-// ultimoScambio è l'ultimo scambio del file di stato dell'aiutante (aggiorna.LeggiStato non crea niente).
-func ultimoScambio(file string) web.UltimaOperazione {
+// esitiDiPassaggio: l'aiutante sta ancora lavorando, o si è fermato lì.
+var esitiDiPassaggio = []string{aggiorna.EsitoCambioInCorso, aggiorna.EsitoProvaInCorso, aggiorna.EsitoDatiInMovimento,
+	aggiorna.EsitoRitornoInCorso, aggiorna.EsitoRientroInCorso}
+
+// ultimoScambio è l'ultimo scambio del file di stato dell'aiutante (aggiorna.LeggiStato non crea niente). Un esito di passaggio può
+// restare lì per sempre (aiutante ucciso, giornale risolto a mano): è «in corso» solo se il giornale di dati ha quell'operazione ancora
+// aperta (slice 283).
+func ultimoScambio(file, dati string) web.UltimaOperazione {
 	s, presente, err := aggiorna.LeggiStato(file)
 	switch {
 	case err != nil:
@@ -365,6 +371,11 @@ func ultimoScambio(file string) web.UltimaOperazione {
 	e, ok := esitiInParole[u.Esito]
 	if !ok {
 		e = visibile(u.Esito)
+	}
+	if slices.Contains(esitiDiPassaggio, u.Esito) {
+		if r := giornale.Leggi(dati).Reg; r == nil || r.Id != u.Id || r.Esito != "" { // risolta a mano: non ha più l'id
+			e = "interrotto prima della fine"
+		}
 	}
 	return web.UltimaOperazione{Operazione: op, Da: u.Da, A: u.A, Quando: u.Quando, Esito: e}
 }

@@ -322,7 +322,7 @@ func TestServeSegnaCheSiApre(t *testing.T) {
 		}
 		return string(b), err
 	}
-	// Il database detto con un collegamento nel percorso: luoghiDellaMacchina non lo riconosce, il segno c'è lo stesso.
+	// Un database che non è quello della macchina (luoghiDellaMacchina dà nil), detto con un collegamento: il segno c'è lo stesso.
 	senzaLuoghi = true
 	if b, err := prova(operazioneAggiornamento, "1.4.0", "1.5.0", nil, "127.0.0.1:0"); !strings.Contains(b, idRipresa) || err != nil {
 		t.Errorf("con un collegamento nel percorso: %q %v", b, err)

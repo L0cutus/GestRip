@@ -116,18 +116,15 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 	return err
 }
 
-// databaseDellaMacchina e aiutanteAlLavoro sono agganci per i test.
-var (
-	databaseDellaMacchina = func(db string) bool { return luoghiDellaMacchina(db) != nil }
-	aiutanteAlLavoro      = scambio.AiutanteAlLavoro
-)
+// aiutanteAlLavoro è un aggancio per i test.
+var aiutanteAlLavoro = scambio.AiutanteAlLavoro
 
-// aiutanteFermo rifiuta risolvi, con il lucchetto delle operazioni già preso, se l'aiutante sta ancora lavorando sul database della
-// macchina (voce 76, slice 283): il comando può essere morto e lui no, e senza il giornale fermo passerebbe tutto mentre sposta i
+// aiutanteFermo rifiuta risolvi, con il lucchetto delle operazioni già preso, se l'aiutante sta ancora lavorando nella cartella della
+// macchina, qualunque sia il nome del file in -db: giornale e lucchetti sono della cartella (voce 76, slice 283): il comando può essere morto e lui no, e senza il giornale fermo passerebbe tutto mentre sposta i
 // dati. Nella ripresa tiene il lucchetto dell'aggiornamento; nel giro normale lo sa solo systemd. Se parte subito dopo non fa danni:
 // senza il comando fa solo la ripresa, e i casi che spostano i dati vogliono anche il lucchetto che ha risolvi.
 func aiutanteFermo(db string) error {
-	if !databaseDellaMacchina(db) {
+	if !nellaCartellaDellaMacchina(db) {
 		return nil
 	}
 	lavora := giornale.AggiornamentoInCorso(filepath.Dir(db))
