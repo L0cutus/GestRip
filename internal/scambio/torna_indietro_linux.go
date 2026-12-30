@@ -39,8 +39,9 @@ const profonditaMassimaMedia = 32
 // (scambiaIlDatabase), POI current alla versione di prima,
 // «ritorno-in-corso», avvio e controllo della versione di prima, «ritornato». Nessun segnale interrompe i passi dallo
 // stop a «ritorno-in-corso»; un segnale durante il controllo lo tronca e la versione di prima si ferma, come quando
-// non risponde («fallito»). Se invece la versione di prima non risponde (senza segnale) e si ferma, il rientro
-// all'attuale con i suoi dati (rientro, slice 214b).
+// non risponde («fallito»), ma se il comando è morto resta «ritorno-in-corso» per la ripresa (lasciaAllaRipresa, slice
+// 286). Se invece la versione di prima non risponde (senza segnale) e si ferma, il rientro all'attuale con i suoi dati
+// (rientro, slice 214b).
 func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	prima := g.ric.Versione
 	media, err := a.controllaTornaIndietro(ctx, g)
@@ -148,6 +149,11 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 		if !segnale && errF == nil {
 			// Non risponde e si è fermata: si torna all'attuale con i suoi dati (slice 214b, D-225).
 			return a.rientro(ctx, g, cfd, err, fatto, cartella, saltati, nota, &interrotto)
+		}
+		if segnale {
+			if errR := a.lasciaAllaRipresa(fermo, g, errF, fatto); errR != nil {
+				return "", errors.Join(err, errR)
+			}
 		}
 		return g.fallito(errors.Join(err, errF), fatto+perché+": "+esitoFermata(errF)+dati+nota)
 	}

@@ -1995,6 +1995,9 @@ Via del coordinatore del 17/11, tutto approvato:
   nelle riprese un rifiuto. **Nessuna eccezione alla D-280 per questo caso** (coordinatore, 30/12/2026): per arrivarci bisogna lanciare `serve` da un terminale in quei minuti.
   L'aiutante non crea mai il file: lo creano `serve`, `aggiorna`, `torna-indietro` e la richiesta di ripresa. Se manca rifiuta, perché non sa se un altro `serve` c'è. La pagina di blocco non lo tiene.
   Root non lo crea nella cartella di un altro utente: il servizio non potrebbe più aprirlo.
+- **D-288 (slice 286, 30/12/2026, voce 84).** La scelta della 283 per un segnale durante il controllo della versione di prima sta in una funzione sola, `lasciaAllaRipresa`, usata dal ritorno
+  automatico e dal torna-indietro. Fermata riuscita e comando di sicuro morto: nessun esito, resta «ritorno-in-corso», il servizio si riaccende e la ripresa (`finisciIlRitorno`, non cambiata)
+  arriva a «ritornato», se la versione di prima ha almeno la 276: una più vecchia non sa chiederla. Fermata non riuscita, comando vivo o non si sa: «fallito». Il rientro resta com'era: nessuna ripresa lo finisce (voce 89).
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.

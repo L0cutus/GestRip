@@ -430,11 +430,8 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	}
 	if segnale {
 		errF := g.ferma(fermo)
-		// Il comando è morto: nessuno chiude il giornale, e con «fallito» serve non partirebbe più. Resta «ritorno-in-corso»: serve, riacceso,
-		// chiede la ripresa e lo finisce finisciIlRitorno.
-		if atteso, errA := a.comandoAspetta(g.ric.Id); errF == nil && errA == nil && !atteso {
-			return "", errors.Join(causa, err, errors.New(fatto+", ma il controllo si è interrotto e il comando non aspetta più: si finisce "+
-				"con la ripresa"), a.riaccendi(fermo, ""))
+		if errR := a.lasciaAllaRipresa(fermo, g, errF, fatto); errR != nil {
+			return "", errors.Join(causa, err, errR)
 		}
 		esito, errG := g.fallito(errors.Join(err, errF), motivo+"; "+fatto+" ma interrotto da un segnale durante il controllo della versione "+
 			"di prima: "+esitoFermata(errF)+dati)
@@ -451,6 +448,18 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 		return aggiorna.EsitoRitornoInCorso, errors.Join(causa, err)
 	}
 	return aggiorna.EsitoRitornato, fmt.Errorf("%s: %w", messaggio, causa)
+}
+
+// lasciaAllaRipresa, dopo un segnale durante il controllo della versione di prima (errF: com'è andata la fermata), è uguale nel ritorno e
+// nel torna-indietro (slice 283 e 286). Se il comando è morto nessuno chiude il giornale, e con «fallito» serve non partirebbe più: resta
+// «ritorno-in-corso», e serve, riacceso, chiede la ripresa che lo finisce (finisciIlRitorno). Dà l'errore con cui chiudere il giro senza
+// esito; nil se tocca a «fallito»: fermata non riuscita, comando vivo o non si sa.
+func (a *ambiente) lasciaAllaRipresa(ctx context.Context, g *giro, errF error, fatto string) error {
+	if atteso, err := a.comandoAspetta(g.ric.Id); errF != nil || err != nil || atteso {
+		return nil
+	}
+	return errors.Join(errors.New(fatto+", ma il controllo si è interrotto e il comando non aspetta più: si finisce con la ripresa"),
+		a.riaccendi(ctx, ""))
 }
 
 // esitoFermata è la fine del messaggio dopo una fermata del servizio: «servizio fermato», o «fermata del servizio non

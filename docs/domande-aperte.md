@@ -1027,9 +1027,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
 83. **Due nomi di file non resi durevoli in modo esplicito (letto nel codice con la slice 282, 29/12/2026). Bassa.** Alla prima foto in assoluto `SalvaConLucchetto` (`internal/media`) crea la
    cartella `media` senza fsync della cartella sopra; `backupPrima` (`internal/db/migra.go`) non fa fsync della cartella dopo la copia `.prima-di-…`. Il contenuto dei file è sincronizzato,
    il loro nome no: dopo un blackout in quell'istante la cartella o la copia potrebbe mancare. Non provato.
-84. **Torna-indietro con il comando morto e un segnale durante il controllo della versione di prima: il negozio resta fermo (letto nel codice con la slice 283, 30/12/2026). Da chiudere
-   prima del negozio.** L'aiutante scrive «fallito» e il giornale resta interrotto, quindi serve il tecnico. Nel ritorno automatico la 283 lascia «ritorno-in-corso» e finisce la ripresa; qui il
-   ramo è uguale ed è rimasto com'era. Non riprodotto.
+84. **CHIUSA con la slice 286 (D-288).** Torna-indietro con il comando morto e un segnale durante il controllo della versione di prima: l'aiutante scriveva «fallito», il giornale restava
+   interrotto e il negozio restava fermo anche dopo un riavvio. Riprodotto. Adesso resta «ritorno-in-corso», il servizio si riaccende e la ripresa finisce il torna-indietro.
 85. **L'aiutante lanciato a mano da root non si vede (revisione della 283, 30/12/2026). Bassa.** `giornale risolvi` chiede a systemd se `gestrip-scambio.service` lavora: un `gestrip scambio`
    lanciato da un terminale non risulta. Fuori dall'uso previsto.
 86. **Altri comandi della console guardano il database prima della guardia (letto con la slice 283, 30/12/2026). Bassa.** `conferma-ripristino` adesso controlla prima giornale e richiesta; gli
@@ -1041,6 +1040,15 @@ dove cadono meglio (coordinatore, 07/11/2026).
    Resta fuori il primo aggiornamento che parte da una versione di prima della 285.
 88. **Torna-indietro interrotto da un blackout, e la versione di prima non risponde: serve il tecnico (letto nel codice con la slice 285, 30/12/2026). Da decidere dopo la 84 se va prima del
    negozio.** Senza blackout l'aiutante rientra da solo nella versione di adesso; la ripresa (`finisciIlRitorno`) no, e scrive «fallito». Sono due guasti insieme. Non riprodotto.
+89. **Rientro interrotto da un segnale, con il comando già morto: serve il tecnico (riprodotto con una sonda nella slice 286, 30/12/2026). Da decidere se va prima del negozio.** La versione
+   di prima non risponde, l'aiutante sta rimettendo quella di adesso e arriva un segnale, durante la fermata o durante il controllo. Il database e `current` sono già quelli di adesso, ma l'esito è
+   «fallito»: la ripresa lo rifiuta e resta la pagina di blocco. Sono tre cose insieme: versione di prima che non risponde, segnale senza spegnimento del PC, comando morto. La correzione della 84
+   qui non basta, perché nessuna ripresa finisce un rientro. Si guarda insieme alla 88, dopo la 81: un perimetro solo, in sola lettura (coordinatore, 30/12/2026).
+90. **Un file in più accanto alla copia del database ferma la ripresa del torna-indietro (revisione della 286, 30/12/2026). Solo letto, c'era già.** Comando e aiutante accettano la copia in
+   `scambio-prima/<id>/` anche se nella cartella c'è altro (un `-shm` rimasto, una nota); `quadroRimesso` invece la vuole vuota. Dopo un blackout o un segnale la ripresa rifiuta e serve il
+   tecnico. Non si conosce un modo normale in cui quel file nasca. Rimedio proposto: controllare la cartella prima di spostare i dati, non allentare la ripresa.
+91. **Dopo una ripresa l'esito non dice più quante voci dei media sono state saltate (revisione della 286, 30/12/2026). Bassa, solo letto, c'era già.** `finisciIlRitorno` riscrive il
+   messaggio e tiene solo la nota sul disco. L'elenco resta nel giornale di systemd.
 
 ## Note per lo standalone
 
