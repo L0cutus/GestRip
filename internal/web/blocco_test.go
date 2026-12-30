@@ -41,6 +41,11 @@ func TestPaginaDiBloccoParole(t *testing.T) {
 		{Blocco{Comando: "c"},
 			"GestRip è fermo\nIl file in cui GestRip segna gli aggiornamenti è rovinato: non si può sapere se l'ultimo è finito bene.\n" +
 				apposta + chiama + nonCancellare + "Per chi interviene. Comando: c"},
+		{Blocco{Motivo: BloccoDatabaseRovinato, Dettagli: "x", Comando: "c"}, // slice 288, D-290
+			"GestRip è fermo\nIl database, cioè l'archivio di clienti e riparazioni, risulta rovinato. Può succedere quando manca la corrente.\n" +
+				"GestRip si è fermato apposta, per non peggiorare il danno.\n" +
+				"Che cosa fare. Chiama chi ti aiuta con GestRip: bisogna rimettere i dati dall'ultimo backup buono. Quello che è stato scritto " +
+				"dopo quel backup potrebbe mancare.\n" + nonCancellare + "Per chi interviene: x. Comando: c"},
 	} {
 		h, _, err := PagineDiBlocco(c.b)
 		if err != nil {

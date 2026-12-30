@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path"
 	"path/filepath"
 	"time"
@@ -39,6 +40,8 @@ type Giro struct {
 	Verifica func(ctx context.Context, dati, file string) (Verificato, error)
 	// Dire riceve le righe per chi guarda (il comando le stampa); un suo errore ferma il giro. nil: nessuna.
 	Dire func(riga string) error
+	// Log è il registro per il tecnico: l'errore di SQLite di un database rovinato va solo lì (slice 288). nil: stderr.
+	Log *slog.Logger
 	// Remoto è la copia remota (128) da fare dopo un backup riuscito sulla chiavetta; nil: nessuna (con -cartella
 	// non si fa mai). Avvio è la parola della riga di copie_remote ("" vale a_mano).
 	Remoto *Remoto
@@ -55,6 +58,8 @@ type EsitoGiro struct {
 	Rotazione EsitoRotazione
 	// Remoto è quello che la copia remota ha fatto (vuoto senza copia remota).
 	Remoto EsitoCopiaRemota
+	// DatabaseIntero: il controllo di prima della copia è riuscito, anche se poi il giro è fallito (slice 288).
+	DatabaseIntero bool
 }
 
 func (g Giro) dire(formato string, arg ...any) error {
@@ -73,8 +78,8 @@ func orologioODi(o clock.Orologio) clock.Orologio {
 
 // Esegui fa il giro, nell'ordine: le cartelle temporanee rimaste nella cartella dei dati (PulisciResti) →
 // la destinazione con il suo lucchetto (ApriChiavetta o BloccaDestinazione) → sulla chiavetta i .pending
-// rimasti → Cifra → la verifica completa (stesso SHA-256 e byte) → la destinazione da registrare
-// (ConfermaChiavetta) → la riga nel registro, anche per una verifica fallita → sulla chiavetta la rotazione
+// rimasti → il controllo del database (controllaOriginale, slice 288) → Cifra → la verifica completa (stesso SHA-256 e
+// byte) → la destinazione da registrare (ConfermaChiavetta) → la riga nel registro, anche per una verifica fallita → sulla chiavetta la rotazione
 // 7 + 4 → sulla chiavetta, se configurata, la copia remota (128). Solo una riga 'ok' con la destinazione giusta
 // fa Riuscito; la copia remota non lo cambia (un suo errore è un errore con Riuscito, come la rotazione).
 //
@@ -121,13 +126,16 @@ func (g Giro) Esegui(ctx context.Context) (e EsitoGiro, err error) {
 			return EsitoGiro{}, err
 		}
 	}
+	if e.DatabaseIntero, err = g.controllaOriginale(ctx); err != nil {
+		return e, err
+	}
 	s := Sorgente{DB: g.DB, Archivio: g.Archivio, Orologio: orologioODi(g.Cattura)}
 	r, err := Cifra(ctx, s, dest.Cartella)
 	if err != nil {
 		if dest.Chiavetta() {
 			err = dest.conArchiviDiPrima(ctx, g.DB, orologioODi(g.Registro).Adesso(), err)
 		}
-		return EsitoGiro{}, err
+		return e, err
 	}
 	e.Risultato = r
 	if err := g.dire("archivio scritto: %s\nbyte: %d\nsha256: %s\nmedia: %d\n",

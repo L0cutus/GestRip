@@ -392,6 +392,30 @@ segue lo sviluppo (voce 73 di `docs/domande-aperte.md`).
 **ATTENZIONE: i comandi di sistema di questa procedura (`systemctl`, `runuser`, `install`, `mv`, `chown`…) NON sono ancora stati
 provati. Vanno provati su una macchina di prova prima di usarli in negozio.**
 
+**Se la pagina di blocco dice che il database risulta rovinato** (slice 288, D-290), l'errore di SQLite è in `journalctl -u gestrip`. `serve`
+controlla il database a ogni avvio, in sola lettura; rovinato, non lo apre per lavorarci e non lo migra. È rovinato anche un file di zero byte, se il negozio ha già
+lavorato. Appena i file cambiano la pagina si chiude da sola e systemd riavvia `serve`, che ricontrolla. Mentre l'aiutante aspetta una
+versione, invece, `serve` esce con un errore: se era la versione nuova, e il ritorno è permesso, l'aiutante torna indietro dopo circa un
+minuto e mezzo più la durata dei controlli; se era un ritorno aspetta comunque 15 minuti.
+
+Se ne esce con la procedura qui sotto. Di solito però non c'è nessuna operazione in sospeso, e allora i punti 5 e 6 si saltano. Per
+saperlo, dopo il punto 1:
+
+```
+runuser -u gestrip -- /opt/gestrip/current/bin/gestrip giornale stato -db /var/lib/gestrip/gestrip.db
+python3 -c 'import json; print(json.load(open("/var/lib/gestrip-scambio/stato.json"))["ultimo_scambio"]["esito"])'     # «No such file» se non c'è mai stato un aggiornamento: va bene
+```
+
+I punti 5 e 6 si saltano solo se il primo comando dice «non blocca l'avvio di GestRip» oppure «nessuna operazione (il giornale non
+c'è)», **e** il secondo dice che il file non esiste, oppure un esito diverso da «dati-in-movimento». Se non dice niente, o dà un altro
+errore, non si sa: ci si ferma e si guarda il file. In ogni altro caso la procedura si segue tutta. Saltandoli:
+- si fanno i punti 1, 2, 3, 4, 7, 8 e 9. Un giornale già concluso («riuscita», «risolta a mano»…) resta in `gestrip-prima` e non si copia;
+- al punto 8 non ci sono file copiati da controllare: `ls` mostra il database e dice che `giornale*.json` non c'è (esce con un errore), ed è giusto così;
+  `giornale stato` deve dire «nessuna operazione (il giornale non c'è): niente in sospeso»;
+- con la cartella nuova non si può più fare `torna-indietro` dell'ultimo aggiornamento: la sua copia è in `gestrip-prima`.
+
+Il database rovinato resta in `gestrip-prima`, con le foto: non si cancella finché i dati ripristinati non sono stati controllati.
+
 La procedura intera, da root, sul PC del negozio:
 
 1. **Tutto fermo, anche dopo un riavvio del PC.** Da qui al punto 9 non si avvia niente. L'ordine conta: prima si toglie quello

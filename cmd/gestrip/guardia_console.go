@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/L0cutus/gestrip/internal/backup"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
@@ -85,11 +86,12 @@ func utenteDeiDati(dati string) string {
 
 // guardiaConsole è la guardia dei comandi della console che scrivono nella cartella dei dati, in quest'ordine: rifiuto
 // di root (*rootConsole, che risponde a errRoot e nomina il proprietario della cartella dei dati); rifiuto di un -db
-// che è un collegamento simbolico (dbNonCollegamento, slice 223); lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni:
-// occupato → giornale.ErrOccupato); poi, se ancheFermo è falso, giornale.Leggi e rifiuto se il
+// che è un collegamento simbolico (dbNonCollegamento, slice 223);
+// lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni: occupato → giornale.ErrOccupato); poi, se ancheFermo è falso, giornale.Leggi e rifiuto se il
 // giornale ferma (*giornaleFermoConsole: interrotto, in corso, fallito senza ritorno, illeggibile, la nozione di serve
-// e della pulizia) o se c'è scambio/richiesta.json (*richiestaConsole). Con ancheFermo vero (verifica-backup) si
-// fermano solo root e il lucchetto. Il lucchetto, se preso, va tenuto fino alla fine del comando e rilasciato dal
+// e della pulizia) o se c'è scambio/richiesta.json (*richiestaConsole); per ultimo, un database di
+// zero byte (databaseNonVuoto, slice 288). Con ancheFermo vero (verifica-backup) si
+// fermano solo root, il lucchetto e un primo avvio interrotto. Il lucchetto, se preso, va tenuto fino alla fine del comando e rilasciato dal
 // chiamante (Rilascia su nil non fa niente); su un rifiuto è già lasciato. Va presa prima del lucchetto dei backup
 // (ordine dei lucchetti: il giornale prima di tutti, come aggiorna).
 func guardiaConsole(db string, ancheFermo bool) (*giornale.Lucchetto, error) {
@@ -104,7 +106,12 @@ func guardiaConsole(db string, ancheFermo bool) (*giornale.Lucchetto, error) {
 	if err != nil {
 		return nil, err
 	}
+	vuoto := databaseNonVuoto(db, ancheFermo)
 	if ancheFermo {
+		if vuoto != nil {
+			_ = l.Rilascia()
+			return nil, vuoto
+		}
 		return l, nil
 	}
 	let := giornale.Leggi(dati)
@@ -123,6 +130,10 @@ func guardiaConsole(db string, ancheFermo bool) (*giornale.Lucchetto, error) {
 		_ = l.Rilascia()
 		return nil, &richiestaConsole{db: db}
 	}
+	if vuoto != nil { // per ultimo: un giornale fermo vince
+		_ = l.Rilascia()
+		return nil, vuoto
+	}
 	return l, nil
 }
 
@@ -131,6 +142,28 @@ func rifiutoDellaConsole(err error) bool {
 	var f *giornaleFermoConsole
 	var r *richiestaConsole
 	return errors.Is(err, errRoot) || errors.Is(err, giornale.ErrOccupato) || errors.As(err, &r) || errors.As(err, &f)
+}
+
+// databaseNonVuoto rifiuta un database di zero byte (slice 288), prima che db.Apri lo riempia e lo faccia sembrare nuovo, e prima del
+// lucchetto dei backup, che è il segno di un negozio che ha lavorato (backup.ControllaVuoto). Con ancheRovinato (verifica-backup, che
+// serve proprio allora e non apre il database) si ferma solo una prima installazione interrotta.
+func databaseNonVuoto(p string, ancheRovinato bool) error {
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() || fi.Size() != 0 {
+		return nil
+	}
+	err := backup.ControllaVuoto(p)
+	switch {
+	case err == nil && ancheRovinato: // qui il giornale può essere fermo: nessun consiglio sui dati
+		return fmt.Errorf("il database %s è vuoto (0 byte) e il negozio non risulta aver mai lavorato. Non ho fatto niente", p)
+	case err == nil:
+		return fmt.Errorf("il database %s è vuoto (0 byte), resto di un primo avvio interrotto. Se devi ancora mettere i dati (import o "+
+			"ripristino) sposta da un'altra parte quel file, e gli stessi con -wal e -shm in fondo se ci sono, e fallo adesso, prima di avviare "+
+			"GestRip; se no lo prepara «gestrip serve». Non ho fatto niente", p)
+	case ancheRovinato:
+		return nil
+	}
+	_, _ = fmt.Fprintf(os.Stderr, "gestrip: %v\n", err)
+	return backup.PerIlTitolare(err)
 }
 
 // dbNonCollegamento rifiuta un -db il cui ultimo elemento è un collegamento simbolico (voce 51 di docs/domande-aperte.md,

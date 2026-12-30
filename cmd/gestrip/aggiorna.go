@@ -518,6 +518,10 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	if err := a.controllaCorrente("aggiorna"); err != nil {
 		return err
 	}
+	// Prima del lucchetto dei backup e di aprire (databaseNonVuoto).
+	if err := errors.Join(databaseEsistente(a.db), databaseNonVuoto(a.db, false)); err != nil {
+		return err
+	}
 	lb, err := backup.PrendiLucchetto(dati)
 	if err != nil {
 		return err
@@ -525,9 +529,6 @@ func (a *ambienteAggiorna) esegui(ctx context.Context, cartella string, out io.W
 	defer func() { _ = lb.Rilascia() }() // già rilasciato dopo il backup; la seconda volta non fa niente
 	// Solo adesso si apre il database (slice 274): prima, l'aiutante di un altro comando poteva spostarlo in quel momento. Aprirlo ne
 	// crea uno vuoto se manca, e cambia quello che c'è. Si chiude prima di lasciare i lucchetti.
-	if err := databaseEsistente(a.db); err != nil {
-		return err
-	}
 	d, err := apriDatabase(a.db)
 	if err != nil {
 		return err

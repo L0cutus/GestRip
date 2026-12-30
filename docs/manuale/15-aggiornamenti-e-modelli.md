@@ -257,6 +257,13 @@ Che cosa fare:
 Chi ti aiuta con GestRip **ferma tutto**, guarda lo stato, rimette a posto e per ultimo sblocca il giornale (più sotto, «Per chi ti aiuta con GestRip»).
 Dopo, la pagina «Aggiornamenti» dice «Risolta a mano da chi ti aiuta con GestRip il …».
 
+**Se la pagina dice che il database risulta rovinato** il motivo è quello, non il giornale. A ogni avvio GestRip controlla il database,
+cioè l'archivio di clienti e riparazioni, e se è rovinato si ferma apposta, senza scriverci, per non peggiorare il danno. Può
+succedere quando manca la corrente, anche mentre si faceva un aggiornamento. Aspettare o riaccendere non serve: chiama chi ti aiuta con GestRip, che rimette i dati
+dall'ultimo backup buono. Quello che è stato scritto dopo quel backup potrebbe mancare. Con i dati rimessi GestRip riparte, e al posto
+della pagina torna il programma. Per chi interviene: il dettaglio è in `journalctl -u gestrip`, e la procedura per rimettere i dati è in
+`deploy/README.md`.
+
 Una prenotazione notturna che trova il giornale fermo decade: dopo l'intervento di chi ti aiuta con GestRip va prenotata di nuovo.
 
 ## Tornare alla versione di prima

@@ -8,8 +8,9 @@ import (
 	"net/http"
 )
 
-// La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274).
-// Parole approvate da Stefano (C-137, D-277), confrontate per intero nei test.
+// La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274) o
+// per il database rovinato (slice 288, D-290).
+// Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie), confrontate per intero nei test.
 
 // Blocco dice che cosa scrivere nella pagina. I testi che vengono dal giornale arrivano già resi visibili.
 type Blocco struct {
@@ -19,7 +20,7 @@ type Blocco struct {
 	Comando  string
 }
 
-// MotivoDelBlocco è uno dei tre casi della pagina.
+// MotivoDelBlocco è uno dei casi della pagina.
 type MotivoDelBlocco int
 
 const (
@@ -27,6 +28,8 @@ const (
 	BloccoNonSiSa MotivoDelBlocco = iota
 	BloccoInterrotto
 	BloccoNonRiuscito
+	// BloccoDatabaseRovinato: non il giornale, il database (slice 288, D-290).
+	BloccoDatabaseRovinato
 )
 
 // Successo è la frase su che cosa è successo.
@@ -36,16 +39,30 @@ func (b Blocco) Successo() string {
 		return "Un aggiornamento, o un'altra operazione sul programma, si è interrotto a metà. Di solito succede quando manca la corrente."
 	case BloccoNonRiuscito:
 		return "L'ultimo aggiornamento non è riuscito, e GestRip non è potuto tornare da solo alla versione di prima."
+	case BloccoDatabaseRovinato:
+		return "Il database, cioè l'archivio di clienti e riparazioni, risulta rovinato. Può succedere quando manca la corrente."
 	default:
 		return "Il file in cui GestRip segna gli aggiornamenti è rovinato: non si può sapere se l'ultimo è finito bene."
 	}
 }
 
+// Apposta è la frase sul perché si è fermato.
+func (b Blocco) Apposta() string {
+	if b.Motivo == BloccoDatabaseRovinato {
+		return "GestRip si è fermato apposta, per non peggiorare il danno."
+	}
+	return "GestRip si è fermato apposta, per non rischiare di rovinare i dati."
+}
+
 // CheFare è la frase dopo «Che cosa fare.».
 func (b Blocco) CheFare() string {
-	if b.Motivo == BloccoInterrotto {
+	switch b.Motivo {
+	case BloccoInterrotto:
 		return "Se è appena mancata la corrente aspetta 20 minuti con il computer acceso: GestRip prova a ripartire da solo. " +
 			"Poi premi «Riprova». Se la pagina è ancora questa, chiama chi ti aiuta con GestRip."
+	case BloccoDatabaseRovinato:
+		return "Chiama chi ti aiuta con GestRip: bisogna rimettere i dati dall'ultimo backup buono. Quello che è stato scritto dopo " +
+			"quel backup potrebbe mancare."
 	}
 	return "Chiama chi ti aiuta con GestRip."
 }
@@ -65,7 +82,7 @@ var modelloDelBlocco = template.Must(template.New("blocco").Parse(`<!DOCTYPE htm
 	stileDelBlocco + `</style></head><body><main>
 <h1>GestRip è fermo</h1>
 <p>{{.Successo}}</p>
-<p>GestRip si è fermato apposta, per non rischiare di rovinare i dati.</p>
+<p>{{.Apposta}}</p>
 <p><b>Che cosa fare.</b> {{.CheFare}}</p>
 <p><a href="/">Riprova</a></p>
 <p>Non cancellare e non spostare niente. Spegnere e riaccendere più volte non serve.</p>

@@ -70,5 +70,9 @@ Regola: **i resti si tolgono a mano**, il Go non cancella mai dati da solo.
 - `gestrip serve` non parte se il database manca e accanto ci sono i resti: non crea un database
   vuoto vicino alle foto dei clienti.
 
+Un import interrotto non lascia mai un `gestrip.db` vuoto: il database prende il suo nome solo quando è finito. Se c'è, è di 0 byte e in
+negozio non si è ancora lavorato, è il resto di un primo avvio di `gestrip serve` interrotto: l'import lo rifiuta («esiste già»). Si
+sposta da un'altra parte, insieme a `gestrip.db-wal` e `gestrip.db-shm` se ci sono, e poi si fa l'import, **prima** di avviare GestRip, che altrimenti preparerebbe un database nuovo.
+
 Cosa fare: guardare che cosa c'è, cancellare la cartella `.gestrip-import-*` e la `media/` senza
 database (sono solo copie: lo standalone ha ancora tutto), poi rifare l'import da capo.

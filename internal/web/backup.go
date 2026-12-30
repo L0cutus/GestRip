@@ -42,6 +42,8 @@ import (
 type BackupDelNegozio interface {
 	EseguiAdesso() error
 	Stato(ctx context.Context) (backup.Stato, error)
+	// DatabaseRovinato si sa senza leggere il database: vale anche quando Stato non riesce (slice 288).
+	DatabaseRovinato() bool
 	// SalvaOra scrive l'ora del backup notturno scelta dal titolare (slice 133b); non fa partire niente.
 	SalvaOra(ctx context.Context, ora string, a audit.Contesto) (backup.EsitoOra, error)
 }
@@ -268,6 +270,7 @@ func (f *facciaWeb) allarmeBackup(r *http.Request) *allarmeVista {
 // datiBackup è la pagina Impostazioni → Backup.
 type datiBackup struct {
 	Illeggibile   bool   // lo stato non si legge: la pagina lo dice e mostra solo il pulsante
+	Rovinato      string // con Illeggibile: il motivo, se si sa (backup.TestoRovinato)
 	NotaLavoro    string // msgLavoroSpento con i lavori automatici spenti
 	Configurato   bool
 	Problemi      []string
@@ -394,6 +397,9 @@ func (f *facciaWeb) mostraBackup(w http.ResponseWriter, r *http.Request, errore,
 	// Sempre una lettura nuova (o quella già in corso), che rinnova anche il banner.
 	s, err := aspetta(f.avviaLettura(r.Context()))
 	d := datiBackup{Illeggibile: true}
+	if f.backup.DatabaseRovinato() {
+		d.Rovinato = backup.TestoRovinato
+	}
 	if s.LavoroSpento {
 		d.NotaLavoro = msgLavoroSpento
 	}

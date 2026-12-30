@@ -147,7 +147,7 @@ func TestEsportaDettatiMessaggiSenzaPercorso(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.collegato != "" {
-			if err := os.WriteFile(dbr, nil, 0o600); err != nil {
+			if err := os.WriteFile(dbr, []byte("x"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}

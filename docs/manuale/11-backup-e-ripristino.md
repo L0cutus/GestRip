@@ -86,6 +86,10 @@ Cosa succede quando qualcosa non va per il verso giusto:
 - **PC spento all'ora del backup:** il backup parte 10 minuti dopo la riaccensione.
 - **Backup non riuscito** (per esempio la chiavetta non c'è): il programma riprova dopo mezz'ora, al massimo tre
   tentativi in tutto per notte, poi aspetta la notte dopo. Intanto il titolare vede il riquadro rosso.
+- **Database rovinato:** prima di ogni backup GestRip controlla il database, cioè l'archivio di clienti e riparazioni. Se è
+  rovinato il backup non si fa e quelli vecchi restano tutti, perché tra loro può esserci l'ultimo buono. La pagina Backup dice
+  «Il database, cioè l'archivio di clienti e riparazioni, risulta rovinato. Chiama chi ti aiuta con GestRip.»: chiamalo subito.
+  Alla prossima accensione GestRip può fermarsi con la pagina «GestRip è fermo» (capitolo 15).
 - **Poco spazio sulla chiavetta:** il backup non parte e non cancella niente per fare spazio. Se sulla chiavetta ci
   sono backup di prima di un ritorno alla versione precedente, il riquadro rosso dice quanti sono, quanto occupano e da
   che giorno cominciano a togliersi da soli. Per avere posto prima serve una chiavetta più grande, preparata da chi ti

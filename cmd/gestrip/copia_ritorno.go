@@ -46,6 +46,9 @@ func comandoCopiaPerIlRitorno(ctx context.Context, args []string, dati string, o
 	if st, err := os.Lstat(percorso); err != nil || !st.Mode().IsRegular() {
 		return fmt.Errorf("copia per il ritorno: il database %s non c'è o non è un file normale: %v", percorso, err)
 	}
+	if err := databaseNonVuoto(percorso, false); err != nil { // slice 288: db.Apri lo riempirebbe
+		return fmt.Errorf("copia per il ritorno: %w", err)
+	}
 	copie := filepath.Join(dati, scambio.CartellaCopie)
 	if err := os.Mkdir(copie, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("copia per il ritorno: %w", err)

@@ -1,10 +1,12 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"html"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -64,6 +66,9 @@ func statiConProblema() map[string]backup.Stato {
 	s = statoSano()
 	s.Rovinati, s.NomiRovinati = 1, []string{strings.Repeat("ab", 32)}
 	casi[backup.ProblemaMediaRovinati] = s
+	s = statoSano() // l'ultimo backup è buono, ma nessun controllo ha detto che il database è intero (slice 288)
+	s.DatabaseRovinato = true
+	casi[backup.ProblemaDatabaseRovinato] = s
 	return casi
 }
 
@@ -422,6 +427,71 @@ func TestPaginaBackupConDati(t *testing.T) {
 		`id="backup-restore-test"`, "riuscita", "backup del 15/11/2026 08:00",
 		`id="backup-damaged"`, "trovato 102 file", strings.Repeat("ab", 32), "… e altri 100.")
 	nonContiene(t, "pagina", r.corpo, "/media/chiavetta-inventata", "/tmp/inventata", "motivo inventato <b>")
+}
+
+// Un database rovinato (slice 288): la pagina Backup dice il motivo e chi chiamare.
+func TestPaginaBackupDatabaseRovinato(t *testing.T) {
+	s := statoSano()
+	s.Esecuzioni = []backup.Esecuzione{{ID: 1, Avvio: backup.AvvioAutomatico, IniziatoIl: martediPromemoria.Add(-time.Hour),
+		FinitoIl: martediPromemoria.Add(-time.Hour), Esito: backup.EsitoFallito, Errore: backup.TestoRovinato}}
+	r := facciaConBackup(t, &backupFinto{stato: s}).vai("GET", rottaPaginaBackup, nil, nil)
+	contiene(t, "pagina", html.UnescapeString(r.corpo), "Motivo: Il database, cioè l'archivio di clienti e riparazioni, risulta rovinato.",
+		"Chiama chi ti aiuta con GestRip")
+}
+
+// backupConRovinato è il backup vero che si ricorda di un database rovinato: qui un giro vero non si può fare, vuole una chiavetta
+// montata. Come se lo ricorda lo prova TestStoricoIlleggibileDatabaseRovinato in internal/backup.
+type backupConRovinato struct {
+	*backup.Notturno
+	si bool
+}
+
+func (b backupConRovinato) DatabaseRovinato() bool { return b.si }
+
+// Lo storico dei backup non si legge davvero (la sua pagina nel file è rovinata): la pagina dice lo stesso il motivo, se si sa.
+func TestPaginaBackupStoricoIlleggibile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "gestrip.db")
+	d, err := db.Apri(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := clock.NuovoFinto(martediPromemoria)
+	_, errMigra := d.Migra(t.Context(), o)
+	var radice int64
+	errRadice := d.Lettura.QueryRow(`SELECT rootpage FROM sqlite_master WHERE name = 'esecuzioni_backup'`).Scan(&radice)
+	if err := errors.Join(errMigra, errRadice, d.Chiudi()); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(p, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteAt(bytes.Repeat([]byte{0xff}, 4096), (radice-1)*4096)
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = db.Apri(p); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Chiudi() })
+	n := backup.NuovoNotturno(d, nil, "", o)
+	if _, err := n.Stato(t.Context()); err == nil {
+		t.Fatal("lo stato si legge")
+	}
+	for _, si := range []bool{false, true} {
+		h, _ := facciaBackup(t, backupConRovinato{n, si})
+		dentro := titolareDentro(t, h)
+		// L'avviso rosso c'è comunque, anche fuori dalla pagina Backup.
+		if home := html.UnescapeString(dentro.vai("GET", "/", nil, nil).corpo); !strings.Contains(home, msgStatoBackupIlleggibile) {
+			t.Errorf("rovinato %v: manca l'avviso rosso\n%s", si, home)
+		}
+		r := dentro.vai("GET", rottaPaginaBackup, nil, nil)
+		corpo := html.UnescapeString(r.corpo)
+		if r.codice != 200 || strings.Contains(corpo, backup.TestoRovinato) != si || strings.Contains(corpo, "Riprova fra poco") == si {
+			t.Errorf("rovinato %v: %d\n%s", si, r.codice, corpo)
+		}
+		nonContiene(t, "pagina", corpo, "malformed", p)
+	}
 }
 
 // Voce OPS-28, in parte (vedi TestBannerBackupPerCondizioneERuolo).

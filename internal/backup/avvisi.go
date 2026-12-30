@@ -75,16 +75,17 @@ const attoreAvvisi = "scheduler"
 
 // titoliAvviso sono i nomi brevi dei problemi, per dire quale si è risolto.
 var titoliAvviso = map[string]string{
-	ProblemaNonConfigurato: "backup automatico non configurato",
-	ProblemaChiavetta:      "chiavetta dei backup",
-	ProblemaBackupFallito:  "ultimo backup non riuscito",
-	ProblemaBackupVecchio:  "backup mancante o troppo vecchio",
-	ProblemaOrologio:       "ora nel futuro nel registro dei backup",
-	ProblemaProvaFallita:   "prova di ripristino non riuscita",
-	ProblemaProvaMancante:  "prova di ripristino non fatta da più di 8 giorni",
-	ProblemaMediaRovinati:  "foto o file rovinati sul disco",
-	ProblemaRemoto:         "copia remota non riuscita",
-	ProblemaRemotoVecchio:  "copia remota mancante da più di 26 ore",
+	ProblemaNonConfigurato:   "backup automatico non configurato",
+	ProblemaChiavetta:        "chiavetta dei backup",
+	ProblemaBackupFallito:    "ultimo backup non riuscito",
+	ProblemaBackupVecchio:    "backup mancante o troppo vecchio",
+	ProblemaOrologio:         "ora nel futuro nel registro dei backup",
+	ProblemaProvaFallita:     "prova di ripristino non riuscita",
+	ProblemaProvaMancante:    "prova di ripristino non fatta da più di 8 giorni",
+	ProblemaMediaRovinati:    "foto o file rovinati sul disco",
+	ProblemaDatabaseRovinato: "database rovinato",
+	ProblemaRemoto:           "copia remota non riuscita",
+	ProblemaRemotoVecchio:    "copia remota mancante da più di 26 ore",
 	// Slice 129c.
 	ProblemaProvaRemotaFallita:  "prova mensile della copia remota non riuscita",
 	ProblemaProvaRemotaMancante: "prova mensile della copia remota non fatta da più di 36 giorni",
@@ -441,7 +442,7 @@ func inVerifica(cc []string, aperti map[string]time.Time) []string {
 
 // ordineCodice mette i codici risolti nell'ordine dei Problemi (quello del banner); uno sconosciuto in fondo.
 func ordineCodice(c string) string {
-	for i, x := range []string{ProblemaNonConfigurato, ProblemaChiavetta, ProblemaBackupFallito, ProblemaBackupVecchio,
+	for i, x := range []string{ProblemaNonConfigurato, ProblemaChiavetta, ProblemaDatabaseRovinato, ProblemaBackupFallito, ProblemaBackupVecchio,
 		ProblemaOrologio, ProblemaProvaFallita, ProblemaProvaMancante, ProblemaMediaRovinati, ProblemaRemoto,
 		ProblemaRemotoVecchio, ProblemaProvaRemotaFallita, ProblemaProvaRemotaMancante} {
 		if x == c {

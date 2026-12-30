@@ -989,6 +989,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    tolte a mano. Serve un'uscita che non perda questi controlli.
    **Insieme, prima del negozio:** provare almeno una volta su una macchina di prova i comandi di sistema della procedura dopo un ripristino
    (`deploy/README.md`, «Dati in movimento e ripristino da un backup»): **non provati**; la prova automatica fa lo stesso giro solo con i comandi di GestRip.
+   Dalla 288 anche il ramo «database rovinato, nessuna operazione in sospeso» della stessa procedura: non provato su una macchina.
 74. **Chiusa con la slice 283 (D-285).** **Un avvio esterno in ritardo poteva superare il controllo dopo la chiusura del giornale (revisione della 274, 29/12/2026).** Nel ritorno automatico la versione nuova, avviata da fuori
    dopo la seconda fermata, può restare sospesa prima di leggere il giornale. Se intanto un segnale interrompe il controllo della versione di prima,
    l'aiutante scriveva «fallito» e lasciava il servizio avviato; il comando trova `current` sulla partenza e chiude «fallita con ritorno». Quando la nuova
@@ -1014,8 +1015,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
 80. **Dopo un blackout potevano mancare le ultime operazioni già confermate (letto nel codice con la slice 280, 29/12/2026). Chiusa con la slice 282 (D-281, D-284).** Il database usava
    WAL con `synchronous=NORMAL`: restava coerente, ma le ultime transazioni potevano non essere ancora sul disco. Adesso `FULL` per ogni scrittura. Misura e limiti in
    `docs/slices/282-scritture-durevoli.md`.
-81. **Che cosa fare con un database rovinato dopo un blackout (slice 280, 29/12/2026). Da decidere prima del negozio.** La 280 lo controlla solo quando finisce da sola la prova di un
-   aggiornamento, e se è rovinato lo scrive solo nel registro del servizio: GestRip parte lo stesso e il titolare non lo sa. Dopo ogni altro blackout nessuno lo controlla.
+81. **CHIUSA con la slice 288 (D-290).** Che cosa fare con un database rovinato dopo un blackout: GestRip lo controlla a ogni avvio e prima di ogni backup. Rovinato, o di zero byte in un negozio
+   che ha già lavorato, non ci lavora e mostra la pagina «GestRip è fermo»; il backup non si fa e quelli vecchi restano.
 82. **CHIUSA con la slice 287 (D-289).** Undici figure del manuale diverse dalle pagine: cinque rifatte (`04-stampanti`, `09-storico-lotto`, `12-impostazioni-cestino`, `12-impostazioni-foto`,
    `14-utenti`), sei lasciate perché cambiavano solo per il nome dell'istanza di prova, il fotogramma della fotocamera finta, o niente a occhio. La data doppia della 09 veniva dallo script.
 83. **Due nomi di file non resi durevoli in modo esplicito (letto nel codice con la slice 282, 29/12/2026). Bassa.** Alla prima foto in assoluto `SalvaConLucchetto` (`internal/media`) crea la
@@ -1043,6 +1044,22 @@ dove cadono meglio (coordinatore, 07/11/2026).
    tecnico. Non si conosce un modo normale in cui quel file nasca. Rimedio proposto: controllare la cartella prima di spostare i dati, non allentare la ripresa.
 91. **Dopo una ripresa l'esito non dice più quante voci dei media sono state saltate (revisione della 286, 30/12/2026). Bassa, solo letto, c'era già.** `finisciIlRitorno` riscrive il
    messaggio e tiene solo la nota sul disco. L'elenco resta nel giornale di systemd.
+92. **Comando dell'aggiornamento morto e aiutante ancora vivo: circa 30 minuti fermi, poi serve chi interviene (slice 288, 30/12/2026). C'era già, vale anche con un database sano.** Se il
+   comando (`gestrip aggiorna`, `torna-indietro` o `notte`) muore dopo che l'aiutante ha cominciato lo scambio e prima che la versione nuova sia partita, il giornale risulta «interrotta» e `serve` mostra la pagina di blocco. L'aiutante vede la
+   salute a 503, aspetta 15 minuti, torna indietro, ne aspetta altri 15 (anche la versione di prima mostra la pagina) e scrive «fallito», che la ripresa rifiuta. In un `torna-indietro` prova prima la versione di prima e poi rientra nell'attuale. Se il comando muore prima, l'aiutante non tocca il servizio. Provato con tempi corti,
+   non sui 30 minuti veri. Si guarda nel perimetro unico con 88, 89 e 90. Come può morire il comando dopo la richiesta:
+   - *letto nel codice e nelle unità:* un SIGTERM lo ferma (Ctrl+C e la chiusura del terminale no: da lì SIGINT e SIGHUP sono ignorati, `aggiorna.go`), quindi per esempio `systemctl stop` su
+     `gestrip-notte.service`; i suoi tempi massimi no, perché l'attesa (110 minuti) e l'unità (300) sono più lunghi dell'aiutante (105);
+   - *ragionato, non provato:* il kernel che lo ferma per memoria finita (`gestrip-notte.service` non ha limiti suoi, ma tutto il PC può restare senza), un `kill -9`, un panico del programma,
+     una sessione SSH che systemd chiude uccidendone i processi (`KillUserProcesses=yes`, di solito spento). Un blackout ferma anche l'aiutante: è il caso già coperto dalla ripresa.
+93. **Se `gestrip.db` manca del tutto GestRip può ripartire da nuovo (slice 288, 30/12/2026). Solo letto.** Con la cartella `media` presente `serve` si rifiuta già (la crede il resto di un
+   import). Senza `media`, cioè in un negozio che non ha mai salvato una foto, crea un database vuoto anche se accanto ci sono altri dati. Il segno della 288 per il file di zero byte
+   (`.lucchetto-backup`) vale anche qui: `serve` lo crea dopo il database, e dalla 288 i comandi non lo prendono più se il database manca o è vuoto. Stesso perimetro della 92, o prima.
+94. **`gestrip torna-indietro` non serve con il database rovinato (slice 288, 30/12/2026). Slice a parte, senza posto.** Prima vuole un backup verificato, che con il database rovinato si rifiuta: «niente
+   cambiato» (di zero byte: si ferma ancora prima, senza aprirlo). La copia controllata di prima dell'aggiornamento resta in `scambio-prima/<id>/`, ma nessun comando la usa in questo caso. La strada resta il ripristino da un backup
+   (`deploy/README.md`).
+95. **Orologio del PC tornato indietro: nello storico dei backup una riga può comparire nel posto sbagliato (revisione della 288, 30/12/2026). Bassa, solo letto.** Riguarda solo il tentativo
+   fermato dal database rovinato e tenuto in memoria perché la sua riga non si è scritta: si mette in ordine per ora, le altre per numero.
 
 ## Note per lo standalone
 

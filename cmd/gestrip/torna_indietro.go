@@ -143,6 +143,10 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	}
 	defer func() { err = errors.Join(err, la.Rilascia()) }()
+	// Prima del lucchetto dei backup e di aprire (databaseNonVuoto).
+	if err := errors.Join(databaseEsistente(a.db), databaseNonVuoto(a.db, false)); err != nil {
+		return err
+	}
 	lb, err := backup.PrendiLucchetto(dati)
 	if err != nil {
 		return err
@@ -158,9 +162,6 @@ func (a *ambienteAggiorna) tornaIndietro(ctx context.Context, conferma string, d
 		return err
 	}
 	// Solo adesso si apre il database, come in esegui (slice 274).
-	if err := databaseEsistente(a.db); err != nil {
-		return err
-	}
 	d, err := apriDatabase(a.db)
 	if err != nil {
 		return err

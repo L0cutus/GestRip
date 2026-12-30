@@ -119,6 +119,8 @@ type Notturno struct {
 	// si rifà, al più TentativiPerTurno volte.
 	muNonScritte sync.Mutex
 	nonScritte   map[string]tentativiNonScritti
+	// rovinato è l'ultima esecuzione, anche a mano, fermata dal database rovinato (ricordaRovinato, slice 288); nil se non c'è allarme.
+	rovinato *Esecuzione
 	// inserisciProva scrive la riga della prova (db.RegistraProvaRipristino); una variabile per i test.
 	inserisciProva func(ctx context.Context, d *db.DB, p db.ProvaRipristino) (int64, error)
 	// inserisciProvaRemota scrive la riga della prova della copia remota (db.RegistraProvaRemota, 129c); una variabile
@@ -394,7 +396,7 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 			}
 		}()
 		g = Giro{Lucchetto: l, DB: n.d, Archivio: n.archivio, Chiavetta: n.chiavetta, Cattura: n.o, Registro: n.o, Verifica: n.verifica,
-			Avvio: avvio}
+			Avvio: avvio, Log: n.log}
 		// La copia remota (128), se configurata: la configurazione si rilegge a ogni backup. Un database che non la
 		// legge non ferma il backup sulla chiavetta: la copia fallisce con il codice «configurazione».
 		rm, errRm := CaricaRemoto(ctx, n.d)
@@ -443,10 +445,13 @@ func (n *Notturno) logDiPrima(e EsitoRotazione) {
 	}
 }
 
-// Per i dischi nello storico del backup e delle prove va solo il motivo per il titolare.
+// Per i dischi e per il database rovinato nello storico del backup e delle prove va solo il motivo per il titolare.
 func erroreStorico(err error) string {
 	var testo string
+	var rovinato *databaseRovinato
 	switch {
+	case errors.As(err, &rovinato):
+		testo = TestoRovinato
 	case dischiRifiutati(err):
 		testo = testoChiavetta(err)
 	case err != nil:
@@ -495,6 +500,7 @@ func (n *Notturno) registra(ctx context.Context, riga Esecuzione, eg EsitoGiro, 
 				"esito", riga.Esito, "tipo", fmt.Sprintf("%T", errGiro))
 		}
 	}
+	defer func() { n.ricordaRovinato(&riga, eg) }() // alla fine: con l'ID, se la riga si è scritta
 	var archivio any
 	if riga.Archivio != "" {
 		if a, err := filepath.Abs(riga.Archivio); err == nil {

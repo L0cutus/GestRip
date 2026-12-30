@@ -52,6 +52,8 @@ func (b *backupFinto) SalvaOra(context.Context, string, audit.Contesto) (backup.
 	return backup.EsitoOra{}, errors.New("backup finto: ora non salvata")
 }
 
+func (b *backupFinto) DatabaseRovinato() bool { return false }
+
 func (b *backupFinto) quante() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()

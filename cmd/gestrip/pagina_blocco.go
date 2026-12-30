@@ -20,10 +20,10 @@ import (
 	"github.com/L0cutus/gestrip/internal/web"
 )
 
-// La pagina di blocco (slice 277, D-274): con il giornale fermo serve, invece di uscire, tiene aperte le due facce con una pagina
-// che dice che cosa è successo. Non apre il database, non prende lucchetti e non scrive niente. Non passa mai da qui al programma
-// vero: quando il giornale o lo stato dell'aiutante cambiano, e comunque ogni dieci minuti, esce con un errore, systemd lo riavvia
-// e decide da capo.
+// La pagina di blocco (slice 277, D-274): con il giornale fermo, o con il database rovinato (slice 288), serve, invece di uscire, tiene
+// aperte le due facce con una pagina che dice che cosa è successo. Non apre il database, non prende lucchetti e non scrive niente. Non
+// passa mai da qui al programma vero: quando il giornale, lo stato dell'aiutante o il database rovinato cambiano, e comunque ogni dieci
+// minuti, esce con un errore, systemd lo riavvia e decide da capo.
 
 // ogniQuantoIlBlocco è l'attesa fra due sguardi al giornale e allo stato.
 const ogniQuantoIlBlocco = 5 * time.Second
@@ -35,7 +35,7 @@ const ogniQuantoIlBlocco = 5 * time.Second
 const sguardiDelBlocco = 120
 
 // errFermoCambiato è l'uscita per un cambio: un errore, perché systemd riavvia solo quelli (Restart=on-failure).
-var errFermoCambiato = errors.New("il giornale delle operazioni o lo stato dell'aiutante è cambiato: chiudo la pagina di blocco e " +
+var errFermoCambiato = errors.New("il giornale delle operazioni, lo stato dell'aiutante o il database è cambiato: chiudo la pagina di blocco e " +
 	"ricomincio dall'avvio")
 
 // errBloccoDaRifare è l'uscita dopo sguardiDelBlocco.
@@ -81,7 +81,7 @@ func comeSta(file string) string {
 
 // mostraIlBlocco tiene aperta la pagina di blocco. fermo è l'errore con cui serve sarebbe uscito, e con cui esce se la pagina non si
 // può mostrare. cambiato si guarda anche subito: fra la partenza e l'apertura può essere già successo.
-func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Configurazione, avvisi io.Writer, let giornale.Lettura,
+func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Configurazione, avvisi io.Writer, b web.Blocco,
 	fermo error, cambiato func() bool) error {
 	senzaPagina := func(err error) error {
 		_, _ = fmt.Fprintf(avvisi, "gestrip: la pagina di blocco non si può mostrare: %v\n", err)
@@ -90,12 +90,15 @@ func mostraIlBlocco(ctx context.Context, o opzioniServe, conf apparecchio.Config
 	if err := controllaFacce(o, conf, avvisi); err != nil {
 		return senzaPagina(err)
 	}
-	interna, pubblica, err := web.PagineDiBlocco(bloccoPer(let, o.DB))
+	interna, pubblica, err := web.PagineDiBlocco(b)
 	if err != nil {
 		return senzaPagina(err)
 	}
-	// Prima di aprire: chi legge il registro trova il motivo anche se la pagina resta su per giorni.
-	_, _ = fmt.Fprintf(avvisi, "gestrip: %v\n", fermo)
+	// Prima di aprire: chi legge il registro trova il motivo anche se la pagina resta su per giorni. Il database rovinato c'è già, una
+	// volta sola e con il suo dettaglio.
+	if b.Motivo != web.BloccoDatabaseRovinato {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: %v\n", fermo)
+	}
 	li, lp, err := apriFacce(o)
 	if err != nil {
 		return senzaPagina(err)

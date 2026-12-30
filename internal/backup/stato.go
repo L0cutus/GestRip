@@ -37,6 +37,9 @@ const (
 	ProblemaProvaFallita   = "prova_fallita"
 	ProblemaProvaMancante  = "prova_mancante"
 	ProblemaMediaRovinati  = "media_rovinati"
+	// ProblemaDatabaseRovinato: un controllo l'ha trovato rovinato e nessuno dopo l'ha trovato intero (slice 288). Sempre con questo codice,
+	// anche se l'ultimo backup si è fermato per questo: se cambiasse, gli avvisi direbbero che si è risolto.
+	ProblemaDatabaseRovinato = "database_rovinato"
 	// ProblemaRemoto: l'ultima copia remota (128) non è riuscita, o la sua configurazione non si legge.
 	ProblemaRemoto = "remoto"
 	// ProblemaRemotoVecchio: nessuna copia remota riuscita da più di 26 ore (da quando è configurata, se mai una).
@@ -73,6 +76,8 @@ type Stato struct {
 	CeProva      bool
 	Rovinati     int      // i media rovinati dell'ultimo backup verificato sulla chiavetta (D-116)
 	NomiRovinati []string // i primi db.MaxNomiRovinati
+	// DatabaseRovinato è Notturno.DatabaseRovinato.
+	DatabaseRovinato bool
 	// La copia remota (128): configurata (la riga c'è, anche illeggibile: ErrRemoto), da quando, l'ultima copia
 	// (CeCopia) e l'ultima riuscita, ok o avviso (CeCopiaBuona).
 	Remoto       bool
@@ -119,6 +124,7 @@ func (n *Notturno) Stato(ctx context.Context) (Stato, error) {
 	if s.Esecuzioni, err = n.Storico(ctx, QuantiNelloStato); err != nil {
 		return s, fmt.Errorf("backup: storico delle esecuzioni: %w", err)
 	}
+	s.Esecuzioni, s.DatabaseRovinato = n.conRovinato(s.Esecuzioni), n.DatabaseRovinato()
 	if s.Verifiche, err = db.UltimeVerificheBackup(ctx, n.d.Lettura, QuantiNelloStato); err != nil {
 		return s, err
 	}
@@ -185,7 +191,11 @@ func (s Stato) Problemi() []Problema {
 	if s.Chiavetta != nil {
 		v = append(v, Problema{ProblemaChiavetta, testoChiavetta(s.Chiavetta)})
 	}
-	if len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Esito == EsitoFallito {
+	fermato := len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Errore == TestoRovinato
+	if s.DatabaseRovinato || fermato {
+		v = append(v, Problema{ProblemaDatabaseRovinato, TestoRovinato})
+	}
+	if len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Esito == EsitoFallito && !fermato {
 		// Se il problema del disco è ancora presente, il banner lo dice già sopra.
 		motivo := "Il motivo è nella pagina Backup: sistemato il problema, premi «Esegui adesso»."
 		if s.Chiavetta == nil && motivoDiscoNelloStorico(s.Esecuzioni[0].Errore) {

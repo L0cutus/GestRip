@@ -799,6 +799,14 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 	if ripresa == nil {
 		ripresa = luoghiDellaMacchina(o.DB)
 	}
+	// Il controllo del database (slice 288) può farlo già la ripresa: allora il suo esito serve anche più sotto, prima di aprirlo.
+	controllo := &controlloDelDatabase{integro: db.Integro}
+	if ripresa != nil {
+		controllo.integro = ripresa.integro
+		copia := *ripresa
+		copia.integro = controllo.fai
+		ripresa = &copia
+	}
 	// Mai con la demo configurata (slice 268): se -db è quello del negozio, serve non parte e non deve toccarne il giornale.
 	// La configurazione si legge qui; se è rovinata lo dice dopo il controllo del giornale, come sempre.
 	var conf apparecchio.Configurazione
@@ -824,7 +832,7 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		// Con la configurazione illeggibile non si sa se è la demo, che è pubblica: niente pagina. Nemmeno da una versione lanciata a
 		// mano che non è quella corrente: terrebbe le porte del servizio.
 		if errConf == nil && !conf.Demo && !daRifare && vuoleLaPagina(let.Stato) && èLaCorrente(programma, ripresa) {
-			return mostraIlBlocco(ctx, o, conf, avvisi, let, err, func() bool { return guardaIlFermo(o.DB, fileStato) != partenza })
+			return mostraIlBlocco(ctx, o, conf, avvisi, bloccoPer(let, o.DB), err, func() bool { return guardaIlFermo(o.DB, fileStato) != partenza })
 		}
 		return err
 	}
@@ -902,6 +910,16 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 		return err
 	}
 	defer func() { _ = ls.Rilascia() }() // dopo la chiusura del database: i defer vanno al contrario
+	// Di nuovo, per la pagina del database rovinato: la ripresa può aver chiuso il giornale.
+	partenza = guardaIlFermo(o.DB, fileStato)
+	// Il controllo del database (slice 288, D-290) può durare un minuto: si fa prima di rileggere il giornale, che intanto può cambiare
+	// (muore il comando) e che vince. Il suo esito si guarda più sotto.
+	giàDetto := false
+	if _, err := os.Lstat(o.DB); !errors.Is(err, fs.ErrNotExist) {
+		if giàDetto, err = controllo.unaVolta(ctx, o.DB); err != nil {
+			return fermatoOErrore(ctx, err)
+		}
+	}
 	let = giornale.Leggi(filepath.Dir(o.DB))
 	if err := versioneFuoriPosto(let, programma, ripresa, io.Discard); err != nil { // gli avvisi sono già usciti sopra
 		return err
@@ -921,6 +939,25 @@ func serve(ctx context.Context, o opzioniServe, pronto func(interna, pubblica ne
 			return fmt.Errorf("il database %s non c'è e accanto c'è %s: probabilmente il resto di un import interrotto; "+
 				"non creo un database vuoto (togli a mano i resti e rifai l'import, o indica il database giusto)", o.DB, resti[0])
 		}
+	} else if err := controllo.err; errors.Is(err, db.ErrRovinato) {
+		// Prima di db.Apri: il -wal non è ancora entrato nel file e le migrazioni non hanno scritto niente.
+		// La demo è pubblica: mai la pagina.
+		if conf.Demo || aiutanteAspetta(ctx, let, fileStato) {
+			return fmt.Errorf("GestRip non parte: %w", err)
+		}
+		if !giàDetto {
+			_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: il database %s è rovinato, GestRip non parte: %v\n", o.DB, err)
+		}
+		// La pagina non tiene lucchetti: il ripristino e l'aiutante devono poter lavorare.
+		if err := ls.Rilascia(); err != nil {
+			return err
+		}
+		foto := controllo.foto
+		return mostraIlBlocco(ctx, o, conf, avvisi, bloccoDatabase, errDatabaseRovinato, func() bool {
+			return guardaIlFermo(o.DB, fileStato) != partenza || comeStaIlDatabase(o.DB) != foto
+		})
+	} else if err != nil && !giàDetto {
+		_, _ = fmt.Fprintf(avvisi, "gestrip: ATTENZIONE: il controllo del database non è riuscito, non so se è intero: parto lo stesso: %v\n", err)
 	}
 	d, err := db.Apri(o.DB)
 	if err != nil {

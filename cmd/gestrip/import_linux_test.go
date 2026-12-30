@@ -191,3 +191,37 @@ func TestImportDopoSIGKILL(t *testing.T) {
 		t.Errorf("prima %v, dopo %v", prima, dopo)
 	}
 }
+
+// Un primo avvio interrotto lascia un gestrip.db di zero byte: l'import non lo sovrascrive, gli altri comandi dicono di toglierlo (e non
+// di avviare serve prima dei dati), e tolto l'import va.
+func TestImportSopraUnFileVuoto(t *testing.T) {
+	dir := t.TempDir()
+	src, sha := sorgenteVuota(t, dir)
+	p := filepath.Join(dir, "gestrip.db")
+	must(t, os.WriteFile(p, nil, 0o600))
+	importa := func() (string, error) {
+		cmd, righe := figlio(t, nil, "import", "-senza-volume-cifrato", "-sintetico", "-sorgente", src, "-sha256", sha,
+			"-destinazione", p, "-report", filepath.Join(dir, "report.json"))
+		var e strings.Builder
+		for r := range righe {
+			e.WriteString(r + "\n")
+		}
+		return e.String(), cmd.Wait()
+	}
+	if e, err := importa(); err == nil || !strings.Contains(e, "esiste già") {
+		t.Errorf("sopra il file vuoto: %v\n%s", err, e)
+	}
+	if fi, err := os.Lstat(p); err != nil || fi.Size() != 0 {
+		t.Errorf("file toccato: %v", err)
+	}
+	if err := databaseNonVuoto(p, false); err == nil || !strings.Contains(err.Error(), "sposta da un'altra parte quel file, e gli stessi con -wal e -shm in fondo se ci sono, e fallo adesso, prima di avviare GestRip") {
+		t.Errorf("messaggio: %v", err)
+	}
+	must(t, os.Remove(p))
+	if e, err := importa(); err != nil {
+		t.Errorf("tolto il file: %v\n%s", err, e)
+	}
+	if fi, err := os.Lstat(p); err != nil || fi.Size() == 0 {
+		t.Errorf("database non importato: %v", err)
+	}
+}

@@ -2,12 +2,17 @@ package db
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
+
+	"modernc.org/sqlite"
 )
 
 func TestIntegro(t *testing.T) {
@@ -150,5 +155,79 @@ func TestIntegroTempoMassimo(t *testing.T) {
 	t.Logf("limite %v: %v", limite, err)
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrRovinato) {
 		t.Errorf("limite %v: %v", limite, err)
+	}
+}
+
+var arrivato, vai chan struct{}
+
+// registraFerma registra la funzione una volta sola: SQLite la tiene per tutto il processo.
+var registraFerma = sync.OnceFunc(func() {
+	sqlite.MustRegisterDeterministicScalarFunction("prova_ferma_controllo", 1, func(_ *sqlite.FunctionContext, _ []driver.Value) (driver.Value, error) {
+		if arrivato != nil {
+			close(arrivato)
+			arrivato = nil
+			<-vai
+		}
+		return int64(1), nil
+	})
+})
+
+// Il controllo mentre un altro lavora sul database (il backup, slice 288): chi scrive non trova mai «database is locked», e il controllo
+// non porta il -wal nel file. La sovrapposizione è sicura: quick_check calcola le colonne generate, e quella della tabella ferma il
+// controllo a metà finché le scritture non sono finite.
+func TestIntegroMentreSiScrive(t *testing.T) {
+	registraFerma()
+	for _, soglia := range []int{0, 1000} { // 0: nessun checkpoint da solo; 1000 è il normale
+		t.Run(fmt.Sprintf("wal_autocheckpoint %d", soglia), func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "vivo.db")
+			d, err := Apri(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = d.Chiudi() }()
+			for _, q := range []string{`CREATE TABLE ferma (a, b AS (prova_ferma_controllo(a)) VIRTUAL NOT NULL)`, `INSERT INTO ferma (a) VALUES (1)`, `CREATE TABLE t (a TEXT)`,
+				`PRAGMA wal_checkpoint(TRUNCATE)`, fmt.Sprintf(`PRAGMA wal_autocheckpoint = %d`, soglia), `INSERT INTO t VALUES ('prima')`} {
+				if _, err := d.Scrittura.Exec(q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			prima, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			qui := make(chan struct{})
+			arrivato, vai = qui, make(chan struct{})
+			fatto := make(chan error, 1)
+			go func() { fatto <- Integro(t.Context(), p) }()
+			select {
+			case <-qui:
+			case err := <-fatto:
+				t.Fatalf("il controllo non si è fermato a metà: %v", err)
+			}
+			for i := range 20 { // in tutto più di 1000 pagine
+				inizio := time.Now()
+				if _, err := d.Scrittura.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 1000) INSERT INTO t SELECT hex(randomblob(200)) FROM n`); err != nil {
+					t.Fatalf("scrittura %d: %v", i, err)
+				}
+				if d := time.Since(inizio); d > 4*time.Second { // busy_timeout è 5
+					t.Errorf("scrittura %d ferma per %v", i, d)
+				}
+			}
+			select {
+			case err := <-fatto:
+				t.Fatalf("il controllo era già finito: %v", err)
+			default:
+			}
+			close(vai)
+			if err := <-fatto; err != nil {
+				t.Errorf("controllo: %v", err)
+			}
+			if dopo, err := os.ReadFile(p); err != nil || (soglia == 0 && string(dopo) != string(prima)) {
+				t.Errorf("il -wal è finito nel database: %v", err)
+			}
+			if err := Integro(t.Context(), p); err != nil {
+				t.Errorf("dopo: %v", err)
+			}
+		})
 	}
 }

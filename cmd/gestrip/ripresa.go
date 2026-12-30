@@ -214,7 +214,7 @@ func riprendiAllAvvio(ctx context.Context, percorso string, avvisi io.Writer, pr
 			integro := false
 			if provaFinita(s.UltimoScambio) {
 				// Nessuno usa il database: la versione nuova si è chiusa e l'aiutante ha lasciato i lucchetti. Un database rovinato qui
-				// non ferma niente: che cosa farne vale per ogni blackout (voce 81).
+				// non ferma la chiusura: subito dopo ferma serve, che riusa questo esito (slice 288).
 				err := l.controllaDatabase(ctx, percorso)
 				switch {
 				case ctx.Err() != nil:

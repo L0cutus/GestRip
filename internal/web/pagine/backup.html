@@ -10,7 +10,7 @@ riscrivendo quella del fornitore). Host, utente e cartella li ha scritti il tito
 {{template "schede" .}}<h1>Backup</h1>
 {{with .Dati}}<p class="sotto">Ogni giorno, all'ora del backup qui sotto, il programma copia database e foto, cifrati, sulla chiavetta dei backup, poi controlla che la copia si possa riaprire. Dopo il backup della domenica prova anche un ripristino completo.</p>
 {{with .NotaLavoro}}<p id="backup-jobs-off" class="sotto">{{.}}</p>
-{{end}}{{if .Illeggibile}}<p id="backup-unreadable" role="alert" class="backup-problemi">Lo stato dei backup non si riesce a leggere adesso. Riprova fra poco; se il problema resta, chiedi assistenza.</p>
+{{end}}{{if .Illeggibile}}<p id="backup-unreadable" role="alert" class="backup-problemi">{{with .Rovinato}}{{.}}{{else}}Lo stato dei backup non si riesce a leggere adesso. Riprova fra poco; se il problema resta, chiedi assistenza.{{end}}</p>
 {{else}}<section id="backup-status" aria-labelledby="backup-status-title" class="promemoria-lavoro">
 <h2 id="backup-status-title">Stato</h2>
 {{with .Problemi}}<div id="backup-problems" class="backup-problemi">

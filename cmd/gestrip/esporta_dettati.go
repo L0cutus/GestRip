@@ -131,7 +131,7 @@ func messaggioEsportazione(err error) string {
 	}
 	var con *erroreConPercorso
 	if errors.As(err, &con) {
-		return "Esportazione non riuscita: " + con.senzaPercorso() + "."
+		return "Esportazione non riuscita: " + strings.TrimSuffix(con.senzaPercorso(), ".") + "."
 	}
 	return "Esportazione non riuscita: " + err.Error() + "."
 }
