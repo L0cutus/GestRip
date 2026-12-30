@@ -99,7 +99,7 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 		return err
 	}
 	defer func() { _ = l.Rilascia() }() // il lavoro è già scritto e reso durevole da Risolvi
-	if err := aiutanteFermo(o.DB); err != nil {
+	if err := aiutanteFermo(dati, o.DB); err != nil {
 		return err
 	}
 	r, err := giornale.Risolvi(l, orologio, strings.TrimSpace(o.Nota))
@@ -120,14 +120,15 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 var aiutanteAlLavoro = scambio.AiutanteAlLavoro
 
 // aiutanteFermo rifiuta risolvi, con il lucchetto delle operazioni già preso, se l'aiutante sta ancora lavorando nella cartella della
-// macchina, qualunque sia il nome del file in -db: giornale e lucchetti sono della cartella (voce 76, slice 283): il comando può essere morto e lui no, e senza il giornale fermo passerebbe tutto mentre sposta i
+// macchina, qualunque sia il nome del file in -db: dati è la cartella da cui si sono presi giornale e lucchetto, db serve solo ai messaggi
+// (voce 76, slice 283): il comando può essere morto e lui no, e senza il giornale fermo passerebbe tutto mentre sposta i
 // dati. Nella ripresa tiene il lucchetto dell'aggiornamento; nel giro normale lo sa solo systemd. Se parte subito dopo non fa danni:
 // senza il comando fa solo la ripresa, e i casi che spostano i dati vogliono anche il lucchetto che ha risolvi.
-func aiutanteFermo(db string) error {
-	if !nellaCartellaDellaMacchina(db) {
+func aiutanteFermo(dati, db string) error {
+	if !èLaCartellaDellaMacchina(dati) {
 		return nil
 	}
-	lavora := giornale.AggiornamentoInCorso(filepath.Dir(db))
+	lavora := giornale.AggiornamentoInCorso(dati)
 	if !lavora {
 		var err error
 		if lavora, err = aiutanteAlLavoro(context.Background()); err != nil {

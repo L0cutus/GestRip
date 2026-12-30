@@ -553,6 +553,9 @@ Sui dati del negozio parte solo la versione in uso. Una versione diversa lanciat
 aprire i dati: «questa è la versione …, ma quella in uso è la …: GestRip non parte, per non aprire i dati con la versione sbagliata. Si
 avvia con «sudo systemctl start gestrip»».
 
+**Mai un secondo `gestrip serve` lanciato a mano sui dati del negozio**, soprattutto durante un aggiornamento: l'aggiornamento ferma il
+servizio, non un programma avviato da un terminale, che continuerebbe a lavorare sui dati mentre si spostano.
+
 ## Per chi ti aiuta con GestRip: i modelli dell'AI
 
 L'**AI del negozio** (capitolo 10) è un programma che gira sul PC e usa un **modello**, un file grande scaricato una

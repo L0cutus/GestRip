@@ -1034,6 +1034,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    lanciato da un terminale non risulta. Fuori dall'uso previsto.
 86. **Altri comandi della console guardano il database prima della guardia (letto con la slice 283, 30/12/2026). Bassa.** `conferma-ripristino` adesso controlla prima giornale e richiesta; gli
    altri controllano prima che il database ci sia, e mentre l'aiutante lo sposta danno il messaggio sbagliato. Non toccano dati.
+   **Insieme:** ripulire `-db` una volta sola, alla lettura degli argomenti. Oggi la cartella viene dal percorso scritto e `db.Apri` lo ripulisce: con «gestrip.db/.» sono due cartelle
+   diverse. Nessun comando passa (`TestDatabaseConUnPuntoInFondo`), ma ognuno si ferma per un motivo suo.
+87. **Un `gestrip serve` lanciato a mano fuori dal servizio può tenere o aprire il database durante un aggiornamento (revisione della 283, 30/12/2026). Da chiudere prima del negozio, slice alta
+   sua.** L'aiutante ferma `gestrip.service`, non un processo a mano. Due casi: ha già passato i controlli, resta sospeso prima di `db.Apri` e si sveglia dopo il cambio di versione;
+   oppure è già acceso su altre porte e tiene il database aperto per tutto l'aggiornamento. C'era già prima della 283. Letto nel codice, non provato.
+   **Due strade da confrontare nel perimetro:** un lucchetto che `serve` tiene finché vive e che l'aiutante controlla prima di toccare `current` e i dati; oppure `serve` sui dati della
+   macchina parte solo dentro `gestrip.service`.
 
 ## Note per lo standalone
 

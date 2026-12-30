@@ -44,17 +44,17 @@ const tempoIntegro = time.Minute
 // cartellaDellaMacchina è un aggancio per i test.
 var cartellaDellaMacchina = scambio.CartellaDati
 
-// nellaCartellaDellaMacchina: il file percorso, che può non esserci, sta nella cartella dei dati della macchina, anche vista da un
-// collegamento. Se le cartelle non si possono confrontare vale il percorso scritto.
-func nellaCartellaDellaMacchina(percorso string) bool {
-	p, err := filepath.Abs(percorso)
+// èLaCartellaDellaMacchina: dati è la cartella dei dati della macchina, anche vista da un collegamento. Se le cartelle non si possono
+// confrontare vale il percorso scritto.
+func èLaCartellaDellaMacchina(dati string) bool {
+	p, err := filepath.Abs(dati)
 	if err != nil {
 		return false
 	}
-	if filepath.Dir(p) == cartellaDellaMacchina {
+	if p == cartellaDellaMacchina {
 		return true
 	}
-	sua, errS := os.Stat(filepath.Dir(p))
+	sua, errS := os.Stat(p)
 	vera, errV := os.Stat(cartellaDellaMacchina)
 	return errS == nil && errV == nil && os.SameFile(sua, vera)
 }
@@ -63,7 +63,8 @@ func nellaCartellaDellaMacchina(percorso string) bool {
 // isolata) o su un altro file della stessa cartella (un negozio finto, slice 268) non parla con l'aiutante e non chiude il
 // giornale, che è del negozio. Un collegamento al file non vale: db.Apri lo rifiuta.
 func luoghiDellaMacchina(percorso string) *luoghiRipresa {
-	if filepath.Base(percorso) != scambio.NomeDatabase || !nellaCartellaDellaMacchina(percorso) {
+	// Il nome si guarda sul percorso ripulito, come lo apre db.Apri: «gestrip.db/.» è lo stesso file.
+	if p, err := filepath.Abs(percorso); err != nil || filepath.Base(p) != scambio.NomeDatabase || !èLaCartellaDellaMacchina(filepath.Dir(p)) {
 		return nil
 	}
 	return &luoghiRipresa{radice: scambio.Radice, richieste: scambio.CartellaRichiesta, segno: scambio.FileRipresa,

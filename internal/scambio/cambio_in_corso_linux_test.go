@@ -140,6 +140,34 @@ func TestCambioEProvaNonScritti(t *testing.T) {
 	}
 }
 
+// «prova-in-corso» si legge già ma non è durevole, e la nuova parte da fuori in quell'istante: si ferma prima della prima rinomina, e i
+// suoi dati si mettono da parte.
+func TestProvaNonDurevoleParteDaFuori(t *testing.T) {
+	m := osserva(t, giroBuono())
+	m.registra = func(e string, vera func() error) error {
+		if e != aggiorna.EsitoProvaInCorso {
+			return vera()
+		}
+		err := vera()
+		m.daFuori("la scrittura non durevole")
+		return errors.Join(err, errFinto)
+	}
+	rinomine := 0
+	m.rinomina = func(vera func() error) error {
+		if rinomine++; m.acceso {
+			t.Errorf("rinomina con la nuova accesa: %v", m.eventi)
+		}
+		return vera()
+	}
+	e, err := m.p.a.esegui(t.Context())
+	if e != aggiorna.EsitoRitornato || !errors.Is(err, errFinto) || rinomine == 0 || !m.partite["1.3.0 dopo la scrittura non durevole"] {
+		t.Fatalf("%q %v, partite %v: %v", e, err, m.partite, m.eventi)
+	}
+	if m.p.corrente(t) != "1.0.0" || m.p.leggi(t, NomeDatabase) != contenutoDiPrima || m.p.leggi(t, dopoAtteso) != contenutoNuovo {
+		t.Errorf("ritorno non fatto: %v", m.eventi)
+	}
+}
+
 // Il PC che si spegne proprio mentre «prova-in-corso» non si scrive: nessun esito, si finisce alla prossima accensione.
 func TestProvaNonScrittaMentreSiSpegne(t *testing.T) {
 	p := nuovaProva(t)

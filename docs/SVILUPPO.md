@@ -1980,7 +1980,9 @@ Via del coordinatore del 17/11, tutto approvato:
   mai con un'operazione senza esito. `current` che non si legge: non parte. Lanciare a mano da `releases/` una versione diversa sui dati del negozio non si può più. Nel ritorno, un segnale durante il
   controllo della versione di prima **ferma** il servizio prima di scrivere «fallito»; poi lo riaccende `dopoIlFallito`.
   Se il comando non aspetta più, «fallito» lascerebbe il negozio fermo: resta «ritorno-in-corso», il servizio si riaccende e chiede la ripresa (276). La cartella della macchina si riconosce anche
-  da un collegamento (`nellaCartellaDellaMacchina`); per `giornale risolvi` conta solo lei, per il resto anche il nome `gestrip.db`.
+  da un collegamento (`èLaCartellaDellaMacchina`); per `giornale risolvi` conta solo lei, per il resto anche il nome `gestrip.db`.
+  **Che cosa copre:** gli avvii con `systemctl`, che l'aiutante ferma con l'unità, e quelli a mano che arrivano ai controlli dopo il cambio. **Non copre** un `serve` a mano, fuori dall'unità, che i controlli
+  li ha già passati (voce 87).
 - **D-280, voce 77 (slice 281, 29/12/2026).** Il PC che si spegne o si riavvia mentre l'aiutante aspetta una versione vale come un blackout: `siSpegne` chiede a systemd
   (`systemctl is-system-running` = «stopping»; esce con 1, conta il testo) e, se è così, non si scrive nessun esito e non si avvia niente. Si chiede quando arriva un segnale **e** quando la versione
   aspettata risulta fallita, perché systemd può averla fermata prima. Se non si sa vale il comportamento di sempre. Il rientro e i passi prima del cambio di `current` non cambiano.
@@ -7422,7 +7424,8 @@ messi da parte con una rinomina, mai cancellati.
      («ritorno fatto … ma la versione di prima non risponde»), con database di prima e `current` sulla vecchia.
   I passi 1-4 non si fermano per un segnale (pochi secondi, `context.WithoutCancel`; un test lo fa cadere se si
   toglie); un segnale durante il passo 5 lo tronca: il servizio si ferma, poi «fallito» («interrotto da un segnale durante il controllo della
-  versione di prima: servizio fermato»), e lo riaccende `dopoIlFallito` (slice 283, voce 74). `releases/<nuova>` resta installata (è stata corrente); il massimo non cambia.
+  versione di prima: servizio fermato»), e lo riaccende `dopoIlFallito` (slice 283, voce 74). Se il comando non aspetta più non si scrive «fallito»: resta «ritorno-in-corso», il
+  servizio si riaccende e finisce la ripresa della 276. `releases/<nuova>` resta installata (è stata corrente); il massimo non cambia.
   Ogni esito scritto dopo lo spostamento dei dati porta il loro percorso nel campo `dati_nuovi`.
 - **Esiti nuovi** in `stato.json` (`aggiorna.EsitoRitornoInCorso`, `aggiorna.EsitoRitornato`,
   `aggiorna.EsitoFallitoPrima`):

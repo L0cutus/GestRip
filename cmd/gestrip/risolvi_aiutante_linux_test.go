@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/L0cutus/gestrip/internal/aggiorna"
+	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
@@ -83,7 +85,7 @@ func TestCartellaDellaMacchina(t *testing.T) {
 	t.Cleanup(func() { cartellaDellaMacchina = prima })
 	prova := func(percorso string, risolvi, ripresa bool) {
 		t.Helper()
-		if nellaCartellaDellaMacchina(percorso) != risolvi || (luoghiDellaMacchina(percorso) != nil) != ripresa {
+		if èLaCartellaDellaMacchina(filepath.Dir(percorso)) != risolvi || (luoghiDellaMacchina(percorso) != nil) != ripresa {
 			t.Errorf("%s: risolvi %v, ripresa %v", percorso, !risolvi, !ripresa)
 		}
 	}
@@ -95,6 +97,9 @@ func TestCartellaDellaMacchina(t *testing.T) {
 	for _, c := range []string{vera, link} {
 		prova(c+"/gestrip.db", true, true)
 		prova(c+"/altro.db", true, false)
+		// Il nome si guarda sul percorso ripulito, quello che apre db.Apri.
+		prova(c+"/gestrip.db/.", false, true)
+		prova(c+"/gestrip.db/x/..", false, true)
 	}
 	prova(altra+"/gestrip.db", false, false)
 	prova(filepath.Join(base, "manca", "gestrip.db"), false, false)
@@ -105,8 +110,71 @@ func TestCartellaDellaMacchina(t *testing.T) {
 	la, err := giornale.PrendiAggiornamento(p.dati)
 	must(t, err)
 	defer func() { must(t, la.Rilascia()) }()
-	err = comandoGiornale(opzioniGiornale{Azione: "risolvi", DB: filepath.Join(p.dati, "altro.db"), Conferma: parolaRisolto}, io.Discard, p.o)
-	if err == nil || !strings.HasPrefix(err.Error(), "l'aiutante dello scambio sta ancora lavorando") || giornale.Leggi(p.dati).Stato != giornale.Interrotta {
-		t.Errorf("%v, giornale %v", err, giornale.Leggi(p.dati).Stato)
+	collegamento := filepath.Join(t.TempDir(), "dati")
+	must(t, os.Symlink(p.dati, collegamento))
+	// Giornale e lucchetto vengono dalla cartella di -db, anche quando -db è la cartella stessa con la barra o il punto in fondo.
+	for _, percorso := range []string{p.dati + "/altro.db", p.dati + "/", p.dati + "/.", collegamento + "/", collegamento + "/."} {
+		err = comandoGiornale(opzioniGiornale{Azione: "risolvi", DB: percorso, Conferma: parolaRisolto}, io.Discard, p.o)
+		if err == nil || !strings.HasPrefix(err.Error(), "l'aiutante dello scambio sta ancora lavorando") || giornale.Leggi(p.dati).Stato != giornale.Interrotta {
+			t.Fatalf("%s: %v, giornale %v", percorso, err, giornale.Leggi(p.dati).Stato)
+		}
+	}
+}
+
+// Con «gestrip.db/.» la cartella di -db sarebbe un'altra, senza giornale né lucchetti, ma db.Apri aprirebbe il file vero: chi scrive si
+// deve fermare prima.
+func TestDatabaseConUnPuntoInFondo(t *testing.T) {
+	p := nuovaRipresa(t, operazioneAggiornamento, "1.5.0", "1.5.0")
+	must(t, os.Remove(p.db))
+	d, err := db.Apri(p.db)
+	must(t, err)
+	must(t, d.Chiudi())
+	prima, err := os.ReadFile(p.db)
+	must(t, err)
+	const url = "https://gestrip.example"
+	altrove := t.TempDir()
+	for _, fine := range []string{"/.", "/", "/x/.."} {
+		percorso := p.db + fine
+		for nome, comando := range map[string]func() error{
+			"reset-link": func() error { return resetLink(t.Context(), opzioniReset{DB: percorso, URL: url}, io.Discard) },
+			"invito": func() error {
+				return invito(t.Context(), opzioniInvito{DB: percorso, URL: url, Email: "a@example.com"}, io.Discard)
+			},
+			"primo-titolare": func() error { return primoTitolare(t.Context(), opzioniPrimo{DB: percorso, URL: url}, io.Discard) },
+			"esporta-dettati": func() error {
+				return esportaDettati(t.Context(), opzioniEsporta{DB: percorso, File: filepath.Join(altrove, "x.jsonl")}, io.Discard)
+			},
+			"chiave-backup": func() error { return chiaveBackup(opzioniChiave{DB: percorso}, io.Discard, p.o) },
+			"backup": func() error {
+				return faiBackup(t.Context(), opzioniBackup{DB: percorso, Cartella: altrove}, io.Discard)
+			},
+			"verifica-backup": func() error {
+				return verificaBackup(t.Context(), opzioniVerificaBackup{DB: percorso, Archivio: filepath.Join(altrove, "x")}, io.Discard)
+			},
+			"prova-backup": func() error {
+				return provaBackup(t.Context(), opzioniProvaBackup{DB: percorso, Chiavetta: altrove}, io.Discard)
+			},
+			"chiave-sftp": func() error { return chiaveSFTP(opzioniChiaveSFTP{DB: percorso}, io.Discard) },
+			"backup-remoto": func() error {
+				return backupRemoto(t.Context(), opzioniBackupRemoto{DB: percorso, Togli: true}, io.Discard, p.o)
+			},
+			"conferma-ripristino": func() error {
+				return confermaRipristino(t.Context(), opzioniConfermaRipristino{DB: percorso}, io.Discard, strings.NewReader(""))
+			},
+		} {
+			if err := comando(); err == nil || (!strings.Contains(err.Error(), "non trovato") && !strings.Contains(err.Error(), "not a directory")) {
+				t.Errorf("%s con %q: %v", nome, fine, err)
+			}
+		}
+		// serve non passa dagli stessi controlli: il giornale di quella cartella non si legge, e lo ferma quello.
+		if err := controllaGiornaleCon(percorso, io.Discard, "1.5.0", p.stato); err == nil || giornale.Leggi(filepath.Dir(percorso)).Stato != giornale.Illeggibile {
+			t.Errorf("serve con %q: %v, giornale %v", fine, err, giornale.Leggi(filepath.Dir(percorso)).Stato)
+		}
+	}
+	if dopo, err := os.ReadFile(p.db); err != nil || !bytes.Equal(prima, dopo) {
+		t.Errorf("database toccato: %v", err)
+	}
+	if voci, err := os.ReadDir(altrove); err != nil || len(voci) != 0 {
+		t.Errorf("file scritti: %v %v", voci, err)
 	}
 }
