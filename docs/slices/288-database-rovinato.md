@@ -28,8 +28,11 @@ Capitoli 11 e 15 aggiornati, con `docs/guida-import.md` e `deploy/README.md`. I 
 - La procedura nuova di `deploy/README.md` **non è stata provata su una macchina** (voce 73). Senza un giornale il suo `ls` esce con errore: c'è scritto.
 
 ## Prove
-- **Mutazioni:** quelle del sottoagente sui primi due giri, uccise tranne poche ritenute equivalenti. Sulle correzioni dopo non sono state rifatte.
+- **Mutazioni:** quelle del sottoagente sui primi due giri, uccise tranne poche ritenute equivalenti. Sulle parti scritte dopo il secondo giro di Codex (file di zero byte, allarme in memoria, `stato.go`, `avvisi.go`)
+  rifatte il 30/12 dopo il banco: 72, uccise 71. Al primo giro ne vivevano 13: 12 prove mancanti, aggiunte senza toccare il codice. Resta viva «errore del lucchetto dei backup ignorato»: vuole un errore
+  del disco su quel solo file mentre il database accanto si legge, e non si riproduce in una prova. Non è equivalente: è un caso non provato.
 - Pagina di blocco vista su un `serve` vero con un database rovinato apposta; pagina Backup e riquadro rosso con dati finti, a 390 pixel e da computer.
-- **`scripts/check`:** 0 sul codice, `d9c3730`.
-- **CI di prova:** corsa 52728392491 verde su `d9c3730`.
-- **Banco:** da fare, lo lancia la sessione nuova dopo il «memoria libera».
+- **`scripts/check`:** 0 sul codice (`d9c3730`), e di nuovo con le prove aggiunte e l'esito di questo banco.
+- **CI di prova:** corsa 52728392491 verde su `d9c3730`, prima delle prove aggiunte: quelle non sono ancora passate in CI.
+- **Banco:** verde su `9d56755` (stesso codice di `d9c3730`), 1945 s, 62 scenari del browser, 109 differenze attese, 0 inattese, 0 errori; memoria minima 70 GB. Dopo il banco solo prove e documenti.
+  Figure non rifatte: nessuna mostra un database rovinato.

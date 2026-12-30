@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -784,5 +785,44 @@ func TestGiornaleFermoVinceSulFileVuoto(t *testing.T) {
 	var f *giornaleFermoConsole
 	if _, err := guardiaConsole(p, false); !errors.As(err, &f) {
 		t.Errorf("%v", err)
+	}
+}
+
+// Un rifiuto della guardia lascia il lucchetto delle operazioni, anche per verifica-backup.
+func TestGuardiaSulFileVuotoLasciaIlLucchetto(t *testing.T) {
+	for _, ancheFermo := range []bool{false, true} {
+		p := filepath.Join(t.TempDir(), "gestrip.db")
+		must(t, os.WriteFile(p, nil, 0o600))
+		if _, err := guardiaConsole(p, ancheFermo); err == nil {
+			t.Fatalf("%v: non rifiuta", ancheFermo)
+		}
+		l, err := giornale.Prendi(filepath.Dir(p))
+		if err != nil {
+			t.Fatalf("%v: %v", ancheFermo, err)
+		}
+		must(t, l.Rilascia())
+	}
+}
+
+// Il dettaglio tecnico va su stderr, il titolare legge le sue parole. Quello che non è un file normale lo dice chi apre.
+func TestDatabaseNonVuotoDettaglio(t *testing.T) {
+	dati := t.TempDir()
+	p := filepath.Join(dati, "gestrip.db")
+	must(t, errors.Join(os.WriteFile(p, nil, 0o600), os.WriteFile(filepath.Join(dati, backup.LucchettoBackup), nil, 0o600)))
+	f, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	must(t, err)
+	vero := os.Stderr
+	os.Stderr = f
+	errVuoto := databaseNonVuoto(p, false)
+	os.Stderr = vero
+	must(t, f.Close())
+	b, err := os.ReadFile(f.Name())
+	must(t, err)
+	if errVuoto == nil || errVuoto.Error() != backup.TestoRovinato || righeCon(string(b), "è vuoto (0 byte), ma il negozio ha già lavorato") != 1 {
+		t.Errorf("%v\n%s", errVuoto, b)
+	}
+	must(t, errors.Join(os.Remove(p), syscall.Mkfifo(p, 0o600)))
+	if err := databaseNonVuoto(p, false); err != nil {
+		t.Errorf("fifo: %v", err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -289,6 +290,9 @@ func TestControllaVuoto(t *testing.T) {
 			_, err := media.Nuovo(media.CartellaDi(p)).Salva([]byte("foto inventata"))
 			return err
 		}, true, lavorato},
+		{"non un file normale, lo dice db.Integro", func(_ *testing.T, p string) error {
+			return errors.Join(os.Remove(p), syscall.Mkfifo(p, 0o600), os.WriteFile(filepath.Join(filepath.Dir(p), LucchettoBackup), nil, 0o600))
+		}, false, ""},
 		{"non vuoto", func(_ *testing.T, p string) error {
 			return errors.Join(os.WriteFile(p, []byte("x"), 0o600), os.WriteFile(filepath.Join(filepath.Dir(p), LucchettoBackup), nil, 0o600))
 		}, false, ""},
@@ -308,6 +312,9 @@ func TestControllaVuoto(t *testing.T) {
 			err := ControllaVuoto(p)
 			if errors.Is(err, db.ErrRovinato) != c.rovinato || (err != nil) != c.rovinato || (c.rovinato && !strings.Contains(err.Error(), c.motivo)) {
 				t.Errorf("%v", err)
+			}
+			if err != nil && strings.Contains(err.Error(), string(filepath.Separator)+"media") { // un percorso può avere dentro il nome di un cliente
+				t.Errorf("percorso nel motivo: %v", err)
 			}
 		})
 	}
@@ -383,6 +390,7 @@ func TestBackupVecchioConDatabaseRovinato(t *testing.T) {
 		{"vecchio, rovinato", vecchio(conVecchio, conRovinato), fatto + "."},
 		{"vecchio, ultimo giro fermato", vecchio(conVecchio, fermato), fatto + "."},
 		{"nessuno, rovinato", vecchio(senzaBackup, conRovinato), "Sulla chiavetta non c'è ancora nessun backup buono."},
+		{"fresco, rovinato", vecchio(conRovinato), ""},
 	} {
 		if c.avuto != c.voluto {
 			t.Errorf("%s: %q", c.nome, c.avuto)
@@ -423,5 +431,82 @@ func TestBackupVecchioConDatabaseRovinato(t *testing.T) {
 	// E all'inverso: il database si rovina con il backup vecchio già detto.
 	if m := g(alleRoma(2026, 11, 25, 12, 0, 0), conVecchio, conRovinato); strings.Count(m, "Nuovo:\n• "+TestoRovinato) != 1 || !strings.Contains(m, "Ancora da sistemare:\n• (dal 25/11/2026 10:00) L'ultimo backup buono") {
 		t.Errorf("rovinato dopo: %q", m)
+	}
+}
+
+// Con il database rovinato già detto, un backup fallito per un altro motivo si dice lo stesso.
+func TestBackupFallitoPerAltroConDatabaseRovinato(t *testing.T) {
+	s := statoBuono()
+	s.DatabaseRovinato = true
+	s.Esecuzioni[0].Esito, s.Esecuzioni[0].Errore = EsitoFallito, "un altro motivo"
+	if c := codici(s.Problemi()); !slices.Equal(c, []string{ProblemaDatabaseRovinato, ProblemaBackupFallito}) {
+		t.Errorf("%v", c)
+	}
+}
+
+// Fra i risolti il database sta dove sta nel banner: dopo la chiavetta, prima del backup fallito.
+func TestOrdineDelDatabaseRovinato(t *testing.T) {
+	if c, d, f := ordineCodice(ProblemaChiavetta), ordineCodice(ProblemaDatabaseRovinato), ordineCodice(ProblemaBackupFallito); c >= d || d >= f {
+		t.Errorf("%s %s %s", c, d, f)
+	}
+}
+
+// L'esecuzione tenuta in memoria va al suo posto nel tempo, anche in mezzo, e una volta sola.
+func TestConRovinatoAlSuoPosto(t *testing.T) {
+	e := func(id int64, ora int) Esecuzione { return Esecuzione{ID: id, IniziatoIl: alle(2026, 11, 24, ora, 0)} }
+	r := e(0, 5)
+	n := &Notturno{rovinato: &r}
+	for _, c := range []struct{ prima, dopo []Esecuzione }{
+		{nil, []Esecuzione{r}},
+		{[]Esecuzione{e(1, 4)}, []Esecuzione{r, e(1, 4)}},
+		{[]Esecuzione{e(3, 8), e(2, 6), e(1, 4)}, []Esecuzione{e(3, 8), e(2, 6), r, e(1, 4)}},
+		{[]Esecuzione{e(3, 8), e(2, 6)}, []Esecuzione{e(3, 8), e(2, 6), r}},
+	} {
+		if v := n.conRovinato(slices.Clone(c.prima)); !slices.EqualFunc(v, c.dopo, func(a, b Esecuzione) bool { return a.ID == b.ID && a.IniziatoIl.Equal(b.IniziatoIl) }) {
+			t.Errorf("%v, voluto %v", v, c.dopo)
+		}
+	}
+	r.ID = 2
+	if v := n.conRovinato([]Esecuzione{e(3, 8), e(2, 6)}); len(v) != 2 {
+		t.Errorf("due volte: %v", v)
+	}
+}
+
+// Il controllo riuscito toglie l'allarme anche se poi la copia fallisce.
+func TestControlloRiuscitoECopiaFallita(t *testing.T) {
+	pn := nuovaProvaNotturno(t, alle(2026, 11, 24, 2, 30))
+	vero, rinomina, collega := integro, renameat2, linkat
+	t.Cleanup(func() { integro, renameat2, linkat = vero, rinomina, collega })
+	integro = func(context.Context, string) error { return db.ErrRovinato }
+	if _, _, _ = pn.n.Giro(t.Context()); !pn.n.DatabaseRovinato() {
+		t.Fatal("allarme che manca")
+	}
+	integro = vero
+	renameat2 = func(int, string, int, string, uint) error { return syscall.EINVAL }
+	linkat = func(int, string, int, string, int) error { return syscall.EOPNOTSUPP }
+	pn.o.Imposta(alle(2026, 11, 25, 2, 30))
+	if e, _, err := pn.n.Giro(t.Context()); !errors.Is(err, ErrRinominaNonSupportata) || e.Esito != EsitoFallito || pn.n.DatabaseRovinato() {
+		t.Errorf("%+v %v, rovinato %v", e, err, pn.n.DatabaseRovinato())
+	}
+}
+
+// L'allarme si legge dalle pagine mentre un backup lo scrive: ogni accesso aspetta il lucchetto.
+func TestAllarmeConIlLucchetto(t *testing.T) {
+	n := &Notturno{}
+	for nome, f := range map[string]func(){
+		"ricordaRovinato":  func() { n.ricordaRovinato(&Esecuzione{}, EsitoGiro{}) },
+		"DatabaseRovinato": func() { n.DatabaseRovinato() },
+		"conRovinato":      func() { n.conRovinato(nil) },
+	} {
+		n.muNonScritte.Lock()
+		fatto := make(chan struct{})
+		go func() { f(); close(fatto) }()
+		select {
+		case <-fatto:
+			t.Errorf("%s non aspetta il lucchetto", nome)
+		case <-time.After(50 * time.Millisecond):
+		}
+		n.muNonScritte.Unlock()
+		<-fatto
 	}
 }
