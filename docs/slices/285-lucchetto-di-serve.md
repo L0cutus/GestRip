@@ -28,3 +28,6 @@ Capitolo 15: che cosa succede con un secondo `gestrip serve`. Le frasi per il ti
 - Difetto riprodotto prima del codice con quattro sonde, tutte rosse; il caso del processo sospeso è diventato una prova.
 - **Mutazioni:** 22 su 22 sul codice, 5 su 5 sulle correzioni della revisione. Cinque in tutto erano vive al primo giro: aggiunte le prove (i comandi che creano il file prima della richiesta; la
   cartella dei dati che manca; il giornale che si ferma mentre `serve` è sospeso).
+- **`scripts/check`** su `0ddf6c5`: 0 in 563 s. **CI di prova** sullo stesso commit: verde (52682584753), con il secondo `serve` e systemd vero (`TestRipresaConSystemdVero`, punto 1b, 263 s in tutto).
+- **Banco** unico per 284 e 285, verde su `0ddf6c5`: 133 scenari HTTP (1775 passi) e 62 nel browser (124 viste), inattese 0. 1936 secondi contro i 1940 della 283; memoria disponibile mai sotto 70 GB.
+  Esito uguale a quello della 283 tranne gli orari; impronta di `esito.json`: `812e52c8d6dd`.

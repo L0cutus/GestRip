@@ -28,4 +28,5 @@ Capitoli 14 e 15: con `-db` si indica il file, non la cartella.
 - **Primo `scripts/check` rosso** per una prova che la slice non tocca, `TestRotazioneRemotaDiPrimaConUnDubbio/dura_troppo` (`internal/backup`, limite di 20 ms): sotto carico il tempo scade in un altro punto e
   l'avviso è diverso. Da sola passa 8 volte su 8. Non corretta qui: segnalata al coordinatore.
 - **Secondo `scripts/check`** su `efb8a31`: 0 in 592 s, con l'esito del banco della 283. **CI di prova** sullo stesso commit: verde (52670965812).
-- **Banco:** non ancora fatto. Si fa insieme alla voce 87, prima di pubblicare.
+- **Banco** unico per 284 e 285, verde su `0ddf6c5`: 133 scenari HTTP (1775 passi) e 62 nel browser (124 viste), inattese 0. 1936 secondi contro i 1940 della 283; memoria disponibile mai sotto 70 GB.
+  Esito uguale a quello della 283 tranne gli orari; impronta di `esito.json`: `812e52c8d6dd`.
