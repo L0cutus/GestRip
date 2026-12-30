@@ -33,6 +33,6 @@ Capitoli 11 e 15 aggiornati, con `docs/guida-import.md` e `deploy/README.md`. I 
   del disco su quel solo file mentre il database accanto si legge, e non si riproduce in una prova. Non è equivalente: è un caso non provato.
 - Pagina di blocco vista su un `serve` vero con un database rovinato apposta; pagina Backup e riquadro rosso con dati finti, a 390 pixel e da computer.
 - **`scripts/check`:** 0 sul codice (`d9c3730`), e di nuovo con le prove aggiunte e l'esito di questo banco.
-- **CI di prova:** corsa 52728392491 verde su `d9c3730`, prima delle prove aggiunte: quelle non sono ancora passate in CI.
+- **CI di prova:** corsa 52728392491 verde su `d9c3730`, prima delle prove aggiunte; 52740682750 verde su `1c9ad43`, con quelle dentro. CI di main 52767608175 verde (C-150).
 - **Banco:** verde su `9d56755` (stesso codice di `d9c3730`), 1945 s, 62 scenari del browser, 109 differenze attese, 0 inattese, 0 errori; memoria minima 70 GB. Dopo il banco solo prove e documenti.
   Figure non rifatte: nessuna mostra un database rovinato.

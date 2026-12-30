@@ -14,7 +14,7 @@
 
 ## Per il manuale
 Capitolo 15, riga «Ultimo scambio dell'aiutante»: che cosa vuol dire «non si legge» e, dopo, «sistemato a mano da chi ti aiuta con GestRip. Puoi aggiornare; non puoi tornare alla versione di prima.» **La frase è
-provvisoria:** la approva Stefano. Sta in `fraseStatoRicostruito` (`cmd/gestrip/aggiornamenti_pagina.go`) e nel manuale.
+approvata da Stefano il 30/12/2026** (nel pannello del coordinatore). Sta in `fraseStatoRicostruito` (`cmd/gestrip/aggiornamenti_pagina.go`) e nel manuale.
 
 ## Diverso dal perimetro
 - `-massimo` prende il posto del valore letto nel file rovinato, anche se è più basso (mai sotto le versioni installate): un valore letto male avrebbe bloccato gli aggiornamenti per sempre.
@@ -29,7 +29,8 @@ provvisoria:** la approva Stefano. Sta in `fraseStatoRicostruito` (`cmd/gestrip/
 ## Prove
 - **Mirate:** `TestRicostruisci…` (`internal/scambio`), fra cui lo spegnimento a ogni rinomina e sincronizzazione, i lucchetti, e 24 casi di richiesta vecchia rimessa lì (la sonda del perimetro).
 - **Con systemd vero, in CI:** ramo «stato rovinato» di `TestProceduraConSystemdVero`, con i comandi letti dal README e, alla fine, una richiesta vecchia presa e rifiutata dall'aiutante vero.
-- **Mutazioni:** 48, uccise 46. Vive: una equivalente, una (le unità attive chieste a systemd) che vede solo la prova in CI.
+- **Mutazioni:** 49, uccise 47. Vive: una equivalente, una (le unità attive chieste a systemd) che vede solo la prova in CI.
 - **Codex:** tre giri, tutti «non si unisce»: 15 rilievi, poi 6, poi 3 (uno medio, due bassi). Accolti, tranne due già così prima di questa slice, scritti nei limiti (durata della protezione, stato sparito: voci 97 e 96). Le correzioni del terzo giro
   Codex non le ha rilette.
-- **`scripts/check`, CI di prova e banco:** esiti nella ripresa e nel messaggio al coordinatore; i numeri entrano qui al giro dopo.
+- **`scripts/check`** 0. **CI di prova** verde su `2e025d3` (52766736453), con `TestProceduraConSystemdVero/stato_rovinato` in 3,7 secondi. La corsa dopo il terzo giro di Codex e il banco: esiti nella ripresa e
+  nel messaggio al coordinatore, qui al giro dopo.

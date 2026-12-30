@@ -25,7 +25,7 @@ Niente di visibile per chi usa il programma.
 - `stato.json` rovinato: resta senza uscita fino alla 289a.
 
 ## Prove
-- **CI di prova:** 52746303302 su `4dd3374` rossa (la prova cercava il messaggio di `cmp` senza virgolette), 52751006045 su `689ad12` verde. Il passo nuovo dura circa 13 secondi. Il commit finale ha una
-  corsa sua, dopo le correzioni del secondo giro di revisione.
+- **CI di prova:** 52746303302 su `4dd3374` rossa (la prova cercava il messaggio di `cmp` senza virgolette), 52751006045 su `689ad12` verde. Il passo nuovo dura circa 13 secondi. 52755239674
+  verde su `d33711e`, il commit finale, dopo le correzioni del secondo giro di revisione.
 - **Mutazioni:** sei modifiche al README, tutte viste da `TestProceduraDelREADME` (prima stesura).
 - **`scripts/check`:** 0, con l'esito del banco della 288. **Banco:** non serve, il programma non cambia.
