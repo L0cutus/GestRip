@@ -542,8 +542,10 @@ I comandi di questo capitolo:
 
 - `gestrip aggiorna` e `gestrip torna-indietro` si rifiutano da root, con un'altra operazione in corso e con il giornale
   fermo; non hanno l'opzione `-db`;
-- `gestrip giornale risolvi` si rifiuta solo da root (e con un `-db` collegamento): serve proprio a sbloccare il
-  giornale fermo;
+- `gestrip giornale risolvi` funziona con il giornale fermo, perché serve proprio a sbloccarlo. Si rifiuta da root, con un `-db`
+  collegamento, con un'altra operazione in corso e se l'aiutante dello scambio sta ancora lavorando: «l'aiutante dello scambio sta
+  ancora lavorando, anche per più di un'ora: non ho fatto niente…». Si aspetta che finisca (passo 1 qui sopra) e si ricontrolla il
+  giornale;
 - `gestrip versione`, `gestrip verifica-pacchetto`, `gestrip giornale stato`, `gestrip modelli` e
   `gestrip verifica-modello` funzionano sempre, anche con il giornale fermo o un'operazione in corso.
 

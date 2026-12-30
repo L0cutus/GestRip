@@ -870,7 +870,7 @@ func scriviRichiesta(cartella string, r scambio.Richiesta) (scritta bool, err er
 }
 
 // prendiLucchettoOperazioni prende il lucchetto del giornale delle operazioni nella cartella dei dati dati, per
-// restore, conferma-ripristino e import (D-220, punto 9): solo il lucchetto, niente giornale. Con una cartella che non
+// restore, import (D-220, punto 9) e guardiaConsole: solo il lucchetto, niente giornale. Con una cartella che non
 // c'è non prende niente (nil, nil): su quella cartella non c'è nessuna installazione e nessun aggiornamento da
 // escludere. Occupato: un rifiuto che lo dice.
 func prendiLucchettoOperazioni(dati string) (*giornale.Lucchetto, error) {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -330,6 +331,29 @@ func (s servizioSystemctl) siSpegne() bool {
 		}
 	}
 	return false
+}
+
+// AiutanteAlLavoro dice se l'aiutante sta lavorando, chiesto a systemd senza privilegi (slice 283, voce 76): i suoi lucchetti
+// sono di root. Con un errore non si sa.
+func AiutanteAlLavoro(ctx context.Context) (bool, error) {
+	return servizioSystemctl{programma: Systemctl, tempo: TempoSpegnimento}.aiutanteAlLavoro(ctx, "/run/systemd/system")
+}
+
+// aiutanteAlLavoro: cartella c'è solo se il PC è avviato con systemd (sd_booted); se no, per esempio da un disco di soccorso,
+// nessuno può lanciare l'aiutante. Un'unità che non c'è è «inactive».
+func (s servizioSystemctl) aiutanteAlLavoro(ctx context.Context, cartella string) (bool, error) {
+	if _, err := os.Lstat(cartella); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	out, err := s.esegui(ctx, "show", "-p", "ActiveState", NomeAiutante)
+	if err != nil {
+		return false, err
+	}
+	stato, ok := strings.CutPrefix(strings.TrimSpace(string(out)), "ActiveState=")
+	if !ok || stato == "" {
+		return false, fmt.Errorf("systemctl show: risposta inattesa %q", out)
+	}
+	return stato != "inactive" && stato != "failed", nil
 }
 
 func (s servizioSystemctl) Ferma(ctx context.Context) error {

@@ -345,8 +345,8 @@ e lo stesso comando con in più `-impronta SHA256:…` (quella del fornitore) la
 
 ### Quando i comandi si rifiutano
 
-`gestrip backup`, `gestrip prova-backup`, `gestrip chiave-backup`, `gestrip chiave-sftp` e `gestrip backup-remoto` (e
-così i comandi della console del [capitolo 14](14-amministrazione.md)) non fanno niente e lo dicono se:
+`gestrip backup`, `gestrip prova-backup`, `gestrip chiave-backup`, `gestrip chiave-sftp`, `gestrip backup-remoto` e
+`gestrip conferma-ripristino` (e così i comandi della console del [capitolo 14](14-amministrazione.md)) non fanno niente e lo dicono se:
 
 - si lanciano **da root**: vanno lanciati con l'utente del servizio, e il messaggio dice con quale;
 - è in corso **un'altra operazione** sui dati (un aggiornamento, un ritorno alla versione di prima, un ripristino o un
@@ -453,7 +453,8 @@ gestrip conferma-ripristino -db /cartella/dei/dati/nuova/gestrip.db
 ```
 
 Il comando ricorda di spegnere la macchina vecchia, poi per ogni messaggio in coda chiede «manda o scarta?
-[Invio = scarta, m = manda]», poi la parola CONFERMO.
+[Invio = scarta, m = manda]», poi la parola CONFERMO. Se in quella cartella dei dati il giornale delle operazioni è fermo si rifiuta,
+come gli altri comandi («Quando i comandi si rifiutano»): prima si risolve il giornale, poi si conferma.
 
 ### 4. Riavvio e primo backup
 

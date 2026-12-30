@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -114,6 +115,18 @@ func TestConfermaRipristinoComando(t *testing.T) {
 	}
 	if o, err := opzioniDiConfermaRipristino(nil); err != nil || o.DB != "/var/lib/gestrip/gestrip.db" {
 		t.Errorf("predefinite %+v %v", o, err)
+	}
+}
+
+// Un database che manca (l'aiutante lo sta spostando, o il percorso è sbagliato) non si crea vuoto.
+func TestConfermaRipristinoSenzaDatabase(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "gestrip.db")
+	err := confermaRipristino(context.Background(), opzioniConfermaRipristino{DB: p}, io.Discard, strings.NewReader("CONFERMO\n"))
+	if err == nil || !strings.Contains(err.Error(), "non trovato") {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Lstat(p); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("creato: %v", err)
 	}
 }
 

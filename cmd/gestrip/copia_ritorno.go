@@ -11,6 +11,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/aggiorna"
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
@@ -33,6 +34,12 @@ func comandoCopiaPerIlRitorno(ctx context.Context, args []string, dati string, o
 		return errUsoCopia
 	}
 	id := args[0]
+	// Lanciata a mano aprirebbe un database che l'aiutante può star spostando (voce 75, slice 283). Quando la lancia lui il comando
+	// aspetta sempre, con i due lucchetti: l'ha controllato subito prima di fermare il servizio.
+	let := giornale.Leggi(dati)
+	if let.Stato != giornale.InCorso || let.Reg.Id != id || let.Reg.Operazione != operazioneAggiornamento || !giornale.AggiornamentoInCorso(dati) {
+		return fmt.Errorf("copia per il ritorno: l'aggiornamento %s non è in corso: non ho fatto niente", id)
+	}
 	percorso := filepath.Join(dati, scambio.NomeDatabase)
 	// Il database deve esserci ed essere il file stesso: db.Apri ne creerebbe uno vuoto.
 	if st, err := os.Lstat(percorso); err != nil || !st.Mode().IsRegular() {

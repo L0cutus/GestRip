@@ -26,7 +26,7 @@ import (
 )
 
 // Slice console (D-227): i comandi della console che scrivono nella cartella dei dati rispettano il giornale delle
-// operazioni come restore, conferma-ripristino, import, aggiorna e torna-indietro.
+// operazioni come restore, import, aggiorna e torna-indietro.
 
 const urlConsole = "https://negozio.esempio.ts.net:8443"
 
@@ -46,6 +46,10 @@ func comandiConsole() []comandoConsole {
 		return func(t *testing.T) (string, []string) { return f(t), nil }
 	}
 	return []comandoConsole{
+		// Dalla slice 283 (voce 75): con il comando di un aggiornamento ucciso l'aiutante può star spostando proprio questo database.
+		{"conferma-ripristino", soloDB(copiaIsolataDaConfermare), func(ctx context.Context, p string, _ []string, out io.Writer) error {
+			return confermaRipristino(ctx, opzioniConfermaRipristino{DB: p}, out, strings.NewReader("\nCONFERMO\n"))
+		}, true},
 		{"reset-link", soloDB(databaseConTitolare), func(ctx context.Context, p string, _ []string, out io.Writer) error {
 			return resetLink(ctx, opzioniReset{DB: p, URL: urlConsole}, out)
 		}, true},

@@ -997,16 +997,15 @@ dove cadono meglio (coordinatore, 07/11/2026).
    migrare il database di prima. Molto raro: servono un avvio da fuori, un processo in ritardo e un segnale. Letto nel codice, non riprodotto.
    Rimedio proposto: sul database della macchina confrontare sempre il programma con `current`, anche a giornale chiuso, e nel ramo interrotto
    non lasciare avviato un processo di cui non si è controllata la versione.
-75. **`conferma-ripristino` può aprire il database mentre l'aiutante lo sposta (elenco della 274, 29/12/2026). Difetto di prima, da chiudere
-   prima del negozio, nella slice della 72.** Prende solo il lucchetto
-   delle operazioni e non guarda il giornale (`conferma_ripristino.go`). Con il comando di un aggiornamento ucciso e l'aiutante ancora al lavoro il
+75. **Chiusa con la slice 283 (D-285).** **`conferma-ripristino` poteva aprire il database mentre l'aiutante lo spostava (elenco della 274, 29/12/2026).** Prendeva solo il lucchetto
+   delle operazioni e non guardava il giornale (`conferma_ripristino.go`). Con il comando di un aggiornamento ucciso e l'aiutante ancora al lavoro il
    lucchetto è libero: può aprire il database che si sta spostando, o crearne uno vuoto al suo posto. Gli altri comandi della console guardano anche
-   giornale e richiesta (`guardiaConsole`). La copia per il ritorno (`copia_ritorno.go`, comando interno) lanciata a mano non la ferma niente.
-   Letto nel codice, non riprodotto.
-76. **`giornale risolvi` non controlla se l'aiutante sta ancora lavorando (elenco della 274, 29/12/2026). Difetto di prima, da chiudere
-   prima del negozio, nella slice della 72.** Se il comando è stato ucciso
+   giornale e richiesta (`guardiaConsole`). La copia per il ritorno (`copia_ritorno.go`, comando interno) lanciata a mano non la fermava niente.
+   Adesso `conferma-ripristino` ha la stessa guardia, e la copia parte solo dentro il suo aggiornamento. Riprodotto con le prove, prima della correzione.
+76. **Chiusa con la slice 283 (D-285).** **`giornale risolvi` non controllava se l'aiutante stava ancora lavorando (elenco della 274, 29/12/2026).** Se il comando è stato ucciso
    e il tecnico risolve a mano proprio mentre l'aiutante sposta i dati, il giornale non ferma più: passano i comandi della console e, dalla 274, anche
-   `aggiorna`, che riconosce l'operazione come risolta. Letto nel codice, non riprodotto.
+   `aggiorna`, che riconosce l'operazione come risolta. Adesso, sul database della macchina, rifiuta se l'aiutante tiene il lucchetto
+   dell'aggiornamento o se systemd dice che sta lavorando. Riprodotto con una prova, prima della correzione.
 77. **Un riavvio ordinato del PC durante il controllo di una versione voleva il tecnico, un blackout nello stesso punto no (lettura della 276, 29/12/2026). Chiusa con
    la slice 281.** Se il PC si sta spegnendo l'aiutante non scrive l'esito e non avvia niente, nel ritorno automatico, nel torna-indietro e nella prova della versione nuova: alla
    riaccensione si finisce come dopo un blackout. Resta com'era il rientro, che non si riprende da solo. Provato con systemd in un contenitore, non su un PC che si spegne davvero.

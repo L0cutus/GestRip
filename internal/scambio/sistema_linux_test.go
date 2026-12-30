@@ -376,3 +376,36 @@ func TestCopiaVera(t *testing.T) {
 		}
 	}
 }
+
+// AiutanteAlLavoro (slice 283): solo «inactive» e «failed» vogliono dire fermo. Senza systemd l'aiutante non può lavorare; con systemd
+// che non risponde non si sa.
+func TestAiutanteAlLavoro(t *testing.T) {
+	c := t.TempDir()
+	for _, x := range []struct {
+		corpo, cartella string
+		lavora, errore  bool
+	}{
+		{"echo ActiveState=inactive", c, false, false}, // anche un'unità che non c'è
+		{"echo ActiveState=failed", c, false, false},
+		{"echo ActiveState=activating", c, true, false},
+		{"echo ActiveState=active", c, true, false},
+		{"echo ActiveState=deactivating", c, true, false},
+		{"echo ActiveState=reloading", c, true, false},
+		{"echo ActiveState=", c, false, true},
+		{"echo boh", c, false, true},
+		{"exit 0", c, false, true},
+		{"echo ActiveState=inactive; exit 1", c, false, true},
+		{"/bin/sleep 60", c, false, true},
+		{"echo ActiveState=activating", filepath.Join(c, "manca"), false, false},
+	} {
+		s := servizioSystemctl{programma: copione(t, `[ "$*" = "--no-ask-password show -p ActiveState `+NomeAiutante+`" ] || exit 9
+`+x.corpo), tempo: 500 * time.Millisecond}
+		if l, err := s.aiutanteAlLavoro(context.Background(), x.cartella); l != x.lavora || (err != nil) != x.errore {
+			t.Errorf("%q, cartella %q: %v %v", x.corpo, x.cartella, l, err)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "gestrip-scambio.path"))
+	if err != nil || !strings.Contains(string(b), "\nUnit="+NomeAiutante+"\n") {
+		t.Errorf("%s non è l'unità della path: %v", NomeAiutante, err)
+	}
+}

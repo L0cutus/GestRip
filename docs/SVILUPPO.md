@@ -6845,8 +6845,8 @@ Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e nien
   riesce ma l'fsync della cartella fallisce, `Inizia`/`Passo`/`Fine` danno errore e il giornale può già dire il
   passo nuovo: senza esito resta «interrotta», che ferma. `Inizia` archivia sempre il giornale chiuso (riuscita,
   fallita con ritorno pulito, risolta a mano) nello storico, come `risolvi`, prima di sostituirlo. L'API (`Inizia`, `Passo`, `Fine`) la usa
-  `gestrip aggiorna` (211c). **Correzione della D-207 (D-220 F):** `restore`, `conferma-ripristino` e `import`
-  prendono solo il lucchetto (211c); il backup a mano e il notturno **non** lo prendono (hanno il loro lucchetto dei
+  `gestrip aggiorna` (211c). **Correzione della D-207 (D-220 F):** `restore` e `import`
+  prendono solo il lucchetto (211c), e così `conferma-ripristino` fino alla slice 283; il backup a mano e il notturno **non** lo prendono (hanno il loro lucchetto dei
   backup, e il notturno gira dentro `serve`). **Dalla slice console (D-227)** la D-220 F vale solo per il notturno ed
   «Esegui adesso» dentro `serve`: il backup a mano e gli altri comandi della console che scrivono nella cartella dei
   dati prendono il lucchetto e rifiutano un giornale fermo (sezione «Comandi della console e giornale»).
@@ -6869,13 +6869,19 @@ Un'operazione sul programma alla volta (aggiornamento, ritorno indietro), e nien
 - **Come si risolve** (il tecnico, dopo aver controllato e rimesso a posto a mano):
   `gestrip giornale stato [-db FILE]` (sola lettura, esce con 0), poi
   `gestrip giornale risolvi -conferma RISOLTO [-nota "cosa hai fatto"] [-db FILE]`. Con una parola diversa non fa
-  niente ed esce con 1. Con RISOLTO prende il lucchetto, conserva il giornale di prima byte per byte (collegamento
+  niente ed esce con 1. Con RISOLTO prende il lucchetto, controlla che l'aiutante non stia lavorando (sotto), conserva il giornale di prima byte per byte (collegamento
   fisso, mai sovrascritto) in `giornale-storico-AAAAMMGG-hhmmss[-N].json` accanto e scrive in `giornale.json` la
   risoluzione (data, nota, stato di prima). Non cancella niente, non tocca i dati né i temporanei. Su un giornale che
   non ferma risponde «niente da risolvere». Se `giornale.json` è una cartella o un collegamento non lo tocca e dice di
   spostarlo a mano. Se lo storico è fatto ma la scrittura dopo fallisce, il giornale resta fermo e un secondo
   `risolvi` fa un altro storico. La nota non accetta caratteri di controllo, di formato (bidi) e separatori di riga;
   i testi letti dal giornale escono con quei caratteri resi visibili (`\u202e`).
+- **`risolvi` e l'aiutante (slice 283, voce 76, D-285):** il comando può essere morto e l'aiutante no, e senza il giornale fermo passerebbero
+  i comandi della console e un aggiornamento nuovo mentre sposta i dati. `aiutanteFermo` (`cmd/gestrip/giornale.go`), con il lucchetto delle
+  operazioni preso e solo sul database della macchina, rifiuta se il lucchetto dell'aggiornamento è tenuto (la ripresa) o se systemd dice che
+  `gestrip-scambio.service` non è né «inactive» né «failed» (`scambio.AiutanteAlLavoro`, giro normale). systemd che non risponde entro 5
+  secondi: rifiuto. PC non avviato con systemd (manca `/run/systemd/system`): si guarda solo il lucchetto. Una richiesta rimasta non
+  ferma `risolvi`: con la path spenta non ci sarebbe uscita, e senza il comando l'aiutante fa solo la ripresa.
 
 ## Versione e firma dei pacchetti (slice 208, D-209)
 
@@ -7319,8 +7325,8 @@ voce OPS-22 in parte (la prova vera è della 217).
   ancora un giornale); con una risoluzione a mano è illeggibile.
 - **Lucchetto del giornale su altri comandi** (solo il lucchetto, mai `Inizia`, nessun rifiuto per un giornale fermo):
   `restore` e `import` nella cartella dei dati della macchina (`/var/lib/gestrip`: la cartella nuova del ripristino non
-  c'è ancora, e un import rifiutato non deve lasciare niente accanto alla destinazione), `conferma-ripristino` nella
-  cartella di `-db`. Nei test `datiDellaMacchina` è una cartella temporanea (`TestMain` di `cmd/gestrip`, passata ai
+  c'è ancora, e un import rifiutato non deve lasciare niente accanto alla destinazione); `conferma-ripristino`, nella
+  cartella di `-db`, dalla slice 283 ha la guardia intera della console. Nei test `datiDellaMacchina` è una cartella temporanea (`TestMain` di `cmd/gestrip`, passata ai
   figli con `GESTRIP_TEST_DATI_MACCHINA`): nessun test tocca `/var/lib/gestrip`. Una cartella che non c'è: niente lucchetto (non c'è niente da escludere).
   Occupato → «un'altra operazione sul programma … è in corso adesso … non ho fatto niente». Il notturno non lo prende
   (correzione della D-207); il backup a mano sì **dalla slice console (D-227)**, con reset-link, primo-titolare,
@@ -7357,7 +7363,8 @@ messi da parte con una rinomina, mai cancellati.
   fermo, dopo la fermata e prima di `Scambia`. La fa il binario **vecchio** (`releases/<da>/bin/gestrip`, mai il
   nuovo) come utente del servizio, come `versione`: `gestrip copia-per-il-ritorno ID` (`scambio.ComandoCopia`,
   `cmd/gestrip/copia_ritorno.go`; ambiente vuoto, cartella `/`, gruppo di processi suo, `TempoCopiaDatabase` 15
-  minuti, stderr con un tetto nell'errore). Il sottocomando rifiuta root, vuole un id valido e il database file
+  minuti, stderr con un tetto nell'errore). Il sottocomando rifiuta root, vuole un id valido, quell'aggiornamento
+  «in corso» nel giornale con il lucchetto dell'aggiornamento tenuto (slice 283, voce 75: a mano non parte) e il database file
   normale (non lo crea), crea `/var/lib/gestrip/scambio-prima/` e `scambio-prima/<id>/` (0700; quella dell'id non deve
   esistere) e chiama `db.CopiaPerIlRitorno`: `VACUUM INTO` (`CopiaACaldo`, file 0600 creato in modo esclusivo), poi
   sulla copia la chiave del server rinnovata (sotto, D-171), journal **DELETE** (un file solo, niente `-wal` da portare
@@ -7993,7 +8000,7 @@ versioni. La pagina «Aggiornamenti» è la 216b.
 ## Comandi della console e giornale (slice console, D-227)
 
 I comandi della console che scrivono nella cartella dei dati rispettano il giornale delle operazioni come restore,
-conferma-ripristino, import, aggiorna e torna-indietro: prima potevano girare durante un aggiornamento, un ritorno o
+import, aggiorna e torna-indietro: prima potevano girare durante un aggiornamento, un ritorno o
 un torna-indietro e scrivere in un database poi messo da parte (lista della 212). Supera la D-220 F **solo per il
 backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non cambiano.
 
@@ -8001,20 +8008,21 @@ backup a mano**: il backup notturno ed «Esegui adesso» dentro `serve` non camb
   aggancio `uidEffettivo`); rifiuto di un `-db` il cui ultimo elemento è un collegamento simbolico (`dbNonCollegamento`,
   slice 223, D-230, voce 51: `Lstat`; un collegamento nelle cartelle sopra passa, un `-db` che non c'è passa come
   prima; «-db FILE è un collegamento simbolico: indica il file vero del database. Non ho fatto niente»); lucchetto del giornale **esclusivo** nella cartella di `-db` (`prendiLucchettoOperazioni`,
-  come conferma-ripristino; una cartella che non c'è: niente lucchetto, e il comando si ferma poi sul database che
+  come restore e import; una cartella che non c'è: niente lucchetto, e il comando si ferma poi sul database che
   manca); `giornale.Leggi`; rifiuto se il giornale ferma (`Stato.Fermo()`, la nozione di `serve` e della pulizia: in
   corso, interrotta, fallita senza ritorno, illeggibile) o se c'è `scambio/richiesta.json` nella cartella dei dati (o
   non si riesce a guardare). Il lucchetto resta tenuto fino alla fine del comando. Con il lucchetto preso da noi un
   giornale senza esito si legge «in corso» (Leggi vede il lucchetto tenuto): la guardia lo dice «interrotta», perché
   un'altra operazione in corso avrebbe tenuto il lucchetto (rifiuto «occupato»).
 - **Chi la usa:** guardia completa per `reset-link`, `primo-titolare`, `invito`, `esporta-dettati`, `backup`,
-  `backup-remoto` (anche `-togli`), `prova-backup` (`-chiavetta` e `-remota`), `chiave-backup`, `chiave-sftp`.
+  `backup-remoto` (anche `-togli`), `prova-backup` (`-chiavetta` e `-remota`), `chiave-backup`, `chiave-sftp`; dalla slice 283
+  (voce 75, D-285) anche `conferma-ripristino`, che cerca il database solo dopo la guardia. Non guarda «dati-in-movimento» nello stato: la
+  D-271 resta. La procedura di `deploy/README.md` ci passa: risolve prima di confermare, e la cartella nuova ha `scambio/` appena creata, vuota.
   `verifica-backup` solo root e lucchetto: passa con il giornale fermo e con una richiesta rimasta (è lo strumento del
   tecnico per scegliere il backup da ripristinare; non apre il database). La guardia viene dopo i controlli che non
   toccano niente (segreti nell'ambiente, indirizzo del link, database esistente) e prima di aprire il database.
 - **Restano liberi:** `versione`, `verifica-pacchetto`, `giornale stato`, `verifica-modello`, `modelli`.
-- **`-db` collegamento (slice 223):** `dbNonCollegamento` anche in `conferma-ripristino` (dopo root, prima del
-  lucchetto) e in `giornale stato` e `giornale risolvi` (in `stato` prima di tutto: con un collegamento si leggerebbe o
+- **`-db` collegamento (slice 223):** `dbNonCollegamento` anche in `giornale stato` e `giornale risolvi` (in `stato` prima di tutto: con un collegamento si leggerebbe o
   sbloccherebbe il giornale della cartella sbagliata; in `risolvi` dopo il rifiuto di root, come nella guardia comune:
   da root con un `-db` collegamento esce il rifiuto di root). `serve` non cambia: `db.Apri` (`privato`, OPS-12) rifiuta già
   un database che è un collegamento («è un link, deve essere il file stesso»), e così il controllo del volume cifrato.

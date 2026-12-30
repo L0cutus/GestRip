@@ -213,10 +213,13 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	// ferma da solo; appena l'esito lo permette la versione giusta parte subito, con un riavvio automatico già in coda.
 	// Prima si risolve a mano con la pagina di blocco ancora su (slice 277): GestRip riparte senza altri comandi.
 	must(t, os.Remove(percorso+".dopo-"+id+"-20261228T210000Z-wal"))
-	l, err := giornale.Prendi(scambio.CartellaDati)
-	must(t, err)
-	_, err = giornale.Risolvi(l, clock.Sistema{}, "prova")
-	must(t, errors.Join(err, l.Rilascia()))
+	// Con il comando vero, che chiede a systemd se l'aiutante sta lavorando (slice 283): qui ha finito, rifiutando.
+	aspetta("l'aiutante risulta ancora al lavoro", time.Minute, func() bool {
+		lavora, err := scambio.AiutanteAlLavoro(context.Background())
+		must(t, err)
+		return !lavora
+	})
+	must(t, comandoGiornale(opzioniGiornale{Azione: "risolvi", DB: percorso, Conferma: parolaRisolto, Nota: "prova"}, &bytes.Buffer{}, clock.Sistema{}))
 	aspetta("dopo la risoluzione a mano GestRip non riparte", 2*time.Minute, func() bool {
 		b, err := exec.Command("curl", "-fsS", "--max-time", "2", "http://"+scambio.IndirizzoSalute+"/healthz").Output()
 		return err == nil && string(b) == "ok"
@@ -239,7 +242,7 @@ func TestRipresaConSystemdVero(t *testing.T) {
 			Messaggio: "prova", DatiNuovi: percorso + ".dopo-" + id + "-20261229T210000Z"}))
 		comandoDaRoot(t, "install", "-m", "0644", f, scambio.FileStato)
 	}
-	l, err = giornale.Prendi(scambio.CartellaDati)
+	l, err := giornale.Prendi(scambio.CartellaDati)
 	must(t, err)
 	defer func() { _ = l.Rilascia() }()
 	op, err := giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
@@ -280,7 +283,15 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	aMetà := func(cifra string) { // da qui a «esito(…)» il disco com'è dopo un blackout a metà ritorno
 		comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 		id = strings.Repeat(cifra, 32)
+		l, err := giornale.Prendi(scambio.CartellaDati)
+		must(t, err)
+		op, err := giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
+		must(t, err)
+		la, err := giornale.PrendiAggiornamento(scambio.CartellaDati)
+		must(t, err)
+		must(t, op.Passo(2))
 		must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
+		must(t, errors.Join(la.Rilascia(), l.Rilascia()))
 		posto = percorso + ".dopo-" + id + "-20261229T210000Z"
 		for _, s := range []string{"", "-wal", "-shm"} {
 			if err := os.Rename(percorso+s, posto+s); err != nil && (s == "" || !errors.Is(err, fs.ErrNotExist)) {
@@ -288,11 +299,6 @@ func TestRipresaConSystemdVero(t *testing.T) {
 			}
 		}
 		must(t, os.Rename(filepath.Join(scambio.CartellaDati, scambio.CartellaCopie, id, scambio.NomeDatabase), percorso))
-		l, err := giornale.Prendi(scambio.CartellaDati)
-		must(t, err)
-		op, err := giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
-		must(t, err)
-		must(t, errors.Join(op.Passo(2), l.Rilascia()))
 		corrente("1.5.0")
 		esito(aggiorna.EsitoDatiInMovimento)
 	}
@@ -301,7 +307,11 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	must(t, err)
 	partenza = time.Now()
 	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")
+	alLavoro := false // mentre finisce il ritorno systemd deve dirlo: è la domanda di «giornale risolvi»
 	aspetta("il ritorno non è finito", 2*time.Minute, func() bool {
+		lavora, err := scambio.AiutanteAlLavoro(context.Background())
+		must(t, err)
+		alLavoro = alLavoro || lavora
 		return giornale.Leggi(scambio.CartellaDati).Stato == giornale.FallitaConRitorno
 	})
 	aspetta("/healthz non risponde dopo il ritorno", time.Minute, func() bool {
@@ -309,6 +319,9 @@ func TestRipresaConSystemdVero(t *testing.T) {
 		return err == nil && string(b) == "ok"
 	})
 	t.Logf("ritorno finito da solo in %.1f s", time.Since(partenza).Seconds())
+	if !alLavoro {
+		t.Error("l'aiutante non è mai risultato al lavoro")
+	}
 	if c, err := aggiorna.Corrente(scambio.Radice); err != nil || c.String() != "1.4.0" {
 		t.Errorf("current %v %v", c, err)
 	}
@@ -326,12 +339,15 @@ func TestRipresaConSystemdVero(t *testing.T) {
 	// il giornale. Senza prova.json, come dopo un aggiornamento fatto da una versione che non lo scriveva: finire si può.
 	comandoDaRoot(t, "systemctl", "stop", "gestrip.service")
 	id = strings.Repeat("f", 32)
-	must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
 	l, err = giornale.Prendi(scambio.CartellaDati)
 	must(t, err)
 	op, err = giornale.IniziaConId(l, clock.Sistema{}, operazioneAggiornamento, "1.4.0", "1.5.0", id, passiAggiornamento)
 	must(t, err)
-	must(t, errors.Join(op.Passo(2), l.Rilascia()))
+	la, err = giornale.PrendiAggiornamento(scambio.CartellaDati)
+	must(t, err)
+	must(t, op.Passo(2))
+	must(t, comandoCopiaPerIlRitorno(context.Background(), []string{id}, scambio.CartellaDati, clock.Sistema{}))
+	must(t, errors.Join(la.Rilascia(), l.Rilascia()))
 	corrente("1.5.0")
 	partenza = time.Now()
 	_, _ = lanciaDaRoot("systemctl", "start", "gestrip.service")

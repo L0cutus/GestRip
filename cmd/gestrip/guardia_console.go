@@ -16,7 +16,7 @@ import (
 )
 
 // Comandi della console e giornale delle operazioni (slice console, D-227; supera la D-220 F per il backup a mano): i
-// comandi che scrivono nella cartella dei dati (reset-link, primo-titolare, invito, esporta-dettati, backup,
+// comandi che scrivono nella cartella dei dati (conferma-ripristino dalla slice 283, reset-link, primo-titolare, invito, esporta-dettati, backup,
 // backup-remoto, prova-backup, chiave-backup, chiave-sftp) non girano da root, né durante un aggiornamento, un ritorno,
 // un torna-indietro o un'altra operazione del giornale, né con il giornale fermo o con una richiesta di scambio: lo
 // scritto finirebbe in un database poi messo da parte. verifica-backup prende solo root e il lucchetto: è lo strumento
@@ -85,8 +85,8 @@ func utenteDeiDati(dati string) string {
 
 // guardiaConsole è la guardia dei comandi della console che scrivono nella cartella dei dati, in quest'ordine: rifiuto
 // di root (*rootConsole, che risponde a errRoot e nomina il proprietario della cartella dei dati); rifiuto di un -db
-// che è un collegamento simbolico (dbNonCollegamento, slice 223); lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni, come
-// conferma-ripristino: occupato → giornale.ErrOccupato); poi, se ancheFermo è falso, giornale.Leggi e rifiuto se il
+// che è un collegamento simbolico (dbNonCollegamento, slice 223); lucchetto del giornale esclusivo nella cartella di db (prendiLucchettoOperazioni:
+// occupato → giornale.ErrOccupato); poi, se ancheFermo è falso, giornale.Leggi e rifiuto se il
 // giornale ferma (*giornaleFermoConsole: interrotto, in corso, fallito senza ritorno, illeggibile, la nozione di serve
 // e della pulizia) o se c'è scambio/richiesta.json (*richiestaConsole). Con ancheFermo vero (verifica-backup) si
 // fermano solo root e il lucchetto. Il lucchetto, se preso, va tenuto fino alla fine del comando e rilasciato dal

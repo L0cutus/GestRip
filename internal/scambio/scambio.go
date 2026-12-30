@@ -80,6 +80,8 @@ const (
 	Systemctl = "/usr/bin/systemctl"
 	// NomeServizio è il servizio di gestrip serve (PIANO, decisione del 30/10/2026).
 	NomeServizio = "gestrip.service"
+	// NomeAiutante è l'unità di questo programma, l'aiutante.
+	NomeAiutante = "gestrip-scambio.service"
 	// IndirizzoSalute è la faccia interna di serve com'è di default (-interna in cmd/gestrip, lo controlla un test).
 	// Fissa: l'indirizzo vero sta nella riga ExecStart dell'unità, che l'aiutante non legge.
 	IndirizzoSalute = "127.0.0.1:27101"

@@ -5,6 +5,7 @@ package main
 // gestrip giornale stato e gestrip giornale risolvi.
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -70,7 +71,7 @@ func opzioniDiGiornale(args []string) (opzioniGiornale, error) {
 }
 
 // comandoGiornale è gestrip giornale: stato legge e basta; risolvi, solo con la parola RISOLTO, prende il lucchetto
-// delle operazioni e sblocca a mano (giornale.Risolvi).
+// delle operazioni e, se l'aiutante non sta lavorando, sblocca a mano (giornale.Risolvi).
 func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) error {
 	dati := filepath.Dir(o.DB)
 	if o.Azione == "stato" {
@@ -98,6 +99,9 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 		return err
 	}
 	defer func() { _ = l.Rilascia() }() // il lavoro è già scritto e reso durevole da Risolvi
+	if err := aiutanteFermo(o.DB); err != nil {
+		return err
+	}
 	r, err := giornale.Risolvi(l, orologio, strings.TrimSpace(o.Nota))
 	if err != nil {
 		if errors.Is(err, giornale.ErrNienteDaRisolvere) {
@@ -110,6 +114,35 @@ func comandoGiornale(o opzioniGiornale, out io.Writer, orologio clock.Orologio) 
 		"Ora nessuna operazione è in sospeso: GestRip può ripartire.\n",
 		quando(r.Quando), visibile(r.StatoPrima), filepath.Join(dati, visibile(r.Storico)))
 	return err
+}
+
+// databaseDellaMacchina e aiutanteAlLavoro sono agganci per i test.
+var (
+	databaseDellaMacchina = func(db string) bool { return luoghiDellaMacchina(db) != nil }
+	aiutanteAlLavoro      = scambio.AiutanteAlLavoro
+)
+
+// aiutanteFermo rifiuta risolvi, con il lucchetto delle operazioni già preso, se l'aiutante sta ancora lavorando sul database della
+// macchina (voce 76, slice 283): il comando può essere morto e lui no, e senza il giornale fermo passerebbe tutto mentre sposta i
+// dati. Nella ripresa tiene il lucchetto dell'aggiornamento; nel giro normale lo sa solo systemd. Se parte subito dopo non fa danni:
+// senza il comando fa solo la ripresa, e i casi che spostano i dati vogliono anche il lucchetto che ha risolvi.
+func aiutanteFermo(db string) error {
+	if !databaseDellaMacchina(db) {
+		return nil
+	}
+	lavora := giornale.AggiornamentoInCorso(filepath.Dir(db))
+	if !lavora {
+		var err error
+		if lavora, err = aiutanteAlLavoro(context.Background()); err != nil {
+			return fmt.Errorf("non riesco a sapere se l'aiutante dello scambio sta lavorando (%w): non ho fatto niente. Riprova fra "+
+				"poco; se resta così riavvia il PC e ricontrolla con «%s»", err, comandoStato(db))
+		}
+	}
+	if lavora {
+		return fmt.Errorf("l'aiutante dello scambio sta ancora lavorando, anche per più di un'ora: non ho fatto niente. Aspetta che "+
+			"«systemctl is-active %s» dica «inactive» o «failed», poi ricontrolla con «%s»", scambio.NomeAiutante, comandoStato(db))
+	}
+	return nil
 }
 
 // controllaGiornale è il controllo del giornale all'avvio di serve: con un giornale che ferma dà l'errore per il

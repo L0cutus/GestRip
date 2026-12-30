@@ -12,8 +12,65 @@ import (
 
 	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
+	"github.com/L0cutus/gestrip/internal/giornale"
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
+
+// aggiornamentoVivo comincia l'operazione id come gestrip aggiorna mentre l'aiutante lavora: giornale «in corso» all'ultimo
+// passo e i due lucchetti tenuti. lascia li lascia, come un comando ucciso; una seconda volta non fa niente.
+func aggiornamentoVivo(t *testing.T, dati, operazione, id string) (lascia func()) {
+	t.Helper()
+	l, err := giornale.Prendi(dati)
+	must(t, err)
+	op, err := giornale.IniziaConId(l, clock.NuovoFinto(oraChiusa), operazione, "1.4.0", "1.5.0", id, passiAggiornamento)
+	must(t, err)
+	must(t, op.Passo(len(passiAggiornamento)))
+	la, err := giornale.PrendiAggiornamento(dati)
+	must(t, err)
+	lascia = func() { must(t, errors.Join(la.Rilascia(), l.Rilascia())) }
+	t.Cleanup(lascia)
+	return lascia
+}
+
+// Lanciata a mano fuori dal suo aggiornamento la copia non apre niente (voce 75, slice 283): potrebbe esserci un ritorno che
+// sposta proprio quel database.
+func TestCopiaPerIlRitornoFuoriDalSuoAggiornamento(t *testing.T) {
+	for _, c := range []struct {
+		nome    string
+		prepara func(t *testing.T, dati string)
+	}{
+		{"nessuna operazione", func(*testing.T, string) {}},
+		{"un altro id", func(t *testing.T, dati string) { aggiornamentoVivo(t, dati, operazioneAggiornamento, idRipresa) }},
+		{"un torna-indietro", func(t *testing.T, dati string) { aggiornamentoVivo(t, dati, operazioneTornaIndietro, idAggiorna) }},
+		{"comando ucciso", func(t *testing.T, dati string) { aggiornamentoVivo(t, dati, operazioneAggiornamento, idAggiorna)() }},
+		{"comando ucciso, l'aiutante ha ancora il suo lucchetto", func(t *testing.T, dati string) {
+			aggiornamentoVivo(t, dati, operazioneAggiornamento, idAggiorna)()
+			la, err := giornale.PrendiAggiornamento(dati)
+			must(t, err)
+			t.Cleanup(func() { must(t, la.Rilascia()) })
+		}},
+		{"solo il lucchetto delle operazioni", func(t *testing.T, dati string) {
+			aggiornamentoVivo(t, dati, operazioneAggiornamento, idAggiorna)()
+			l, err := giornale.Prendi(dati)
+			must(t, err)
+			t.Cleanup(func() { must(t, l.Rilascia()) })
+		}},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			p := databaseVuoto(t)
+			dati := filepath.Dir(p)
+			c.prepara(t, dati)
+			prima := fotografia(t, dati)
+			err := comandoCopiaPerIlRitorno(context.Background(), []string{idAggiorna}, dati, clock.Sistema{})
+			if err == nil || err.Error() != "copia per il ritorno: l'aggiornamento "+idAggiorna+" non è in corso: non ho fatto niente" {
+				t.Errorf("%v", err)
+			}
+			if dopo := fotografia(t, dati); dopo != prima {
+				t.Errorf("cambiata:\n%s\n%s", prima, dopo)
+			}
+		})
+	}
+}
 
 // `gestrip copia-per-il-ritorno ID` (slice 212): la lancia l'aiutante con il binario vecchio, come utente del servizio,
 // a servizio fermo. Copia in scambio-prima/<id>/gestrip.db (cartelle 0700, file 0600), chiave del server rinnovata
@@ -32,6 +89,7 @@ func TestCopiaPerIlRitorno(t *testing.T) {
 	if err := d.Chiudi(); err != nil {
 		t.Fatal(err)
 	}
+	aggiornamentoVivo(t, dati, operazioneAggiornamento, idAggiorna)
 	if err := comandoCopiaPerIlRitorno(context.Background(), []string{idAggiorna}, dati, clock.NuovoFinto(oraChiusa)); err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +170,7 @@ func TestCopiaPerIlRitornoRifiuti(t *testing.T) {
 	for _, c := range casi {
 		t.Run(c.nome, func(t *testing.T) {
 			dati := filepath.Dir(databaseVuoto(t))
+			aggiornamentoVivo(t, dati, operazioneAggiornamento, idAggiorna)
 			if c.prepara != nil {
 				c.prepara(t, dati)
 			}

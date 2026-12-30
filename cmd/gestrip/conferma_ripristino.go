@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -81,21 +80,17 @@ func confermaRipristino(ctx context.Context, o opzioniConfermaRipristino, out io
 	if err := segreti.ControllaAmbiente(os.LookupEnv); err != nil {
 		return err
 	}
-	if err := rifiutaRoot(); err != nil {
-		return err
-	}
-	if err := dbNonCollegamento(o.DB); err != nil {
-		return err
-	}
-	if err := databaseEsistente(o.DB); err != nil {
-		return err
-	}
-	// Mai insieme a un aggiornamento (slice 211c, D-220): solo il lucchetto delle operazioni, il giornale non si tocca.
-	lo, err := prendiLucchettoOperazioni(filepath.Dir(o.DB))
+	// Mai insieme a un aggiornamento (slice 211c, D-220), né con il giornale fermo o una richiesta rimasta (slice 283, D-285): il
+	// comando di un aggiornamento può essere morto mentre l'aiutante sposta questo database.
+	lo, err := guardiaConsole(o.DB, false)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = lo.Rilascia() }() // solo il lucchetto: niente da scrivere
+	// Dopo la guardia: db.Apri creerebbe vuoto un database che manca.
+	if err := databaseEsistente(o.DB); err != nil {
+		return err
+	}
 	d, err := db.Apri(o.DB)
 	if err != nil {
 		return err
