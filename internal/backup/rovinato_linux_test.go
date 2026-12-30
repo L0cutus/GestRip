@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/L0cutus/gestrip/internal/clock"
 	"github.com/L0cutus/gestrip/internal/db"
 	"github.com/L0cutus/gestrip/internal/media"
 )
@@ -353,5 +354,74 @@ func TestBackupControlloNonRiuscito(t *testing.T) {
 	pn.o.Imposta(alle(2026, 11, 25, 2, 30))
 	if _, fatto, err := pn.n.Giro(ctx); fatto || !errors.Is(err, context.Canceled) || len(pn.righeStorico(t)) != 1 {
 		t.Errorf("stop: %v %v %v", fatto, err, pn.righeStorico(t))
+	}
+}
+
+// Con il database rovinato «Esegui adesso» non può riuscire: del backup vecchio, o che non c'è, resta il fatto e non il consiglio.
+// Il codice è lo stesso, quindi il testo che cambia non fa ripartire l'avviso.
+func TestBackupVecchioConDatabaseRovinato(t *testing.T) {
+	conRovinato := func(s *Stato) { s.DatabaseRovinato = true }
+	senzaBackup := func(s *Stato) { s.CeBackup = false }
+	vecchio := func(cambia ...func(*Stato)) string {
+		s := statoBuono()
+		for _, c := range cambia {
+			c(&s)
+		}
+		for _, p := range s.Problemi() {
+			if p.Codice == ProblemaBackupVecchio {
+				return p.Testo
+			}
+		}
+		return ""
+	}
+	s := statoBuono()
+	conVecchio(&s)
+	fatto := "L'ultimo backup buono è del " + clock.Timbro(s.UltimoBackup.CatturatoIl)
+	const consiglio = "premi «Esegui adesso» nella pagina Backup."
+	fermato := func(s *Stato) { s.Esecuzioni[0].Esito, s.Esecuzioni[0].Errore = EsitoFallito, TestoRovinato }
+	for _, c := range []struct{ nome, avuto, voluto string }{
+		{"vecchio, rovinato", vecchio(conVecchio, conRovinato), fatto + "."},
+		{"vecchio, ultimo giro fermato", vecchio(conVecchio, fermato), fatto + "."},
+		{"nessuno, rovinato", vecchio(senzaBackup, conRovinato), "Sulla chiavetta non c'è ancora nessun backup buono."},
+	} {
+		if c.avuto != c.voluto {
+			t.Errorf("%s: %q", c.nome, c.avuto)
+		}
+	}
+	for _, x := range []string{vecchio(conVecchio), vecchio(senzaBackup)} {
+		if !strings.HasSuffix(x, consiglio) {
+			t.Errorf("senza database rovinato: %q", x)
+		}
+	}
+
+	pa := nuoviAvvisiProva(t)
+	g := func(adesso time.Time, cambia ...func(*Stato)) string {
+		pa.con(adesso, cambia...)
+		return pa.giro(t, pa.a)
+	}
+	m := g(alleRoma(2026, 11, 25, 10, 0, 0), conVecchio, conRovinato)
+	if !strings.HasPrefix(m, "⚠ Backup del negozio: c'è un problema nuovo.\n\nNuovo:\n• "+TestoRovinato+"\n• L'ultimo backup buono è del ") ||
+		strings.Contains(m, "Esegui adesso") || strings.Contains(m, "26 ore") {
+		t.Errorf("avviso: %q", m)
+	}
+	righe := pa.righe(t) // email e Telegram
+	if len(righe) != 2 {
+		t.Errorf("righe %+v", righe)
+	}
+	for _, r := range righe {
+		if r.testo != m {
+			t.Errorf("%s: %q", r.canale, r.testo)
+		}
+	}
+	// Solo il testo del backup vecchio cambia: niente, poi il solo «risolto» del database.
+	if m := g(alleRoma(2026, 11, 25, 11, 0, 0), conVecchio); m != "" {
+		t.Errorf("testo cambiato: %q", m)
+	}
+	if m := g(alleRoma(2026, 11, 25, 11, 30, 0), conVecchio); !strings.Contains(m, "Risolto:\n• database rovinato") || strings.Contains(m, "Nuovo:") || !strings.Contains(m, consiglio) {
+		t.Errorf("risolto: %q", m)
+	}
+	// E all'inverso: il database si rovina con il backup vecchio già detto.
+	if m := g(alleRoma(2026, 11, 25, 12, 0, 0), conVecchio, conRovinato); strings.Count(m, "Nuovo:\n• "+TestoRovinato) != 1 || !strings.Contains(m, "Ancora da sistemare:\n• (dal 25/11/2026 10:00) L'ultimo backup buono") {
+		t.Errorf("rovinato dopo: %q", m)
 	}
 }

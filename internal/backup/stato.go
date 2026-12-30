@@ -192,7 +192,8 @@ func (s Stato) Problemi() []Problema {
 		v = append(v, Problema{ProblemaChiavetta, testoChiavetta(s.Chiavetta)})
 	}
 	fermato := len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Errore == TestoRovinato
-	if s.DatabaseRovinato || fermato {
+	rovinato := s.DatabaseRovinato || fermato
+	if rovinato {
 		v = append(v, Problema{ProblemaDatabaseRovinato, TestoRovinato})
 	}
 	if len(s.Esecuzioni) > 0 && s.Esecuzioni[0].Esito == EsitoFallito && !fermato {
@@ -206,11 +207,16 @@ func (s Stato) Problemi() []Problema {
 		v = append(v, Problema{ProblemaBackupFallito, "L'ultimo backup (" + clock.Timbro(s.Esecuzioni[0].IniziatoIl) +
 			") non è riuscito. " + motivo})
 	}
-	switch {
+	switch vecchio := s.Adesso.Sub(s.UltimoBackup.CatturatoIl) > EtaMassimaBackup; {
+	// Con il database rovinato solo il fatto: il backup non può riuscire, e il consiglio è già quello del problema sopra.
+	case !s.CeBackup && rovinato:
+		v = append(v, Problema{ProblemaBackupVecchio, "Sulla chiavetta non c'è ancora nessun backup buono."})
+	case vecchio && rovinato:
+		v = append(v, Problema{ProblemaBackupVecchio, "L'ultimo backup buono è del " + clock.Timbro(s.UltimoBackup.CatturatoIl) + "."})
 	case !s.CeBackup:
 		v = append(v, Problema{ProblemaBackupVecchio, "Sulla chiavetta non c'è ancora nessun backup buono. " +
 			"Controlla la chiavetta e premi «Esegui adesso» nella pagina Backup."})
-	case s.Adesso.Sub(s.UltimoBackup.CatturatoIl) > EtaMassimaBackup:
+	case vecchio:
 		v = append(v, Problema{ProblemaBackupVecchio, "L'ultimo backup buono è del " + clock.Timbro(s.UltimoBackup.CatturatoIl) +
 			": più di 26 ore fa. Controlla che il PC resti acceso la notte e che la chiavetta sia inserita, " +
 			"poi premi «Esegui adesso» nella pagina Backup."})
