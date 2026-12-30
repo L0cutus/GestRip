@@ -95,6 +95,16 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestRipresaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/ripresa.txt"
           grep -q '^--- PASS: TestRipresaConSystemdVero ' "$RUNNER_TEMP/ripresa.txt"
+      - name: comando morto con systemd vero
+        # Slice 291 (D-293): gestrip aggiorna ucciso con la versione nuova in prova; la unit path fa ripartire l'aiutante, una volta sola.
+        # Come i passi sopra: si pretende la riga del PASS, un salto è rosso. Pulisce tutto quello che posa.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_COMANDO_MORTO: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestComandoMortoConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/comando-morto.txt"
+          grep -q '^--- PASS: TestComandoMortoConSystemdVero ' "$RUNNER_TEMP/comando-morto.txt"
       - name: procedura di ripristino del README con systemd vero
         # Slice 289b (D-291): posa.sh e i comandi di deploy/README.md, «Dati in movimento e ripristino da un backup», letti dal README e
         # dati da root. Come i passi sopra: si pretende la riga del PASS, un salto è rosso. Dopo la ripresa e prima della demo: ognuna

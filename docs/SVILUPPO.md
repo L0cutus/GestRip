@@ -7268,6 +7268,9 @@ Lo avvia `gestrip-scambio.service` (oneshot, root) quando `gestrip-scambio.path`
   il registro rotto e poi lo stato, senza mai sovrascrivere: chi cambia l'ordine rompe il rilancio dopo uno spegnimento (`TestRicostruisciSpento`).
 - **Prova della procedura di ripristino con systemd vero, in CI (slice 289b, D-291)**: `TestProceduraConSystemdVero` posa GestRip con
   `deploy/posa.sh` e dà da root i comandi letti da `deploy/README.md`. Si accende con `GESTRIP_PROVA_PROCEDURA=1` e rifiuta fuori da GitHub Actions.
+- **Prova del comando morto con systemd vero, in CI (slice 291, D-293)**: `TestComandoMortoConSystemdVero` uccide `gestrip aggiorna` con la versione nuova in
+  prova e conta i giri dell'aiutante: due, mai di più. I binari hanno una chiave fidata generata dalla prova e accettano un disco loop come chiavetta
+  (`go build -overlay`). Si accende con `GESTRIP_PROVA_COMANDO_MORTO=1` e rifiuta fuori da GitHub Actions.
 - **Prova di `NeedDaemonReload` con systemd vero, in CI (slice 241, D-241)**: `TestNeedDaemonReloadConSystemdVero`
   (`cmd/gestrip`) scrive in `/etc/systemd/system` un'unità sua, la riscrive senza ricaricare e controlla che systemd dica
   «no», «yes» e, dopo il `daemon-reload`, di nuovo «no»: è la risposta su cui si appoggia `deploy/posa.sh`. Si accende con

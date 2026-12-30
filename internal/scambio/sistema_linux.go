@@ -213,6 +213,30 @@ func (a *ambiente) leggiRichiesta() (Richiesta, Utente, error) {
 	return r, utente, nil
 }
 
+// ripresaChiesta: nella cartella c'è la richiesta «riprendi» di id, buona come la vuole leggiRichiesta. Sola lettura: resta lì per il giro
+// dopo. Ogni errore vale no.
+func (a *ambiente) ripresaChiesta(id string) bool {
+	dfd, err := apriCartellaRichiesta(a.cartellaRichiesta)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = unix.Close(dfd) }() // solo lettura
+	utente, err := a.utenteDellaCartella(dfd)
+	if err != nil {
+		return false
+	}
+	fd, err := unix.Openat(dfd, NomeRichiesta, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC|unix.O_NOCTTY, 0)
+	if err != nil {
+		return false
+	}
+	b, err := a.leggiDescrittore(fd, utente.Uid)
+	if err != nil {
+		return false
+	}
+	r, err := DecodificaRichiesta(b)
+	return err == nil && r.Tipo == TipoRiprendi && r.Id == id
+}
+
 // apriCartellaRichiesta apre la cartella della richiesta senza seguire un collegamento.
 func apriCartellaRichiesta(cartella string) (int, error) {
 	dfd, err := unix.Open(cartella, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
@@ -507,7 +531,7 @@ func (s saluteHTTP) Prova(ctx context.Context) error {
 		return err
 	}
 	if resp.StatusCode != http.StatusOK || string(corpo) != "ok" {
-		return fmt.Errorf("/healthz: risposta %d %q", resp.StatusCode, corpo)
+		return &erroreSalute{codice: resp.StatusCode, corpo: string(corpo)}
 	}
 	return nil
 }

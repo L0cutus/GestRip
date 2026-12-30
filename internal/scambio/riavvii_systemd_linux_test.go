@@ -161,7 +161,7 @@ func TestRiavviiConSystemdVero(t *testing.T) {
 		if err := servizio.Avvia(ctx); err != nil {
 			t.Fatal(err)
 		}
-		_, err := a.aspettaLaVersione(ctx, "", RiavviiMassimi)
+		_, err := a.aspettaLaVersione(ctx, "", RiavviiMassimi, "")
 		return servizio.letture, err
 	}
 	conta := func(caso string, letture []StatoServizio, err error) {
@@ -191,7 +191,7 @@ func TestRiavviiConSystemdVero(t *testing.T) {
 	inCrashOltreLaSoglia()
 	b.prepara(t, 1, 0)
 	servizio.letture = nil
-	_, err = a.aspettaLaVersione(ctx, "", RiavviiMassimi)
+	_, err = a.aspettaLaVersione(ctx, "", RiavviiMassimi, "")
 	conta("conto già alto, poi sana", servizio.letture, err)
 	if err := giudicaBaseSporca(servizio.letture, err); err != nil {
 		t.Errorf("conto già alto, poi sana: %v", err)

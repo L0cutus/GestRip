@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -302,7 +303,10 @@ func (a *ambiente) finestraDelServizio(ctx context.Context, g *giro, binario str
 	err = g.avvia(ctx)
 	ultimo := StatoServizio{}
 	if err == nil {
-		ultimo, err = a.aspettaLaVersione(ctx, binario, RiavviiMassimi)
+		ultimo, err = a.aspettaLaVersione(ctx, binario, RiavviiMassimi, g.ric.Id)
+	}
+	if errors.Is(err, errComandoMorto) { // resta «prova-in-corso»: la finisce finisciLaProva (slice 291)
+		return "", fmt.Errorf("prova della versione nuova %s lasciata alla ripresa: %w", v, err)
 	}
 	if err != nil && !interrotto.Load() && a.siSpegne() {
 		return "", spegnimento(err) // la nuova può essersi fermata un attimo prima del segnale
@@ -417,9 +421,16 @@ func (a *ambiente) ritorno(ctx context.Context, g *giro, causa error, motivo str
 	}
 	err := g.avvia(fermo)
 	if err == nil {
-		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia)
+		id := g.ric.Id
+		if g.ripresa {
+			id = "" // il comando non c'è più, e c'è una ripresa sola per accensione: è questa
+		}
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, g.da), senzaSoglia, id)
 	}
 	fatto := "ritorno fatto (versione " + g.da + ", database di prima, tutti i login annullati)"
+	if errors.Is(err, errComandoMorto) { // resta «ritorno-in-corso»: lo finisce finisciIlRitorno (slice 291)
+		return "", errors.Join(causa, fmt.Errorf("%s, lasciato alla ripresa: %w", fatto, err))
+	}
 	segnale := interrotto.Load() // una lettura sola: arrivato dopo, con la risposta già buona, non conta
 	if (segnale || err != nil) && a.siSpegne() {
 		return "", errors.Join(causa, spegnimento(err)) // resta «ritorno-in-corso»: lo finisce finisciIlRitorno
@@ -571,11 +582,17 @@ func (e *erroreCiclo) motivo() string {
 // durante l'attesa, mai il valore assoluto (StatoServizio); con un processo vivo, che potrebbe migrare il database, o senza
 // il conto si aspetta. La soglia si accende solo per la versione nuova dopo un aggiornamento: dopo c'è il ritorno. Le
 // altre attese passano senzaSoglia, per lasciare a una versione buona tutto il tempo di riprendersi.
-func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string, soglia int) (StatoServizio, error) {
+//
+// Con id, quello della richiesta, finisce prima anche con errComandoMorto (slice 291, D-293): vedi restaIlBlocco. Servono due sguardi
+// interi di fila sullo stesso processo, così tutto è riletto subito prima di smettere. Le riprese e il rientro passano "".
+func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string, soglia int, id string) (StatoServizio, error) {
 	partenza := clock.Parti()
 	var ultimo StatoServizio
-	minimo := -1 // i riavvii più bassi visti in questa attesa; -1: non ancora noti
+	minimo := -1  // i riavvii più bassi visti in questa attesa; -1: non ancora noti
+	bloccato := 0 // il processo che allo sguardo prima mostrava la pagina di blocco con il comando morto; 0: nessuno
 	for {
+		prima := bloccato
+		bloccato = 0
 		st, err := a.servizio.Stato(ctx)
 		if err == nil {
 			ultimo = st
@@ -596,6 +613,12 @@ func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string, soglia
 					}
 					return st, nil
 				}
+				if id != "" && a.restaIlBlocco(id, err) {
+					if prima == st.PID {
+						return st, errors.Join(errComandoMorto, err)
+					}
+					bloccato = st.PID
+				}
 			}
 		}
 		if partenza.Trascorso() >= a.tempoAvvio {
@@ -605,6 +628,27 @@ func (a *ambiente) aspettaLaVersione(ctx context.Context, binario string, soglia
 			return ultimo, ctx.Err()
 		}
 	}
+}
+
+// errComandoMorto: il comando che aspettava l'esito è morto e serve mostra la pagina di blocco. Aspettare ancora non serve: serve ha già
+// chiesto la ripresa, e la unit path fa ripartire l'aiutante appena questo giro finisce (slice 291, voce 92).
+var errComandoMorto = errors.New("il comando che aspettava l'esito non c'è più e GestRip mostra la pagina di blocco: nessun esito, si finisce " +
+	"con la ripresa")
+
+// restaIlBlocco, a servizio attivo e con errSalute appena avuto da /healthz: ha risposto 503, il comando di id è morto di sicuro, nessun
+// serve tiene il database e la richiesta «riprendi» di id è già lì. Il 503 da solo non basta: lo dà anche un serve partito che non legge il database, ma quello tiene il
+// lucchetto, o non lo conosce (prima della 285, dopo un torna-indietro) e allora non ha chiesto niente: la richiesta la scrive solo un serve
+// fermato dal giornale. Senza, dopo questo giro non finirebbe nessuno. Ogni errore e ogni dubbio, anche il file del lucchetto che manca, valgono no: si aspetta come sempre.
+func (a *ambiente) restaIlBlocco(id string, errSalute error) bool {
+	var r *erroreSalute
+	if !errors.As(errSalute, &r) || r.codice != http.StatusServiceUnavailable {
+		return false
+	}
+	if atteso, err := a.comandoAspetta(id); err != nil || atteso {
+		return false
+	}
+	l, err := giornale.EscludiServe(a.cartellaDati)
+	return err == nil && l.Rilascia() == nil && a.ripresaChiesta(id)
 }
 
 // giro tiene quello che serve per registrare l'esito di una richiesta.

@@ -35,6 +35,8 @@ Perché ogni riga del servizio:
   versione di `current` e registra «fallito: interrotto»; durante l'attesa della vecchia ferma il servizio, registra «fallito» e lo
   riaccende, oppure, se il comando non aspetta più, lo riaccende e lascia «ritorno-in-corso», che finisce la ripresa. Se è il PC che si
   spegne, dal cambio di versione in poi non scrive nessun esito: si finisce alla prossima accensione.
+  Se il comando muore durante una di queste due attese e `serve` mostra la pagina di blocco, l'aiutante smette subito, con codice 1 e senza
+  esito: nel giornale di systemd risulta «failed», ed è normale. `gestrip-scambio.path` lo fa ripartire una volta per la ripresa (slice 291).
 - `UMask=0077`: file nuovi solo di root; l'aiutante mette a mano i permessi che servono (0755/0644 per la versione,
   0644 per lo stato, che la 211c legge).
 - `LimitCORE=0`: niente core dump.

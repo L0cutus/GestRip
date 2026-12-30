@@ -392,7 +392,7 @@ func (a *ambiente) finisciLaProva(ctx context.Context, id string, g *giro) (esit
 	default:
 		errA := g.avvia(fermo)
 		if errA == nil {
-			_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, nuova), RiavviiMassimi)
+			_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, nuova), RiavviiMassimi, "")
 		}
 		if errA == nil {
 			return a.provaRiuscita(fermo, g, lascia)

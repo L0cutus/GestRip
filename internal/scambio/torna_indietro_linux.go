@@ -131,9 +131,12 @@ func (a *ambiente) tornaIndietro(ctx context.Context, g *giro) (string, error) {
 	}
 	err = g.avvia(fermo)
 	if err == nil {
-		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
+		_, err = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia, g.ric.Id)
 	}
 	fatto := "torna-indietro fatto (versione " + prima + ", database di prima, tutti i login annullati)"
+	if errors.Is(err, errComandoMorto) { // resta «ritorno-in-corso»: lo finisce finisciIlRitorno (slice 291)
+		return "", fmt.Errorf("%s, lasciato alla ripresa: %w", fatto, err)
+	}
 	segnale := interrotto.Load() // una lettura sola, come in ritorno
 	if (segnale || err != nil) && a.siSpegne() {
 		return "", spegnimento(err) // resta «ritorno-in-corso»: lo finisce finisciIlRitorno

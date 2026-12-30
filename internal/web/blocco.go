@@ -10,8 +10,8 @@ import (
 
 // La pagina che prende il posto delle due facce quando GestRip è fermo per il giornale delle operazioni (slice 277, D-274) o
 // per il database rovinato (slice 288, D-290) o che manca (slice 290, D-293).
-// Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie; quelle del database che manca, D-293,
-// provvisorie), confrontate per intero nei test.
+// Parole approvate da Stefano (C-137, D-277; quelle del database, D-290, in parte provvisorie; quelle del database che manca, C-153,
+// D-293), confrontate per intero nei test.
 
 // Blocco dice che cosa scrivere nella pagina. I testi che vengono dal giornale arrivano già resi visibili.
 type Blocco struct {

@@ -1048,7 +1048,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    si proponeva qui, toglierebbe un torna-indietro che oggi riesce.
 91. **Dopo una ripresa l'esito non dice più quante voci dei media sono state saltate (revisione della 286, 30/12/2026). Bassa, solo letto, c'era già.** `finisciIlRitorno` riscrive il
    messaggio e tiene solo la nota sul disco. L'elenco resta nel giornale di systemd.
-92. **Comando dell'aggiornamento morto e aiutante ancora vivo: circa 30 minuti fermi, poi serve chi interviene (slice 288, 30/12/2026). C'era già, vale anche con un database sano.** Se il
+92. **Codice scritto con la slice 291 (D-293), si chiude quando la prova con systemd vero è verde in CI.** L'aiutante smette di aspettare appena è sicuro che il comando è morto e che c'è
+   solo la pagina di blocco, e la ripresa finisce il lavoro. Resta al tecnico il caso con anche la versione nuova guasta (D-280). Com'era: se il
    comando (`gestrip aggiorna`, `torna-indietro` o `notte`) muore dopo che l'aiutante ha cominciato lo scambio e prima che la versione nuova sia partita, il giornale risulta «interrotta» e `serve` mostra la pagina di blocco. L'aiutante vede la
    salute a 503, aspetta 15 minuti, torna indietro, ne aspetta altri 15 (anche la versione di prima mostra la pagina) e scrive «fallito», che la ripresa rifiuta. In un `torna-indietro` prova prima la versione di prima e poi rientra nell'attuale. Se il comando muore prima, l'aiutante non tocca il servizio. Provato con tempi corti,
    non sui 30 minuti veri. Si guarda nel perimetro unico con 88, 89 e 90. Come può morire il comando dopo la richiesta:

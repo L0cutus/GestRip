@@ -329,7 +329,7 @@ func (a *ambiente) finisciIlRitorno(ctx context.Context, id string, g *giro) (es
 		errA = g.avvia(fermo)
 	}
 	if errA == nil {
-		_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia)
+		_, errA = a.aspettaLaVersione(ctx, binarioDi(a.radice, prima), senzaSoglia, "")
 	}
 	if errA != nil && a.siSpegne() {
 		return "", spegnimento(errA) // resta «ritorno-in-corso»

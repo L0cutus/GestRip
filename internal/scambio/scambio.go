@@ -152,6 +152,16 @@ type Salute interface {
 	Prova(ctx context.Context) error
 }
 
+// erroreSalute: /healthz ha risposto, ma non «ok».
+type erroreSalute struct {
+	codice int
+	corpo  string
+}
+
+func (e *erroreSalute) Error() string {
+	return fmt.Sprintf("/healthz: risposta %d %q", e.codice, e.corpo)
+}
+
 // CopiaDelDatabase fa la copia del database di prima con il binario VECCHIO, come utente del servizio: quella vera
 // lancia `binario copia-per-il-ritorno id` (ComandoCopia).
 type CopiaDelDatabase interface {

@@ -211,8 +211,8 @@ func TestAttesaDellaNuova(t *testing.T) {
 		p.fallitoCon(t, esito, err, "non risponde")
 		p.chiamateUguali(t, append(giroCompleto[:10:10], "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato", "ferma", "esito", "riaccendi")...)
 	})
-	// Il comando è morto e serve mostra la pagina di blocco (slice 277 e 288): attivo, ma la salute dice 503. L'aiutante non la prende
-	// per buona, aspetta il suo tempo e decide da solo; la versione di prima mostra la stessa pagina.
+	// Il comando è morto e serve mostra la pagina di blocco: attivo, ma la salute dice 503. L'aiutante non la prende per buona e non
+	// aspetta quindici minuti: smette senza esito, e finisce la ripresa (slice 291, D-293).
 	t.Run("pagina di blocco con il comando morto", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -221,16 +221,17 @@ func TestAttesaDellaNuova(t *testing.T) {
 		defer srv.Close()
 		p := nuovaProva(t)
 		p.richiedi(t, "1.3.0")
+		p.a.tempoAvvio = 30 * time.Second
+		p.a.servizio = servizioCheChiede{servizioFinto{p}, t}
 		p.a.salute = saluteHTTP{url: srv.URL + "/healthz", tempo: time.Second}
 		p.a.comandoAspetta = func(string) (bool, error) { return !slices.Contains(p.chiamate, "avvia"), nil }
 		inizio := time.Now()
 		esito, err := p.a.esegui(context.Background())
-		p.fallitoCon(t, esito, err, "non risponde")
-		if d := time.Since(inizio); d < 2*p.a.tempoAvvio || d > 4*p.a.tempoAvvio+2*time.Second {
-			t.Errorf("durata %v con tempo %v", d, p.a.tempoAvvio)
+		if esito != "" || !errors.Is(err, errComandoMorto) || p.ultimo(t).Esito != aggiorna.EsitoProvaInCorso || p.corrente(t) != "1.3.0" {
+			t.Fatalf("%q %v, stato %+v, current %s", esito, err, p.ultimo(t), p.corrente(t))
 		}
-		if p.corrente(t) != "1.0.0" {
-			t.Error("current")
+		if d := time.Since(inizio); d > 10*time.Second {
+			t.Errorf("durata %v", d)
 		}
 	})
 	t.Run("salute vera", func(t *testing.T) {
