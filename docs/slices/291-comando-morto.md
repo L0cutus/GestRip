@@ -16,8 +16,7 @@ aspettava due volte 15 minuti, poi scriveva «fallito»: il negozio restava ferm
 **Limiti accettati**
 - Comando morto e versione nuova guasta insieme: «fallito», database intatto, serve il tecnico (D-280, D-293).
 - Un SIGTERM all'aiutante (non lo spegnimento del PC) con il comando morto e la nuova in attesa scrive ancora «fallito», come prima: la finestra passa da
-  15 minuti a pochi secondi. In lista, trovato dalla revisione.
-
+  15 minuti a pochi secondi. Voce 98, dopo il negozio.
 - Torna-indietro a una versione di prima della 285, comando morto, due 503 passeggeri di quella versione **e** un secondo `serve` lanciato a mano, che scrive la
   richiesta: l'aiutante smette lo stesso. Nessun dato perso, il giornale resta da chiudere al riavvio. Chi parte dalla 291 non ha versioni di prima della 285.
 
@@ -27,4 +26,6 @@ aspettava due volte 15 minuti, poi scriveva «fallito»: il negozio restava ferm
 
 **Prove:** `comando_morto_linux_test.go` (il comando muore prima del lucchetto di `serve`, durante la migrazione, sulla pagina di blocco, subito prima del «sì»; ogni dubbio;
 riprese e rientro); mutazioni 23 su 24 uccise (l’altra è equivalente: con l’id vuoto nessuna richiesta corrisponde). Con systemd vero, in CI: `TestComandoMortoConSystemdVero`, comando ucciso con SIGKILL, nuova buona e nuova
-guasta, due giri dell'aiutante e mai di più. **Da fare:** quella prova non è ancora mai girata; `scripts/check`, CI di prova e banco (uno solo con la 290).
+guasta, due giri dell'aiutante e mai di più. Verde
+nella CI di prova 52810518844, su `01c4f89`: nuova buona finita da sola in 19 secondi, nuova guasta «fallito» in 2 minuti. Che il secondo giro lo avvii la path è
+dedotto: nella prova nessun altro può farlo. `scripts/check` 0 sullo stesso codice. **Banco:** non ancora fatto, uno solo con la 290.

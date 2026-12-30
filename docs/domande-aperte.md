@@ -1048,7 +1048,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    si proponeva qui, toglierebbe un torna-indietro che oggi riesce.
 91. **Dopo una ripresa l'esito non dice più quante voci dei media sono state saltate (revisione della 286, 30/12/2026). Bassa, solo letto, c'era già.** `finisciIlRitorno` riscrive il
    messaggio e tiene solo la nota sul disco. L'elenco resta nel giornale di systemd.
-92. **Codice scritto con la slice 291 (D-293), si chiude quando la prova con systemd vero è verde in CI.** L'aiutante smette di aspettare appena è sicuro che il comando è morto e che c'è
+92. **CHIUSA con la slice 291 (D-293).** L'aiutante smette di aspettare appena è sicuro che il comando è morto e che c'è
    solo la pagina di blocco, e la ripresa finisce il lavoro. Resta al tecnico il caso con anche la versione nuova guasta (D-280). Com'era: se il
    comando (`gestrip aggiorna`, `torna-indietro` o `notte`) muore dopo che l'aiutante ha cominciato lo scambio e prima che la versione nuova sia partita, il giornale risulta «interrotta» e `serve` mostra la pagina di blocco. L'aiutante vede la
    salute a 503, aspetta 15 minuti, torna indietro, ne aspetta altri 15 (anche la versione di prima mostra la pagina) e scrive «fallito», che la ripresa rifiuta. In un `torna-indietro` prova prima la versione di prima e poi rientra nell'attuale. Se il comando muore prima, l'aiutante non tocca il servizio. Provato con tempi corti,
@@ -1074,6 +1074,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
 97. **CHIUSA senza codice con la slice 290 (D-293): `deploy/README.md` dice di copiarli altrove prima di risolvere.** **I dati messi da parte e ricordati da un «fallito» perdono la protezione al tentativo di aggiornamento dopo (revisione della 289a, 30/12/2026). Solo letto, era così da prima.** La
    pulizia tiene fuori dai 90 giorni solo i `dati_nuovi` dell'ultimo scambio: un tentativo nuovo, anche fallito subito, scrive il suo esito senza. Da lì valgono i 90 giorni dalla data nel
    nome, con almeno 14 giorni di avviso al titolare. `gestrip ricostruisci-stato` lo dice prima della conferma.
+98. **Aiutante fermato mentre aspetta la versione nuova, con il comando morto: scrive ancora «fallito» (revisione della 291, 30/12/2026). Media, dopo il negozio. Solo letto, era così da prima.**
+   Se il comando è morto e arriva un SIGTERM all'aiutante (non lo spegnimento del PC) prima che si accorga della pagina di blocco, `interrotto` avvia `current` e scrive «fallito», che la ripresa
+   rifiuta: serve chi interviene. Prima della 291 la finestra durava 15 minuti, adesso pochi secondi. Nel ritorno e nel torna-indietro c'è già `lasciaAllaRipresa` (283, 286).
 
 ## Note per lo standalone
 
