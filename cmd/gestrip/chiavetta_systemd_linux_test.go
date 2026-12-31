@@ -279,7 +279,7 @@ ExecStart=/bin/bash -c 'n=0; persi=0; fine=0; s() { fine=$$((SECONDS+4)); }; tra
 	comandoDaRoot(t, "rm", "-f", "--", diarioOrdine)
 }
 
-// montaggioAppeso: un montaggio che non finisce e non si lascia fermare ritarda GestRip di un minuto circa, e poi GestRip parte.
+// montaggioAppeso: un montaggio che non finisce ritarda GestRip di un minuto al massimo, e poi GestRip parte.
 func (c *provaChiavetta) montaggioAppeso(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "appeso")
 	must(t, os.WriteFile(f, []byte("#!/bin/bash\ntrap '' TERM INT HUP\nwhile :; do sleep 1; done\n"), 0o600))
@@ -293,8 +293,8 @@ func (c *provaChiavetta) montaggioAppeso(t *testing.T) {
 	must(t, err)
 	a, err := strconv.ParseInt(mostra(t, nomeMount, "InactiveEnterTimestampMonotonic"), 10, 64)
 	must(t, err)
-	if d := time.Duration(a-da) * time.Microsecond; d < 55*time.Second || d > 63*time.Second {
-		t.Errorf("il montaggio appeso è durato %v, voluti circa 60 s", d)
+	if d := time.Duration(a-da) * time.Microsecond; d < 29*time.Second || d > 63*time.Second { // 30 s se mount si lascia fermare, 60 se va ucciso
+		t.Errorf("il montaggio appeso è durato %v, voluti da 30 a 60 s", d)
 	}
 	c.risponde(t)
 	if s := mostra(t, nomeMount, "Result"); s != "timeout" {

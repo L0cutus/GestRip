@@ -403,7 +403,7 @@ Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un
 - `Before=gestrip.service gestrip-notte.service`: allo spegnimento l'ordine si inverte, quindi prima finiscono GestRip e la notte e poi si smonta.
   Provato il 31/12/2026 spegnendo un systemd isolato durante le scritture: con questa riga nessuna persa, senza 27 su 67 hanno trovato la chiavetta già staccata.
 - `TimeoutSec=30s`: con quell'ordine, un montaggio che non finisce tiene fermo anche GestRip. **Al massimo 60 secondi** (30 per fermarlo, 30 per ucciderlo;
-  misurato con un montaggio che ignora lo stop), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
+  misurato con un montaggio che ignora lo stop; 30 se si lascia fermare, come in CI), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
 - `nofail`: il resto del sistema non aspetta la chiavetta. Senza, `local-fs.target` aspetta gli stessi 60 secondi.
 - `LazyUnmount=yes`: una chiavetta sfilata mentre un file è aperto si stacca lo stesso; senza, `umount` risponde «busy» e quella rimessa non si vedrebbe.
 - `nosuid,nodev,noexec`: sulla chiavetta ci sono solo archivi.
