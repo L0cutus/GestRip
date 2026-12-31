@@ -24,15 +24,16 @@ echo "== errcheck (errori ignorati; eccezioni motivate in scripts/errcheck-esclu
 echo "== build (senza CGO)"
 "$L" "$GO" build -o /dev/null ./...
 echo "== test"
+# -timeout vale per pacchetto; quello predefinito di Go (10 minuti) era troppo vicino: internal/web fino a 572 s il 31/12/2026.
 R=$(mktemp); trap 'rm -f "$R"' EXIT
-if ! "$L" "$GO" test -count=1 -json ./... > "$R"; then
+if ! "$L" "$GO" test -count=1 -timeout 30m -json ./... > "$R"; then
   # Prima i test caduti in questo giro e le loro righe d'errore: il secondo giro può passare
   # (test instabile) e senza queste righe la causa andrebbe persa.
   echo "-- caduti nel primo giro:"
   grep '"Action":"fail"' "$R" | grep -o '"Package":"[^"]*","Test":"[^"]*"' || true
   grep '"Action":"output"' "$R" | grep -E -e '--- FAIL|_test\.go:[0-9]+|panic:' | grep -o '"Output":".*"' | head -40 || true
   # Solo se qualcosa è rosso: di nuovo in forma leggibile.
-  "$L" "$GO" test -count=1 ./... || true
+  "$L" "$GO" test -count=1 -timeout 30m ./... || true
   exit 1
 fi
 grep -o '"Action":"pass","Package":"[^"]*","Elapsed' "$R" | sed 's/.*"Package":"\([^"]*\)".*/ok  \1/' || true

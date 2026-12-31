@@ -45,7 +45,8 @@ jobs:
           GESTRIP_TEST_CPU_FIGLIO: "30"
         # Se il primo giro fallisce, prima i test caduti in quel giro con le loro righe (tools/testfalliti, slice 114): il
         # secondo giro, leggibile, può passare (test instabile) e senza queste righe la causa andrebbe persa.
-        run: go test -tags nodynamic -count=1 -json ./... > go-test.json || { go run -tags nodynamic ./tools/testfalliti go-test.json; go test -tags nodynamic -count=1 ./...; exit 1; }
+        # -timeout come in scripts/check: per pacchetto, al posto dei 10 minuti predefiniti di Go.
+        run: go test -tags nodynamic -count=1 -timeout 30m -json ./... > go-test.json || { go run -tags nodynamic ./tools/testfalliti go-test.json; go test -tags nodynamic -count=1 -timeout 30m ./...; exit 1; }
       - name: go-test.json del giro caduto
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
