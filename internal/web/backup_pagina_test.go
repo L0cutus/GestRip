@@ -6,6 +6,7 @@ import (
 	"errors"
 	"html"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,7 +104,7 @@ func TestBannerBackupPerCondizioneERuolo(t *testing.T) {
 				contiene(t, "titolare "+p, r.corpo, idBanner, `aria-labelledby="backup-alarm-title"`, testo, `href="/settings/backup"`)
 			}
 			r := tit.vai("GET", rottaPaginaBackup, nil, nil)
-			contiene(t, "pagina", r.corpo, `id="backup-problems"`, testo)
+			contiene(t, "pagina", r.corpo, `id="backup-problems"`, backup.TestoDellaPagina(testo))
 			nonContiene(t, "pagina", r.corpo, idBanner, `id="backup-ok"`)
 			dip := dipendenteDentro(t, h)
 			for _, p := range []string{"/", "/nuova"} {
@@ -531,4 +532,65 @@ func TestPaginaBackupRuolo(t *testing.T) {
 	if bf.quanteLetture() != 0 {
 		t.Errorf("letture: %d", bf.quanteLetture())
 	}
+}
+
+// Voce OPS-28, in parte (slice 296, D-308).
+// La pagina a backup in corso: il riquadro neutro al posto del rosso che il backup può risolvere, senza «Tutto a posto»; gli
+// altri problemi restano. Vale anche se lo stato è stato letto un attimo prima della partenza. I moduli stanno fuori dai
+// tre pezzi che app.js cambia, e lo stesso elemento annuncia il cambio.
+func TestPaginaBackupInCorso(t *testing.T) {
+	nessuno := statoSano()
+	nessuno.CeBackup, nessuno.Esecuzioni = false, nil
+	bf := &backupFinto{stato: nessuno, inCorso: martediPromemoria}
+	h, _ := facciaBackup(t, bf)
+	tit := titolareDentro(t, h)
+	pagina := func() string { return tit.vai("GET", rottaPaginaBackup, nil, nil).corpo }
+	r := pagina()
+	contiene(t, "in corso", r, `<div id="backup-live" aria-live="polite">`, `<div id="backup-running" class="backup-in-corso">`,
+		"<strong>Backup in corso…</strong> È cominciato alle "+clock.Locale(martediPromemoria).Format("15:04")+".", `<p id="backup-reload" class="sotto">`)
+	nonContiene(t, "in corso", r, `id="backup-problems"`, `id="backup-ok"`)
+	contiene(t, "banner", tit.vai("GET", "/", nil, nil).corpo, idBanner, testoProblema(t, nessuno, backup.ProblemaBackupVecchio))
+
+	orologio := nessuno
+	orologio.PiuAvanti, orologio.InCorso = martediPromemoria.Add(48*time.Hour), martediPromemoria
+	bf.inCorso = time.Time{} // finito mentre si leggeva: ancora «in corso», e la pagina si rilegge
+	bf.cambia(orologio, nil)
+	r = pagina()
+	contiene(t, "in corso, orologio", r, `id="backup-running"`, `id="backup-problems"`, testoProblema(t, orologio, backup.ProblemaOrologio))
+	nonContiene(t, "in corso, orologio", r, "nessun backup buono")
+
+	fallito := nessuno
+	fallito.Esecuzioni = []backup.Esecuzione{{Avvio: backup.AvvioAMano, IniziatoIl: martediPromemoria, FinitoIl: martediPromemoria, Esito: backup.EsitoFallito,
+		Errore: "per farlo subito premi «Esegui adesso» nella pagina Backup"}}
+	bf.cambia(fallito, nil)
+	r = pagina()
+	contiene(t, "fallito", r, `id="backup-problems"`, "Il motivo è qui sotto, in «Ultimi backup»: sistemato", "Motivo: per farlo subito premi «Esegui adesso»</p>")
+	nonContiene(t, "fallito", r, `id="backup-running"`, "nella pagina Backup")
+	contiene(t, "fallito: banner", tit.vai("GET", "/", nil, nil).corpo, "Il motivo è nella pagina Backup: sistemato")
+
+	for _, id := range []string{"backup-live", "backup-data", "backup-history"} {
+		_, resto, ok := strings.Cut(r, ` id="`+id+`"`)
+		fine := map[string]string{"backup-live": "<dl ", "backup-data": "</dl>", "backup-history": `id="backup-remote"`}[id]
+		pezzo, _, _ := strings.Cut(resto, fine)
+		if !ok || strings.Contains(pezzo, "<form") || strings.Contains(pezzo, "<input") {
+			t.Errorf("#%s manca o contiene un modulo", id)
+		}
+	}
+	// Con lo stato che non si legge il segno si vede lo stesso, e la pagina si può rileggere.
+	bf.inCorso = martediPromemoria
+	bf.cambia(backup.Stato{}, errors.New("guasto inventato"))
+	contiene(t, "illeggibile", pagina(), `<div id="backup-live" aria-live="polite">`, `id="backup-running"`, `id="backup-unreadable"`)
+
+	// La rilettura di app.js non consuma il messaggio che aspetta la pagina, e non riscrive il cookie.
+	if v := tit.vai("POST", rottaEseguiBackup, url.Values{"_csrf_token": {tit.token}}, nil); !redirectA(v, rottaPaginaBackup) {
+		t.Fatalf("esegui: %d", v.codice)
+	}
+	ril := tit.vai("GET", rottaPaginaBackup, nil, map[string]string{intestazioneRilettura: "1"})
+	contiene(t, "rilettura", ril.corpo, `id="backup-run"`, `id="backup-running"`)
+	nonContiene(t, "rilettura", ril.corpo, "Backup avviato:")
+	contiene(t, "dopo la rilettura", pagina(), "Backup avviato:")
+
+	js := string(leggiStatico("app.js"))
+	contiene(t, "app.js", js, `const PEZZI = ["backup-live", "backup-data", "backup-history"]`, `redirect: "manual", cache: "no-store"`,
+		`if (!doc || !doc.getElementById("backup-run")) { smetti(); return }`)
 }

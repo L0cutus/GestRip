@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -126,6 +127,8 @@ type Notturno struct {
 	// inserisciProvaRemota scrive la riga della prova della copia remota (db.RegistraProvaRemota, 129c); una variabile
 	// per i test.
 	inserisciProvaRemota func(ctx context.Context, d *db.DB, p db.ProvaRemota) (int64, error)
+	// inCorso è quando è cominciato il backup che gira adesso (InCorso, slice 296); nil se non ne gira nessuno.
+	inCorso atomic.Pointer[time.Time]
 	// lavoroSpento: serve è partito con -senza-lavori-automatici, il lavoro notturno non gira (stato.go, slice 126).
 	lavoroSpento bool
 	// Il recupero degli archivi di prima di un ritorno (271, dopo_ritorno.go), solo del lavoro notturno: recuperato è
@@ -178,6 +181,17 @@ func (n *Notturno) ConSottofondo(ctx context.Context, lancia func(func()) bool) 
 
 // Configurato dice se c'è una chiavetta dove scrivere.
 func (n *Notturno) Configurato() bool { return n.chiavetta != "" }
+
+// InCorso dice quando è cominciato il backup di questo processo che gira adesso, automatico o a mano; zero se non ne gira
+// nessuno (slice 296, D-308). Solo per la pagina Backup: nessuna decisione lo legge (chi deve escludere un altro backup
+// prende il lucchetto). Si accende con il lucchetto preso e si spegne prima di lasciarlo, appena scritta la riga dello
+// storico. Non vede i backup di un altro processo (gestrip backup).
+func (n *Notturno) InCorso() time.Time {
+	if t := n.inCorso.Load(); t != nil {
+		return *t
+	}
+	return time.Time{}
+}
 
 // Ora è l'ora del backup notturno (ChiaveOra, altrimenti OraPredefinita).
 func (n *Notturno) Ora(ctx context.Context) (time.Duration, error) {
@@ -367,6 +381,7 @@ func (n *Notturno) EseguiAdesso() error {
 		return err
 	}
 	adesso := n.o.Adesso()
+	n.inCorso.Store(&adesso) // prima di rispondere: la pagina che segue lo vede
 	partito := n.lancia(func() {
 		defer func() {
 			if err := l.Rilascia(); err != nil {
@@ -376,6 +391,7 @@ func (n *Notturno) EseguiAdesso() error {
 		_, _, _ = n.esegui(n.ctx, l, AvvioAMano, adesso, ora)
 	})
 	if !partito {
+		n.inCorso.Store(nil)
 		return errors.Join(ErrFermato, l.Rilascia())
 	}
 	return nil
@@ -385,6 +401,8 @@ func (n *Notturno) EseguiAdesso() error {
 // ferma un backup non riuscito non lascia righe (il turno resta da fare). Un panico è un'esecuzione fallita con
 // DettaglioPanico (nel registro tipo e stack).
 func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, iniziato time.Time, ora time.Duration) (e Esecuzione, eseguito bool, err error) {
+	n.inCorso.Store(&iniziato)
+	defer n.inCorso.Store(nil)
 	riga := Esecuzione{Avvio: avvio, Turno: Turno(iniziato, ora), IniziatoIl: iniziato}
 	var eg EsitoGiro
 	var g Giro
@@ -415,7 +433,8 @@ func (n *Notturno) esegui(ctx context.Context, l *Lucchetto, avvio string, inizi
 		return Esecuzione{}, false, err
 	}
 	e, eseguito, err = n.registra(ctx, riga, eg, err)
-	if eseguito { // senza la riga dello storico no: per ore il backup sembrerebbe non fatto
+	n.inCorso.Store(nil) // l'esito c'è: quello che segue può durare ore
+	if eseguito {        // senza la riga dello storico no: per ore il backup sembrerebbe non fatto
 		n.diPrimaSulServer(ctx, g, eg)
 	}
 	return e, eseguito, err

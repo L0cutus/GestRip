@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/L0cutus/gestrip/internal/accounts"
 	"github.com/L0cutus/gestrip/internal/audit"
@@ -30,6 +31,7 @@ type backupFinto struct {
 	stato    backup.Stato // lo stato che Stato dà
 	errStato error
 	letture  int // quante volte lo stato è stato letto
+	inCorso  time.Time
 }
 
 func (b *backupFinto) EseguiAdesso() error {
@@ -53,6 +55,12 @@ func (b *backupFinto) SalvaOra(context.Context, string, audit.Contesto) (backup.
 }
 
 func (b *backupFinto) DatabaseRovinato() bool { return false }
+
+func (b *backupFinto) InCorso() time.Time {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.inCorso
+}
 
 func (b *backupFinto) quante() int {
 	b.mu.Lock()

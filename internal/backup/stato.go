@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/L0cutus/gestrip/internal/clock"
@@ -59,9 +61,10 @@ type Problema struct {
 // Stato è quello che serve alla pagina e al banner. Gli istanti sono UTC.
 type Stato struct {
 	Adesso       time.Time
-	Configurato  bool  // il file di configurazione del PC dice dov'è la chiavetta
-	LavoroSpento bool  // serve è partito con -senza-lavori-automatici: niente backup notturno né prova (Allarme)
-	Chiavetta    error // l'esito dei controlli della chiavetta (nil: risponde); solo se Configurato
+	Configurato  bool      // il file di configurazione del PC dice dov'è la chiavetta
+	InCorso      time.Time // Notturno.InCorso all'inizio della lettura: solo per la pagina (ProblemiDellaPagina)
+	LavoroSpento bool      // serve è partito con -senza-lavori-automatici: niente backup notturno né prova (Allarme)
+	Chiavetta    error     // l'esito dei controlli della chiavetta (nil: risponde); solo se Configurato
 	Ora          time.Duration
 	DaFare       bool      // il backup del turno di adesso è da fare (o da ritentare): parte al prossimo giro
 	Prossimo     time.Time // la prossima ora del backup notturno dopo Adesso
@@ -109,7 +112,8 @@ func ControllaChiavetta(cartella, dati string) error {
 // Stato legge lo stato dei backup adesso. Con un errore di lettura Stato ha almeno Adesso, Configurato e
 // LavoroSpento.
 func (n *Notturno) Stato(ctx context.Context) (Stato, error) {
-	s := Stato{Adesso: n.o.Adesso(), Configurato: n.Configurato(), LavoroSpento: n.lavoroSpento}
+	// InCorso prima dello storico: se il backup finisce durante la lettura la pagina dice ancora «in corso» e si rilegge.
+	s := Stato{InCorso: n.InCorso(), Adesso: n.o.Adesso(), Configurato: n.Configurato(), LavoroSpento: n.lavoroSpento}
 	ora, err := n.Ora(ctx)
 	if err != nil {
 		return s, fmt.Errorf("backup: ora del backup: %w", err)
@@ -399,6 +403,39 @@ func testoChiavetta(err error) string {
 	}
 	return "Il controllo della chiavetta dei backup non riesce per un problema del PC, non della chiavetta: " +
 		"il backup non si fa. Chiedi assistenza."
+}
+
+// rimandiDellaPagina cambia i rimandi «alla pagina Backup» in quelli giusti per chi la sta già guardando (slice 296, D-308).
+var rimandiDellaPagina = strings.NewReplacer(
+	"Il motivo è nella pagina Backup: ", "Il motivo è qui sotto, in «Ultimi backup»: ",
+	"Il motivo è nella pagina Backup; ", "Il motivo è qui sotto, in «Prova di ripristino settimanale»; ",
+	"premi «Esegui adesso» nella pagina Backup", "premi «Esegui adesso»",
+	"Controlla la pagina Backup: ", "Controlla la sezione «Copia remota» qui sotto: ",
+	" e la pagina Backup.", " e la sezione «Copia remota» qui sotto.",
+	"il motivo è nella pagina Backup. ", "il motivo non è fra quelli conosciuti. ",
+)
+
+// TestoDellaPagina è un testo del backup (un problema, il motivo di un'esecuzione) con i rimandi della pagina Backup.
+func TestoDellaPagina(t string) string { return rimandiDellaPagina.Replace(t) }
+
+// risoltiDalBackup sono i problemi che un backup in corso può risolvere da solo.
+var risoltiDalBackup = map[string]bool{ProblemaBackupFallito: true, ProblemaBackupVecchio: true}
+
+// ProblemiDellaPagina sono i Problemi come li mostra la pagina Backup: con i suoi rimandi e, mentre un backup gira, senza
+// quelli che quel backup può risolvere. Con il database rovinato restano tutti: il backup non può riuscire. Il banner e
+// gli avvisi usano Allarme, che InCorso non lo guarda.
+func (s Stato) ProblemiDellaPagina() []Problema {
+	pp := s.Problemi()
+	rovinato := slices.ContainsFunc(pp, func(p Problema) bool { return p.Codice == ProblemaDatabaseRovinato })
+	var v []Problema
+	for _, p := range pp {
+		if !s.InCorso.IsZero() && !rovinato && risoltiDalBackup[p.Codice] {
+			continue
+		}
+		p.Testo = TestoDellaPagina(p.Testo)
+		v = append(v, p)
+	}
+	return v
 }
 
 // taccionoConLavoroSpento sono i problemi che con il lavoro notturno spento (-senza-lavori-automatici: sviluppo e

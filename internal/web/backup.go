@@ -26,6 +26,9 @@ import (
 //     stato e problemi, ora del backup notturno e prossimo giro, «Esegui adesso», ultime esecuzioni, registro dei
 //     backup verificati (destinazione ed esito), ultima prova di ripristino, media rovinati. Il ritorno di «Esegui
 //     adesso» arriva qui e il messaggio si vede qui (nota 10(b)).
+//     Mentre un backup gira (slice 296, D-308) la pagina dice «Backup in corso…» al posto dei problemi che quel backup
+//     può risolvere, e app.js la rilegge finché c'è l'esito, cambiando solo #backup-live, #backup-data e #backup-history:
+//     i moduli restano quelli che il titolare sta scrivendo.
 //   - L'ora del backup notturno (slice 133b, D-115): POST /settings/backup/ora, solo il titolare, «HH:MM»
 //     (backup.SalvaOra, con la regola del passaggio all'ora nuova); torna alla pagina con l'esito.
 //   - Il banner rosso del titolare (slice 126, risposta H): su ogni pagina interna del titolare, mai per gli altri
@@ -42,6 +45,8 @@ import (
 type BackupDelNegozio interface {
 	EseguiAdesso() error
 	Stato(ctx context.Context) (backup.Stato, error)
+	// InCorso è quando è cominciato il backup che gira adesso, zero se non ce n'è (slice 296): solo per la pagina.
+	InCorso() time.Time
 	// DatabaseRovinato si sa senza leggere il database: vale anche quando Stato non riesce (slice 288).
 	DatabaseRovinato() bool
 	// SalvaOra scrive l'ora del backup notturno scelta dal titolare (slice 133b); non fa partire niente.
@@ -273,6 +278,7 @@ type datiBackup struct {
 	Rovinato      string // con Illeggibile: il motivo, se si sa (backup.TestoRovinato)
 	NotaLavoro    string // msgLavoroSpento con i lavori automatici spenti
 	Configurato   bool
+	InCorso       string // l'ora d'inizio del backup che gira adesso (slice 296); "" se non ce n'è
 	Problemi      []string
 	Chiavetta     string // «inserita» o il problema, solo se configurato
 	Ora           string // «02:30»
@@ -328,13 +334,22 @@ func durata(d time.Duration) string {
 }
 
 // datiPaginaBackup è la pagina dello stato s.
+// oraInCorso è l'ora d'inizio del backup in corso, "" se non ce n'è.
+func oraInCorso(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return clock.Locale(t).Format("15:04")
+}
+
 func datiPaginaBackup(s backup.Stato) datiBackup {
 	d := datiBackup{Configurato: s.Configurato, Rovinati: s.Rovinati, NomiRovinati: s.NomiRovinati}
 	d.AltriRovinati = max(0, s.Rovinati-len(s.NomiRovinati))
 	if s.LavoroSpento {
 		d.NotaLavoro = msgLavoroSpento
 	}
-	for _, p := range s.Problemi() {
+	d.InCorso = oraInCorso(s.InCorso)
+	for _, p := range s.ProblemiDellaPagina() {
 		d.Problemi = append(d.Problemi, p.Testo)
 	}
 	if s.Configurato {
@@ -357,7 +372,7 @@ func datiPaginaBackup(s backup.Stato) datiBackup {
 	}
 	for _, e := range s.Esecuzioni {
 		d.Esecuzioni = append(d.Esecuzioni, rigaEsecuzioneBackup{Quando: clock.Timbro(e.IniziatoIl), Avvio: paroleAvvio[e.Avvio],
-			Esito: paroleEsito[e.Esito], Classe: classeEsito[e.Esito], Durata: durata(e.FinitoIl.Sub(e.IniziatoIl)), Motivo: e.Errore})
+			Esito: paroleEsito[e.Esito], Classe: classeEsito[e.Esito], Durata: durata(e.FinitoIl.Sub(e.IniziatoIl)), Motivo: backup.TestoDellaPagina(e.Errore)})
 	}
 	for _, v := range s.Verifiche {
 		r := rigaVerificaBackup{Catturato: clock.Timbro(v.CatturatoIl), Destinazione: paroleDest[v.Destinazione],
@@ -383,6 +398,9 @@ func datiPaginaBackup(s backup.Stato) datiBackup {
 }
 
 // paginaBackup è GET /settings/backup: lo stato sempre fresco, che rinnova anche il banner.
+// intestazioneRilettura la manda app.js quando rilegge la pagina Backup.
+const intestazioneRilettura = "X-GestRip-Rilettura"
+
 func (f *facciaWeb) paginaBackup(w http.ResponseWriter, r *http.Request) {
 	f.mostraBackup(w, r, "", "", f.datiCopiaRemota(r, nil, false, "", ""))
 }
@@ -403,10 +421,26 @@ func (f *facciaWeb) mostraBackup(w http.ResponseWriter, r *http.Request, errore,
 	if s.LavoroSpento {
 		d.NotaLavoro = msgLavoroSpento
 	}
+	// La lettura può essere cominciata prima di «Esegui adesso», o non riuscire: il segno si guarda anche adesso.
+	if t := f.backup.InCorso(); !t.IsZero() {
+		s.InCorso = t
+	}
+	d.InCorso = oraInCorso(s.InCorso)
 	if err == nil {
 		d = datiPaginaBackup(s)
 	}
 	d.Remoto = rem
+	// La rilettura di app.js a backup in corso (slice 296) prende solo i tre pezzi: non consuma i messaggi e il popup che
+	// aspettano la pagina di un'altra scheda, e non riscrive il cookie.
+	if r.Header.Get(intestazioneRilettura) != "" {
+		if g, ok := f.guscioPer(r, "backup"); ok {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_ = pagine.ExecuteTemplate(w, "backup", datiPagina{Dati: d, Guscio: g})
+			return
+		}
+		Errore(w, r)
+		return
+	}
 	f.mostraConInfo(w, r, "backup", http.StatusOK, errore, info, d)
 }
 

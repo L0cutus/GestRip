@@ -3074,3 +3074,66 @@ document.addEventListener("change", event => {
   const tendina = event.target
   if (tendina instanceof HTMLSelectElement && tendina.id === "emergency-pick-repair" && tendina.form) tendina.form.requestSubmit()
 })
+
+// La pagina Backup mentre un backup gira (slice 296, D-308): si rilegge ogni 3 secondi finché c'è l'esito, poi smette.
+// Cambiano solo lo stato, i dati e lo storico: i moduli (ora, copia remota) restano com'erano, con quello che il titolare
+// sta scrivendo e il fuoco. Una lettura alla volta: la prossima si aspetta dopo la risposta. Una risposta che non è la
+// pagina Backup (sessione scaduta, permesso tolto, pagina di blocco) la ferma, e resta la riga che dice di ricaricare, la
+// stessa di chi non ha JavaScript. Senza rete o con lo stato che non si legge riprova, ma dopo 5 volte di fila la riga si
+// vede. L'intestazione dice al server di non consumare i messaggi di un'altra scheda.
+;(() => {
+  const OGNI_MS = 3000
+  const PROVE = 5
+  const PEZZI = ["backup-live", "backup-data", "backup-history"]
+
+  function segui() {
+    const vivo = document.getElementById("backup-live")
+    const ricarica = document.getElementById("backup-reload")
+    if (!vivo || !ricarica || vivo.dataset.segue || !window.fetch || !window.DOMParser) return
+    vivo.dataset.segue = "1"
+    ricarica.hidden = true
+    let male = 0
+    const dopo = riuscita => {
+      male = riuscita ? 0 : male + 1
+      ricarica.hidden = male < PROVE
+      setTimeout(giro, OGNI_MS)
+    }
+    const smetti = () => { ricarica.hidden = false }
+
+    async function giro() {
+      if (!vivo.isConnected) return
+      if (document.hidden) { document.addEventListener("visibilitychange", giro, {once: true}); return }
+      const attesa = new AbortController()
+      const scadenza = setTimeout(() => attesa.abort(), 20000)
+      let doc = null
+      try {
+        const r = await fetch("/settings/backup", {headers: {"X-GestRip-Rilettura": "1"}, credentials: "same-origin", redirect: "manual", cache: "no-store", signal: attesa.signal})
+        if (r.ok) doc = leggiPagina(await r.text())
+      } catch (_e) {
+        dopo(false)
+        return
+      } finally {
+        clearTimeout(scadenza)
+      }
+      if (!vivo.isConnected) return
+      if (!doc || !doc.getElementById("backup-run")) { smetti(); return }
+      if (doc.getElementById("backup-unreadable")) { dopo(false); return }
+      if (doc.getElementById("backup-running")) { dopo(true); return }
+      // Questa pagina è nata con lo stato che non si leggeva: non ha i pezzi da cambiare.
+      if (!PEZZI.every(id => document.getElementById(id) && doc.getElementById(id))) { smetti(); return }
+      document.querySelectorAll("body > .flash-info").forEach(el => { if (el.textContent.trim().startsWith("Backup avviato:")) el.remove() })
+      // «Nomi dei file» aperto o con il fuoco resta così.
+      const nomi = document.querySelector("#backup-damaged details")
+      const aperto = nomi && nomi.open
+      const fuoco = nomi && nomi.contains(document.activeElement)
+      for (const id of PEZZI) document.getElementById(id).replaceChildren(...[...doc.getElementById(id).childNodes].map(n => document.importNode(n, true)))
+      const nuovi = document.querySelector("#backup-damaged details")
+      if (nuovi && aperto) nuovi.open = true
+      if (nuovi && fuoco) nuovi.querySelector("summary").focus({preventScroll: true})
+    }
+    dopo(true)
+  }
+
+  document.addEventListener("gs:pagina", segui)
+  segui()
+})()

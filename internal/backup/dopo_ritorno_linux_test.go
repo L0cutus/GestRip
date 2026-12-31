@@ -1477,6 +1477,9 @@ func TestDiPrimaDopoAverRegistratoTutto(t *testing.T) {
 	visto := false
 	sc.srv.Imposta(sftpfinto.Guasti{AllaPrimaLettura: func() {
 		visto = true
+		if v := sc.pn.n.InCorso(); !v.IsZero() { // slice 296: l'esito c'è già, la pagina non aspetta ore
+			t.Errorf("durante la rilettura il backup è ancora in corso dalle %v", v)
+		}
 		var copie, esecuzioni int
 		if err := sc.d.Lettura.QueryRow(`SELECT (SELECT count(*) FROM copie_remote WHERE esito = 'ok'),
 			(SELECT count(*) FROM esecuzioni_backup WHERE esito = 'ok' AND iniziato_il > '2026-11-25')`).Scan(&copie, &esecuzioni); err != nil || copie != 1 || esecuzioni != 1 {

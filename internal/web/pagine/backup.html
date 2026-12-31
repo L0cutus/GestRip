@@ -5,22 +5,33 @@ registro dei backup verificati, ultima prova di ripristino, media rovinati. Senz
 modulo. Mai percorsi interi né chiavi: dell'archivio solo il nome del file. Riceve datiBackup.
 Sezione «Copia remota» (slice 129, OPS-16): chiave pubblica dell'apparecchio (mai la privata), configurazione salvata,
 «Prova collegamento», spegnimento con spunta, e i due passi della configurazione (impronta mostrata, poi confermata
-riscrivendo quella del fornitore). Host, utente e cartella li ha scritti il titolare: si vedono solo qui. */}}
+riscrivendo quella del fornitore). Host, utente e cartella li ha scritti il titolare: si vedono solo qui.
+Slice 296: con un backup in corso (InCorso) app.js rilegge la pagina e all'esito cambia solo #backup-live, #backup-data e
+#backup-history: niente moduli lì dentro. Il cambio si annuncia da #backup-live (aria-live), che resta lo stesso elemento. */}}
+{{define "backup-in-corso"}}<div id="backup-running" class="backup-in-corso">
+<p><strong>Backup in corso…</strong> È cominciato alle {{.}}.</p>
+<p id="backup-reload" class="sotto">Per vedere com'è andata, ricarica la pagina.</p>
+</div>
+{{end}}
 {{define "backup"}}{{template "testa" .}}<main class="gs-page">
 {{template "schede" .}}<h1>Backup</h1>
 {{with .Dati}}<p class="sotto">Ogni giorno, all'ora del backup qui sotto, il programma copia database e foto, cifrati, sulla chiavetta dei backup, poi controlla che la copia si possa riaprire. Dopo il backup della domenica prova anche un ripristino completo.</p>
 {{with .NotaLavoro}}<p id="backup-jobs-off" class="sotto">{{.}}</p>
-{{end}}{{if .Illeggibile}}<p id="backup-unreadable" role="alert" class="backup-problemi">{{with .Rovinato}}{{.}}{{else}}Lo stato dei backup non si riesce a leggere adesso. Riprova fra poco; se il problema resta, chiedi assistenza.{{end}}</p>
+{{end}}{{if .Illeggibile}}{{with .InCorso}}<div id="backup-live" aria-live="polite">
+{{template "backup-in-corso" .}}</div>
+{{end}}<p id="backup-unreadable" role="alert" class="backup-problemi">{{with .Rovinato}}{{.}}{{else}}Lo stato dei backup non si riesce a leggere adesso. Riprova fra poco; se il problema resta, chiedi assistenza.{{end}}</p>
 {{else}}<section id="backup-status" aria-labelledby="backup-status-title" class="promemoria-lavoro">
 <h2 id="backup-status-title">Stato</h2>
-{{with .Problemi}}<div id="backup-problems" class="backup-problemi">
+<div id="backup-live" aria-live="polite">
+{{with .InCorso}}{{template "backup-in-corso" .}}{{end}}{{with .Problemi}}<div id="backup-problems" class="backup-problemi">
 <p><strong>C'è un problema:</strong></p>
 <ul>
 {{range .}}<li>{{.}}</li>
 {{end}}</ul>
 </div>
-{{else}}<p id="backup-ok" class="backup-stato-ok">✓ Tutto a posto: l'ultimo backup è recente e verificato.</p>
-{{end}}<dl class="backup-dati">
+{{else}}{{if not .InCorso}}<p id="backup-ok" class="backup-stato-ok">✓ Tutto a posto: l'ultimo backup è recente e verificato.</p>
+{{end}}{{end}}</div>
+<dl id="backup-data" class="backup-dati">
 <dt>Chiavetta</dt><dd id="backup-usb">{{if .Configurato}}{{.Chiavetta}}{{else}}non configurata{{end}}</dd>
 <dt>Ora del backup notturno</dt><dd id="backup-hour">{{.Ora}} (ora italiana, tutti i giorni)</dd>
 <dt>Prossimo backup</dt><dd id="backup-next">{{.Prossimo}}</dd>
@@ -40,7 +51,8 @@ riscrivendo quella del fornitore). Host, utente e cartella li ha scritti il tito
 <p class="sotto">Fa subito un backup sulla chiavetta, senza aspettare la notte. Il programma resta usabile; ci vuole qualche minuto.</p>
 <button id="backup-run-button" type="submit">Esegui adesso</button>
 </form>
-{{if not .Illeggibile}}<section id="backup-runs" aria-labelledby="backup-runs-title" class="promemoria-lavoro">
+{{if not .Illeggibile}}<div id="backup-history">
+<section id="backup-runs" aria-labelledby="backup-runs-title" class="promemoria-lavoro">
 <h2 id="backup-runs-title">Ultimi backup</h2>
 {{if not .Esecuzioni}}<p class="sotto">Nessun backup ancora.</p>
 {{else}}<ul class="promemoria-storico">
@@ -80,7 +92,8 @@ riscrivendo quella del fornitore). Host, utente e cartella li ha scritti il tito
 {{with .AltriRovinati}}<p class="sotto">… e altri {{.}}.</p>
 {{end}}</details>
 </section>
-{{end}}{{end}}{{with .Remoto}}<section id="backup-remote" aria-labelledby="backup-remote-title" class="promemoria-lavoro">
+{{end}}</div>
+{{end}}{{with .Remoto}}<section id="backup-remote" aria-labelledby="backup-remote-title" class="promemoria-lavoro">
 <h2 id="backup-remote-title">Copia remota (fuori dal negozio)</h2>
 <p class="sotto">Dopo il backup sulla chiavetta, lo stesso backup, già cifrato, va anche su un server SFTP fuori dal negozio (la Storage Box). Il server non può leggerlo.</p>
 <h3 id="backup-remote-key-title">Chiave del PC</h3>

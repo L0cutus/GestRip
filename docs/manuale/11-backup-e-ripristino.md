@@ -172,7 +172,8 @@ riesce, parte l'allarme.
 In Impostazioni, la scheda «Backup» (solo il titolare) mostra:
 
 - **Stato:** «✓ Tutto a posto: l'ultimo backup è recente e verificato.» oppure «C'è un problema:» con l'elenco
-  dei problemi, gli stessi del riquadro rosso;
+  dei problemi, gli stessi del riquadro rosso. Mentre un backup gira c'è «Backup in corso…» con l'ora in cui è
+  cominciato, e sotto solo i problemi che quel backup non può risolvere;
 - **Chiavetta:** «inserita e pronta», «non risponde (vedi sopra)» oppure «non configurata»;
 - **Ora del backup notturno** e **Prossimo backup**, con il campo per cambiare l'ora e «Salva»;
 - il pulsante **«Esegui adesso»**;
@@ -191,7 +192,9 @@ problema, l'ora del backup notturno con il campo per cambiarla, «Esegui adesso�
 
 **«Esegui adesso»** fa subito un backup sulla chiavetta, senza aspettare la notte: il programma resta usabile e
 ci vogliono alcuni minuti. La pagina risponde «Backup avviato: ci vuole qualche minuto. L'esito compare nello
-storico dei backup.»; ricarica la pagina dopo un po' per vedere l'esito. Se un backup è già in corso risponde
+storico dei backup.» e lo stato diventa «Backup in corso…»: quando il backup finisce la pagina mostra da sola
+l'esito, senza toccare quello che stai scrivendo nei campi. Se sotto «Backup in corso…» compare «Per vedere com'è
+andata, ricarica la pagina.», l'aggiornamento da solo non riesce: ricaricala tu. Se un backup è già in corso risponde
 «Un backup è già in corso: riprova quando ha finito.» e non ne fa partire un altro; senza chiavetta configurata
 risponde «Il backup non è configurato: manca la chiavetta nel file di configurazione del PC.»
 
