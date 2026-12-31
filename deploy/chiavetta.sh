@@ -44,7 +44,11 @@ fallito() {
 	printf 'chiavetta: NON RIUSCITO: %s\n' "$*" >&2
 	printf 'chiavetta: sulla chiavetta non ho cancellato niente. Sistemato il problema puoi rilanciare lo stesso comando.\n' >&2
 	[[ -z $padrone_cambiato ]] || printf "chiavetta: la cartella principale della chiavetta può essere già dell'utente %s, permessi 0700.\n" "$UTENTE" >&2
-	if printf '%s' "$unita" | cmp -s -- - "$R$SYSTEMD/$UNITA"; then
+	local c=0 q
+	cmp -s -- <(printf '%s' "$unita") "$R$SYSTEMD/$UNITA" 2>/dev/null || c=$?
+	if ((unita_uguale)); then
+		printf "chiavetta: l'unità di montaggio c'era già, uguale: non l'ho cambiata.\n" >&2
+	elif ((c == 0)); then
 		cat >&2 <<-FINE
 			chiavetta: su questo PC è rimasta l'unità di montaggio. Per toglierla:
 			  sudo systemctl disable --now '$UNITA'
@@ -56,7 +60,9 @@ fallito() {
 		printf "chiavetta: l'unità di montaggio non è cambiata.\n" >&2
 	fi
 	printf 'chiavetta: la cartella vuota %s può restare.\n' "$PUNTO" >&2
-	if ((aggiungi)) && [[ -n $(righe_conf) ]]; then
+	if ! q=$(righe_conf); then
+		printf 'chiavetta: non riesco a rileggere %s: controlla se la riga %s è stata aggiunta.\n' "$CONF" "$CHIAVE" >&2
+	elif ((aggiungi)) && [[ -n $q ]]; then
 		printf 'chiavetta: in %s la riga %s è già stata aggiunta.\n' "$CONF" "$CHIAVE" >&2
 	else
 		printf 'chiavetta: %s non è cambiato.\n' "$CONF" >&2
@@ -85,8 +91,8 @@ dischi_del_percorso() {
 	fi
 	b=$(findmnt -nro UUID -T "$R$1") && [[ -n $b ]] || return 1
 	b=$R/sys/fs/btrfs/$b
-	for m in "$b"/devinfo/*/missing; do
-		[[ $(cat -- "$m") == 0 ]] || return 1
+	for m in "$b"/devinfo/*; do
+		[[ $(cat -- "$m/missing") == 0 ]] || return 1
 		n=$((n + 1))
 	done
 	for m in "$b"/devices/*; do
@@ -96,18 +102,28 @@ dischi_del_percorso() {
 	done
 	((n == k))
 }
-# righe_conf: le righe backup_chiavetta del file di configurazione che non sono commenti, senza spazi intorno a chiave e valore (di solito una
+# righe_conf: le righe del file di configurazione con backup_chiavetta nella chiave, che non sono commenti, senza spazi intorno a chiave e valore (di solito una
 # o nessuna). Una riga scritta in un modo che qui non si capisce esce com'è, e viene rifiutata: GestRip potrebbe leggerla.
 righe_conf() {
-	sed -nE "/^[[:space:]]*#/d; /${CHIAVE}/{s/^[[:space:]]*${CHIAVE}[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*\$/${CHIAVE} = \1/; p}" -- "$R$CONF"
+	sed -nE "/^[[:space:]]*#/d; /^[^=]*${CHIAVE}/{s/^[[:space:]]*${CHIAVE}[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*\$/${CHIAVE} = \1/; p}" -- "$R$CONF"
 }
-# leggi_montaggi: chi è montato in PUNTO (numero e nome) e dove altro è montata la chiavetta. Il numero è quello del dispositivo, mai il nome.
+# leggi_montaggi: chi è montato in PUNTO (numero e nome) e dove altro è montata la chiavetta. Conta il
+# numero del dispositivo; per «altrove» anche il nome, perché ntfs-3g ha un numero suo.
 leggi_montaggi() {
 	local t
 	t=$(findmnt -rno TARGET,MAJ:MIN,SOURCE) && [[ -n $t ]] || return 1
 	li_numero=$(awk -v p="$R$PUNTO" '$1 == p {n = $2} END {print n}' <<<"$t") &&
 		li_nome=$(awk -v p="$R$PUNTO" '$1 == p {n = $3} END {print n}' <<<"$t") &&
-		altrove=$(awk -v p="$R$PUNTO" -v n="$numero" '$1 != p && ("x" $2) == ("x" n) {print $1}' <<<"$t")
+		altrove=$(awk -v p="$R$PUNTO" -v n="$numero" -v d="$dispositivo" '{sub(/\[.*/, "", $3)} $1 != p && (("x" $2) == ("x" n) || $3 == d) {print $1}' <<<"$t")
+}
+# montata_bene: quello che è già montato in PUNTO ha il formato e le opzioni dell'unità (può averlo montato qualcuno a mano, o l'unità di prima).
+montata_bene() {
+	local t o v
+	t=$(findmnt -nro FSTYPE --mountpoint "$R$PUNTO" | tail -n 1) && o=$(findmnt -nro OPTIONS --mountpoint "$R$PUNTO" | tail -n 1) && [[ $t == "$tipo" ]] || return 1
+	for v in ${opzioni//,/ }; do
+		case $v in nofail | fmask=* | dmask=*) continue ;; esac # nofail è solo di systemd; le maschere ogni driver le scrive a modo suo
+		[[ ,$o, == *,"$v",* ]] || return 1
+	done
 }
 # sulla_chiavetta: entra nella cartella montata, controlla di essere davvero sulla chiavetta e lavora solo da lì dentro («.»). Se qualcuno
 # la sfila in mezzo, i comandi falliscono sulla chiavetta: non finiscono mai sulla cartella del disco interno.
@@ -155,7 +171,7 @@ if [[ -f $R$SYSTEMD/$UNITA ]]; then
 	di_prima=$(sed -n 's|^What=/dev/disk/by-uuid/||p' -- "$R$SYSTEMD/$UNITA") || rifiuta "non leggo $SYSTEMD/$UNITA"
 fi
 if [[ -e $R/etc/fstab ]]; then
-	s=$(awk -v p="$PUNTO" '$1 !~ /^#/ {sub(/\/+$/, "", $2); if ($2 == p) print "c"}' "$R/etc/fstab") || rifiuta "non leggo /etc/fstab"
+	s=$(awk -v p="$PUNTO" '$1 !~ /^#/ {gsub(/\/(\.?\/)+/, "/", $2); sub(/\/\.?$/, "", $2); if ($2 == p) print "c"}' "$R/etc/fstab") || rifiuta "non leggo /etc/fstab"
 	[[ -z $s ]] || rifiuta "/etc/fstab monta già qualcosa in $PUNTO: togli quella riga, poi rilancia"
 fi
 aggiungi=1
@@ -245,7 +261,7 @@ TimeoutSec=30s
 [Install]
 WantedBy=$gancio
 "
-padrone_cambiato=''
+padrone_cambiato='' unita_uguale=0
 trap 'fallito "interrotto"' INT TERM HUP
 if [[ ! -e $R$PUNTO ]]; then
 	mkdir -m 0755 -- "$R$PUNTO" || fallito "non riesco a creare $PUNTO"
@@ -253,13 +269,14 @@ if [[ ! -e $R$PUNTO ]]; then
 fi
 avvia=start
 if [[ -f $R$SYSTEMD/$UNITA ]] && cmp -s -- "$R$SYSTEMD/$UNITA" <(printf '%s' "$unita"); then
+	unita_uguale=1
 	log "$SYSTEMD/$UNITA: già fatto"
 else
 	{ nuova_unita=$(mktemp "$R$SYSTEMD/$UNITA.chiavetta-XXXXXX") && printf '%s' "$unita" >"$nuova_unita" && chmod 0644 -- "$nuova_unita" &&
 		sync -- "$nuova_unita" && mv -T -- "$nuova_unita" "$R$SYSTEMD/$UNITA"; } || fallito "non riesco a scrivere $SYSTEMD/$UNITA"
 	log "$SYSTEMD/$UNITA: scritto"
-	[[ -z $montata ]] || avvia=restart # già montata con le righe di prima
 fi
+[[ -z $montata ]] || montata_bene || avvia=restart # già montata, ma in un altro modo
 systemctl daemon-reload || fallito "systemd non rilegge le unità"
 # reenable e non enable: toglie anche l'aggancio alla chiavetta di prima.
 systemctl reenable "$UNITA" || fallito "l'unità di montaggio non si abilita"

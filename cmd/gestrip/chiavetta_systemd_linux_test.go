@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,12 @@ func discoFinto(t *testing.T) string {
 		}
 	}
 	return ""
+}
+
+// agganci: i collegamenti all'unità di montaggio nelle cartelle .wants.
+func agganci(t *testing.T) string {
+	t.Helper()
+	return comandoDaRoot(t, "find", "/etc/systemd/system", "-type", "l", "-name", strings.ReplaceAll(nomeMount, `\`, `\\`))
 }
 
 // togli stacca il disco come se qualcuno sfilasse la chiavetta: nessuno smontaggio prima.
@@ -102,7 +109,8 @@ func (c *provaChiavetta) senzaChiavetta(t *testing.T) {
 	if r := c.nelServizio(t, scambio.Programma+" backup -chiavetta "+chiavettaDellUnità); r.codice == 0 || !strings.Contains(r.uscita, "è montata?") {
 		t.Fatalf("senza chiavetta il backup esce con %d:\n%s", r.codice, r.uscita)
 	}
-	if r := c.nelServizio(t, "touch "+chiavettaDellUnità+"/x"); r.codice == 0 || !strings.Contains(r.uscita, "Permission denied") {
+	// Se all'avvio del servizio la chiavetta c'era, la cartella sotto resta in sola lettura; se mancava la ferma solo il proprietario.
+	if r := c.nelServizio(t, "touch "+chiavettaDellUnità+"/x"); r.codice == 0 || !strings.Contains(r.uscita, "Permission denied") && !strings.Contains(r.uscita, "Read-only file system") {
 		t.Errorf("senza chiavetta GestRip può scrivere sul disco interno: %+v", r)
 	}
 	if s := comandoDaRoot(t, "stat", "-c", "%U:%G:%a", chiavettaDellUnità) + comandoDaRoot(t, "ls", "-A", chiavettaDellUnità); s != "root:root:755\n" {
@@ -118,13 +126,24 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 	if _, err := os.Lstat("/sys/module/scsi_debug"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("scsi_debug è già caricato (%v): la prova non lo tocca", err)
 	}
-	t.Cleanup(func() { // dopo la pulizia della macchina, che smonta
+	if _, err := os.Lstat(chiavettaDellUnità); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("%s c'è già (%v): la prova non lo tocca", chiavettaDellUnità, err)
+	}
+	t.Cleanup(func() { // dopo la pulizia della macchina
+		// Solo rmdir: una cancellazione ricorsiva, se lo smontaggio è fallito, andrebbe sulla chiavetta.
+		_, _ = lanciaDaRoot("rmdir", "--", chiavettaDellUnità)
+		if _, err := os.Lstat(chiavettaDellUnità); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("pulizia: resta %s (%v)", chiavettaDellUnità, err)
+		}
+		if s := agganci(t); s != "" {
+			t.Errorf("pulizia: restano gli agganci %q", s)
+		}
 		if _, err := os.Lstat("/sys/module/scsi_debug"); errors.Is(err, fs.ErrNotExist) {
 			return // il disco può mancare e il modulo restare: conta il modulo
 		}
 		aspettaChe(t, "scsi_debug non si scarica", 30*time.Second, func() bool { _, err := lanciaDaRoot("modprobe", "-r", "scsi_debug"); return err == nil })
 	})
-	c.macchinaPosata(t, []string{nomeMount}, []string{unitàMount, aggiuntaMount, aggiuntaNotte, mountAppeso, chiavettaDellUnità})
+	c.macchinaPosata(t, []string{nomeMount}, []string{unitàMount, aggiuntaMount, aggiuntaNotte, mountAppeso})
 	var err error
 	c.script, err = filepath.Abs(filepath.Join("..", "..", "deploy", "chiavetta.sh"))
 	must(t, err)
@@ -180,6 +199,9 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	if s := comandoDaRoot(t, "stat", "-c", "%U:%G:%a", confMacchina); s != "root:"+utenteDelServizio+":640\n" {
 		t.Errorf("proprietario e permessi della configurazione: %q", s)
 	}
+	if s := agganci(t); s != "/etc/systemd/system/"+strings.TrimSpace(comandoDaRoot(t, "systemd-escape", "-p", "--suffix=device", "/dev/disk/by-uuid/"+id))+".wants/"+nomeMount+"\n" {
+		t.Errorf("agganci: %q", s)
+	}
 	contieneTutto(t, "rilanciato", c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita, nomeMount+": già fatto", "apparecchio.conf: già fatto")
 	c.backup(t, "inserita dopo l'avvio")
 	c.riavvia(t)
@@ -195,9 +217,16 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	pid := mostra(t, scambio.NomeServizio, "MainPID")
 	c.riesce(t, "", "systemd-run --quiet --unit=gestrip-prova-aperto nsenter -t "+pid+" -m -- bash -c 'exec 9>"+chiavettaDellUnità+"/aperto; sleep 120'")
 	aspettaChe(t, "il file aperto non c'è", 10*time.Second, func() bool { return c.nelServizio(t, "test -e "+chiavettaDellUnità+"/aperto").codice == 0 })
+	const aperto = "gestrip-prova-aperto.service"
+	if s := comandoDaRoot(t, "readlink", "/proc/"+mostra(t, aperto, "MainPID")+"/fd/9"); s != chiavettaDellUnità+"/aperto\n" {
+		t.Fatalf("il file non è aperto: %q", s)
+	}
 	c.togli(t)
 	c.senzaChiavetta(t)
-	comandoDaRoot(t, "systemctl", "stop", "gestrip-prova-aperto.service")
+	if s := mostra(t, aperto, "ActiveState"); s != "active" {
+		t.Errorf("chi teneva aperto il file è finito prima: %q", s)
+	}
+	comandoDaRoot(t, "systemctl", "stop", aperto)
 	c.rimetti(t)
 	aspettaChe(t, "dopo il file aperto la chiavetta non si rimonta", 30*time.Second, func() bool { return c.montata(t) })
 	c.backup(t, "tolta con un file aperto e rimessa")
@@ -249,12 +278,16 @@ func (c *provaChiavetta) montaggioAppeso(t *testing.T) {
 	must(t, os.WriteFile(f, []byte("#!/bin/bash\ntrap '' TERM INT HUP\nwhile :; do sleep 1; done\n"), 0o600))
 	comandoDaRoot(t, "install", "-m", "0755", f, mountAppeso)
 	dropIn(t, aggiuntaMount, "[Mount]\nType=appeso\nOptions=\nOptions=nofail\n")
-	inizio := time.Now()
 	comandoDaRoot(t, "systemctl", "start", "--no-block", nomeMount)
 	comandoDaRoot(t, "systemctl", "start", "--no-block", scambio.NomeServizio)
 	aspettaChe(t, "con un montaggio appeso GestRip non parte", 100*time.Second, func() bool { return mostra(t, scambio.NomeServizio, "ActiveState") == "active" })
-	if d := time.Since(inizio); d < 55*time.Second || d > 70*time.Second { // 60 s, più la partenza di GestRip
-		t.Errorf("GestRip ha aspettato il montaggio per %v", d)
+	// Quanto ha tenuto fermo GestRip il montaggio, dai tempi di systemd.
+	da, err := strconv.ParseInt(mostra(t, nomeMount, "InactiveExitTimestampMonotonic"), 10, 64)
+	must(t, err)
+	a, err := strconv.ParseInt(mostra(t, nomeMount, "InactiveEnterTimestampMonotonic"), 10, 64)
+	must(t, err)
+	if d := time.Duration(a-da) * time.Microsecond; d < 55*time.Second || d > 63*time.Second {
+		t.Errorf("il montaggio appeso è durato %v, voluti circa 60 s", d)
 	}
 	c.risponde(t)
 	if s := mostra(t, nomeMount, "Result"); s != "timeout" {

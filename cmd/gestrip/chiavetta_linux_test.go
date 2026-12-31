@@ -33,15 +33,18 @@ var fintiChiavetta = map[string]string{
 case "$*" in
 "-nro SOURCE -T "*|"-nro FSTYPE -T "*|"-nro UUID -T "*) p=$4; while :; do r=$(awk -v p="$p" -v c="$2" '$1==p{r=(c=="SOURCE")?$2:(c=="UUID")?$4:($3?$3:"ext4")} END{print r}' "$F/montaggi"); [ -z "$r" ] || { echo "$r"; exit 0; }
 	[ "$p" != "$CHIAVETTA_RADICE" ] && [ "$p" != / ] || exit 1; p=${p%/*}; [ -n "$p" ] || p=/; done;;
-"-rno TARGET,MAJ:MIN,SOURCE") awk '` + numeroFinto + `{print $1,n($2),$2}' "$F/montaggi";;
+"-nro FSTYPE --mountpoint "*) cat "$F/tipo-montato";;
+"-nro OPTIONS --mountpoint "*) cat "$F/opzioni-montate";;
+"-rno TARGET,MAJ:MIN,SOURCE") awk '` + numeroFinto + `{print $1,($3=="fuseblk")?"0:77":n($2),$2}' "$F/montaggi";;
 *) echo "findmnt: $*" >&2; exit 9;; esac`,
 	"systemctl": `echo "$*" >>"$F/systemctl.log"; [ ! -e "$F/rotto-$1" ] || exit 1
 case $1 in start|restart) cat "$F/monta" >>"$F/montaggi";; esac`,
 	"modprobe": `echo "$*" >>"$F/modprobe.log"; for m; do :; done; if grep -qx "$m" "$F/moduli"; then printf '\t%s\n' "$m" >>"$CHIAVETTA_RADICE/proc/filesystems"; else exit 1; fi`,
 	"getent":   `[ "$1 $2" = "passwd gestrip" ] && grep '^gestrip:' "$F/passwd"`,
-	"runuser":  `echo "$1 $2 $3" >>"$F/runuser.log"; [ ! -e "$F/non-scrive" ] || exit 1; [ "$1 $2 $3" = "-u gestrip --" ] || exit 9; shift 3; "$@" || exit; [ ! -e "$F/sfilata-dopo" ] || sed -i '$d' "$F/montaggi"`,
-	"chown":    `echo "$*" >>"$F/chown.log"`,
-	"stat": `case "$*" in "-c %d -- .") [ ! -e "$F/sfilata" ] || { echo 2050; exit; }; awk -v p="$CHIAVETTA_RADICE` + chiavettaDellUnità + `" '` + numeroFinto + `$1==p{split(n($2),x,":"); d=x[1]*256+x[2]} END{print d}' "$F/montaggi";;
+	"runuser":  `echo "$1 $2 $3" >>"$F/runuser.log"; readlink "/proc/$$/cwd" >>"$F/dove.log"; [ ! -e "$F/non-scrive" ] || exit 1; [ "$1 $2 $3" = "-u gestrip --" ] || exit 9; shift 3; "$@" || exit; [ ! -e "$F/sfilata-dopo" ] || sed -i '$d' "$F/montaggi"`,
+	"chown":    `echo "$*" >>"$F/chown.log"; readlink "/proc/$$/cwd" >>"$F/dove.log"`,
+	"stat": `case "$*" in "-c %d -- .") [ ! -e "$F/sfilata" ] || { echo 2050; exit; }; awk -v p="$CHIAVETTA_RADICE` + chiavettaDellUnità + `" '` + numeroFinto + `$1==p{split(n($2),x,":"); d=x[1]*256+x[2]} END{print d}' "$F/montaggi"
+	[ ! -e "$F/sfilata-ora" ] || { p=$CHIAVETTA_RADICE` + chiavettaDellUnità + `; mv "$p" "$p-staccata"; mkdir "$p"; sed -i '$d' "$F/montaggi"; };;
 "-c %U:%G:%a -- "*) printf '%s:%s\n' "$(cat "$F/padrone")" "$(command -p stat -c %a -- "$4")";; *) exec /usr/bin/stat "$@";; esac`,
 }
 
@@ -94,11 +97,33 @@ func (c chiavettaFinta) chiavetta(t *testing.T, id, formato, dispositivo, disco,
 	must(t, os.WriteFile(c.radice+dispositivo, nil, 0o600))
 	must(t, os.Symlink("../../"+filepath.Base(dispositivo), c.radice+"/dev/disk/by-uuid/"+id))
 	c.scrivi(t, "monta", c.radice+chiavettaDellUnità+" "+dispositivo+"\n")
+	c.scrivi(t, "tipo-montato", map[string]string{"ntfs": "ntfs3"}[formato]+map[bool]string{true: formato}[formato != "ntfs"]+"\n")
+	c.scrivi(t, "opzioni-montate", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177,dmask=0077\n")
 }
 
 func (c chiavettaFinta) scrivi(t *testing.T, nome, testo string) {
 	t.Helper()
 	must(t, os.WriteFile(filepath.Join(c.f, nome), []byte(testo), 0o644))
+}
+
+func (c chiavettaFinta) aggiungi(t *testing.T, nome, testo string) {
+	t.Helper()
+	c.scrivi(t, nome, c.leggi(nome)+testo)
+}
+
+// btrfs mette i dati su un btrfs di due dischi, /dev/sdd1 e quello dato; manca è il suo «missing», "" se il file non c'è.
+func (c chiavettaFinta) btrfs(t *testing.T, secondo, manca string) {
+	t.Helper()
+	c.aggiungi(t, "dispositivi", "u1 btrfs /dev/sdd1 /dev/sdd 0\nu1 btrfs /dev/"+secondo+" /dev/"+secondo[:3]+" 0\n")
+	c.aggiungi(t, "montaggi", c.radice+scambio.CartellaDati+" /dev/sdd1[/dati] btrfs u1\n")
+	b := c.radice + "/sys/fs/btrfs/u1"
+	for _, d := range []string{"devices/sdd1", "devices/" + secondo, "devinfo/1", "devinfo/2"} {
+		must(t, os.MkdirAll(b+"/"+d, 0o755))
+	}
+	must(t, os.WriteFile(b+"/devinfo/1/missing", []byte("0\n"), 0o644))
+	if manca != "" {
+		must(t, os.WriteFile(b+"/devinfo/2/missing", []byte(manca+"\n"), 0o644))
+	}
 }
 
 func (c chiavettaFinta) leggi(nome string) string {
@@ -202,6 +227,48 @@ func TestChiavettaNuova(t *testing.T) {
 	}
 }
 
+// Già montata con altre opzioni (a mano, o da un lancio interrotto dopo aver scritto l'unità): si rimonta. Con quelle giuste no.
+func TestChiavettaGiaMontata(t *testing.T) {
+	c := nuovaChiavetta(t)
+	if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+		t.Fatalf("%d\n%s", codice, out)
+	}
+	for _, x := range []struct{ tipo, opzioni, voluto string }{
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997", "start"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=99", "restart"},
+		{"exfat", "rw,nosuid,nodev,relatime,uid=998,gid=997", "restart"},
+		{"fuseblk", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997", "restart"},
+	} {
+		c.scrivi(t, "tipo-montato", x.tipo+"\n")
+		c.scrivi(t, "opzioni-montate", x.opzioni+"\n")
+		c.scrivi(t, "systemctl.log", "")
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 || !strings.HasSuffix(c.leggi("systemctl.log"), "\n"+x.voluto+" "+filepath.Base(unitàMount)+"\n") {
+			t.Errorf("%+v: esce con %d, systemctl %q:\n%s", x, codice, c.leggi("systemctl.log"), out)
+		}
+	}
+}
+
+// Macchine sane che non vanno rifiutate.
+func TestChiavettaAccettate(t *testing.T) {
+	for nome, prepara := range map[string]func(*testing.T, chiavettaFinta){
+		"btrfs su due dischi": func(t *testing.T, c chiavettaFinta) { c.btrfs(t, "sdc2", "0") },
+		"il nome della chiave in un percorso": func(t *testing.T, c chiavettaFinta) {
+			must(t, os.WriteFile(c.radice+confMacchina, []byte("# backup_chiavetta = /x\nmodelli_cartella = /opt/backup_chiavetta/modelli\n"), 0o640))
+		},
+		"fstab con altro": func(t *testing.T, c chiavettaFinta) {
+			must(t, os.WriteFile(c.radice+"/etc/fstab", []byte("# x "+chiavettaDellUnità+"\nUUID=x / ext4 defaults 0 1\nUUID=y /media/gestrip-backup2 ext4 nofail 0 0\n"), 0o644))
+		},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			c := nuovaChiavetta(t)
+			prepara(t, c)
+			if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+				t.Errorf("esce con %d:\n%s", codice, out)
+			}
+		})
+	}
+}
+
 // inventario: OPS-16
 // Ogni controllo è prima di ogni scrittura: un rifiuto lascia la macchina com'era.
 func TestChiavettaRifiuti(t *testing.T) {
@@ -223,18 +290,8 @@ func TestChiavettaRifiuti(t *testing.T) {
 			c.chiavetta(t, uuidChiavetta, f, "/dev/sdb1", disco, ro)
 		}
 	}
-	// btrfs mette i dati su un btrfs di due dischi, /dev/sdd1 e quello dato.
 	btrfs := func(secondo, manca string) func(*testing.T, chiavettaFinta) {
-		return func(t *testing.T, c chiavettaFinta) {
-			aggiungi(t, c.f+"/dispositivi", "u1 btrfs /dev/sdd1 /dev/sdd 0\nu1 btrfs /dev/"+secondo+" /dev/"+secondo[:3]+" 0\n")
-			aggiungi(t, c.f+"/montaggi", c.radice+scambio.CartellaDati+" /dev/sdd1[/dati] btrfs u1\n")
-			for i, d := range []string{"sdd1", secondo} {
-				b := c.radice + "/sys/fs/btrfs/u1"
-				must(t, os.MkdirAll(b+"/devices/"+d, 0o755))
-				must(t, os.MkdirAll(fmt.Sprintf("%s/devinfo/%d", b, i+1), 0o755))
-				must(t, os.WriteFile(fmt.Sprintf("%s/devinfo/%d/missing", b, i+1), []byte(map[bool]string{true: manca, false: "0"}[i == 1]+"\n"), 0o644))
-			}
-		}
+		return func(t *testing.T, c chiavettaFinta) { c.btrfs(t, secondo, manca) }
 	}
 	for _, x := range []struct {
 		nome, dice string
@@ -277,6 +334,13 @@ func TestChiavettaRifiuti(t *testing.T) {
 		}},
 		{"secondo disco di un btrfs", "sullo stesso disco di /var/lib/gestrip", btrfs("sdb2", "0")},
 		{"btrfs senza un disco", "non riesco a capire su quale disco sta /var/lib/gestrip", btrfs("sdc2", "1")},
+		{"btrfs con un disco che non si legge", "non riesco a capire su quale disco sta /var/lib/gestrip", btrfs("sdc2", "")},
+		{"montata altrove con ntfs-3g", "è già montata in", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.f+"/montaggi", "/media/utente/X /dev/sdb1 fuseblk\n")
+		}},
+		{"fstab scritto in un altro modo", "/etc/fstab monta già qualcosa", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.radice+"/etc/fstab", "UUID=x /media//./gestrip-backup exfat nofail 0 0\n")
+		}},
 		{"montaggi illeggibili", "non riesco a leggere che cosa è montato", func(t *testing.T, c chiavettaFinta) { c.scrivi(t, "rotto-findmnt", "") }},
 		{"unità di un altro", "non l'ho scritta io", func(t *testing.T, c chiavettaFinta) {
 			must(t, os.WriteFile(c.radice+unitàMount, []byte("[Mount]\nWhat=/dev/x\n"), 0o644))
@@ -374,6 +438,33 @@ func TestChiavettaNonRiuscita(t *testing.T) {
 		c.scrivi(t, "sfilata", "")
 		if out, codice := c.lancia(uuidChiavetta); codice != 1 || c.leggi("chown.log")+c.leggi("runuser.log") != "" {
 			t.Errorf("esce con %d, chown %q:\n%s", codice, c.leggi("chown.log"), out)
+		}
+	})
+	// Sfilata subito dopo il controllo: chown e prova restano nella cartella staccata, quella nuova del disco interno non si tocca.
+	t.Run("ext4 sfilata dopo il controllo", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		must(t, os.Remove(c.radice+"/dev/disk/by-uuid/"+uuidChiavetta))
+		c.chiavetta(t, uuidChiavetta, "ext4", "/dev/sdb1", "/dev/sdb", "0")
+		c.scrivi(t, "sfilata-ora", "")
+		out, codice := c.lancia(uuidChiavetta)
+		staccata, err := filepath.EvalSymlinks(c.radice + chiavettaDellUnità + "-staccata")
+		must(t, err)
+		if codice != 1 || !strings.Contains(out, "è stata tolta?") || c.leggi("dove.log") != staccata+"\n"+staccata+"\n" || c.leggi("chown.log") != "998:997 -- .\n" {
+			t.Errorf("esce con %d, ha lavorato in %q:\n%s", codice, c.leggi("dove.log"), out)
+		}
+		if fi, err := os.Stat(c.radice + chiavettaDellUnità); err != nil || fi.Mode().Perm() != 0o755 {
+			t.Errorf("la cartella del disco interno è cambiata: %v %v", fi, err)
+		}
+	})
+	// Rilanciato su un'unità che c'era già: non dice di toglierla.
+	t.Run("unità di prima", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+			t.Fatalf("%d\n%s", codice, out)
+		}
+		c.scrivi(t, "rotto-daemon-reload", "")
+		if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "c'era già, uguale") || strings.Contains(out, "sudo rm") {
+			t.Errorf("esce con %d:\n%s", codice, out)
 		}
 	})
 	// L'unità non si scrive: il messaggio non dice di toglierla. Con una chiavetta di prima dice come tornarci.
