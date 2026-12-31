@@ -124,7 +124,7 @@ Il primo a quest'ora: …» e il giorno e l'ora del primo backup all'ora nuova.
 
 ### La chiavetta
 
-La chiavetta la prepara una volta chi installa, e da quel momento GestRip riconosce **quella** chiavetta: un'altra, anche uguale, non viene
+La chiavetta la prepara una volta chi installa, e da quel momento GestRip riconosce **quella** chiavetta: un'altra, anche dello stesso modello, non viene
 usata finché chi installa non la prepara. Se non è stata preparata il backup notturno non parte e la pagina Backup dice «non configurata». Consigli:
 
 - una chiavetta da **almeno 128 GB**: 11 backup da circa 3,6 GB fanno circa 40 GB, più il margine per le foto

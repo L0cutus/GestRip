@@ -119,8 +119,8 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 		t.Fatalf("scsi_debug è già caricato (%v): la prova non lo tocca", err)
 	}
 	t.Cleanup(func() { // dopo la pulizia della macchina, che smonta
-		if discoFinto(t) == "" {
-			return
+		if _, err := os.Lstat("/sys/module/scsi_debug"); errors.Is(err, fs.ErrNotExist) {
+			return // il disco può mancare e il modulo restare: conta il modulo
 		}
 		aspettaChe(t, "scsi_debug non si scarica", 30*time.Second, func() bool { _, err := lanciaDaRoot("modprobe", "-r", "scsi_debug"); return err == nil })
 	})
@@ -128,7 +128,18 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 	var err error
 	c.script, err = filepath.Abs(filepath.Join("..", "..", "deploy", "chiavetta.sh"))
 	must(t, err)
+	t.Cleanup(func() { // gira prima della pulizia della macchina, che toglie le cartelle: lì non deve esserci più niente di montato
+		_, _ = lanciaDaRoot("systemctl", "stop", "gestrip-prova-aperto.service")
+		_, _ = lanciaDaRoot("systemctl", "stop", nomeMount)
+		if _, err := lanciaDaRoot("mountpoint", "-q", chiavettaDellUnità); err == nil {
+			t.Error("pulizia: la chiavetta è ancora montata, la stacco")
+			_, _ = lanciaDaRoot("umount", "-l", chiavettaDellUnità)
+		}
+	})
 	c.negozio(t)
+	// Leggibile solo dal gruppo, come può averla fatta un tecnico: proprietario e permessi devono restare questi.
+	comandoDaRoot(t, "chown", "root:"+utenteDelServizio, confMacchina)
+	comandoDaRoot(t, "chmod", "0640", confMacchina)
 
 	// Senza la cartella e senza chiavetta GestRip parte.
 	comandoDaRoot(t, "systemctl", "start", scambio.NomeServizio)
@@ -166,6 +177,9 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	uscita := c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita
 	contieneTutto(t, "chiavetta.sh", uscita, "GestRip ci può scrivere", "in "+chiavettaDellUnità)
 	contieneTutto(t, "configurazione", comandoDaRoot(t, "cat", "/etc/gestrip/apparecchio.conf"), "\nbackup_chiavetta = "+chiavettaDellUnità+"\n")
+	if s := comandoDaRoot(t, "stat", "-c", "%U:%G:%a", confMacchina); s != "root:"+utenteDelServizio+":640\n" {
+		t.Errorf("proprietario e permessi della configurazione: %q", s)
+	}
 	contieneTutto(t, "rilanciato", c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita, nomeMount+": già fatto", "apparecchio.conf: già fatto")
 	c.backup(t, "inserita dopo l'avvio")
 	c.riavvia(t)
@@ -235,11 +249,11 @@ func (c *provaChiavetta) montaggioAppeso(t *testing.T) {
 	must(t, os.WriteFile(f, []byte("#!/bin/bash\ntrap '' TERM INT HUP\nwhile :; do sleep 1; done\n"), 0o600))
 	comandoDaRoot(t, "install", "-m", "0755", f, mountAppeso)
 	dropIn(t, aggiuntaMount, "[Mount]\nType=appeso\nOptions=\nOptions=nofail\n")
+	inizio := time.Now()
 	comandoDaRoot(t, "systemctl", "start", "--no-block", nomeMount)
 	comandoDaRoot(t, "systemctl", "start", "--no-block", scambio.NomeServizio)
-	inizio := time.Now()
 	aspettaChe(t, "con un montaggio appeso GestRip non parte", 100*time.Second, func() bool { return mostra(t, scambio.NomeServizio, "ActiveState") == "active" })
-	if d := time.Since(inizio); d > 75*time.Second {
+	if d := time.Since(inizio); d < 55*time.Second || d > 70*time.Second { // 60 s, più la partenza di GestRip
 		t.Errorf("GestRip ha aspettato il montaggio per %v", d)
 	}
 	c.risponde(t)

@@ -383,7 +383,7 @@ sudo deploy/chiavetta.sh UUID     # prepara quella chiavetta
 `sudo systemctl stop 'media-gestrip\x2dbackup.mount'`, si toglie la vecchia, si inserisce la nuova e si rilancia con il suo UUID.
 
 **Perché l'UUID e non il nome.** Una chiavetta qualunque con la stessa etichetta non deve diventare quella dei backup. Limite: una copia
-identica, bit per bit, ha lo stesso UUID; con tutte e due inserite lo script si rifiuta.
+identica, bit per bit, ha lo stesso UUID e verrebbe montata al suo posto; con tutte e due inserite lo script si rifiuta.
 
 **Formati**
 
@@ -401,7 +401,7 @@ Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un
 - `Before=gestrip.service gestrip-notte.service`: allo spegnimento l'ordine si inverte, quindi prima finiscono GestRip e la notte e poi si smonta.
   Provato il 31/12/2026 spegnendo un systemd isolato durante le scritture: con questa riga nessuna persa, senza 27 su 67 hanno trovato la chiavetta già staccata.
 - `TimeoutSec=30s`: con quell'ordine, un montaggio che non finisce tiene fermo anche GestRip. **Al massimo 60 secondi** (30 per fermarlo, 30 per ucciderlo;
-  misurato), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
+  misurato con un montaggio che ignora lo stop), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
 - `nofail`: il resto del sistema non aspetta la chiavetta. Senza, `local-fs.target` aspetta gli stessi 60 secondi.
 - `LazyUnmount=yes`: una chiavetta sfilata mentre un file è aperto si stacca lo stesso; senza, `umount` risponde «busy» e quella rimessa non si vedrebbe.
 - `nosuid,nodev,noexec`: sulla chiavetta ci sono solo archivi.
@@ -411,11 +411,11 @@ impedisce a GestRip di scrivere sul disco interno. In più il backup controlla o
 
 **Cosa rifiuta** (uscita 1, «RIFIUTO», niente cambiato): posa mancante o con unità vecchie; UUID assente o doppio; altri formati; disco del sistema o dei
 dati, o che non si riconosce; sola lettura; kernel senza il driver del formato; chiavetta già montata altrove; un'altra già lì; `/media/gestrip-backup` non
-vuota o di un altro proprietario; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia. **Se fallisce dopo**
+vuota o di un altro proprietario; un'unità di montaggio con quel nome non scritta dallo script; un altro lancio in corso; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia; configurazione troppo lunga. Anche una lettura che fallisce è un rifiuto. **Se fallisce dopo**
 («NON RIUSCITO») dice che cosa ha lasciato e i comandi per toglierlo; `apparecchio.conf` cambia solo alla fine, con una rinomina che tiene proprietario e permessi.
 
 **Provato e non provato.** `TestChiavetta…` in una cartella finta; `TestChiavettaConSystemdVero` in CI con systemd, udev e un disco USB finto: backup veri nei tre
-formati, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, un blackout durante la scrittura, l'avvio con il
+formati, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, il disco che sparisce mentre il montaggio è in coda all'avvio (i 60 secondi valgono per il comando di montaggio), un blackout durante la scrittura, l'avvio con il
 disco cifrato, archivi di grandezza vera, un Ubuntu con la scrivania, che potrebbe montare la chiavetta da solo in un altro posto.
 
 ## Dati in movimento e ripristino da un backup (slice 274, D-271)
