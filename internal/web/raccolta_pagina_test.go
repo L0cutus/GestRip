@@ -47,7 +47,7 @@ type provaRaccolta struct {
 // se c'è, sta davanti alle buste della faccia (i guasti).
 func facciaConRaccolta(t *testing.T, reg *bytes.Buffer, avvolgi func(Buste) Buste) provaRaccolta {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

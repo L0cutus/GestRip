@@ -38,7 +38,7 @@ type provaAnteprima struct {
 func facceAnteprima(t *testing.T, pubblico string) *provaAnteprima {
 	t.Helper()
 	dir := t.TempDir()
-	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(dir, "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

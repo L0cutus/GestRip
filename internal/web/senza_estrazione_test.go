@@ -35,7 +35,7 @@ func senzaBanner(t *testing.T, nome string, r risposta, codice int, pagina strin
 // Il banner dell'estrazione senza il suo programma (slice 260, D-255): solo il titolare, una riga, sulle pagine interne;
 // mai al dipendente né a chi non è entrato, e sparisce quando l'estrazione torna o se non c'è niente da dire.
 func TestBannerSenzaEstrazione(t *testing.T) {
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

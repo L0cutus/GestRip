@@ -107,7 +107,7 @@ func facciaConEmergenza(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) pr
 func facciaConEmergenzaE(t *testing.T, extra func(*facciaWeb, *http.ServeMux), conBackup bool) provaEmergenza {
 	t.Helper()
 	dir := t.TempDir()
-	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(dir, "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

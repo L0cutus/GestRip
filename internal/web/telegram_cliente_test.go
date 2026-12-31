@@ -48,7 +48,7 @@ type provaTelegramWeb struct {
 func telegramWebProva(t *testing.T) *provaTelegramWeb {
 	t.Helper()
 	dir := t.TempDir()
-	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(dir, "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +426,7 @@ func (codaRottaWeb) CanaleAttivo(context.Context, string) (bool, error) {
 // Telegram spento e il registro lo dice, senza dati (review della 072).
 func TestPopupConStatoTelegramNonLetto(t *testing.T) {
 	reg := &bytes.Buffer{}
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

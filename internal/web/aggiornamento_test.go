@@ -16,7 +16,7 @@ import (
 // facciaConAggiornamento è la faccia interna di facciaBackup con il controllo degli aggiornamenti finto.
 func facciaConAggiornamento(t *testing.T, a AggiornamentoPronto) http.Handler {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ const idBannerMessi = `id="set-aside-expiring"`
 // Il banner dei dati messi da parte in scadenza (slice 216a, D-226): solo il titolare, con l'ora della faccia (la
 // pulizia decide dal 76° giorno), con cartella, versione e data; nessun pulsante «tieni ancora».
 func TestBannerMessiDaParte(t *testing.T) {
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func (m messiFissi) InScadenza(time.Time) []MessaDaParte { return m }
 
 // Slice 216a: la data del banner è il giorno di Roma (non quello UTC) e senza versione la frase non la nomina.
 func TestBannerMessiDaParteGiornoDiRomaSenzaVersione(t *testing.T) {
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

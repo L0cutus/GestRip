@@ -187,7 +187,7 @@ func TestBannerPortanoAllaPaginaAggiornamenti(t *testing.T) {
 // dipendenzePerAggiornamenti sono le dipendenze della faccia interna con un database vero e l'orologio finto.
 func dipendenzePerAggiornamenti(t *testing.T) Dipendenze {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

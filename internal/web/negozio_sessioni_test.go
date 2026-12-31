@@ -46,7 +46,7 @@ func (u utentiAvvolti) TerminaSessioni(ctx context.Context, chi accounts.Utente,
 // facciaSessioni è facciaConBuste (account e buste veri sullo stesso database) con gli account avvolti da avvolgi.
 func facciaSessioni(t *testing.T, avvolgi func(Utenti, *db.DB) Utenti) (http.Handler, *db.DB) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

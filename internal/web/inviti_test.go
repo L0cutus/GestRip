@@ -40,7 +40,7 @@ var reLinkInvito = regexp.MustCompile(`https://negozio\.esempio\.ts\.net:8443/in
 // non configurato) e l'orologio finto.
 func facciaConInviti(t *testing.T, conti []contoProva, indirizzo string) (http.Handler, *db.DB, *clock.Finto) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

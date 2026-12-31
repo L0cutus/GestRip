@@ -45,7 +45,7 @@ func facciaConPromemoria(t *testing.T) (*provaPromemoria, *browser) {
 
 func facciaPromemoria(t *testing.T) (*provaPromemoria, http.Handler) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

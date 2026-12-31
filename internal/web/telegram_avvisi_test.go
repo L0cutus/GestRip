@@ -36,7 +36,7 @@ func facciaAvvisiTelegram(t *testing.T) (http.Handler, *db.DB, *clock.Finto, *bo
 // facciaAvvisiTelegramCon è facciaAvvisiTelegram con la coda avvolta da avvolgi.
 func facciaAvvisiTelegramCon(t *testing.T, avvolgi func(buste.Posta) buste.Posta) (http.Handler, *db.DB, *clock.Finto, *bottinoFinto) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

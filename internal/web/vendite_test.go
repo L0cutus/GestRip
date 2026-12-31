@@ -185,7 +185,7 @@ type provaVendite struct {
 // rotte.
 func facciaConVendite(t *testing.T, extra func(*facciaWeb, *http.ServeMux)) provaVendite {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

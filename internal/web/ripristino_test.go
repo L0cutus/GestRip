@@ -32,7 +32,7 @@ const rottaRipristinoProva = "/settings/backup/ripristino"
 func facciaIsolata(t *testing.T, copiaIsolata bool) (http.Handler, *db.DB, int64) {
 	t.Helper()
 	percorso := filepath.Join(t.TempDir(), "gestrip.db")
-	d, err := db.Apri(percorso)
+	d, err := db.Apri(conModello(t, percorso))
 	if err != nil {
 		t.Fatal(err)
 	}

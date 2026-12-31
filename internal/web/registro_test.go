@@ -329,7 +329,7 @@ func conConsultazione(t *testing.T, conti []contoProva, c func(*db.DB, clock.Oro
 // conConsultazioneE è conConsultazione con le righe del server in l.
 func conConsultazioneE(t *testing.T, conti []contoProva, l *slog.Logger, c func(*db.DB, clock.Orologio) Consultazione) http.Handler {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

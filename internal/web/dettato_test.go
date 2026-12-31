@@ -60,7 +60,7 @@ var avvolgiAssistente func(Assistente) Assistente
 func nuovoDettatoCon(t *testing.T, configura bool, avvolgi func(Buste) Buste) *dettatoProva {
 	t.Helper()
 	p := &dettatoProva{reg: &bytes.Buffer{}, m: modellofinto.Nuovo()}
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -582,7 +582,7 @@ func TestDettatoPrivacy(t *testing.T) {
 
 // Il negozio passato all'estrazione è quello del database: tutti i clienti e le sole oreficerie esterne (id > 1).
 func TestNegozioDelDettato(t *testing.T) {
-	d, err := db.Apri(t.TempDir() + "/gestrip.db")
+	d, err := db.Apri(conModello(t, t.TempDir()+"/gestrip.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

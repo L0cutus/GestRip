@@ -285,7 +285,7 @@ func (b *busteLetturaGuasta) SollecitiPendenti(ctx context.Context, giorni strin
 // Il segno della pagina dopo un sollecito si toglie all'inizio della pagina: se la lettura dei solleciti non
 // riesce (pagina d'errore), la visita dopo scrive comunque handover.reminders_viewed.
 func TestSegnoDopoSollecitoConLetturaGuasta(t *testing.T) {
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

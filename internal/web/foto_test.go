@@ -57,7 +57,7 @@ type provaFotoWeb struct {
 func facciaConFoto(t *testing.T) *provaFotoWeb {
 	t.Helper()
 	dir := t.TempDir()
-	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(dir, "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

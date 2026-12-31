@@ -26,7 +26,7 @@ import (
 // l'indirizzo pubblico.
 func facciaConEmail(t *testing.T) (http.Handler, *db.DB, *clock.Finto, *postinoFinto, *uscita.Coda) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestTestoEmailProntaNonAccodata(t *testing.T) {
 // facciaConProviderPubblico è facciaConProvider con indirizzo_pubblico (o senza: "").
 func facciaConProviderPubblico(t *testing.T, pubblico string) (http.Handler, *db.DB) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

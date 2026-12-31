@@ -202,7 +202,7 @@ func TestBannerBackupForma(t *testing.T) {
 // della stessa busta sì.
 func TestBannerBackupNonSullaFirma(t *testing.T) {
 	dir := t.TempDir()
-	d, err := db.Apri(filepath.Join(dir, "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(dir, "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func (b backupConRovinato) DatabaseRovinato() bool { return b.si }
 // Lo storico dei backup non si legge davvero (la sua pagina nel file è rovinata): la pagina dice lo stesso il motivo, se si sa.
 func TestPaginaBackupStoricoIlleggibile(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "gestrip.db")
-	d, err := db.Apri(p)
+	d, err := db.Apri(conModello(t, p))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,7 +29,7 @@ import (
 
 func facciaConStampante(t *testing.T, p printing.Printer) (http.Handler, *db.DB, *clock.Finto) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -63,7 +63,7 @@ func (p *providerWeb) quante() int {
 // facciaConProvider è la faccia interna con le buste vere e la coda in uscita sul provider finto.
 func facciaConProvider(t *testing.T, reg *bytes.Buffer) (http.Handler, *db.DB, *clock.Finto, *providerWeb) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

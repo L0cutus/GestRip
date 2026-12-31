@@ -884,7 +884,7 @@ func TestDemoWhatsAppSenzaNumero(t *testing.T) {
 func TestDemoFrenoDegliAccessi(t *testing.T) {
 	faccia := func(demo bool) http.Handler {
 		o := clock.NuovoFinto(time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC))
-		d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+		d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 		if err != nil {
 			t.Fatal(err)
 		}

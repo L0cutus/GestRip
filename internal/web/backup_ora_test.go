@@ -26,7 +26,7 @@ const rottaOra = "/settings/backup/ora"
 
 func facciaOraVera(t *testing.T) (*browser, http.Handler, *db.DB, *backup.Notturno) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

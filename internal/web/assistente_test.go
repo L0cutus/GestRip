@@ -41,7 +41,7 @@ func facciaConAssistente(t *testing.T, reg *bytes.Buffer) (http.Handler, *db.DB)
 // facciaConAssistenteE è facciaConAssistente con le impostazioni passate a prima (se c'è) prima di aprire la faccia.
 func facciaConAssistenteE(t *testing.T, reg *bytes.Buffer, prima func(*assist.Impostazioni)) (http.Handler, *db.DB) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

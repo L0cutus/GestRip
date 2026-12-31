@@ -48,7 +48,7 @@ func (b *botWeb) quante() int {
 // Telegram vero puntato al Bot API finto.
 func facciaConTelegram(t *testing.T, reg *bytes.Buffer) (http.Handler, *db.DB, *botWeb) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

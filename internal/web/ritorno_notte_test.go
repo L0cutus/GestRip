@@ -65,7 +65,7 @@ func facciaRitorno(t *testing.T, ap tornaindietro.Anteprima, r *ritornoFinto) ht
 // facciaRitornoConOrologio è facciaRitorno che dà anche l'orologio finto.
 func facciaRitornoConOrologio(t *testing.T, ap tornaindietro.Anteprima, r *ritornoFinto) (http.Handler, *clock.Finto) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

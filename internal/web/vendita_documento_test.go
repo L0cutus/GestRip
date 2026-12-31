@@ -62,7 +62,7 @@ func moduloPDFAtteso(id int64, csrf, token string, revisioni ...[2]int64) string
 // facciaDocumento è facciaEmissione con l'archivio delle foto (per le foto sigillate del documento).
 func facciaDocumento(t *testing.T, pubblico string) (provaDocumento, *media.Archivio) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

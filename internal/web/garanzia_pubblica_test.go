@@ -42,7 +42,7 @@ var chiGaranzia = audit.Contesto{Attore: "titolare@example.test"}
 // campi e il registro dell'applicazione in memoria (anche quello delle richieste).
 func facceGaranzia(t *testing.T) provaGaranzia {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}

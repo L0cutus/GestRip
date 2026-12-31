@@ -57,7 +57,7 @@ func facciaTornaIndietro(t *testing.T, ti TornaIndietro) http.Handler {
 // facciaTornaIndietroConDB è facciaTornaIndietro che dà anche il database (per contare le righe del registro).
 func facciaTornaIndietroConDB(t *testing.T, ti TornaIndietro) (http.Handler, *db.DB) {
 	t.Helper()
-	d, err := db.Apri(filepath.Join(t.TempDir(), "gestrip.db"))
+	d, err := db.Apri(conModello(t, filepath.Join(t.TempDir(), "gestrip.db")))
 	if err != nil {
 		t.Fatal(err)
 	}
