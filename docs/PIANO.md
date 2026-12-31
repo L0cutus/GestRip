@@ -590,8 +590,10 @@ segue le dipendenze.
       scrive a ogni accensione (D-278).
     - **Perché non Docker:** su Windows usa comunque una macchina Linux sotto, quindi non toglie un pezzo; chiede Docker Desktop; da solo non
       cifra il disco con una password; aggiornamenti e ritorno indietro, fatti per systemd, sarebbero in buona parte da rifare.
-    - **Ordine invariato:** prima il passaggio al Go nel primo negozio, poi una prova piccola, da approvare a parte. Fino ad allora la T5.4
-      resta in pausa: niente codice e niente macchine virtuali. Le parti 6.3 e 6.4 (mini PC, costi) si rivedono dopo quella prova.
+    - **Ordine (D-302, 31/12/2026):** solo per il primo negozio la prova della macchina virtuale viene **prima** del passaggio, con la password del
+      disco scritta a ogni accensione e una chiavetta dei backup da 128 GB o più sempre inserita. Per gli altri negozi niente cambia: prima il
+      passaggio nel primo negozio, poi una prova piccola da approvare a parte, e fino ad allora la T5.4 resta in pausa. Fa eccezione il
+      montaggio fisso della chiavetta, fatto con la slice 230 (`deploy/chiavetta.sh`, D-303). Le parti 6.3 e 6.4 (mini PC, costi) si rivedono dopo quella prova.
   - la guida d'installazione è a prova di principiante, con le schermate di ogni passaggio generate
     in automatico dall'installer (come il video demo), così non invecchiano; va provata da qualcuno
     che non ha mai installato niente;

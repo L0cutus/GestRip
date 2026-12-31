@@ -117,6 +117,17 @@ jobs:
           set -o pipefail
           go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestProceduraConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/procedura.txt"
           grep -q '^--- PASS: TestProceduraConSystemdVero ' "$RUNNER_TEMP/procedura.txt"
+      - name: chiavetta dei backup con systemd vero
+        # Slice 230 (D-303): posa.sh, chiavetta.sh e backup veri su un disco USB finto (scsi_debug) in exFAT, NTFS ed ext4: presente e
+        # assente all'avvio, tolto e rimesso, tolto con un file aperto. Come i passi sopra: si pretende la riga del PASS, un salto è rosso.
+        # Dopo la procedura e prima della demo: ognuna pulisce tutto quello che posa.
+        if: ${{ !cancelled() }}
+        env:
+          GESTRIP_PROVA_CHIAVETTA: "1"
+        run: |
+          set -o pipefail
+          go test -tags nodynamic -v -count=1 -timeout 10m -run '^TestChiavettaConSystemdVero$' ./cmd/gestrip | tee "$RUNNER_TEMP/chiavetta.txt"
+          grep -q '^--- PASS: TestChiavettaConSystemdVero ' "$RUNNER_TEMP/chiavetta.txt"
       - name: demo pubblica con systemd vero
         # Slice 270 (D-267): posa-demo.sh, le unità di deploy/demo/ e l'area in memoria, con l'uscita verso la rete negata. Come i
         # passi sopra: si pretende la riga del PASS, un salto è rosso. Dopo la ripresa: quella pulisce tutto quello che posa.

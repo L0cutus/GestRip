@@ -6,6 +6,9 @@ con i valori della tabella in fondo.
 
 > ## Da leggere prima di tutto
 >
+> **I comandi di questa guida non sono mai stati provati dal vivo, uno dopo l'altro, in un passaggio vero.** Sono stati confrontati con il programma.
+> Prima della data si fa una prova intera su una macchina che non è quella del negozio. Se un passo non risponde come scritto, ci si ferma.
+>
 > **Da GestRip al programma di prima non si esporta niente.** Non esiste un comando che riporti indietro i dati.
 >
 > - **Prima di aprire al pubblico** si può tornare indietro senza perdere niente: i dati veri sono ancora tutti nel
@@ -63,24 +66,22 @@ aggiornamenti; il resto si aggiunge a mano. Le righe sono spiegate in «Se manca
 deploy/README.md. L'indirizzo interno si scrive con la porta, se il proxy del passo 1.7 ne usa una: `https://NOME:8443`.
 Metti da parte una copia **fuori dal PC**: questo file non è nei backup.
 
-- *Come si controlla:* ci sono `indirizzo_interno`, `indirizzo_pubblico` e `backup_chiavetta = /media/gestrip-backup`.
+- *Come si controlla:* ci sono `indirizzo_interno` e `indirizzo_pubblico`. La riga `backup_chiavetta` la aggiunge il passo 1.3.
 - *Se non torna:* senza il file GestRip si ferma. Se il negozio usa l'AI interna e le sue righe mancano, il testo dei
   dettati può andare all'AI esterna: completale prima di andare avanti.
 
-**1.3 Prepara la chiavetta dei backup** (capitolo 11, «La chiavetta»). Va montata, cioè resa visibile al sistema, proprio
-in `/media/gestrip-backup`: è la cartella che GestRip si aspetta.
+**1.3 Prepara la chiavetta dei backup** (capitolo 11, «La chiavetta», e «chiavetta.sh» in [deploy/README.md](../deploy/README.md)). La chiavetta
+è già formattata: lo script non lo fa. Il primo comando mostra l'elenco; nel secondo, al posto di UUID va il codice della chiavetta giusta.
 
 ```
+sudo deploy/chiavetta.sh
+sudo deploy/chiavetta.sh UUID
 findmnt /media/gestrip-backup
-sudo -u gestrip test -w /media/gestrip-backup && echo SCRIVIBILE
-systemctl show -p ReadWritePaths gestrip.service
 ```
 
-- *Come si controlla:* il primo comando mostra la chiavetta, il secondo dice «SCRIVIBILE», e nella risposta del terzo c'è
-  `/media/gestrip-backup`.
-- *Se il terzo non torna:* **con la versione di oggi è così.** Il backup di ogni notte ed «Esegui adesso» li fa il
-  servizio, che può non riuscire a scrivere sulla chiavetta. La correzione deve arrivare con GestRip, prima del
-  passaggio: non cambiare il servizio a mano. **Finché questo controllo non passa, la data non si fissa.**
+- *Come si controlla:* il secondo comando dice «GestRip ci può scrivere», il terzo mostra la chiavetta. Se lo script ha aggiunto la riga
+  `backup_chiavetta`, rifai la copia del file di configurazione del passo 1.2.
+- *Se non torna:* con «RIFIUTO» non è cambiato niente e il messaggio dice il motivo. **Finché questo passo non riesce, la data non si fissa.**
 
 **1.4 Controlla il disco cifrato.** Durante il passaggio i dati in chiaro stanno in tre cartelle vicine: `gestrip`,
 `gestrip-prova` e `gestrip-arrivo`, tutte in `/var/lib`. Deve quindi essere cifrato il disco intero, o il volume (la parte

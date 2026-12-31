@@ -149,7 +149,7 @@ Perché ogni riga del servizio:
   `/var/lib/gestrip-scambio` si leggono soltanto. **La chiavetta deve stare in `ReadWritePaths`:** con
   `ProtectSystem=strict` ogni montaggio presente all'avvio viene rimontato in sola lettura, e il backup lo rifiuterebbe
   («montata in sola lettura», letto da `/proc/self/mountinfo`). Il percorso è quello di `backup_chiavetta` in
-  `/etc/gestrip/apparecchio.conf` (qui l'esempio del file, `/media/gestrip-backup`): **la T5.4 li tiene uguali**;
+  `/etc/gestrip/apparecchio.conf` (qui l'esempio del file, `/media/gestrip-backup`): **li tiene uguali `chiavetta.sh`**;
   `gestrip notte` confronta `backup_chiavetta` con questa cartella (`chiavettaDellUnità`) e, se sono diverse,
   rimanda con «… può scrivere solo in /media/gestrip-backup: chiama il tecnico». Il
   `-` iniziale: una chiavetta mai montata (il punto di montaggio non c'è) non fa fallire l'avvio; il rifiuto lo dà
@@ -158,8 +158,8 @@ Perché ogni riga del servizio:
 - `PrivateDevices=yes`: un `/dev` minimo. Non impedisce di usare la chiavetta già montata: il backup la apre per
   percorso, e i controlli (`backup.ControllaChiavetta`) guardano dispositivo e inode con `stat` e la sorgente
   `/dev/…` come testo in `/proc/self/mountinfo`, senza aprire il dispositivo. Il montaggio lo fa il sistema fuori
-  dall'unità (T5.4); una chiavetta montata dopo l'avvio arriva nell'unità perché i montaggi dell'host si propagano
-  (il risultato vero si vede nella 217).
+  dall'unità (`chiavetta.sh`); una chiavetta montata dopo l'avvio arriva nell'unità perché i montaggi dell'host si propagano
+  (provato nella 230).
 - `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectControlGroups=yes`, `RestrictSUIDSGID=yes`,
   `LockPersonality=yes`, `SystemCallArchitectures=native`: come l'aiutante, niente di tutto questo serve a
   `gestrip notte`.
@@ -173,8 +173,7 @@ Perché ogni riga del servizio:
 **Per la T5.4:**
 
 1. copiare `gestrip-notte.timer` e `gestrip-notte.service` in `/etc/systemd/system/` (fatto da `posa.sh` dalla 225a;
-   `User=gestrip` è già il nome vero); `ReadWritePaths=` con il punto di montaggio vero di `backup_chiavetta` resta
-   alla 230;
+   `User=gestrip` è già il nome vero); il punto di montaggio di `backup_chiavetta` lo prepara `chiavetta.sh`;
 2. `systemctl daemon-reload` e `systemctl enable --now gestrip-notte.timer` (si abilita il **timer**, non il servizio:
    il servizio non ha `[Install]`; fatto da `posa.sh`);
 3. controllo: `systemctl list-timers gestrip-notte.timer` mostra la prossima partenza alle 23:00;
@@ -236,13 +235,14 @@ Regole in `docs/SVILUPPO.md`, «Posa su Ubuntu già installato (slice 225a, D-23
   del negozio), come `gestrip-notte.service`.
 - `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectHome=yes`: `serve` non lancia programmi setuid, non usa le home e
   le sue cartelle temporanee stanno nella cartella dei dati.
-- `ProtectSystem=strict` con `ReadWritePaths=/var/lib/gestrip`: tutto in sola lettura tranne la cartella dei dati
-  (database e `-wal`, media, cache, secrets, giornale e lucchetti, `prenotazione.json`, download, la richiesta dello
-  scambio in `scambio/`). `/opt/gestrip` (dell'aiutante), `/etc/gestrip`, `/var/lib/gestrip-scambio` e la cartella dei
-  modelli si leggono soltanto (i modelli li scarica `gestrip modelli` dalla console, fuori da questa unità). **Manca
-  ancora la chiavetta dei backup** (`-/media/gestrip-backup`): la aggiunge la 230 con il montaggio fisso. Fino ad
-  allora il backup notturno dentro `serve` e «Esegui adesso» possono trovarla in sola lettura e rifiutarla.
-- **Niente `PrivateDevices=`** (230): la chiavetta e i dispositivi si decidono con il montaggio fisso della 230.
+- `ProtectSystem=strict` con `ReadWritePaths=/var/lib/gestrip -/media/gestrip-backup`: tutto in sola lettura tranne la cartella dei
+  dati (database e `-wal`, media, cache, secrets, giornale e lucchetti, `prenotazione.json`, download, la richiesta dello
+  scambio in `scambio/`) e la chiavetta dei backup. `/opt/gestrip` (dell'aiutante), `/etc/gestrip`, `/var/lib/gestrip-scambio` e la
+  cartella dei modelli si leggono soltanto (i modelli li scarica `gestrip modelli` dalla console, fuori da questa unità). La
+  chiavetta (slice 230): senza quel percorso, una già inserita all'avvio sarebbe in sola lettura e il backup la rifiuterebbe. Il `-`:
+  senza la cartella GestRip parte lo stesso. Il resto in «chiavetta.sh».
+- **Niente `PrivateDevices=`** (slice 230): con e senza, la chiavetta si vede uguale. Qui dentro gira anche l'AI del negozio, e un
+  `/dev` minimo le nasconderebbe una scheda grafica (dedotto, non provato).
 - `ProtectKernelTunables=yes`, `ProtectKernelModules=yes`, `ProtectKernelLogs=yes`, `ProtectControlGroups=yes`,
   `RestrictSUIDSGID=yes`, `LockPersonality=yes`, `SystemCallArchitectures=native`: `serve` legge da `/proc/sys` solo
   l'intervallo delle porte effimere e da `/sys` solo i dispositivi a blocchi per il controllo del volume cifrato, e non
@@ -287,7 +287,7 @@ unità diverse si riscrivono e systemd si ricarica.
    posa dopo toglie). È più semplice di un messaggio che riconosca «cartella di root perché la posa si è fermata»: quel
    caso non può nascere. `secrets/` non si crea (la crea GestRip) e, se c'è, si controlla soltanto;
 3. `/etc/gestrip/apparecchio.conf` (root 0644) solo se manca, con la sola riga `aggiornamenti_canale = stabile` e dei
-   commenti: niente indirizzi (228, 229), niente chiavetta (230), niente AI del negozio (231), nessun segreto. Uno che
+   commenti: niente indirizzi (228, 229), niente chiavetta (la aggiunge `chiavetta.sh`), niente AI del negozio (231), nessun segreto. Uno che
    c'è si controlla soltanto, anche che l'utente `gestrip` lo possa leggere (`runuser -u gestrip -- test -r`). Se manca ma
    `current` c'è già, la posa si rifiuta (slice 292, D-298): uno nuovo, quasi vuoto, nasconderebbe che il file è sparito;
 4. toglie i resti di una posa interrotta: `releases/.posa.tmp-*`, `.current.tmp-posa` e i file `*.posa-tmp` che la
@@ -333,7 +333,7 @@ unità diverse si riscrivono e systemd si ricarica.
 **Cosa non fa:** non aggiorna; non tocca mai un `apparecchio.conf` che c'è né `secrets/`; **senza `--avvia` non crea
 il database** (lo crea `serve` al primo avvio, se prima non arrivano import o ripristino); non lancia `primo-titolare`
 (lo fa il tecnico, `sudo -u gestrip …`); non installa llama.cpp né i modelli (231), la cartella dei modelli, Tailscale
-(229), mDNS (228), la chiavetta (230); non cifra il disco (226).
+(229), mDNS (228); la chiavetta la prepara `chiavetta.sh`; non cifra il disco (226).
 
 **Cosa rifiuta** (codice d'uscita 1, `posa: RIFIUTO: …` con cosa e dove, niente corretto; uso sbagliato: 2):
 
@@ -367,6 +367,56 @@ che nessun file di `deploy/` nomini l'opzione che salta il controllo del volume 
 Che systemd risponda davvero «yes» a un'unità riscritta e non ricaricata lo prova `TestNeedDaemonReloadConSystemdVero`,
 solo in CI, con un'unità sua.
 `posa.sh` passa anche da `shellcheck`, in `scripts/check` e in CI (`scripts/controlla-script`).
+
+## chiavetta.sh (slice 230, D-303)
+
+Prepara il montaggio fisso della chiavetta dei backup in `/media/gestrip-backup`. Si lancia dopo `posa.sh`, con la chiavetta inserita e **già
+formattata**: lo script non formatta e non cancella niente.
+
+```
+sudo deploy/chiavetta.sh          # elenca i file system che vede, e non cambia niente
+sudo deploy/chiavetta.sh UUID     # prepara quella chiavetta
+```
+
+**Cosa fa il tecnico:** riconosce la chiavetta nell'elenco dalla grandezza e dal modello, rilancia con il suo UUID, mette da parte una copia di
+`apparecchio.conf` se la riga è stata aggiunta, riavvia GestRip a negozio chiuso e preme «Esegui adesso» nella pagina Backup. Per una chiavetta nuova:
+`sudo systemctl stop 'media-gestrip\x2dbackup.mount'`, si toglie la vecchia, si inserisce la nuova e si rilancia con il suo UUID.
+
+**Perché l'UUID e non il nome.** Una chiavetta qualunque con la stessa etichetta non deve diventare quella dei backup. Limite: una copia
+identica, bit per bit, ha lo stesso UUID; con tutte e due inserite lo script si rifiuta.
+
+**Formati**
+
+| Formato | Driver | Di chi sono i file |
+|---|---|---|
+| exFAT (consigliato: si legge anche da Windows) | `exfat` | tutto dell'utente `gestrip`, dalle opzioni del montaggio |
+| ext4 | `ext4` | solo la cartella principale passa a `gestrip`; i file che ci sono restano come sono |
+| NTFS | `ntfs3`, quello del kernel (mai `ntfs-3g`) | come exFAT. Se Windows non l'ha chiusa bene il montaggio può essere rifiutato: va aperta e rimossa in sicurezza da Windows |
+
+Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un altro numero: per leggerli serve root.
+
+**L'unità di montaggio**, `media-gestrip\x2dbackup.mount`, riga per riga:
+
+- `WantedBy=` del **dispositivo**, non dell'avvio: si monta all'accensione e ogni volta che si inserisce la chiavetta. Se manca non aspetta nessuno.
+- `Before=gestrip.service gestrip-notte.service`: allo spegnimento l'ordine si inverte, quindi prima finiscono GestRip e la notte e poi si smonta.
+  Provato il 31/12/2026 spegnendo un systemd isolato durante le scritture: con questa riga nessuna persa, senza 27 su 67 hanno trovato la chiavetta già staccata.
+- `TimeoutSec=30s`: con quell'ordine, un montaggio che non finisce tiene fermo anche GestRip. **Al massimo 60 secondi** (30 per fermarlo, 30 per ucciderlo;
+  misurato), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
+- `nofail`: il resto del sistema non aspetta la chiavetta. Senza, `local-fs.target` aspetta gli stessi 60 secondi.
+- `LazyUnmount=yes`: una chiavetta sfilata mentre un file è aperto si stacca lo stesso; senza, `umount` risponde «busy» e quella rimessa non si vedrebbe.
+- `nosuid,nodev,noexec`: sulla chiavetta ci sono solo archivi.
+
+**Senza chiavetta** la cartella resta vuota, di `root:root` 0755. Conta: `ReadWritePaths` la rende scrivibile dentro il servizio, e solo il proprietario
+impedisce a GestRip di scrivere sul disco interno. In più il backup controlla ogni volta che lì sia montato un disco diverso da quello dei dati.
+
+**Cosa rifiuta** (uscita 1, «RIFIUTO», niente cambiato): posa mancante o con unità vecchie; UUID assente o doppio; altri formati; disco del sistema o dei
+dati, o che non si riconosce; sola lettura; kernel senza il driver del formato; chiavetta già montata altrove; un'altra già lì; `/media/gestrip-backup` non
+vuota o di un altro proprietario; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia. **Se fallisce dopo**
+(«NON RIUSCITO») dice che cosa ha lasciato e i comandi per toglierlo; `apparecchio.conf` cambia solo alla fine, con una rinomina che tiene proprietario e permessi.
+
+**Provato e non provato.** `TestChiavetta…` in una cartella finta; `TestChiavettaConSystemdVero` in CI con systemd, udev e un disco USB finto: backup veri nei tre
+formati, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, un blackout durante la scrittura, l'avvio con il
+disco cifrato, archivi di grandezza vera, un Ubuntu con la scrivania, che potrebbe montare la chiavetta da solo in un altro posto.
 
 ## Dati in movimento e ripristino da un backup (slice 274, D-271)
 
@@ -690,7 +740,7 @@ suo posto riga per riga: si prepara accanto, si controlla, e si mette al suo pos
    |---|---|---|
    | `indirizzo_interno = https://…` | indirizzo di chi lavora in negozio, per inviti e reset | `tailscale serve status`: quello che porta a `127.0.0.1:27101`, con la porta |
    | `indirizzo_pubblico = https://…` | indirizzo dei link dei clienti | `tailscale funnel status`: quello che porta a `127.0.0.1:27102`; è lo stesso dei link già mandati |
-   | `backup_chiavetta = /media/gestrip-backup` | dove è montata la chiavetta dei backup | `findmnt`; deve essere la cartella scritta in `gestrip-notte.service` |
+   | `backup_chiavetta = /media/gestrip-backup` | dove è montata la chiavetta dei backup | è sempre questa; se manca la aggiunge `chiavetta.sh` |
    | `aggiornamenti_canale = stabile` | `stabile` o `beta` | `stabile`, se il negozio non provava le versioni beta |
    | `aggiornamenti_indirizzo = https://…` | server degli aggiornamenti | dalle note dell'installazione; senza, il controllo resta spento |
    | `sidecar_estrazione_modello = NOME` | modello dell'AI del negozio per i dettati | dalle note dell'installazione; il comando qui sotto dice quali modelli ci sono sul disco, non quale era in uso |
@@ -730,8 +780,8 @@ suo posto riga per riga: si prepara accanto, si controlla, e si mette al suo pos
    curl -sS http://127.0.0.1:27101/healthz     # «ok»; se no il motivo è in journalctl -u gestrip
    ```
 
-4. **Si guarda nel programma**: un backup con «Esegui adesso» (se dice che la chiavetta è in sola lettura manca il permesso nell'unità, slice
-   230: non è il file), Impostazioni → «Assistente» e un link di un cliente. Poi si mette da parte una copia del file.
+4. **Si guarda nel programma**: un backup con «Esegui adesso» (se dice che la chiavetta è in sola lettura le unità sono di una
+   versione vecchia: si rilancia `posa.sh`), Impostazioni → «Assistente» e un link di un cliente. Poi si mette da parte una copia del file.
 
 Rilanciare `posa.sh` non serve: senza il file si rifiuta. **Prove:** `TestConfigurazioneMancante…` (`cmd/gestrip`) e `TestPosaSenzaConfigurazione`. I
 comandi di questa sezione non sono provati da una macchina.

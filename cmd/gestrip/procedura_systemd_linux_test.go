@@ -262,6 +262,7 @@ const (
 	cartellaPrima      = scambio.CartellaDati + "-prima"
 	cartellaRipristino = scambio.CartellaDati + "-ripristino"
 	cartellaAMetà      = cartellaRipristino + "-a-meta"
+	cartellaArchivi    = scambio.CartellaDati + "-prova-archivi"
 	databaseMacchina   = scambio.CartellaDati + "/" + scambio.NomeDatabase
 	clientePrima       = "Cliente Prima Del Backup"
 	clienteDopo        = "Cliente Dopo Il Backup"
@@ -766,10 +767,10 @@ for r in sqlite3.connect("file:`+databaseMacchina+`?mode=ro", uri=True).execute(
 	contieneTutto(t, "posa rifatta", p.riesce(t, "", p.posa)[0].uscita, "niente da fare, era già tutto a posto", "GestRip lavora")
 }
 
-func TestProceduraConSystemdVero(t *testing.T) {
-	if os.Getenv(accensioneProvaProcedura) != "1" {
-		t.Skipf("prova vera con sudo e systemd, solo in CI; si accende con %s=1", accensioneProvaProcedura)
-	}
+// macchinaPosata controlla che la macchina sia usa e getta e senza GestRip, ci mette GestRip con posa.sh (gestrip.service non avviato) e
+// alla fine toglie tutto: le unità della posa e altreUnità, le sue cartelle e altriLuoghi. La usa anche la prova della chiavetta (230).
+func (p *provaProcedura) macchinaPosata(t *testing.T, altreUnità, altriLuoghi []string) {
+	t.Helper()
 	// Da qui in poi niente salti: quello che manca è un errore.
 	if os.Getenv("GITHUB_ACTIONS") != "true" {
 		t.Fatal("la prova crea e cancella in /opt, /etc e /var/lib: gira solo sulla macchina usa e getta di GitHub")
@@ -783,10 +784,6 @@ func TestProceduraConSystemdVero(t *testing.T) {
 		_, err := exec.LookPath(c)
 		must(t, err)
 	}
-	p := &provaProcedura{punti: leggiProcedura(t, sezioneRipristino), stato: leggiProcedura(t, sezioneStato), segno: rand.Text()}
-	if len(p.punti) != 10 || len(p.stato) != 6 {
-		t.Fatalf("README: %d e %d punti", len(p.punti)-1, len(p.stato)-1)
-	}
 	binario := filepath.Join(t.TempDir(), "gestrip")
 	build := exec.Command("go", "build", "-tags", "nodynamic", "-o", binario,
 		"-ldflags=-X github.com/L0cutus/gestrip/internal/versione.Versione=1.4.0", ".")
@@ -797,13 +794,11 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	const (
 		cartellaUnità    = "/etc/systemd/system/"
 		aggiunta         = cartellaUnità + "gestrip.service.d"
-		cartellaArchivi  = scambio.CartellaDati + "-prova-archivi"
 		cartellaLogind   = "/etc/systemd/logind.conf.d"
 		cartellaMacchina = "/etc/gestrip"
 	)
-	unità := []string{"gestrip-scambio.path", "gestrip-notte.timer", "gestrip.service", "gestrip-scambio.service", "gestrip-notte.service"}
-	luoghi := []string{scambio.Radice, scambio.CartellaDati, scambio.CartellaStato, cartellaMacchina, cartellaPrima, cartellaRipristino, cartellaAMetà,
-		cartellaArchivi, aggiunta, cartellaLogind + "/gestrip.conf"}
+	unità := append([]string{"gestrip-scambio.path", "gestrip-notte.timer", "gestrip.service", "gestrip-scambio.service", "gestrip-notte.service"}, altreUnità...)
+	luoghi := append([]string{scambio.Radice, scambio.CartellaDati, scambio.CartellaStato, cartellaMacchina, aggiunta, cartellaLogind + "/gestrip.conf"}, altriLuoghi...)
 	for _, u := range unità {
 		luoghi = append(luoghi, cartellaUnità+u)
 		if s := mostra(t, u, "LoadState"); s != "not-found" {
@@ -910,6 +905,17 @@ func TestProceduraConSystemdVero(t *testing.T) {
 	must(t, err)
 	p.posa = "bash '" + posa + "' '" + binario + "'"
 	contieneTutto(t, "posa", p.riesce(t, "", p.posa)[0].uscita, "gestrip.service abilitato, non avviato")
+}
+
+func TestProceduraConSystemdVero(t *testing.T) {
+	if os.Getenv(accensioneProvaProcedura) != "1" {
+		t.Skipf("prova vera con sudo e systemd, solo in CI; si accende con %s=1", accensioneProvaProcedura)
+	}
+	p := &provaProcedura{punti: leggiProcedura(t, sezioneRipristino), stato: leggiProcedura(t, sezioneStato), segno: rand.Text()}
+	if len(p.punti) != 10 || len(p.stato) != 6 {
+		t.Fatalf("README: %d e %d punti", len(p.punti)-1, len(p.stato)-1)
+	}
+	p.macchinaPosata(t, nil, []string{cartellaPrima, cartellaRipristino, cartellaAMetà, cartellaArchivi})
 
 	// Un negozio con un cliente, il suo backup vero, e un cliente arrivato dopo.
 	const programma = scambio.Radice + "/current/bin/gestrip"

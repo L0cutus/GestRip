@@ -143,7 +143,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    senza un messaggio chiaro. **123:** prova sul file system vero della chiavetta e messaggio chiaro. **In parte
    chiuso nella 123:** con EINVAL/ENOSYS ripiego su `link` + `unlink` (non sovrascrive mai) e, se nemmeno link va, un
    messaggio chiaro (`ErrRinominaNonSupportata`: formattare in exFAT o ext4). Provato solo con errori simulati: la
-   prova sulla chiavetta vera (exFAT, e NTFS con ntfs-3g) resta a Stefano (T5.4, vedi la ricevuta della 123). (d) Un
+   prova sulla chiavetta vera (exFAT, e NTFS con ntfs-3g) resta a Stefano (T5.4, vedi la ricevuta della 123). **230:** in CI, su un
+   disco finto, il backup passa su exFAT, ext4 e NTFS con il driver del kernel (`ntfs3`); una chiavetta vera non è ancora provata. (d) Un
    temporaneo `.chiave_backup-*` rimasto da un'interruzione bloccava i backup con un messaggio muto: **corretto
    nella 120** (il messaggio dice di toglierlo a mano; `TestTemporaneoDellaChiaveRimasto`). (e) La chiave non
    mostrata si toglieva senza fsync della cartella: **corretto nella 120** (fsync dopo la rimozione; il test vede la
@@ -936,12 +937,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - **grandezza della chiavetta:** oggi il programma non la guarda. Va detta troppo piccola quando lo dicono i dati del negozio, non con un numero fisso;
    - **pulsante per il titolare** che libera il posto occupato dagli archivi di prima di un ritorno, senza chiamare il tecnico.
 
-   **Requisito per la slice 230** (montaggio fisso della chiavetta). Solo in lista: la 230 non parte adesso, le scelte sull'installazione sono sospese.
-   - Oggi una chiavetta nuova non si può mettere da soli: il montaggio nel punto di `backup_chiavetta` non lo fa ancora nessuno.
+   **Chiavetta nuova senza tecnico.** Solo in lista.
+   - **Fatto con la 230 (D-303, 31/12/2026):** il montaggio fisso, con `deploy/chiavetta.sh`. Una chiavetta nuova la prepara ancora il tecnico, dalla console:
+     i punti qui sotto restano aperti.
    - Una chiavetta nuova in exFAT o ext4 si inserisce e si usa senza console e senza configurazione, ma non in silenzio: GestRip la mostra al titolare e
      chiede se usarla per i backup. Una chiavetta qualunque infilata nel PC non diventa mai da sola quella dei backup.
    - GestRip non formatta e non cancella niente di quello che c'è sopra. Se il formato non va bene lo dice in parole semplici.
-   - La 230 aggiorna il messaggio della chiavetta piena (`codaDiPrima` in `internal/backup/dopo_ritorno.go`) e il capitolo 11 del manuale.
+   - Allora si aggiorna anche il messaggio della chiavetta piena (`codaDiPrima` in `internal/backup/dopo_ritorno.go`) e il capitolo 11 del manuale.
 68. **CHIUSA con la 275 (D-273, C-133): valgono le frasi della pagina, non le proposte scritte qui sotto.** **L'informativa privacy dice «circa 5 settimane» anche per i backup di prima di un ritorno (revisione della 271, 29/12/2026). Aspetta una
    decisione di Stefano.** Perché: dopo un ritorno a una versione precedente quelle copie restano oltre le 5 settimane, e prima della 271
    restavano per sempre. Finché non risponde `internal/web/pagine/privacy.html` resta com'è. Due **proposte**, non testi approvati:
@@ -1087,6 +1089,9 @@ dove cadono meglio (coordinatore, 07/11/2026).
 103. **Manca uno strumento per decifrare il database dello standalone (OPS-29, 31/12/2026).** La guida del passaggio dice che serve una persona esperta. Lo script c'è solo
    dentro il banco (`tools/banco/catena.go`, `decifraStandalone`). **Chiusa (D-301, 31/12/2026):**
    nessuno strumento nel programma. Per il primo passaggio lo script si prepara e si prova a parte. Si riapre se un altro negozio che usa lo standalone vuole passare al Go.
+104. **Archivio intero ma non registrato dopo uno spegnimento (letto nella 230, 31/12/2026). Bassa. Solo letto.** Se il PC si spegne fra la rinomina
+   dell'archivio sulla chiavetta e la sua riga nel registro, l'archivio è buono ma non conta come backup, e la rotazione non lo toglie: occupa posto finché
+   qualcuno non lo cancella a mano. Nessun rischio per i dati. Rimedio possibile: al giro dopo verificarlo e registrarlo, o proporre di toglierlo (con la 67).
 
 ## Note per lo standalone
 

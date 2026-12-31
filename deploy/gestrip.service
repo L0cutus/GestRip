@@ -51,10 +51,11 @@ ProtectHome=yes
 ProtectSystem=strict
 # Solo la cartella dei dati (database, media, cache, secrets, giornale e lucchetti, prenotazione, download e la
 # richiesta dello scambio in scambio/). /opt/gestrip, /etc/gestrip, /var/lib/gestrip-scambio e la cartella dei modelli
-# si leggono soltanto. NON c'è ancora la chiavetta dei backup (-/media/gestrip-backup): la aggiunge la 230 con il
-# montaggio fisso; fino ad allora il backup notturno dentro serve può trovarla in sola lettura e rifiutarla.
-ReadWritePaths=/var/lib/gestrip
-# Niente PrivateDevices (230): la chiavetta e i dispositivi si decidono con il montaggio fisso della 230.
+# si leggono soltanto. E la chiavetta dei backup (230), lo stesso percorso di gestrip-notte.service e di deploy/chiavetta.sh: senza
+# questa riga una chiavetta già inserita all'avvio sarebbe in sola lettura, e il backup della notte la rifiuterebbe. Il «-»: se la
+# cartella non c'è, GestRip parte lo stesso. Tolta e rimessa a servizio acceso si vede senza riavvio.
+ReadWritePaths=/var/lib/gestrip -/media/gestrip-backup
+# Niente PrivateDevices (230): alla chiavetta non serve, e nasconderebbe una scheda grafica all'AI del negozio, che gira qui dentro.
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

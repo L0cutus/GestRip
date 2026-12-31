@@ -63,8 +63,8 @@ func TestUnitaDelServizio(t *testing.T) {
 		{"MemoryMax", "5G"}, {"MemorySwapMax", "0"}, {"OOMPolicy", "continue"},
 		{"UMask", "0077"}, {"LimitCORE", "0"}, {"NoNewPrivileges", "yes"}, {"PrivateTmp", "yes"}, {"ProtectHome", "yes"},
 		{"ProtectSystem", "strict"},
-		// Solo la cartella dei dati: /opt/gestrip è dell'aiutante, la chiavetta arriva con la 230.
-		{"ReadWritePaths", scambio.CartellaDati},
+		// La cartella dei dati e la chiavetta dei backup (230), come nella notte; il «-»: senza la cartella parte lo stesso.
+		{"ReadWritePaths", scambio.CartellaDati + " -" + chiavettaDellUnità},
 		{"ProtectKernelTunables", "yes"}, {"ProtectKernelModules", "yes"}, {"ProtectKernelLogs", "yes"},
 		{"ProtectControlGroups", "yes"}, {"RestrictSUIDSGID", "yes"}, {"LockPersonality", "yes"},
 		{"SystemCallArchitectures", "native"}, {"WantedBy", "multi-user.target"},
@@ -79,9 +79,9 @@ func TestUnitaDelServizio(t *testing.T) {
 			t.Errorf("%s: righe %q, voluta solo %q", scambio.NomeServizio, trovate, kv[0]+"="+kv[1])
 		}
 	}
-	// PrivateDevices arriva (forse) con la 230; niente root, ambiente, comandi in più o montaggi dentro i dati;
+	// Niente PrivateDevices (230): nasconderebbe la scheda grafica ai sidecar. Niente attese della chiavetta, niente root, ambiente, comandi in più o montaggi dentro i dati;
 	// senza KillMode= vale quello di systemd, che alla fermata chiude anche i sidecar.
-	senzaRighe(t, scambio.NomeServizio, serv, "PrivateDevices=", "User=root", "DynamicUser=", "Environment",
+	senzaRighe(t, scambio.NomeServizio, serv, "PrivateDevices=", "After=", "Requires=", "RequiresMountsFor=", "BindsTo=", "User=root", "DynamicUser=", "Environment",
 		"PassEnvironment=", "ExecStartPre=", "ExecStartPost=", "PrivateNetwork=", "PrivateUsers=", "InaccessiblePaths=",
 		"ReadOnlyPaths=", "KillMode=")
 	for _, r := range serv {

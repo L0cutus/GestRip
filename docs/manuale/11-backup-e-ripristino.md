@@ -124,13 +124,13 @@ Il primo a quest'ora: …» e il giorno e l'ora del primo backup all'ora nuova.
 
 ### La chiavetta
 
-Il punto dove è montata la chiavetta lo scrive chi installa nel file di configurazione del PC: senza, il backup
-notturno non parte e la pagina Backup dice «non configurata». Consigli:
+La chiavetta la prepara una volta chi installa, e da quel momento GestRip riconosce **quella** chiavetta: un'altra, anche uguale, non viene
+usata finché chi installa non la prepara. Se non è stata preparata il backup notturno non parte e la pagina Backup dice «non configurata». Consigli:
 
 - una chiavetta da **almeno 128 GB**: 11 backup da circa 3,6 GB fanno circa 40 GB, più il margine per le foto
   che crescono;
-- formattata in **exFAT** o **ext4** (due modi di preparare la chiavetta; chi installa sa quale usare): con NTFS il backup potrebbe rifiutare, con un messaggio che lo dice;
-- sempre inserita nel PC, anche la notte.
+- formattata in **exFAT** (consigliato: si legge anche da Windows), oppure in ext4 o NTFS. GestRip non la formatta e non cancella quello che c'è sopra;
+- sempre inserita nel PC, anche la notte. Se la togli e la rimetti riprende da sola, senza riavviare niente.
 
 Il programma controlla ogni volta che lì ci sia davvero una chiavetta montata, diversa dal disco dei dati e
 scrivibile.

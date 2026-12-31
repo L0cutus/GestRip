@@ -1,0 +1,412 @@
+package main
+
+import (
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/L0cutus/gestrip/internal/apparecchio"
+	"github.com/L0cutus/gestrip/internal/scambio"
+)
+
+// deploy/chiavetta.sh (slice 230, D-303) in una radice finta (CHIAVETTA_RADICE) con comandi finti messi davanti nel PATH: rispondono
+// dai file della cartella F e registrano quello che cambierebbe qualcosa. Il montaggio vero, udev e i formati li prova
+// TestChiavettaConSystemdVero.
+var fintiChiavetta = map[string]string{
+	// file system: «UUID FORMATO DISPOSITIVO DISCO RO» per riga.
+	"lsblk": `case "$*" in
+"-nrpo UUID,FSTYPE,NAME") awk '{print $1,$2,$3}' "$F/dispositivi";;
+"-nrspo NAME,TYPE -- "*) awk -v d="$4" '$3==d{print $3,"part"; if ($4!="-") print $4,"disk"}' "$F/dispositivi";;
+"-dnro RO -- "*) awk -v d="$4" '$3==d{print $5}' "$F/dispositivi";;
+"-o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT,MODEL") cat "$F/dispositivi";;
+*) echo "lsblk: $*" >&2; exit 9;; esac`,
+	// montaggi: «PUNTO SORGENTE» per riga, con la radice finta davanti al punto.
+	"findmnt": `case "$*" in
+"-nro SOURCE -T "*) p=$4; while :; do r=$(awk -v p="$p" '$1==p{r=$2} END{print r}' "$F/montaggi"); [ -z "$r" ] || { echo "$r"; exit 0; }
+	[ "$p" != "$CHIAVETTA_RADICE" ] && [ "$p" != / ] || exit 1; p=${p%/*}; [ -n "$p" ] || p=/; done;;
+"-nro SOURCE --mountpoint "*) awk -v p="$4" '$1==p{print $2; t=1} END{exit !t}' "$F/montaggi";;
+"-nro TARGET -S "*) awk -v s="$4" '$2==s{print $1; t=1} END{exit !t}' "$F/montaggi";;
+*) echo "findmnt: $*" >&2; exit 9;; esac`,
+	"systemctl": `echo "$*" >>"$F/systemctl.log"; [ ! -e "$F/rotto-$1" ] || exit 1
+case $1 in start|restart) cat "$F/monta" >>"$F/montaggi";; esac`,
+	"modprobe": `echo "$*" >>"$F/modprobe.log"; for m; do :; done; if grep -qx "$m" "$F/moduli"; then printf '\t%s\n' "$m" >>"$CHIAVETTA_RADICE/proc/filesystems"; else exit 1; fi`,
+	"getent":   `[ "$1 $2" = "passwd gestrip" ] && grep '^gestrip:' "$F/passwd"`,
+	"runuser":  `echo "$1 $2 $3" >>"$F/runuser.log"; [ ! -e "$F/non-scrive" ] || exit 1; [ "$1 $2 $3" = "-u gestrip --" ] || exit 9; shift 3; exec "$@"`,
+	"chown":    `echo "$*" >>"$F/chown.log"`,
+	"stat":     `case "$*" in "-c %U:%G:%a -- "*) printf '%s:%s\n' "$(cat "$F/padrone")" "$(command -p stat -c %a -- "$4")";; *) exec /usr/bin/stat "$@";; esac`,
+}
+
+const (
+	uuidChiavetta = "1A2B-3C4D"
+	unitàMount    = `/etc/systemd/system/media-gestrip\x2dbackup.mount`
+	confMacchina  = apparecchio.PercorsoConfigurazione
+)
+
+type chiavettaFinta struct {
+	radice, f string
+	env       []string
+}
+
+// nuovaChiavetta: un PC posato, con il sistema su /dev/sda e una chiavetta exFAT su /dev/sdb1 non montata.
+func nuovaChiavetta(t *testing.T) chiavettaFinta {
+	t.Helper()
+	d := t.TempDir()
+	c := chiavettaFinta{radice: filepath.Join(d, "radice"), f: filepath.Join(d, "finti")}
+	for _, p := range []string{"/media", "/proc", "/boot", "/etc/systemd/system", "/etc/gestrip", "/dev/disk/by-uuid", scambio.CartellaDati} {
+		must(t, os.MkdirAll(c.radice+p, 0o755))
+	}
+	must(t, os.MkdirAll(c.f, 0o755))
+	for nome, corpo := range fintiChiavetta {
+		must(t, os.WriteFile(filepath.Join(c.f, nome), []byte("#!/bin/bash\n"+corpo+"\n"), 0o755))
+	}
+	for _, u := range []string{"gestrip.service", "gestrip-notte.service"} {
+		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", u))
+		must(t, err)
+		must(t, os.WriteFile(c.radice+"/etc/systemd/system/"+u, b, 0o644))
+	}
+	must(t, os.WriteFile(c.radice+confMacchina, []byte("# prova\naggiornamenti_canale = stabile\n"), 0o640))
+	must(t, os.WriteFile(c.radice+"/proc/filesystems", []byte("nodev\tproc\n\text4\n"), 0o644))
+	c.scrivi(t, "passwd", "gestrip:x:998:997::/nonexistent:/usr/sbin/nologin\n")
+	c.scrivi(t, "padrone", "root:root\n")
+	c.scrivi(t, "moduli", "exfat\nntfs3\n")
+	c.scrivi(t, "montaggi", c.radice+"/ /dev/sda2\n"+c.radice+" /dev/sda2\n")
+	c.chiavetta(t, uuidChiavetta, "exfat", "/dev/sdb1", "/dev/sdb", "0")
+	c.env = append(os.Environ(), "F="+c.f, "CHIAVETTA_RADICE="+c.radice, "CHIAVETTA_UID=0", "CHIAVETTA_COMANDI="+c.f)
+	return c
+}
+
+// chiavetta mette nell'elenco il disco del sistema e questa chiavetta, con il suo collegamento in by-uuid, e dice che cosa monterà systemctl.
+func (c chiavettaFinta) chiavetta(t *testing.T, id, formato, dispositivo, disco, ro string) {
+	t.Helper()
+	c.scrivi(t, "dispositivi", "aaaa-bbbb ext4 /dev/sda2 /dev/sda 0\n"+strings.Join([]string{id, formato, dispositivo, disco, ro}, " ")+"\n")
+	must(t, os.WriteFile(c.radice+dispositivo, nil, 0o600))
+	must(t, os.Symlink("../../"+filepath.Base(dispositivo), c.radice+"/dev/disk/by-uuid/"+id))
+	c.scrivi(t, "monta", c.radice+chiavettaDellUnità+" "+dispositivo+"\n")
+}
+
+func (c chiavettaFinta) scrivi(t *testing.T, nome, testo string) {
+	t.Helper()
+	must(t, os.WriteFile(filepath.Join(c.f, nome), []byte(testo), 0o644))
+}
+
+func (c chiavettaFinta) leggi(nome string) string {
+	b, _ := os.ReadFile(filepath.Join(c.f, nome)) // un registro che non c'è è vuoto
+	return string(b)
+}
+
+func (c chiavettaFinta) lancia(arg ...string) (string, int) {
+	cmd := exec.Command("bash", append([]string{filepath.Join("..", "..", "deploy", "chiavetta.sh")}, arg...)...)
+	cmd.Env = c.env
+	b, _ := cmd.CombinedOutput() // conta il codice d'uscita
+	return string(b), cmd.ProcessState.ExitCode()
+}
+
+// inventario: OPS-16
+func TestChiavettaPreparata(t *testing.T) {
+	for _, x := range []struct{ formato, tipo, opzioni string }{
+		{"exfat", "exfat", "nofail,nosuid,nodev,noexec,uid=998,gid=997,fmask=0177,dmask=0077"},
+		{"ntfs", "ntfs3", "nofail,nosuid,nodev,noexec,uid=998,gid=997,fmask=0177,dmask=0077"},
+		{"ext4", "ext4", "nofail,nosuid,nodev,noexec"},
+	} {
+		t.Run(x.formato, func(t *testing.T) {
+			c := nuovaChiavetta(t)
+			must(t, os.Remove(c.radice+"/dev/disk/by-uuid/"+uuidChiavetta))
+			c.chiavetta(t, uuidChiavetta, x.formato, "/dev/sdb1", "/dev/sdb", "0")
+			out, codice := c.lancia(uuidChiavetta)
+			if codice != 0 {
+				t.Fatalf("esce con %d:\n%s", codice, out)
+			}
+			b, err := os.ReadFile(c.radice + unitàMount)
+			must(t, err)
+			var righe []string
+			for _, r := range strings.Split(string(b), "\n") {
+				if r != "" && !strings.HasPrefix(r, "#") {
+					righe = append(righe, r)
+				}
+			}
+			voluta := []string{"[Unit]", "Description=GestRip: chiavetta dei backup", "Before=gestrip.service gestrip-notte.service",
+				"[Mount]", "What=/dev/disk/by-uuid/" + uuidChiavetta, "Where=" + chiavettaDellUnità, "Type=" + x.tipo, "Options=" + x.opzioni,
+				"LazyUnmount=yes", "TimeoutSec=30s", "[Install]", `WantedBy=dev-disk-by\x2duuid-1A2B\x2d3C4D.device`}
+			if strings.Join(righe, "\n") != strings.Join(voluta, "\n") {
+				t.Errorf("unità:\n%s\nvoluta:\n%s", strings.Join(righe, "\n"), strings.Join(voluta, "\n"))
+			}
+			if s := c.leggi("systemctl.log"); s != "daemon-reload\nreenable "+filepath.Base(unitàMount)+"\nstart "+filepath.Base(unitàMount)+"\n" {
+				t.Errorf("systemctl: %q", s)
+			}
+			// Solo in ext4 la cartella principale cambia proprietario, e solo lei.
+			volutoChown := ""
+			if x.formato == "ext4" {
+				volutoChown = "998:997 -- " + c.radice + chiavettaDellUnità + "\n"
+			}
+			if s := c.leggi("chown.log"); s != volutoChown {
+				t.Errorf("chown: %q", s)
+			}
+			if s := c.leggi("runuser.log"); s != "-u gestrip --\n" {
+				t.Errorf("runuser: %q", s)
+			}
+			if resti, _ := os.ReadDir(c.radice + chiavettaDellUnità); len(resti) != 0 {
+				t.Errorf("la prova di scrittura ha lasciato %v", resti)
+			}
+			conf, err := os.ReadFile(c.radice + confMacchina)
+			must(t, err)
+			if string(conf) != "# prova\naggiornamenti_canale = stabile\nbackup_chiavetta = /media/gestrip-backup\n" {
+				t.Errorf("apparecchio.conf: %q", conf)
+			}
+			if fi, err := os.Stat(c.radice + confMacchina); err != nil || fi.Mode().Perm() != 0o640 {
+				t.Errorf("apparecchio.conf: i permessi sono cambiati: %v %v", fi.Mode(), err)
+			}
+			letta, err := apparecchio.Leggi(c.radice + confMacchina)
+			if err != nil || letta.ChiavettaBackup != chiavettaDellUnità {
+				t.Errorf("GestRip legge %q %v", letta.ChiavettaBackup, err)
+			}
+
+			// Rilanciato: niente cambia.
+			foto := fotoDellaRadice(t, c.radice)
+			if out, codice := c.lancia(uuidChiavetta); codice != 0 || strings.Count(out, "già fatto") != 2 {
+				t.Errorf("rilanciato esce con %d:\n%s", codice, out)
+			}
+			if dopo := fotoDellaRadice(t, c.radice); !maps.Equal(foto, dopo) {
+				t.Errorf("rilanciato ha cambiato qualcosa:\n%v\n%v", foto, dopo)
+			}
+		})
+	}
+}
+
+// Una chiavetta nuova al posto di quella di prima: cambia l'unità, non la configurazione.
+func TestChiavettaNuova(t *testing.T) {
+	c := nuovaChiavetta(t)
+	if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+		t.Fatalf("%d\n%s", codice, out)
+	}
+	c.scrivi(t, "montaggi", c.radice+" /dev/sda2\n")
+	c.chiavetta(t, "9999-0000", "exfat", "/dev/sdc1", "/dev/sdc", "0")
+	conf := fotoDellaRadice(t, c.radice)[confMacchina]
+	if out, codice := c.lancia("9999-0000"); codice != 0 {
+		t.Fatalf("%d\n%s", codice, out)
+	}
+	foto := fotoDellaRadice(t, c.radice)
+	if !strings.Contains(foto[unitàMount], "What=/dev/disk/by-uuid/9999-0000\n") || strings.Contains(foto[unitàMount], uuidChiavetta) || foto[confMacchina] != conf {
+		t.Errorf("unità %q, configurazione %q", foto[unitàMount], foto[confMacchina])
+	}
+}
+
+// inventario: OPS-16
+// Ogni controllo è prima di ogni scrittura: un rifiuto lascia la macchina com'era.
+func TestChiavettaRifiuti(t *testing.T) {
+	const punto = chiavettaDellUnità
+	aggiungi := func(t *testing.T, p, testo string) {
+		t.Helper()
+		f, err := os.OpenFile(p, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+		must(t, err)
+		_, err = f.WriteString(testo)
+		must(t, err)
+		must(t, f.Close())
+	}
+	conf := func(testo string) func(*testing.T, chiavettaFinta) {
+		return func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.radice+confMacchina, testo) }
+	}
+	formato := func(f, disco, ro string) func(*testing.T, chiavettaFinta) {
+		return func(t *testing.T, c chiavettaFinta) {
+			must(t, os.Remove(c.radice+"/dev/disk/by-uuid/"+uuidChiavetta))
+			c.chiavetta(t, uuidChiavetta, f, "/dev/sdb1", disco, ro)
+		}
+	}
+	for _, x := range []struct {
+		nome, dice string
+		prepara    func(*testing.T, chiavettaFinta)
+	}{
+		{"nessun utente", "manca l'utente gestrip", func(t *testing.T, c chiavettaFinta) { c.scrivi(t, "passwd", "") }},
+		{"unità senza la chiavetta", "è di una versione vecchia", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.WriteFile(c.radice+"/etc/systemd/system/gestrip.service", []byte("[Service]\nReadWritePaths=/var/lib/gestrip\n"), 0o644))
+		}},
+		{"unità con un altro percorso", "è di una versione vecchia", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.WriteFile(c.radice+"/etc/systemd/system/gestrip-notte.service", []byte("[Service]\nReadWritePaths=/var/lib/gestrip -/media/gestrip-backup2\n"), 0o644))
+		}},
+		{"senza configurazione", "manca o non è un file normale", func(t *testing.T, c chiavettaFinta) { must(t, os.Remove(c.radice+confMacchina)) }},
+		{"fstab", "/etc/fstab monta già qualcosa", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.radice+"/etc/fstab", "UUID=x "+punto+" exfat nofail 0 0\n")
+		}},
+		{"unità mascherata", "forse un'unità mascherata", func(t *testing.T, c chiavettaFinta) { must(t, os.Symlink("/dev/null", c.radice+unitàMount)) }},
+		{"altro percorso nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta = /media/altra\n")},
+		{"riga vuota nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta =\n")},
+		{"riga doppia nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta=" + punto + "\n backup_chiavetta = " + punto + "\n")},
+		{"chiavetta assente", "la chiavetta è inserita?", func(t *testing.T, c chiavettaFinta) {
+			c.scrivi(t, "dispositivi", "aaaa-bbbb ext4 /dev/sda2 /dev/sda 0\n")
+		}},
+		{"due con lo stesso UUID", "ci sono più file system", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.f+"/dispositivi", uuidChiavetta+" exfat /dev/sdc1 /dev/sdc 0\n")
+		}},
+		{"FAT32", "Io non formatto", formato("vfat", "/dev/sdb", "0")},
+		{"by-uuid di un altro", "non porta a /dev/sdb1", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.Remove(c.radice+"/dev/disk/by-uuid/"+uuidChiavetta))
+			must(t, os.Symlink("../../sda2", c.radice+"/dev/disk/by-uuid/"+uuidChiavetta))
+		}},
+		{"disco sconosciuto", "non riesco a capire su quale disco sta /dev/sdb1", formato("exfat", "-", "0")},
+		{"disco del sistema", "sullo stesso disco di /", formato("exfat", "/dev/sda", "0")},
+		{"disco dei dati", "sullo stesso disco di /var/lib/gestrip", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.f+"/dispositivi", "cccc ext4 /dev/sdb2 /dev/sdb 0\n")
+			aggiungi(t, c.f+"/montaggi", c.radice+scambio.CartellaDati+" /dev/sdb2\n")
+		}},
+		{"disco dei dati sconosciuto", "non riesco a capire su quale disco sta /var/lib/gestrip", func(t *testing.T, c chiavettaFinta) {
+			aggiungi(t, c.f+"/montaggi", c.radice+scambio.CartellaDati+" tank/dati\n")
+		}},
+		{"sola lettura", "è in sola lettura", formato("exfat", "/dev/sdb", "1")},
+		{"kernel senza exFAT", "non ha il driver «exfat»", func(t *testing.T, c chiavettaFinta) { c.scrivi(t, "moduli", "ntfs3\n") }},
+		{"kernel senza NTFS", "non ha il driver «ntfs3»", func(t *testing.T, c chiavettaFinta) {
+			formato("ntfs", "/dev/sdb", "0")(t, c)
+			c.scrivi(t, "moduli", "exfat\n")
+		}},
+		{"montata altrove", "è già montata in", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", "/media/utente/X /dev/sdb1\n") }},
+		{"un'altra al suo posto", "è già montato /dev/sdz1", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", c.radice+punto+" /dev/sdz1\n") }},
+		{"montata a mano lì", "ma non da GestRip", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", c.radice+punto+" /dev/sdb1\n") }},
+		{"punto di gestrip", "atteso root:root:755", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.Mkdir(c.radice+punto, 0o755))
+			c.scrivi(t, "padrone", "gestrip:gestrip\n")
+		}},
+		{"punto scrivibile da tutti", "atteso root:root:755", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.Mkdir(c.radice+punto, 0o755))
+			must(t, os.Chmod(c.radice+punto, 0o777))
+		}},
+		{"punto non vuoto", "non è vuota", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.Mkdir(c.radice+punto, 0o755))
+			must(t, os.WriteFile(c.radice+punto+"/x", nil, 0o644))
+		}},
+		{"punto collegamento", "è un collegamento simbolico", func(t *testing.T, c chiavettaFinta) { must(t, os.Symlink("/tmp", c.radice+punto)) }},
+	} {
+		t.Run(x.nome, func(t *testing.T) {
+			c := nuovaChiavetta(t)
+			x.prepara(t, c)
+			foto := fotoDellaRadice(t, c.radice)
+			out, codice := c.lancia(uuidChiavetta)
+			if codice != 1 || !strings.Contains(out, "RIFIUTO: ") || !strings.Contains(out, x.dice) || !strings.Contains(out, "non ho cambiato niente") {
+				t.Errorf("esce con %d, voluto un rifiuto con «%s»:\n%s", codice, x.dice, out)
+			}
+			dopo := fotoDellaRadice(t, c.radice)
+			delete(foto, "/proc/filesystems") // un modulo caricato non è una modifica
+			delete(dopo, "/proc/filesystems")
+			if !maps.Equal(foto, dopo) {
+				t.Errorf("un rifiuto ha cambiato qualcosa:\n%v\n%v", foto, dopo)
+			}
+			if s := c.leggi("systemctl.log") + c.leggi("chown.log") + c.leggi("runuser.log"); s != "" {
+				t.Errorf("un rifiuto ha lanciato %q", s)
+			}
+		})
+	}
+}
+
+// Dopo la prima scrittura un guasto dice che cosa resta e come si toglie; la configurazione non cambia.
+func TestChiavettaNonRiuscita(t *testing.T) {
+	for _, x := range []struct{ nome, rotto, dice string }{
+		{"daemon-reload", "rotto-daemon-reload", "systemd non rilegge le unità"},
+		{"abilitazione", "rotto-reenable", "non si abilita"},
+		{"montaggio", "rotto-start", "non si monta"},
+		{"scrittura", "non-scrive", "non riesce a scrivere sulla chiavetta"},
+	} {
+		t.Run(x.nome, func(t *testing.T) {
+			c := nuovaChiavetta(t)
+			c.scrivi(t, x.rotto, "")
+			prima := fotoDellaRadice(t, c.radice)[confMacchina]
+			out, codice := c.lancia(uuidChiavetta)
+			if codice != 1 || !strings.Contains(out, "NON RIUSCITO: ") || !strings.Contains(out, x.dice) || strings.Contains(out, "RIFIUTO") {
+				t.Fatalf("esce con %d:\n%s", codice, out)
+			}
+			contieneTutto(t, "come si toglie", out, `sudo systemctl disable --now 'media-gestrip\x2dbackup.mount'`,
+				`sudo rm '`+unitàMount+`'`, "sudo systemctl daemon-reload", confMacchina+" non è cambiato")
+			if dopo := fotoDellaRadice(t, c.radice); dopo[confMacchina] != prima {
+				t.Errorf("configurazione cambiata: %q", dopo[confMacchina])
+			}
+			// Tolto il guasto, lo stesso comando finisce il lavoro.
+			must(t, os.Remove(filepath.Join(c.f, x.rotto)))
+			if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+				t.Errorf("rilanciato esce con %d:\n%s", codice, out)
+			}
+		})
+	}
+	t.Run("montato un altro", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		c.scrivi(t, "monta", c.radice+chiavettaDellUnità+" /dev/sdz1\n")
+		if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "risulta montato «/dev/sdz1»") {
+			t.Errorf("esce con %d:\n%s", codice, out)
+		}
+	})
+}
+
+// La riga si aggiunge con una rinomina: se la copia o la rinomina falliscono resta il file vecchio intero, e nessun resto.
+func TestChiavettaConfigurazioneAMeta(t *testing.T) {
+	for _, comando := range []string{"cp", "sync", "mv"} {
+		t.Run(comando, func(t *testing.T) {
+			c := nuovaChiavetta(t)
+			// Il comando finto fallisce solo sul file nuovo della configurazione.
+			must(t, os.WriteFile(filepath.Join(c.f, comando), []byte(fmt.Sprintf("#!/bin/bash\ncase \"$*\" in *apparecchio.conf.chiavetta-tmp*) exit 1;; esac\nexec /usr/bin/%s \"$@\"\n", comando)), 0o755))
+			prima := fotoDellaRadice(t, c.radice)[confMacchina]
+			out, codice := c.lancia(uuidChiavetta)
+			dopo := fotoDellaRadice(t, c.radice)
+			if codice != 1 || !strings.Contains(out, "non riesco ad aggiungere la riga") || dopo[confMacchina] != prima {
+				t.Errorf("esce con %d, configurazione %q:\n%s", codice, dopo[confMacchina], out)
+			}
+			for p := range dopo {
+				if strings.Contains(p, "chiavetta-tmp") {
+					t.Errorf("resta %s", p)
+				}
+			}
+		})
+	}
+	t.Run("senza a capo in fondo", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		must(t, os.WriteFile(c.radice+confMacchina, []byte("aggiornamenti_canale = beta"), 0o644))
+		out, codice := c.lancia(uuidChiavetta)
+		if s := fotoDellaRadice(t, c.radice)[confMacchina]; codice != 0 || !strings.HasSuffix(s, " aggiornamenti_canale = beta\nbackup_chiavetta = /media/gestrip-backup\n") {
+			t.Errorf("esce con %d, configurazione %q:\n%s", codice, s, out)
+		}
+	})
+}
+
+// Senza argomenti solo l'elenco; un uso sbagliato esce con 2; senza root si rifiuta.
+func TestChiavettaUso(t *testing.T) {
+	c := nuovaChiavetta(t)
+	foto := fotoDellaRadice(t, c.radice)
+	if out, codice := c.lancia(); codice != 0 || !strings.Contains(out, uuidChiavetta+" exfat /dev/sdb1") {
+		t.Errorf("elenco: %d\n%s", codice, out)
+	}
+	for _, arg := range [][]string{{"-x"}, {""}, {uuidChiavetta, "altro"}} {
+		if out, codice := c.lancia(arg...); codice != 2 || !strings.Contains(out, "uso: ") {
+			t.Errorf("%q: %d\n%s", arg, codice, out)
+		}
+	}
+	for _, id := range []string{"LABEL=BACKUP", "../sda2", "a b", "x\nType=ext4"} {
+		if out, codice := c.lancia(id); codice != 1 || !strings.Contains(out, "non è un UUID") {
+			t.Errorf("%q: %d\n%s", id, codice, out)
+		}
+	}
+	c.env = append(c.env, "CHIAVETTA_UID=1000")
+	if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "va lanciato da root") {
+		t.Errorf("senza root: %d\n%s", codice, out)
+	}
+	if dopo := fotoDellaRadice(t, c.radice); !maps.Equal(foto, dopo) {
+		t.Errorf("è cambiato qualcosa:\n%v\n%v", foto, dopo)
+	}
+}
+
+// Lo script usa i percorsi del codice e delle unità, e non contiene comandi che formattano o cancellano sulla chiavetta.
+func TestChiavettaConLeCostanti(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "chiavetta.sh"))
+	must(t, err)
+	for _, riga := range []string{"PUNTO=" + chiavettaDellUnità, "CONF=" + apparecchio.PercorsoConfigurazione, "DATI=" + scambio.CartellaDati,
+		"UTENTE=" + utenteDelServizio, "CHIAVE=backup_chiavetta"} {
+		if strings.Count("\n"+string(b), "\n"+riga+"\n") != 1 {
+			t.Errorf("manca la riga %q", riga)
+		}
+	}
+	if m := regexp.MustCompile(`(?m)^[^#\n]*\b(mkfs|wipefs|parted|sfdisk|fdisk|dd|tune2fs|rm -r\w*|chown -R|chmod -R)\b.*$`).FindString(string(b)); m != "" {
+		t.Errorf("riga vietata: %q", m)
+	}
+	if fi, err := os.Stat(filepath.Join("..", "..", "deploy", "chiavetta.sh")); err != nil || fi.Mode()&fs.ModePerm&0o111 == 0 {
+		t.Errorf("chiavetta.sh non è eseguibile: %v", err)
+	}
+}

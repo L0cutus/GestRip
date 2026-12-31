@@ -228,7 +228,7 @@ if [[ -e $R$SEGRETI || -L $R$SEGRETI ]]; then
 	log "$SEGRETI: c'è, non la tocco"
 fi
 
-# 3. Configurazione della macchina: solo se manca e current non c'è ancora. Nessun indirizzo e nessuna chiavetta: li scrivono le slice dopo.
+# 3. Configurazione della macchina: solo se manca e current non c'è ancora. Nessun indirizzo; la chiavetta la aggiunge chiavetta.sh.
 if [[ -L $R$CONF ]]; then
 	rifiuta "$CONF è un collegamento simbolico: GestRip non lo leggerebbe"
 elif [[ -e $R$CONF ]]; then
