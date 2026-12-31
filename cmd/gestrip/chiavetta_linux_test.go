@@ -233,10 +233,14 @@ func TestChiavettaGiaMontata(t *testing.T) {
 		t.Fatalf("%d\n%s", codice, out)
 	}
 	for _, x := range []struct{ tipo, opzioni, voluto string }{
-		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997", "start"},
-		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=99", "restart"},
-		{"exfat", "rw,nosuid,nodev,relatime,uid=998,gid=997", "restart"},
-		{"fuseblk", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997", "restart"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177,dmask=0077", "start"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=177,dmask=77,iocharset=utf8", "start"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=99,fmask=0177,dmask=0077", "restart"},
+		{"exfat", "rw,nosuid,nodev,relatime,uid=998,gid=997,fmask=0177,dmask=0077", "restart"},
+		{"exfat", "ro,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177,dmask=0077", "restart"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0000,dmask=0077", "restart"},
+		{"exfat", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177", "restart"},
+		{"fuseblk", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177,dmask=0077", "restart"},
 	} {
 		c.scrivi(t, "tipo-montato", x.tipo+"\n")
 		c.scrivi(t, "opzioni-montate", x.opzioni+"\n")
@@ -244,6 +248,13 @@ func TestChiavettaGiaMontata(t *testing.T) {
 		if out, codice := c.lancia(uuidChiavetta); codice != 0 || !strings.HasSuffix(c.leggi("systemctl.log"), "\n"+x.voluto+" "+filepath.Base(unitàMount)+"\n") {
 			t.Errorf("%+v: esce con %d, systemctl %q:\n%s", x, codice, c.leggi("systemctl.log"), out)
 		}
+	}
+	// Se non si riesce a leggere com'è montata ci si ferma prima di toccarla: un restart la staccherebbe durante un backup.
+	c.scrivi(t, "opzioni-montate", "")
+	c.scrivi(t, "systemctl.log", "")
+	foto := fotoDellaRadice(t, c.radice)
+	if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "RIFIUTO: non riesco a leggere come è montata") || c.leggi("systemctl.log") != "" || !maps.Equal(foto, fotoDellaRadice(t, c.radice)) {
+		t.Errorf("esce con %d, systemctl %q:\n%s", codice, c.leggi("systemctl.log"), out)
 	}
 }
 

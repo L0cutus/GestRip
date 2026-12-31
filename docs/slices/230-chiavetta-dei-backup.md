@@ -11,14 +11,14 @@ Script, unità, prove e documenti. Nessuna modifica al codice Go del programma, 
 che ignora lo stop, con `TimeoutSec=30s`: GestRip parte dopo 60 s (accettato). Con `nofail` il resto del sistema non aspetta.
 
 **Prove.** `TestChiavetta…` in una cartella finta. `TestChiavettaConSystemdVero` in CI (Ubuntu 26.04, systemd 259) con un disco `scsi_debug`: backup veri in exFAT ed ext4, presente e
-assente all'avvio, tolta e rimessa, tolta con un file aperto, fermata durante una scrittura, montaggio appeso. Mutazioni: 66 su 66.
+assente all'avvio, tolta e rimessa, tolta con un file aperto, fermata durante una scrittura, montaggio appeso. Mutazioni: 69 su 69.
 
 **NTFS no.** Condizione di D-303: solo se il backup vero passa in prova. Con `ntfs3` il backup riesce, ma sfilata e rimessa la chiavetta un archivio già confermato non si trovava più
 (corsa 52931651095). Lo script rifiuta e propone exFAT.
 
 **Letto in `internal/backup`, niente da cambiare:** file e cartella si sincronizzano prima del «riuscito», e un archivio a metà (`.pending`) si toglie al giro dopo. In lista la voce 104.
 
-**Revisione.** Codex, due giri. Primo: 5 alti, 7 medi, 2 bassi. Secondo: 9 chiusi, 5 a metà, 8 medi e 2 bassi nuovi. Corretti dopo il secondo giro e non riletti da Codex. Non seguiti: l'identità resta
+**Revisione.** Codex, tre giri. Primo: 5 alti, 7 medi, 2 bassi. Secondo: 9 chiusi, 5 a metà, 8 medi e 2 bassi nuovi. Terzo, sulle correzioni: 1 alto e 2 medi, tutti sul montaggio già presente (`montata_bene`), corretti e non riletti. Non seguiti: l'identità resta
 l'UUID (una copia identica verrebbe montata, scritto nei documenti); in CI non si prova che `serve` usi la riga di configurazione, perché quel codice non cambia.
 
 **Mai provati:** una chiavetta vera, un blackout durante la scrittura, l'avvio con il disco cifrato, archivi di grandezza vera, il disco che sparisce con il montaggio in coda, un Ubuntu con la scrivania.

@@ -203,7 +203,12 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	if s := agganci(t); s != "/etc/systemd/system/"+strings.TrimSpace(comandoDaRoot(t, "systemd-escape", "-p", "--suffix=device", "/dev/disk/by-uuid/"+id))+".wants/"+nomeMount+"\n" {
 		t.Errorf("agganci: %q", s)
 	}
+	// Con le opzioni che scrive il kernel vero lo script la riconosce a posto, e non la rimonta.
+	da := mostra(t, nomeMount, "ActiveEnterTimestampMonotonic")
 	contieneTutto(t, "rilanciato", c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita, nomeMount+": già fatto", "apparecchio.conf: già fatto")
+	if a := mostra(t, nomeMount, "ActiveEnterTimestampMonotonic"); a != da || a == "0" {
+		t.Errorf("rilanciato ha rimontato la chiavetta: %q e %q", da, a)
+	}
 	c.backup(t, "inserita dopo l'avvio")
 	c.riavvia(t)
 	c.backup(t, "già inserita all'avvio")

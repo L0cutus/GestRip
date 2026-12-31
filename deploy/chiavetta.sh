@@ -116,13 +116,21 @@ leggi_montaggi() {
 		li_nome=$(awk -v p="$R$PUNTO" '$1 == p {n = $3} END {print n}' <<<"$t") &&
 		altrove=$(awk -v p="$R$PUNTO" -v n="$numero" -v d="$dispositivo" '{sub(/\[.*/, "", $3)} $1 != p && (("x" $2) == ("x" n) || $3 == d) {print $1}' <<<"$t")
 }
-# montata_bene: quello che è già montato in PUNTO ha il formato e le opzioni dell'unità (può averlo montato qualcuno a mano, o l'unità di prima).
+# montata_bene: quello che è già montato in PUNTO ha il formato e le opzioni dell'unità ed è scrivibile (può averlo montato qualcuno a mano, o
+# l'unità di prima). Esce con 1 se è diverso, con 2 se non si riesce a leggere.
 montata_bene() {
-	local t o v
-	t=$(findmnt -nro FSTYPE --mountpoint "$R$PUNTO" | tail -n 1) && o=$(findmnt -nro OPTIONS --mountpoint "$R$PUNTO" | tail -n 1) && [[ $t == "$tipo" ]] || return 1
-	for v in ${opzioni//,/ }; do
-		case $v in nofail | fmask=* | dmask=*) continue ;; esac # nofail è solo di systemd; le maschere ogni driver le scrive a modo suo
-		[[ ,$o, == *,"$v",* ]] || return 1
+	local t o v m
+	t=$(findmnt -nro FSTYPE --mountpoint "$R$PUNTO" | tail -n 1) && o=$(findmnt -nro OPTIONS --mountpoint "$R$PUNTO" | tail -n 1) && [[ -n $t && -n $o ]] || return 2
+	[[ $t == "$tipo" ]] || return 1
+	for v in rw ${opzioni//,/ }; do
+		case $v in
+		nofail) ;; # è solo di systemd
+		fmask=* | dmask=*) # in ottale, con o senza zeri davanti
+			m=,$o,
+			[[ $m =~ ,${v%%=*}=([0-7]+), ]] && ((8#${BASH_REMATCH[1]} == 8#${v#*=})) || return 1
+			;;
+		*) [[ ,$o, == *,"$v",* ]] || return 1 ;;
+		esac
 	done
 }
 # sulla_chiavetta: entra nella cartella montata, controlla di essere davvero sulla chiavetta e lavora solo da lì dentro («.»). Se qualcuno
@@ -220,6 +228,9 @@ fi
 
 # Dove si monta. La cartella vuota resta di root: senza chiavetta è scrivibile nel servizio (ReadWritePaths), e solo il
 # proprietario impedisce a GestRip di scrivere sul disco interno credendo di essere sulla chiavetta.
+opzioni=nofail,nosuid,nodev,noexec
+[[ $tipo == ext4 ]] || opzioni+=,uid=$uid,gid=$gid,fmask=0177,dmask=0077
+avvia=start
 [[ -d $R/media && ! -L $R/media ]] || rifiuta "/media non è una cartella vera"
 leggi_montaggi || rifiuta "non riesco a leggere che cosa è montato"
 montata=$li_numero
@@ -227,6 +238,13 @@ if [[ -n $montata ]]; then
 	[[ $montata == "$numero" ]] ||
 		rifiuta "in $PUNTO è già montato $li_nome. Se è la chiavetta vecchia: sudo systemctl stop '$UNITA', toglila, poi rilancia"
 	[[ -f $R$SYSTEMD/$UNITA ]] || rifiuta "$dispositivo è già montata in $PUNTO, ma non da GestRip: smontala (sudo umount $PUNTO), poi rilancia"
+	s=0
+	montata_bene || s=$?
+	case $s in
+	0) ;;
+	1) avvia=restart ;; # montata in un altro modo
+	*) rifiuta "non riesco a leggere come è montata $PUNTO" ;;
+	esac
 elif [[ -L $R$PUNTO ]]; then
 	rifiuta "$PUNTO è un collegamento simbolico: deve essere una cartella vera"
 elif [[ -e $R$PUNTO ]]; then
@@ -240,8 +258,6 @@ fi
 [[ -z $altrove ]] || rifiuta "$dispositivo è già montata in ${altrove//$'\n'/, }: smontala (sudo umount $dispositivo), poi rilancia"
 
 # 2. Le scritture. Prima il montaggio, poi la prova, e la configurazione solo se la prova è riuscita.
-opzioni=nofail,nosuid,nodev,noexec
-[[ $tipo == ext4 ]] || opzioni+=,uid=$uid,gid=$gid,fmask=0177,dmask=0077
 gancio=$(systemd-escape -p --suffix=device "/dev/disk/by-uuid/$ID") || rifiuta "systemd-escape non risponde"
 unita="$FIRMA: la chiavetta dei backup. Per cambiarla si rilancia lo script. Motivi in deploy/README.md.
 [Unit]
@@ -268,7 +284,6 @@ if [[ ! -e $R$PUNTO ]]; then
 	mkdir -m 0755 -- "$R$PUNTO" || fallito "non riesco a creare $PUNTO"
 	log "$PUNTO: creata (root, vuota)"
 fi
-avvia=start
 if [[ -f $R$SYSTEMD/$UNITA ]] && cmp -s -- "$R$SYSTEMD/$UNITA" <(printf '%s' "$unita"); then
 	unita_uguale=1
 	log "$SYSTEMD/$UNITA: già fatto"
@@ -277,7 +292,6 @@ else
 		sync -- "$nuova_unita" && mv -T -- "$nuova_unita" "$R$SYSTEMD/$UNITA"; } || fallito "non riesco a scrivere $SYSTEMD/$UNITA"
 	log "$SYSTEMD/$UNITA: scritto"
 fi
-[[ -z $montata ]] || montata_bene || avvia=restart # già montata, ma in un altro modo
 systemctl daemon-reload || fallito "systemd non rilegge le unità"
 # reenable e non enable: toglie anche l'aggancio alla chiavetta di prima.
 systemctl reenable "$UNITA" || fallito "l'unità di montaggio non si abilita"
