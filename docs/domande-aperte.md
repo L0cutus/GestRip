@@ -1092,6 +1092,13 @@ dove cadono meglio (coordinatore, 07/11/2026).
 104. **Archivio intero ma non registrato dopo uno spegnimento (letto nella 230, 31/12/2026). Bassa. Solo letto.** Se il PC si spegne fra la rinomina
    dell'archivio sulla chiavetta e la sua riga nel registro, l'archivio è buono ma non conta come backup, e la rotazione non lo toglie: occupa posto finché
    qualcuno non lo cancella a mano. Nessun rischio per i dati. Rimedio possibile: al giro dopo verificarlo e registrarlo, o proporre di toglierlo (con la 67).
+105. **Fascia della demo e zoom al 400% (revisione della 295, 31/12/2026). Bassa. Solo letto nel CSS, non provato.** Nel modo demo la fascia in alto resta fissa mentre si
+   scorre: con lo zoom al 400% può coprire il pulsante o il campo attivo per chi si muove con la tastiera. C'era già e vale per tutte le pagine della demo; il programma del negozio non ha
+   la fascia. Non corretta. Rimedio possibile: `scroll-padding-top` pari all'altezza della fascia, dopo averlo provato.
+106. **Prova instabile del banco: scenario browser `whatsapp` da PC (primo giro del banco di 295 e 296, 31/12/2026).** Caduto una volta sul Go, nella fase «invio»: l'apertura di
+   `/repairs/25` interrotta da un'altra navigazione verso `/?stato=in_lavorazione`. **Ipotesi, letta nel codice e non riprodotta:** `inviaPopup` (`tools/banco/browser/banco.mjs`) aspetta il percorso `/`, ma
+   lo scenario da PC è già su `/?stato=in_lavorazione`; l'attesa finisce subito, e la scheda si può aprire mentre `app.js` ricarica ancora la lista. Il banco non è stato corretto. Log in
+   `to-be-deleted-after-use/slice-296/banco/giro-1-rosso/esegui.log`. Rimedio possibile: aspettare la ricarica vera, non il solo percorso.
 
 ## Note per lo standalone
 

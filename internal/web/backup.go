@@ -333,7 +333,6 @@ func durata(d time.Duration) string {
 	return strconv.Itoa(int(d/time.Minute)) + " min"
 }
 
-// datiPaginaBackup è la pagina dello stato s.
 // oraInCorso è l'ora d'inizio del backup in corso, "" se non ce n'è.
 func oraInCorso(t time.Time) string {
 	if t.IsZero() {
@@ -342,6 +341,7 @@ func oraInCorso(t time.Time) string {
 	return clock.Locale(t).Format("15:04")
 }
 
+// datiPaginaBackup è la pagina dello stato s.
 func datiPaginaBackup(s backup.Stato) datiBackup {
 	d := datiBackup{Configurato: s.Configurato, Rovinati: s.Rovinati, NomiRovinati: s.NomiRovinati}
 	d.AltriRovinati = max(0, s.Rovinati-len(s.NomiRovinati))
@@ -397,10 +397,10 @@ func datiPaginaBackup(s backup.Stato) datiBackup {
 	return d
 }
 
-// paginaBackup è GET /settings/backup: lo stato sempre fresco, che rinnova anche il banner.
 // intestazioneRilettura la manda app.js quando rilegge la pagina Backup.
 const intestazioneRilettura = "X-GestRip-Rilettura"
 
+// paginaBackup è GET /settings/backup: lo stato sempre fresco, che rinnova anche il banner.
 func (f *facciaWeb) paginaBackup(w http.ResponseWriter, r *http.Request) {
 	f.mostraBackup(w, r, "", "", f.datiCopiaRemota(r, nil, false, "", ""))
 }

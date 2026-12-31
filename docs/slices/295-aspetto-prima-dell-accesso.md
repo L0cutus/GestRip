@@ -17,6 +17,6 @@ senza classe: aggiornati. Foto prima e dopo di 13 varianti, telefono e PC, chiar
 stile disegnato: quello si è guardato a occhio nelle foto. Non corretto, perché c'era già e vale per tutte le pagine: nel modo demo, con lo zoom al 400%, la fascia in alto può coprire il controllo
 attivo (letto nel CSS, non provato).
 
-**Da fare prima di main:** le cinque figure del capitolo 14 che mostrano queste pagine, dopo il sì di Stefano alle foto. Serve il banco.
+**Banco e figure:** insieme alla 296, nella sua ricevuta. Rifatte le cinque figure del capitolo 14 che mostrano queste pagine. La fascia demo è la voce 105 di `docs/domande-aperte.md`.
 
 **Per il manuale:** solo le figure.
