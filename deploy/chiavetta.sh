@@ -7,8 +7,9 @@
 #
 # NON formatta e NON cancella niente: la chiavetta arriva già formattata. La riconosce dall'UUID del file system, mai
 # dall'etichetta: una chiavetta qualunque con lo stesso nome non diventa quella dei backup. Scrive l'unità di montaggio, agganciata
-# al dispositivo (si monta all'accensione e ogni volta che la si inserisce; se manca, l'accensione non aspetta), prova a scriverci
-# come utente gestrip e solo alla fine aggiunge backup_chiavetta ad apparecchio.conf, se quella riga non c'è.
+# al dispositivo (si monta ogni volta che la chiavetta compare; se manca, l'accensione non aspetta), e un servizio che la monta all'accensione se
+# è già inserita (slice 230b, D-304). Prova a scriverci come utente gestrip e solo alla fine aggiunge backup_chiavetta ad apparecchio.conf, se
+# quella riga non c'è.
 #
 # Prima tutti i controlli, poi le scritture: un RIFIUTO vuol dire che non è cambiato niente. Se fallisce dopo, dice che cosa ha
 # lasciato e come si toglie. Si può rilanciare, anche con l'UUID di una chiavetta nuova. Motivi in deploy/README.md.
@@ -25,6 +26,7 @@ UTENTE=gestrip
 # Lo stesso percorso di ReadWritePaths in gestrip.service e gestrip-notte.service, e di chiavettaDellUnità nel codice (un test lo controlla).
 PUNTO=/media/gestrip-backup
 UNITA='media-gestrip\x2dbackup.mount'
+AVVIO=gestrip-chiavetta-avvio.service
 SYSTEMD=/etc/systemd/system
 CONF=/etc/gestrip/apparecchio.conf
 DATI=/var/lib/gestrip
@@ -44,20 +46,24 @@ fallito() {
 	printf 'chiavetta: NON RIUSCITO: %s\n' "$*" >&2
 	printf 'chiavetta: sulla chiavetta non ho cancellato niente. Sistemato il problema puoi rilanciare lo stesso comando.\n' >&2
 	[[ -z $padrone_cambiato ]] || printf "chiavetta: la cartella principale della chiavetta può essere già dell'utente %s, permessi 0700.\n" "$UTENTE" >&2
-	local c=0 q
-	cmp -s -- <(printf '%s' "$unita") "$R$SYSTEMD/$UNITA" 2>/dev/null || c=$?
-	if ((unita_uguale)); then
-		printf "chiavetta: l'unità di montaggio c'era già, uguale: non l'ho cambiata.\n" >&2
-	elif ((c == 0)); then
+	local q u nomi='' file=''
+	for u in "$UNITA" "$AVVIO"; do
+		if [[ $uguali == *" $u "* ]]; then
+			printf "chiavetta: %s c'era già, uguale: non l'ho cambiato.\n" "$SYSTEMD/$u" >&2
+		elif cmp -s -- <(testo_di "$u") "$R$SYSTEMD/$u" 2>/dev/null; then
+			nomi+=" '$u'" file+=" '$SYSTEMD/$u'"
+		else
+			printf 'chiavetta: %s non è cambiato.\n' "$SYSTEMD/$u" >&2
+		fi
+	done
+	if [[ -n $nomi ]]; then
 		cat >&2 <<-FINE
-			chiavetta: su questo PC è rimasta l'unità di montaggio. Per toglierla:
-			  sudo systemctl disable --now '$UNITA'
-			  sudo rm '$SYSTEMD/$UNITA'
+			chiavetta: su questo PC è rimasto quello che ho scritto adesso. Per toglierlo:
+			  sudo systemctl disable --now$nomi
+			  sudo rm$file
 			  sudo systemctl daemon-reload
 		FINE
 		[[ -z $di_prima || $di_prima == "$ID" ]] || printf 'chiavetta: per tornare alla chiavetta di prima: sudo %s %s\n' "$0" "$di_prima" >&2
-	else
-		printf "chiavetta: l'unità di montaggio non è cambiata.\n" >&2
 	fi
 	printf 'chiavetta: la cartella vuota %s può restare.\n' "$PUNTO" >&2
 	if ! q=$(righe_conf); then
@@ -171,11 +177,13 @@ for u in gestrip.service gestrip-notte.service; do
 		rifiuta "$SYSTEMD/$u non può scrivere in $PUNTO: è di una versione vecchia. Rilancia posa.sh con la cartella deploy/ nuova"
 done
 [[ -f $R$CONF && ! -L $R$CONF ]] || rifiuta "$CONF manca o non è un file normale: vedi deploy/README.md, «Se manca il file di configurazione»"
-[[ ! -L $R$SYSTEMD/$UNITA ]] || rifiuta "$SYSTEMD/$UNITA è un collegamento simbolico (forse un'unità mascherata): non lo sostituisco"
-[[ ! -e $R$SYSTEMD/$UNITA || -f $R$SYSTEMD/$UNITA ]] || rifiuta "$SYSTEMD/$UNITA c'è ma non è un file"
+for u in "$UNITA" "$AVVIO"; do
+	[[ ! -L $R$SYSTEMD/$u ]] || rifiuta "$SYSTEMD/$u è un collegamento simbolico (forse un'unità mascherata): non lo sostituisco"
+	[[ ! -e $R$SYSTEMD/$u || -f $R$SYSTEMD/$u ]] || rifiuta "$SYSTEMD/$u c'è ma non è un file"
+	[[ ! -e $R$SYSTEMD/$u ]] || grep -q "^$FIRMA" -- "$R$SYSTEMD/$u" || rifiuta "$SYSTEMD/$u non l'ho scritta io: guardala e spostala, poi rilancia"
+done
 di_prima=''
 if [[ -f $R$SYSTEMD/$UNITA ]]; then
-	grep -q "^$FIRMA" -- "$R$SYSTEMD/$UNITA" || rifiuta "$SYSTEMD/$UNITA non l'ho scritta io: guardala e spostala, poi rilancia"
 	di_prima=$(sed -n 's|^What=/dev/disk/by-uuid/||p' -- "$R$SYSTEMD/$UNITA") || rifiuta "non leggo $SYSTEMD/$UNITA"
 fi
 if [[ -e $R/etc/fstab ]]; then
@@ -278,23 +286,54 @@ TimeoutSec=30s
 [Install]
 WantedBy=$gancio
 "
-padrone_cambiato='' unita_uguale=0
+# L'aggancio al dispositivo non basta all'accensione: con il disco cifrato la chiavetta compare mentre si aspetta la password, e per systemd
+# dopo non «compare» più. Questo servizio parte sempre, e se la chiavetta c'è mette in coda lo stesso montaggio, che GestRip aspetta (Before= qui e lì).
+# Se non c'è finisce subito. --no-block: il tempo massimo resta quello del montaggio, anche se partono tutti e due.
+avvio="$FIRMA: monta la chiavetta dei backup che all'accensione è già inserita. Motivi in deploy/README.md.
+[Unit]
+Description=GestRip: chiavetta dei backup già inserita all'accensione
+ConditionPathExists=/dev/disk/by-uuid/$ID
+Before=gestrip.service gestrip-notte.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl start --no-block ${UNITA//\\/\\\\}
+TimeoutStartSec=30s
+
+[Install]
+WantedBy=multi-user.target
+"
+# testo_di UNITÀ: quello che ci deve essere scritto.
+testo_di() { if [[ $1 == "$UNITA" ]]; then printf '%s' "$unita"; else printf '%s' "$avvio"; fi; }
+padrone_cambiato='' uguali=' '
+# Quali c'erano già, uguali: si guarda prima di scrivere, perché un messaggio non dica mai di togliere quello che non ha scritto questo lancio.
+for u in "$UNITA" "$AVVIO"; do
+	[[ -f $R$SYSTEMD/$u ]] || continue
+	c=0
+	cmp -s -- "$R$SYSTEMD/$u" <(testo_di "$u") || c=$?
+	case $c in
+	0) uguali+="$u " ;;
+	1) ;;
+	*) rifiuta "non riesco a leggere $SYSTEMD/$u" ;;
+	esac
+done
 trap 'fallito "interrotto"' INT TERM HUP
 if [[ ! -e $R$PUNTO ]]; then
 	mkdir -m 0755 -- "$R$PUNTO" || fallito "non riesco a creare $PUNTO"
 	log "$PUNTO: creata (root, vuota)"
 fi
-if [[ -f $R$SYSTEMD/$UNITA ]] && cmp -s -- "$R$SYSTEMD/$UNITA" <(printf '%s' "$unita"); then
-	unita_uguale=1
-	log "$SYSTEMD/$UNITA: già fatto"
-else
-	{ nuova_unita=$(mktemp "$R$SYSTEMD/$UNITA.chiavetta-XXXXXX") && printf '%s' "$unita" >"$nuova_unita" && chmod 0644 -- "$nuova_unita" &&
-		sync -- "$nuova_unita" && mv -T -- "$nuova_unita" "$R$SYSTEMD/$UNITA"; } || fallito "non riesco a scrivere $SYSTEMD/$UNITA"
-	log "$SYSTEMD/$UNITA: scritto"
-fi
+for u in "$UNITA" "$AVVIO"; do
+	if [[ $uguali == *" $u "* ]]; then
+		log "$SYSTEMD/$u: già fatto"
+	else
+		{ nuova_unita=$(mktemp "$R$SYSTEMD/$u.chiavetta-XXXXXX") && testo_di "$u" >"$nuova_unita" && chmod 0644 -- "$nuova_unita" &&
+			sync -- "$nuova_unita" && mv -T -- "$nuova_unita" "$R$SYSTEMD/$u"; } || fallito "non riesco a scrivere $SYSTEMD/$u"
+		log "$SYSTEMD/$u: scritto"
+	fi
+done
 systemctl daemon-reload || fallito "systemd non rilegge le unità"
 # reenable e non enable: toglie anche l'aggancio alla chiavetta di prima.
-systemctl reenable "$UNITA" || fallito "l'unità di montaggio non si abilita"
+systemctl reenable "$UNITA" "$AVVIO" || fallito "le unità non si abilitano: finché non rilanci, la chiavetta può non montarsi da sola"
 systemctl "$avvia" "$UNITA" || fallito "$dispositivo non si monta (il motivo: journalctl -u '$UNITA')."
 leggi_montaggi || fallito "non riesco a leggere che cosa è montato"
 [[ $li_numero == "$numero" ]] || fallito "in $PUNTO risulta montato «$li_nome» e non $dispositivo"

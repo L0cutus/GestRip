@@ -144,7 +144,7 @@ dove cadono meglio (coordinatore, 07/11/2026).
    chiuso nella 123:** con EINVAL/ENOSYS ripiego su `link` + `unlink` (non sovrascrive mai) e, se nemmeno link va, un
    messaggio chiaro (`ErrRinominaNonSupportata`: formattare in exFAT o ext4). Provato solo con errori simulati: la
    prova sulla chiavetta vera (exFAT, e NTFS con ntfs-3g) resta a Stefano (T5.4, vedi la ricevuta della 123). **230:** in CI, su un
-   disco finto, il backup passa su exFAT ed ext4. NTFS con il driver del kernel (`ntfs3`) perde un archivio già confermato se la chiavetta è sfilata: `chiavetta.sh` lo rifiuta. Una chiavetta vera non è ancora provata. (d) Un
+   disco finto, il backup passa su exFAT ed ext4. NTFS con il driver del kernel (`ntfs3`) perde un archivio già confermato se la chiavetta è sfilata: `chiavetta.sh` lo rifiuta. **230b:** già inserita all'accensione con il disco cifrato ora si monta. Una chiavetta vera non è ancora provata. (d) Un
    temporaneo `.chiave_backup-*` rimasto da un'interruzione bloccava i backup con un messaggio muto: **corretto
    nella 120** (il messaggio dice di toglierlo a mano; `TestTemporaneoDellaChiaveRimasto`). (e) La chiave non
    mostrata si toglieva senza fsync della cartella: **corretto nella 120** (fsync dopo la rimozione; il test vede la

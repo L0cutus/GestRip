@@ -399,28 +399,55 @@ Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un
 
 **L'unità di montaggio**, `media-gestrip\x2dbackup.mount`, riga per riga:
 
-- `WantedBy=` del **dispositivo**, non dell'avvio: si monta all'accensione e ogni volta che si inserisce la chiavetta. Se manca non aspetta nessuno.
+- `WantedBy=` del **dispositivo**, non dell'avvio: si monta ogni volta che la chiavetta compare. Se manca non aspetta nessuno. All'accensione da solo non basta: vedi il servizio qui sotto.
 - `Before=gestrip.service gestrip-notte.service`: allo spegnimento l'ordine si inverte, quindi prima finiscono GestRip e la notte e poi si smonta.
   Provato il 31/12/2026 spegnendo un systemd isolato durante le scritture: con questa riga nessuna persa, senza 27 su 67 hanno trovato la chiavetta già staccata.
 - `TimeoutSec=30s`: con quell'ordine, un montaggio che non finisce tiene fermo anche GestRip. **Al massimo 60 secondi** (30 per fermarlo, 30 per ucciderlo;
-  misurato con un montaggio che ignora lo stop; 30 se si lascia fermare, come in CI), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
+  misurato con un montaggio che ignora lo stop; 30 se si lascia fermare, come in CI), poi GestRip parte senza chiavetta e la pagina Backup lo dice. Se il
+  comando è bloccato dentro il kernel e non si lascia nemmeno uccidere, systemd aspetta altri 30 secondi (letto nel codice, non provato). Resta sotto i 3 minuti che l'aiutante degli aggiornamenti dà a `systemctl`.
 - `nofail`: il resto del sistema non aspetta la chiavetta. Senza, `local-fs.target` aspetta gli stessi 60 secondi.
 - `LazyUnmount=yes`: una chiavetta sfilata mentre un file è aperto si stacca lo stesso; senza, `umount` risponde «busy» e quella rimessa non si vedrebbe.
 - `nosuid,nodev,noexec`: sulla chiavetta ci sono solo archivi.
+
+**Il servizio dell'accensione**, `gestrip-chiavetta-avvio.service` (slice 230b, D-304). Con il disco cifrato la chiavetta c'è già mentre il PC aspetta la password. Quando poi
+parte il sistema vero, per systemd passa da «in attivazione» ad «attiva», e l'aggancio al dispositivo scatta solo da «inattiva»: la chiavetta non si montava e i backup
+fallivano finché qualcuno non la toglieva e rimetteva. Provato il 31/12/2026 in una macchina virtuale con Ubuntu 26.04 e disco cifrato.
+
+- `ConditionPathExists=` sul collegamento con l'UUID: senza chiavetta il servizio finisce subito e GestRip parte. `WantedBy=multi-user.target` messo sul montaggio, invece,
+  farebbe aspettare il dispositivo che manca.
+- `systemctl start --no-block`: mette in coda **lo stesso** montaggio e finisce. GestRip lo aspetta per il `Before=` del montaggio. Se l'aggancio al dispositivo l'ha già
+  chiesto non ne parte un secondo: il massimo resta quello del montaggio. Limite: una chiavetta sfilata nell'attimo fra il controllo e il montaggio fa aspettare il dispositivo
+  fino a 90 secondi (il tempo predefinito di systemd; dedotto, non provato).
+- `Before=gestrip.service gestrip-notte.service`: il montaggio va in coda prima che partano.
+- **Se la chiavetta compare un attimo dopo il controllo** non si perde: se non era stata vista nella fase della password parte da «inattiva», e scatta l'aggancio al
+  dispositivo. Se era stata vista, il collegamento c'era già (udev lo crea prima di annunciarla). Provata inserendola da 1,5 a 5 secondi dopo la password: 7 volte su 7 montata.
+  Montata tardi, GestRip può essere già partito, e il montaggio gli arriva lo stesso.
+
+**Un PC preparato prima della 230b:** si rilancia `chiavetta.sh` con lo stesso UUID. Aggiunge il servizio e lascia il resto com'è.
+
+**Per togliere tutto:**
+
+```
+sudo systemctl disable --now 'media-gestrip\x2dbackup.mount' gestrip-chiavetta-avvio.service
+sudo rm '/etc/systemd/system/media-gestrip\x2dbackup.mount' /etc/systemd/system/gestrip-chiavetta-avvio.service
+sudo systemctl daemon-reload
+```
+
+Poi si toglie la riga `backup_chiavetta` da `apparecchio.conf` e si riavvia GestRip: senza quella riga i backup non si fanno.
 
 **Senza chiavetta** la cartella resta vuota, di `root:root` 0755. Conta: se GestRip parte senza chiavetta, `ReadWritePaths` la rende scrivibile
 dentro il servizio, e solo il proprietario impedisce a GestRip di scrivere sul disco interno. In più il backup controlla ogni volta che lì sia montato un disco diverso da quello dei dati.
 
 **Cosa rifiuta** (uscita 1, «RIFIUTO», niente cambiato): posa mancante o con unità vecchie; UUID assente o doppio; NTFS e altri formati; disco del sistema o dei
 dati, o che non si riconosce; sola lettura; kernel senza il driver del formato; chiavetta già montata altrove; un'altra già lì; `/media/gestrip-backup` non
-vuota o di un altro proprietario; un'unità di montaggio con quel nome non scritta dallo script; un altro lancio in corso; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia; configurazione troppo lunga. Anche una lettura che fallisce è un rifiuto. **Se fallisce dopo**
+vuota o di un altro proprietario; un'unità di montaggio o un servizio con quei nomi non scritti dallo script; un altro lancio in corso; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia; configurazione troppo lunga. Anche una lettura che fallisce è un rifiuto. **Se fallisce dopo**
 («NON RIUSCITO») dice che cosa ha lasciato e i comandi per toglierlo; `apparecchio.conf` cambia solo alla fine, con una rinomina che tiene proprietario e permessi.
 
 **Rilanciato** con la chiavetta già montata: se formato e opzioni sono quelli dell'unità non la tocca, altrimenti la rimonta (anche dopo un lancio interrotto a metà).
 
 **Provato e non provato.** `TestChiavetta…` in una cartella finta; `TestChiavettaConSystemdVero` in CI con systemd, udev e un disco USB finto: backup veri in
-exFAT ed ext4, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, il disco che sparisce mentre il montaggio è in coda all'avvio (i 60 secondi valgono per il comando di montaggio), un blackout durante la scrittura, l'avvio con il
-disco cifrato, archivi di grandezza vera, un Ubuntu con la scrivania, che potrebbe montare la chiavetta da solo in un altro posto.
+exFAT ed ext4, tolto e rimesso, anche con un file aperto, e già presente quando systemd avvia GestRip. L'accensione con il disco cifrato è provata a mano in una macchina
+virtuale, con una chiavetta finta: 11 volte su 11 con la chiavetta, 6 su 6 senza. **Mai provati:** una chiavetta vera sfilata, il disco che sparisce mentre il montaggio è in coda all'avvio (i 60 secondi valgono per il comando di montaggio), un blackout durante la scrittura, archivi di grandezza vera, un Ubuntu con la scrivania, che potrebbe montare la chiavetta da solo in un altro posto.
 
 ## Dati in movimento e ripristino da un backup (slice 274, D-271)
 

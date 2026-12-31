@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ const (
 	accensioneProvaChiavetta = "GESTRIP_PROVA_CHIAVETTA"
 	nomeMount                = `media-gestrip\x2dbackup.mount`
 	targetSpegni             = "gestrip-prova-spegni.target"
+	targetAccendi            = "gestrip-prova-accendi.target"
 	aggiuntaMount            = unitàMount + ".d"
 	aggiuntaNotte            = "/etc/systemd/system/gestrip-notte.service.d"
 	mountAppeso              = "/usr/sbin/mount.appeso"
@@ -47,10 +49,10 @@ func discoFinto(t *testing.T) string {
 	return ""
 }
 
-// agganci: i collegamenti all'unità di montaggio nelle cartelle .wants.
+// agganci: i collegamenti alle due unità della chiavetta nelle cartelle .wants.
 func agganci(t *testing.T) string {
 	t.Helper()
-	return comandoDaRoot(t, "find", "/etc/systemd/system", "-type", "l", "-name", strings.ReplaceAll(nomeMount, `\`, `\\`))
+	return comandoDaRoot(t, "find", "/etc/systemd/system", "-type", "l", "(", "-name", strings.ReplaceAll(nomeMount, `\`, `\\`), "-o", "-name", filepath.Base(unitàAvvio), ")")
 }
 
 // togli stacca il disco come se qualcuno sfilasse la chiavetta: nessuno smontaggio prima.
@@ -144,7 +146,7 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 		}
 		aspettaChe(t, "scsi_debug non si scarica", 30*time.Second, func() bool { _, err := lanciaDaRoot("modprobe", "-r", "scsi_debug"); return err == nil })
 	})
-	c.macchinaPosata(t, []string{nomeMount, targetSpegni}, []string{unitàMount, aggiuntaMount, aggiuntaNotte, mountAppeso})
+	c.macchinaPosata(t, []string{nomeMount, filepath.Base(unitàAvvio), targetSpegni, targetAccendi}, []string{aggiuntaMount, aggiuntaNotte, mountAppeso})
 	var err error
 	c.script, err = filepath.Abs(filepath.Join("..", "..", "deploy", "chiavetta.sh"))
 	must(t, err)
@@ -200,18 +202,35 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	if s := comandoDaRoot(t, "stat", "-c", "%U:%G:%a", confMacchina); s != "root:"+utenteDelServizio+":640\n" {
 		t.Errorf("proprietario e permessi della configurazione: %q", s)
 	}
-	if s := agganci(t); s != "/etc/systemd/system/"+strings.TrimSpace(comandoDaRoot(t, "systemd-escape", "-p", "--suffix=device", "/dev/disk/by-uuid/"+id))+".wants/"+nomeMount+"\n" {
-		t.Errorf("agganci: %q", s)
+	voluti := []string{"/etc/systemd/system/multi-user.target.wants/" + filepath.Base(unitàAvvio),
+		"/etc/systemd/system/" + strings.TrimSpace(comandoDaRoot(t, "systemd-escape", "-p", "--suffix=device", "/dev/disk/by-uuid/"+id)) + ".wants/" + nomeMount}
+	if s := strings.Fields(agganci(t)); !slices.Equal(slices.Sorted(slices.Values(s)), slices.Sorted(slices.Values(voluti))) {
+		t.Errorf("agganci: %q, voluti %q", s, voluti)
 	}
 	// Con le opzioni che scrive il kernel vero lo script la riconosce a posto, e non la rimonta.
 	da := mostra(t, nomeMount, "ActiveEnterTimestampMonotonic")
-	contieneTutto(t, "rilanciato", c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita, nomeMount+": già fatto", "apparecchio.conf: già fatto")
+	contieneTutto(t, "rilanciato", c.riesce(t, "", "bash '"+c.script+"' "+id)[0].uscita, nomeMount+": già fatto", unitàAvvio+": già fatto", "apparecchio.conf: già fatto")
 	if a := mostra(t, nomeMount, "ActiveEnterTimestampMonotonic"); a != da || a == "0" {
 		t.Errorf("rilanciato ha rimontato la chiavetta: %q e %q", da, a)
 	}
 	c.backup(t, "inserita dopo l'avvio")
 	c.riavvia(t)
 	c.backup(t, "già inserita all'avvio")
+
+	// Accensione con la chiavetta che per systemd c'è già, come con il disco cifrato: l'aggancio al dispositivo non scatta (slice 230b, D-304).
+	comandoDaRoot(t, "systemctl", "stop", scambio.NomeServizio, nomeMount)
+	time.Sleep(2 * time.Second)
+	if c.montata(t) {
+		t.Fatal("la chiavetta si è rimontata da sola: la prova non imita un dispositivo già presente")
+	}
+	c.accendi(t)
+	if !c.montata(t) {
+		t.Fatal("accesa con la chiavetta già presente: non è montata")
+	}
+	if m, g := istanteDi(t, nomeMount, "ActiveEnterTimestampMonotonic"), istanteDi(t, scambio.NomeServizio, "InactiveExitTimestampMonotonic"); g < m {
+		t.Errorf("GestRip è partito %v prima del montaggio", m-g)
+	}
+	c.backup(t, "già presente all'accensione")
 
 	c.togli(t)
 	c.senzaChiavetta(t)
@@ -240,12 +259,44 @@ func (c *provaChiavetta) formato(t *testing.T, formato string, mkfs []string) {
 	// Assente all'avvio, inserita dopo.
 	c.togli(t)
 	c.senzaChiavetta(t)
-	c.riavvia(t)
+	comandoDaRoot(t, "systemctl", "stop", scambio.NomeServizio)
+	da = mostra(t, filepath.Base(unitàAvvio), "ConditionTimestampMonotonic")
+	prima := time.Now()
+	c.accendi(t)
+	if d := time.Since(prima); d > 15*time.Second {
+		t.Errorf("senza chiavetta GestRip ha aspettato %v", d)
+	}
+	if s, a := mostra(t, filepath.Base(unitàAvvio), "ConditionResult"), mostra(t, filepath.Base(unitàAvvio), "ConditionTimestampMonotonic"); s != "no" || a == da {
+		t.Errorf("senza chiavetta la condizione del servizio dà %q (guardata a %s, prima %s)", s, a, da)
+	}
 	c.senzaChiavetta(t)
 	c.rimetti(t)
 	aspettaChe(t, "inserita dopo l'avvio non si monta", 30*time.Second, func() bool { return c.montata(t) })
 	c.backup(t, "assente all'avvio, inserita dopo")
 	comandoDaRoot(t, "systemctl", "stop", nomeMount) // per la formattazione dopo
+}
+
+// accendi avvia in una transazione sola le unità di GestRip abilitate all'accensione, come fa multi-user.target, e aspetta che GestRip risponda.
+func (c *provaChiavetta) accendi(t *testing.T) {
+	t.Helper()
+	unità := strings.Join(strings.Fields(comandoDaRoot(t, "find", "/etc/systemd/system/multi-user.target.wants", "-name", "gestrip*", "-printf", "%f ")), " ")
+	contieneTutto(t, "unità dell'accensione", unità, scambio.NomeServizio)
+	f := filepath.Join(t.TempDir(), "accendi")
+	must(t, os.WriteFile(f, []byte("[Unit]\nWants="+unità+"\nAfter="+unità+"\n"), 0o600))
+	comandoDaRoot(t, "install", "-m", "0644", f, "/etc/systemd/system/"+targetAccendi)
+	comandoDaRoot(t, "systemctl", "daemon-reload")
+	comandoDaRoot(t, "systemctl", "start", "--no-block", targetAccendi) // con un montaggio appeso dura più del limite di comandoDaRoot
+	aspettaChe(t, "l'accensione non finisce", 100*time.Second, func() bool { return mostra(t, targetAccendi, "ActiveState") == "active" })
+	c.risponde(t)
+	comandoDaRoot(t, "systemctl", "stop", targetAccendi)
+}
+
+// istanteDi è una proprietà …Monotonic di un'unità.
+func istanteDi(t *testing.T, unità, proprietà string) time.Duration {
+	t.Helper()
+	n, err := strconv.ParseInt(mostra(t, unità, proprietà), 10, 64)
+	must(t, err)
+	return time.Duration(n) * time.Microsecond
 }
 
 // dropIn scrive una drop-in e ricarica systemd.
@@ -284,22 +335,31 @@ ExecStart=/bin/bash -c 'n=0; persi=0; fine=0; s() { fine=$$((SECONDS+4)); }; tra
 	comandoDaRoot(t, "rm", "-f", "--", diarioOrdine)
 }
 
-// montaggioAppeso: un montaggio che non finisce ritarda GestRip di un minuto al massimo, e poi GestRip parte.
+// montaggioAppeso: un montaggio che non finisce ritarda GestRip di un minuto al massimo, anche se lo chiedono tutti e due gli agganci, e poi GestRip parte.
 func (c *provaChiavetta) montaggioAppeso(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "appeso")
 	must(t, os.WriteFile(f, []byte("#!/bin/bash\ntrap '' TERM INT HUP\nwhile :; do sleep 1; done\n"), 0o600))
 	comandoDaRoot(t, "install", "-m", "0755", f, mountAppeso)
 	dropIn(t, aggiuntaMount, "[Mount]\nType=appeso\nOptions=\nOptions=nofail\n")
-	comandoDaRoot(t, "systemctl", "start", "--no-block", nomeMount)
-	comandoDaRoot(t, "systemctl", "start", "--no-block", scambio.NomeServizio)
-	aspettaChe(t, "con un montaggio appeso GestRip non parte", 100*time.Second, func() bool { return mostra(t, scambio.NomeServizio, "ActiveState") == "active" })
-	// Quanto ha tenuto fermo GestRip il montaggio, dai tempi di systemd.
-	da, err := strconv.ParseInt(mostra(t, nomeMount, "InactiveExitTimestampMonotonic"), 10, 64)
-	must(t, err)
-	a, err := strconv.ParseInt(mostra(t, nomeMount, "InactiveEnterTimestampMonotonic"), 10, 64)
-	must(t, err)
-	if d := time.Duration(a-da) * time.Microsecond; d < 29*time.Second || d > 63*time.Second { // 30 s se mount si lascia fermare, 60 se va ucciso
-		t.Errorf("il montaggio appeso è durato %v, voluti da 30 a 60 s", d)
+	comandoDaRoot(t, "systemctl", "start", "--no-block", nomeMount) // l'aggancio al dispositivo
+	aspettaChe(t, "il montaggio appeso non parte", 10*time.Second, func() bool { return mostra(t, nomeMount, "ActiveState") == "activating" })
+	da := istanteDi(t, nomeMount, "InactiveExitTimestampMonotonic")
+	c.accendi(t)
+	// Quanto è rimasto fermo GestRip e quanto è durato il montaggio, dai tempi di systemd: 30 s se mount si lascia fermare, 60 se va ucciso.
+	for nome, a := range map[string]time.Duration{"il montaggio appeso è durato": istanteDi(t, nomeMount, "InactiveEnterTimestampMonotonic"),
+		"GestRip ha aspettato": istanteDi(t, scambio.NomeServizio, "InactiveExitTimestampMonotonic")} {
+		if d := a - da; d < 29*time.Second || d > 65*time.Second {
+			t.Errorf("%s %v, voluti da 30 a 60 s", nome, d)
+		}
+	}
+	// Il secondo aggancio c'è stato davvero, a montaggio in corso, ed è riuscito.
+	servizio := filepath.Base(unitàAvvio)
+	if a := istanteDi(t, servizio, "ExecMainStartTimestampMonotonic"); a < da || a > istanteDi(t, nomeMount, "InactiveEnterTimestampMonotonic") ||
+		mostra(t, servizio, "ConditionResult") != "yes" || mostra(t, servizio, "Result") != "success" || mostra(t, servizio, "ExecMainStatus") != "0" {
+		t.Errorf("il servizio dell'accensione non ha chiesto il montaggio mentre era in corso: partito %v dopo, condizione %q, esito %q", a-da, mostra(t, servizio, "ConditionResult"), mostra(t, servizio, "Result"))
+	}
+	if a := istanteDi(t, nomeMount, "InactiveExitTimestampMonotonic"); a != da {
+		t.Errorf("il secondo aggancio ha fatto ripartire il montaggio, %v dopo", a-da)
 	}
 	c.risponde(t)
 	if s := mostra(t, nomeMount, "Result"); s != "timeout" {

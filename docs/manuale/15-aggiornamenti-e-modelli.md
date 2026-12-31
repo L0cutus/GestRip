@@ -188,6 +188,8 @@ blackout sa dove si era fermato.
 
 ### Se manca la corrente durante un aggiornamento o un ritorno
 
+Se all'accensione il PC chiede la **password del disco**, scrivila: finché nessuno la scrive GestRip resta spento, e i 20 minuti qui sotto si contano da quel momento.
+
 **Riaccendi il PC e aspetta 20 minuti**, senza dare comandi e senza spostare file. Intanto nel browser si può vedere la pagina
 «GestRip è fermo», o per qualche momento niente. GestRip controlla da solo a che punto era:
 

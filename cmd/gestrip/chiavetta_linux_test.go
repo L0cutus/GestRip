@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -54,6 +55,7 @@ const numeroFinto = `function n(s) {return "8:" (index("abcdefghijklmnopqrstuvwx
 const (
 	uuidChiavetta = "1A2B-3C4D"
 	unitàMount    = `/etc/systemd/system/media-gestrip\x2dbackup.mount`
+	unitàAvvio    = "/etc/systemd/system/gestrip-chiavetta-avvio.service"
 	confMacchina  = apparecchio.PercorsoConfigurazione
 )
 
@@ -152,21 +154,20 @@ func TestChiavettaPreparata(t *testing.T) {
 			if codice != 0 {
 				t.Fatalf("esce con %d:\n%s", codice, out)
 			}
-			b, err := os.ReadFile(c.radice + unitàMount)
-			must(t, err)
-			var righe []string
-			for _, r := range strings.Split(string(b), "\n") {
-				if r != "" && !strings.HasPrefix(r, "#") {
-					righe = append(righe, r)
-				}
-			}
 			voluta := []string{"[Unit]", "Description=GestRip: chiavetta dei backup", "Before=gestrip.service gestrip-notte.service",
 				"[Mount]", "What=/dev/disk/by-uuid/" + uuidChiavetta, "Where=" + chiavettaDellUnità, "Type=" + x.tipo, "Options=" + x.opzioni,
 				"LazyUnmount=yes", "TimeoutSec=30s", "[Install]", `WantedBy=dev-disk-by\x2duuid-1A2B\x2d3C4D.device`}
-			if strings.Join(righe, "\n") != strings.Join(voluta, "\n") {
-				t.Errorf("unità:\n%s\nvoluta:\n%s", strings.Join(righe, "\n"), strings.Join(voluta, "\n"))
+			if righe := righeUnità(t, c.radice+unitàMount); !slices.Equal(righe, voluta) {
+				t.Errorf("unità:\n%q\nvoluta:\n%q", righe, voluta)
 			}
-			if s := c.leggi("systemctl.log"); s != "daemon-reload\nreenable "+filepath.Base(unitàMount)+"\nstart "+filepath.Base(unitàMount)+"\n" {
+			// Il servizio dell'accensione (230b): se la chiavetta c'è mette in coda quel montaggio; il «\» del nome in ExecStart va raddoppiato.
+			voluta = []string{"[Unit]", "Description=GestRip: chiavetta dei backup già inserita all'accensione",
+				"ConditionPathExists=/dev/disk/by-uuid/" + uuidChiavetta, "Before=gestrip.service gestrip-notte.service", "[Service]", "Type=oneshot",
+				`ExecStart=/usr/bin/systemctl start --no-block media-gestrip\\x2dbackup.mount`, "TimeoutStartSec=30s", "[Install]", "WantedBy=multi-user.target"}
+			if righe := righeUnità(t, c.radice+unitàAvvio); !slices.Equal(righe, voluta) {
+				t.Errorf("servizio dell'accensione:\n%q\nvoluto:\n%q", righe, voluta)
+			}
+			if s := c.leggi("systemctl.log"); s != "daemon-reload\nreenable "+filepath.Base(unitàMount)+" "+filepath.Base(unitàAvvio)+"\nstart "+filepath.Base(unitàMount)+"\n" {
 				t.Errorf("systemctl: %q", s)
 			}
 			// Solo in ext4 la cartella principale cambia proprietario, e solo lei.
@@ -198,7 +199,7 @@ func TestChiavettaPreparata(t *testing.T) {
 
 			// Rilanciato: niente cambia.
 			foto := fotoDellaRadice(t, c.radice)
-			if out, codice := c.lancia(uuidChiavetta); codice != 0 || strings.Count(out, "già fatto") != 2 {
+			if out, codice := c.lancia(uuidChiavetta); codice != 0 || strings.Count(out, "già fatto") != 3 {
 				t.Errorf("rilanciato esce con %d:\n%s", codice, out)
 			}
 			if dopo := fotoDellaRadice(t, c.radice); !maps.Equal(foto, dopo) {
@@ -208,7 +209,43 @@ func TestChiavettaPreparata(t *testing.T) {
 	}
 }
 
-// Una chiavetta nuova al posto di quella di prima: cambia l'unità, non la configurazione.
+// righeUnità: le righe di un'unità, senza commenti e righe vuote.
+func righeUnità(t *testing.T, percorso string) []string {
+	t.Helper()
+	b, err := os.ReadFile(percorso)
+	must(t, err)
+	return slices.DeleteFunc(strings.Split(string(b), "\n"), func(r string) bool { return r == "" || strings.HasPrefix(r, "#") })
+}
+
+// Su un PC preparato con la 230 il rilancio aggiunge il servizio dell'accensione e non tocca il resto. Se poi non riesce dice di togliere solo quello.
+func TestChiavettaDellaSlice230(t *testing.T) {
+	for _, rotto := range []string{"", "rotto-reenable"} {
+		c := nuovaChiavetta(t)
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+			t.Fatalf("%d\n%s", codice, out)
+		}
+		voluta := fotoDellaRadice(t, c.radice)
+		must(t, os.Remove(c.radice+unitàAvvio))
+		if rotto != "" {
+			c.scrivi(t, rotto, "")
+		}
+		out, codice := c.lancia(uuidChiavetta)
+		if rotto == "" && (codice != 0 || !strings.Contains(out, unitàMount+": già fatto") || !strings.Contains(out, unitàAvvio+": scritto")) {
+			t.Errorf("esce con %d:\n%s", codice, out)
+		}
+		if rotto != "" {
+			if codice != 1 || strings.Contains(out, "disable --now 'media") {
+				t.Errorf("esce con %d:\n%s", codice, out)
+			}
+			contieneTutto(t, "come si toglie", out, unitàMount+" c'era già, uguale", "sudo systemctl disable --now 'gestrip-chiavetta-avvio.service'\n", "sudo rm '"+unitàAvvio+"'\n")
+		}
+		if dopo := fotoDellaRadice(t, c.radice); !maps.Equal(voluta, dopo) {
+			t.Errorf("%q: è cambiato altro:\n%v\n%v", rotto, voluta, dopo)
+		}
+	}
+}
+
+// Una chiavetta nuova al posto di quella di prima: cambiano le due unità, non la configurazione.
 func TestChiavettaNuova(t *testing.T) {
 	c := nuovaChiavetta(t)
 	if out, codice := c.lancia(uuidChiavetta); codice != 0 {
@@ -223,6 +260,9 @@ func TestChiavettaNuova(t *testing.T) {
 	foto := fotoDellaRadice(t, c.radice)
 	if !strings.Contains(foto[unitàMount], "What=/dev/disk/by-uuid/9999-0000\n") || strings.Contains(foto[unitàMount], uuidChiavetta) || foto[confMacchina] != conf {
 		t.Errorf("unità %q, configurazione %q", foto[unitàMount], foto[confMacchina])
+	}
+	if !strings.Contains(foto[unitàAvvio], "ConditionPathExists=/dev/disk/by-uuid/9999-0000\n") || strings.Contains(foto[unitàAvvio], uuidChiavetta) {
+		t.Errorf("servizio dell'accensione: %q", foto[unitàAvvio])
 	}
 }
 
@@ -319,6 +359,10 @@ func TestChiavettaRifiuti(t *testing.T) {
 			aggiungi(t, c.radice+"/etc/fstab", "UUID=x "+punto+" exfat nofail 0 0\n")
 		}},
 		{"unità mascherata", "forse un'unità mascherata", func(t *testing.T, c chiavettaFinta) { must(t, os.Symlink("/dev/null", c.radice+unitàMount)) }},
+		{"servizio mascherato", "forse un'unità mascherata", func(t *testing.T, c chiavettaFinta) { must(t, os.Symlink("/dev/null", c.radice+unitàAvvio)) }},
+		{"servizio di un altro", unitàAvvio + " non l'ho scritta io", func(t *testing.T, c chiavettaFinta) {
+			must(t, os.WriteFile(c.radice+unitàAvvio, []byte("[Service]\nExecStart=/bin/true\n"), 0o644))
+		}},
 		{"altro percorso nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta = /media/altra\n")},
 		{"riga vuota nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta =\n")},
 		{"riga doppia nella configurazione", "GestRip può scrivere solo in", conf("backup_chiavetta=" + punto + "\n backup_chiavetta = " + punto + "\n")},
@@ -411,7 +455,7 @@ func TestChiavettaRifiuti(t *testing.T) {
 func TestChiavettaNonRiuscita(t *testing.T) {
 	for _, x := range []struct{ nome, rotto, dice string }{
 		{"daemon-reload", "rotto-daemon-reload", "systemd non rilegge le unità"},
-		{"abilitazione", "rotto-reenable", "non si abilita"},
+		{"abilitazione", "rotto-reenable", "le unità non si abilitano"},
 		{"montaggio", "rotto-start", "non si monta"},
 		{"scrittura", "non-scrive", "non riesce a scrivere sulla chiavetta"},
 		{"sfilata prima della prova", "sfilata", "è stata tolta?"},
@@ -425,8 +469,8 @@ func TestChiavettaNonRiuscita(t *testing.T) {
 			if codice != 1 || !strings.Contains(out, "NON RIUSCITO: ") || !strings.Contains(out, x.dice) || strings.Contains(out, "RIFIUTO") {
 				t.Fatalf("esce con %d:\n%s", codice, out)
 			}
-			contieneTutto(t, "come si toglie", out, `sudo systemctl disable --now 'media-gestrip\x2dbackup.mount'`,
-				`sudo rm '`+unitàMount+`'`, "sudo systemctl daemon-reload", confMacchina+" non è cambiato")
+			contieneTutto(t, "come si toglie", out, `sudo systemctl disable --now 'media-gestrip\x2dbackup.mount' 'gestrip-chiavetta-avvio.service'`,
+				`sudo rm '`+unitàMount+`' '`+unitàAvvio+`'`, "sudo systemctl daemon-reload", confMacchina+" non è cambiato")
 			if dopo := fotoDellaRadice(t, c.radice); dopo[confMacchina] != prima {
 				t.Errorf("configurazione cambiata: %q", dopo[confMacchina])
 			}
@@ -470,7 +514,7 @@ func TestChiavettaNonRiuscita(t *testing.T) {
 			t.Fatalf("%d\n%s", codice, out)
 		}
 		c.scrivi(t, "rotto-daemon-reload", "")
-		if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "c'era già, uguale") || strings.Contains(out, "sudo rm") {
+		if out, codice := c.lancia(uuidChiavetta); codice != 1 || strings.Count(out, "c'era già, uguale") != 2 || strings.Contains(out, "sudo rm") {
 			t.Errorf("esce con %d:\n%s", codice, out)
 		}
 	})
@@ -479,8 +523,49 @@ func TestChiavettaNonRiuscita(t *testing.T) {
 		c := nuovaChiavetta(t)
 		must(t, os.WriteFile(filepath.Join(c.f, "mv"), []byte("#!/bin/bash\nexit 1\n"), 0o755))
 		out, codice := c.lancia(uuidChiavetta)
-		if codice != 1 || !strings.Contains(out, "NON RIUSCITO: non riesco a scrivere") || !strings.Contains(out, "l'unità di montaggio non è cambiata") || strings.Contains(out, "sudo rm") {
+		if codice != 1 || !strings.Contains(out, "NON RIUSCITO: non riesco a scrivere") || strings.Count(out, "non è cambiato") != 3 || strings.Contains(out, "sudo rm") {
 			t.Errorf("esce con %d:\n%s", codice, out)
+		}
+	})
+	// Le due unità puntano a chiavette diverse (un cambio interrotto fra le due scritture). Tornando alla prima, se il montaggio non si scrive, il
+	// servizio che c'era già non va tolto.
+	t.Run("cambio interrotto", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+			t.Fatalf("%d\n%s", codice, out)
+		}
+		voluta := fotoDellaRadice(t, c.radice)
+		must(t, os.WriteFile(c.radice+unitàMount, []byte(strings.ReplaceAll(strings.Join(append([]string{"# Scritto da deploy/chiavetta.sh (GestRip)"}, righeUnità(t, c.radice+unitàMount)...), "\n"), uuidChiavetta, "9999-0000")), 0o644))
+		mv := filepath.Join(c.f, "mv")
+		must(t, os.WriteFile(mv, []byte("#!/bin/bash\nexit 1\n"), 0o755))
+		out, codice := c.lancia(uuidChiavetta)
+		if codice != 1 || !strings.Contains(out, unitàAvvio+" c'era già, uguale") || !strings.Contains(out, unitàMount+" non è cambiato") || strings.Contains(out, "sudo rm") {
+			t.Errorf("esce con %d:\n%s", codice, out)
+		}
+		must(t, os.Remove(mv))
+		// Un confronto che non riesce non è un «diverso»: si rifiuta prima di scrivere.
+		cmp, prima := filepath.Join(c.f, "cmp"), fotoDellaRadice(t, c.radice)
+		must(t, os.WriteFile(cmp, []byte("#!/bin/bash\nexit 2\n"), 0o755))
+		if out, codice := c.lancia(uuidChiavetta); codice != 1 || !strings.Contains(out, "RIFIUTO: non riesco a leggere") || !maps.Equal(prima, fotoDellaRadice(t, c.radice)) {
+			t.Errorf("confronto rotto: esce con %d:\n%s", codice, out)
+		}
+		must(t, os.Remove(cmp))
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 || !maps.Equal(voluta, fotoDellaRadice(t, c.radice)) {
+			t.Errorf("rilanciato esce con %d, o le unità non tornano uguali:\n%s", codice, out)
+		}
+	})
+	// Scritto il montaggio, il servizio no: si toglie solo il primo, e il rilancio finisce il lavoro.
+	t.Run("servizio non scritto", func(t *testing.T) {
+		c := nuovaChiavetta(t)
+		mv := filepath.Join(c.f, "mv")
+		must(t, os.WriteFile(mv, []byte("#!/bin/bash\ncase \"$*\" in *avvio.service*) exit 1;; esac\nexec /usr/bin/mv \"$@\"\n"), 0o755))
+		out, codice := c.lancia(uuidChiavetta)
+		if codice != 1 || !strings.Contains(out, "sudo rm '"+unitàMount+"'\n") || !strings.Contains(out, unitàAvvio+" non è cambiato") || c.leggi("systemctl.log") != "" {
+			t.Errorf("esce con %d:\n%s", codice, out)
+		}
+		must(t, os.Remove(mv))
+		if out, codice := c.lancia(uuidChiavetta); codice != 0 {
+			t.Errorf("rilanciato esce con %d:\n%s", codice, out)
 		}
 	})
 	t.Run("nuova che non si monta", func(t *testing.T) {
