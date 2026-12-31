@@ -789,7 +789,8 @@ dove cadono meglio (coordinatore, 07/11/2026).
    - l'aiutante che decide è quello della versione installata: il primo aggiornamento verso questa versione aspetta ancora 15 minuti;
    - se `serve` uscisse senza errore, `Restart=on-failure` non lo riavvierebbe: servizio «inactive» e attesa di 15 minuti;
    - una versione che cade solo dopo qualche minuto a ogni avvio arriva a 3 riavvii tardi, o ai 15 minuti.
-55. **Dopo un blackout in attesa o a metà ritorno nessun comando rimette database e versione (ricetta della 217,
+55. **Chiusa come gruppo (D-296, 30/12/2026): slice 269, 272, 276 e 280; le rinomine a metà sono la voce 102.**
+   **Dopo un blackout in attesa o a metà ritorno nessun comando rimette database e versione (ricetta della 217,
    24/12/2026). Dedotto dal codice, da provare.** Al riavvio il giornale è «interrotta» e `serve` non parte. `giornale
    risolvi` toglie il blocco ma non rimette né `gestrip.db` né `current`: oggi lo fa un tecnico a mano. **Da risolvere prima
    del negozio** (coordinatore, 24/12/2026): una slice dopo la 217a.
@@ -1080,6 +1081,12 @@ dove cadono meglio (coordinatore, 07/11/2026).
    «Se manca il file di configurazione». Da decidere se metterne una copia accanto ai backup: è una proprietà della macchina, e su un'altra non deve valere da sola.
 101. **`apparecchio.conf` che c'è ma ha perso delle righe (slice 292, 30/12/2026).** Per GestRip è una configurazione valida: senza le righe dell'AI del negozio il
    testo dei dettati può andare all'AI esterna, se il titolare ne ha confermata una. Della chiavetta che manca avvisa già la pagina dei backup.
+102. **Blackout a metà delle rinomine del database, nel ritorno automatico o nel torna-indietro (staccata dalla 55 con la D-296, 30/12/2026). Alta; prima di altri negozi, non prima del
+   primo; insieme a 88 e 89. Solo letto.** I file del database (`gestrip.db`, `-wal`, `-journal`) possono restare divisi fra la cartella dei dati e quella dei messi da parte. GestRip
+   resta fermo con la pagina di blocco e i dati sono tutti su disco, ma li rimette a posto un tecnico. Il database non va mai aperto finché accanto c'è il `-wal` dell'altra versione.
+103. **Manca uno strumento per decifrare il database dello standalone (OPS-29, 31/12/2026).** La guida del passaggio dice che serve una persona esperta. Lo script c'è solo
+   dentro il banco (`tools/banco/catena.go`, `decifraStandalone`). **Chiusa (D-301, 31/12/2026):**
+   nessuno strumento nel programma. Per il primo passaggio lo script si prepara e si prova a parte. Si riapre se un altro negozio che usa lo standalone vuole passare al Go.
 
 ## Note per lo standalone
 

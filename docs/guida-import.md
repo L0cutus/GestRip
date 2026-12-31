@@ -65,7 +65,7 @@ destinazione:
   cifrato);
 - se l'arresto è caduto fra i media e il database, una cartella `media/` senza `gestrip.db`.
 
-Regola: **i resti si tolgono a mano**, il Go non cancella mai dati da solo.
+Regola: **i resti non si cancellano**, e il Go non cancella mai dati da solo.
 - Un nuovo `gestrip import` rifiuta di partire finché ci sono i resti e dice quale ha trovato.
 - `gestrip serve` non parte se il database manca e accanto ci sono i resti: non crea un database
   vuoto vicino alle foto dei clienti.
@@ -74,5 +74,7 @@ Un import interrotto non lascia mai un `gestrip.db` vuoto: il database prende il
 negozio non si è ancora lavorato, è il resto di un primo avvio di `gestrip serve` interrotto: l'import lo rifiuta («esiste già»). Si
 sposta da un'altra parte, insieme a `gestrip.db-wal` e `gestrip.db-shm` se ci sono, e poi si fa l'import, **prima** di avviare GestRip, che altrimenti preparerebbe un database nuovo.
 
-Cosa fare: guardare che cosa c'è, cancellare la cartella `.gestrip-import-*` e la `media/` senza
-database (sono solo copie: lo standalone ha ancora tutto), poi rifare l'import da capo.
+Cosa fare: non cancellare niente, nemmeno `.gestrip-import-*` e `media/`, e rifare l'import in una
+**cartella dei dati nuova**, come dice il programma. I passi sono in
+[guida-passaggio.md](guida-passaggio.md), «Rifare l'import». La cartella di prima si toglie solo quando il
+negozio lavora sui dati nuovi e c'è un backup verificato: ha dentro dati dei clienti in chiaro.
