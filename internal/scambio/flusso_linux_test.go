@@ -26,6 +26,7 @@ import (
 var giroCompleto = []string{"verifica", "copia", "versione", "ferma", "copiadb", "cambio", "scambia", "prova", "avvia", "stato", "salute",
 	"binario", "massimo", "esito"}
 
+// inventario: OPS-20
 func TestGiroRiuscito(t *testing.T) {
 	p := nuovaProva(t)
 	p.richiedi(t, "1.3.0")
@@ -170,6 +171,7 @@ func TestScambioAMeta(t *testing.T) {
 	}
 }
 
+// inventario: OPS-20
 // L'attesa della nuova: in ritardo ma in tempo, ancora in avvio, fallita.
 func TestAttesaDellaNuova(t *testing.T) {
 	t.Run("in ritardo ma in tempo", func(t *testing.T) {

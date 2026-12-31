@@ -167,6 +167,7 @@ func controllaAndataERitorno(t *testing.T, src, dst *sql.DB) {
 	}
 }
 
+// inventario: OPS-05, CLI-22
 // Import completo del database sintetico (tutte le tabelle mappate, un valore diverso in ogni
 // colonna): riconciliato a zero differenze e zero avvisi, e ogni colonna Go ha il valore tradotto
 // atteso (istanti a sei e a tre decimali, date, booleani, JSON, ruoli, email). Poi:
@@ -347,7 +348,7 @@ func contenuto(t *testing.T, p string) map[string][][]any {
 	return m
 }
 
-// inventario: OPS-04
+// inventario: OPS-04, OPS-05
 // La destinazione è sempre nuova: due import della stessa sorgente in due destinazioni, a ore
 // diverse, danno lo stesso contenuto in tutte le tabelle (anche sqlite_sequence), gli stessi media
 // (nomi, byte, permessi) e lo stesso report, a parte l'istante dell'import.
@@ -404,7 +405,7 @@ func controllaBloccato(t *testing.T, dir string, o Opzioni, es Esito) Report {
 	return r
 }
 
-// inventario: OPS-01
+// inventario: OPS-01, OPS-05
 // Database corrotto (byte rovinati nell'intestazione o in una pagina), troncato o incompleto
 // (una tabella mancante): l'import non attiva niente e il report dice bloccato con il motivo.
 func TestSorgenteRovinataNonAttivaNiente(t *testing.T) {
@@ -611,6 +612,7 @@ func TestEmailDegliUtenti(t *testing.T) {
 	})
 }
 
+// inventario: OPS-05
 // Il report non contiene mai valori dei dati: nessuno dei valori sensibili inventati (email,
 // hash della password, segreti dei provider, token in chiaro, nomi, telefoni, hash in esadecimale,
 // indirizzi e contenuto dei file media).
@@ -639,7 +641,7 @@ func TestReportSenzaValori(t *testing.T) {
 	}
 }
 
-// inventario: OPS-01
+// inventario: OPS-01, OPS-05
 // I rifiuti prima di aprire la sorgente non lasciano nessun file: modalità mancante, doppia,
 // -riferimento vuoto o dato con -sintetico, SHA-256 sbagliato o malformato, dimensione sbagliata,
 // -wal (o -journal, -shm) accanto alla sorgente, destinazione o report già esistenti.

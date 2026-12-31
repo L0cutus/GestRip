@@ -41,7 +41,7 @@ func consegnaProva(t *testing.T, b *Buste, ids ...int64) {
 	}
 }
 
-// inventario: ORE-14
+// inventario: ORE-14, OPS-05
 // Il lotto si cerca per uguaglianza esatta del gettone, solo inviato e con l'accesso pubblico acceso: un gettone
 // che non c'è, vuoto, con un carattere in più o in meno o di maiuscole diverse, un lotto non inviato e un lotto
 // importato spento («disabled-import-…») sono lo stesso rifiuto, e nessuno scrive niente. Il gettone di 32

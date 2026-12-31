@@ -127,6 +127,7 @@ func errori(rif *Rifiuto) map[string][]string {
 	return rif.Errori
 }
 
+// inventario: ADM-11, RIP-H-46
 // «an installation with nothing typed»: nessuna famiglia configurata, niente di predefinito.
 func TestNienteDiPartenza(t *testing.T) {
 	i, d := impostazioniDiProva(t)
@@ -145,6 +146,7 @@ func TestNienteDiPartenza(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11
 // «what the owner types»: indirizzo e modello rendono usabile l'estrazione, il solo indirizzo la trascrizione;
 // salvati nelle chiavi dello standalone, la chiave fra i segreti dei provider; il client li legge.
 func TestSalvaEdLeggi(t *testing.T) {
@@ -184,6 +186,7 @@ func TestSalvaEdLeggi(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11, RIP-H-46
 // I rifiuti del changeset, uno per campo e con i messaggi dello standalone; niente scritto, nessuna riga di audit.
 func TestRifiuti(t *testing.T) {
 	lungo := func(n int) string { return strings.Repeat("è", n) }
@@ -240,6 +243,7 @@ func TestRifiuti(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11, RIP-H-46
 // Il glossario di 1999 caratteri nella forma a una riga (667 voci) ci sta; quello salvato è la forma a righe.
 func TestGlossarioAlLimite(t *testing.T) {
 	i, d := impostazioniDiProva(t)
@@ -249,6 +253,7 @@ func TestGlossarioAlLimite(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Assist.Glossary: forma salvata, forma a una riga, eccesso.
 func TestGlossario(t *testing.T) {
 	for _, c := range []struct{ dentro, salvato, rete string }{
@@ -317,6 +322,7 @@ func TestPartiIndirizzo(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11, RIP-H-46
 // «a key never travels in the clear to somewhere else»: in chiaro solo verso questa macchina, https ovunque.
 func TestChiaveInChiaroSoloQui(t *testing.T) {
 	for _, e := range []string{"http://127.0.0.1:11434", "http://localhost:8900", "http://[::1]:8080", "http://[0:0:0:0:0:0:0:1]:1",
@@ -349,6 +355,7 @@ func TestChiaveInChiaroSoloQui(t *testing.T) {
 	salvaBene(t, i, FamigliaEstrazione, Modulo{"endpoint": "http://modelli.example.invalid", "clear_secret": "true"})
 }
 
+// inventario: ADM-11, RIP-H-46
 // «the secret»: casella vuota o di spazi = tiene; «Cancella la chiave salvata» vince su una chiave scritta; mai
 // nel rifiuto, nemmeno quella tenuta.
 func TestLaChiave(t *testing.T) {
@@ -444,6 +451,7 @@ func TestSoloICambiati(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11
 // «the audit line»: assist.provider_configured con la famiglia, i soli nomi dei campi cambiati (nell'ordine di
 // keys/1) e se è configurata; mai un valore; nella stessa transazione.
 func TestAuditDelSalvataggio(t *testing.T) {
@@ -581,6 +589,7 @@ func modelloFintoPerLaPagina(t *testing.T, i *Impostazioni) *modellofinto.Server
 	return f
 }
 
+// inventario: ADM-11
 // La prova: la frase fissa senza clienti, con il client della 106 sulla configurazione salvata (chiave come
 // Bearer, un solo messaggio dell'utente nel formato corto), audit assist.extract con soli conteggi.
 func TestProva(t *testing.T) {
@@ -636,6 +645,7 @@ func TestProvaDatabaseChiuso(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11, RIP-H-46
 // I limiti delle lunghezze sono compresi: 255, 120 e 255 caratteri esatti si salvano.
 func TestLunghezzeAlLimite(t *testing.T) {
 	i, d := impostazioniDiProva(t)
@@ -668,6 +678,7 @@ func TestPaginaSenzaModello(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11
 // La frase della prova è @self_test dello standalone, parola per parola.
 func TestFraseDiProva(t *testing.T) {
 	if FraseDiProva != "Busta 1, anello in oro da stringere di una misura, preventivo 40 euro." {

@@ -25,8 +25,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/scambio"
 )
 
-// gestrip aggiorna (slice 211c, D-220). Voce OPS-22, in parte: niente segno «inventario:» (la voce chiude con la
-// prova vera della 217).
+// gestrip aggiorna (slice 211c, D-220).
 
 const idAggiorna = "0123456789abcdef0123456789abcdef"
 
@@ -183,6 +182,7 @@ func registraEsito(t *testing.T, file, esito, id, messaggio string) {
 	}
 }
 
+// inventario: OPS-20
 // Il giro buono: richiesta giusta (id, versione, sorgente assoluta, 0600), durante l'attesa la nuova versione parte
 // (eccezione della D-207) e la vecchia no, poi «riuscita» con l'id nel giornale e il lucchetto libero. Ordine: backup,
 // segnali ignorati, attesa.
@@ -230,6 +230,7 @@ func TestAggiornaRiuscito(t *testing.T) {
 	}
 }
 
+// inventario: OPS-20
 // Dall'esito al giornale (D-220 C): «fallito» con current sulla vecchia → con ritorno pulito (uscita 1, la vecchia
 // riparte); con current sulla nuova, anche «interrotto», o current illeggibile → senza ritorno (uscita 3) e serve,
 // anche nella versione nuova, non parte.
@@ -499,6 +500,7 @@ func TestAggiornaRifiutiPrimaDelGiornale(t *testing.T) {
 	}
 }
 
+// inventario: OPS-20
 // Backup fallito (finto, e quello vero su una chiavetta che non è montata): «fallita con ritorno pulito», nessuna
 // richiesta, segnali non toccati, lucchetti liberi; serve vecchio riparte.
 func TestAggiornaBackupFallito(t *testing.T) {
@@ -899,6 +901,7 @@ func TestRootRifiutato(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Il lucchetto del giornale su restore, conferma-ripristino e import (D-220 punto 9): occupato → rifiuto chiaro, nessun
 // giornale scritto; libero → si prende e si lascia.
 func TestLucchettoOperazioniOccupato(t *testing.T) {

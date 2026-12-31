@@ -17,7 +17,7 @@ import (
 	"github.com/L0cutus/gestrip/internal/giornale"
 )
 
-// Voce OPS-22, in parte (senza segno «inventario:», vedi giornale_test.go).
+// inventario: OPS-22, OPS-15
 // Il processo vero: gestrip serve con un giornale interrotto scrive il messaggio per il titolare su stderr, apre la
 // pagina di blocco (slice 277) e con SIGTERM esce con 0; con una faccia che non si apre esce con 1, come prima della pagina.
 // gestrip giornale stato dice lo stato ed esce con 0; risolvi con la parola sbagliata esce con 1 e lo dice.
@@ -105,6 +105,7 @@ func tieniGiornale(dati string) int {
 	return 0
 }
 
+// inventario: OPS-22
 // serve con un'operazione in corso (un altro processo tiene il lucchetto e il giornale non ha esito) non parte, esce
 // con 1 e dice di aspettare e riprovare; finito il processo, il giornale è «interrotta» e serve resta fermo.
 func TestServeConOperazioneInCorso(t *testing.T) {

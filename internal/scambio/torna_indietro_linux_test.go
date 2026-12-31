@@ -195,6 +195,7 @@ func (p *provaTorna) nienteMessoDaParte(t *testing.T) {
 var giroTornaFinoAlBinario = []string{"versione " + CapacitaTornaIndietro, "ferma", "esito", "ferma", "scambia", "esito", "avvia", "stato",
 	"salute", "binario"}
 
+// inventario: OPS-21
 // Il giro buono, con -wal, -shm e -journal accanto al database e un archivio media con sottocartelle, un collegamento
 // simbolico e una FIFO (saltati e scritti nel registro): database di prima al suo posto, il database di adesso e i
 // suoi vicini messi da parte, i media collegati (stessi inode), current sulla versione di prima, «ritorno-in-corso»

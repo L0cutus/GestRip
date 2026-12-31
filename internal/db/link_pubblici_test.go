@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 )
 
+// inventario: OPS-05
 // La migrazione 0031 (slice 198, D-189 e D-190) su un database che ha già lotti e buste: i codici in chiaro dei lotti
 // diventano la loro impronta SHA-256 (la stessa di ImprontaEsadecimale, così i link già mandati valgono ancora), le
 // date nuove sono NULL e la versione dei link dell'artigiano è 0.

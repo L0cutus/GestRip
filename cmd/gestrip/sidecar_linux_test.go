@@ -194,6 +194,7 @@ func serveConSidecarAvvisi(t *testing.T, conf string, cat *modelli.Catalogo, con
 	return sup, interna, chiudi
 }
 
+// inventario: OPS-15
 // Con la ricetta dell'estrazione nel file dell'apparecchio e il modello verificato serve avvia llama-server (qui il
 // finto, che controlla argomenti e ambiente esatti), lo tiene pronto e alla chiusura lo ferma prima di tornare: nessun
 // figlio rimane.

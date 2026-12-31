@@ -162,6 +162,7 @@ func uguali(a, b map[string]string) bool {
 	return true
 }
 
+// inventario: OPS-22
 func TestRipresaQuadroBuono(t *testing.T) {
 	for _, c := range []struct {
 		nome        string
@@ -239,6 +240,7 @@ func preparaMovimento(t *testing.T, p *prova) {
 	p.segnaStato(t, s)
 }
 
+// inventario: OPS-22
 // Ogni condizione tolta da sola è un rifiuto, e non cambia niente né nei dati né nello stato né in current.
 func TestRipresaQuadroNonBuono(t *testing.T) {
 	dati := func(p *prova, x ...string) string { return filepath.Join(append([]string{p.a.cartellaDati}, x...)...) }

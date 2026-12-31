@@ -111,6 +111,44 @@ func firmaStoricaWeb(numero string, exp int64) string {
 	return vettori[numero+":"+strconv.FormatInt(exp, 10)]
 }
 
+// inventario: CLI-03
+// La stima sta nell'HTML del link /r/ e del vecchio /stato, nei tre stati aperti (anche «preventivo»): spenta di partenza,
+// nascosta da una consegna scritta (data o testo) e di nuovo visibile quando si toglie, mai su una busta pronta.
+func TestStimaSuiDueLink(t *testing.T) {
+	p := paginaClienteProva(t)
+	c := storicaWeb(t, p, nil)
+	for range 20 { // venti buste finite in cinque giorni: «5-6»
+		f := p.busta(t, func(a *buste.Accettazione) { a.CodiceQR = "" })
+		eseguiSQL(t, p.d, `UPDATE buste SET stato = 'consegnata', data_accettazione = '2026-10-01', data_pronta = '2026-10-06' WHERE id = ?`, f.ID)
+	}
+	b := nuovoBrowser(t, p.h)
+	controlla := func(caso string, visibile bool) {
+		t.Helper()
+		for _, link := range []string{"/r/" + c.Token, "/stato/0046/26?pw=CODICE"} {
+			r := b.vai("GET", link, nil, nil)
+			if r.codice != http.StatusOK {
+				t.Fatalf("%s, %s: codice %d", caso, link, r.codice)
+			}
+			if strings.Contains(r.corpo, "<dt>Tempo indicativo</dt><dd>Pronta di solito in 5-6 giorni dal ritiro</dd>") != visibile ||
+				strings.Contains(r.corpo, "Tempo indicativo") != visibile {
+				t.Errorf("%s, %s: stima visibile %v", caso, link, !visibile)
+			}
+		}
+	}
+	controlla("spenta di partenza", false)
+	eseguiSQL(t, p.d, `INSERT INTO impostazioni (chiave, valore, aggiornata_il) VALUES ('stima_tempi_attiva', '1', ?)`, istanteHome)
+	for stato, visibile := range map[string]bool{"in_lavorazione": true, "preventivo": true, "in_attesa_materiali": true, "pronta": false} {
+		eseguiSQL(t, p.d, `UPDATE buste SET stato = ? WHERE id = ?`, stato, c.ID)
+		controlla(stato, visibile)
+	}
+	eseguiSQL(t, p.d, `UPDATE buste SET stato = 'in_lavorazione', data_prevista = '2026-11-20' WHERE id = ?`, c.ID)
+	controlla("con la data", false)
+	eseguiSQL(t, p.d, `UPDATE buste SET data_prevista = NULL, data_prevista_testo = 'fine mese' WHERE id = ?`, c.ID)
+	controlla("con il testo", false)
+	eseguiSQL(t, p.d, `UPDATE buste SET data_prevista_testo = NULL WHERE id = ?`, c.ID)
+	controlla("consegna tolta", true)
+}
+
 // inventario: CLI-16, CLI-21
 // Ogni rifiuto (codice sbagliato, numero senza zeri, firma della forma sbagliata, nessuna
 // credenziale, busta che non c'è, cestino) è lo stesso 404 della pagina del cliente, byte per byte,

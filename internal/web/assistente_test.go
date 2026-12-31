@@ -84,6 +84,7 @@ func moduloAssistente(b *browser, famiglia string, kv ...string) url.Values {
 	return v
 }
 
+// inventario: ADM-11
 // La pagina vuota: i due riquadri «Non configurato», i campi come core_components (senza valore niente
 // attributo value; la chiave sempre value="" con il segnaposto vuoto), i testi dello standalone, niente esito.
 func TestAssistentePagina(t *testing.T) {
@@ -122,6 +123,7 @@ func TestAssistentePagina(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11
 // Solo il titolare: il dipendente torna alla home con «Operazione riservata al titolare.» da ogni rotta, senza
 // scrivere niente e senza chiedere niente al modello.
 func TestAssistenteSoloTitolare(t *testing.T) {
@@ -163,6 +165,7 @@ func TestAssistenteSoloTitolare(t *testing.T) {
 	}
 }
 
+// inventario: ADM-11
 // «Salva modello»: «Impostazione salvata.», «Configurato», i valori salvati, la chiave mai nella pagina ma il
 // segnaposto «salvata — …»; senza CSRF niente.
 func TestAssistenteSalva(t *testing.T) {
@@ -224,6 +227,7 @@ func TestAssistenteGlossarioConRighe(t *testing.T) {
 	nonContiene(t, "rifiuto", r.corpo, "\r")
 }
 
+// inventario: ADM-11
 // Un salvataggio rifiutato: la pagina (200) con gli errori sotto i campi e i valori mandati, mai la chiave (né
 // quella scritta né quella salvata), l'altro riquadro com'è salvato; niente scritto.
 func TestAssistenteRifiuto(t *testing.T) {
@@ -267,6 +271,7 @@ func TestAssistenteRifiuto(t *testing.T) {
 		">\nRossi</textarea>", `name="ai[model]" placeholder="nome del modello addestrato per GestRip">`+"\n</div>")
 }
 
+// inventario: ADM-11
 // «✦ Prova il modello»: l'esito sotto il pulsante, come lo standalone: la descrizione (al più 80 caratteri), il
 // motivo di un rifiuto, la risposta illeggibile, il modello non configurato; mai la chiave nel registro del server.
 func TestAssistenteProva(t *testing.T) {

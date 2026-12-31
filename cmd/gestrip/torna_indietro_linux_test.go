@@ -292,7 +292,7 @@ func TestTornaIndietroEsiti(t *testing.T) {
 	}
 }
 
-// inventario: OPS-21
+// inventario: OPS-21, OPS-22
 // I rifiuti prima del giornale: niente backup, niente giornale nuovo, niente richiesta, uscita 1.
 func TestTornaIndietroRifiuti(t *testing.T) {
 	copia := func(p *provaAggiorna) string {

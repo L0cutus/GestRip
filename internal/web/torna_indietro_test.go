@@ -73,7 +73,7 @@ func facciaTornaIndietroConDB(t *testing.T, ti TornaIndietro) (http.Handler, *db
 	return mustInterna(t, dd), d
 }
 
-// inventario: OPS-20
+// inventario: OPS-20, OPS-21
 // Il titolare vede versioni, inizio dell'aggiornamento, cosa si perde per tipo con i conteggi, gli eventi, la cartella
 // prevista (ora e codice non ancora noti), gli avvisi della D-171, la finestra e il comando per il tecnico. Niente
 // pulsante né parola di conferma (215b). L'anteprima si calcola solo aprendo la pagina.

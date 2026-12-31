@@ -571,8 +571,8 @@ segue le dipendenze.
   operazioni, ritorno e rientro automatici, `gestrip torna-indietro` e pagina «Torna alla versione di prima»,
   prenotazioni notturne (2.6, «Com'è fatta nel Go»; manuale nel capitolo 15, slice 218a). Voci: OPS-20…23.
   - **T5.3 fatta, compresa la 217** (prova vera sulla VM di prova, finita il 28/12/2026: `docs/slices/217b-fine-prova-aggiornamenti.md`).
-    OPS-22 è chiusa (211c); OPS-20 e OPS-21 aspettavano la 217 e si rivedono con il coordinatore; OPS-23 resta parziale fino alla
-    chiave di firma vera (copertura, slice 218a, D-232). Restano le voci 55, 56 e 66 di `domande-aperte.md`.
+    OPS-22 è chiusa (211c); OPS-20 e OPS-21, che aspettavano la 217, sono chiuse nella copertura con la slice 293; OPS-23 resta parziale fino alla
+    chiave di firma vera (D-232). Restano le voci 56, 66 e 102 di `domande-aperte.md`.
 - **T5.4 Installer:**
   - **PC tipo degli altri negozi e macchina virtuale (29/12/2026, D-278, D-282 e D-283).** Il mini PC dedicato non è più l'unica strada: la
     configurazione di riferimento per gli altri orefici è il PC che hanno già.

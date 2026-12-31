@@ -423,7 +423,7 @@ func TestVersioneLinkArtigianoAlRientroEAlCambio(t *testing.T) {
 	}
 }
 
-// inventario: CLI-32
+// inventario: CLI-32, CLI-22
 // D-191: dopo «Revoca link» del titolare un avviso (di chiunque) parte senza link: i segnaposto tolti, nessun token
 // nuovo, nessun repair.public_link_issued, la revoca resta, e l'esito lo dice (LinkRevocato). Lo stesso per
 // l'avviso di ritiro dal pannello del QR. Il link rinasce solo con «Genera nuovo link» (NuovoLink); un link solo

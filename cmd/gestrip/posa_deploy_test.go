@@ -45,7 +45,8 @@ func durataSystemd(t *testing.T, s string) time.Duration {
 	return 0
 }
 
-func TestUnitàDelServizio(t *testing.T) {
+// inventario: OPS-15, OPS-25
+func TestUnitaDelServizio(t *testing.T) {
 	// Il file si chiama come il servizio che l'aiutante ferma e avvia, e come quello che il tecnico riavvia.
 	serv := righeDiDeploy(t, scambio.NomeServizio)
 	if apparecchio.ComandoRiavvio != "sudo systemctl restart "+strings.TrimSuffix(scambio.NomeServizio, ".service") {
@@ -78,10 +79,11 @@ func TestUnitàDelServizio(t *testing.T) {
 			t.Errorf("%s: righe %q, voluta solo %q", scambio.NomeServizio, trovate, kv[0]+"="+kv[1])
 		}
 	}
-	// PrivateDevices arriva (forse) con la 230; niente root, ambiente, comandi in più o montaggi dentro i dati.
+	// PrivateDevices arriva (forse) con la 230; niente root, ambiente, comandi in più o montaggi dentro i dati;
+	// senza KillMode= vale quello di systemd, che alla fermata chiude anche i sidecar.
 	senzaRighe(t, scambio.NomeServizio, serv, "PrivateDevices=", "User=root", "DynamicUser=", "Environment",
 		"PassEnvironment=", "ExecStartPre=", "ExecStartPost=", "PrivateNetwork=", "PrivateUsers=", "InaccessiblePaths=",
-		"ReadOnlyPaths=")
+		"ReadOnlyPaths=", "KillMode=")
 	for _, r := range serv {
 		if strings.HasPrefix(r, "ExecStart=") && r != "ExecStart="+scambio.Programma+" serve" {
 			t.Errorf("ExecStart in più: %q", r)
@@ -91,6 +93,7 @@ func TestUnitàDelServizio(t *testing.T) {
 	conRighe(t, "gestrip-notte.service", righeDiDeploy(t, "gestrip-notte.service"), "User="+utenteDelServizio)
 }
 
+// inventario: OPS-15
 // I tempi dell'unità rispetto all'aiutante: l'avvio sotto TempoAvvio, la fermata sotto il tempo di un comando
 // systemctl, e il tetto di avvii mai raggiunto dal giro dei riavvii più i due avvii dell'aiutante (nuova e vecchia).
 func TestTempiDelServizio(t *testing.T) {

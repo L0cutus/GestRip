@@ -117,7 +117,7 @@ func TestPaginaCestinoRighe(t *testing.T) {
 	nonContiene(t, "stato salvato", r.corpo, "in_lavorazione", "· pronta ·")
 }
 
-// inventario: RIP-S-51
+// inventario: RIP-S-51, CLI-22
 // Il token del link del cliente non compare mai nella pagina, nemmeno con una busta il cui link è stato inviato e
 // mostrato sulla scheda prima del cestino.
 func TestPaginaCestinoSenzaToken(t *testing.T) {

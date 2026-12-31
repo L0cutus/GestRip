@@ -52,6 +52,7 @@ func (p *prova) databaseIntatto(t *testing.T) {
 var giroFinoAlBinario = []string{"verifica", "copia", "versione", "ferma", "copiadb", "cambio", "scambia", "prova", "avvia", "stato", "salute",
 	"binario"}
 
+// inventario: OPS-20
 func TestRitornoRiuscito(t *testing.T) {
 	p := nuovaProva(t)
 	p.richiedi(t, "1.3.0")
@@ -111,6 +112,7 @@ func (p *prova) registraEsiti() *[]string {
 	return &esiti
 }
 
+// inventario: OPS-20
 // La vecchia non risponde neanche dopo il ritorno: si ferma, «fallito» al posto di «ritornato»; il database di prima
 // e current sulla vecchia restano (la vecchia sui suoi dati), i dati della nuova restano da parte.
 func TestRitornoVecchiaNonRisponde(t *testing.T) {
@@ -190,6 +192,7 @@ func TestRitornoRinominaAMeta(t *testing.T) {
 	}
 }
 
+// inventario: OPS-20
 // La copia si fa sempre, anche in un giro riuscito (l'aiutante non sa se la nuova migrerà): resta in
 // scambio-prima/<id>, 0600, e il database non si tocca.
 func TestCopiaSempreAncheNelGiroRiuscito(t *testing.T) {

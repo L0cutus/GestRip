@@ -237,7 +237,7 @@ func TestAvvisoModelloNonValido(t *testing.T) {
 	}
 }
 
-// inventario: CLI-30, CLI-32, CLI-35
+// inventario: CLI-30, CLI-32, CLI-35, CLI-22
 // «Invia» di un aggiornamento: il link della busta solo adesso (riusato se vivo, nessuna scrittura
 // del link), una riga WhatsApp «accepted» con indirizzo, testo e istanti, il timbro del link inviato
 // la prima volta, la riga outgoing.handed_off senza testo; l'indirizzo wa.me del testo registrato.
@@ -285,7 +285,7 @@ func TestInviaAggiornamento(t *testing.T) {
 	}
 }
 
-// inventario: CLI-32
+// inventario: CLI-32, CLI-22
 // Un testo senza segnaposto non emette nessun link; un link che non vale più (solo impronta, scaduto)
 // ne fa nascere uno nuovo con repair.public_link_issued e il motivo, e il vecchio smette di valere (un
 // link revocato no, D-191: TestAvvisoDopoLaRevoca); {telegram_optin} è <base>/r/<token>/telegram, e su una busta dell'oreficeria è rifiutato
@@ -654,7 +654,7 @@ func TestBloccoConLottoAperto(t *testing.T) {
 	}
 }
 
-// inventario: CLI-32, CLI-28
+// inventario: CLI-32, CLI-28, CLI-22
 // Il link si emette nella transazione che rilegge la controparte: un testo composto per il cliente su
 // una busta passata nel frattempo a un'oreficeria non emette niente.
 func TestLinkControparteCambiata(t *testing.T) {
@@ -666,6 +666,43 @@ func TestLinkControparteCambiata(t *testing.T) {
 	}
 	if statoAvvisi(t, b) != prima || tokenSalvato(t, b, id) != nil {
 		t.Error("ha emesso il link")
+	}
+}
+
+// inventario: CLI-22
+// Un link tolto dal cambio di controparte rinasce al primo messaggio, con il motivo «revoked» e un token diverso. Due finestre
+// aperte prima dell'invio non ne fanno due: la seconda legge la riga salvata e manda lo stesso link, senza un'altra emissione.
+func TestLinkRinatoUnaVoltaSola(t *testing.T) {
+	b, _, _ := prova(t)
+	id := bustaAvviso(t, b, false, "")
+	vecchio, _ := tokenSalvato(t, b, id).(string)
+	modifica(t, b, id, Modifica{OreficeriaID: p("2")})
+	esegui(t, b.d, `UPDATE oreficerie SET telefono = '333 111 2222' WHERE id = 2`)
+	if tokenSalvato(t, b, id) != nil || colonnaBusta(t, b, id, "token_pubblico_revocato_il") == nil {
+		t.Fatal("il cambio di controparte non ha tolto il link")
+	}
+	emessi := quanteAzioni(t, b, "repair.public_link_issued")
+	uno, due := apriAvviso(t, b, id, ScopoControparte), apriAvviso(t, b, id, ScopoControparte)
+	primo, err := b.InviaAvviso(ctx, id, disegnata(uno), "Qui {link}", baseProva, chi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := tokenSalvato(t, b, id).(string)
+	if !reToken.MatchString(token) || token == vecchio || colonnaBusta(t, b, id, "token_pubblico_revocato_il") != nil {
+		t.Fatalf("link rinato: %q, prima %q", token, vecchio)
+	}
+	if a := ultimoAudit(t, b.d, "repair.public_link_issued"); a != "repair.public_link_issued|repair|"+itoa(id)+`|ok|{"reason":"revoked"}` {
+		t.Errorf("audit %s", a)
+	}
+	secondo, err := b.InviaAvviso(ctx, id, disegnata(due), "Qui {link}", baseProva, chi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if primo.URL != IndirizzoWaMe("+393331112222", "Qui "+baseProva+"/r/"+token) || secondo.URL != primo.URL {
+		t.Errorf("indirizzi %q e %q", primo.URL, secondo.URL)
+	}
+	if n := quanteAzioni(t, b, "repair.public_link_issued") - emessi; n != 1 || tokenSalvato(t, b, id) != token {
+		t.Errorf("emissioni %d", n)
 	}
 }
 

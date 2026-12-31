@@ -82,7 +82,7 @@ func soloVociAccesso(vs []Voce) []Voce {
 	return out
 }
 
-// inventario: VEN-31
+// inventario: VEN-31, OPS-05
 // D-161: l'import passa con una vendita che ha legacy_id e l'accesso storico acceso se la revisione 1 è sigillata con le
 // foto uguali a quelle della vendita (posizione, chiave, nome, tipo, byte, SHA-256), e la porta con id_flask e
 // l'accesso acceso; con l'accesso spento, o senza legacy_id, il controllo non guarda la vendita (la sorgente di base ha
@@ -155,7 +155,7 @@ func TestAccessoFlaskImportBuono(t *testing.T) {
 	}
 }
 
-// inventario: VEN-31
+// inventario: VEN-31, OPS-05
 // D-161: una vendita con legacy_id e l'accesso storico acceso senza revisione 1 sigillata, o con le foto della revisione
 // 1 diverse da quelle della vendita, ferma l'import: il report dice il codice e l'id della vendita e nient'altro (né
 // nomi di file né impronte), il database nuovo non resta (la transazione si annulla) e il verdetto è bloccato.

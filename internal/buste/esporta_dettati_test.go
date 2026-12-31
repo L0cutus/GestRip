@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,6 +123,31 @@ func TestEsportaDettati(t *testing.T) {
 	bustaConDettato(t, b, "QR-E3", "", "Lucia Bianchi", "333 000 4321", "Cliente Lucia Bianchi 333 000 4321 collana", propostaEsportazione("Lucia Bianchi", "333 000 4321", ""))
 	if righeRaccolta(t, b) != 1 {
 		t.Error("la riga nuova non c'è")
+	}
+}
+
+// inventario: CLI-22
+// Il token del link del cliente e la sua impronta non sono nel file dei dettati, né nel resoconto, né nell'audit.
+func TestEsportaDettatiSenzaToken(t *testing.T) {
+	b, _, _ := prova(t)
+	a, _ := dueDettati(t, b)
+	if a.Token == "" {
+		t.Fatal("busta senza token")
+	}
+	p := fileEsportazione(t)
+	c, err := b.EsportaDettati(ctx, p)
+	if err != nil || c.Esportati != 1 {
+		t.Fatalf("esportazione: %+v %v", c, err)
+	}
+	j, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for dove, testo := range map[string]string{"file": string(j), "resoconto": strings.Join(c.Resoconto(), "\n"),
+		"audit": strings.Join(righeExport(t, b), "\n")} {
+		if strings.Contains(testo, a.Token) || strings.Contains(testo, fmt.Sprintf("%x", ImprontaToken(a.Token))) {
+			t.Errorf("il token è finito in: %s", dove)
+		}
 	}
 }
 

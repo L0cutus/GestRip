@@ -88,7 +88,7 @@ func TestSpegnimentoNellaTransazioneDelCambio(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-13, CLI-50
+// inventario: RIP-S-13, CLI-50, CLI-26
 // Anche il cestino (motivo «deleted»), il passaggio a un'oreficeria esterna (motivo
 // «oreficeria») e la chiusura di una scheda compro oro spengono le iscrizioni. La diretta (NULL)
 // e il negozio (1) no.

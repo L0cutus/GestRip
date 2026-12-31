@@ -151,6 +151,7 @@ func TestComandoDellaVersione(t *testing.T) {
 	}
 }
 
+// inventario: OPS-20
 func TestSaluteVera(t *testing.T) {
 	casi := []struct {
 		nome    string

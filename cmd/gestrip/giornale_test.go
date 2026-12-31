@@ -15,8 +15,6 @@ import (
 	"github.com/L0cutus/gestrip/internal/giornale"
 )
 
-// Voce OPS-22, in parte: niente segno «inventario:» (la voce chiude con gestrip aggiorna della 211).
-
 var oraGiornale = time.Date(2026, 12, 17, 20, 30, 0, 0, time.UTC)
 
 // mettiGiornale scrive nella cartella dati un giornale con le modifiche di cambia a un aggiornamento riuscito.
@@ -40,6 +38,7 @@ func mettiGiornale(t *testing.T, dati string, cambia func(*giornale.Registrazion
 
 func interrottaAlPasso2(r *giornale.Registrazione) { r.Passo, r.Esito, r.Finita = 2, "", nil }
 
+// inventario: OPS-22, OPS-15
 // serve con un giornale che ferma non parte: nel registro un messaggio per il titolare (cosa, a che passo, i dati non toccati,
 // chi chiamare, il comando esatto) e niente database creato, niente file nuovi nella cartella dei dati.
 func TestServeFermoDalGiornale(t *testing.T) {
@@ -197,6 +196,7 @@ func TestGiornaleStato(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // gestrip giornale risolvi: con una parola diversa da RISOLTO non fa niente e lo dice; con RISOLTO conserva il
 // giornale di prima nello storico, scrive la risoluzione e serve riparte.
 func TestGiornaleRisolvi(t *testing.T) {

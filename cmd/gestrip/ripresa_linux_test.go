@@ -572,6 +572,7 @@ func TestRipresaPrenotazioneDelRitorno(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Con un'operazione interrotta un comando nuovo si ferma prima di prendere il lucchetto dell'aggiornamento.
 func TestAggiornaFermoPrimaDelSecondoLucchetto(t *testing.T) {
 	p := nuovaProvaAggiorna(t)

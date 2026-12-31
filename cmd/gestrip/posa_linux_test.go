@@ -303,6 +303,7 @@ func TestPosaSenzaConfigurazione(t *testing.T) {
 	}
 }
 
+// inventario: OPS-15
 // Con --avvia gestrip.service parte; un'unità riscritta mentre il servizio è attivo dà l'avviso.
 func TestPosaAvvia(t *testing.T) {
 	r, env := nuovaRadice(t)
@@ -321,6 +322,7 @@ func TestPosaAvvia(t *testing.T) {
 	}
 }
 
+// inventario: OPS-15
 // Alla fine la posa dice se GestRip lavora, non solo se il servizio è acceso (slice 287, voce 78): smette di chiedere solo con «ok», se
 // no decide l'ultima risposta. L'uscita resta 0.
 func TestPosaDiceSeLavora(t *testing.T) {

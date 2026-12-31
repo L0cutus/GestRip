@@ -114,6 +114,7 @@ func TestPulsanteTornaIndietroStanotte(t *testing.T) {
 	contiene(t, "dopo le 23", tit.vai("GET", rottaTornaIndietroProva, nil, nil).corpo, "domani sera alle 23:00")
 }
 
+// inventario: OPS-21
 // La prenotazione: la parola giusta (esatta) arriva a serve con l'attore, poi la pagina dice «prenotato» e quando
 // parte; una parola sbagliata non arriva a serve e lo dice; senza token o con un token sbagliato 403; il dipendente
 // torna a / e niente parte.

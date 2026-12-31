@@ -62,7 +62,7 @@ func quanteAzioni(t *testing.T, b *Buste, azione string) int {
 	return conta(t, b.d, `SELECT count(*) FROM eventi_audit WHERE azione = ?`, azione)
 }
 
-// inventario: RIP-S-24, CLI-23
+// inventario: RIP-S-24, CLI-23, CLI-22
 // Lo stato del link come public_link_status/1 e legacy_link_status/1: attivo con la scadenza
 // (90 giorni dalla busta), solo impronta con la scadenza, scaduto alla scadenza esatta e dopo (senza
 // scadenza), revocato prima di tutto il resto; il vecchio link con codice c'è con il codice o con la
@@ -285,7 +285,7 @@ func TestRevocaLinkRifiutiETransazione(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-24, CLI-25
+// inventario: RIP-S-24, CLI-25, CLI-22
 // «Genera nuovo link» (regenerate_public_link/2): sempre un token nuovo (32 byte in base64url),
 // salvato con l'impronta del testo, scadenza a 90 giorni da adesso, revoca tolta; il vecchio link
 // smette di funzionare (la sua impronta non c'è più); repair.public_link_issued con il motivo
@@ -524,7 +524,7 @@ func TestLinkTagliaEmail(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-24, CLI-25
+// inventario: RIP-S-24, CLI-25, CLI-22
 // Il token non esce dal database: le righe d'audit dei due comandi hanno il motivo e mai il
 // token; LinkNuovo lo nasconde in %v, %+v, %#v e slog; gli errori non lo portano.
 func TestLinkTokenMaiFuori(t *testing.T) {
@@ -562,7 +562,7 @@ func TestLinkTokenMaiFuori(t *testing.T) {
 // gettoneFinto è un token evidentemente finto, di 43 caratteri come quelli veri.
 const gettoneFinto = "GETTONE-FINTO-DI-PROVA-0000000000000000000x"
 
-// inventario: RIP-S-24, CLI-25
+// inventario: RIP-S-24, CLI-25, CLI-22
 // Un «Genera nuovo link» che fallisce (aggiornamento, audit, tagli dei canali, commit) dà un errore
 // che non porta il token appena generato, e non cambia il link.
 func TestNuovoLinkErroriSenzaToken(t *testing.T) {
@@ -603,7 +603,7 @@ func TestNuovoLinkErroriSenzaToken(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-24
+// inventario: RIP-S-24, CLI-26
 // Il cambio di oreficeria revoca il link senza toccare il vecchio link con codice (what never
 // stamps: «the change of counterparty»).
 func TestCambioDiControparteNonRevocaIlCodice(t *testing.T) {

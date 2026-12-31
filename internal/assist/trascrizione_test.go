@@ -21,8 +21,8 @@ import (
 	"github.com/L0cutus/gestrip/tools/banco/modellofinto"
 )
 
-// La trascrizione, parte server (slice 109; RIP-H-44 parte server, RIP-H-46 parte trascrizione, RIP-H-47: voci
-// parziali, la pagina arriva con la 110), come Assist.transcribe/3, Assist.Audio e Providers.LocalWhisper dello
+// La trascrizione, parte server (slice 109; RIP-H-44 parte server, RIP-H-46 parte trascrizione, RIP-H-47;
+// la pagina arriva con la 110), come Assist.transcribe/3, Assist.Audio e Providers.LocalWhisper dello
 // standalone a go-baseline (assist_test.exs «the dictation», providers_test.exs, assist/audio_test.exs). Con il
 // trascrittore finto (tools/banco/modellofinto, /stt) e un'attesa corta. Clip sintetiche (byte inventati, nessuna
 // voce), testi, glossario e chiave inventati.
@@ -39,6 +39,7 @@ func trascrittoreDiProva(t *testing.T) (*modellofinto.Server, ConfigTrascrizione
 	return f, ConfigTrascrizione{Indirizzo: s.URL, Chiave: chiaveFinta, Glossario: "Poloni\nBottari"}
 }
 
+// inventario: RIP-H-46
 // La richiesta di LocalWhisper: POST <indirizzo>/stt (spazi e «/» finali tolti), la clip intera e nuda nel
 // corpo (niente modulo), il tipo normalizzato, Accept JSON, il glossario a una riga, la chiave come Bearer.
 func TestServerEsternoRichiesta(t *testing.T) {
@@ -64,6 +65,7 @@ func TestServerEsternoRichiesta(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // L'intestazione del glossario c'è sempre, anche vuota (il trascrittore della bottega sceglie il motore dalla sua
 // presenza); senza chiave niente Authorization.
 func TestServerEsternoSenzaGlossarioNeChiave(t *testing.T) {
@@ -155,6 +157,7 @@ func TestServerEsternoRete(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // L'attesa predefinita è quella dello standalone: 35 s.
 func TestAttesaTrascrizione(t *testing.T) {
 	if AttesaTrascrizione != 35*time.Second || ClipMinima != 2000 || ClipMassima != 25<<20 {
@@ -342,6 +345,7 @@ func TestTrascriviDatabaseChiuso(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // RIP-H-47: il testo trascritto, il glossario, la chiave e i byte della clip non finiscono mai in un errore, in un
 // messaggio, nell'audit o in un log, qualunque cosa faccia il trascrittore (anche ripeterli).
 func TestPrivacyTrascrizione(t *testing.T) {

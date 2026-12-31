@@ -58,6 +58,7 @@ func negozioVuoto(context.Context) (Negozio, error) { return Negozio{}, nil }
 
 const dettatoDiProva = "anello in oro da lucidare per sabato"
 
+// inventario: RIP-H-46
 // Test obbligatorio della 201e-1: con il sidecar in avvio o giù e il remoto configurato con la chiave, nessuna
 // richiesta parte verso il remoto (né verso il locale), per l'estrazione e per la prova; l'errore dice quale dei due.
 func TestLocaleNonProntoMaiIlRemoto(t *testing.T) {
@@ -86,6 +87,7 @@ func TestLocaleNonProntoMaiIlRemoto(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Pronto: la richiesta va al locale, senza chiave (la chiave remota non va mai al locale), con il nome del modello
 // del motore; il remoto non riceve niente. L'audit dice motore «locale».
 func TestLocaleProntoSenzaChiave(t *testing.T) {

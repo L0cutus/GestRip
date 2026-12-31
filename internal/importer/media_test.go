@@ -73,6 +73,7 @@ func lunghezza(ns ...int) int64 {
 	return n
 }
 
+// inventario: OPS-05
 // Import completo con la cartella media: ogni file nominato da una riga (logo, firme della busta
 // e degli eventi, foto delle buste, delle vendite e delle revisioni, documenti storici, file in
 // coda di cancellazione) è nella cartella media accanto alla destinazione, con gli stessi byte,
@@ -138,6 +139,7 @@ func rimpiazza(t *testing.T, dir string, n int, f func(p string)) {
 	}
 }
 
+// inventario: OPS-05
 // Un file nominato che non torna è una differenza bloccante con tabella, id e colonna, mai il
 // contenuto o l'indirizzo: mancante, contenuto diverso dall'indirizzo, sha256 della riga diverso,
 // byte_size diverso, un link (anche verso il file giusto), una cartella, una chiave che non è un

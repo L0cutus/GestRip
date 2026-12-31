@@ -122,6 +122,7 @@ func TestRestiDiImportCartellaAssenteOIlleggibile(t *testing.T) {
 	})
 }
 
+// inventario: OPS-05
 // L'import non sovrascrive mai: una destinazione o un report comparsi durante l'import restano
 // quelli di chi li ha scritti e niente si attiva; con la cartella del report non scrivibile la
 // destinazione non resta attivata.

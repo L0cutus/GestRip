@@ -104,6 +104,7 @@ func rigaEntro(t *testing.T, righe <-chan string) string {
 	return ""
 }
 
+// inventario: OPS-22
 // Blackout simulato con SIGKILL: il figlio tiene il lucchetto e ha scritto l'intenzione e il passo 2. Finché vive chi
 // legge vede «in corso» e il lucchetto è occupato; ucciso, il kernel libera il lucchetto e il giornale resta
 // «interrotta» al passo 2, che ferma. Il lucchetto si riprende.
@@ -137,6 +138,63 @@ func TestSIGKILLConIlLucchetto(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
+// I due fsync di giornale.json (non quelli dello storico che scrive Risolvi) si fanno e il loro errore si vede. Il file: il temporaneo diventa una pipe, dove fsync non si
+// può fare, e il giornale resta quello di prima. La cartella: dopo la rinomina al suo posto c'è /proc/self, dove fsync non si
+// può fare, e l'operazione non dice «fatto».
+func TestFsyncDelGiornale(t *testing.T) {
+	inizia := func(t *testing.T) (string, *Operazione) {
+		dati := filepath.Join(t.TempDir(), "dati")
+		if err := os.Mkdir(dati, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		l, err := Prendi(dati)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Rilascia() })
+		op, err := Inizia(l, clock.NuovoFinto(oraProva), "aggiornamento", "1", "2", []string{"a", "b"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dati, op
+	}
+	t.Run("file", func(t *testing.T) {
+		dati, op := inizia(t)
+		prima, _ := os.ReadFile(filepath.Join(dati, NomeGiornale))
+		scritto := scriviDati
+		sostituisci(t, &scriviDati, func(f *os.File, b []byte) error {
+			if err := scritto(f, b); err != nil {
+				return err
+			}
+			var tubo [2]int
+			if err := unix.Pipe2(tubo[:], unix.O_CLOEXEC); err != nil {
+				return err
+			}
+			defer func() { _ = unix.Close(tubo[0]); _ = unix.Close(tubo[1]) }()
+			return unix.Dup3(tubo[1], int(f.Fd()), unix.O_CLOEXEC)
+		})
+		if err := op.Passo(1); !errors.Is(err, syscall.EINVAL) || !strings.Contains(err.Error(), "(fsync)") {
+			t.Errorf("fsync del file: %v", err)
+		}
+		if dopo, _ := os.ReadFile(filepath.Join(dati, NomeGiornale)); !bytes.Equal(prima, dopo) {
+			t.Error("giornale cambiato senza l'fsync del file")
+		}
+	})
+	t.Run("cartella", func(t *testing.T) {
+		dati, op := inizia(t)
+		vera := dati + ".vera"
+		sostituisci(t, &rinomina, func(da, a string) error {
+			return errors.Join(os.Rename(da, a), os.Rename(dati, vera), os.Symlink("/proc/self", dati))
+		})
+		t.Cleanup(func() { _ = os.Remove(dati); _ = os.Rename(vera, dati) })
+		if err := op.Passo(1); !errors.Is(err, syscall.EINVAL) || !strings.Contains(err.Error(), "fsync della cartella") {
+			t.Errorf("fsync della cartella: %v", err)
+		}
+	})
+}
+
+// inventario: OPS-22
 // Più processi chiedono il lucchetto insieme: uno solo lo prende, gli altri escono subito con «occupato», senza
 // aspettare che il primo finisca.
 func TestLucchettoFraProcessi(t *testing.T) {

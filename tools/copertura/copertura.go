@@ -43,10 +43,8 @@ var vociDivise = map[string]string{
 	// Decisioni del coordinatore (07/12/2026, slice 170, piano T4.15): ADM-07 resta fino alla prova dell'app installata
 	// su HTTPS della T5 (domanda E del piano). ADM-05 (lettura nella 170) è stata divisa fino al caricamento della 171.
 	"ADM-07": "manifest, icone e nome del negozio fatti (170); la prova dell'app installata su HTTPS è della T5",
-	// Decisione del coordinatore (08/12/2026, slice 175, incongruenza 4 e domanda D del piano T4.15): ADM-23 e CLI-54
-	// sono la stessa pagina /privacy, portata nella 065 con il testo dello standalone; la 176 non si è fatta.
-	"ADM-23": "pagina /privacy fatta (065, segni nella 175); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
-	"CLI-54": "pagina /privacy fatta (065); testo da riscrivere prima del cutover (D-168, slice 176 spostata nella T5)",
+	// ADM-23 e CLI-54 (la stessa pagina /privacy) sono state divise dalla 175 fino al testo nuovo, arrivato con la 176
+	// (23/12/2026, D-235, C-94).
 	// Piano T4.14 (approvato da Stefano l'08/12/2026): la 179 fa le regole pure del registro di emergenza. EME-05 è
 	// finita nella 183 (il rifiuto della riga legata a una busta già addebitata); EME-23 nella 189 (i formati usati da
 	// pagine, CSV, ricevuta, riepilogo e pacchetto: l'ultimo pezzo era il riepilogo della 187).
@@ -67,11 +65,12 @@ var vociDivise = map[string]string{
 	// Slice 181: apertura e chiusura dell'evento (EME-01, EME-02, EME-14 ed EME-21 finite); del registro delle azioni ci
 	// sono le due righe dell'evento, le altre arrivano con le scritture delle righe.
 	"EME-22": "emergency.event_open ed emergency.event_close (181), emergency.entry_create (182) ed emergency.qr_scan (183) fatte e controllate tutte (189: azioni, dati, mai il cliente, niente scritto se la riga d'audit non si scrive); le righe d'audit dello storno e dell'eliminazione nella 184",
-	// Decisione del coordinatore (22/12/2026, slice 218a, D-232): la T5.3 è fatta salvo la 217 (prova vera su una macchina
-	// di prova). OPS-22 è chiusa nella 211c; le altre tre restano parziali.
-	"OPS-20": "aggiornamento con backup prima e ritorno automatico fatti (211c, 212, 213, 213b, 216b); parziale fino alla 217 (prova vera)",
-	"OPS-21": "ritorno manuale alla versione di prima fatto (214, 214b, 215a, 215b); parziale fino alla 217 (prova vera)",
-	"OPS-23": "pacchetto firmato, verifica e strumento fatti (208, 209); parziale fino alla chiave vera e alla 217 (la D-201 decide solo la procedura, la chiave non esiste ancora)",
+	// Slice 218a (D-232): OPS-20, OPS-21 e OPS-23 divise fino alla 217, la prova vera, finita sulla VM di prova il
+	// 28/12/2026 (217a, 217b). OPS-20 e OPS-21 non lo sono più; OPS-23 aspetta ancora la chiave di firma vera.
+	"OPS-23": "pacchetto firmato, verifica e strumento fatti (208, 209) e provati sulla VM con una chiave finta (217); parziale fino alla chiave vera, che non esiste ancora (la D-201 decide solo la procedura)",
+	// OPS-25: l'unità ha una parte dell'isolamento; i limiti che mancano aspettano la prova sulla VM (deploy/README.md), chi
+	// inoltra dall'esterno la 229.
+	"OPS-25": "isolamento del processo nell'unità systemd fatto in parte (225a): mancano TasksMax e CapabilityBoundingSet; le due facce dietro Tailscale (serve e Funnel) nella 229",
 }
 
 type voce struct {

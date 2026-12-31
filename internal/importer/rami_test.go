@@ -504,6 +504,7 @@ func chiaviJSON(t *testing.T, b []byte) []string {
 	return chiavi(m)
 }
 
+// inventario: OPS-05
 // La forma del report.json (formato 1): le chiavi di primo livello, il riferimento solo con
 // -autorizzato, media null quando l'import si ferma prima di guardarli, nelle voci solo i campi
 // che servono, nelle tabelle «scritte» solo dopo la copia.

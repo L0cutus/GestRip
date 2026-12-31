@@ -15,9 +15,6 @@ import (
 	"github.com/L0cutus/gestrip/internal/clock"
 )
 
-// Voce OPS-22, in parte: niente segno «inventario:» (la voce chiude quando un comando vero, gestrip aggiorna della
-// 211, scrive il giornale e prende il lucchetto).
-
 var oraProva = time.Date(2026, 12, 17, 20, 30, 0, 0, time.UTC)
 
 // scriviGrezzo mette nella cartella dati un giornale.json con il contenuto dato, così com'è.
@@ -279,6 +276,7 @@ func TestRegoleDellOperazione(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Con un giornale che ferma, Inizia rifiuta con ErrFermo e non tocca il file.
 func TestIniziaRifiutaSeFermo(t *testing.T) {
 	for _, contenuto := range []string{registrazioneJSON(t, inCorso), "{rotto", registrazioneJSON(t, func(r *Registrazione) {
@@ -348,6 +346,7 @@ func TestLeggiNonCreaNiente(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Blackout prima della rinomina: resta un temporaneo accanto al giornale. Il giornale valido resta il vecchio; il
 // temporaneo si segnala (Temporanei) e non si usa mai, nemmeno se il giornale manca.
 func TestTemporaneoRimasto(t *testing.T) {
@@ -374,6 +373,7 @@ func TestTemporaneoRimasto(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Rinomina mancata (errore della rinomina, come un blackout fra fsync e rename): il passo dà errore, il giornale
 // resta quello di prima (passo 1) e il temporaneo si toglie; senza lucchetto si legge «interrotta» al passo 1.
 func TestRinominaMancata(t *testing.T) {
@@ -407,6 +407,7 @@ func TestRinominaMancata(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Disco pieno (ENOSPC simulato sulla scrittura del temporaneo: un tmpfs pieno vero vorrebbe root): Fine dà errore,
 // il giornale resta senza esito e quindi, a lucchetto libero, «interrotta», che ferma.
 func TestDiscoPieno(t *testing.T) {
@@ -451,6 +452,7 @@ func TestDiscoPieno(t *testing.T) {
 	}
 }
 
+// inventario: OPS-22
 // Risolvi: solo con un giornale che ferma; il giornale vecchio resta identico byte per byte nello storico (nome con
 // la data, mai sovrascritto), il corrente dice «risolta a mano» con data, nota e stato di prima, e non ferma più.
 func TestRisolvi(t *testing.T) {

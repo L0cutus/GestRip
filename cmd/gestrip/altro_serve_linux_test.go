@@ -110,6 +110,7 @@ func serveSospeso(t *testing.T, motivo string, intanto func(*testing.T, *provaRi
 	}
 }
 
+// inventario: OPS-15
 // Con l'aiutante al lavoro serve non parte e non crea il database; da acceso tiene il lucchetto, e lo lascia quando si ferma.
 func TestServeTieneIlSuoLucchetto(t *testing.T) {
 	dati := t.TempDir()

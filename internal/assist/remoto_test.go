@@ -90,6 +90,7 @@ func usaTutto(t *testing.T, i *Impostazioni) (estrOK, trascOK bool, estrazione, 
 	return
 }
 
+// inventario: RIP-H-46
 // (A) Chiave e indirizzo http verso un'altra macchina, da un database scritto a mano: nessuna richiesta, nessun audit,
 // le due famiglie non configurate; anche dopo una conferma scritta a mano (la conferma non apre la serratura A), e il
 // pulsante non conferma. La pagina lo dice (RemotoInChiaro).

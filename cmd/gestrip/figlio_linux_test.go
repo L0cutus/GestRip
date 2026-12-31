@@ -100,7 +100,7 @@ func TestMain(m *testing.M) {
 	os.Exit(codice)
 }
 
-// inventario: OPS-13
+// inventario: OPS-13, OPS-15
 // gestrip serve, processo vero, non è «dumpable»: lo stesso utente non legge /proc/<pid>/environ
 // (EACCES), e un core dump non si scrive. SIGTERM lo ferma pulito.
 func TestServeProcessoNonScaricabile(t *testing.T) {

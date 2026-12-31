@@ -25,8 +25,7 @@ import (
 	"github.com/L0cutus/gestrip/tools/banco/modellofinto"
 )
 
-// Il collegamento al modello (slice 106; RIP-H-46 parte estrazione, RIP-H-47, RIP-H-45 in parte: voci
-// parziali, niente segno di copertura). Con il server finto del modello (tools/banco/modellofinto) e
+// Il collegamento al modello (slice 106; RIP-H-46 parte estrazione, RIP-H-47, RIP-H-45 in parte). Con il server finto del modello (tools/banco/modellofinto) e
 // un'attesa corta: nessun test aspetta 90 s. Dettati, nomi, telefoni e chiave sono inventati.
 
 const chiaveFinta = "chiave-finta-di-prova"
@@ -78,6 +77,7 @@ func estraiProva(t *testing.T, m *Collegamento, dettato string) (Estrazione, *re
 	return e, reg, err
 }
 
+// inventario: RIP-H-46
 // La richiesta: POST <indirizzo>/v1/chat/completions, temperature 0, niente stream, il modello
 // configurato, la sola domanda nel formato corto come messaggio dell'utente (D-103), la chiave Bearer.
 func TestCollegamentoRichiesta(t *testing.T) {
@@ -134,6 +134,7 @@ func TestChiediConIstruzioni(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // La chiave come Bearer solo se c'è: vuota o di soli spazi, nessuna intestazione Authorization.
 func TestChiaveAssente(t *testing.T) {
 	for _, chiave := range []string{"", "   ", "\t\n"} {
@@ -148,6 +149,7 @@ func TestChiaveAssente(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Senza indirizzo o senza modello non si chiede niente a nessuno e non si scrive audit.
 func TestModelloNonConfigurato(t *testing.T) {
 	for _, c := range []Configurazione{
@@ -290,6 +292,7 @@ func TestNuovoTentativo(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // L'attesa è una sola: un modello lento non riceve un nuovo tentativo a tempo finito, e un errore
 // seguito da un modello lento finisce comunque entro l'attesa.
 func TestAttesaUnica(t *testing.T) {
@@ -378,6 +381,7 @@ func TestServerSpento(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Il nome del modello che ha risposto (with_model/2): quello del server se è testo corto e stampabile,
 // senza spazi ai bordi; altrimenti quello configurato.
 func TestNomeDelModello(t *testing.T) {
@@ -437,6 +441,7 @@ func TestRispostaTroppoGrande(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Niente redirect: la chiave va solo all'indirizzo configurato.
 func TestNienteRedirect(t *testing.T) {
 	var altrove int
@@ -487,6 +492,7 @@ func TestGenereRete(t *testing.T) {
 	}
 }
 
+// inventario: RIP-H-46
 // Privacy (rischio della riga 106): un dettato con nome e telefono inventati e una chiave finta;
 // in ogni modo di fallire (500 con il dettato e la chiave ripetuti nel corpo, attesa scaduta, risposta
 // illeggibile che ripete il dettato, rete giù, server spento) né il log catturato, né l'audit, né

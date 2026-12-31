@@ -22,7 +22,7 @@ const (
 	adessoVettori  = int64(2_000_000_000)
 )
 
-// inventario: CLI-16
+// inventario: CLI-16, OPS-05
 // La firma dello stato del vettore dello standalone apre «42/26»; tutto il resto no: un altro
 // numero, una firma toccata, maiuscola, corta o lunga, una scadenza passata o non di cifre, nessun
 // segreto o un altro segreto.
@@ -86,7 +86,7 @@ func TestVerificaStatoScadenzaEnorme(t *testing.T) {
 	}
 }
 
-// inventario: CLI-20
+// inventario: CLI-20, OPS-05
 // La firma delle foto: il vettore dello standalone su slug e nome del file, e la firma che il Go
 // rifà per la pagina /stato è la stessa che verifica.
 func TestFotoBustaVettori(t *testing.T) {
@@ -148,7 +148,7 @@ func TestFirmaAltreFamiglie(t *testing.T) {
 	}
 }
 
-// inventario: CLI-16
+// inventario: CLI-16, OPS-05
 // Il codice breve: spazi ai bordi tolti e maiuscolo, impronta sul numero; un altro numero (anche con
 // gli zeri), un altro codice o un'impronta che non è di 32 byte non passano.
 func TestCodiceBreve(t *testing.T) {
@@ -273,7 +273,7 @@ func TestSegretoNonSiStampa(t *testing.T) {
 	}
 }
 
-// inventario: ART-26
+// inventario: ART-26, OPS-05
 // Il gettone artigiano del vettore dello standalone («<scadenza>.<16 esadecimali>» su
 // «artigiano:<numero>:<scadenza>») apre «42/26» fino alla scadenza compresa; tutto il resto no: un
 // altro numero, la firma di /stato, una forma diversa (maiuscole, 15 o 17 caratteri, niente punto,
@@ -322,7 +322,7 @@ func TestVerificaArtigianoVettori(t *testing.T) {
 	}
 }
 
-// inventario: VEN-28
+// inventario: VEN-28, OPS-05
 // La firma dei vecchi QR della garanzia (verify_warranty/5): il vettore dello standalone (id 4711, scadenza 2000000000)
 // apre; la scadenza con gli zeri davanti vale (si firma il numero, Integer.to_string/1); il secondo della scadenza è
 // ancora buono, quello dopo no; tutto il resto no: firma maiuscola, corta, lunga, toccata, di un altro id, di un'altra
@@ -392,7 +392,7 @@ func TestVerificaGaranziaVettori(t *testing.T) {
 	}
 }
 
-// inventario: VEN-29
+// inventario: VEN-29, OPS-05
 // La firma delle foto dei vecchi QR della garanzia (verify_sale_photo/6, sign_sale_photo/4): il vettore dello standalone
 // (vendita 4711, «ring.png», scadenza 2000000000) apre; la scadenza con gli zeri davanti vale; il secondo della scadenza è
 // ancora buono, quello dopo no; tutto il resto no: firma maiuscola, corta, lunga, toccata, di un'altra vendita, di un

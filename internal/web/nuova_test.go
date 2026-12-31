@@ -1033,7 +1033,7 @@ func invioDi(t *testing.T, corpo string) string {
 	return m[1]
 }
 
-// inventario: RIP-H-41
+// inventario: RIP-H-41, CLI-22
 // Il token esce solo nella pagina dell'esito, una volta: né nella risposta al salvataggio, né
 // nell'indirizzo del redirect (che porta un identificativo opaco), né nei cookie (la sessione non
 // porta niente dell'esito), né nel registro, né nell'audit.
@@ -1070,7 +1070,7 @@ func TestNuovaTokenMaiFuori(t *testing.T) {
 	}
 }
 
-// inventario: RIP-H-41, RIP-H-34
+// inventario: RIP-H-41, RIP-H-34, CLI-22
 // Il redirect porta a /?esito=<id>: la prima GET di quell'indirizzo mostra «Riparazione N creata.» e
 // «Link cliente, mostrato una volta» con <indirizzo_pubblico>/r/<token>, senza cache; per una busta
 // di un'oreficeria esterna «Link dell'oreficeria». Una HEAD non lo consuma; una GET / normale non

@@ -441,7 +441,7 @@ func TestModificaTelefonoBloccato(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-08
+// inventario: RIP-S-08, CLI-26
 // Una busta che cambia controparte perde il link nella stessa transazione: token in chiaro tolto
 // (l'impronta resta), revoca e inizio della conversazione pubblica adesso, audit
 // repair.public_link_revoked con il solo motivo. Lo stesso da un'oreficeria a un'altra e di nuovo
@@ -497,7 +497,7 @@ func TestModificaCambioOreficeria(t *testing.T) {
 	}
 }
 
-// inventario: RIP-S-08
+// inventario: RIP-S-08, CLI-26
 // Un link già revocato non si revoca due volte (niente audit), ma la conversazione pubblica
 // riparte lo stesso da adesso.
 func TestModificaOreficeriaLinkGiaRevocato(t *testing.T) {

@@ -73,6 +73,7 @@ func TestPaginaClienteImprontaFissa(t *testing.T) {
 	}
 }
 
+// inventario: CLI-22
 func TestPaginaClienteRifiutoUniforme(t *testing.T) {
 	b, d, o := prova(t)
 	viva := crea(t, b, modulo())
@@ -110,6 +111,7 @@ func TestPaginaClienteRifiutoUniforme(t *testing.T) {
 	uguali(t, "lettura della pagina", prima, scatta(t, d))
 }
 
+// inventario: CLI-26
 func TestPaginaClienteCambioDiControparte(t *testing.T) {
 	b, d, _ := prova(t)
 	busta := crea(t, b, modulo())
@@ -217,6 +219,7 @@ func pronteDa(t *testing.T, b *Buste, n int, giorni int, artigiano bool) {
 	}
 }
 
+// inventario: CLI-03
 func TestPaginaClienteStima(t *testing.T) {
 	b, d, _ := prova(t)
 	busta := crea(t, b, modulo())
@@ -260,6 +263,7 @@ func TestPaginaClienteStima(t *testing.T) {
 	}
 }
 
+// inventario: CLI-03
 func TestPaginaClienteStimaCampione(t *testing.T) {
 	b, d, _ := prova(t)
 	busta := crea(t, b, modulo())

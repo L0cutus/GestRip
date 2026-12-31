@@ -83,6 +83,7 @@ func databasiFinti(t *testing.T) (*sql.DB, string) {
 	return adesso, copia
 }
 
+// inventario: OPS-21
 // Voce OPS-20 (slice 215a): «cosa si perde» per tipo, in parole, adesso e nella copia di prima, più gli eventi del
 // registro dopo l'ultimo della copia.
 func TestContaPerdite(t *testing.T) {
