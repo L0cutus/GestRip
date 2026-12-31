@@ -24,10 +24,10 @@ con i valori della tabella in fondo.
 >
 > **Nei primi giorni stampa o annota ogni busta nuova e ogni modifica importante** (sezione 6).
 
-**Proposte da confermare.** Questi tempi e questi ruoli sono consigli, non regole del programma. Il titolare li conferma
-o li cambia prima di cominciare, e li scrive nella tabella in fondo.
+**Tempi e ruoli decisi** (D-305). Il programma non li controlla: si rispettano a mano. Le date precise si scrivono nella
+tabella in fondo.
 
-| Che cosa | Proposta (da confermare) |
+| Che cosa | Deciso |
 |---|---|
 | Fino a quando si può tornare indietro | 7 giorni dall'apertura; poi si corregge andando avanti |
 | Chi dice «si va» | il titolare, dopo i controlli della sezione 3 |
@@ -430,8 +430,8 @@ controlla che il link cominci con l'indirizzo pubblico giusto.
 
 ## 5. Il ritorno
 
-**Quando:** se un controllo prima dell'apertura non torna, oppure se lo decide chi deve dire «si torna», entro i giorni
-fissati (proposta: 7, da confermare).
+**Quando:** se un controllo prima dell'apertura non torna, oppure se il titolare dice «si torna», entro 7 giorni
+dall'apertura.
 
 **Che cosa si perde:** prima dell'apertura, niente, salvo ciò che i clienti hanno scritto dai link. Dopo, tutto ciò che è
 stato scritto in GestRip, finché non lo riscrivi. In più i link e i QR nati in GestRip non si apriranno: vanno rimandati
@@ -498,7 +498,7 @@ c'è ancora: `sudo mv -T /var/lib/gestrip-arrivo /var/lib/gestrip-arrivo-DATA`. 
 
 ## 6. Dopo
 
-**I primi giorni (proposta: 7, da confermare).**
+**I primi 7 giorni.**
 
 - Ogni sera stampa o annota le buste nuove e quelle cambiate. Tieni i fogli in ordine di data.
 - Lascia il programma di prima spento e intatto. Non aprirlo «solo per guardare»: potrebbe mandare messaggi.
@@ -539,7 +539,7 @@ sudo -u gestrip /opt/gestrip/current/bin/gestrip prova-backup -chiavetta /media/
 
 **Finito il tempo del ritorno,** non si torna più indietro: i problemi si correggono in GestRip.
 
-**Dopo 30 giorni (da confermare),** con un altro sì del titolare, si può togliere del tutto il programma di prima. Prima
+**Dopo 30 giorni,** con un altro sì del titolare, si può togliere del tutto il programma di prima. Prima
 conserva il suo backup finale con le chiavi per aprirlo, e decidi per quanto tempo: contiene dati dei clienti. Il
 rinvio dal vecchio indirizzo resta invece acceso: i link e i QR già dati ai clienti passano da lì.
 
@@ -575,7 +575,7 @@ segreti: scrivi solo **dove** sono custoditi.
 | Dov'è `ELENCO`, l'impronta dei dati fermi (passo 2.4), e la sua copia | |
 | Riferimento da scrivere nell'import (chi e quando) | |
 | Chi esegue i passi, e chi chiamare se qualcosa non torna | |
-| Chi dice «si va» e chi dice «si torna» (da confermare) | |
-| Ultimo giorno per tornare indietro (proposta: 7 giorni, da confermare) | |
-| Giorno per spegnere del tutto il programma di prima (proposta: 30 giorni, da confermare) | |
+| Chi dice «si va» e, in un secondo momento, chi dice «si torna» | il titolare |
+| Ultimo giorno per tornare indietro (7 giorni dall'apertura) | |
+| Giorno per spegnere del tutto il programma di prima (dopo 30 giorni, con un altro sì del titolare) | |
 | Chi stampa o annota le buste dei primi giorni, e dove le tiene | |
