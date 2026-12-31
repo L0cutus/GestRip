@@ -22,6 +22,7 @@ import (
 const (
 	accensioneProvaChiavetta = "GESTRIP_PROVA_CHIAVETTA"
 	nomeMount                = `media-gestrip\x2dbackup.mount`
+	targetSpegni             = "gestrip-prova-spegni.target"
 	aggiuntaMount            = unitàMount + ".d"
 	aggiuntaNotte            = "/etc/systemd/system/gestrip-notte.service.d"
 	mountAppeso              = "/usr/sbin/mount.appeso"
@@ -143,7 +144,7 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 		}
 		aspettaChe(t, "scsi_debug non si scarica", 30*time.Second, func() bool { _, err := lanciaDaRoot("modprobe", "-r", "scsi_debug"); return err == nil })
 	})
-	c.macchinaPosata(t, []string{nomeMount}, []string{unitàMount, aggiuntaMount, aggiuntaNotte, mountAppeso})
+	c.macchinaPosata(t, []string{nomeMount, targetSpegni}, []string{unitàMount, aggiuntaMount, aggiuntaNotte, mountAppeso})
 	var err error
 	c.script, err = filepath.Abs(filepath.Join("..", "..", "deploy", "chiavetta.sh"))
 	must(t, err)
@@ -251,7 +252,8 @@ func dropIn(t *testing.T, cartella, testo string) {
 	comandoDaRoot(t, "systemctl", "daemon-reload")
 }
 
-// ordineDiFermata ferma insieme il montaggio e la notte che sta scrivendo, come fa systemd allo spegnimento: nessuna scrittura si perde.
+// ordineDiFermata ferma insieme il montaggio e la notte che sta scrivendo: nessuna scrittura si perde. Come lo spegnimento, con un target
+// che ha Conflicts= con tutti: una transazione sola. «systemctl stop A B C» no: ne fa tre, e la prima parte prima che le altre siano in coda.
 func (c *provaChiavetta) ordineDiFermata(t *testing.T) {
 	comandoDaRoot(t, "systemctl", "start", nomeMount)
 	dropIn(t, aggiuntaNotte, `[Service]
@@ -262,7 +264,12 @@ ExecStart=/bin/bash -c 'n=0; persi=0; fine=0; s() { fine=$$((SECONDS+4)); }; tra
 `)
 	comandoDaRoot(t, "systemctl", "start", "gestrip-notte.service")
 	aspettaChe(t, "la notte finta non scrive", 10*time.Second, func() bool { _, err := lanciaDaRoot("test", "-s", chiavettaDellUnità+"/ordine"); return err == nil })
-	comandoDaRoot(t, "systemctl", "stop", nomeMount, "gestrip-notte.service", scambio.NomeServizio)
+	tutti := nomeMount + " gestrip-notte.service " + scambio.NomeServizio
+	f := filepath.Join(t.TempDir(), "spegni")
+	must(t, os.WriteFile(f, []byte("[Unit]\nConflicts="+tutti+"\nAfter="+tutti+"\n"), 0o600))
+	comandoDaRoot(t, "install", "-m", "0644", f, "/etc/systemd/system/"+targetSpegni)
+	comandoDaRoot(t, "systemctl", "daemon-reload")
+	comandoDaRoot(t, "systemctl", "start", targetSpegni)
 	if s := comandoDaRoot(t, "cat", diarioOrdine); !strings.HasSuffix(s, " perse 0\n") || strings.HasPrefix(s, "scritte 0 ") {
 		t.Errorf("allo stop la chiavetta si è staccata prima della fine: %q", s)
 	}
