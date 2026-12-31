@@ -2,7 +2,8 @@
    compilato); qui c'è un foglio scritto a mano con le sole regole del guscio, sulle stesse
    variabili di daisyUI (--color-base-100…300, --color-base-content, --color-primary), così le
    tavolozze (guscio.go, cssTemi) valgono uguali. I valori di partenza sono quelli di
-   «Oro gestrip»: login e pagine pubbliche non hanno tavolozza e restano chiare. */
+   «Oro gestrip»: login e pagine pubbliche non hanno tavolozza e restano chiare, tranne quelle prima
+   dell'accesso, che seguono il tema del dispositivo (.accesso, in fondo). */
 :root {
   --color-base-100: #ffffff;
   --color-base-200: #faf9f5;
@@ -1285,3 +1286,30 @@ tutta la riga, come sm:col-span-2 dello standalone), «Elimina bozza» sotto. */
 .emergenza-scegli select { flex: 1; min-width: 0; min-height: 2.75rem; }
 .emergenza-qr-errore { margin: .75rem 0 0; color: #b91c1c; font-weight: 600; }
 .emergenza-registra-pulsante { width: 100%; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: .375rem; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* Slice 295 (D-307): le pagine che si vedono prima di entrare (accesso, primo titolare, invito, password). Un riquadro
+   stretto, etichetta sopra il campo, un campo per riga. Il pulsante è .gs-btn-applica, l'errore .flash-errore. */
+.accesso { width: calc(100% - 2rem); max-width: 27rem; margin: 1.5rem auto; padding: 1.5rem; border: 1px solid var(--color-base-300); border-radius: .75rem; background: var(--color-base-100); box-shadow: 0 10px 25px -10px rgb(0 0 0 / .2); overflow-wrap: anywhere; }
+@media (min-width: 640px) { .accesso { margin-top: 4rem; padding: 2rem; } }
+.accesso-marchio { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 1.25rem; color: var(--accesso-marchio, #92400e); }
+.accesso h1 { margin: .25rem 0 .75rem; font-size: 1.75rem; line-height: 1.2; }
+.accesso p { margin: .75rem 0; }
+.accesso p.accesso-marchio { margin: 0; }
+.accesso form { margin: 1.25rem 0; }
+.accesso label { display: block; margin-top: 1rem; font-weight: 600; }
+.accesso input:not([type="hidden"]) { display: block; width: 100%; min-height: 2.75rem; margin-top: .25rem; padding: 0 .75rem; border: 1px solid var(--accesso-bordo, #857a63); border-radius: .375rem; background: var(--color-base-100); font-weight: 400; }
+.accesso :is(.gs-btn-applica, .gs-btn-nuova) { border: 1px solid #92400e; }
+.accesso button { width: 100%; margin-top: 1.5rem; padding: 0 1rem; }
+.accesso :is(input, button, a):focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
+.accesso a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.accesso > :last-child, .accesso > section > :last-child { margin-bottom: 0; }
+/* I messaggi del guscio («Email o password non validi.») larghi come il riquadro. */
+body:has(> .accesso) > .flash { width: calc(100% - 2rem); max-width: 27rem; margin: 1.5rem auto -.5rem; }
+@media (min-width: 640px) { body:has(> .accesso) > .flash { margin-top: 4rem; } body > .flash ~ .accesso { margin-top: 1.5rem; } }
+/* Il tema scuro del dispositivo, solo su queste pagine: si toglie togliendo questo blocco. */
+@media (prefers-color-scheme: dark) {
+  :root:has(.accesso) { color-scheme: dark; --color-base-100: #292524; --color-base-200: #1c1917; --color-base-300: #57534e; --color-base-content: #f5f5f4; --accesso-marchio: #fbbf24; --accesso-bordo: #a8a29e; }
+  body:has(> .accesso) .flash-errore { background: #450a0a; border-color: #b91c1c; color: #fecaca; }
+  body:has(> .accesso) .flash-info { background: #022c22; border-color: #047857; color: #a7f3d0; }
+}
+/* Fine slice 295. */

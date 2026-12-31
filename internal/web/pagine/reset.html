@@ -1,5 +1,5 @@
-{{define "reset_richiesta"}}{{template "testa" .}}<main class="gs-page">
-<p>GestRip</p>
+{{define "reset_richiesta"}}{{template "testa" .}}<main class="gs-page accesso">
+<p class="accesso-marchio">GestRip</p>
 {{if .Dati.Inviata}}<h1 id="reset-sent">Richiesta inviata</h1>
 <p>Se questa installazione ha un titolare configurato, riceverà a breve le istruzioni per reimpostare la password sul canale Telegram o email configurato.</p>
 <p>Il link scade dopo {{.Dati.Minuti}} minuti ed è utilizzabile una sola volta.</p>
@@ -8,29 +8,29 @@
 <p>Nessun campo da compilare: il link va al destinatario fissato nelle impostazioni. Validità {{.Dati.Minuti}} minuti, uso singolo.</p>
 <form action="/reset-request" method="post" id="reset-request-form">
 <input name="_csrf_token" type="hidden" value="{{.Token}}">
-<button>Invia link reset</button>
+<button class="gs-btn-applica">Invia link reset</button>
 </form>
 {{end}}<p><a href="/login">← Torna al login</a></p>
 </main>
 {{template "coda" .}}{{end}}
-{{define "reset_nuova"}}{{template "testa" .}}<main class="gs-page">
-<p>GestRip</p>
+{{define "reset_nuova"}}{{template "testa" .}}<main class="gs-page accesso">
+<p class="accesso-marchio">GestRip</p>
 <h1>Scegli una nuova password</h1>
 <p>Nuova password per <b>{{.Dati.Email}}</b>. Dopo il salvataggio ogni accesso aperto con la vecchia password viene chiuso.</p>
-{{if .Dati.Errore}}<p id="reset-error">{{.Dati.Errore}}</p>
+{{if .Dati.Errore}}<p id="reset-error" class="flash flash-errore">{{.Dati.Errore}}</p>
 {{end}}<form action="/reset/{{.Dati.Token}}" method="post">
 <input name="_csrf_token" type="hidden" value="{{.Token}}">
 <label>Nuova password (almeno {{.Dati.Minimo}} caratteri) <input name="password[password]" value="" type="password" required autocomplete="new-password"></label>
 <label>Conferma password <input name="password[password_confirmation]" value="" type="password" required autocomplete="new-password"></label>
-<button>Salva nuova password</button>
+<button class="gs-btn-applica">Salva nuova password</button>
 </form>
 </main>
 {{template "coda" .}}{{end}}
-{{define "reset_non_valido"}}{{template "testa" .}}<main class="gs-page">
-<p>GestRip</p>
+{{define "reset_non_valido"}}{{template "testa" .}}<main class="gs-page accesso">
+<p class="accesso-marchio">GestRip</p>
 <h1 id="reset-invalid">Link non valido</h1>
 <p>Link non valido o scaduto.</p>
 <p>Il link può essere scaduto o già usato. Richiedine uno nuovo.</p>
-<a href="/reset-request">Richiedi nuovo link</a>
+<a href="/reset-request" class="gs-btn-nuova">Richiedi nuovo link</a>
 </main>
 {{template "coda" .}}{{end}}

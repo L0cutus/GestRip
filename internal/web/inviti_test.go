@@ -397,12 +397,12 @@ func TestPaginaInvito(t *testing.T) {
 		return b.vai("POST", "/invito/"+token, url.Values{"_csrf_token": {b.token}, "password[password]": {pw}, "password[password_confirmation]": {conf}}, nil)
 	}
 	r = invia(b, ospite.Token, "una password lunga", "un'altra password")
-	if r.codice != 422 || !regexp.MustCompile(`<p id="invitation-error">Le due password non coincidono\.</p>`).MatchString(r.corpo) ||
+	if r.codice != 422 || !regexp.MustCompile(`<p id="invitation-error" class="flash flash-errore">Le due password non coincidono\.</p>`).MatchString(r.corpo) ||
 		!strings.Contains(r.corpo, "ospite@esempio.it") {
 		t.Errorf("password diverse: %d", r.codice)
 	}
 	r = invia(b, ospite.Token, "corta", "corta")
-	if r.codice != 422 || !strings.Contains(r.corpo, `<p id="invitation-error">La password deve avere almeno 12 caratteri.</p>`) {
+	if r.codice != 422 || !strings.Contains(r.corpo, `<p id="invitation-error" class="flash flash-errore">La password deve avere almeno 12 caratteri.</p>`) {
 		t.Errorf("password corta: %d", r.codice)
 	}
 	var hash any

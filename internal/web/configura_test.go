@@ -113,7 +113,7 @@ func TestPaginaConfigura(t *testing.T) {
 		{"non-un-indirizzo", pwConfigura, pwConfigura, "Email non valida."},
 	} {
 		r = inviaConfigura(b, codice, c.email, c.pw, c.conf)
-		if r.codice != 422 || !strings.Contains(r.corpo, `<p id="setup-error">`+escapeHTML(c.msg)+`</p>`) || !strings.Contains(r.corpo, `id="setup-form"`) {
+		if r.codice != 422 || !strings.Contains(r.corpo, `<p id="setup-error" class="flash flash-errore">`+escapeHTML(c.msg)+`</p>`) || !strings.Contains(r.corpo, `id="setup-form"`) {
 			t.Errorf("%q: %d %s", c.msg, r.codice, r.corpo)
 		}
 		if strings.Contains(r.corpo, c.pw) || strings.Contains(r.corpo, c.conf) {

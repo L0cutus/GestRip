@@ -25,7 +25,7 @@ import (
 // Layouts.app/1, Layouts.settings/1, root.html.heex e GestripStandalone.Pwa dello standalone:
 //   - ogni pagina del personale ha la stessa barra con il menu ☰ (le voci delle aree che il Go ha,
 //     «Cambia tema», «Esci»), «🏠 Lista» e il selettore delle tavolozze;
-//   - login e reset collegano manifest e worker ma restano chiari e senza menu;
+//   - login e reset collegano manifest e worker ma restano senza tavolozza e senza menu;
 //   - le altre pagine aperte (l'invito) non hanno né manifest né tavolozza.
 //
 // La superficie la decide la rotta, come i pipeline :staff_shell e :login_page: il guscio interno
