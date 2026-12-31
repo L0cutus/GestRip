@@ -129,7 +129,7 @@ usata finché chi installa non la prepara. Se non è stata preparata il backup n
 
 - una chiavetta da **almeno 128 GB**: 11 backup da circa 3,6 GB fanno circa 40 GB, più il margine per le foto
   che crescono;
-- formattata in **exFAT** (consigliato: si legge anche da Windows), oppure in ext4 o NTFS. GestRip non la formatta e non cancella quello che c'è sopra;
+- formattata in **exFAT** (consigliato: si legge anche da Windows), oppure in ext4. **NTFS non va bene**: se la chiavetta viene sfilata si può perdere un backup già fatto. GestRip non la formatta e non cancella quello che c'è sopra;
 - sempre inserita nel PC, anche la notte. Se la togli e la rimetti riprende da sola, senza riavviare niente.
 
 Il programma controlla ogni volta che lì ci sia davvero una chiavetta montata, diversa dal disco dei dati e

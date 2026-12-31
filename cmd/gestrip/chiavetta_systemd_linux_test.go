@@ -170,7 +170,7 @@ func TestChiavettaConSystemdVero(t *testing.T) {
 		formato string
 		mkfs    []string
 	}{
-		{"exfat", []string{"mkfs.exfat"}}, {"ntfs", []string{"mkfs.ntfs", "-Q", "-F"}}, {"ext4", []string{"mkfs.ext4", "-q", "-F"}},
+		{"exfat", []string{"mkfs.exfat"}}, {"ext4", []string{"mkfs.ext4", "-q", "-F"}},
 	} {
 		if !t.Run(x.formato, func(t *testing.T) { c.formato(t, x.formato, x.mkfs) }) {
 			return

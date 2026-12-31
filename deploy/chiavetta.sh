@@ -193,8 +193,9 @@ trovati=$(lsblk -nrpo UUID,FSTYPE,NAME | awk -v u="$ID" '("x" $1) == ("x" u) {pr
 read -r formato dispositivo <<<"$trovati"
 case $formato in
 exfat | ext4) tipo=$formato ;;
-ntfs) tipo=ntfs3 ;; # il driver del kernel, per nome: «ntfs» sceglierebbe ntfs-3g
-*) rifiuta "$dispositivo è in formato «$formato»: servono exFAT (consigliato), ext4 o NTFS. Io non formatto" ;;
+# Provato in CI: con ntfs3 un archivio già confermato non si trovava più dopo aver sfilato e rimesso la chiavetta. Con exFAT ed ext4 no.
+ntfs) rifiuta "$dispositivo è in formato NTFS: se la chiavetta viene sfilata si può perdere anche un backup già riuscito. Serve exFAT (consigliato, si legge anche da Windows) o ext4. Io non formatto" ;;
+*) rifiuta "$dispositivo è in formato «$formato»: serve exFAT (consigliato) o ext4. Io non formatto" ;;
 esac
 [[ $(readlink -f -- "$R/dev/disk/by-uuid/$ID") == "$(readlink -f -- "$R$dispositivo")" ]] ||
 	rifiuta "/dev/disk/by-uuid/$ID non porta a $dispositivo: togli e rimetti la chiavetta, poi rilancia"
@@ -280,8 +281,7 @@ fi
 systemctl daemon-reload || fallito "systemd non rilegge le unità"
 # reenable e non enable: toglie anche l'aggancio alla chiavetta di prima.
 systemctl reenable "$UNITA" || fallito "l'unità di montaggio non si abilita"
-systemctl "$avvia" "$UNITA" || fallito "$dispositivo non si monta (il motivo: journalctl -u '$UNITA'). Un NTFS non chiuso bene va prima \
-aperto e rimosso in sicurezza da Windows"
+systemctl "$avvia" "$UNITA" || fallito "$dispositivo non si monta (il motivo: journalctl -u '$UNITA')."
 leggi_montaggi || fallito "non riesco a leggere che cosa è montato"
 [[ $li_numero == "$numero" ]] || fallito "in $PUNTO risulta montato «$li_nome» e non $dispositivo"
 [[ $tipo != ext4 ]] || padrone_cambiato=1

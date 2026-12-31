@@ -83,7 +83,7 @@ func nuovaChiavetta(t *testing.T) chiavettaFinta {
 	must(t, os.WriteFile(c.radice+"/proc/filesystems", []byte("nodev\tproc\n\text4\n"), 0o644))
 	c.scrivi(t, "passwd", "gestrip:x:998:997::/nonexistent:/usr/sbin/nologin\n")
 	c.scrivi(t, "padrone", "root:root\n")
-	c.scrivi(t, "moduli", "exfat\nntfs3\n")
+	c.scrivi(t, "moduli", "exfat\n")
 	c.scrivi(t, "montaggi", c.radice+"/ /dev/sda2\n"+c.radice+" /dev/sda2\n")
 	c.chiavetta(t, uuidChiavetta, "exfat", "/dev/sdb1", "/dev/sdb", "0")
 	c.env = append(os.Environ(), "F="+c.f, "CHIAVETTA_RADICE="+c.radice, "CHIAVETTA_UID=0", "CHIAVETTA_COMANDI="+c.f)
@@ -97,7 +97,7 @@ func (c chiavettaFinta) chiavetta(t *testing.T, id, formato, dispositivo, disco,
 	must(t, os.WriteFile(c.radice+dispositivo, nil, 0o600))
 	must(t, os.Symlink("../../"+filepath.Base(dispositivo), c.radice+"/dev/disk/by-uuid/"+id))
 	c.scrivi(t, "monta", c.radice+chiavettaDellUnità+" "+dispositivo+"\n")
-	c.scrivi(t, "tipo-montato", map[string]string{"ntfs": "ntfs3"}[formato]+map[bool]string{true: formato}[formato != "ntfs"]+"\n")
+	c.scrivi(t, "tipo-montato", formato+"\n")
 	c.scrivi(t, "opzioni-montate", "rw,nosuid,nodev,noexec,relatime,uid=998,gid=997,fmask=0177,dmask=0077\n")
 }
 
@@ -142,7 +142,6 @@ func (c chiavettaFinta) lancia(arg ...string) (string, int) {
 func TestChiavettaPreparata(t *testing.T) {
 	for _, x := range []struct{ formato, tipo, opzioni string }{
 		{"exfat", "exfat", "nofail,nosuid,nodev,noexec,uid=998,gid=997,fmask=0177,dmask=0077"},
-		{"ntfs", "ntfs3", "nofail,nosuid,nodev,noexec,uid=998,gid=997,fmask=0177,dmask=0077"},
 		{"ext4", "ext4", "nofail,nosuid,nodev,noexec"},
 	} {
 		t.Run(x.formato, func(t *testing.T) {
@@ -357,11 +356,8 @@ func TestChiavettaRifiuti(t *testing.T) {
 			must(t, syscall.Flock(int(f.Fd()), syscall.LOCK_EX))
 		}},
 		{"sola lettura", "è in sola lettura", formato("exfat", "/dev/sdb", "1")},
-		{"kernel senza exFAT", "non ha il driver «exfat»", func(t *testing.T, c chiavettaFinta) { c.scrivi(t, "moduli", "ntfs3\n") }},
-		{"kernel senza NTFS", "non ha il driver «ntfs3»", func(t *testing.T, c chiavettaFinta) {
-			formato("ntfs", "/dev/sdb", "0")(t, c)
-			c.scrivi(t, "moduli", "exfat\n")
-		}},
+		{"kernel senza exFAT", "non ha il driver «exfat»", func(t *testing.T, c chiavettaFinta) { c.scrivi(t, "moduli", "") }},
+		{"NTFS", "Serve exFAT", formato("ntfs", "/dev/sdb", "0")},
 		{"montata altrove", "è già montata in", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", "/media/utente/X /dev/sdb1\n") }},
 		{"un'altra al suo posto", "è già montato /dev/sdz1", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", c.radice+punto+" /dev/sdz1\n") }},
 		{"montata a mano lì", "ma non da GestRip", func(t *testing.T, c chiavettaFinta) { aggiungi(t, c.f+"/montaggi", c.radice+punto+" /dev/sdb1\n") }},

@@ -391,7 +391,9 @@ identica, bit per bit, ha lo stesso UUID e verrebbe montata al suo posto; con tu
 |---|---|---|
 | exFAT (consigliato: si legge anche da Windows) | `exfat` | tutto dell'utente `gestrip`, dalle opzioni del montaggio |
 | ext4 | `ext4` | solo la cartella principale passa a `gestrip`; i file che ci sono restano come sono |
-| NTFS | `ntfs3`, quello del kernel (mai `ntfs-3g`) | come exFAT. Se Windows non l'ha chiusa bene il montaggio può essere rifiutato: va aperta e rimossa in sicurezza da Windows |
+
+**NTFS è rifiutato.** Provato in CI il 31/12/2026 con il driver del kernel (`ntfs3`): il backup riesce, ma sfilata e rimessa la chiavetta un archivio già confermato
+non si trovava più, e la rotazione si fermava. La stessa prova con exFAT passa. `ntfs-3g` non è stato provato.
 
 Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un altro numero: per leggerli serve root.
 
@@ -409,15 +411,15 @@ Una chiavetta ext4 portata da un altro PC può avere archivi di un utente con un
 **Senza chiavetta** la cartella resta vuota, di `root:root` 0755. Conta: se GestRip parte senza chiavetta, `ReadWritePaths` la rende scrivibile
 dentro il servizio, e solo il proprietario impedisce a GestRip di scrivere sul disco interno. In più il backup controlla ogni volta che lì sia montato un disco diverso da quello dei dati.
 
-**Cosa rifiuta** (uscita 1, «RIFIUTO», niente cambiato): posa mancante o con unità vecchie; UUID assente o doppio; altri formati; disco del sistema o dei
+**Cosa rifiuta** (uscita 1, «RIFIUTO», niente cambiato): posa mancante o con unità vecchie; UUID assente o doppio; NTFS e altri formati; disco del sistema o dei
 dati, o che non si riconosce; sola lettura; kernel senza il driver del formato; chiavetta già montata altrove; un'altra già lì; `/media/gestrip-backup` non
 vuota o di un altro proprietario; un'unità di montaggio con quel nome non scritta dallo script; un altro lancio in corso; una riga in `/etc/fstab` per lo stesso posto; `backup_chiavetta` con un altro percorso, vuota o doppia; configurazione troppo lunga. Anche una lettura che fallisce è un rifiuto. **Se fallisce dopo**
 («NON RIUSCITO») dice che cosa ha lasciato e i comandi per toglierlo; `apparecchio.conf` cambia solo alla fine, con una rinomina che tiene proprietario e permessi.
 
 **Rilanciato** con la chiavetta già montata: se formato e opzioni sono quelli dell'unità non la tocca, altrimenti la rimonta (anche dopo un lancio interrotto a metà).
 
-**Provato e non provato.** `TestChiavetta…` in una cartella finta; `TestChiavettaConSystemdVero` in CI con systemd, udev e un disco USB finto: backup veri nei tre
-formati, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, il disco che sparisce mentre il montaggio è in coda all'avvio (i 60 secondi valgono per il comando di montaggio), un blackout durante la scrittura, l'avvio con il
+**Provato e non provato.** `TestChiavetta…` in una cartella finta; `TestChiavettaConSystemdVero` in CI con systemd, udev e un disco USB finto: backup veri in
+exFAT ed ext4, tolto e rimesso, anche con un file aperto. **Mai provati:** una chiavetta vera sfilata, il disco che sparisce mentre il montaggio è in coda all'avvio (i 60 secondi valgono per il comando di montaggio), un blackout durante la scrittura, l'avvio con il
 disco cifrato, archivi di grandezza vera, un Ubuntu con la scrivania, che potrebbe montare la chiavetta da solo in un altro posto.
 
 ## Dati in movimento e ripristino da un backup (slice 274, D-271)
